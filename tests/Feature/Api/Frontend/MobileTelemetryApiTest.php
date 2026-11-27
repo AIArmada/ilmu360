@@ -67,6 +67,61 @@ it('records batched native mobile telemetry events through the dedicated api', f
         ->and(data_get($clickEvent?->properties, 'telemetry_channel'))->toBe('native_mobile_api');
 });
 
+it('keeps server-owned client context and batch metadata over colliding event properties', function () {
+    $this->withHeaders([
+        'X-Ilmu360-Client-Origin' => 'iosapp',
+        'X-Ilmu360-Client-Name' => 'ilmu360 iOS',
+    ])->postJson('/api/v1/mobile/telemetry/events', [
+        'anonymous_id' => 'ios-installation-123',
+        'events' => [[
+            'event_name' => 'screen.viewed',
+            'properties' => [
+                'client_origin' => 'web',
+                'client_name' => 'spoofed client',
+                'client_transport' => 'web',
+                'telemetry_channel' => 'spoofed channel',
+                'batch_index' => 99,
+                'route_name' => 'spoofed.route',
+                'request_method' => 'SPOOFED',
+                'entrypoint' => 'push_notification',
+            ],
+        ]],
+    ])->assertAccepted();
+
+    $event = SignalEvent::query()->where('event_name', 'screen.viewed')->first();
+
+    expect($event)->not->toBeNull()
+        ->and(data_get($event?->properties, 'client_origin'))->toBe('ios')
+        ->and(data_get($event?->properties, 'client_name'))->toBe('ilmu360 iOS')
+        ->and(data_get($event?->properties, 'client_transport'))->toBe('api')
+        ->and(data_get($event?->properties, 'telemetry_channel'))->toBe('native_mobile_api')
+        ->and(data_get($event?->properties, 'batch_index'))->toBe(1)
+        ->and(data_get($event?->properties, 'route_name'))->toBe('api.client.mobile-telemetry.store')
+        ->and(data_get($event?->properties, 'request_method'))->toBe('POST')
+        ->and(data_get($event?->properties, 'entrypoint'))->toBe('push_notification');
+});
+
+it('accepts native mobile telemetry urls up to the documented length', function () {
+    $url = 'https://example.test/'.str_repeat('a', 1500);
+
+    $this->withHeaders([
+        'X-Ilmu360-Client-Origin' => 'iosapp',
+    ])->postJson('/api/v1/mobile/telemetry/events', [
+        'anonymous_id' => 'ios-installation-123',
+        'events' => [[
+            'event_name' => 'screen.viewed',
+            'url' => $url,
+        ]],
+    ])
+        ->assertAccepted()
+        ->assertJsonPath('data.recorded_events', 1);
+
+    $event = SignalEvent::query()->where('event_name', 'screen.viewed')->first();
+
+    expect($event)->not->toBeNull()
+        ->and($event?->url)->toBe($url);
+});
+
 it('attaches the authenticated user to native mobile telemetry events when a bearer token is present', function () {
     $user = User::factory()->create();
     $token = $user->createToken('ios-device')->plainTextToken;

@@ -156,12 +156,12 @@ final readonly class RecordMobileTelemetryBatchAction
             : [];
 
         return array_filter([
+            ...$properties,
             'route_name' => is_string($routeName) && $routeName !== '' ? $routeName : null,
             'request_method' => $request->getMethod(),
             'telemetry_channel' => 'native_mobile_api',
             'batch_index' => $batchIndex,
             ...$clientProperties,
-            ...$properties,
         ], function (mixed $value): bool {
             if ($value === null || $value === '') {
                 return false;

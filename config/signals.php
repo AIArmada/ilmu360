@@ -278,6 +278,7 @@ return [
                 'share.*',
                 'custom.*',
             ],
+            'max_string_bytes' => 2048,
         ],
     ],
 
