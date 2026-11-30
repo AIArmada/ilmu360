@@ -2,7 +2,7 @@
 
 namespace App\Features\Engagement\EntryPoints\Http;
 
-use AIArmada\Engagement\Contracts\EngagementCounterService;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use App\Features\Engagement\Api\Data\EventSaveStateData;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventSaveCommands;
@@ -91,7 +91,7 @@ class EventSaveController extends Controller
         }
 
         $created = $result['created'];
-        $engagementCounter = app(EngagementCounterService::class);
+        $engagementCounter = app(UpdateEngagementCountersAction::class);
         $engagementCounter->recalculateBookmarks($event);
         $savesCount = $engagementCounter->value($event, 'bookmarks');
 
@@ -117,7 +117,7 @@ class EventSaveController extends Controller
 
         $removed = app(EventSaveCommands::class)->unsave((string) $event->getKey(), (string) $user->getKey());
 
-        $engagementCounter = app(EngagementCounterService::class);
+        $engagementCounter = app(UpdateEngagementCountersAction::class);
         $engagementCounter->recalculateBookmarks($event);
         $savesCount = $engagementCounter->value($event, 'bookmarks');
 

@@ -6,7 +6,7 @@ namespace App\Features\Engagement\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class ManageEngagementAccountLifecycleAction
 {
-    public function __construct(private EngagementManager $engagementManager) {}
+    public function __construct(private ManageInteractionsAction $engagementManager) {}
 
     /** @return array<string, mixed> */
     public function snapshot(string $accountId): array

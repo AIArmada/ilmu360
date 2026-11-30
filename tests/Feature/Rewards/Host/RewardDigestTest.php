@@ -15,7 +15,7 @@ use AIArmada\Communications\Enums\DeliveryStatus;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Services\CommunicationRecorderService;
+use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
@@ -187,7 +187,7 @@ function digestFailAll(RewardDigestSlot $slot, string $reason = 'provider-down')
     // Simulates the provider-failure recording through the real
     // recorder contract (what failed jobs and provider webhooks write).
     foreach ($deliveries as $delivery) {
-        app(CommunicationRecorderService::class)->markFailed(
+        app(RecordDeliveryOutcome::class)->markFailed(
             (string) $slot->communication_id, (string) $delivery->getKey(), $reason,
         );
     }
@@ -576,7 +576,7 @@ it('refuses cancellation after delivery and during ambiguous flight', function (
         ->orderBy('id')
         ->get();
 
-    app(CommunicationRecorderService::class)->markSending(
+    app(RecordDeliveryOutcome::class)->markSending(
         (string) $slot->communication_id, (string) $deliveries->firstWhere('channel', NotificationTransport::DigestMail->value)->getKey(),
     );
 
@@ -586,7 +586,7 @@ it('refuses cancellation after delivery and during ambiguous flight', function (
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING);
 
     // Late completion resolves the ambiguity: the slot sends.
-    app(CommunicationRecorderService::class)->markSent(
+    app(RecordDeliveryOutcome::class)->markSent(
         (string) $slot->communication_id,
         (string) $deliveries->firstWhere('channel', NotificationTransport::DigestMail->value)->getKey(),
         ['channel' => NotificationTransport::DigestMail->value],

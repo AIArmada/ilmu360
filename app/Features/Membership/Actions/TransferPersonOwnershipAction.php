@@ -6,7 +6,7 @@ namespace App\Features\Membership\Actions;
 
 use AIArmada\Membership\Contracts\MembershipHook;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Services\MembershipRoleSyncService;
+use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use App\Features\Membership\Api\MembershipAuthorization;
 use App\Features\Membership\Api\MemberSubjectType;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -31,7 +31,7 @@ final readonly class TransferPersonOwnershipAction
 
     public function __construct(
         private MembershipAuthorization $membershipAuthorization,
-        private MembershipRoleSyncService $membershipRoleSync,
+        private SyncMembershipRolesAction $membershipRoleSync,
         private MembershipHook $membershipHook,
     ) {}
 

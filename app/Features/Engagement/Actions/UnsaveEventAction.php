@@ -6,7 +6,7 @@ namespace App\Features\Engagement\Actions;
 
 use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Shared\Auth\AccountActor;
@@ -27,7 +27,7 @@ final readonly class UnsaveEventAction
     use AsAction;
 
     public function __construct(
-        private EngagementManager $engagement,
+        private ManageInteractionsAction $engagement,
         private EngagementShareOutcomes $shareOutcomes,
     ) {}
 

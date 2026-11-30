@@ -6,7 +6,7 @@ namespace App\Features\Engagement\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
@@ -37,7 +37,7 @@ final readonly class FollowSubjectAction
     use AsAction;
 
     public function __construct(
-        private EngagementManager $engagement,
+        private ManageInteractionsAction $engagement,
         private EngagementShareOutcomes $shareOutcomes,
     ) {}
 

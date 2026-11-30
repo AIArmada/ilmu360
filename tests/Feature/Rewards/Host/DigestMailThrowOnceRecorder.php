@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Rewards\Host;
 
 use AIArmada\Communications\Contracts\CommunicationRecorder;
-use AIArmada\Communications\Data\CommunicationContextData;
-use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Services\CommunicationRecorderService;
+use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
 use RuntimeException;
 
 final class DigestMailThrowOnceRecorder implements CommunicationRecorder
@@ -15,13 +13,8 @@ final class DigestMailThrowOnceRecorder implements CommunicationRecorder
     private bool $thrown = false;
 
     public function __construct(
-        private readonly CommunicationRecorderService $inner,
+        private readonly RecordDeliveryOutcome $inner,
     ) {}
-
-    public function createCommunication(CommunicationContextData $context): Communication
-    {
-        return $this->inner->createCommunication($context);
-    }
 
     public function markSending(string $communicationId, string $deliveryId): void
     {
@@ -44,8 +37,4 @@ final class DigestMailThrowOnceRecorder implements CommunicationRecorder
         $this->inner->markFailed($communicationId, $deliveryId, $failureMessage);
     }
 
-    public function cancelCommunication(string $communicationId): void
-    {
-        $this->inner->cancelCommunication($communicationId);
-    }
 }

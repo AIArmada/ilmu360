@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Engagement\Actions;
 
 use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\EngagementCounterService;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Ticketing\Data\PricingMode;
@@ -34,8 +34,8 @@ final readonly class MarkEventGoingAction
     use AsAction;
 
     public function __construct(
-        private EngagementManager $engagement,
-        private EngagementCounterService $engagementCounter,
+        private ManageInteractionsAction $engagement,
+        private UpdateEngagementCountersAction $engagementCounter,
         private AdmissionRegistration $admissions,
         private EngagementShareOutcomes $shareOutcomes,
     ) {}

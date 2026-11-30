@@ -6,7 +6,7 @@ namespace App\Features\Communications\Actions\Inbox;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
-use AIArmada\Communications\Services\NotificationInboxService;
+use AIArmada\Communications\Features\Inbox\Actions\ManageInboxEntries;
 use App\Shared\Auth\UserMorphType;
 use App\Shared\Signals\SignalRecorder;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -17,7 +17,7 @@ final readonly class MarkAllNotificationInboxMessagesReadAction
 
     public function __construct(
         private ResolveNotificationInboxRecipientAction $resolveRecipient,
-        private NotificationInboxService $notificationInboxService,
+        private ManageInboxEntries $notificationInboxService,
         private SignalRecorder $signals,
         private UserMorphType $userMorphType,
     ) {}

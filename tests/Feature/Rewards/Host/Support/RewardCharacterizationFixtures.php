@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Rewards\Host\Support;
 
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
-use AIArmada\Communications\Services\CommunicationRecorderService;
+use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
@@ -180,7 +180,7 @@ final class RewardCharacterizationFixtures
             ->get();
 
         foreach ($deliveries as $delivery) {
-            app(CommunicationRecorderService::class)->markFailed(
+            app(RecordDeliveryOutcome::class)->markFailed(
                 (string) $slot->communication_id, (string) $delivery->getKey(), $reason,
             );
         }

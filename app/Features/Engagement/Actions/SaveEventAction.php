@@ -6,7 +6,7 @@ namespace App\Features\Engagement\Actions;
 
 use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
 use App\Shared\Auth\AccountActor;
@@ -29,7 +29,7 @@ final readonly class SaveEventAction
     use AsAction;
 
     public function __construct(
-        private EngagementManager $engagement,
+        private ManageInteractionsAction $engagement,
         private EngagementShareOutcomes $shareOutcomes,
     ) {}
 

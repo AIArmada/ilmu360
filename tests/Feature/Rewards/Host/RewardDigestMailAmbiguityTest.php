@@ -10,7 +10,7 @@ use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\Communications\Services\CommunicationRecorderService;
+use AIArmada\Communications\Features\Delivery\Actions\RecordDeliveryOutcome;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
@@ -183,7 +183,7 @@ it("never resends mail after acceptance plus recording crash on {$mailLabel}", f
             ->value('id');
 
         app()->bind(CommunicationRecorder::class, fn (): DigestMailThrowOnceRecorder => new DigestMailThrowOnceRecorder(
-            app(CommunicationRecorderService::class),
+            app(RecordDeliveryOutcome::class),
         ));
 
         try {
@@ -209,7 +209,7 @@ it("never resends mail after acceptance plus recording crash on {$mailLabel}", f
                 CarbonImmutable::parse('2026-06-23T08:05:00Z'),
             ))->toThrow(InvalidArgumentException::class, 'in flight');
 
-        app()->bind(CommunicationRecorder::class, CommunicationRecorderService::class);
+        app()->bind(CommunicationRecorder::class, RecordDeliveryOutcome::class);
 
         $resolved = app(ManagedNotificationDelivery::class)->resolveAmbiguousExternalDelivery(
             $mailDeliveryId, 'sent', 'user', RewardLedgerFixtures::staffId(), 'staff', 'test-observed-1',
@@ -241,7 +241,7 @@ it("never resends mail after acceptance plus recording crash on {$mailLabel}", f
             ->and(mailAmbiguityMailCount())->toBe(1)
             ->and(mailAmbiguityFileCount($observer))->toBe(1);
     } finally {
-        app()->bind(CommunicationRecorder::class, CommunicationRecorderService::class);
+        app()->bind(CommunicationRecorder::class, RecordDeliveryOutcome::class);
 
         if (is_file($observer)) {
             unlink($observer);

@@ -4,7 +4,7 @@ namespace App\Features\Events\EntryPoints\Livewire\Pages;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
-use AIArmada\Engagement\Contracts\EngagementCounterService;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -973,7 +973,7 @@ class Show extends Component
     {
         app(EventSaveCommands::class)->save((string) $this->event->getKey(), (string) $user->getKey());
 
-        return ['saves_count' => app(EngagementCounterService::class)->value($this->event, 'bookmarks')];
+        return ['saves_count' => app(UpdateEngagementCountersAction::class)->value($this->event, 'bookmarks')];
     }
 
     /**
@@ -983,7 +983,7 @@ class Show extends Component
     {
         app(EventSaveCommands::class)->unsave((string) $this->event->getKey(), (string) $user->getKey());
 
-        return ['saves_count' => app(EngagementCounterService::class)->value($this->event, 'bookmarks')];
+        return ['saves_count' => app(UpdateEngagementCountersAction::class)->value($this->event, 'bookmarks')];
     }
 
     protected function syncEngagementStates(): void

@@ -2,7 +2,7 @@
 
 use App\Features\Events\Api\Enums\EventFormat;
 
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Engagement\EntryPoints\Livewire\Concerns\TogglesEventGoing;
@@ -59,12 +59,12 @@ new
                 ->exists();
 
             if ($isSaved) {
-                app(EngagementManager::class)->removeBookmark($user, $event);
+                app(ManageInteractionsAction::class)->removeBookmark($user, $event);
 
                 return;
             }
 
-            app(EngagementManager::class)->bookmark($user, $event);
+            app(ManageInteractionsAction::class)->bookmark($user, $event);
         }
 
         protected function eventGoingReturnUrl(): string
