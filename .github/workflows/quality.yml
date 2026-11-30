@@ -2,41 +2,120 @@ name: Quality
 
 on:
   push:
+  pull_request:
+    branches: [main, refactor, develop]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_ENV: testing
+  APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
 concurrency:
-  group: quality-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/refactor' }}
 
 jobs:
-  rector:
-    name: Rector
+  changes:
+    name: Detect changes
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     permissions:
       contents: read
-
+      pull-requests: read
+    outputs:
+      php: ${{ steps.filter.outputs.php }}
+      tests: ${{ steps.filter.outputs.tests }}
+      workflows: ${{ steps.filter.outputs.workflows }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          php-version: '8.4'
-          coverage: none
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql
-          ini-values: memory_limit=-1
+          persist-credentials: false
 
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+      - name: Check for changes
+        uses: dorny/paths-filter@v4
+        id: filter
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
+          base: ${{ github.ref_name }}
+          predicate-quantifier: some-with-excludes
+          filters: |
+            php:
+              - '**/*.php'
+              - 'composer.json'
+              - 'composer.lock'
+              - 'pint.json'
+              - 'rector.php'
+              - 'phpstan.neon*'
+              - 'tools/**'
+              - '.github/workflows/quality.yml'
+              - '.github/actions/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.claude/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
+            tests:
+              - '**/*.php'
+              - 'composer.json'
+              - 'composer.lock'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'resources/**'
+              - 'public/**'
+              - 'vite.config.*'
+              - 'phpunit.xml*'
+              - 'tests/**'
+              - 'verify/**'
+              - 'tools/**'
+              - '.github/workflows/quality.yml'
+              - '.github/actions/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.claude/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
+
+  workflow-lint:
+    name: Validate workflow configuration
+    needs: changes
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+  dependencies:
+    name: Warm Composer dependency cache
+    needs: changes
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Prepare application environment
         run: cp .env.example .env
@@ -68,13 +147,45 @@ jobs:
               sys.exit(1)
           PY
 
-      - name: Install Composer dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          include-commerce: 'false'
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          cache-mode: read-write
+          download-only: 'true'
+
+  rector:
+    name: Rector
+    needs: [changes, dependencies]
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Prepare application environment
+        run: cp .env.example .env
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          include-commerce: 'false'
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+
+      - name: Restore rector cache
+        uses: actions/cache/restore@v6
+        with:
+          path: /tmp/rector_cached_files
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
 
       - name: Generate application key
         run: php artisan key:generate --ansi --force
@@ -82,147 +193,74 @@ jobs:
       - name: Clear config cache
         run: php artisan config:clear --ansi
 
-      - name: Run Rector
-        run: vendor/bin/rector process --dry-run --ansi
+      - name: Check Rector (dry-run)
+        id: run-rector
+        run: vendor/bin/rector process --dry-run --no-progress-bar --ansi
+
+      - name: Save rector cache
+        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: /tmp/rector_cached_files
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   pint:
     name: Pint
+    needs: [changes, dependencies]
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          php-version: '8.4'
-          coverage: none
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql
-          ini-values: memory_limit=-1
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
+          persist-credentials: false
 
       - name: Prepare application environment
         run: cp .env.example .env
 
-      - name: Verify Composer private repository auth
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-        run: |
-          if [ -z "$COMPOSER_AUTH" ]; then
-            echo "::error::Missing COMPOSER_AUTH GitHub secret. Set it to a Composer auth JSON payload that includes http-basic credentials for packages.filamentphp.com."
-            exit 1
-          fi
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          include-commerce: 'false'
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
 
-          python3 - <<'PY'
-          import json
-          import os
-          import sys
-
-          try:
-              auth = json.loads(os.environ['COMPOSER_AUTH'])
-          except json.JSONDecodeError as error:
-              print(f"::error::COMPOSER_AUTH is not valid JSON: {error}")
-              sys.exit(1)
-
-          credentials = auth.get('http-basic', {}).get('packages.filamentphp.com', {})
-
-          if not credentials.get('username') or not credentials.get('password'):
-              print('::error::COMPOSER_AUTH must include http-basic credentials for packages.filamentphp.com.')
-              sys.exit(1)
-          PY
-
-      - name: Install Composer dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
-
-      - name: Run Pint
-        run: vendor/bin/pint --test
+      - name: Check Pint (test)
+        run: vendor/bin/pint --test --parallel
 
   phpstan:
     name: PHPStan
+    needs: [changes, dependencies]
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-
+    timeout-minutes: 25
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          php-version: '8.4'
-          coverage: none
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql
-          ini-values: memory_limit=-1
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
+          persist-credentials: false
 
       - name: Prepare application environment
         run: cp .env.example .env
 
-      - name: Verify Composer private repository auth
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-        run: |
-          if [ -z "$COMPOSER_AUTH" ]; then
-            echo "::error::Missing COMPOSER_AUTH GitHub secret. Set it to a Composer auth JSON payload that includes http-basic credentials for packages.filamentphp.com."
-            exit 1
-          fi
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          include-commerce: 'false'
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
 
-          python3 - <<'PY'
-          import json
-          import os
-          import sys
-
-          try:
-              auth = json.loads(os.environ['COMPOSER_AUTH'])
-          except json.JSONDecodeError as error:
-              print(f"::error::COMPOSER_AUTH is not valid JSON: {error}")
-              sys.exit(1)
-
-          credentials = auth.get('http-basic', {}).get('packages.filamentphp.com', {})
-
-          if not credentials.get('username') or not credentials.get('password'):
-              print('::error::COMPOSER_AUTH must include http-basic credentials for packages.filamentphp.com.')
-              sys.exit(1)
-          PY
-
-      - name: Install Composer dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+      - name: Restore phpstan cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            storage/phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'phpstan-baseline.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'phpstan-baseline.neon') }}-
 
       - name: Generate application key
         run: php artisan key:generate --ansi --force
@@ -231,79 +269,46 @@ jobs:
         run: php artisan config:clear --ansi
 
       - name: Run PHPStan
+        id: run-phpstan
         run: vendor/bin/phpstan analyse --ansi --no-progress
 
+      - name: Save phpstan cache
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            storage/phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'phpstan-baseline.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
   pest:
-    name: Pest (Shard ${{ matrix.shard }}/4)
+    needs: [changes, dependencies, phpstan]
+    if: >-
+      (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
-
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    name: Pest (Shard ${{ matrix.shard }}/18)
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v5
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          php-version: '8.4'
-          coverage: none
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql
-          ini-values: memory_limit=-1
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
+          persist-credentials: false
 
       - name: Prepare application environment
         run: cp .env.example .env
 
-      - name: Verify Composer private repository auth
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-        run: |
-          if [ -z "$COMPOSER_AUTH" ]; then
-            echo "::error::Missing COMPOSER_AUTH GitHub secret. Set it to a Composer auth JSON payload that includes http-basic credentials for packages.filamentphp.com."
-            exit 1
-          fi
-
-          python3 - <<'PY'
-          import json
-          import os
-          import sys
-
-          try:
-              auth = json.loads(os.environ['COMPOSER_AUTH'])
-          except json.JSONDecodeError as error:
-              print(f"::error::COMPOSER_AUTH is not valid JSON: {error}")
-              sys.exit(1)
-
-          credentials = auth.get('http-basic', {}).get('packages.filamentphp.com', {})
-
-          if not credentials.get('username') or not credentials.get('password'):
-              print('::error::COMPOSER_AUTH must include http-basic credentials for packages.filamentphp.com.')
-              sys.exit(1)
-          PY
-
-      - name: Install Composer dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist --optimize-autoloader
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          php-version: '8.4'
+          include-commerce: 'false'
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
 
       - name: Generate application key
         run: php artisan key:generate --ansi --force
@@ -312,4 +317,18 @@ jobs:
         run: php artisan config:clear --ansi
 
       - name: Run Pest shard
-        run: vendor/bin/pest --parallel --shard=${{ matrix.shard }}/4 --compact
+        run: vendor/bin/pest --parallel --shard=${{ matrix.shard }}/18 --compact
+
+  quality:
+    name: Quality
+    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, pest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Enforce required checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
