@@ -6,7 +6,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Engagement\Contracts\EngagementCounterService;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Engagement\Actions\SaveEventAction;
 use App\Features\Engagement\Actions\UnsaveEventAction;
@@ -69,7 +69,7 @@ it('reports created only for the first save and records one share outcome', func
         ->and($second->created)->toBeFalse()
         ->and($second->bookmark?->getKey())->toBe($first->bookmark?->getKey())
         ->and(Bookmark::query()->whereKey($first->bookmark?->getKey())->active()->count())->toBe(1)
-        ->and(app(EngagementCounterService::class)->countBookmarks($event))->toBe(1);
+        ->and(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(1);
 
     $businessKey = ShareOutcomeBusinessKey::eventSave((string) $first->bookmark?->getKey());
 
@@ -94,7 +94,7 @@ it('removes only an active save and reports idempotent replays', function (): vo
         ->and($second->removed)->toBeFalse()
         ->and(Bookmark::forBookmarker($user)->forBookmarkable($event)->active()->exists())->toBeFalse()
         ->and(Bookmark::forBookmarker($user)->forBookmarkable($event)->where('status', 'removed')->count())->toBe(1)
-        ->and(app(EngagementCounterService::class)->countBookmarks($event))->toBe(0);
+        ->and(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(0);
 });
 
 it('records one save outcome and reverses it only across real api transitions', function (): void {

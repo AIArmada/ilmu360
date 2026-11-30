@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -194,9 +194,9 @@ test('saved events index still includes cancelled events', function () {
 
     $savedEvent->persons()->attach($person->id);
 
-    app(EngagementManager::class)->bookmark($this->user, $savedEvent);
-    app(EngagementManager::class)->bookmark($this->user, $cancelledEvent);
-    app(EngagementManager::class)->bookmark($this->user, $inactiveEvent);
+    app(ManageInteractionsAction::class)->bookmark($this->user, $savedEvent);
+    app(ManageInteractionsAction::class)->bookmark($this->user, $cancelledEvent);
+    app(ManageInteractionsAction::class)->bookmark($this->user, $inactiveEvent);
 
     $response = $this->getJson(route('api.events.saved.index'));
 
@@ -228,7 +228,7 @@ test('saved events index clamps per_page values to the supported maximum', funct
         'visibility' => 'public',
         'starts_at' => now()->addDays(2),
     ])->each(function (Event $event): void {
-        app(EngagementManager::class)->bookmark($this->user, $event);
+        app(ManageInteractionsAction::class)->bookmark($this->user, $event);
     });
 
     $this->getJson(route('api.events.saved.index', ['per_page' => 500]))
@@ -250,7 +250,7 @@ test('saved events index keeps missing institution and venue relations as null',
         'default_venue_id' => null,
     ]);
 
-    app(EngagementManager::class)->bookmark($this->user, $event);
+    app(ManageInteractionsAction::class)->bookmark($this->user, $event);
 
     $this->getJson(route('api.events.saved.index'))
         ->assertOk()

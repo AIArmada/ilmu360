@@ -4,7 +4,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
@@ -166,8 +166,8 @@ function seedPublicDirectoryPerformanceData(): array
         $user->follow($references[0]);
         $user->follow($references[1]);
 
-        app(EngagementManager::class)->bookmark($user, $events[0]);
-        app(EngagementManager::class)->bookmark($user, $events[1]);
+        app(ManageInteractionsAction::class)->bookmark($user, $events[0]);
+        app(ManageInteractionsAction::class)->bookmark($user, $events[1]);
 
         foreach ([$events[2], $events[3]] as $goingEvent) {
             $user->responses()->create([

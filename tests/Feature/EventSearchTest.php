@@ -3,7 +3,7 @@
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
@@ -253,7 +253,7 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(3),
         ]);
 
-        app(EngagementManager::class)->bookmark($user, $savedEvent);
+        app(ManageInteractionsAction::class)->bookmark($user, $savedEvent);
 
         Livewire::actingAs($user)
             ->test(Index::class)
@@ -305,7 +305,7 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDays(3),
         ]);
 
-        app(EngagementManager::class)->bookmark($user, $savedEvent);
+        app(ManageInteractionsAction::class)->bookmark($user, $savedEvent);
 
         $this->actingAs($user)
             ->get(eventsIndexUrl(['saved_only' => 1]))

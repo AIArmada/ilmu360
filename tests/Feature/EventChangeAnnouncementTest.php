@@ -1,7 +1,7 @@
 <?php
 
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Events\Api\Enums\EventChangeType;
@@ -37,7 +37,7 @@ it('publishes cancellation announcements and notifies committed users only once'
         'title' => 'Kuliah Dibatalkan',
     ]);
 
-    app(EngagementManager::class)->bookmark($committedUser, $event);
+    app(ManageInteractionsAction::class)->bookmark($committedUser, $event);
     $committedUser->respond($event, 'going');
     Registration::factory()->for($event)->forRegistrant($committedUser)->create([
         'status' => 'confirmed',

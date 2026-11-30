@@ -1,7 +1,7 @@
 <?php
 
 use AIArmada\Communications\Enums\NotificationTrigger;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
@@ -105,7 +105,7 @@ it('sends update alerts to saved users but no reminders for them', function () {
         'starts_at' => $now->addHours(2),
     ]);
 
-    app(EngagementManager::class)->bookmark($savedUser, $event);
+    app(ManageInteractionsAction::class)->bookmark($savedUser, $event);
     $this->seed(RoleSeeder::class);
     $this->seed(PermissionSeeder::class);
 

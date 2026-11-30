@@ -6,7 +6,7 @@ use AIArmada\Communications\Enums\NotificationTrigger as PackageNotificationTrig
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Features\Communications\Api\NotificationInboxManagement;
 use App\Features\Contributions\Api\ContributionRequestReader;
@@ -42,7 +42,7 @@ it('serves membership, engagement and event facts without user reverse relations
     $event->members()->attach($user->id);
 
     $user->follow($institution);
-    app(EngagementManager::class)->bookmark($user, $sharedEvent);
+    app(ManageInteractionsAction::class)->bookmark($user, $sharedEvent);
     $user->respond($sharedEvent, 'going');
 
     $memberships = app(MembershipDirectory::class);

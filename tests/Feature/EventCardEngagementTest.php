@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Engagement\Contracts\EngagementCounterService;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use App\Features\Engagement\EntryPoints\Livewire\Components\EventCardEngagement;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
@@ -32,14 +32,14 @@ it('updates card engagement and counters without querying schedule discovery', f
         ->assertSet('isSaved', true)
         ->assertSee('data-save-state="saved"', false)
         ->assertNotDispatched('event-card-list-changed');
-    expect(app(EngagementCounterService::class)->countBookmarks($event))->toBe(1);
+    expect(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(1);
     $card->call('toggleGoing', (string) $event->id)->assertSet('isGoing', true);
     expect($event->goingBy()->forResponder($user)->active()->exists())->toBeTrue()
-        ->and(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(1);
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(1);
     $card->call('toggleSave', (string) $event->id)->assertSet('isSaved', false);
     $card->call('toggleGoing', (string) $event->id)->assertSet('isGoing', false);
-    expect(app(EngagementCounterService::class)->countBookmarks($event))->toBe(0)
-        ->and(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(0);
+    expect(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(0)
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(0);
 });
 
 it('refreshes filtered listings and synchronizes another occurrence card', function () {

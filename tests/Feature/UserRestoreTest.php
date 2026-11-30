@@ -17,11 +17,11 @@ use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
-use AIArmada\Engagement\Contracts\EngagementCounterService;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Services\MembershipRoleSyncService;
+use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use App\Features\Ai\Models\AiUsageLog;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Models\DonationChannel;
@@ -386,7 +386,7 @@ it('restores a deleted user together with key relationships and child records', 
             'followed_at' => now(),
         ]);
     });
-    app(EngagementManager::class)->bookmark($user, $sharedEvent);
+    app(ManageInteractionsAction::class)->bookmark($user, $sharedEvent);
     $user->respond($sharedEvent, 'going');
     $sharedEvent->members()->attach($user->id, ['joined_at' => $memberJoinedAt]);
 
@@ -580,8 +580,8 @@ it('restores a deleted user together with key relationships and child records', 
         'response_type' => 'going',
     ]);
 
-    expect(app(EngagementCounterService::class)->countBookmarks($sharedEvent))->toBe(1)
-        ->and(app(EngagementCounterService::class)->countResponses($sharedEvent, 'going'))->toBe(1);
+    expect(app(UpdateEngagementCountersAction::class)->countBookmarks($sharedEvent))->toBe(1)
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($sharedEvent, 'going'))->toBe(1);
 
     assertDatabaseHas('event_members', [
         'event_id' => $sharedEvent->id,
@@ -711,7 +711,7 @@ it('restores global and membership-scoped authorization rows from their owners',
     $user = User::factory()->create();
     $institution = Institution::factory()->create();
 
-    app(MembershipRoleSyncService::class)->ensureExists(
+    app(SyncMembershipRolesAction::class)->ensureExists(
         MemberRole::Admin,
         (string) $institution->getKey(),
         Institution::class,
@@ -914,7 +914,7 @@ it('restores an api self-deleted user from the deleted users admin page', functi
             'followed_at' => $venueJoinedAt,
         ]);
     });
-    app(EngagementManager::class)->bookmark($user, $sharedEvent);
+    app(ManageInteractionsAction::class)->bookmark($user, $sharedEvent);
     $user->respond($sharedEvent, 'going');
     $sharedEvent->members()->attach($user->id, ['joined_at' => $eventJoinedAt]);
 

@@ -1,8 +1,8 @@
 <?php
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
-use AIArmada\Engagement\Contracts\EngagementCounterService;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Events\Models\Event;
 use App\Features\Identity\Api\AccountPreferences;
 use App\Features\Identity\Api\PrayerType;
@@ -156,7 +156,7 @@ it('deletes the authenticated user account, revokes tokens, and keeps a sanitize
     $engagementEvent = Event::factory()->create();
 
     withGlobalOwnerContext(function () use ($user, $engagementEvent): void {
-        app(EngagementManager::class)->bookmark($user, $engagementEvent);
+        app(ManageInteractionsAction::class)->bookmark($user, $engagementEvent);
         $user->respond($engagementEvent, 'going');
     });
 
@@ -250,8 +250,8 @@ it('deletes the authenticated user account, revokes tokens, and keeps a sanitize
     ]);
     expect($engagementEvent->fresh())
         ->not->toBeNull()
-        ->and(withGlobalOwnerContext(fn (): int => app(EngagementCounterService::class)->countBookmarks($engagementEvent)))->toBe(0)
-        ->and(withGlobalOwnerContext(fn (): int => app(EngagementCounterService::class)->countResponses($engagementEvent, 'going')))->toBe(0);
+        ->and(withGlobalOwnerContext(fn (): int => app(UpdateEngagementCountersAction::class)->countBookmarks($engagementEvent)))->toBe(0)
+        ->and(withGlobalOwnerContext(fn (): int => app(UpdateEngagementCountersAction::class)->countResponses($engagementEvent, 'going')))->toBe(0);
 
     $deletedModel = DeletedModel::query()
         ->where('key', $user->id)

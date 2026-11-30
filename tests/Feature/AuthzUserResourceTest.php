@@ -2,9 +2,9 @@
 
 use AIArmada\Authz\Facades\Authz;
 use AIArmada\Authz\Features\Authorization\Models\Role;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Services\MembershipRoleSyncService;
+use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
@@ -141,7 +141,7 @@ it('shows and applies protected scoped role overrides from the authz user edit p
     $targetUser = User::factory()->create();
     $institution = Institution::factory()->create(['name' => 'Protected Role Institution']);
 
-    app(MembershipRoleSyncService::class)->ensureExists(
+    app(SyncMembershipRolesAction::class)->ensureExists(
         MemberRole::Editor,
         (string) $institution->getKey(),
         Institution::class,
@@ -301,7 +301,7 @@ it('shows authz user activity memberships follows submissions and saved searches
     $memberPerson = Person::factory()->create(['name' => 'Member Person']);
     $followedReference = Reference::factory()->create(['title' => 'Followed Reference']);
 
-    app(EngagementManager::class)->bookmark($targetUser, $savedEvent);
+    app(ManageInteractionsAction::class)->bookmark($targetUser, $savedEvent);
     $targetUser->respond($goingEvent, 'going');
     $memberEvent->members()->attach($targetUser->id, ['joined_at' => now()]);
     $memberInstitution->members()->syncWithoutDetaching([$targetUser->id]);

@@ -2,7 +2,7 @@
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Enums\ContactMethodType;
-use AIArmada\Engagement\Contracts\EngagementCounterService;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -229,7 +229,7 @@ describe('Event Show Page Going Feature', function () {
             ->call('toggleGoing')
             ->assertSet('isGoing', true);
 
-        expect(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(1)
+        expect(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(1)
             ->and($event->goingBy()->forResponder($user)->active()->exists())->toBeTrue();
     });
 
@@ -290,7 +290,7 @@ describe('Event Show Page Going Feature', function () {
             ->call('toggleGoing')
             ->assertSet('isGoing', false);
 
-        expect(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(0)
+        expect(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(0)
             ->and($event->goingBy()->forResponder($user)->active()->exists())->toBeFalse();
     });
 
@@ -364,7 +364,7 @@ describe('Event Show Page Going Feature', function () {
             ->assertSee(__('Akan Hadir')); // Button always visible regardless of auth
 
         // Verify the going count is persisted correctly
-        expect(withGlobalOwnerContext(fn (): int => app(EngagementCounterService::class)->countResponses($event, 'going')))->toBe(5);
+        expect(withGlobalOwnerContext(fn (): int => app(UpdateEngagementCountersAction::class)->countResponses($event, 'going')))->toBe(5);
     });
 });
 

@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Engagement\Contracts\EngagementCounterService;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use App\Features\Events\Models\Event;
 use App\Models\User;
 use Livewire\Livewire;
@@ -40,7 +40,7 @@ it('toggles event saves via livewire actions', function () {
         'status' => 'active',
     ]);
 
-    expect(app(EngagementCounterService::class)->countBookmarks($event))->toBe(0);
+    expect(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(0);
 });
 
 it('toggles event saves from the events index cards', function () {
@@ -75,7 +75,7 @@ it('toggles event saves from the events index cards', function () {
         'status' => 'active',
     ]);
 
-    expect(app(EngagementCounterService::class)->countBookmarks($event))->toBe(0);
+    expect(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(0);
 });
 
 it('toggles event going from the events index cards', function () {
@@ -94,12 +94,12 @@ it('toggles event going from the events index cards', function () {
     $component->call('toggleGoing', $event->id);
 
     expect($event->goingBy()->forResponder($user)->active()->exists())->toBeTrue()
-        ->and(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(1);
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(1);
 
     $component->call('toggleGoing', $event->id);
 
     expect($event->goingBy()->forResponder($user)->active()->exists())->toBeFalse()
-        ->and(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(0);
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(0);
 });
 
 it('toggles event going from the featured homepage cards', function () {

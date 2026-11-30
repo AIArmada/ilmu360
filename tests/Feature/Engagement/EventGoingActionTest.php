@@ -6,7 +6,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\Engagement\Contracts\EngagementCounterService;
+use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use App\Features\Engagement\Actions\MarkEventGoingAction;
 use App\Features\Engagement\Actions\RemoveEventGoingAction;
@@ -85,7 +85,7 @@ it('reports created only for the first going and records one share outcome', fun
         ->and($second['response_created'])->toBeFalse()
         ->and($second['going_count'])->toBe(1)
         ->and(Response::query()->where('response_type', 'going')->active()->count())->toBe(1)
-        ->and(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(1)
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(1)
         ->and(Registration::query()->where('event_id', $event->getKey())->forUser($user)->active()->count())->toBe(1);
 
     $response = Response::query()->where('response_type', 'going')->active()->sole();
@@ -108,7 +108,7 @@ it('removes only an active going row and reports idempotent replays', function (
         ->and($second['deleted'])->toBeFalse()
         ->and($second['going_count'])->toBe(0)
         ->and($event->goingBy()->forResponder($user)->active()->exists())->toBeFalse()
-        ->and(app(EngagementCounterService::class)->countResponses($event, 'going'))->toBe(0)
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(0)
         ->and(ShareOutcomeCorrection::query()->count())->toBe(0);
 });
 

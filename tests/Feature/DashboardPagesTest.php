@@ -2,7 +2,7 @@
 
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
-use AIArmada\Engagement\Contracts\EngagementManager;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
@@ -109,7 +109,7 @@ it('renders the reference-inspired user dashboard with a real saved search panel
         'status' => 'confirmed',
     ]);
 
-    app(EngagementManager::class)->bookmark($user, $savedEvent);
+    app(ManageInteractionsAction::class)->bookmark($user, $savedEvent);
     $user->responses()->create([
         'respondable_type' => $goingEvent->getMorphClass(),
         'respondable_id' => $goingEvent->id,
@@ -233,7 +233,7 @@ it('shows followed-entity stats without the follow category cards on the dashboa
         'title' => 'Menu Reference',
     ]);
 
-    app(EngagementManager::class)->bookmark($user, $savedEvent);
+    app(ManageInteractionsAction::class)->bookmark($user, $savedEvent);
     $user->responses()->create([
         'respondable_type' => $goingEvent->getMorphClass(),
         'respondable_id' => $goingEvent->id,
@@ -423,7 +423,7 @@ it('does not render saved or going majlis cards on the dashboard', function () {
         'starts_at' => now()->addDay(),
     ]);
 
-    app(EngagementManager::class)->bookmark($user, $event);
+    app(ManageInteractionsAction::class)->bookmark($user, $event);
 
     $user->responses()->create([
         'respondable_type' => $event->getMorphClass(),
@@ -578,7 +578,7 @@ it('merges overlapping planner relationships into one calendar entry', function 
         'starts_at' => now()->addDays(2),
     ]);
 
-    app(EngagementManager::class)->bookmark($user, $event);
+    app(ManageInteractionsAction::class)->bookmark($user, $event);
     $user->responses()->create([
         'respondable_type' => $event->getMorphClass(),
         'respondable_id' => $event->id,
