@@ -66,6 +66,21 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class ShareAttributionRewardSourceFactReader implements RewardSourceFactReader
 {
+    /**
+     * @param  list<string>  $sourceBusinessKeys
+     * @return array<string, RewardSourceFact|null>
+     */
+    public function readMany(array $sourceBusinessKeys): array
+    {
+        $facts = [];
+
+        foreach (array_unique($sourceBusinessKeys) as $sourceBusinessKey) {
+            $facts[$sourceBusinessKey] = $this->read($sourceBusinessKey);
+        }
+
+        return $facts;
+    }
+
     public function read(string $sourceBusinessKey): ?RewardSourceFact
     {
         $parsed = $this->parse($sourceBusinessKey);

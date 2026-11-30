@@ -29,6 +29,21 @@ final readonly class ReferralRewardSourceFactReader implements RewardSourceFactR
 {
     public function __construct(private ActivityRewardSourceFactReader $activityReader) {}
 
+    /**
+     * @param  list<string>  $sourceBusinessKeys
+     * @return array<string, RewardSourceFact|null>
+     */
+    public function readMany(array $sourceBusinessKeys): array
+    {
+        $facts = [];
+
+        foreach (array_unique($sourceBusinessKeys) as $sourceBusinessKey) {
+            $facts[$sourceBusinessKey] = $this->read($sourceBusinessKey);
+        }
+
+        return $facts;
+    }
+
     public function read(string $sourceBusinessKey): ?RewardSourceFact
     {
         $parsed = $this->parse($sourceBusinessKey);

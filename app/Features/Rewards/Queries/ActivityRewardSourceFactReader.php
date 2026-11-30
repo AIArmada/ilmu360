@@ -36,6 +36,21 @@ use Throwable;
  */
 final class ActivityRewardSourceFactReader implements RewardSourceFactReader
 {
+    /**
+     * @param  list<string>  $sourceBusinessKeys
+     * @return array<string, RewardSourceFact|null>
+     */
+    public function readMany(array $sourceBusinessKeys): array
+    {
+        $facts = [];
+
+        foreach (array_unique($sourceBusinessKeys) as $sourceBusinessKey) {
+            $facts[$sourceBusinessKey] = $this->read($sourceBusinessKey);
+        }
+
+        return $facts;
+    }
+
     public function read(string $sourceBusinessKey): ?RewardSourceFact
     {
         try {
