@@ -3,8 +3,8 @@
 use AIArmada\Authz\Facades\Authz;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Actions\SyncMembershipRolesAction;
+use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
