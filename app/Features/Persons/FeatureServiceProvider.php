@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Persons;
 
-use AIArmada\Persons\Models\PersonName as PackagePersonName;
-use AIArmada\Persons\Models\Title;
-use AIArmada\Persons\Models\TitleAssignment;
-use AIArmada\Persons\Models\TitleCategory;
+use AIArmada\Persons\Features\Identity\Models\PersonName as PackagePersonName;
+use AIArmada\Persons\Features\Titles\Models\Title;
+use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
+use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Features\Persons\Actions\ChangePersonMemberRoleAction;
 use App\Features\Persons\Actions\PersonSubmissionAccessAction;
 use App\Features\Persons\Actions\PruneOrphanedPersonsAction;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events;
 
-use AIArmada\Checkout\Contracts\StepContributor;
+use AIArmada\Checkout\Runtime\StepContributor;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;

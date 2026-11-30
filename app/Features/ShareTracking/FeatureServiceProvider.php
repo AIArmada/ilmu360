@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Checkout\Contracts\StepContributor;
+use AIArmada\Checkout\Runtime\StepContributor;
 use AIArmada\Events\Events\EventCancelled;
 use AIArmada\Events\Events\EventOccurrenceCancelled;
 use AIArmada\Events\Events\EventRegistrationCancelled;
