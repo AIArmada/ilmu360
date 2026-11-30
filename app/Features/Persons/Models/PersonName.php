@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Models;
 
-use AIArmada\Persons\Models\PersonName as BasePersonName;
+use AIArmada\Persons\Features\Identity\Models\PersonName as BasePersonName;
 
 /**
  * Person name with an explicit literal table for Directory-owned writes.

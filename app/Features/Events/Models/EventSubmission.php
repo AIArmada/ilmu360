@@ -2,7 +2,7 @@
 
 namespace App\Features\Events\Models;
 
-use AIArmada\Contacting\Concerns\HasContactMethods;
+use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
 use App\Platform\Auditing\AuditsModelChanges;
 use Database\Factories\EventSubmissionFactory;

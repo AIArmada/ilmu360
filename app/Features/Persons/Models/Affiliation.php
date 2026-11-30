@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Models;
 
-use AIArmada\Persons\Models\Affiliation as BaseAffiliation;
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation as BaseAffiliation;
 use Carbon\CarbonImmutable;
 
 /**

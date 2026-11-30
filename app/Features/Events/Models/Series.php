@@ -3,7 +3,7 @@
 namespace App\Features\Events\Models;
 
 use AIArmada\Engagement\Contracts\Followable;
-use AIArmada\Engagement\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Events\Features\Catalog\Models\EventSeries as PackageEventSeries;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItem;
 use AIArmada\Events\Features\Catalog\Models\EventSeriesItemPivot;
