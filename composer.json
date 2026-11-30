@@ -32,6 +32,7 @@
         "aiarmada/filament-events": "dev-main",
         "aiarmada/filament-inventory": "dev-main",
         "aiarmada/filament-links": "dev-main",
+        "aiarmada/filament-membership": "dev-main",
         "aiarmada/filament-organizations": "dev-main",
         "aiarmada/filament-persons": "dev-main",
         "aiarmada/filament-referrals": "dev-main",
