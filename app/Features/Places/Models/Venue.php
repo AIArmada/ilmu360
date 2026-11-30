@@ -3,8 +3,8 @@
 namespace App\Features\Places\Models;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
-use AIArmada\Contacting\Concerns\HasContactMethods;
-use AIArmada\Contacting\Concerns\HasSocialProfiles;
+use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
+use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Events\Features\Venues\Models\Venue as PackageVenue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use App\Features\Events\Models\Event;
