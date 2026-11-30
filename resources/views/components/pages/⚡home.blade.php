@@ -3,7 +3,7 @@
 use App\Features\Events\Api\Enums\EventFormat;
 
 use AIArmada\Engagement\Contracts\EngagementManager;
-use AIArmada\Engagement\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Engagement\EntryPoints\Livewire\Concerns\TogglesEventGoing;
 use App\Features\Events\Models\Event;

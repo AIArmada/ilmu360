@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Communications\Actions\Inbox;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Communications\Models\NotificationInbox;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Services\NotificationInboxService;
 use App\Shared\Auth\UserMorphType;
 use App\Shared\Signals\SignalRecorder;

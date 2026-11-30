@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Registration\Support;
 
 use AIArmada\Events\Data\RegistrationMode;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 
 /**
  * Product catalog of package-native event commerce modes (ADR-013).

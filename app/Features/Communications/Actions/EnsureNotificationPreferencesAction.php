@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Actions;
 
-use AIArmada\Communications\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Features\Communications\Api\NotificationCatalog;
 use App\Features\Communications\Api\NotificationFamily;
 use App\Features\Communications\Api\NotificationRuleScope;

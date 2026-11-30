@@ -1,8 +1,8 @@
 <?php
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Engagement\Models\Bookmark;
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;

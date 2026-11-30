@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Actions\Projection;
 
-use AIArmada\Persons\Models\Title;
-use AIArmada\Persons\Models\TitleAssignment;
+use AIArmada\Persons\Features\Titles\Models\Title;
+use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Shared\Cache\SelectionCatalog;

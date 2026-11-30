@@ -7,7 +7,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Engagement\Contracts\EngagementCounterService;
-use AIArmada\Engagement\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Engagement\Actions\SaveEventAction;
 use App\Features\Engagement\Actions\UnsaveEventAction;
 use App\Features\Engagement\Api\EngagementShareOutcomes;

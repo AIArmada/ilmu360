@@ -1,7 +1,7 @@
 <?php
 
 use AIArmada\Communications\Enums\NotificationFamily;
-use AIArmada\Communications\Models\NotificationInbox;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Engagement\Contracts\EngagementManager;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventVisibility;

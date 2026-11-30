@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Actions;
 
-use AIArmada\Communications\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Api\NotificationChannel;
 use App\Features\Communications\Support\Recipient\NotificationRecipientSnapshot;
 use Lorisleiva\Actions\Concerns\AsAction;

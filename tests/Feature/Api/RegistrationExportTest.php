@@ -2,7 +2,7 @@
 
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;

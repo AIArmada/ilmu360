@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Persons\EntryPoints\Filament\Resources\Persons\RelationManagers;
 
 use AIArmada\Engagement\Enums\FollowStatus;
-use AIArmada\FilamentEngagement\RelationManagers\FollowersRelationManager as PackageFollowersRelationManager;
+use AIArmada\FilamentEngagement\Features\Interactions\EntryPoints\Filament\RelationManagers\FollowersRelationManager as PackageFollowersRelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\Eloquent\Builder;
 

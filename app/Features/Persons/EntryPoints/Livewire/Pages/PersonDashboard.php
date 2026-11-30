@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Persons\EntryPoints\Livewire\Pages;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Membership\Channels\EmailInvitationChannel;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Membership\Api\MemberPermissions;

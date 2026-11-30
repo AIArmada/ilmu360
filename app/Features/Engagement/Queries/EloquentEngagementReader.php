@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Engagement\Queries;
 
-use AIArmada\Engagement\Models\Bookmark;
-use AIArmada\Engagement\Models\Follow;
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use App\Features\Engagement\Api\EngagementActivity;
 use App\Features\Engagement\Api\EngagementActivityReader;
 use App\Features\Engagement\Api\EngagementSubjectType;

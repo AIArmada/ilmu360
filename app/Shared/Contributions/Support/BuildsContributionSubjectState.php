@@ -6,8 +6,8 @@ namespace App\Shared\Contributions\Support;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAssignments;
-use AIArmada\Contacting\Models\ContactMethod;
-use AIArmada\Contacting\Models\SocialProfile;
+use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use App\Platform\Ui\Forms\AddressFields;
 use BackedEnum;
 use Illuminate\Support\Collection;

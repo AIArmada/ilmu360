@@ -9,7 +9,7 @@ use AIArmada\Checkout\Models\CheckoutSession;
 // execute it.
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionCheckout;
 use App\Features\ShareTracking\Api\OutcomeCorrectionSnapshot;

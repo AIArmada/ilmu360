@@ -1,9 +1,9 @@
 <?php
 
-use AIArmada\Checkout\Contracts\PaymentGatewayResolverInterface;
-use AIArmada\Checkout\Contracts\PaymentProcessorInterface;
+use AIArmada\Checkout\Runtime\PaymentGatewayResolverInterface;
+use AIArmada\Checkout\Runtime\PaymentProcessorInterface;
 use AIArmada\Checkout\Data\PaymentResult;
-use AIArmada\Checkout\Enums\PaymentStatus as CheckoutPaymentStatus;
+use AIArmada\Checkout\Data\PaymentStatus as CheckoutPaymentStatus;
 use AIArmada\CommerceSupport\Events\PaymentRefunded as CommercePaymentRefunded;
 use AIArmada\Orders\Enums\PaymentStatus as OrderPaymentStatus;
 use AIArmada\Orders\Enums\RefundStatus;

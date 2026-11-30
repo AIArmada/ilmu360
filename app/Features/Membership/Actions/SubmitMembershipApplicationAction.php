@@ -6,7 +6,7 @@ namespace App\Features\Membership\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\ApplyForMembershipAction;
-use AIArmada\Membership\Channels\EmailInvitationChannel;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\InvitationStatus;
 use App\Features\Membership\Api\MembershipDirectory;

@@ -2,7 +2,7 @@
 
 namespace App\Features\Engagement\EntryPoints\Http;
 
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use App\Features\Engagement\Api\Data\EventGoingStateData;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventGoingCommands;

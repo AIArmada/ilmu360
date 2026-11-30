@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Actions\Projection;
 
-use AIArmada\Persons\Models\TitleCategory;
+use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Shared\Cache\SelectionCatalog;
 
 final readonly class InvalidateTitleCategoryCacheAction

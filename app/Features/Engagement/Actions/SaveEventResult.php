@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Engagement\Actions;
 
-use AIArmada\Engagement\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 
 /**
  * Immutable outcome of one save attempt.

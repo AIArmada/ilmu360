@@ -7,7 +7,7 @@ namespace App\Features\Organizations\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Organizations\Models\Organization;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Api\AdmissionEventCreator;
 use App\Features\Organizations\Api\OrganizationAccess;
 use App\Features\Organizations\Api\OrganizationEventCreator;

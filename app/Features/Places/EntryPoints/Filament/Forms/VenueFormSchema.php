@@ -4,7 +4,7 @@ namespace App\Features\Places\EntryPoints\Filament\Forms;
 
 use AIArmada\Addressing\GooglePlaces\GooglePlacesConfiguration;
 use AIArmada\Addressing\Support\AddressCountryResolver;
-use AIArmada\FilamentContacting\Schemas\SocialProfileRepeaterSchema;
+use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Schemas\SocialProfileRepeaterSchema;
 use App\Features\Places\Api\Enums\VenueType;
 use App\Features\Places\Api\Filament\VenueQuickAdd;
 use App\Features\Places\Api\VenueWorkflow;

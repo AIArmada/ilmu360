@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\Support;
 
-use AIArmada\Rewards\Models\RewardProgram;
-use AIArmada\Rewards\Models\RewardProgramVersion;
-use AIArmada\Rewards\Support\RewardVersionResolver;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
+use AIArmada\Rewards\Features\Programs\Queries\RewardVersionResolver;
 use App\Features\Rewards\Api\PublishedProgramVersions;
 use App\Features\Rewards\Api\PublishedProgramVersionSnapshot;
 

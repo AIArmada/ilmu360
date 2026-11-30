@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\Policies;
 
-use AIArmada\Rewards\Models\RewardBenefitGrant;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use App\Shared\Auth\AccountActor;
 
 /**

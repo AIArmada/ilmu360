@@ -3,7 +3,7 @@
 namespace App\Features\Communications\Support\Integration;
 
 use AIArmada\Communications\Contracts\QuietHoursResolver;
-use AIArmada\Communications\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Relations\Relation;
 

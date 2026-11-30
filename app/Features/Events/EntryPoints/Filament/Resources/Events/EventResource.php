@@ -7,7 +7,7 @@ namespace App\Features\Events\EntryPoints\Filament\Resources\Events;
 use AIArmada\Events\Contracts\EventCloneService;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\FilamentEvents\Resources\EventResource as PackageEventResource;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;

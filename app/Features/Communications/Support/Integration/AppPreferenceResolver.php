@@ -4,7 +4,7 @@ namespace App\Features\Communications\Support\Integration;
 
 use AIArmada\Communications\Contracts\PreferenceResolver;
 use AIArmada\Communications\Enums\NotificationFamily;
-use AIArmada\Communications\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Features\Communications\Api\NotificationChannel;
 use App\Features\Communications\Support\Normalization\EnumMapper;
 use Illuminate\Database\Eloquent\Relations\Relation;

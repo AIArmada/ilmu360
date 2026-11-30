@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionIssuance;
 use App\Features\Registration\Api\Enums\OfflineAdmissionPaymentMethod;

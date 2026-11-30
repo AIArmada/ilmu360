@@ -29,7 +29,7 @@ final class MorphModelResolverReturnTypeExtension implements DynamicStaticMethod
     public const MORPH_MODELS = [
         'address' => \AIArmada\Addressing\Features\AddressLifecycle\Models\Address::class,
         'ai_model_pricing' => \App\Features\Ai\Models\AiModelPricing::class,
-        'contact' => \AIArmada\Contacting\Models\ContactMethod::class,
+        'contact' => \AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod::class,
         'customer' => \AIArmada\Customers\Models\Customer::class,
         'user' => \App\Models\User::class,
         'event' => \App\Features\Events\Models\Event::class,
@@ -63,17 +63,17 @@ final class MorphModelResolverReturnTypeExtension implements DynamicStaticMethod
         'person_name' => \App\Features\Persons\Models\PersonName::class,
         'affiliation' => \App\Features\Persons\Models\Affiliation::class,
         'series' => \App\Features\Events\Models\Series::class,
-        'social_media' => \AIArmada\Contacting\Models\SocialProfile::class,
+        'social_media' => \AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile::class,
         'space' => \App\Features\Places\Models\Space::class,
         'venue' => \App\Features\Places\Models\Venue::class,
         'language' => \App\Platform\Language\Models\Language::class,
         'reference' => \App\Features\References\Models\Reference::class,
         'organization' => \AIArmada\Organizations\Models\Organization::class,
-        'inventory_location' => \AIArmada\Inventory\Models\InventoryLocation::class,
-        'inventory_level' => \AIArmada\Inventory\Models\InventoryLevel::class,
-        'inventory_allocation' => \AIArmada\Inventory\Models\InventoryAllocation::class,
-        'inventory_movement' => \AIArmada\Inventory\Models\InventoryMovement::class,
-        'ticket_type' => \AIArmada\Ticketing\Models\TicketType::class,
+        'inventory_location' => \AIArmada\Inventory\Features\Stock\Models\InventoryLocation::class,
+        'inventory_level' => \AIArmada\Inventory\Features\Stock\Models\InventoryLevel::class,
+        'inventory_allocation' => \AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation::class,
+        'inventory_movement' => \AIArmada\Inventory\Features\Stock\Models\InventoryMovement::class,
+        'ticket_type' => \AIArmada\Ticketing\Features\TicketTypes\Models\TicketType::class,
     ];
 
     public function getClass(): string

@@ -10,7 +10,7 @@ declare(strict_types=1);
 // migration failure, no omitted index, no global string shortening, no
 // lossy uniqueness cast. Guarded worker databases only
 
-use AIArmada\Contacting\Models\SocialProfile;
+use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;

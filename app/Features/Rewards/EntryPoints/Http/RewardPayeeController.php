@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\EntryPoints\Http;
 
-use AIArmada\Rewards\Actions\RegisterRewardPayeeAction;
-use AIArmada\Rewards\Models\RewardPayee;
+use AIArmada\Rewards\Features\Finance\Actions\RegisterRewardPayeeAction;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use App\Features\Rewards\Support\RewardMemberPresenter;
 use App\Features\Rewards\Support\RewardPayoutMethods;
 use App\Platform\Api\ApiPagination;

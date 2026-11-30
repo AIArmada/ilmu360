@@ -3,8 +3,8 @@
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
-use AIArmada\Communications\Models\CommunicationDestination;
-use AIArmada\Communications\Models\NotificationInbox;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 

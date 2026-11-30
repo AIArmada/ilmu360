@@ -7,7 +7,7 @@ namespace App\Features\Institutions\Actions;
 use AIArmada\Addressing\Contracts\GooglePlaceDetailsLookup;
 use AIArmada\Addressing\Features\PlaceLookup\Actions\ResolveGooglePlaceSelectionAction;
 use AIArmada\Addressing\GooglePlaces\GooglePlaceIdentity;
-use AIArmada\Contacting\Actions\DiscoverWebsiteSocialProfilesAction;
+use AIArmada\Contacting\Features\SocialProfiles\Actions\DiscoverWebsiteSocialProfilesAction;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use App\Features\Institutions\Api\Enums\InstitutionType;

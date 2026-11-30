@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Engagement\Actions;
 
-use AIArmada\Engagement\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
 
 /**
  * Immutable outcome of one follow attempt.

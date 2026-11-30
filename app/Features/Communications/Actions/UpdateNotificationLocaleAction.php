@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Actions;
 
-use AIArmada\Communications\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Shared\Auth\UserMorphType;
 use Lorisleiva\Actions\Concerns\AsAction;
 

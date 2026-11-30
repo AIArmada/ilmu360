@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Actions\Projection;
 
-use AIArmada\Persons\Models\PersonName;
+use AIArmada\Persons\Features\Identity\Models\PersonName;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 

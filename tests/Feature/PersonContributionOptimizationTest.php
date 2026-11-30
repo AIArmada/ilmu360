@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Persons\Models\Title;
+use AIArmada\Persons\Features\Titles\Models\Title;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\SuggestUpdate;
 use App\Features\Institutions\Api\Enums\InstitutionNameType;

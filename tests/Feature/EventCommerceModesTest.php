@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Registration\Support\EventCommerceModes;
 
 it('exposes package-native commerce modes including paid and mixed', function () {

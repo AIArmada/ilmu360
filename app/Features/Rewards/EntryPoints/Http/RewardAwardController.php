@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Features\Rewards\EntryPoints\Http;
 
 use AIArmada\Rewards\Enums\RewardAwardStatus;
-use AIArmada\Rewards\Models\RewardAppeal;
-use AIArmada\Rewards\Models\RewardAward;
-use AIArmada\Rewards\Models\RewardAwardEntry;
-use AIArmada\Rewards\Models\RewardProgram;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAwardEntry;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use App\Features\Rewards\Support\RewardMemberPresenter;
 use App\Platform\Api\ApiPagination;
 use App\Platform\Http\FrontendController;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Actions;
 
-use AIArmada\Communications\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Api\PushDestinationDetails;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;

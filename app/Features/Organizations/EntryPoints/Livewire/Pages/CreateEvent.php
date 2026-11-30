@@ -6,8 +6,8 @@ namespace App\Features\Organizations\EntryPoints\Livewire\Pages;
 
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Organizations\Models\Organization;
-use AIArmada\Seating\Enums\SeatingMode;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Seating\Contracts\SeatingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;

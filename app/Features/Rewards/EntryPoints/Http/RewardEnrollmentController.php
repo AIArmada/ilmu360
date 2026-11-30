@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\EntryPoints\Http;
 
-use AIArmada\Rewards\Models\RewardEnrollment;
-use AIArmada\Rewards\Models\RewardProgram;
+use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use App\Features\Rewards\Api\MemberEnrollment;
 use App\Platform\Http\FrontendController;
 use Dedoc\Scramble\Attributes\Endpoint;

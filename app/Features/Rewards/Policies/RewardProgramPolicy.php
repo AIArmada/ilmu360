@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\Policies;
 
-use AIArmada\Rewards\Enums\RewardProgramStatus;
-use AIArmada\Rewards\Models\RewardEnrollment;
-use AIArmada\Rewards\Models\RewardProgram;
+use AIArmada\Rewards\Data\RewardProgramStatus;
+use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use App\Shared\Auth\AccountActor;
 
 /**

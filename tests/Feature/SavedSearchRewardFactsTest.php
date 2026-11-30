@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use AIArmada\Rewards\Enums\RewardBeneficiaryRole;
-use AIArmada\Rewards\Enums\RewardSourceCorrectionStatus;
-use AIArmada\Rewards\Enums\RewardSourceFraudStatus;
-use AIArmada\Rewards\Enums\RewardVerificationLevel;
+use AIArmada\Rewards\Data\RewardBeneficiaryRole;
+use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
+use AIArmada\Rewards\Data\RewardSourceFraudStatus;
+use AIArmada\Rewards\Data\RewardVerificationLevel;
 use App\Features\Rewards\Queries\ActivityRewardSourceFactReader;
 use App\Features\Rewards\Queries\ShareAttributionRewardSourceFactReader;
 use App\Features\SavedSearches\Models\SavedSearch;

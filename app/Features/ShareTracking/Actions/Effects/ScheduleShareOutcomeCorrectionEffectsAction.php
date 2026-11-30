@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Actions\Effects;
 
-use AIArmada\Rewards\Jobs\RecheckRewardAwardsJob;
+use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\RecheckRewardAwardsJob;
 use App\Features\Referrals\Api\ReferralOutcomeWorkflow;
 use App\Features\ShareTracking\Models\ShareOutcomeCorrection;
 use Illuminate\Support\Facades\Log;

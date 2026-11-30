@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Persons\Models\Title;
+use AIArmada\Persons\Features\Titles\Models\Title;
 
 it('scopes application-seeded titles to Malaysia', function (): void {
     $malaysia = ensureTestMalaysiaCountry();

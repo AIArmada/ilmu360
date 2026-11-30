@@ -4,8 +4,8 @@ namespace App\Features\Events\EntryPoints\Http;
 
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
-use AIArmada\Engagement\Models\Bookmark;
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Discovery\Api\SearchSignal;

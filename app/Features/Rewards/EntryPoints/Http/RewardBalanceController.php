@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Rewards\EntryPoints\Http;
 
 use AIArmada\Rewards\Enums\RewardBadgeStatus;
-use AIArmada\Rewards\Models\RewardBadgeGrant;
-use AIArmada\Rewards\Models\RewardPointLot;
-use AIArmada\Rewards\Support\RewardPointLedger;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardBadgeGrant;
+use AIArmada\Rewards\Features\Points\Models\RewardPointLot;
+use AIArmada\Rewards\Features\Points\Queries\RewardPointLedger;
 use App\Features\Rewards\Support\RewardMemberPresenter;
 use App\Platform\Http\FrontendController;
 use Carbon\CarbonImmutable;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
-use AIArmada\Seating\Models\SeatMap;
+use AIArmada\Seating\Features\Maps\Models\SeatMap;
 
 /**
  * Synchronizes the seat maps selected for an event.

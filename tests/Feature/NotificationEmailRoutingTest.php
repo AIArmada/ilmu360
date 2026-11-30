@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Communications\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Notifications\EventEscalationNotification;

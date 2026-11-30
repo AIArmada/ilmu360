@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 
 return [
     /*

@@ -9,7 +9,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Events\Contracts\EventTaxonomyHierarchy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
-use AIArmada\Persons\Models\Title;
+use AIArmada\Persons\Features\Titles\Models\Title;
 use App\Platform\Language\Models\Language;
 use Closure;
 use Illuminate\Support\Str;

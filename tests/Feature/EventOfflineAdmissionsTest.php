@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Confirmed;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Pending;
-use AIArmada\Inventory\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Orders\Models\Order;
-use AIArmada\Seating\Enums\SeatingMode;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Seating\Contracts\SeatingMode;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions;
 use App\Features\Registration\Models\Registration;

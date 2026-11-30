@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\Actions\Enrollment;
 
-use AIArmada\Rewards\Actions\EnrollRewardMemberAction;
-use AIArmada\Rewards\Actions\LeaveRewardProgramAction;
-use AIArmada\Rewards\Actions\ReacceptRewardTermsAction;
-use AIArmada\Rewards\Models\RewardEnrollment;
-use AIArmada\Rewards\Models\RewardProgram;
-use AIArmada\Rewards\Models\RewardProgramVersion;
+use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
+use AIArmada\Rewards\Features\Enrollment\Actions\LeaveRewardProgramAction;
+use AIArmada\Rewards\Features\Enrollment\Actions\ReacceptRewardTermsAction;
+use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use App\Features\Rewards\Api\MemberEnrollment;
 use App\Features\Rewards\Api\MemberEnrollmentSnapshot;
 use App\Features\Rewards\Api\PublishedProgramVersions;

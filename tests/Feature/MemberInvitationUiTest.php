@@ -2,7 +2,7 @@
 
 use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Actions\RevokeInvitationAction;
-use AIArmada\Membership\Channels\EmailInvitationChannel;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Actions\DeleteInstitutionAction;

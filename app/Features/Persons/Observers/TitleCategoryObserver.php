@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Observers;
 
-use AIArmada\Persons\Models\TitleCategory;
+use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Features\Persons\Actions\Projection\InvalidateTitleCategoryCacheAction;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 

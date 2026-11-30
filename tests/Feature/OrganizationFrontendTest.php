@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Membership\Channels\EmailInvitationChannel;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Models\Organization;
-use AIArmada\Seating\Models\Seat;
-use AIArmada\Seating\Models\SeatMap;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Seating\Features\Maps\Models\Seat;
+use AIArmada\Seating\Features\Maps\Models\SeatMap;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
 use App\Features\Membership\EntryPoints\Livewire\Pages\ShowInvitation;
 use App\Features\Membership\Models\MemberInvitation;

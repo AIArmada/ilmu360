@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Observers;
 
-use AIArmada\Persons\Models\Title;
-use AIArmada\Persons\Models\TitleAssignment;
+use AIArmada\Persons\Features\Titles\Models\Title;
+use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use App\Features\Persons\Actions\Projection\SyncPersonTitleEffectsAction;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 

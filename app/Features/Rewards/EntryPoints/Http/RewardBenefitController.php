@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\EntryPoints\Http;
 
-use AIArmada\Rewards\Actions\CancelRewardBenefitGrantAction;
-use AIArmada\Rewards\Actions\ConsumeRewardBenefitAction;
-use AIArmada\Rewards\Actions\RedeemRewardBenefitAction;
+use AIArmada\Rewards\Features\Benefits\Actions\CancelRewardBenefitGrantAction;
+use AIArmada\Rewards\Features\Benefits\Actions\ConsumeRewardBenefitAction;
+use AIArmada\Rewards\Features\Benefits\Actions\RedeemRewardBenefitAction;
 use AIArmada\Rewards\Enums\RewardBenefitGrantStatus;
 use AIArmada\Rewards\Enums\RewardBenefitItemStatus;
-use AIArmada\Rewards\Models\RewardBenefitGrant;
-use AIArmada\Rewards\Models\RewardBenefitItem;
-use AIArmada\Rewards\Support\RewardBenefitStockLedger;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitItem;
+use AIArmada\Rewards\Features\Benefits\Persistence\RewardBenefitStockLedger;
 use App\Platform\Api\ApiPagination;
 use App\Platform\Http\FrontendController;
 use Dedoc\Scramble\Attributes\Endpoint;

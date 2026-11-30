@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Rewards\Host\Support;
 
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
-use AIArmada\Rewards\Support\RewardSourceFact;
+use AIArmada\Rewards\Data\RewardSourceFact;
 
 /**
  * Explicit fake source-reader boundary for ledger tests.

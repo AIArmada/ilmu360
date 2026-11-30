@@ -9,7 +9,7 @@ use AIArmada\Addressing\GooglePlaces\GooglePlaceIdentity;
 use AIArmada\Addressing\GooglePlaces\GooglePlacesConfiguration;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Enums\SocialPlatform;
-use AIArmada\FilamentContacting\Schemas\ContactMethodRepeaterSchema;
+use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Schemas\ContactMethodRepeaterSchema;
 use App\Features\Contributions\Api\ContributionDirectUpdates;
 use App\Features\Contributions\Api\ContributionRequestLifecycle;
 use App\Features\Contributions\Api\ContributionRequestReader;

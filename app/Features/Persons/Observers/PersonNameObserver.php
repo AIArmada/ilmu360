@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Observers;
 
-use AIArmada\Persons\Models\PersonName;
+use AIArmada\Persons\Features\Identity\Models\PersonName;
 use App\Features\Persons\Actions\Projection\SyncPersonNameSearchAction;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 

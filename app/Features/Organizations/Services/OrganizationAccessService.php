@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\Services;
 
-use AIArmada\Organizations\Contracts\CurrentOrganizationResolver;
-use AIArmada\Organizations\Contracts\OrganizationAuthorization;
+use AIArmada\Organizations\Resolvers\CurrentOrganizationResolver;
+use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\Membership\Api\MembershipDirectory;

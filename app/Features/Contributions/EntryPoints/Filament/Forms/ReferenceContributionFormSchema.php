@@ -2,7 +2,7 @@
 
 namespace App\Features\Contributions\EntryPoints\Filament\Forms;
 
-use AIArmada\FilamentContacting\Schemas\SocialProfileRepeaterSchema;
+use AIArmada\FilamentContacting\Features\SocialProfiles\EntryPoints\Filament\Schemas\SocialProfileRepeaterSchema;
 use App\Features\References\Api\Filament\ReferenceQuickCreate;
 use Closure;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;

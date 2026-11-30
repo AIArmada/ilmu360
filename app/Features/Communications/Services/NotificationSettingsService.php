@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Services;
 
-use AIArmada\Communications\Models\CommunicationDestination;
-use AIArmada\Communications\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Features\Communications\Actions\EnsureNotificationPreferencesAction;
 use App\Features\Communications\Actions\ResolveNotificationAccountAction;
 use App\Features\Communications\Actions\SaveNotificationPreferencesAction;

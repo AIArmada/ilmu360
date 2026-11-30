@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Shared\Normalization;
 
-use AIArmada\FilamentContacting\Schemas\ContactMethodRepeaterSchema;
+use AIArmada\FilamentContacting\Features\ContactMethods\EntryPoints\Filament\Schemas\ContactMethodRepeaterSchema;
 
 /**
  * Projects submitted contribution payload fragments onto the canonical stored

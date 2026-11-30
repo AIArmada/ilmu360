@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Actions;
 
-use AIArmada\Communications\Models\CommunicationDestination;
-use AIArmada\Communications\Models\CommunicationPreference;
-use AIArmada\Communications\Models\NotificationInbox;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Shared\Auth\UserMorphType;
 use Illuminate\Database\Eloquent\Builder;
 

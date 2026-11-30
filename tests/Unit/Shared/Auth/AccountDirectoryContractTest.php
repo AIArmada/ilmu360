@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Communications\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Features\Identity\Api\AccountProfile;
 use App\Models\User;
 use App\Shared\Auth\AccountDirectory;

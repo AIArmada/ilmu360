@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\EntryPoints\Channels;
 
-use AIArmada\Communications\Models\CommunicationDelivery;
-use AIArmada\Communications\Support\GuardedDeliverySend;
+use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Communications\Features\Delivery\Support\GuardedDeliverySend;
 use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Notifications\ManagedNotification;
 use Illuminate\Contracts\Mail\Factory as MailFactory;

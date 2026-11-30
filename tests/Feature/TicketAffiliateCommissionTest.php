@@ -23,7 +23,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\States\Processing;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Api\TicketAffiliateCommissions;
 use App\Features\Events\EntryPoints\Checkout\RecordTicketAffiliateCommissionsStep;
 use App\Features\Events\Models\Event;

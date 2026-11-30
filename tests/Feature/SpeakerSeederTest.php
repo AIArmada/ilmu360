@@ -2,7 +2,7 @@
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use AIArmada\Contacting\Models\SocialProfile;
+use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use App\Features\Persons\Api\SpeakerStatus;
 use App\Features\Persons\Models\Person;
 use Database\Seeders\SpeakerSeeder;

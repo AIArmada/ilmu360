@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use AIArmada\Persons\Models\TitleCategory;
+use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use Illuminate\Database\Seeder;
 
 class TitleCategorySeeder extends Seeder

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Rewards\Models\RewardAppeal;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 

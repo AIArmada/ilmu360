@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Communications\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 

@@ -7,7 +7,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Engagement\Contracts\EngagementCounterService;
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use App\Features\Engagement\Actions\MarkEventGoingAction;
 use App\Features\Engagement\Actions\RemoveEventGoingAction;
 use App\Features\Engagement\Api\EngagementShareOutcomes;

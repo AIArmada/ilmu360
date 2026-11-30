@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Engagement\Models\EngagementCounter;
+use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;

@@ -1,6 +1,6 @@
 <?php
 
-use AIArmada\Membership\Channels\EmailInvitationChannel;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;

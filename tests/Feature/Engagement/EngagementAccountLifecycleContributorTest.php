@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Enums\FollowStatus;
-use AIArmada\Engagement\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use App\Features\Engagement\Contributors\EngagementAccountLifecycleContributor;
 use App\Features\Places\Models\Venue;
 use App\Models\User;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Services;
 
-use AIArmada\Communications\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Actions\DeletePushDestinationAction;
 use App\Features\Communications\Actions\RegisterPushDestinationAction;
 use App\Features\Communications\Actions\RemovePushDestinationAction;

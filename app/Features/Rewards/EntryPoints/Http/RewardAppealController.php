@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\EntryPoints\Http;
 
-use AIArmada\Rewards\Actions\OpenRewardAppealAction;
-use AIArmada\Rewards\Models\RewardAppeal;
-use AIArmada\Rewards\Models\RewardAppealDecision;
-use AIArmada\Rewards\Models\RewardAward;
+use AIArmada\Rewards\Features\Entitlements\Actions\OpenRewardAppealAction;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAppealDecision;
+use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use App\Features\Rewards\Support\RewardMemberPresenter;
 use App\Platform\Api\ApiPagination;
 use App\Platform\Http\FrontendController;

@@ -6,8 +6,8 @@ namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\RegistrationMode;
-use AIArmada\Seating\Enums\SeatingMode;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Seating\Contracts\SeatingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Api\AdmissionEventCreator;
 use App\Features\Events\Api\AdvancedEventCreator;
 use App\Features\Events\Api\EventAuthoring;

@@ -6,7 +6,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Engagement\Enums\FollowStatus;
-use AIArmada\Engagement\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use App\Features\Engagement\Actions\FollowSubjectAction;
 use App\Features\Engagement\Actions\UnfollowSubjectAction;
 use App\Features\Engagement\Api\EngagementShareOutcomes;

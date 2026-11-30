@@ -313,7 +313,7 @@ try {
 
             $user = User::query()->whereKey((string) $p['user_id'])->firstOrFail();
             $slotRow = RewardDigestSlot::query()->whereKey((string) $p['slot_id'])->firstOrFail();
-            $deliveries = AIArmada\Communications\Models\CommunicationDelivery::query()
+            $deliveries = AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery::query()
                 ->where('communication_id', (string) $p['communication_id'])
                 ->orderBy('id')
                 ->get();

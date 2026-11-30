@@ -1,8 +1,8 @@
 <?php
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Contacting\Models\ContactMethod;
-use AIArmada\Contacting\Models\SocialProfile;
+use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
+use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiModelPricings\AiModelPricingResource;
 use App\Features\Ai\Models\AiModelPricing;

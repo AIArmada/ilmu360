@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Support\NotificationInbox;
 
-use AIArmada\Communications\Models\NotificationInbox;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Api\NotificationInboxMessageSnapshot;
 use BackedEnum;
 use Carbon\CarbonInterface;

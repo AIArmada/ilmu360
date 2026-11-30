@@ -41,7 +41,7 @@ it('registers owned morph aliases from their feature and platform providers', fu
         'share_source_attribution_receipt' => App\Features\ShareTracking\Models\ShareSourceAttributionReceipt::class,
         'language' => App\Platform\Language\Models\Language::class,
         'address' => AIArmada\Addressing\Features\AddressLifecycle\Models\Address::class,
-        'contact' => AIArmada\Contacting\Models\ContactMethod::class,
+        'contact' => AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod::class,
         'customer' => AIArmada\Customers\Models\Customer::class,
         'user' => App\Models\User::class,
         'package_event' => AIArmada\Events\Features\Catalog\Models\Event::class,
@@ -56,13 +56,13 @@ it('registers owned morph aliases from their feature and platform providers', fu
         'order_payment' => AIArmada\Orders\Models\OrderPayment::class,
         'order_refund' => AIArmada\Orders\Models\OrderRefund::class,
         'event_registration_participant' => AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant::class,
-        'social_media' => AIArmada\Contacting\Models\SocialProfile::class,
+        'social_media' => AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile::class,
         'organization' => AIArmada\Organizations\Models\Organization::class,
-        'inventory_location' => AIArmada\Inventory\Models\InventoryLocation::class,
-        'inventory_level' => AIArmada\Inventory\Models\InventoryLevel::class,
-        'inventory_allocation' => AIArmada\Inventory\Models\InventoryAllocation::class,
-        'inventory_movement' => AIArmada\Inventory\Models\InventoryMovement::class,
-        'ticket_type' => AIArmada\Ticketing\Models\TicketType::class,
+        'inventory_location' => AIArmada\Inventory\Features\Stock\Models\InventoryLocation::class,
+        'inventory_level' => AIArmada\Inventory\Features\Stock\Models\InventoryLevel::class,
+        'inventory_allocation' => AIArmada\Inventory\Features\Reservations\Models\InventoryAllocation::class,
+        'inventory_movement' => AIArmada\Inventory\Features\Stock\Models\InventoryMovement::class,
+        'ticket_type' => AIArmada\Ticketing\Features\TicketTypes\Models\TicketType::class,
     ];
 
     foreach ($aliases as $alias => $modelClass) {

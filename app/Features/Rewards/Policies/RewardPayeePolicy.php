@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\Policies;
 
-use AIArmada\Rewards\Models\RewardPayee;
+use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use App\Shared\Auth\AccountActor;
 
 /**

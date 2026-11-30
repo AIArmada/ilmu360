@@ -1,8 +1,8 @@
 <?php
 
 use AIArmada\Membership\Actions\RevokeInvitationAction;
-use AIArmada\Membership\Channels\EmailInvitationChannel;
-use AIArmada\Membership\Channels\InvitationChannelManager;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Contracts\InvitationChannel;
 use AIArmada\Membership\Contracts\InvitationRecipientVerifier;
 use AIArmada\Membership\Data\InvitationActorData;

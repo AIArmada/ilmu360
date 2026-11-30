@@ -3,7 +3,7 @@
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
-use AIArmada\Communications\Models\NotificationInbox;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Api\NotificationInboxManagement;
 use App\Features\Communications\EntryPoints\Livewire\NotificationBell;
 use App\Features\Communications\EntryPoints\Livewire\NotificationsIndex;

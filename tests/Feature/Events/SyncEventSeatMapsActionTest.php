@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Seating\Models\SeatMap;
+use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use App\Features\Events\Actions\Authoring\SyncEventSeatMapsAction;
 use App\Features\Events\Models\Event;
 

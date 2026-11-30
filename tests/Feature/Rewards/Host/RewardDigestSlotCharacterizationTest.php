@@ -9,7 +9,7 @@ declare(strict_types=1);
 // preserved; and replay of sending/sent/cancelled slots. These tests
 // record current behavior only — no behavior changes.
 
-use AIArmada\Rewards\Actions\GrantRewardBadgeAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\GrantRewardBadgeAction;
 use App\Features\Rewards\Actions\GratitudeDigests\DispatchDueRewardDigestsAction;
 use App\Features\Rewards\Actions\GratitudeDigests\PlanRewardGratitudeDigestAction;
 use App\Features\Rewards\Models\RewardDigestSlot;

@@ -2,7 +2,7 @@
 
 namespace App\Features\Engagement\EntryPoints\Http\Data;
 
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use Illuminate\Support\Arr;
 use Spatie\LaravelData\Data;
 

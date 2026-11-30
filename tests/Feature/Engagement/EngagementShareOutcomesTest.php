@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use AIArmada\Engagement\Models\Bookmark;
-use AIArmada\Engagement\Models\Follow;
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Features\Engagement\Contributors\EngagementAccountLifecycleContributor;
 use App\Features\Events\Actions\Delete\CleanupEventAction;

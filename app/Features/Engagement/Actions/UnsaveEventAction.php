@@ -7,7 +7,7 @@ namespace App\Features\Engagement\Actions;
 use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Contracts\EngagementManager;
-use AIArmada\Engagement\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Contracts\Auth\Authenticatable;

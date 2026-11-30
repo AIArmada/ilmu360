@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Actions;
 
-use AIArmada\Membership\Channels\EmailInvitationChannel;
-use AIArmada\Membership\Channels\InvitationChannelManager;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Data\InvitationDeliveryData;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;

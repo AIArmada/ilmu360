@@ -6,7 +6,7 @@ namespace App\Features\Events\Services;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\RegistrationMode;
-use AIArmada\Ticketing\Enums\PricingMode;
+use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Events\Actions\Authoring\ApplyChangeAnnouncementMutationsAction;
 use App\Features\Events\Actions\Authoring\ApplyEventContributionAction;
 use App\Features\Events\Actions\Authoring\ConfigureEventAdmissionAction;

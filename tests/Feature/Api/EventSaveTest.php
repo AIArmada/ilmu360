@@ -1,7 +1,7 @@
 <?php
 
 use AIArmada\Engagement\Contracts\EngagementManager;
-use AIArmada\Engagement\Models\EngagementCounter;
+use AIArmada\Engagement\Features\Counters\Models\EngagementCounter;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Support\Integration;
 
-use AIArmada\Communications\Models\CommunicationDestination;
-use AIArmada\Communications\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
+use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 
 /** Internal package-backed lookups for Communications delivery resolvers. */
 final readonly class NotificationRecipientSettingsLookup

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Communications\Services;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Communications\Models\NotificationInbox;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Actions\Inbox\MarkAllNotificationInboxMessagesReadAction;
 use App\Features\Communications\Actions\Inbox\MarkNotificationInboxMessageReadAction;
 use App\Features\Communications\Api\NotificationInboxManagement;

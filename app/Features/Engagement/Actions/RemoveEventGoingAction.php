@@ -8,7 +8,7 @@ use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Contracts\EngagementCounterService;
 use AIArmada\Engagement\Contracts\EngagementManager;
 use AIArmada\Engagement\Contracts\Respondable;
-use AIArmada\Engagement\Models\Response;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Contracts\Auth\Authenticatable;

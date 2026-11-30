@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\Rewards\Enums\RewardSourceFraudStatus;
+use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Rewards\Queries\ActivityRewardSourceFactReader;
