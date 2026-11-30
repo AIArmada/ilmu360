@@ -58,7 +58,7 @@
       "rule": "architecture.writeLocation",
       "file": "app/Features/Persons/Actions/SyncPersonTitleAssignmentsAction.php",
       "target": "table:title_assignments",
-      "model": "AIArmada\\Persons\\Models\\TitleAssignment",
+      "model": "AIArmada\\Persons\\Features\\Titles\\Models\\TitleAssignment",
       "reason": "The Persons package owns title assignments and has no assignment mutation action; this exact Persons action synchronizes them.",
       "owner": "Persons",
       "expires": "2027-06-30"
@@ -67,7 +67,7 @@
       "rule": "architecture.writeLocation",
       "file": "app/Features/Events/Actions/Authoring/ConfigureEventAdmissionAction.php",
       "target": "table:ticket_ticket_type_seating_options",
-      "model": "AIArmada\\Ticketing\\Models\\TicketTypeSeatingOption",
+      "model": "AIArmada\\Ticketing\\Features\\TicketTypes\\Models\\TicketTypeSeatingOption",
       "reason": "Events admission setup writes the package TicketTypeSeatingOption model, whose configured application default is the package-canonical ticket_ticket_type_seating_options table.",
       "owner": "Events",
       "expires": "2027-06-30"
@@ -76,7 +76,7 @@
       "rule": "architecture.writeLocation",
       "file": "app/Features/Events/Actions/Submission/CompleteEventSubmissionWritesAction.php",
       "target": "table:contact_methods",
-      "model": "AIArmada\\Contacting\\Models\\ContactMethod",
+      "model": "AIArmada\\Contacting\\Features\\ContactMethods\\Models\\ContactMethod",
       "relation": "contactMethods",
       "relation_owner": "App\\Features\\Events\\Models\\EventSubmission",
       "reason": "E2b records guest submitter contacts on the event submission through the Contacting package relation; Contacting remains the canonical owner.",
