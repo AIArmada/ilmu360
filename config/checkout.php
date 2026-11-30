@@ -17,6 +17,7 @@ use AIArmada\Orders\Models\Order;
 return [
     'database' => [
         'table_prefix' => env('CHECKOUT_TABLE_PREFIX', env('COMMERCE_TABLE_PREFIX', '')),
+        'json_column_type' => env('CHECKOUT_JSON_COLUMN_TYPE', 'jsonb'),
         'tables' => [
             'checkout_sessions' => 'checkout_sessions',
         ],
@@ -48,6 +49,8 @@ return [
             'calculate_shipping' => true,
             'calculate_tax' => true,
             'reserve_inventory' => true,
+            'reserve_scoped_capacity' => true,
+            'commit_scoped_capacity' => true,
             'process_payment' => true,
             'persist_customer' => true,
             'create_order' => true,
@@ -64,6 +67,7 @@ return [
             'calculate_shipping',
             'calculate_tax',
             'reserve_inventory',
+            'reserve_scoped_capacity',
             'process_payment',
             'persist_customer',
             'create_order',
@@ -71,10 +75,16 @@ return [
             'record_checkout_share_provenance',
             'issue_event_passes',
             'dispatch_documents',
+            'commit_scoped_capacity',
         ],
     ],
 
+    'checkout_actor' => [
+        'allowed_types' => [],
+    ],
+
     'integrations' => [
+        'scoped_capacity' => ['reservation_ttl' => 900],
         'inventory' => [
             'enabled' => true,
             'validate_stock' => true,
@@ -146,13 +156,36 @@ return [
         'prefix' => env('CHECKOUT_ROUTE_PREFIX', 'checkout'),
         'middleware' => ['web'],
         'callbacks' => [
-            'success' => 'payment/success',
-            'failure' => 'payment/failure',
-            'cancel' => 'payment/cancel',
+            'success' => [
+                'chip' => 'payment/chip/success',
+                'cashier-chip' => 'payment/cashier-chip/success',
+                'cashier' => 'payment/cashier/success',
+            ],
+            'failure' => [
+                'chip' => 'payment/chip/failure',
+                'cashier-chip' => 'payment/cashier-chip/failure',
+                'cashier' => 'payment/cashier/failure',
+            ],
+            'cancel' => [
+                'chip' => 'payment/chip/cancel',
+                'cashier-chip' => 'payment/cashier-chip/cancel',
+                'cashier' => 'payment/cashier/cancel',
+            ],
         ],
         'webhook_prefix' => env('CHECKOUT_WEBHOOK_PREFIX', 'webhooks'),
-        'webhook_path' => 'checkout',
         'webhook_middleware' => ['api'],
+        'webhooks' => [
+            'chip' => [
+                'path' => 'chip',
+                'config' => 'checkout.webhook.chip',
+                'gateways' => ['chip', 'cashier-chip'],
+            ],
+            'stripe' => [
+                'path' => 'stripe',
+                'config' => 'checkout.webhook.stripe',
+                'gateways' => ['cashier'],
+            ],
+        ],
     ],
 
     'redirects' => [
@@ -176,6 +209,9 @@ return [
     'webhooks' => [
         'verify_signature' => env('CHECKOUT_WEBHOOK_VERIFY_SIGNATURE', true),
         'log_channel' => env('CHECKOUT_WEBHOOK_LOG_CHANNEL'),
+        'stripe' => [
+            'secret' => env('CHECKOUT_STRIPE_WEBHOOK_SECRET'),
+        ],
     ],
 
     'documents' => [

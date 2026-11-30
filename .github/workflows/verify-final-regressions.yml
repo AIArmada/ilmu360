@@ -36,6 +36,8 @@ jobs:
           --health-retries 5
     env:
       APP_ENV: testing
+      CHIP_COLLECT_API_KEY: ci-test-key
+      CHIP_COLLECT_BRAND_ID: ci-test-brand
       ILMU360_TEST_POSTGRES: '1'
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       DB_CONNECTION: pgsql

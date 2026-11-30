@@ -13,6 +13,8 @@ permissions:
 
 env:
   APP_ENV: testing
+  CHIP_COLLECT_API_KEY: ci-test-key
+  CHIP_COLLECT_BRAND_ID: ci-test-brand
   APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
 concurrency:
