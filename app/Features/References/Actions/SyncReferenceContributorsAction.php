@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\References\Actions;
 
+use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceContributorRole;
+use AIArmada\References\Models\Reference;
 use AIArmada\References\Models\ReferenceContributor;
 use App\Features\References\Support\ReferencePayload;
 use App\Platform\Models\MorphModelResolver;
@@ -37,25 +39,27 @@ final readonly class SyncReferenceContributorsAction
             }
         }
 
-        if (! method_exists($reference, 'syncContributors')) {
-            return;
+        if (! $reference instanceof Reference) {
+            throw new \InvalidArgumentException('A package reference is required.');
         }
 
         $personClass = MorphModelResolver::resolve('person');
 
-        $reference->syncContributors(
+        $canonical = (new Reference)->setConnection($reference->getConnectionName())->newQuery()->whereKey($reference->getKey())->firstOrFail();
+        app(SyncReferenceContributors::class)->handle(
+            $canonical,
             ReferenceContributorRole::Author,
             (new $personClass)->getMorphClass(),
             $normalized,
         );
+
+        $reference->unsetRelation('authorLinks');
+        $reference->unsetRelation('authors');
     }
 
     public function clear(Model $reference): void
     {
-        ReferenceContributor::query()
-            ->where('reference_id', (string) $reference->getKey())
-            ->where('role', ReferenceContributorRole::Author->value)
-            ->delete();
+        $this->sync($reference, []);
 
         $reference->unsetRelation('authorLinks');
         $reference->unsetRelation('authors');

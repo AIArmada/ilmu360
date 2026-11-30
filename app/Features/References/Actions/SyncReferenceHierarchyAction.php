@@ -16,7 +16,6 @@ final readonly class SyncReferenceHierarchyAction
 {
     public function __construct(
         private GenerateReferenceSlugAction $generateReferenceSlug,
-        private SyncReferenceContributorsAction $syncContributors,
         private SyncReferenceSearchIndexAction $syncSearchIndex,
     ) {}
 
@@ -38,8 +37,6 @@ final readonly class SyncReferenceHierarchyAction
         $structureChanged = array_intersect(['record_kind', 'parent_id'], $changedAttributes) !== [];
 
         if ($structureChanged && ! ReferencePayload::isRoot($reference)) {
-            $this->syncContributors->clear($reference);
-
             if ($reference->relationLoaded('authors')) {
                 $reference->unsetRelation('authors');
             }
