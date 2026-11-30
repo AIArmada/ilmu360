@@ -7,6 +7,7 @@ namespace App\Features\Membership\Actions;
 use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Contracts\MembershipHook;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Queries\MembershipIdentityMapper;
 use App\Features\Membership\Api\MembershipAuthorization;
 use App\Features\Membership\Api\MemberSubjectType;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -19,8 +20,8 @@ use RuntimeException;
  * Transfer speaker ownership between two existing person members.
  *
  * The person row and both pivot rows are locked, the two pivot roles are
- * updated, the mapped scoped roles are synchronised, and the membership hooks
- * run in the same transaction. One-owner tolerance is preserved: exactly one
+ * updated, and the mapped scoped roles are synchronised in the same transaction.
+ * Membership hooks observe the committed change. One-owner tolerance is preserved: exactly one
  * owner must exist before the transfer starts.
  */
 final readonly class TransferPersonOwnershipAction
@@ -110,11 +111,16 @@ final readonly class TransferPersonOwnershipAction
 
             $this->membershipRoleSync->assignToUser($lockedPerson, $newOwner, MemberRole::Owner);
 
-            $this->membershipHook->onMemberRoleChanged($lockedPerson, $actor, MemberRole::Owner, MemberRole::Admin);
+            $subject = MembershipIdentityMapper::fromModel($lockedPerson);
+            $oldOwner = MembershipIdentityMapper::fromModel($actor);
+            $incomingOwner = MembershipIdentityMapper::fromModel($newOwner);
+            $lockedPerson->getConnection()->afterCommit(function () use ($subject, $oldOwner, $incomingOwner, $targetRole): void {
+                $this->membershipHook->onMemberRoleChanged($subject, $oldOwner, MemberRole::Owner->value, MemberRole::Admin->value);
 
-            if ($targetRole !== MemberRole::Owner) {
-                $this->membershipHook->onMemberRoleChanged($lockedPerson, $newOwner, $targetRole, MemberRole::Owner);
-            }
+                if ($targetRole !== MemberRole::Owner) {
+                    $this->membershipHook->onMemberRoleChanged($subject, $incomingOwner, $targetRole->value, MemberRole::Owner->value);
+                }
+            });
 
             return $lockedPerson->fresh() ?? $lockedPerson;
         });

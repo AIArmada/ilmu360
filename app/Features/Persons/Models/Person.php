@@ -9,6 +9,7 @@ use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Contracts\MembershipMutationGuard;
+use AIArmada\Membership\Data\MembershipIdentity;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Traits\HasMembers;
@@ -129,15 +130,16 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
             ->firstOrFail();
     }
 
-    public function assertMemberCanBeAdded(Model $member, MemberRole $role, ?Model $existingMember): void
+    public function assertMemberCanBeAdded(MembershipIdentity $member, string $role, ?string $existingRole): void
     {
         $this->lockForMembershipMutation();
 
         $currentMember = $this->currentMemberForMutation($member);
-        $observedRole = $this->memberRoleForMutation($existingMember);
+        $observedRole = $existingRole === null ? null : MemberRole::from($existingRole);
         $existingRole = $this->memberRoleForMutation($currentMember);
+        $role = MemberRole::from($role);
 
-        if ($existingMember instanceof Model && $observedRole !== $existingRole) {
+        if ($observedRole !== $existingRole) {
             throw new RuntimeException('Membership changed while this mutation was in progress. Please retry.');
         }
 
@@ -152,14 +154,15 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         }
     }
 
-    public function assertMemberCanBeRemoved(Model $member): void
+    public function assertMemberCanBeRemoved(MembershipIdentity $member, ?string $currentRole): void
     {
         $this->lockForMembershipMutation();
 
         $currentMember = $this->currentMemberForMutation($member);
+        $observedRole = $currentRole === null ? null : MemberRole::from($currentRole);
         $currentRole = $this->memberRoleForMutation($currentMember);
 
-        if ($currentMember instanceof Model && $this->memberRoleForMutation($member) !== $currentRole) {
+        if ($observedRole !== $currentRole) {
             throw new RuntimeException('Membership changed while this mutation was in progress. Please retry.');
         }
 
@@ -168,7 +171,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         }
     }
 
-    public function assertMemberRoleCanChange(Model $member, MemberRole $role): void
+    public function assertMemberRoleCanChange(MembershipIdentity $member, string $role, ?string $currentRole): void
     {
         $this->lockForMembershipMutation();
 
@@ -178,9 +181,11 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
             throw new RuntimeException('Cannot change the role of a non-member.');
         }
 
+        $observedRole = $currentRole === null ? null : MemberRole::from($currentRole);
         $currentRole = $this->memberRoleForMutation($currentMember);
+        $role = MemberRole::from($role);
 
-        if ($this->memberRoleForMutation($member) !== $currentRole) {
+        if ($observedRole !== $currentRole) {
             throw new RuntimeException('Membership changed while this mutation was in progress. Please retry.');
         }
 
@@ -231,10 +236,14 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         return MemberRole::fromSpatieRoleName((string) $pivot->getAttribute('role'));
     }
 
-    private function currentMemberForMutation(Model $member): ?Model
+    private function currentMemberForMutation(MembershipIdentity $member): ?Model
     {
+        if ($member->type !== (new User)->getMorphClass()) {
+            throw new AuthorizationException('Invalid membership identity.');
+        }
+
         return $this->members()
-            ->whereKey($member->getKey())
+            ->whereKey($member->id)
             ->lockForUpdate()
             ->first();
     }

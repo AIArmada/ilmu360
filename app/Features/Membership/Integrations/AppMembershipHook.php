@@ -3,10 +3,12 @@
 namespace App\Features\Membership\Integrations;
 
 use AIArmada\Membership\Contracts\MembershipHook;
+use AIArmada\Membership\Data\MembershipIdentity;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Api\PublicSubmissionLockSweeper;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
@@ -16,23 +18,50 @@ readonly class AppMembershipHook implements MembershipHook
         private PublicSubmissionLockSweeper $publicSubmissionLockService,
     ) {}
 
-    public function onMemberAdded(Model $subject, Model $user, MemberRole $role): void
+    public function onMemberAdded(MembershipIdentity $subject, MembershipIdentity $user, string $role): void
     {
+        $subject = $this->resolve($subject);
+        $user = $this->resolve($user);
+        if ($subject === null || $user === null) {
+            return;
+        }
+
+        $role = MemberRole::from($role);
         $this->recordMemberSyncAudit($subject);
         $this->recordMemberRoleAudit($subject, $user, null, $role);
         $this->syncSubmissionLock($subject);
     }
 
-    public function onMemberRemoved(Model $subject, Model $user, ?MemberRole $previousRole): void
+    public function onMemberRemoved(MembershipIdentity $subject, MembershipIdentity $user, ?string $previousRole): void
     {
+        $subject = $this->resolve($subject);
+        if ($subject === null) {
+            return;
+        }
+
         $this->syncSubmissionLock($subject);
     }
 
-    public function onMemberRoleChanged(Model $subject, Model $user, MemberRole $oldRole, MemberRole $newRole): void
+    public function onMemberRoleChanged(MembershipIdentity $subject, MembershipIdentity $user, string $oldRole, string $newRole): void
     {
+        $subject = $this->resolve($subject);
+        $user = $this->resolve($user);
+        if ($subject === null || $user === null) {
+            return;
+        }
+
+        $oldRole = MemberRole::from($oldRole);
+        $newRole = MemberRole::from($newRole);
         $this->recordMemberRoleAudit($subject, $user, $oldRole, $newRole);
 
         $this->syncSubmissionLock($subject);
+    }
+
+    private function resolve(MembershipIdentity $identity): ?Model
+    {
+        $model = MorphModelResolver::resolve($identity->type);
+
+        return $model::query()->find($identity->id);
     }
 
     private function recordMemberRoleAudit(Model $subject, Model $user, ?MemberRole $oldRole, MemberRole $newRole): void
