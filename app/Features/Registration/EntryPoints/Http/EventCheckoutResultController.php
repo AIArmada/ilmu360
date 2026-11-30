@@ -6,7 +6,7 @@ namespace App\Features\Registration\EntryPoints\Http;
 
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Orders\Actions\GenerateReceipt;
+use AIArmada\Orders\Features\Documents\Actions\GenerateReceipt;
 use AIArmada\Orders\Models\Order;
 use App\Features\Registration\Models\Registration;
 use App\Http\Controllers\Controller;

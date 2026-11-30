@@ -14,7 +14,7 @@ use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\PendingPayment;
-use AIArmada\Ticketing\Models\TicketType;
+use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Registration\Api\Enums\OfflineAdmissionPaymentMethod;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
