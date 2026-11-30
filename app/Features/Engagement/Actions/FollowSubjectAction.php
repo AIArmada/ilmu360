@@ -6,8 +6,8 @@ namespace App\Features\Engagement\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Contracts\CanInteract;
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Contracts\Followable;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Features\ShareTracking\Api\Data\ShareSubject;

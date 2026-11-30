@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Actions;
 
+use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Contracts\MembershipHook;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use App\Features\Membership\Api\MembershipAuthorization;
 use App\Features\Membership\Api\MemberSubjectType;
 use Illuminate\Auth\Access\AuthorizationException;

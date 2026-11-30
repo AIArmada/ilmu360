@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Engagement\Actions;
 
 use AIArmada\Engagement\Contracts\CanInteract;
+use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Engagement\Api\EngagementShareOutcomes;

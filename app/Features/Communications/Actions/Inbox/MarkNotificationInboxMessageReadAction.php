@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Communications\Actions\Inbox;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\Inbox\Actions\ManageInboxEntries;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Api\NotificationInboxMessageSnapshot;
 use App\Features\Communications\Support\NotificationInbox\NotificationInboxMessageSnapshotFactory;
 use App\Shared\Auth\UserMorphType;

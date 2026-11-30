@@ -36,5 +36,4 @@ final class DigestMailThrowOnceRecorder implements CommunicationRecorder
     {
         $this->inner->markFailed($communicationId, $deliveryId, $failureMessage);
     }
-
 }
