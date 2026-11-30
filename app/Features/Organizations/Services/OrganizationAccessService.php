@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\Services;
 
-use AIArmada\Organizations\Resolvers\CurrentOrganizationResolver;
 use AIArmada\Organizations\Authorization\OrganizationAuthorization;
 use AIArmada\Organizations\Enums\OrganizationStatus;
 use AIArmada\Organizations\Models\Organization;
+use AIArmada\Organizations\Resolvers\CurrentOrganizationResolver;
 use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Organizations\Api\OrganizationAccess;

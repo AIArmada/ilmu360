@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Organizations\Resolvers\CurrentOrganizationResolver as CurrentOrganizationResolverContract;
 use AIArmada\Organizations\Models\Organization;
+use AIArmada\Organizations\Resolvers\CurrentOrganizationResolver as CurrentOrganizationResolverContract;
 use AIArmada\Organizations\Resolvers\RequestCurrentOrganizationResolver;
 use App\Features\Organizations\Api\OrganizationAccess;
 use App\Features\Organizations\Api\OrganizationCommands;

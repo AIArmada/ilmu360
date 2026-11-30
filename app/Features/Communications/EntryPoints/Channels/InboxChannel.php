@@ -3,11 +3,11 @@
 namespace App\Features\Communications\EntryPoints\Channels;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Communications\Features\Inbox\Actions\DispatchInboxNotificationAction;
 use AIArmada\Communications\Contracts\CommunicationRecorder;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
-use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\Delivery\Support\GuardedDeliverySend;
+use AIArmada\Communications\Features\Inbox\Actions\DispatchInboxNotificationAction;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Api\InAppNotificationMessage;
 use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Support\Normalization\EnumMapper;

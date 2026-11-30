@@ -1,13 +1,13 @@
 <?php
 
 use AIArmada\Membership\Actions\RevokeInvitationAction;
-use AIArmada\Membership\Drivers\EmailInvitationChannel;
-use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Contracts\InvitationChannel;
 use AIArmada\Membership\Contracts\InvitationRecipientVerifier;
 use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Data\InvitationDeliveryData;
 use AIArmada\Membership\Data\InvitationRecipientData;
+use AIArmada\Membership\Drivers\EmailInvitationChannel;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use App\Features\Institutions\Actions\DeleteInstitutionAction;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Actions\AcceptSubjectMemberInvitation;

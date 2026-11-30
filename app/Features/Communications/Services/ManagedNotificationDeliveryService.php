@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Services;
 
-use AIArmada\Communications\Features\Aggregate\Actions\CancelCommunicationAction;
-use AIArmada\Communications\Features\Delivery\Actions\DispatchManagedNotificationAction;
-use AIArmada\Communications\Features\Delivery\Actions\PersistDeliveryFencingAction;
 use AIArmada\Communications\Contracts\DeliveryFencing;
 use AIArmada\Communications\Data\CommunicationContextData;
+use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
 use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\CommunicationPriority;
 use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Enums\DeliveryStatus;
-use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
-use AIArmada\Communications\Models\Communication;
+use AIArmada\Communications\Features\Aggregate\Actions\CancelCommunicationAction;
+use AIArmada\Communications\Features\Delivery\Actions\DispatchManagedNotificationAction;
+use AIArmada\Communications\Features\Delivery\Actions\PersistDeliveryFencingAction;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
+use AIArmada\Communications\Models\Communication;
 use App\Features\Communications\Api\ManagedCommunicationSnapshot;
 use App\Features\Communications\Api\ManagedDeliveryResolutionSnapshot;
 use App\Features\Communications\Api\ManagedNotificationDelivery;

@@ -6,11 +6,11 @@ declare(strict_types=1);
 // immediately when merely included, so test runners never execute it.
 
 use AIArmada\Rewards\Features\Benefits\Actions\CancelRewardBenefitGrantAction;
-use AIArmada\Rewards\Features\Points\Actions\ClawBackAwardPointsAction;
 use AIArmada\Rewards\Features\Benefits\Actions\FulfillRewardBenefitAction;
-use AIArmada\Rewards\Features\Points\Actions\MarkRewardReservationSubmittedAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RedeemRewardBenefitAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RevokeRewardBenefitGrantAction;
+use AIArmada\Rewards\Features\Points\Actions\ClawBackAwardPointsAction;
+use AIArmada\Rewards\Features\Points\Actions\MarkRewardReservationSubmittedAction;
 use AIArmada\Rewards\Features\Points\Models\RewardPointReservationSubmission;
 use AIArmada\Vouchers\Features\Lifecycle\Actions\RecordVoucherUsage;
 use Akaunting\Money\Currency;

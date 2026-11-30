@@ -7,11 +7,11 @@ declare(strict_types=1);
 // delegation, explicit-vs-published version resolution, the web-vs-API signal
 // asymmetry, and the removed root enrollment action.
 
-use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
 use AIArmada\Rewards\Enums\RewardProgramMode;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentAcceptance;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollmentPeriod;
+use AIArmada\Rewards\Features\Programs\Actions\PublishRewardProgramVersionAction;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Rewards\Actions\Enrollment\EnrollRewardProgramMemberAction;

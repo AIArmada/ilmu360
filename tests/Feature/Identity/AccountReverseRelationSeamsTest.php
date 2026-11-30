@@ -3,9 +3,9 @@
 use AIArmada\Communications\Enums\NotificationFamily as PackageNotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority as PackageNotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger as PackageNotificationTrigger;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
-use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Engagement\Contracts\EngagementManager;
 use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Features\Communications\Api\NotificationInboxManagement;

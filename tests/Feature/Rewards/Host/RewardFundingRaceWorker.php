@@ -5,12 +5,12 @@ declare(strict_types=1);
 // Permanent race worker for RewardFundingRaceTest. Executed only as a standalone
 // immediately when merely included, so test runners never execute it.
 
-use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
-use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
-use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
+use AIArmada\Rewards\Features\Finance\Actions\RecordRewardFundingAction;
 use AIArmada\Rewards\Features\Finance\Persistence\RewardBudgetLedger;
+use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
@@ -144,7 +144,6 @@ try {
                 $reread = RewardBudgetLedger::balances((string) $p['program_id'], (string) $p['currency']);
                 $fresh = RewardBudgetLedger::lockedBalances(
                     (string) $p['program_id'], (string) $p['currency'],
-                    RewardBudgetLedger::lockFunding((string) $p['program_id'], (string) $p['currency']),
                 );
 
                 DB::commit();

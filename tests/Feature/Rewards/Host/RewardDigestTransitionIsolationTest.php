@@ -12,12 +12,12 @@ declare(strict_types=1);
 // approved (the later transition to Approved is an idempotent no-op), so
 // the approval-path planner call exercised here is the evaluation call.
 
-use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
-use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Contracts\RewardGratitudePlanner;
-use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardComponent;
+use AIArmada\Rewards\Enums\RewardAwardStatus;
+use AIArmada\Rewards\Features\Entitlements\Actions\EvaluateRewardEntitlementAction;
+use AIArmada\Rewards\Features\Entitlements\Actions\TransitionRewardAwardAction;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use App\Features\Rewards\Models\RewardDigestSlot;
 use Carbon\CarbonImmutable;

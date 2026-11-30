@@ -2,9 +2,9 @@
 
 namespace App\Features\Membership\EntryPoints\Livewire\Pages;
 
-use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;

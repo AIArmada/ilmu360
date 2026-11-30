@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\Rewards\Enums\RewardPayeeStatus;
 use AIArmada\Rewards\Features\Finance\Actions\RegisterRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Actions\RejectRewardPayeeAction;
 use AIArmada\Rewards\Features\Finance\Actions\VerifyRewardPayeeAction;
-use AIArmada\Rewards\Enums\RewardPayeeStatus;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
