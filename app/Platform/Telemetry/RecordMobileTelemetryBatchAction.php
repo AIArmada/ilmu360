@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Platform\Telemetry;
 
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
-use AIArmada\Signals\Features\Ingestion\EntryPoints\Http\SignalsIngestionRequestValidator;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -17,7 +17,7 @@ final readonly class RecordMobileTelemetryBatchAction
     public function __construct(
         private SignalIngestion $ingestSignalEvent,
         private ProductSignalsClientContext $clientContext,
-        private SignalsIngestionRequestValidator $requestValidator,
+        private BrowserPayloadPolicy $payloadPolicy,
     ) {}
 
     /**
@@ -60,7 +60,7 @@ final readonly class RecordMobileTelemetryBatchAction
 
         foreach ($events as $index => $event) {
             try {
-                $this->requestValidator->assertUntrustedEvent(
+                $this->payloadPolicy->assertEvent(
                     (string) $event['event_name'],
                     $event,
                 );

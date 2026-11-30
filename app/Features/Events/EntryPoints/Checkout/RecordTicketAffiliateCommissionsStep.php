@@ -6,6 +6,7 @@ namespace App\Features\Events\EntryPoints\Checkout;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Steps\AbstractCheckoutStep;
 use App\Features\Events\Api\TicketAffiliateCommissions;
 use App\Features\Events\Api\TicketAffiliateReversals;
@@ -53,7 +54,7 @@ final class RecordTicketAffiliateCommissionsStep extends AbstractCheckoutStep
             return $this->skipped('No eligible commercial ticket commissions were recorded.');
         }
 
-        $session->setStepData($this->getIdentifier(), ['registration_ids' => $recordedIds]);
+        CheckoutSessionStore::setStepData($session, $this->getIdentifier(), ['registration_ids' => $recordedIds]);
 
         return $this->success(
             sprintf('%d ticket affiliate commissions recorded.', count($recordedIds)),

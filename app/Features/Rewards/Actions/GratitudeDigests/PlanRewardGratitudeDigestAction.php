@@ -10,7 +10,6 @@ use AIArmada\Rewards\Enums\RewardMilestoneStatus;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardBadgeGrant;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardMilestoneCycle;
-use AIArmada\Rewards\Features\Programs\Actions\CreateRewardProgramAction;
 use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Features\Communications\Api\NotificationCadence;
 use App\Features\Communications\Api\NotificationTrigger;
@@ -20,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -141,7 +141,7 @@ final readonly class PlanRewardGratitudeDigestAction
                 // A concurrent plan won the slot insert; merge into it
                 // instead of duplicating the day. Every catch sits outside
                 // the transaction, PostgreSQL-safe.
-                if (! CreateRewardProgramAction::isUniqueViolation($exception)) {
+                if (! $exception instanceof UniqueConstraintViolationException) {
                     throw $exception;
                 }
 

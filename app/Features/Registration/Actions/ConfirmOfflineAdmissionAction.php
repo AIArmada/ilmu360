@@ -11,7 +11,7 @@ use AIArmada\Events\Features\Commerce\Actions\IssueEventRegistrationPassesAction
 use AIArmada\Events\Features\Commerce\Actions\SyncEventOrderRegistrationsAction;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\EventTicketScope;
-use AIArmada\Orders\Contracts\OrderServiceInterface;
+use AIArmada\Orders\Contracts\OrderPaymentConfirmation;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Orders\States\PendingPayment;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
@@ -35,7 +35,7 @@ use InvalidArgumentException;
 final readonly class ConfirmOfflineAdmissionAction
 {
     public function __construct(
-        private OrderServiceInterface $orders,
+        private OrderPaymentConfirmation $payments,
         private IssueEventRegistrationPassesAction $issuePasses,
         private SyncEventOrderRegistrationsAction $syncOrderRegistrations,
     ) {}
@@ -150,8 +150,8 @@ final readonly class ConfirmOfflineAdmissionAction
                 'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : $order->notes,
             ])->save();
 
-            $order = $this->orders->confirmPayment(
-                order: $order,
+            $this->payments->confirm(
+                orderId: (string) $order->getKey(),
                 transactionId: $reference,
                 gateway: $method->gateway(),
                 amount: (int) $order->grand_total,

@@ -14,6 +14,8 @@ use AIArmada\Events\Features\Commerce\Actions\IssueEventRegistrationPassesAction
 use AIArmada\Events\Features\Commerce\Actions\SyncEventOrderRegistrationsAction;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Platform\EventTicketScope;
+use AIArmada\Orders\Contracts\OrderFulfillment;
+use AIArmada\Orders\Contracts\OrderPaymentConfirmation;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
@@ -45,6 +47,8 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
 
     public function __construct(
         private OrderServiceInterface $orders,
+        private OrderPaymentConfirmation $payments,
+        private OrderFulfillment $fulfillment,
         private CreateRegistrationsFromOrderAction $registrations,
         private IssueEventRegistrationPassesAction $issuePasses,
         private SyncEventOrderRegistrationsAction $syncOrderRegistrations,
@@ -187,7 +191,7 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
             $unitPrice,
             $userClass,
         ): array {
-            $order = $this->orders->createOrder(
+            $intake = $this->orders->createOrder(
                 orderData: [
                     'customer_id' => (string) $actor->getKey(),
                     'customer_type' => $actor->getMorphClass(),
@@ -225,7 +229,8 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
                 intakeId: $intakeId,
             );
 
-            $orderItem = $order->items->first();
+            $order = Order::query()->forOwner()->findOrFail($intake->id);
+            $orderItem = $order->items()->first();
 
             if ($orderItem === null) {
                 throw new InvalidArgumentException('The offline admission order has no item.');
@@ -282,9 +287,11 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
 
             $passes = [];
 
-            if ($paymentState === 'confirmed') {
-                $order = $this->orders->confirmPayment(
-                    order: $order,
+            if ($paymentState === 'confirmed' && $unitPrice === 0) {
+                $this->fulfillment->confirmFree((string) $order->getKey());
+            } elseif ($paymentState === 'confirmed') {
+                $this->payments->confirm(
+                    orderId: (string) $order->getKey(),
                     transactionId: $reference,
                     gateway: $method->gateway(),
                     amount: $unitPrice,

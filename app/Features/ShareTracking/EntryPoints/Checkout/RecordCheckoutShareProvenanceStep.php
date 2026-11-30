@@ -6,6 +6,7 @@ namespace App\Features\ShareTracking\EntryPoints\Checkout;
 
 use AIArmada\Checkout\Data\StepResult;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Checkout\Steps\AbstractCheckoutStep;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -123,7 +124,7 @@ final class RecordCheckoutShareProvenanceStep extends AbstractCheckoutStep
             return $this->skipped('No event registrations to attribute.');
         }
 
-        $session->setStepData($this->getIdentifier(), ['registration_ids' => $recorded]);
+        CheckoutSessionStore::setStepData($session, $this->getIdentifier(), ['registration_ids' => $recorded]);
 
         if (! $intentValid || $failClosed > 0) {
             return $this->success(

@@ -94,8 +94,8 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
                 $recipient,
                 $notification,
                 new CommunicationContextData(
-                    category: CommunicationCategory::from($request->category),
-                    priority: CommunicationPriority::from($request->priority),
+                    category: CommunicationCategory::from($request->category)->value,
+                    priority: CommunicationPriority::from($request->priority)->value,
                     timezone: $request->timezone,
                     idempotencyKey: $request->idempotencyKey,
                     metadata: $request->metadata,
