@@ -190,6 +190,24 @@ jobs:
       - name: Check Pint (test)
         run: vendor/bin/pint --test --parallel
 
+  commerce-contracts:
+    name: Commerce namespace contracts
+    needs: [changes]
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Obtain Commerce package sources
+        run: git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
+
+      - name: Check Commerce namespace references
+        run: php tools/commerce-contract-check.php ../commerce
+
   phpstan:
     name: PHPStan
     needs: [changes, dependencies]
@@ -427,7 +445,7 @@ jobs:
 
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, browser]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, tests, browser]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
