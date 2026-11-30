@@ -5,6 +5,7 @@ on:
     branches: [main, refactor, develop]
   pull_request:
     branches: [main, refactor, develop]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -15,26 +16,33 @@ env:
   APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/refactor' }}
 
 jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       php: ${{ steps.filter.outputs.php }}
       tests: ${{ steps.filter.outputs.tests }}
+      workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
       - name: Check for changes
         uses: dorny/paths-filter@v4
         id: filter
         with:
+          base: ${{ github.ref_name }}
+          predicate-quantifier: some-with-excludes
           filters: |
             php:
               - '**/*.php'
@@ -42,163 +50,176 @@ jobs:
               - 'composer.lock'
               - 'pint.json'
               - 'rector.php'
-              - 'phpstan.neon'
+              - 'phpstan.neon*'
               - 'tools/**'
               - 'app/Features/**/feature.json'
               - '.github/workflows/quality.yml'
+              - '.github/actions/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.claude/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
             tests:
               - '**/*.php'
               - 'composer.json'
               - 'composer.lock'
-              - 'phpunit.xml'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'resources/**'
+              - 'public/**'
+              - 'vite.config.*'
+              - 'phpunit.xml*'
               - 'tests/**'
               - 'verify/**'
               - 'tools/**'
               - 'app/Features/**/feature.json'
               - '.github/workflows/quality.yml'
+              - '.github/actions/**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!.ai/**'
+              - '!.agents/**'
+              - '!.claude/**'
+              - '!.codex/**'
+              - '!.gemini/**'
+              - '!.opencode/**'
+              - '!.workbuddy-ai/**'
+            workflows:
+              - '.github/workflows/**'
+              - '.github/actions/**'
 
-  rector:
-    name: Rector (check)
+  workflow-lint:
+    name: Validate workflow configuration
     needs: changes
-    if: needs.changes.outputs.php == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Obtain sibling Commerce package sources
-        run: |
-          git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
-          test -f ../commerce/packages/commerce-support/composer.json
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.5'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pgsql
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-rector-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-rector-
-
-      - name: Create SQLite database
-        run: touch database/database.sqlite
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist
-
-      - name: Check Rector (dry-run)
-        run: vendor/bin/rector process --dry-run --ansi
-
-  pint:
-    name: Pint (check)
-    needs: changes
-    if: needs.changes.outputs.php == 'true'
+    if: needs.changes.outputs.workflows == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Obtain sibling Commerce package sources
-        run: |
-          git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
-          test -f ../commerce/packages/commerce-support/composer.json
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pgsql
-          coverage: none
-          tools: composer:v2
+          persist-credentials: false
 
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Validate workflows
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
+  dependencies:
+    name: Warm Composer dependency cache
+    needs: changes
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-pint-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-pint-
+          persist-credentials: false
 
-      - name: Create SQLite database
-        run: touch database/database.sqlite
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          cache-mode: read-write
+          download-only: 'true'
 
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist
+  rector:
+    name: Rector (check)
+    needs: [changes, dependencies]
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
+
+      - name: Restore rector cache
+        uses: actions/cache/restore@v6
+        with:
+          path: /tmp/rector_cached_files
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
+
+      - name: Check Rector (dry-run)
+        id: run-rector
+        run: vendor/bin/rector process --dry-run --no-progress-bar --ansi
+
+      - name: Save rector cache
+        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: /tmp/rector_cached_files
+          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+  pint:
+    name: Pint (check)
+    needs: [changes, dependencies]
+    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
 
       - name: Check Pint (test)
-        run: vendor/bin/pint --test
+        run: vendor/bin/pint --test --parallel
 
   phpstan:
     name: PHPStan
-    needs: changes
-    if: needs.changes.outputs.php == 'true'
+    needs: [changes, dependencies]
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Obtain sibling Commerce package sources
-        run: |
-          git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
-          test -f ../commerce/packages/commerce-support/composer.json
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pgsql
-          coverage: none
-          tools: composer:v2
-
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-phpstan-
+          persist-credentials: false
 
       - name: Create SQLite database
         run: touch database/database.sqlite
 
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+
+      - name: Restore phpstan cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            storage/phpstan
+            storage/framework/cache/architecture-phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-
 
       - name: Run PHPStan, feature boundaries and owned writes
+        id: run-phpstan
         env:
           APP_ENV: testing
           DB_CONNECTION: sqlite
@@ -208,6 +229,16 @@ jobs:
           QUEUE_CONNECTION: sync
         run: composer arch:check
 
+      - name: Save phpstan cache
+        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            storage/phpstan
+            storage/framework/cache/architecture-phpstan
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Verify optimized Platform and Laravel bootstrap
         run: |
           php artisan optimize
@@ -216,13 +247,15 @@ jobs:
           test ! -f bootstrap/cache/platform.php
 
   tests:
-    needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    needs: [changes, dependencies, phpstan]
+    if: >-
+      (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -230,6 +263,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
           --health-cmd "pg_isready -U postgres -d test"
           --health-interval 10s
           --health-timeout 5s
@@ -245,24 +280,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
-    name: Pest (PHP 8.5) - Shard ${{ matrix.shard }}/20
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    name: Pest (PHP 8.5) - Shard ${{ matrix.shard }}/18
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Obtain sibling Commerce package sources
-        run: |
-          git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
-          test -f ../commerce/packages/commerce-support/composer.json
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pgsql, gd
-          coverage: none
-          tools: composer:v2
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
 
       - name: Install Share Cards renderer runtime
         run: |
@@ -271,68 +302,35 @@ jobs:
           command -v pango-view
           php -r 'if (!extension_loaded("gd")) exit(1);'
 
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@v5
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-          restore-keys: ${{ runner.os }}-composer-
-
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist
-
-      - name: Prepare Pest worker databases
-        run: |
-          php -r '
-          $pdo = new PDO("pgsql:host=".getenv("DB_HOST").";port=".getenv("DB_PORT").";dbname=".getenv("DB_DATABASE"), getenv("DB_USERNAME"), getenv("DB_PASSWORD"));
-          foreach (["test_test_1", "test_test_2", "test_test_3", "test_test_4"] as $database) {
-              $query = $pdo->prepare("select 1 from pg_database where datname = ?");
-              $query->execute([$database]);
-              if ($query->fetchColumn() === false) {
-                  $pdo->exec("create database \"{$database}\"");
-              }
-          }
-          '
-
-      - name: Run tests (serial shard fallback for Paratest WrapperRunner)
+      - name: Run tests (sharded batch without Paratest WrapperRunner)
         env:
           TEST_SHARD: ${{ matrix.shard }}
+          SHARD_TOTAL: 18
         run: |
           set -euo pipefail
           mapfile -t files < <(find tests/Feature tests/Unit -type f -name '*Test.php' | LC_ALL=C sort)
-          failed=0
-          selected=0
+          shard_files=()
           for index in "${!files[@]}"; do
-            if (( index % 20 != TEST_SHARD - 1 )); then
-              continue
-            fi
-            selected=$((selected + 1))
-            echo "Testing ${files[index]}"
-            if ! vendor/bin/pest --compact "${files[index]}"; then
-              failed=1
+            if (( index % SHARD_TOTAL == TEST_SHARD - 1 )); then
+              shard_files+=("${files[index]}")
             fi
           done
-          echo "Executed ${selected} test files in shard ${TEST_SHARD}/20"
-          exit "${failed}"
+          echo "Running ${#shard_files[@]} test files in shard ${TEST_SHARD}/${SHARD_TOTAL}"
+          if (( ${#shard_files[@]} > 0 )); then
+            vendor/bin/pest --no-tia --colors=always --compact "${shard_files[@]}"
+          fi
 
   browser:
     name: Browser smoke (Chromium)
-    needs: changes
-    if: needs.changes.outputs.tests == 'true'
+    needs: [changes, dependencies, phpstan]
+    if: >-
+      (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -340,6 +338,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
           --health-cmd "pg_isready -U postgres -d test"
           --health-interval 10s
           --health-timeout 5s
@@ -354,45 +354,45 @@ jobs:
       DB_PASSWORD: postgres
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Obtain sibling Commerce package sources
-        run: |
-          git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
-          test -f ../commerce/packages/commerce-support/composer.json
-
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
+        uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pgsql, gd
-          coverage: none
-          tools: composer:v2
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version: '26'
           cache: npm
-
-      - name: Install PHP dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist
 
       - name: Build browser assets
         run: |
           npm ci
           npm run build
 
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright Chromium and system dependencies
-        run: npx playwright install --with-deps chromium
+        run: |
+          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" == "true" ]]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
 
       - name: Run real browser smoke
-        run: vendor/bin/pest --ci --trace tests/Browser/PlaywrightSmokeTest.php
+        run: vendor/bin/pest --no-tia --ci --trace tests/Browser/PlaywrightSmokeTest.php
 
       - name: Drive the runtime verification harness
         env:
@@ -407,7 +407,7 @@ jobs:
 
       - name: Upload runtime verification evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runtime-verification
           path: storage/verify-artifacts/
@@ -415,7 +415,7 @@ jobs:
 
       - name: Upload failed browser traces
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-smoke-traces
           path: |
@@ -425,23 +425,14 @@ jobs:
 
   quality:
     name: Quality
-    needs: [changes, rector, pint, phpstan, tests, browser]
+    needs: [changes, workflow-lint, dependencies, rector, pint, phpstan, tests, browser]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Summarize job results
-        run: |
-          echo "rector:  ${{ needs.rector.result }}"
-          echo "pint:    ${{ needs.pint.result }}"
-          echo "phpstan: ${{ needs.phpstan.result }}"
-          echo "tests:   ${{ needs.tests.result }}"
-           echo "browser: ${{ needs.browser.result }}"
-
       - name: Enforce required checks
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          results=("${{ needs.rector.result }}" "${{ needs.pint.result }}" "${{ needs.phpstan.result }}" "${{ needs.tests.result }}" "${{ needs.browser.result }}")
-          for r in "${results[@]}"; do
-            if [[ "$r" == "failure" || "$r" == "cancelled" ]]; then
-              exit 1
-            fi
-          done
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"

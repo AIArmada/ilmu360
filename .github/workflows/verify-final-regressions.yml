@@ -4,6 +4,7 @@ on:
     branches: [refactor]
     paths:
       - '.github/workflows/verify-final-regressions.yml'
+      - '.github/actions/**'
       - 'app/Platform/Ui/Components/EventJsonLd.php'
       - 'tests/Feature/FilamentEventResourceTest.php'
       - 'app/Features/Registration/Actions/ConfirmOfflineAdmissionAction.php'
@@ -16,10 +17,10 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -27,6 +28,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
           --health-cmd "pg_isready -U postgres -d test"
           --health-interval 10s
           --health-timeout 5s
@@ -46,39 +49,30 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-      - name: Obtain sibling Commerce sources
-        run: |
-          git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
-          test -f ../commerce/packages/commerce-support/composer.json
-      - name: Setup PHP 8.5
-        uses: shivammathur/setup-php@v2
+        uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pgsql, gd
-          coverage: none
-          tools: composer:v2
-      - name: Install dependencies
-        env:
-          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: |
-          composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-          composer install --no-interaction --no-progress --prefer-dist
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
+          cache-mode: read-write
+
       - name: Verify EventJsonLd with package Venue
         id: venue
         continue-on-error: true
-        run: |
-          vendor/bin/pest --compact tests/Feature/SignalsIntegrationTest.php
-          vendor/bin/pest --compact tests/Feature/EventShowPageTest.php
+        run: vendor/bin/pest --no-tia --compact tests/Feature/SignalsIntegrationTest.php tests/Feature/EventShowPageTest.php
       - name: Verify Filament event location editing
         id: filament
         continue-on-error: true
-        run: vendor/bin/pest --compact tests/Feature/FilamentEventResourceTest.php
+        run: vendor/bin/pest --no-tia --compact tests/Feature/FilamentEventResourceTest.php
       - name: Verify offline admissions
         id: offline
         continue-on-error: true
-        run: vendor/bin/pest --compact tests/Feature/EventOfflineAdmissionsTest.php
+        run: vendor/bin/pest --no-tia --compact tests/Feature/EventOfflineAdmissionsTest.php
       - name: Enforce gates
         if: always()
         run: |

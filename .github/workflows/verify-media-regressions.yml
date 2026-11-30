@@ -4,6 +4,7 @@ on:
     branches: [refactor]
     paths:
       - '.github/workflows/verify-media-regressions.yml'
+      - '.github/actions/**'
       - '.github/workflows/quality.yml'
       - 'app/Mcp/Tools/Concerns/DefinesMcpFileDescriptorSchema.php'
       - 'app/Mcp/Tools/Concerns/UploadsEventImage.php'
@@ -19,10 +20,10 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -30,6 +31,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
           --health-cmd "pg_isready -U postgres -d test"
           --health-interval 10s
           --health-timeout 5s
@@ -49,18 +52,18 @@ jobs:
       QUEUE_CONNECTION: sync
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-      - name: Obtain sibling Commerce sources
-        run: |
-          git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
-          test -f ../commerce/packages/commerce-support/composer.json
-      - name: Setup PHP 8.5 with GD
-        uses: shivammathur/setup-php@v2
+        uses: actions/checkout@v7
         with:
-          php-version: '8.5'
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pgsql, gd
-          coverage: none
-          tools: composer:v2
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
+          cache-mode: read-write
+
       - name: Install Pango and fontconfig
         run: |
           sudo apt-get update -qq
@@ -78,19 +81,19 @@ jobs:
       - name: MCP image upload contract
         id: mcp
         continue-on-error: true
-        run: vendor/bin/pest --compact tests/Feature/Mcp/EventImageGenerationToolTest.php
+        run: vendor/bin/pest --no-tia --compact tests/Feature/Mcp/EventImageGenerationToolTest.php
       - name: Share Cards PNG rendering
         id: share_cards
         continue-on-error: true
-        run: vendor/bin/pest --compact tests/Feature/ShareCards/Wp3ShareCardTest.php
+        run: vendor/bin/pest --no-tia --compact tests/Feature/ShareCards/Wp3ShareCardTest.php
       - name: Reference API PostgreSQL behavior
         id: reference_api
         continue-on-error: true
-        run: vendor/bin/pest --compact tests/Feature/Api/Frontend/FrontendApiParityTest.php
+        run: vendor/bin/pest --no-tia --compact tests/Feature/Api/Frontend/FrontendApiParityTest.php
       - name: Reference contributor family PostgreSQL
         id: reference_family
         continue-on-error: true
-        run: vendor/bin/pest --compact tests/Feature/ReferenceFamilyTest.php
+        run: vendor/bin/pest --no-tia --compact tests/Feature/ReferenceFamilyTest.php
 
       - name: Enforce all media and reference regression gates
         if: always()
