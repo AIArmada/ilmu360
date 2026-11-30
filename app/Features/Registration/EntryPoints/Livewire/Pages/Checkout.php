@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Registration\EntryPoints\Livewire\Pages;
 
-use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventRegistrationQuestionResolver;
 use AIArmada\Events\Data\EventRegistrationQuestionData;
