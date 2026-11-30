@@ -31,7 +31,7 @@ jobs:
           composer config --global github-oauth.github.com "$GITHUB_TOKEN"
           git -C ../commerce rev-parse HEAD
           composer require aiarmada/filament-membership:dev-main --no-update --no-interaction --no-scripts
-          composer update 'aiarmada/*' --with-all-dependencies --no-install --no-scripts --no-interaction --no-progress
+          composer update 'aiarmada/*' 'filament/*' bezhansalleh/filament-language-switch tapp/filament-auditing ysfkaya/filament-phone-input --with-all-dependencies --no-install --no-scripts --no-interaction --no-progress
           composer validate --no-check-publish
       - name: Commit resolved dependency files
         run: |
