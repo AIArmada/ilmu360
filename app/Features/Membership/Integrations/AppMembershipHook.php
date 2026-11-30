@@ -22,7 +22,7 @@ readonly class AppMembershipHook implements MembershipHook
     {
         $subject = $this->resolve($subject);
         $user = $this->resolve($user);
-        if ($subject === null || $user === null) {
+        if (! $subject instanceof Model || ! $user instanceof Model) {
             return;
         }
 
@@ -35,7 +35,7 @@ readonly class AppMembershipHook implements MembershipHook
     public function onMemberRemoved(MembershipIdentity $subject, MembershipIdentity $user, ?string $previousRole): void
     {
         $subject = $this->resolve($subject);
-        if ($subject === null) {
+        if (! $subject instanceof Model) {
             return;
         }
 
@@ -46,7 +46,7 @@ readonly class AppMembershipHook implements MembershipHook
     {
         $subject = $this->resolve($subject);
         $user = $this->resolve($user);
-        if ($subject === null || $user === null) {
+        if (! $subject instanceof Model || ! $user instanceof Model) {
             return;
         }
 
