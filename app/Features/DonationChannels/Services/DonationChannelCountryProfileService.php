@@ -95,6 +95,10 @@ final readonly class DonationChannelCountryProfileService implements DonationCha
 
     private function primaryAddressCountryId(object $owner): ?string
     {
+        if (! method_exists($owner, 'primaryAddress')) {
+            return null;
+        }
+
         if (method_exists($owner, 'unsetRelation')) {
             $owner->unsetRelation('addresses');
         }

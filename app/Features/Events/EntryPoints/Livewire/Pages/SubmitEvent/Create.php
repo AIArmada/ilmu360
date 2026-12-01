@@ -459,7 +459,7 @@ class Create extends Component implements HasActions, HasForms
         );
 
         if ($wizard instanceof Wizard) {
-            $steps = array_values($wizard->getChildSchema()->getComponents());
+            $steps = array_values($wizard->getChildSchema()?->getComponents() ?? []);
             $lastStep = end($steps);
 
             if ($lastStep instanceof Step && filled($lastStep->getKey())) {
@@ -938,7 +938,7 @@ class Create extends Component implements HasActions, HasForms
             : ($occurrence instanceof EventOccurrence ? $occurrence->title : $event->title));
         session()->flash('event_slug', $event->slug);
         session()->flash('event_status', (string) $event->status);
-        session()->flash('event_parent_visibility', $event->visibility->value);
+        session()->flash('event_parent_visibility', $event->visibility?->value);
         session()->flash('event_occurrence_visibility', $occurrence?->visibility);
         session()->flash('event_occurrence_status', $occurrence instanceof EventOccurrence ? (string) $occurrence->status : null);
         session()->flash('event_occurrence_id', $occurrence?->getKey());

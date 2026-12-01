@@ -106,7 +106,12 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
         }
 
         try {
-            return Carbon::createFromFormat('Y-m-d', $matches[0], $timezone)->startOfDay();
+            $date = Carbon::createFromFormat('Y-m-d', $matches[0], $timezone);
+            if ($date instanceof Carbon) {
+                return $date->startOfDay();
+            }
+
+            throw new \InvalidArgumentException('Invalid date.');
         } catch (Throwable) {
             throw ValidationException::withMessages([
                 SubmissionValues::prefixedKey('event_date', $validationKeyPrefix) => __('Tarikh majlis tidak sah. Sila semak semula.'),
@@ -302,7 +307,11 @@ final class SubmissionTimingPolicy implements SubmissionTimingContract
         }
 
         try {
-            $date = Carbon::createFromFormat('Y-m-d', $matches[0], $timezone)->startOfDay();
+            $date = Carbon::createFromFormat('Y-m-d', $matches[0], $timezone);
+            if (! $date instanceof Carbon) {
+                return false;
+            }
+            $date = $date->startOfDay();
         } catch (Throwable) {
             return false;
         }

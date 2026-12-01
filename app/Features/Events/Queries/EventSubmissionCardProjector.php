@@ -192,6 +192,7 @@ final readonly class EventSubmissionCardProjector
         return $details;
     }
 
+    /** @phpstan-assert-if-true Model $record */
     private function isMorph(mixed $record, string $alias): bool
     {
         return $record instanceof Model && $record->getMorphClass() === $alias;

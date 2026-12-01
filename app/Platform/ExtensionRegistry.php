@@ -21,7 +21,11 @@ final readonly class ExtensionRegistry
         return $this->slots[$slot] ?? [];
     }
 
-    /** @return list<object> */
+    /**
+     * @template T of object
+     * @param  class-string<T>|null  $expectedInterface
+     * @return ($expectedInterface is null ? list<object> : list<T>)
+     */
     public function resolve(string $slot, ?string $expectedInterface = null): array
     {
         $resolved = [];

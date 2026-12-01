@@ -1271,7 +1271,7 @@ final class EventContributionFormSchemaService implements EventContributionFormS
 
             $set(
                 $keys[$field],
-                $termsByTaxonomy->get($taxonomyCode)->pluck('event_term_id')->filter()->values()->all(),
+                $termsByTaxonomy->get($taxonomyCode)?->pluck('event_term_id')->filter()->values()->all() ?? [],
             );
         }
 

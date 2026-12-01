@@ -192,7 +192,12 @@ class AdminEventTimeMapper
         }
 
         try {
-            return Carbon::createFromFormat('Y-m-d', $matches[0], $timezone)->startOfDay();
+            $date = Carbon::createFromFormat('Y-m-d', $matches[0], $timezone);
+            if ($date instanceof Carbon) {
+                return $date->startOfDay();
+            }
+
+            throw new \InvalidArgumentException('Invalid date.');
         } catch (Throwable) {
             throw ValidationException::withMessages([
                 'data.prayer_time' => __('Masa yang dimasukkan tidak sah.'),
