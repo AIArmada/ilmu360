@@ -51,3 +51,18 @@ it('retains canonical nested Commerce settings alongside application overrides',
         ->and(config('communications.features.native_capture'))->toBe((bool) Env::get('COMMUNICATIONS_NATIVE_CAPTURE', true))
         ->and(config('communications.features'))->toHaveKeys(['auto_capture_allowlist', 'auto_capture_denylist', 'auto_capture_families', 'auto_capture_triggers', 'auto_capture_ignored_channels']);
 });
+
+it('inherits the canonical event database configuration and preserves host integration overrides', function (): void {
+    $prefix = Env::get('EVENTS_TABLE_PREFIX', '');
+
+    expect(config('events.database.json_column_type'))->toBe(Env::get('EVENTS_JSON_COLUMN_TYPE', 'jsonb'))
+        ->and(config('events.database.tables.events'))->toBe(Env::get('EVENTS_TABLE_EVENTS', $prefix.'events'))
+        ->and(config('events.database.tables.event_organizers'))->toBe(Env::get('EVENTS_TABLE_EVENT_ORGANIZERS', $prefix.'event_organizers'))
+        ->and(config('events.database.tables.event_registration_questions'))->toBe(Env::get('EVENTS_TABLE_REGISTRATION_QUESTIONS', $prefix.'event_registration_questions'))
+        ->and(config('events.search.queue_indexing'))->toBe(Env::get('EVENTS_SEARCH_QUEUE_INDEXING', false))
+        ->and(config('events.search.queue_connection'))->toBe(Env::get('EVENTS_SEARCH_QUEUE_CONNECTION'))
+        ->and(config('events.search.queue_name'))->toBe(Env::get('EVENTS_SEARCH_QUEUE_NAME'))
+        ->and(config('filament-persons.navigation.sort'))->toBe(30)
+        ->and(config('filament-persons.resources.person_relation_managers'))->toBe([])
+        ->and(config('inventory.models'))->toHaveKey('product');
+});

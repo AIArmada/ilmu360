@@ -16,6 +16,7 @@ return [
     |
     */
     'models' => [
+        'product' => null,
         'variant' => TicketType::class,
     ],
 ];

@@ -5,8 +5,10 @@ declare(strict_types=1);
 return [
     'navigation' => [
         'group' => 'Directory',
+        'sort' => 30,
     ],
     'resources' => [
+        'person_relation_managers' => [],
         'institution' => [
             'label_column' => 'name',
             'search_columns' => null,

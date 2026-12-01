@@ -40,13 +40,6 @@ return [
         'resolver' => App\Features\Prayer\Services\PrayerTimeExpressionResolver::class,
     ],
 
-    'database' => [
-        'tables' => [
-            'event_organizers' => env('EVENTS_TABLE_EVENT_ORGANIZERS', 'event_organizers'),
-            'event_registration_questions' => env('EVENTS_TABLE_REGISTRATION_QUESTIONS', 'event_registration_questions'),
-        ],
-    ],
-
     'media_extraction' => [
         'max_file_size_kb' => (int) env('AI_EVENT_MEDIA_EXTRACTION_MAX_FILE_SIZE_KB', 10240),
         'accepted_mime_types' => [
@@ -132,5 +125,11 @@ return [
 
     'search' => [
         'relation_provider' => EventCardRelationshipProvider::class,
+        'payload_resolver' => null,
+        'engine' => null,
+        'indexer' => null,
+        'queue_indexing' => env('EVENTS_SEARCH_QUEUE_INDEXING', false),
+        'queue_connection' => env('EVENTS_SEARCH_QUEUE_CONNECTION'),
+        'queue_name' => env('EVENTS_SEARCH_QUEUE_NAME'),
     ],
 ];
