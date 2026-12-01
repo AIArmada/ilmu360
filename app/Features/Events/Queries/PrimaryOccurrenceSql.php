@@ -10,9 +10,9 @@ use Illuminate\Database\PostgresConnection;
 use Illuminate\Database\SQLiteConnection;
 use InvalidArgumentException;
 
-final class PrimaryOccurrenceSql implements Expression
+final readonly class PrimaryOccurrenceSql implements Expression
 {
-    private function __construct(private readonly string $sql) {}
+    private function __construct(private string $sql) {}
 
     public function getValue(Grammar $grammar): string
     {
