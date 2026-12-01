@@ -417,9 +417,9 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
             return [];
         }
 
-        return Institution::query()->where('institutions.status', InstitutionStatus::Verified->value)
+        return array_values(Institution::query()->where('institutions.status', InstitutionStatus::Verified->value)
             ->whereKey($institutionIds)->pluck('institutions.id')
-            ->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            ->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     /**

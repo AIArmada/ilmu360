@@ -292,7 +292,7 @@ final class EventContributionFormRules
     private static function toList(mixed $value): array
     {
         if ($value instanceof Collection) {
-            return $value->all();
+            return array_values($value->all());
         }
 
         if (! is_array($value)) {

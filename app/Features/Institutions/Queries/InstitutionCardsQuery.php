@@ -164,7 +164,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
             ->map(fn (Institution $institution): array => $this->toArray($institution, false))
             ->all();
 
-        return ['items' => $items, 'total' => $total];
+        return ['items' => array_values($items), 'total' => $total];
     }
 
     /**

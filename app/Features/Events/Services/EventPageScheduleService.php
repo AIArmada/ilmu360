@@ -101,8 +101,8 @@ final readonly class EventPageScheduleService implements EventPageSchedule
             : new EloquentCollection;
 
         return [
-            'upcoming' => $upcoming->map($this->card(...))->values()->all(),
-            'past' => $past->map($this->card(...))->values()->all(),
+            'upcoming' => array_values($upcoming->map($this->card(...))->all()),
+            'past' => array_values($past->map($this->card(...))->all()),
             'upcoming_total' => $upcomingTotal,
             'past_total' => $pastTotal,
         ];

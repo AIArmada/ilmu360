@@ -83,7 +83,7 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
 
     public function tokens(string $accountId): array
     {
-        return $this->user($accountId)
+        return array_values($this->user($accountId)
             ->tokens()
             ->latest('created_at')
             ->get(['id', 'name', 'created_at', 'last_used_at'])
@@ -93,7 +93,7 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
                 createdAt: $this->immutable($token->created_at),
                 lastUsedAt: $this->immutable($token->last_used_at),
             ))
-            ->all();
+            ->all());
     }
 
     public function createToken(string $accountId, string $name): string

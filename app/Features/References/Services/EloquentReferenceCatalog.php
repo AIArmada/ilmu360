@@ -27,14 +27,14 @@ final readonly class EloquentReferenceCatalog implements ReferenceCatalog
             });
         }
 
-        return $query
+        return array_values($query
             ->limit($limit)
             ->get(['id', 'title', 'parent_id', 'record_kind', 'reference_parts', 'metadata', 'edition_number', 'edition_label', 'publisher', 'year'])
             ->map(fn (Reference $reference): array => [
                 'id' => (string) $reference->id,
                 'label' => $reference->displayTitle(),
             ])
-            ->all();
+            ->all());
     }
 
     public function authors(?string $search = null, int $limit = 50): array

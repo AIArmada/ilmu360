@@ -115,7 +115,7 @@ final readonly class EventHomepageAndCollectionQueries
         $occurrencesTable = (new EventOccurrence)->getTable();
         $nowUtc = UserDateTimeFormatter::userNow()->utc();
 
-        return DB::table("{$occurrencesTable} as occ")
+        return array_values(DB::table("{$occurrencesTable} as occ")
             ->join('events as ev', 'ev.id', '=', 'occ.event_id')
             ->where('ev.status', 'approved')
             ->where('ev.visibility', EventVisibility::Public->value)
@@ -165,8 +165,7 @@ final readonly class EventHomepageAndCollectionQueries
                 'event_id' => (string) $row->event_id,
                 'occurrence_id' => (string) $row->occurrence_id,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -439,9 +438,9 @@ final readonly class EventHomepageAndCollectionQueries
             ->get();
 
         return [
-            'items' => $matches
+            'items' => array_values($matches
                 ->map(fn (EventKeyPerson $keyPerson): array => $this->participationData($keyPerson))
-                ->all(),
+                ->all()),
             'total' => $total,
         ];
     }
@@ -635,7 +634,7 @@ final readonly class EventHomepageAndCollectionQueries
         $paginator = $query->paginate($perPage, page: max(1, $page));
 
         return [
-            'items' => $paginator->getCollection()
+            'items' => array_values($paginator->getCollection()
                 ->map(fn (Event $event): array => [
                     'id' => $event->getKey(),
                     'title' => $event->title,
@@ -646,8 +645,7 @@ final readonly class EventHomepageAndCollectionQueries
                     'registrations_count' => (int) ($event->workspace_registrations_count ?? 0),
                     'venue' => $event->venue?->only(['id', 'name']),
                 ])
-                ->values()
-                ->all(),
+                ->all()),
             'page' => $paginator->currentPage(),
             'per_page' => $paginator->perPage(),
             'total' => $paginator->total(),
@@ -960,10 +958,9 @@ final readonly class EventHomepageAndCollectionQueries
                 ->limit($limit)
                 ->get();
 
-        return $events
+        return array_values($events
             ->map(fn (Event $event): InstitutionDashboardEventCard => $this->institutionDashboardCard($event))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return list<InstitutionDashboardEventCard> */
@@ -1748,7 +1745,9 @@ final readonly class EventHomepageAndCollectionQueries
     private function personDashboardStatusLabel(mixed $status): string
     {
         if ($status instanceof \Filament\Support\Contracts\HasLabel) {
-            return $status->getLabel();
+            $label = $status->getLabel();
+
+            return $label instanceof \Illuminate\Contracts\Support\Htmlable ? $label->toHtml() : ($label ?? '');
         }
 
         if ($status instanceof BackedEnum) {
@@ -1794,9 +1793,9 @@ final readonly class EventHomepageAndCollectionQueries
         $visibleEvents->loadMissing('displayOccurrence.media');
 
         return [
-            'items' => $visibleEvents
+            'items' => array_values($visibleEvents
                 ->map(fn (Event $event): array => $this->eventListPayloads->forEvent($event)->toArray())
-                ->all(),
+                ->all()),
             'total' => (int) ($limitedEvents->first()?->getAttribute('__total_count') ?? 0),
         ];
     }

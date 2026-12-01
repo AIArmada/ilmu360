@@ -191,13 +191,12 @@ final readonly class EventScheduleOccurrencePaginator
             || (clone $parentEventQuery)->exists();
 
         return [
-            'rows' => $rows
+            'rows' => array_values($rows
                 ->map(static fn (object $row): array => [
                     'event_id' => (string) $row->event_id,
                     'occurrence_id' => (string) $row->occurrence_id,
                 ])
-                ->values()
-                ->all(),
+                ->all()),
             'total' => $total,
             'has_matching_events' => $hasMatchingEvents,
         ];

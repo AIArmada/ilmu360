@@ -44,7 +44,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
 
         $this->applySearch($query, $search);
 
-        return $query
+        return array_values($query
             ->with('names')
             ->limit(50)
             ->get(['id', 'name'])
@@ -52,7 +52,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
                 'id' => (string) $institution->id,
                 'label' => $institution->display_name,
             ])
-            ->all();
+            ->all());
     }
 
     public function roleOptions(): array

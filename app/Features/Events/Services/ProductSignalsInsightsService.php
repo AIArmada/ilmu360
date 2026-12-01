@@ -67,11 +67,11 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
             'origin_breakdown' => $this->breakdown($attributedEvents, 'client_origin', $totalEvents),
             'platform_breakdown' => $this->breakdown($attributedEvents, 'client_platform', $totalEvents),
             'transport_breakdown' => $this->breakdown($attributedEvents, 'client_transport', $totalEvents),
-            'recent_events' => $attributedEvents
+            'recent_events' => array_values($attributedEvents
                 ->take(25)
                 ->map(fn (SignalEvent $event): array => $this->recentEventRow($event))
                 ->values()
-                ->all(),
+                ->all()),
             'scorecard' => $this->scorecard($events),
         ];
     }
@@ -101,8 +101,8 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
             ->values();
 
         return [
-            'zero_result_filters' => $zeroResultFilters,
-            'supply_gaps' => $zeroResultFilters,
+            'zero_result_filters' => array_values($zeroResultFilters),
+            'supply_gaps' => array_values($zeroResultFilters),
             'search_to_outcome' => [
                 'searches' => $searches,
                 'with_results' => $withResults,

@@ -197,8 +197,8 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
 
         return [
             ...$page,
-            'upcoming' => $page['upcoming']->map(static fn (PublicScheduleLeaf $leaf): PublicScheduleRenderedCard => $render($leaf, 'upcoming'))->values()->all(),
-            'past' => $page['past']->map(static fn (PublicScheduleLeaf $leaf): PublicScheduleRenderedCard => $render($leaf, 'past'))->values()->all(),
+            'upcoming' => array_values($page['upcoming']->map(static fn (PublicScheduleLeaf $leaf): PublicScheduleRenderedCard => $render($leaf, 'upcoming'))->all()),
+            'past' => array_values($page['past']->map(static fn (PublicScheduleLeaf $leaf): PublicScheduleRenderedCard => $render($leaf, 'past'))->all()),
         ];
     }
 
