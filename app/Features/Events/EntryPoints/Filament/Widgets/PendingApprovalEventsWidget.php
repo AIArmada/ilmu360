@@ -72,10 +72,10 @@ class PendingApprovalEventsWidget extends TableWidget
                     ->label('Submitted')
                     ->getStateUsing(fn (Event $record): string => $this->getSubmissionRecordedAtLabel($record))
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('created_at', match ($direction) {
-                            'asc' => 'asc',
-                            'desc' => 'desc',
-                            default => throw new \InvalidArgumentException('Invalid sort direction.'),
-                        })),
+                        'asc' => 'asc',
+                        'desc' => 'desc',
+                        default => throw new \InvalidArgumentException('Invalid sort direction.'),
+                    })),
             ])
             ->recordActions([
                 Action::make('review')

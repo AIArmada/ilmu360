@@ -199,10 +199,10 @@ class ModerationQueue extends Page implements HasTable
                     [EventEscalationType::Priority->value],
                 )
                 ->orderBy('events.starts_at', match ($direction) {
-                            'asc' => 'asc',
-                            'desc' => 'desc',
-                            default => throw new \InvalidArgumentException('Invalid sort direction.'),
-                        })
+                    'asc' => 'asc',
+                    'desc' => 'desc',
+                    default => throw new \InvalidArgumentException('Invalid sort direction.'),
+                })
                 ->orderByDesc('events.created_at'))
             ->columns([
                 IconColumn::make('priority')
