@@ -178,8 +178,7 @@ it('renders benefit catalog and fraud stewardship tables', function (): void {
         ])
         ->assertHasNoActionErrors();
 
-    // Fraud stewardship is separately authorized: admins (award
-    // approvers) are forbidden; moderators (stewards) may enter.
+    // Fraud stewardship requires both staff membership and stewardship.
     Livewire::actingAs($this->staff)
         ->test(ListRewardFraudCases::class)
         ->assertForbidden();
@@ -189,6 +188,12 @@ it('renders benefit catalog and fraud stewardship tables', function (): void {
     $steward->assignRole('moderator');
 
     Livewire::actingAs($steward)
+        ->test(ListRewardFraudCases::class)
+        ->assertForbidden();
+
+    $steward->assignRole('admin');
+
+    Livewire::actingAs($steward->refresh())
         ->test(ListRewardFraudCases::class)
         ->assertOk();
 

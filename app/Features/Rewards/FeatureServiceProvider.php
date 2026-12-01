@@ -187,7 +187,7 @@ class FeatureServiceProvider extends FeatureModule
         Gate::define('reward-platform', static fn (mixed $actor): bool => $actor instanceof AccountActor
             && $actor->hasAnyRole(['super_admin', 'admin']));
 
-        // Fraud stewardship is authorized separately from award approval.
+        // Stewardship is an additional gate on staff-only fraud administration.
         Gate::define('reward-fraud-steward', static fn (mixed $actor): bool => $actor instanceof AccountActor
             && $actor->hasAnyRole(['super_admin', 'moderator']));
     }

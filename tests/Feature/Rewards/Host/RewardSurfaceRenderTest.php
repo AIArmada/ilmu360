@@ -133,7 +133,11 @@ it('renders member rewards and finance admin surfaces within query budgets', fun
     setPermissionsTeamId(null);
     $steward->assignRole('moderator');
 
-    $this->actingAs($steward);
+    $this->actingAs($steward)->get(ListRewardFraudCases::getUrl())->assertForbidden();
+
+    $steward->assignRole('admin');
+
+    $this->actingAs($steward->refresh());
     [$fraudResponse, $fraudQueries] = renderSweepGet($this, ListRewardFraudCases::getUrl());
     $fraudResponse->assertOk();
     fwrite(STDERR, "[render-sweep] admin fraud queries: {$fraudQueries}\n");
