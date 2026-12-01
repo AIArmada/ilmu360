@@ -130,3 +130,20 @@ it('validates host lifecycle status even when model events are suppressed', func
 
     expect(fn (): bool => $reference->saveQuietly())->toThrow(ValidationException::class, 'Invalid reference status');
 });
+
+it('retains label-only host reference parts in the canonical grouped projection', function (): void {
+    $parent = Reference::factory()->create(['type' => ReferenceType::Book->value]);
+
+    $reference = Reference::factory()->create([
+        'type' => ReferenceType::Book->value,
+        'record_kind' => 'part',
+        'parent_id' => $parent->id,
+        'part_type' => 'jilid',
+        'part_number' => null,
+        'part_label' => 'Muqaddimah',
+    ])->fresh();
+
+    expect($reference->partNumberValue())->toBeNull()
+        ->and($reference->partLabelValue())->toBe('Muqaddimah')
+        ->and($reference->getPartsGrouped()[0]['value'])->toBe('Muqaddimah');
+});

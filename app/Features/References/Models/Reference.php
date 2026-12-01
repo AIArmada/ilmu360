@@ -64,7 +64,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property CarbonImmutable|null $last_state_change_at
  * @property string|null $url
  * @property string|null $language
- * @property array<int, array{type: string, value: string|null, label: string|null}>|null $reference_parts
+ * @property array<int, array{type?: string, value?: string|null, label?: string|null}>|null $reference_parts
  * @property array<string, mixed>|null $metadata
  */
 #[RouteKey('slug')]
