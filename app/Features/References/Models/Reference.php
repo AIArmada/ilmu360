@@ -100,13 +100,23 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     protected static function bootHasSlug(): void {}
 
     #[\Override]
-    protected static function booted(): void
+    public function prepareForPersistence(): void
     {
-        static::saving(static function (self $reference): void {
-            app(PrepareReferencePersistenceAction::class)->handle($reference);
-        });
+        app(PrepareReferencePersistenceAction::class)->handle($this);
 
-        parent::booted();
+        parent::prepareForPersistence();
+    }
+
+    #[\Override]
+    protected function acceptsReferenceStatus(string $status): bool
+    {
+        return in_array($status, ['draft', 'published', 'archived', 'pending', 'verified', 'rejected', 'inactive'], true);
+    }
+
+    #[\Override]
+    protected function acceptsReferencePartType(string $type): bool
+    {
+        return ReferencePartType::tryFrom($type) !== null;
     }
 
     #[\Override]

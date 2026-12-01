@@ -117,3 +117,17 @@ it('clears part fields when parent_id is blank for book references', function ()
         ->and($reference->partNumberValue())->toBeNull()
         ->and($reference->reference_parts)->toBeNull();
 });
+
+
+it('validates host lifecycle status even when model events are suppressed', function () {
+    $reference = Reference::factory()->unpublished()->create(['status' => 'inactive']);
+
+    $reference->status = 'pending';
+
+    expect($reference->saveQuietly())->toBeTrue()
+        ->and($reference->fresh()->published_at)->not->toBeNull();
+
+    $reference->status = 'unknown';
+
+    expect(fn (): bool => $reference->saveQuietly())->toThrow(ValidationException::class, 'Invalid reference status');
+});
