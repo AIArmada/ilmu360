@@ -208,7 +208,7 @@ final class ResourceIntrospection
 
     public function isCommunicationsModel(Model $record): bool
     {
-        return str_starts_with($record::class, 'AIArmada\\Communications\\Models\\');
+        return str_starts_with($record::class, 'AIArmada\\Communications\\');
     }
 
     public function communicationsRecordTitle(Model $record): ?string

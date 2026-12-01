@@ -193,11 +193,12 @@ function wp3VendorSchemaCase(): void
             $referenceRow(['owner_type' => null, 'owner_id' => null, 'slug' => 'w3-global'])
         ));
 
-        // Follows: exact actor/subject/owner uniqueness; NULL owners fine.
+        // Follows: one identity per owner, including the explicit global scope.
         $followIndexes = wp3VendorSchemaIndexes($follows);
 
         expect($followIndexes)->toHaveKey('engagement_follows_actor_subject_unique')
-            ->and($followIndexes['engagement_follows_actor_subject_unique']['unique'])->toBeTrue();
+            ->and($followIndexes['engagement_follows_actor_subject_unique']['unique'])->toBeTrue()
+            ->and($followIndexes['engagement_follows_global_unique']['unique'])->toBeTrue();
 
         $followRow = static fn (array $over): array => array_merge([
             'id' => (string) Str::uuid(), 'follower_type' => 'user', 'follower_id' => (string) Str::uuid(),
@@ -216,13 +217,18 @@ function wp3VendorSchemaCase(): void
         $nullOwner = $followRow(['owner_type' => null, 'owner_id' => null]);
 
         DB::table($follows)->insert($nullOwner);
-        DB::table($follows)->insert(array_merge($nullOwner, ['id' => (string) Str::uuid()]));
+        wp3VendorExpectsUniqueViolation(static fn (): mixed => DB::table($follows)->insert(
+            array_merge($nullOwner, ['id' => (string) Str::uuid()])
+        ));
+
+        DB::table($follows)->insert(array_merge($followBase, ['id' => (string) Str::uuid(), 'owner_id' => (string) Str::uuid()]));
 
         // Responses: same actor/subject/owner uniqueness shape.
         $responseIndexes = wp3VendorSchemaIndexes($responses);
 
         expect($responseIndexes)->toHaveKey('engagement_responses_actor_subject_unique')
             ->and($responseIndexes['engagement_responses_actor_subject_unique']['unique'])->toBeTrue()
+            ->and($responseIndexes['engagement_responses_global_unique']['unique'])->toBeTrue()
             ->and($responseIndexes)->toHaveKey('engagement_responses_subject_type_status_idx')
             ->and($responseIndexes['engagement_responses_subject_type_status_idx']['unique'])->toBeFalse();
 
@@ -244,7 +250,11 @@ function wp3VendorSchemaCase(): void
         $nullResponseOwner = $responseRow(['owner_type' => null, 'owner_id' => null]);
 
         DB::table($responses)->insert($nullResponseOwner);
-        DB::table($responses)->insert(array_merge($nullResponseOwner, ['id' => (string) Str::uuid()]));
+        wp3VendorExpectsUniqueViolation(static fn (): mixed => DB::table($responses)->insert(
+            array_merge($nullResponseOwner, ['id' => (string) Str::uuid()])
+        ));
+
+        DB::table($responses)->insert(array_merge($responseBase, ['id' => (string) Str::uuid(), 'owner_id' => (string) Str::uuid()]));
 
         // Communication preferences: the owner/channel/category assist
         // index exists with its full membership; rows insert cleanly.
