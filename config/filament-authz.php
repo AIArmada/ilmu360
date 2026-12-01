@@ -28,12 +28,14 @@ return [
 
     'role_resource' => [
         'slug' => 'authz/roles',
+        'scope_options' => null,
         'tabs' => [
             'resources' => true,
             'pages' => true,
             'widgets' => true,
             'custom_permissions' => true,
             'direct_permissions' => true,
+            'panels' => true,
         ],
         'grid_columns' => 2,
         'checkbox_columns' => 3,
@@ -53,6 +55,7 @@ return [
         'form' => [
             'fields' => ['name', 'email', 'phone', 'timezone', 'email_verified_at', 'phone_verified_at', 'password'],
             'roles' => true,
+            'role_scope_mode' => 'all',
             'permissions' => true,
         ],
         'relation_managers' => [

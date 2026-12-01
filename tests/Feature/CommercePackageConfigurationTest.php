@@ -25,3 +25,22 @@ it('preserves current Commerce configuration options in host overrides', functio
         ->and(config('filament-persons.resources.institution.label_column'))->toBe('name')
         ->and(config('filament-persons.resources.institution'))->toHaveKey('search_columns');
 });
+
+it('retains canonical nested Commerce settings alongside application overrides', function (): void {
+    expect(config('affiliates.merchant.connect_timeout_seconds'))->toBe(Env::get('AFFILIATE_NETWORK_CONNECT_TIMEOUT', 3))
+        ->and(config('affiliates.tax.pdf_driver'))->toBe(Env::get('AFFILIATES_TAX_PDF_DRIVER', 'browsershot'))
+        ->and(config('authz.scopes'))->toMatchArray(['enabled' => true, 'auto_create' => true, 'enforce' => true])
+        ->and(config('cart.database.tables.snapshots'))->toBe(Env::get('CART_SNAPSHOTS_TABLE', 'cart_snapshots'))
+        ->and(config('cart.database.json_column_type'))->toBe(Env::get('CART_JSON_COLUMN_TYPE', 'jsonb'))
+        ->and(config('persons.database.json_column_type'))->toBe(Env::get('PERSONS_JSON_COLUMN_TYPE', 'jsonb'))
+        ->and(config('ticketing.database.json_column_type'))->toBe(Env::get('TICKETING_JSON_COLUMN_TYPE', 'json'))
+        ->and(config('filament-authz.role_resource.tabs.panels'))->toBeTrue()
+        ->and(config('filament-authz.user_resource.form.role_scope_mode'))->toBe('all')
+        ->and(config('signals.database.tables.interaction_rules'))->toBe('signal_interaction_rules')
+        ->and(config('signals.database.tables.alert_deliveries'))->toBe('signal_alert_deliveries')
+        ->and(config('signals.integrations.orders.listen_for_refunded'))->toBeTrue()
+        ->and(config('signals.ingestion.browser.max_bytes'))->toBe(32768)
+        ->and(config('signals.ingestion.browser.max_string_bytes'))->toBe(2048)
+        ->and(config('signals.ingestion.trusted.replay_window_seconds'))->toBe(300)
+        ->and(config('signals.ingestion.trusted.secret'))->toBe(Env::get('SIGNALS_INGESTION_SECRET'));
+});

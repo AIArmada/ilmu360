@@ -4,8 +4,14 @@ declare(strict_types=1);
 
 return [
     'database' => [
+        'json_column_type' => env('CART_JSON_COLUMN_TYPE', 'jsonb'),
         'table' => env('CART_DB_TABLE', 'carts'),
         'conditions_table' => env('CART_CONDITIONS_TABLE', 'conditions'),
+        'tables' => [
+            'snapshots' => env('CART_SNAPSHOTS_TABLE', 'cart_snapshots'),
+            'snapshot_items' => env('CART_SNAPSHOT_ITEMS_TABLE', 'cart_snapshot_items'),
+            'snapshot_conditions' => env('CART_SNAPSHOT_CONDITIONS_TABLE', 'cart_snapshot_conditions'),
+        ],
         'ttl' => (int) env('CART_DB_TTL', 60 * 60 * 24 * 30),
         'lock_for_update' => (bool) env('CART_DB_LOCK_FOR_UPDATE', true),
     ],

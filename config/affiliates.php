@@ -334,6 +334,7 @@ return [
         'token' => env('AFFILIATE_NETWORK_TOKEN'),
         'referral_param' => env('AFFILIATE_NETWORK_REFERRAL_PARAM', 'anl'),
         'session_key' => env('AFFILIATE_NETWORK_SESSION_KEY', 'affiliate_network.link_code'),
+        'connect_timeout_seconds' => env('AFFILIATE_NETWORK_CONNECT_TIMEOUT', 3),
         'timeout_seconds' => env('AFFILIATE_NETWORK_TIMEOUT', 8),
         'auto_register_middleware' => env('AFFILIATE_NETWORK_AUTO_REGISTER_MIDDLEWARE', false),
         'middleware_group' => env('AFFILIATE_NETWORK_MIDDLEWARE_GROUP', 'web'),
@@ -347,6 +348,7 @@ return [
 
     'tax' => [
         'storage_disk' => env('AFFILIATES_TAX_STORAGE_DISK', 'local'),
+        'pdf_driver' => env('AFFILIATES_TAX_PDF_DRIVER', 'browsershot'),
         // Stored/compared in minor units (e.g. 60000 = $600.00)
         '1099_threshold' => env('AFFILIATES_TAX_1099_THRESHOLD', 60000),
         '1099_threshold_currency' => env('AFFILIATES_TAX_1099_THRESHOLD_CURRENCY', 'USD'),
