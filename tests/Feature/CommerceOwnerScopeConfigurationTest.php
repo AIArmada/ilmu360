@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Models\Series;
 use App\Features\Membership\Models\MemberInvitation;
 use Illuminate\Support\Env;
 
@@ -80,4 +82,17 @@ it('resolves the configured event model through the package owner hierarchy', fu
     ]);
 
     expect(OwnerScopeConfigFactory::forModelClass(Event::class)->enabled)->toBeFalse();
+});
+
+it('keeps series independent of global owner scoping', function (): void {
+    $series = Series::factory()->create(['slug' => 'ownerless-series']);
+
+    config()->set([
+        'commerce-support.owner.enabled' => true,
+        'events.owner.enabled' => true,
+    ]);
+
+    expect(Series::ownerScopeConfig()->enabled)->toBeFalse()
+        ->and(fn (): int => Series::query()->count())->not->toThrow(NoCurrentOwnerException::class)
+        ->and((new Series)->resolveRouteBinding($series->slug, 'slug'))->toBeInstanceOf(Series::class);
 });

@@ -44,8 +44,7 @@ class Series extends PackageEventSeries implements AuditableContract, Followable
     #[\Override]
     protected $table = 'event_series';
 
-    #[\Override]
-    protected static string $ownerScopeConfigKey = 'series.owner';
+    protected static bool $ownerScopeEnabled = false;
 
     /** @use HasFactory<SeriesFactory> */
     use AuditsModelChanges, HasFactory, HasLanguages, InteractsWithMedia;
