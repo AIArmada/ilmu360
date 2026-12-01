@@ -24,7 +24,7 @@ final readonly class PersonContributionProjection implements ContributionProject
     use \App\Shared\Contributions\Support\BuildsContributionDescriptors;
     use \App\Shared\Contributions\Support\BuildsContributionSubjectState;
 
-    /** @return array<string, mixed> */
+    /** @return array{accepts_partial_updates: bool, fields: list<array<string, mixed>>, conditional_rules: list<array<string, mixed>>, direct_edit_media_fields: list<string>} */
     public function contractFor(string $subjectId): array
     {
         $this->resolve($subjectId);

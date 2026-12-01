@@ -210,7 +210,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
             public_image_url: $media['public_image_url'],
             logo_url: $media['logo_url'],
             cover_url: $media['cover_url'],
-            country: CountryData::fromAddress($institution->primaryAddress())?->toArray(),
+            country: CountryData::fromAddress($institution->primaryAddress())?->payload(),
             location: $location !== '' ? $location : null,
             distance_km: $distanceKm,
             is_following: $isFollowing,

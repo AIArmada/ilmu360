@@ -136,7 +136,7 @@ final readonly class SpatialAddressQuery
             $radiusMeters = $radiusKm * 1000.0;
 
             $query
-                ->whereRaw("{$addressesAlias}.location is not null")
+                ->whereNotNull("{$addressesAlias}.location")
                 ->whereRaw("ST_DWithin({$addressesAlias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)", [$lng, $lat, $radiusMeters])
                 ->selectRaw("(ST_Distance({$addressesAlias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0) as distance_km", [$lng, $lat])
                 ->orderBy('distance_km');
@@ -150,8 +150,8 @@ final readonly class SpatialAddressQuery
         $distanceBindings = GeoDistance::haversineBindings($lat, $lng);
 
         $query
-            ->whereRaw("{$addressesAlias}.latitude is not null")
-            ->whereRaw("{$addressesAlias}.longitude is not null")
+            ->whereNotNull("{$addressesAlias}.latitude")
+            ->whereNotNull("{$addressesAlias}.longitude")
             ->whereBetween("{$addressesAlias}.latitude", [$box['min_lat'], $box['max_lat']])
             ->whereBetween("{$addressesAlias}.longitude", [$box['min_lng'], $box['max_lng']])
             ->selectRaw("{$distanceSql} as distance_km", $distanceBindings)

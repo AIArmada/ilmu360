@@ -614,7 +614,7 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
         $offset = self::publicDirectoryOrderOffset(self::publicDirectorySessionSeed());
         $idExpression = $this->publicDirectoryOrderIdExpression($query);
 
-        $query->orderByRaw("substr({$idExpression}, {$offset}, 32)")
+        $query->orderByRaw("substr({$idExpression}, ?, 32)", [$offset])
             ->orderByRaw($idExpression.' asc');
     }
 
@@ -668,6 +668,7 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
 
     /**
      * @param  Builder<self>  $query
+     * @return literal-string
      */
     private function publicDirectoryOrderIdExpression(Builder $query): string
     {

@@ -133,7 +133,7 @@ final readonly class PersonCardsQuery implements PersonCards
             verified_by: $person->getAttribute('verified_by'),
             events_count: (int) ($person->events_count ?? 0),
             avatar_url: (string) $person->public_avatar_url,
-            country: CountryData::fromAddress($person->primaryAddress())?->toArray(),
+            country: CountryData::fromAddress($person->primaryAddress())?->payload(),
             is_following: $isFollowing,
         )->toArray();
     }

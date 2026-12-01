@@ -688,7 +688,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         $offset = self::publicDirectoryOrderOffset($sessionSeed ?? self::publicDirectorySessionSeed());
         $idExpression = self::publicDirectoryOrderIdExpression($query);
 
-        $query->orderByRaw("substr({$idExpression}, {$offset}, 32)")
+        $query->orderByRaw("substr({$idExpression}, ?, 32)", [$offset])
             ->orderByRaw($idExpression.' asc');
     }
 
@@ -742,6 +742,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
 
     /**
      * @param  Builder<self>  $query
+     * @return literal-string
      */
     private function publicDirectoryOrderIdExpression(Builder $query): string
     {

@@ -53,10 +53,8 @@ final class ClaimGuestSubmissionsAction implements GuestEventSubmissionClaims, G
         $submissions = EventModel::query('event_submission')
             ->whereNull('submitter_id')
             ->whereHas('contactMethods', function (Builder $query) use ($email): void {
-                $value = $query->getQuery()->getGrammar()->wrap('value');
-
                 $query->where('type', ContactMethodType::Email->value)
-                    ->whereRaw('LOWER('.$value.') = ?', [mb_strtolower($email)]);
+                    ->whereRaw('LOWER("value") = ?', [mb_strtolower($email)]);
             })
             ->with('event')
             ->get();
