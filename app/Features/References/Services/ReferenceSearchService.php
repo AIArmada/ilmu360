@@ -383,10 +383,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 ->orWhereLike('references.publisher', "%{$normalizedSearch}%")
                 ->orWhereLike('references.description', "%{$normalizedSearch}%")
                 ->orWhereLike('references.edition_label', "%{$normalizedSearch}%")
-                ->orWhereLike($this->numericSearchColumn($innerQuery, 'edition_number'), "%{$normalizedSearch}%")
+                ->orWhereLike($this->numericSearchColumn('edition_number'), "%{$normalizedSearch}%")
                 ->orWhereLike('references.isbn', "%{$normalizedSearch}%")
                 ->orWhereLike('references.language', "%{$normalizedSearch}%")
-                ->orWhereLike($this->numericSearchColumn($innerQuery, 'year'), "%{$normalizedSearch}%")
+                ->orWhereLike($this->numericSearchColumn('year'), "%{$normalizedSearch}%")
                 ->orWherePartTextLike("%{$normalizedSearch}%");
 
             if (preg_match('/^(?:cetakan|edisi|edition)\s+(\d+)$/i', $normalizedSearch, $editionMatch) === 1) {
@@ -406,10 +406,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                             ->orWhereLike('references.publisher', "%{$token}%")
                             ->orWhereLike('references.description', "%{$token}%")
                             ->orWhereLike('references.edition_label', "%{$token}%")
-                            ->orWhereLike($this->numericSearchColumn($singleTokenQuery, 'edition_number'), "%{$token}%")
+                            ->orWhereLike($this->numericSearchColumn('edition_number'), "%{$token}%")
                             ->orWhereLike('references.isbn', "%{$token}%")
                             ->orWhereLike('references.language', "%{$token}%")
-                            ->orWhereLike($this->numericSearchColumn($singleTokenQuery, 'year'), "%{$token}%")
+                            ->orWhereLike($this->numericSearchColumn('year'), "%{$token}%")
                             ->orWherePartTextLike("%{$token}%");
                     });
                 }
@@ -443,7 +443,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 foreach ($patterns as $pattern) {
                     $candidateQuery
                         ->orWhereAuthorNameLike($pattern)
-                        ->orWhereLike($this->numericSearchColumn($candidateQuery, 'edition_number'), $pattern);
+                        ->orWhereLike($this->numericSearchColumn('edition_number'), $pattern);
                 }
             });
         }
@@ -460,19 +460,18 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
                 $candidateQuery
                     ->orWhereAuthorNameLike($pattern)
-                    ->orWhereLike($this->numericSearchColumn($candidateQuery, 'edition_number'), $pattern);
+                    ->orWhereLike($this->numericSearchColumn('edition_number'), $pattern);
             }
         });
     }
 
-    /**
-     * @param  Builder<Reference>  $query
-     */
-    private function numericSearchColumn(Builder $query, string $column): ExpressionContract
+    private function numericSearchColumn(string $column): ExpressionContract
     {
-        $wrapped = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($column));
-
-        return new Expression('CAST('.$wrapped.' AS TEXT)');
+        return new Expression(match ($column) {
+            'edition_number' => 'CAST("references"."edition_number" AS TEXT)',
+            'year' => 'CAST("references"."year" AS TEXT)',
+            default => throw new \InvalidArgumentException('Unsupported numeric reference search column.'),
+        });
     }
 
     /**
@@ -481,7 +480,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
     {
-        $wrappedTitleColumn = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn('title'));
+        $wrappedTitleColumn = '"references"."title"';
 
         return $query
             ->orderByRaw(

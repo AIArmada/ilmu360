@@ -204,7 +204,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
      * contexts (console, sync driver); a cache outage there must degrade
      * to hardcoded timing, not abort the submit.
      *
-     * @param  array<string, mixed>  $scope
+     * @param  array{zone: string, year_month: string, country: string}|array{provider: string, cell: string, date: string, country: string, lat: float, lng: float, timezone: string, method?: string|null, madhab?: string|null}  $scope
      */
     private function dispatchRefresh(string $kind, array $scope): void
     {

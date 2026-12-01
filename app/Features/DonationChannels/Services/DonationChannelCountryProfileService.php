@@ -68,10 +68,20 @@ final readonly class DonationChannelCountryProfileService implements DonationCha
      */
     public function currencyOptions(): array
     {
-        $options = $this->catalogCache->rememberAddressOptions(
+        $cachedOptions = $this->catalogCache->rememberAddressOptions(
             'currencies',
             static fn (): array => Currency::query()->orderBy('code')->pluck('code', 'code')->all(),
         );
+
+        $options = [];
+
+        foreach ($cachedOptions as $code => $label) {
+            if (! is_string($code)) {
+                throw new \UnexpectedValueException('Currency codes must be strings.');
+            }
+
+            $options[$code] = $label;
+        }
 
         $options['MYR'] ??= 'MYR';
 

@@ -15,11 +15,21 @@ use Illuminate\Database\Eloquent\Model;
 final readonly class SyncInstitutionNamesAction
 {
     /**
-     * @param  list<array{full_name?: string, name_type?: string, language_code?: string, is_primary?: bool}>  $names
+     * @param  array<array-key, mixed>  $names
      */
     public function handle(Model $institution, array $names): void
     {
         MorphModelResolver::assert($institution, 'institution');
+
+        $rows = [];
+
+        foreach ($names as $index => $name) {
+            if (! is_array($name)) {
+                throw new \InvalidArgumentException('Institution names must be structured rows.');
+            }
+
+            $rows[$index] = $name;
+        }
 
         $institutionId = (string) $institution->getKey();
 
@@ -29,7 +39,7 @@ final readonly class SyncInstitutionNamesAction
 
         $primarySelected = false;
 
-        foreach ($names as $i => $name) {
+        foreach ($rows as $i => $name) {
             $isPrimary = (bool) ($name['is_primary'] ?? $i === 0) && ! $primarySelected;
 
             if ($isPrimary) {

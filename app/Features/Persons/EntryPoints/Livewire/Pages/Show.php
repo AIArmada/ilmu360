@@ -324,7 +324,6 @@ class Show extends Component
             ->orderBy("{$occurrencesTable}.created_at")
             ->orderBy("{$occurrencesTable}.id")
             ->limit(1);
-        $primaryOccurrenceSql = $primaryOccurrence->toSql();
 
         $other = $this->person->nonSpeakerEventKeyPeople()
             ->whereHas('event', function (Builder $query): void {
@@ -335,7 +334,8 @@ class Show extends Component
             })
             ->with('event')
             ->reorder()
-            ->orderByRaw("({$primaryOccurrenceSql}) asc nulls last", $primaryOccurrence->getBindings())
+            ->addSelect(['primary_occurrence_sort' => $primaryOccurrence])
+            ->orderByRaw('primary_occurrence_sort asc nulls last')
             ->orderBy('sort_order')
             ->get();
 

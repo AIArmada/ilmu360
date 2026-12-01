@@ -629,7 +629,7 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
     }
 
     /**
-     * @return array<string, array<int, string>|string>
+     * @return array<string, list<string>>
      */
     protected function memberCreationRules(): array
     {
@@ -640,7 +640,7 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
     }
 
     /**
-     * @return array<string, array<int, string>|string>
+     * @return array<string, list<string>>
      */
     protected function memberRoleRules(): array
     {

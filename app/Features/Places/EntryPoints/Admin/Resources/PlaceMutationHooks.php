@@ -207,7 +207,7 @@ final readonly class PlaceMutationHooks implements AdminMutationHooks
                 'uniqueness_scope' => 'venue_spaces.slug:venue_id',
             ]),
             $this->field('code', 'string', required: false, maxLength: 255),
-            $this->field('space_type', 'string', required: false, allowedValues: VenueSpaceType::query()->where('is_active', true)->pluck('code')->all()),
+            $this->field('space_type', 'string', required: false, allowedValues: array_values(VenueSpaceType::query()->where('is_active', true)->pluck('code')->map(static fn (mixed $code): string => (string) $code)->all())),
             $this->field('capacity', 'integer', required: false, meta: [
                 'mutation_semantics' => 'replace_scalar',
                 'clear_semantics' => ['omitted' => 'preserve_existing', 'explicit_null' => 'clear_to_null'],

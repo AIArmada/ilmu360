@@ -940,7 +940,13 @@ final readonly class PangoShareCardRenderer implements ShareCardRenderer
      */
     private function allocate(GdImage $canvas, array $rgb): ?int
     {
-        $color = imagecolorallocate($canvas, $rgb[0], $rgb[1], $rgb[2]);
+        [$red, $green, $blue] = $rgb;
+
+        if ($red < 0 || $red > 255 || $green < 0 || $green > 255 || $blue < 0 || $blue > 255) {
+            throw new \InvalidArgumentException('RGB components must be between 0 and 255.');
+        }
+
+        $color = imagecolorallocate($canvas, $red, $green, $blue);
 
         return $color === false ? null : $color;
     }
