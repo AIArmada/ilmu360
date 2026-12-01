@@ -538,7 +538,7 @@ class SavedSearchesIndex extends Component
             ? app(SearchFilterLabels::class)->label('country_id', (string) $countryId)
             : null;
 
-        return filled($countryName) ? __('di :place', ['place' => $countryName]) : null;
+        return filled($countryName) ? (string) __('di :place', ['place' => $countryName]) : null;
     }
 
     /**

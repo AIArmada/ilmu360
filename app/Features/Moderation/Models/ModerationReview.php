@@ -53,7 +53,7 @@ class ModerationReview extends ModerationAction implements Auditable
     }
 
     /**
-     * @return BelongsTo<\Illuminate\Database\Eloquent\Model, $this>
+     * @return BelongsTo<\App\Features\Events\Models\Event, $this>
      */
     public function event(): BelongsTo
     {
