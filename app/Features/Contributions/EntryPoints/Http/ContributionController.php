@@ -1134,7 +1134,7 @@ class ContributionController extends FrontendController
         foreach ($directEditMediaFields as $field) {
             if ($field === 'gallery') {
                 $state[$field] = $this->multipleDirectEditMediaData(
-                    $entity->getMedia('gallery')->all(),
+                    array_values($entity->getMedia('gallery')->all()),
                     $entity instanceof Event ? ['thumb'] : ['gallery_thumb', 'thumb'],
                 );
 

@@ -38,7 +38,7 @@ final readonly class EventSearchFilterRules implements SearchFilterRules
             'filters.language_codes' => 'nullable|array',
             'filters.language_codes.*' => 'string|max:12',
             'filters.event_category_ids' => 'nullable|array',
-            'filters.event_category_ids.*' => ['uuid', Rule::in($this->catalog->validCategoryIds((array) $categoryIds))],
+            'filters.event_category_ids.*' => ['uuid', Rule::in($this->catalog->validCategoryIds(array_values((array) $categoryIds)))],
             'filters.event_format' => 'nullable|array',
             'filters.event_format.*' => ['string', Rule::in($this->catalog->allowedValues('event_format'))],
             'filters.gender' => ['nullable', 'string', Rule::in($this->catalog->allowedValues('gender'))],

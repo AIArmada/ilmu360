@@ -452,7 +452,7 @@ final readonly class PublicScheduleDiscoveryService
             return;
         }
 
-        $this->venueAddresses->prime($venueIds->all());
+        $this->venueAddresses->prime(array_values($venueIds->all()));
     }
 
     /**
@@ -680,7 +680,7 @@ final readonly class PublicScheduleDiscoveryService
             ->filter(static fn (EventScheduleFact $fact): bool => $fact->distanceKm !== null)
             ->mapWithKeys(static fn (EventScheduleFact $fact): array => [$fact->eventId => $fact->distanceKm]);
         $events = $this->scheduleEvents->hydrateScheduleEvents(
-            $eventIds,
+            array_values($eventIds),
             withOccurrenceReferences: $withOccurrenceReferences,
             distanceByEventId: $distanceByEventId->all(),
         );

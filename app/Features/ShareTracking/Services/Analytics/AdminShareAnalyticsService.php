@@ -145,7 +145,7 @@ final readonly class AdminShareAnalyticsService
         $affiliates = Affiliate::query()->withoutGlobalScope(OwnerScope::class)->with('owner')->get()
             ->filter(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarked($affiliate))
             ->values();
-        $affiliateIds = $affiliates->map(fn (Affiliate $affiliate): string => (string) $affiliate->id)->all();
+        $affiliateIds = array_values($affiliates->map(fn (Affiliate $affiliate): string => (string) $affiliate->id)->all());
         $users = $this->usersForAffiliates($affiliates);
 
         $summary = $this->summary($affiliates, $affiliateIds, $startedAt, $now);
@@ -388,7 +388,7 @@ final readonly class AdminShareAnalyticsService
             ->take($limit)
             ->values();
 
-        $topIds = $ranked->map(fn (array $row): string => (string) $row['affiliate']->id)->all();
+        $topIds = array_values($ranked->map(fn (array $row): string => (string) $row['affiliate']->id)->all());
 
         $signupsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'signup', $startedAt, $now);
         $registrationsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'event_registration', $startedAt, $now);

@@ -285,10 +285,10 @@ class Show extends Component
                 ->concat($occurrence->sessions->flatMap(fn ($session) => $session->locations)))
                 ->concat($event->sessions->flatMap(fn ($session) => $session->locations));
 
-            app(VenueAddressResolver::class)->prime($locations
+            app(VenueAddressResolver::class)->prime(array_values($locations
                 ->pluck('venue_id')
                 ->filter(static fn (mixed $id): bool => is_string($id) && $id !== '')
-                ->unique()->values()->all());
+                ->unique()->all()));
 
             if ($involveable = $event->primaryOrganizerInvolvement?->involveable) {
                 if ($involveable instanceof Institution) {
@@ -575,7 +575,7 @@ class Show extends Component
                 return collect();
             }
 
-            $ownLabels = app(SelectionCatalog::class)->languageLabelsForCodes($ownCodes->all());
+            $ownLabels = app(SelectionCatalog::class)->languageLabelsForCodes(array_values($ownCodes->all()));
 
             return $ownCodes
                 ->map(fn (string $code): string => $ownLabels[$code] ?? strtoupper($code))
@@ -596,7 +596,7 @@ class Show extends Component
             return collect();
         }
 
-        $labels = app(SelectionCatalog::class)->languageLabelsForCodes($codes);
+        $labels = app(SelectionCatalog::class)->languageLabelsForCodes(array_values($codes));
 
         return collect($codes)
             ->map(fn (string $code): string => $labels[$code] ?? strtoupper($code))

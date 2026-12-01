@@ -89,7 +89,7 @@ final readonly class PersistSessionSubmissionAction
         if (! empty($state['languages']) && is_array($state['languages'])) {
             $this->syncLanguages->handle(
                 $session,
-                EventModel::languageCodesForIds($state['languages']),
+                EventModel::languageCodesForIds(array_values($state['languages'])),
                 metadata: ['source' => 'commerce_languages'],
             );
         }

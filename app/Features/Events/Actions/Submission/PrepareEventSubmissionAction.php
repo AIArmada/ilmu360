@@ -120,7 +120,7 @@ final readonly class PrepareEventSubmissionAction
 
         $autoApproved = $scopedInstitutionId !== null;
         $personSlugSegments = $this->authoring->personSlugSegmentsForState(
-            is_array($validated['persons'] ?? null) ? $validated['persons'] : [],
+            is_array($validated['persons'] ?? null) ? array_values($validated['persons']) : [],
             $organizerKind,
             $primaryOrganizer->id,
         );

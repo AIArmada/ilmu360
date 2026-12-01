@@ -88,7 +88,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
             ->map(static fn (mixed $id): string => (string) $id)
             ->values()->all();
 
-        $leaves = $this->schedule->leavesForEventIds($eventIds)
+        $leaves = $this->schedule->leavesForEventIds(array_values($eventIds))
             ->map(fn (PublicScheduleLeaf $leaf): ?PublicScheduleLeaf => $this->speakerLeafFor($leaf, $personId))
             ->filter()
             ->values();
@@ -117,7 +117,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
             ->values();
 
         if ($sessions->isNotEmpty()) {
-            return $leaf->withSessions($sessions->map(static fn ($session): string => (string) $session->getKey())->all());
+            return $leaf->withSessions(array_values($sessions->map(static fn ($session): string => (string) $session->getKey())->all()));
         }
 
         $occurrence = $involvements->where('event_occurrence_id', $leaf->id())->whereNull('event_session_id');
@@ -237,7 +237,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
 
                 return $sessions->isEmpty()
                     ? null
-                    : $leaf->withSessions($sessions->map(static fn ($session): string => (string) $session->getKey())->all());
+                    : $leaf->withSessions(array_values($sessions->map(static fn ($session): string => (string) $session->getKey())->all()));
             })
             ->filter()
             ->values();
@@ -274,7 +274,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
             ->map(static fn (mixed $id): string => (string) $id)
             ->values()
             ->all();
-        $leaves = $this->schedule->leavesForEventIds($eventIds);
+        $leaves = $this->schedule->leavesForEventIds(array_values($eventIds));
 
         return $this->splitLeaves($leaves, $upcomingLimit, $pastLimit, $rangeFrom, $rangeTo, $filterLeaves);
     }

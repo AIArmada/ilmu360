@@ -52,7 +52,7 @@ class AdvancedEventController extends FrontendController
             'organization_id' => ['nullable', 'uuid'],
             'location_institution_id' => ['nullable', 'uuid'],
             'default_event_category_ids' => ['required', 'array', 'min:1'],
-            'default_event_category_ids.*' => ['uuid', Rule::in(app(EventCategoryCatalog::class)->validTermIds((array) $request->input('default_event_category_ids', [])))],
+            'default_event_category_ids.*' => ['uuid', Rule::in(app(EventCategoryCatalog::class)->validTermIds(array_values((array) $request->input('default_event_category_ids', []))))],
             'default_event_format' => ['required', Rule::in(array_column(EventFormat::cases(), 'value'))],
             'visibility' => ['required', Rule::in(array_column(EventVisibility::cases(), 'value'))],
             'registration_required' => ['required', 'boolean'],
