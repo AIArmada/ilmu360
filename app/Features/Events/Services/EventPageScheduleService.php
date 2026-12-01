@@ -86,7 +86,7 @@ final readonly class EventPageScheduleService implements EventPageSchedule
 
         /** @var EloquentCollection<int, Event> $upcoming */
         $upcoming = $upcomingTotal > 0
-            ? $this->query($baseQuery, $eagerLoads, $primaryEndsAt, $now, upcoming: true)
+            ? $this->query($baseQuery, $eagerLoads, PrimaryOccurrenceSql::forEndInstant($table), $now, upcoming: true)
                 ->orderBy('starts_at')
                 ->take($upcomingLimit)
                 ->get()
@@ -94,7 +94,7 @@ final readonly class EventPageScheduleService implements EventPageSchedule
 
         /** @var EloquentCollection<int, Event> $past */
         $past = $pastTotal > 0
-            ? $this->query($baseQuery, $eagerLoads, $primaryEndsAt, $now, upcoming: false)
+            ? $this->query($baseQuery, $eagerLoads, PrimaryOccurrenceSql::forEndInstant($table), $now, upcoming: false)
                 ->orderByDesc('starts_at')
                 ->take($pastLimit)
                 ->get()
@@ -126,11 +126,11 @@ final readonly class EventPageScheduleService implements EventPageSchedule
      * @param  array<int|string, string|array<string, mixed>|\Closure>  $eagerLoads
      * @return Builder<Event>
      */
-    private function query(Builder $baseQuery, array $eagerLoads, string $endInstant, CarbonInterface $now, bool $upcoming): Builder
+    private function query(Builder $baseQuery, array $eagerLoads, PrimaryOccurrenceSql $endInstant, CarbonInterface $now, bool $upcoming): Builder
     {
         return (clone $baseQuery)
             ->select('events.*')
-            ->whereRaw("{$endInstant} ".($upcoming ? '>=' : '<').' ?', [$now])
+            ->where($endInstant, $upcoming ? '>=' : '<', $now)
             ->with($eagerLoads);
     }
 

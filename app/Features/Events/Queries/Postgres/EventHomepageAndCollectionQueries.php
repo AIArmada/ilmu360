@@ -18,13 +18,13 @@ use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventDirectorySqlColumn;
 use App\Features\Events\Api\EventDirectorySqlProjection;
 use App\Features\Events\Api\EventScheduleFactSet;
-use App\Features\Events\Api\EventScheduleSql;
 use App\Features\Events\Models\Builders\EventBuilder;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Models\Series;
 use App\Features\Events\Queries\EventCategoryPresenter;
 use App\Features\Events\Queries\EventListPayloadPresenter;
+use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Places\Api\SpaceLocation;
@@ -57,7 +57,6 @@ final readonly class EventHomepageAndCollectionQueries
         private PersonLookup $personLookup,
         private ReferenceQueries $referenceQueries,
         private EventListPayloadPresenter $eventListPayloads,
-        private EventScheduleSql $eventScheduleSql,
         private PublicReferenceConstraint $publicReferenceConstraint,
         private EventCategoryPresenter $eventCategories,
         private SpaceLocation $spaceLocation,
@@ -216,7 +215,7 @@ final readonly class EventHomepageAndCollectionQueries
             Event::query()
                 ->where('institution_id', $institutionId)
                 ->active()
-                ->whereRaw($this->directionSql($past), [$now ?? now()])
+                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution.media',
                     'venue.addresses.country',
@@ -250,7 +249,7 @@ final readonly class EventHomepageAndCollectionQueries
                 ->where('person_involvements.involveable_type', 'person')
                 ->where('person_involvements.involveable_id', $personId)
                 ->active()
-                ->whereRaw($this->directionSql($past), [$now ?? now()])
+                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution',
                     'institution.media',
@@ -282,7 +281,7 @@ final readonly class EventHomepageAndCollectionQueries
             Event::query()
                 ->where('default_venue_id', $venueId)
                 ->active()
-                ->whereRaw($this->directionSql($past), [$now ?? now()])
+                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution.media',
                     'institution.addresses.country',
@@ -320,7 +319,7 @@ final readonly class EventHomepageAndCollectionQueries
                     $this->publicReferenceConstraint->apply($referenceQuery)
                         ->whereIn('references.id', $referenceIds);
                 })
-                ->whereRaw($this->directionSql($past), [$now ?? now()])
+                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution',
                     'institution.media',
@@ -355,7 +354,7 @@ final readonly class EventHomepageAndCollectionQueries
                 ->where('series_items.event_series_id', $seriesId)
                 ->where('series_items.seriesable_type', Event::class)
                 ->active()
-                ->whereRaw($this->directionSql($past), [$now ?? now()])
+                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution',
                     'institution.addresses.country',
@@ -397,7 +396,7 @@ final readonly class EventHomepageAndCollectionQueries
                     ->whereIn('events.status', Event::PUBLIC_STATUSES)
                     ->where('events.visibility', EventVisibility::Public)
                     ->whereHas('occurrences')
-                    ->whereRaw($this->directionSql($past), [$now]);
+                    ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now);
             });
 
         $total = (clone $query)->count();
@@ -1138,12 +1137,12 @@ final readonly class EventHomepageAndCollectionQueries
 
     public function institutionSpeakerCount(string $institutionId): int
     {
-        $endInstant = $this->eventScheduleSql->endInstantSql((new Event)->getTable());
+        $endInstant = PrimaryOccurrenceSql::forEndInstant();
 
         $eventIds = Event::query()
             ->where('institution_id', $institutionId)
             ->whereIn('status', Event::PUBLIC_STATUSES)
-            ->whereRaw($endInstant.' >= ?', [now()])
+            ->where($endInstant, '>=', now())
             ->select('id');
 
         return (int) DB::table('event_involvements')
@@ -1831,11 +1830,6 @@ final readonly class EventHomepageAndCollectionQueries
         }
 
         return '';
-    }
-
-    private function directionSql(bool $past): string
-    {
-        return $this->eventScheduleSql->endInstantSql((new Event)->getTable()).($past ? ' < ?' : ' >= ?');
     }
 
     /**

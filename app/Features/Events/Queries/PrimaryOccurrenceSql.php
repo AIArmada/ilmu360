@@ -2,6 +2,7 @@
 
 namespace App\Features\Events\Queries;
 
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Grammar;
@@ -39,6 +40,18 @@ final class PrimaryOccurrenceSql implements Expression
     public static function forUserTime(int $offsetMinutes, ?string $eventsTable = null): self
     {
         return new self(self::startsAtUserTimeExpression($offsetMinutes, $eventsTable));
+    }
+
+    public static function forOccurrenceUserTime(int $offsetMinutes): self
+    {
+        $column = self::tableIdentifier((new EventOccurrence)->getTable()).'.starts_at';
+        $connection = Event::query()->getConnection();
+
+        return new self(match ($connection->getDriverName()) {
+            'pgsql' => "to_char({$column} + interval '{$offsetMinutes} minutes', 'HH24:MI')",
+            'sqlite' => "strftime('%H:%M', datetime({$column}, '{$offsetMinutes} minutes'))",
+            default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
+        });
     }
 
     /**

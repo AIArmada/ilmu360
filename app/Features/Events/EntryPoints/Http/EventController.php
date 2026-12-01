@@ -921,8 +921,8 @@ class EventController extends Controller
     private function applyDhuhaPrayerTimeFilter(Builder $query, Request $request): void
     {
         $offsetMinutes = $this->userUtcOffsetMinutes($request);
-        $parentStartsAtUserTimeSql = $this->startsAtUserTimeSqlExpression($offsetMinutes);
-        $occurrenceStartsAtUserTimeSql = $this->occurrenceStartsAtUserTimeSqlExpression($offsetMinutes);
+        $parentStartsAtUserTimeSql = PrimaryOccurrenceSql::forUserTime($offsetMinutes);
+        $occurrenceStartsAtUserTimeSql = PrimaryOccurrenceSql::forOccurrenceUserTime($offsetMinutes);
 
         // An explicit prayer anchor defines the schedule bucket even when its
         // resolved clock time falls in the Dhuha morning window. In particular,
@@ -991,7 +991,7 @@ class EventController extends Controller
      *
      * @param  Builder<TModel>  $query
      */
-    private function constrainDhuhaTimeScope(Builder $query, string $startsAtUserTimeSql): void
+    private function constrainDhuhaTimeScope(Builder $query, PrimaryOccurrenceSql $startsAtUserTimeSql): void
     {
         $expression = new EventTimeExpression;
         $sessionId = $expression->qualifyColumn('event_session_id');
@@ -1035,23 +1035,10 @@ class EventController extends Controller
                         ->whereDoesntHave('timeExpressions', fn (Builder $timeQuery) => $timeQuery
                             ->whereNull($sessionId)
                             ->where('time_mode', TimingMode::PrayerRelative->value))
-                        ->whereRaw("{$startsAtUserTimeSql} >= ?", ['07:30'])
-                        ->whereRaw("{$startsAtUserTimeSql} < ?", ['11:30']);
+                        ->where($startsAtUserTimeSql, '>=', '07:30')
+                        ->where($startsAtUserTimeSql, '<', '11:30');
                 });
         });
-    }
-
-    private function occurrenceStartsAtUserTimeSqlExpression(int $offsetMinutes): string
-    {
-        $column = (new EventOccurrence)->qualifyColumn('starts_at');
-        /** @var Connection $connection */
-        $connection = Event::query()->getConnection();
-
-        return match ($connection->getDriverName()) {
-            'pgsql' => "to_char({$column} + interval '{$offsetMinutes} minutes', 'HH24:MI')",
-            'sqlite' => "strftime('%H:%M', datetime({$column}, '{$offsetMinutes} minutes'))",
-            default => throw new \InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
-        };
     }
 
     /**
@@ -1281,11 +1268,6 @@ class EventController extends Controller
         return $normalized === '' ? null : $normalized;
     }
 
-    private function databaseLikeOperator(): string
-    {
-        return $this->databaseDriver() === 'pgsql' ? 'ILIKE' : 'LIKE';
-    }
-
     /** @return literal-string */
     private function descriptionSearchSql(): string
     {
@@ -1301,11 +1283,6 @@ class EventController extends Controller
         $connection = Event::query()->getConnection();
 
         return $connection->getDriverName();
-    }
-
-    private function startsAtUserTimeSqlExpression(int $offsetMinutes): string
-    {
-        return PrimaryOccurrenceSql::startsAtUserTimeExpression($offsetMinutes);
     }
 
     private function userUtcOffsetMinutes(?Request $request = null): int
