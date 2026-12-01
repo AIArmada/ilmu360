@@ -124,9 +124,8 @@ it('rejects cross-taxonomy parents through the canonical term writer', function 
         'code' => 'cross-taxonomy-child',
         'name' => 'Cross taxonomy child',
         'parent_id' => $parent->getKey(),
-    ], $admin))->toThrow(ValidationException::class);
-
-    expect(EventTerm::query()->where('code', 'cross-taxonomy-child')->exists())->toBeFalse()
+    ], $admin))->toThrow(ValidationException::class)
+        ->and(EventTerm::query()->where('code', 'cross-taxonomy-child')->exists())->toBeFalse()
         ->and($parent->children()->exists())->toBeFalse();
 });
 
@@ -137,7 +136,6 @@ it('denies taxonomy term writes for ordinary members', function (): void {
     expect(fn () => app(ManageEventTermAction::class)->save((string) $taxonomy->getKey(), null, [
         'code' => 'unauthorized-term',
         'name' => 'Unauthorized term',
-    ], $member))->toThrow(AuthorizationException::class);
-
-    expect(EventTerm::query()->where('code', 'unauthorized-term')->exists())->toBeFalse();
+    ], $member))->toThrow(AuthorizationException::class)
+        ->and(EventTerm::query()->where('code', 'unauthorized-term')->exists())->toBeFalse();
 });

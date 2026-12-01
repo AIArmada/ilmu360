@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Policies;
 
-use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Models\User;
 
 final class EventTermPolicy
@@ -14,7 +13,7 @@ final class EventTermPolicy
         return $user->hasAnyRole(['super_admin', 'admin']);
     }
 
-    public function view(User $user, EventTerm $term): bool
+    public function view(User $user): bool
     {
         return $this->viewAny($user);
     }
@@ -24,12 +23,12 @@ final class EventTermPolicy
         return $this->viewAny($user);
     }
 
-    public function update(User $user, EventTerm $term): bool
+    public function update(User $user): bool
     {
         return $this->viewAny($user);
     }
 
-    public function delete(User $user, EventTerm $term): bool
+    public function delete(User $user): bool
     {
         return $this->viewAny($user);
     }
