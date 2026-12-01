@@ -152,10 +152,11 @@ function lcrSubmitCancelCase(TestCase $testCase): void
         $final = $request->refresh()->status;
         $balances = RewardBudgetLedger::balances((string) $program->getKey(), 'MYR');
 
-        // Exactly one terminal outcome, coherent with the ledger: either
-        // the manual submission won (Submitted + 500 reserved, cancel
-        // released it) or the cancel won (Cancelled + released, submit
-        // aborted). Never a spend on the manual rail.
+        $releaseCount = RewardBudgetMovement::query()
+            ->where('program_id', (string) $program->getKey())
+            ->where('kind', RewardBudgetMovementKind::Release->value)
+            ->count();
+
         expect($final)->toBeIn([RewardPayoutRequestStatus::Submitted, RewardPayoutRequestStatus::Cancelled])
             ->and(RewardBudgetMovement::query()
                 ->where('program_id', (string) $program->getKey())
@@ -164,11 +165,23 @@ function lcrSubmitCancelCase(TestCase $testCase): void
 
         if ($final === RewardPayoutRequestStatus::Submitted) {
             expect($balances)->toBe(['funded' => 10000, 'reserved' => 500, 'net_spent' => 0, 'available' => 9500])
-                ->and($request->refresh()->external_payout_id)
-                ->toBe('manual:reward-payout:'.$award->getKey());
+                ->and($releaseCount)->toBe(0)
+                ->and($first)->toMatchArray(['outcome' => 'done', 'status' => RewardPayoutRequestStatus::Submitted->value])
+                ->and($second['outcome'])->toBe('aborted')
+                ->and($request->external_payout_id)->toBe('manual:reward-payout:'.$award->getKey());
         } else {
             expect($balances)->toBe(['funded' => 10000, 'reserved' => 0, 'net_spent' => 0, 'available' => 10000])
-                ->and(collect([$first, $second])->pluck('outcome')->all())->toContain('aborted');
+                ->and($releaseCount)->toBe(1)
+                ->and($second)->toMatchArray(['outcome' => 'done', 'status' => RewardPayoutRequestStatus::Cancelled->value]);
+
+            if ($first['outcome'] === 'done') {
+                expect($first['status'])->toBe(RewardPayoutRequestStatus::Submitted->value)
+                    ->and($request->external_payout_id)->toBe('manual:reward-payout:'.$award->getKey())
+                    ->and(data_get($request->evidence, 'cancellation.provider_cancel_confirmed_at'))->not->toBeNull();
+            } else {
+                expect($first['outcome'])->toBe('aborted')
+                    ->and($request->external_payout_id)->toBeNull();
+            }
         }
     } finally {
         ShareMetricRaceHarness::teardown($database, $previous);
