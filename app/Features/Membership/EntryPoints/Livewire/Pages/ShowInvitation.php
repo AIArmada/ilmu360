@@ -144,7 +144,7 @@ class ShowInvitation extends Component
 
         $subjectType = $this->invitation->subject_type;
 
-        if (! $subjectType instanceof MemberSubjectType || MemberRole::tryFrom($this->invitation->role) === null) {
+        if (! $subjectType instanceof MemberSubjectType || $this->invitation->role === null || MemberRole::tryFrom($this->invitation->role) === null) {
             return __('This invitation is no longer valid.');
         }
 

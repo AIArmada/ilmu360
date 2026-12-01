@@ -354,7 +354,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         }
 
         if (! empty($filters['event_category_ids'])) {
-            $categoryIds = $this->categoryCatalog->descendantIds($this->normalizeArrayFilter($filters['event_category_ids']));
+            $categoryIds = $this->categoryCatalog->descendantIds(array_values(array_filter($this->normalizeArrayFilter($filters['event_category_ids']), is_string(...))));
 
             if ($categoryIds !== []) {
                 $filterParts[] = 'taxonomy_term_ids:['.implode(',', $categoryIds).']';

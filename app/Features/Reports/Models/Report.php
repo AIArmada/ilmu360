@@ -116,7 +116,7 @@ class Report extends BaseReport implements AuditableContract, HasMedia
         return $value ?? $this->report_type;
     }
 
-    public function setCategoryAttribute(?string $value): void
+    public function setCategoryAttribute(string $value): void
     {
         $this->report_type = $value;
     }

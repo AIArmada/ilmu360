@@ -52,7 +52,7 @@ final readonly class EventCategoryPresenter
                 $paths[(string) $node['id']] = (string) $node['path'];
             }
             if (is_array($node['children'] ?? null)) {
-                $paths += $this->paths($node['children']);
+                $paths += $this->paths(array_values(array_filter($node['children'], is_array(...))));
             }
         }
 

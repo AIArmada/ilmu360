@@ -57,7 +57,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
                 (string) $institution->id => $this->toArray(
                     $institution,
                     in_array((string) $institution->id, $followingIds, true),
-                    $distances[(string) $institution->id] ?? null,
+                    isset($distances[(string) $institution->id]) ? (float) $distances[(string) $institution->id] : null,
                 ),
             ])
             ->all();

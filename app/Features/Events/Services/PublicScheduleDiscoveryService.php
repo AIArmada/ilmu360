@@ -678,7 +678,7 @@ final readonly class PublicScheduleDiscoveryService
             ->all();
         $distanceByEventId = $facts
             ->filter(static fn (EventScheduleFact $fact): bool => $fact->distanceKm !== null)
-            ->mapWithKeys(static fn (EventScheduleFact $fact): array => [$fact->eventId => $fact->distanceKm]);
+            ->mapWithKeys(static fn (EventScheduleFact $fact): array => $fact->distanceKm === null ? [] : [$fact->eventId => $fact->distanceKm]);
         $events = $this->scheduleEvents->hydrateScheduleEvents(
             array_values($eventIds),
             withOccurrenceReferences: $withOccurrenceReferences,

@@ -16,8 +16,10 @@ final readonly class SyncPersonNameSearchAction
     {
         $person = $name->person;
 
+        $person = $person instanceof Person ? $person->fresh() : null;
+
         if ($person instanceof Person) {
-            $this->personSearchService->syncPersonRecord($person->fresh());
+            $this->personSearchService->syncPersonRecord($person);
         }
     }
 }

@@ -187,9 +187,9 @@ final class InstitutionDirectoryController extends FrontendController
         }
 
         $cards = $this->institutionCards->forIds(
-            collect($institutions->items())
+            array_values(collect($institutions->items())
                 ->map(static fn (Institution $institution): string => (string) $institution->id)
-                ->all(),
+                ->all()),
             $user instanceof User ? (string) $user->id : null,
             collect($institutions->items())
                 ->mapWithKeys(static fn (Institution $institution): array => [

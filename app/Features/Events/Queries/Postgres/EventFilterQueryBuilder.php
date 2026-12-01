@@ -298,7 +298,7 @@ final readonly class EventFilterQueryBuilder
             });
         }
 
-        $rawCategoryIds = $this->normalizeArrayFilter($filters['event_category_ids'] ?? null);
+        $rawCategoryIds = $this->uuidFilterValues($filters['event_category_ids'] ?? null);
         $categoryIds = $rawCategoryIds !== [] ? $this->categoryCatalog->descendantIds($rawCategoryIds) : [];
 
         if ($categoryIds !== []) {
@@ -1247,7 +1247,7 @@ final readonly class EventFilterQueryBuilder
     {
         return array_values(array_filter(
             $this->normalizeArrayFilter($value),
-            fn (string $candidate): bool => Str::isUuid($candidate),
+            fn (mixed $candidate): bool => is_string($candidate) && Str::isUuid($candidate),
         ));
     }
 

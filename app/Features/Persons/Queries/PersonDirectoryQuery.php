@@ -471,7 +471,7 @@ final readonly class PersonDirectoryQuery
             return;
         }
 
-        $facts = $this->scheduleReads->personDirectoryFacts($personIds);
+        $facts = $this->scheduleReads->personDirectoryFacts(array_values($personIds));
 
         foreach ($persons as $person) {
             $fact = $facts[(string) $person->getKey()] ?? [
