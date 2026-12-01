@@ -9,7 +9,7 @@ use App\Shared\Auth\AccountActor;
 
 /**
  * Grant authorization: members read, redeem, cancel, and consume their
- * own grants; fulfillment and revocation are staff-only. Stock and point
+ * own grants; fulfillment, recall, expiry and revocation are staff-only. Stock and point
  * movements stay staff-visible; members see status, quantities, and
  * their own evidence.
  */
@@ -62,6 +62,16 @@ class RewardBenefitGrantPolicy
     }
 
     public function revoke(AccountActor $user): bool
+    {
+        return $user->hasAnyRole(['super_admin', 'admin']);
+    }
+
+    public function recordRecall(AccountActor $user): bool
+    {
+        return $user->hasAnyRole(['super_admin', 'admin']);
+    }
+
+    public function expire(AccountActor $user): bool
     {
         return $user->hasAnyRole(['super_admin', 'admin']);
     }

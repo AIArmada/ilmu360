@@ -6,6 +6,7 @@ use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
 use AIArmada\Rewards\Enums\RewardProgramMode;
+use AIArmada\Rewards\Features\Benefits\Models\RewardBenefitGrant;
 use AIArmada\Rewards\Features\Enrollment\Actions\EnrollRewardMemberAction;
 use AIArmada\Rewards\Features\Entitlements\Actions\OpenRewardAppealAction;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
@@ -182,4 +183,23 @@ it('authorizes canonical funding and platform program operations only for financ
         ->and(Gate::forUser($member)->allows('record', RewardFundingSource::class))->toBeFalse()
         ->and(Gate::forUser($member)->allows('record', [RewardFundingEntry::class, $programId]))->toBeFalse()
         ->and(Gate::forUser($member)->allows('reward-platform'))->toBeFalse();
+});
+
+it('authorizes benefit recall and expiry only for staff', function (): void {
+    $member = User::factory()->create();
+    $other = User::factory()->create();
+    $staff = User::factory()->create();
+    policyAssignAdmin($staff);
+
+    $grant = new RewardBenefitGrant;
+    $grant->forceFill([
+        'recipient_type' => 'user',
+        'recipient_id' => (string) $member->getKey(),
+    ]);
+
+    foreach (['recordRecall', 'expire'] as $ability) {
+        expect(Gate::forUser($staff)->allows($ability, $grant))->toBeTrue()
+            ->and(Gate::forUser($member)->allows($ability, $grant))->toBeFalse()
+            ->and(Gate::forUser($other)->allows($ability, $grant))->toBeFalse();
+    }
 });
