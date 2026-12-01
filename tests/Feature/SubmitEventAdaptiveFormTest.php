@@ -141,7 +141,7 @@ it('uses the agama kerohanian topic for religion-specific audience questions', f
     app(EventTopicSeeder::class)->run();
 
     $component = Livewire::test(Create::class)
-        ->set('data.event_category_ids', [eventCategoryId('kelas_kursus')])
+        ->set('data.event_category_ids', eventCategoryId('kelas_kursus'))
         ->set('data.domain_tags', [adaptiveSubmitEventTopicId('pendidikan'), adaptiveSubmitEventTopicId('agama-kerohanian')]);
 
     $component
@@ -157,7 +157,7 @@ it('keeps waktu available for every event and does not classify by category alon
     app(EventTopicSeeder::class)->run();
 
     $component = Livewire::test(Create::class)
-        ->set('data.event_category_ids', [eventCategoryId('aktiviti_keagamaan')])
+        ->set('data.event_category_ids', eventCategoryId('aktiviti_keagamaan'))
         ->set('data.is_muslim_only', true)
         ->set('data.domain_tags', [adaptiveSubmitEventTopicId('pendidikan')])
         ->set('data.prayer_time', EventPrayerTime::LainWaktu->value);
@@ -184,7 +184,7 @@ it('shows discipline and issue fields for every domain but source and references
         ->assertFormFieldVisible('issue_tags')
         ->assertFormFieldVisible('source_tags')
         ->assertFormFieldVisible('references')
-        ->set('data.event_category_ids', [eventCategoryId('aktiviti_keagamaan')])
+        ->set('data.event_category_ids', eventCategoryId('aktiviti_keagamaan'))
         ->set('data.domain_tags', [adaptiveSubmitEventTopicId('pendidikan')])
         ->assertSee('Topik lebih khusus')
         ->assertFormFieldVisible('discipline_tags')
@@ -248,7 +248,7 @@ it('keeps a private visibility when duplicating an event', function (): void {
     setSubmitEventFormState($component, [
         'title' => 'Private duplicate should stay private',
         'domain_tags' => [$topicId],
-        'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
+        'event_category_ids' => eventCategoryId('kuliah_ceramah'),
         'event_date' => now()->addDays(5)->toDateString(),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'end_time' => '22:00',
@@ -278,11 +278,11 @@ it('preserves a user-entered custom time when the context becomes religious', fu
     app(EventTopicSeeder::class)->run();
 
     $component = Livewire::test(Create::class)
-        ->set('data.event_category_ids', [eventCategoryId('kelas_kursus')])
+        ->set('data.event_category_ids', eventCategoryId('kelas_kursus'))
         ->set('data.domain_tags', [adaptiveSubmitEventTopicId('pendidikan')])
         ->set('data.prayer_time', EventPrayerTime::LainWaktu->value)
         ->set('data.custom_time', '20:00')
-        ->set('data.event_category_ids', [eventCategoryId('aktiviti_keagamaan')])
+        ->set('data.event_category_ids', eventCategoryId('aktiviti_keagamaan'))
         ->set('data.domain_tags', [adaptiveSubmitEventTopicId('agama-kerohanian')]);
 
     $component
@@ -375,7 +375,7 @@ it('removes physical location requirements when an event becomes online', functi
     $component = Livewire::test(Create::class);
 
     setSubmitEventFormState($component, [
-        'event_category_ids' => [eventCategoryId('kelas_kursus')],
+        'event_category_ids' => eventCategoryId('kelas_kursus'),
         'domain_tags' => [adaptiveSubmitEventTopicId('pendidikan')],
         'title' => 'Online progress test',
         'event_date' => now()->addDays(7)->format('Y-m-d'),
@@ -407,7 +407,7 @@ it('counts a category-specific speaker requirement after the category is selecte
     app(EventTopicSeeder::class)->run();
 
     $component = Livewire::test(Create::class)
-        ->set('data.event_category_ids', [eventCategoryId('kelas_kursus')])
+        ->set('data.event_category_ids', eventCategoryId('kelas_kursus'))
         ->set('data.domain_tags', [adaptiveSubmitEventTopicId('pendidikan')]);
 
     $withoutSpeakerProgress = $component->instance()->formProgress();
@@ -605,7 +605,7 @@ it('persists the muslim-only choice for non-religious topics', function (): void
         [
             'title' => 'Muslim Only Non Religious Event',
             'domain_tags' => [adaptiveSubmitEventTopicId('pendidikan')],
-            'event_category_ids' => [eventCategoryId('kelas_kursus')],
+            'event_category_ids' => eventCategoryId('kelas_kursus'),
             'event_date' => now()->addDays(5)->toDateString(),
             'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
             'description' => 'Location sensitive community class.',

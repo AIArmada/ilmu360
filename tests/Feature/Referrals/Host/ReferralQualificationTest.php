@@ -73,13 +73,13 @@ function qualificationInviteFixture(string $prefix): array
             'eligibility' => ['outcomes' => ['referral_qualified']],
         ],
     );
-    TransitionRewardProgramStatusAction::run($rewardProgram, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($rewardProgram, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $rewardProgram->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $rewardProgram->getKey(), RewardProgramStatus::Active);
     EnrollRewardMemberAction::run(
-        $rewardProgram,
+        (string) $rewardProgram->getKey(),
         'user',
         (string) $referrer->getKey(),
-        $version,
+        (string) $version->getKey(),
         'member-portal',
         CarbonImmutable::now('UTC')->subMinute(),
     );

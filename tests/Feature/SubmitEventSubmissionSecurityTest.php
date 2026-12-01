@@ -100,6 +100,7 @@ it('rejects a revoked membership on a subsequent submit request', function () {
     setSubmitEventFormState(
         $component,
         submitSecurityPayload($this->domainTag, $this->disciplineTag, [
+            'event_category_ids' => eventCategoryId('kuliah_ceramah'),
             'location_same_as_institution' => true,
             'persons' => [$person->getKey()],
             'submission_country_id' => (string) ensureTestMalaysiaCountry()->getKey(),
@@ -208,6 +209,8 @@ it('counts submissions and enforces the hourly limit per ip', function (bool $au
         'location_venue_id' => $venue->getKey(),
         'submission_country_id' => (string) ensureTestMalaysiaCountry()->getKey(),
     ]);
+
+    $payload['event_category_ids'] = eventCategoryId('kuliah_ceramah');
 
     setSubmitEventFormState(Livewire::test(Create::class), $payload)
         ->call('submit')
