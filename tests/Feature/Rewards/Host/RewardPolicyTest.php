@@ -90,12 +90,14 @@ it('authorizes program reads for members and management for staff', function ():
         ->and(Gate::forUser($member)->allows('leave', $program))->toBeTrue()
         ->and(Gate::forUser($member)->allows('create', RewardProgram::class))->toBeFalse()
         ->and(Gate::forUser($member)->allows('update', $program))->toBeFalse()
+        ->and(Gate::forUser($member)->allows('previewQualification', $program))->toBeFalse()
         ->and(Gate::forUser($other)->allows('leave', $program))->toBeFalse();
 
     $staff = User::factory()->create();
     policyAssignAdmin($staff);
     expect(Gate::forUser($staff)->allows('create', RewardProgram::class))->toBeTrue()
-        ->and(Gate::forUser($staff)->allows('transitionStatus', $program))->toBeTrue();
+        ->and(Gate::forUser($staff)->allows('transitionStatus', $program))->toBeTrue()
+        ->and(Gate::forUser($staff)->allows('previewQualification', $program))->toBeTrue();
 
     [$draft] = RewardLedgerFixtures::seedVersionedProgram('policy-draft', RewardProgramMode::Recognition);
     expect(Gate::forUser($member)->allows('view', $draft->refresh()))->toBeFalse()

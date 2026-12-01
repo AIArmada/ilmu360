@@ -65,6 +65,11 @@ class RewardProgramPolicy
         return $user->hasAnyRole(['super_admin', 'admin']);
     }
 
+    public function previewQualification(AccountActor $user, RewardProgram $program): bool
+    {
+        return $user->hasAnyRole(['super_admin', 'admin']);
+    }
+
     public function enroll(AccountActor $user, RewardProgram $program): bool
     {
         return $program->status === RewardProgramStatus::Active;
