@@ -5,13 +5,13 @@ declare(strict_types=1);
 // Permanent race worker for RewardFinanceRaceTest. Executed only as a standalone
 // immediately when merely included, so test runners never execute it.
 
+use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Rewards\Features\Benefits\Actions\CancelRewardBenefitGrantAction;
 use AIArmada\Rewards\Features\Benefits\Actions\FulfillRewardBenefitAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RedeemRewardBenefitAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RevokeRewardBenefitGrantAction;
 use AIArmada\Rewards\Features\Points\Actions\ClawBackAwardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\MarkRewardReservationSubmittedAction;
-use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Vouchers\Features\Lifecycle\Actions\RecordVoucherUsage;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
@@ -176,7 +176,7 @@ try {
                 new Money((int) $p['amount'], new Currency((string) $p['currency'])),
                 'reward-benefit',
                 ['idempotency_key' => (string) $p['idempotency_key']],
-                new \AIArmada\CommerceSupport\Data\RecordReference($redeemer->getMorphClass(), (string) $redeemer->getKey()),
+                new AIArmada\CommerceSupport\Data\RecordReference($redeemer->getMorphClass(), (string) $redeemer->getKey()),
             );
 
             return ['ok' => true, 'usage_id' => $usage->id];

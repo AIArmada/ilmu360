@@ -1,6 +1,5 @@
 <?php
 
-use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Models\ReferenceContributor;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
@@ -152,17 +151,16 @@ it('requires explicit authorship removal before a work becomes a child record', 
         'status' => 'verified',
     ]);
 
-    expect($reference->authorIdsValue())->toBe([(string) $author->getKey()]);
-
-    expect(fn () => $reference->update([
-        'record_kind' => 'part',
-        'parent_id' => $parent->getKey(),
-        'part_type' => 'jilid',
-        'part_number' => '1',
-    ]))->toThrow(ValidationException::class, 'Remove authorship before changing a work to another record kind.');
+    expect($reference->authorIdsValue())->toBe([(string) $author->getKey()])
+        ->and(fn () => $reference->update([
+            'record_kind' => 'part',
+            'parent_id' => $parent->getKey(),
+            'part_type' => 'jilid',
+            'part_number' => '1',
+        ]))->toThrow(ValidationException::class, 'Remove authorship before changing a work to another record kind.');
 
     $reference->refresh();
-    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->clear($reference);
+    app(App\Features\References\Actions\SyncReferenceContributorsAction::class)->clear($reference);
 
     $reference->update([
         'record_kind' => 'part',
@@ -195,7 +193,7 @@ it('preserves the parent authors when explicitly cleared work becomes a child wi
     $parentAuthorsBefore = $parent->fresh()->authorIdsValue();
     $parentTitleBefore = (string) $parent->fresh()->title;
 
-    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->clear($reference);
+    app(App\Features\References\Actions\SyncReferenceContributorsAction::class)->clear($reference);
 
     $reference->update([
         'title' => 'Simultaneous Candidate Renamed',
@@ -608,7 +606,7 @@ it('clears authors with explicit null or empty array through the direct admin ed
     expect($reference->fresh()->authorIdsValue())->toBeEmpty()
         ->and(ReferenceContributor::query()->where('reference_id', $reference->getKey())->count())->toBe(0);
 
-    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->sync($reference, [(string) $author->getKey()]);
+    app(App\Features\References\Actions\SyncReferenceContributorsAction::class)->sync($reference, [(string) $author->getKey()]);
 
     expect($reference->fresh()->authorIdsValue())->toBe([(string) $author->getKey()]);
 
@@ -655,7 +653,7 @@ it('shows inherited authors on child quick creates without storing duplicates', 
         'type' => 'book',
         'status' => 'verified',
     ]);
-    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->sync($work, [(string) $author->getKey()]);
+    app(App\Features\References\Actions\SyncReferenceContributorsAction::class)->sync($work, [(string) $author->getKey()]);
 
     $id = ReferenceFormSchema::createPending([
         'title' => 'Picker Work',

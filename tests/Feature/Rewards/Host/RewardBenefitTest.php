@@ -294,7 +294,7 @@ it('issues coupons on fulfillment and consumes only on canonical usage', functio
         new Money(2000, new Currency('MYR')),
         'reward-benefit',
         ['idempotency_key' => 'coupon-use-1', 'grant_key' => (string) $issued->grant_key],
-        new \AIArmada\CommerceSupport\Data\RecordReference($member->getMorphClass(), (string) $member->getKey()),
+        new AIArmada\CommerceSupport\Data\RecordReference($member->getMorphClass(), (string) $member->getKey()),
         'benefit redemption use',
     );
 
