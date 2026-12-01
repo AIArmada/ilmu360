@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Support\Env;
 
