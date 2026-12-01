@@ -15,6 +15,7 @@ use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgram;
 use AIArmada\Affiliates\Features\Programs\Models\AffiliateProgramMembership;
 use AIArmada\Affiliates\States\Active as AffiliateActive;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\Checkout\Persistence\CheckoutSessionStore;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Events\EventRegistrationCancelled;
 use AIArmada\Events\Events\EventRegistrationRefunded;
@@ -231,7 +232,7 @@ it('records one pending conversion per paid registration from the frozen commerc
         static fn (Registration $registration): string => (string) $registration->getKey(),
         $fixture['registrations'],
     );
-    $session->setStepData('create_event_registrations', ['registration_ids' => $registrationIds]);
+    CheckoutSessionStore::setStepData($session, 'create_event_registrations', ['registration_ids' => $registrationIds]);
 
     $step = app(RecordTicketAffiliateCommissionsStep::class);
     $result = $step->handle($session);
@@ -361,7 +362,7 @@ it('reverses ticket commissions for cancelled, rejected and refunded registratio
         $fixture = seedTicketAffiliateCommissionCheckout();
         $session = $fixture['session'];
         $registrationIds = array_map(static fn (Registration $registration): string => (string) $registration->getKey(), $fixture['registrations']);
-        $session->setStepData('create_event_registrations', ['registration_ids' => $registrationIds]);
+        CheckoutSessionStore::setStepData($session, 'create_event_registrations', ['registration_ids' => $registrationIds]);
 
         expect(app(RecordTicketAffiliateCommissionsStep::class)->handle($session)->isSuccessful())->toBeTrue();
 

@@ -6,7 +6,7 @@ use AIArmada\Events\Data\EventRegistrationQuestionStatus;
 use AIArmada\Events\Data\EventRegistrationQuestionType;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationQuestion;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Confirmed;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Actions\SetDefaultInventoryQuantity;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Seating\Contracts\SeatingMode;
 use App\Features\Events\Models\Event;
@@ -212,10 +212,7 @@ it('fulfills a free ticket through the Commerce checkout pipeline', function ():
         'status' => 'active',
         'visibility' => 'public',
     ]);
-    $ticket->inventoryLevels()->create([
-        'location_id' => InventoryLocation::getOrCreateDefault()->getKey(),
-        'quantity_on_hand' => 100,
-    ]);
+    app(SetDefaultInventoryQuantity::class)->execute($ticket, 100);
     $user = User::factory()->create(['name' => 'Ticket Buyer']);
 
     Livewire::actingAs($user)

@@ -6,11 +6,11 @@ use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
+use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
 use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
 use AIArmada\Rewards\Features\Points\Actions\MarkRewardReservationSubmittedAction;
-use AIArmada\Rewards\Features\Points\Models\RewardPointReservationSubmission;
 use AIArmada\Rewards\Features\Points\Queries\PointLedgerRewardReservationResolver;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
@@ -229,22 +229,22 @@ it('attests unsubmitted reservations and refuses submitted ones', function (): v
     expect($resolver->mayVoidReservation('rsv-host-unsubmitted-001'))->toBeTrue()
         ->and($resolver->mayVoidReservation(''))->toBeFalse();
 
-    MarkRewardReservationSubmittedAction::run('rsv-host-sending-002', RewardPointReservationSubmission::STATUS_SENDING, 'op-1');
+    MarkRewardReservationSubmittedAction::run('rsv-host-sending-002', RewardReservationSubmissionStatus::Sending->value, 'op-1');
     expect($resolver->mayVoidReservation('rsv-host-sending-002'))->toBeFalse();
 
-    MarkRewardReservationSubmittedAction::run('rsv-host-sending-002', RewardPointReservationSubmission::STATUS_FAILED, 'op-1-failed');
+    MarkRewardReservationSubmittedAction::run('rsv-host-sending-002', RewardReservationSubmissionStatus::Failed->value, 'op-1-failed');
     expect($resolver->mayVoidReservation('rsv-host-sending-002'))->toBeTrue();
 
-    MarkRewardReservationSubmittedAction::run('rsv-host-done-003', RewardPointReservationSubmission::STATUS_DELIVERED, 'op-2');
+    MarkRewardReservationSubmittedAction::run('rsv-host-done-003', RewardReservationSubmissionStatus::Delivered->value, 'op-2');
     expect($resolver->mayVoidReservation('rsv-host-done-003'))->toBeFalse();
 
-    $replay = MarkRewardReservationSubmittedAction::run('rsv-host-done-003', RewardPointReservationSubmission::STATUS_DELIVERED, 'op-2');
+    $replay = MarkRewardReservationSubmittedAction::run('rsv-host-done-003', RewardReservationSubmissionStatus::Delivered->value, 'op-2');
     expect((string) $replay->getAttribute('reservation_key'))->toBe('rsv-host-done-003');
 });
 
 it('refuses to rewrite terminal submission rows', function (): void {
-    MarkRewardReservationSubmittedAction::run('rsv-host-terminal-004', RewardPointReservationSubmission::STATUS_FAILED, 'op-3');
+    MarkRewardReservationSubmittedAction::run('rsv-host-terminal-004', RewardReservationSubmissionStatus::Failed->value, 'op-3');
 
-    expect(fn (): mixed => MarkRewardReservationSubmittedAction::run('rsv-host-terminal-004', RewardPointReservationSubmission::STATUS_SUBMITTED))
+    expect(fn (): mixed => MarkRewardReservationSubmittedAction::run('rsv-host-terminal-004', RewardReservationSubmissionStatus::Submitted->value))
         ->toThrow(InvalidArgumentException::class, 'terminal [failed]');
 });

@@ -22,12 +22,12 @@ function wp3VendorSchemaWorker(): array
     $previous = RealDriverFixture::useWorkerDatabase($database, Wp1RealDriverHarness::WORKER_CONNECTION);
 
     $files = [
-        base_path('vendor/aiarmada/persons/database/migrations/2000_01_01_000001_create_persons_table.php'),
-        base_path('vendor/aiarmada/persons/database/migrations/2000_01_01_000009_create_affiliations_table.php'),
-        base_path('vendor/aiarmada/references/database/migrations/2000_01_01_000001_create_references_table.php'),
-        base_path('vendor/aiarmada/engagement/database/migrations/2000_06_01_000001_create_engagement_follows_table.php'),
-        base_path('vendor/aiarmada/engagement/database/migrations/2000_06_01_000005_create_engagement_responses_table.php'),
-        base_path('vendor/aiarmada/communications/database/migrations/2000_01_01_000011_create_communication_preferences_table.php'),
+        base_path('vendor/aiarmada/persons/database/migrations/2000_04_01_000001_create_persons_table.php'),
+        base_path('vendor/aiarmada/persons/database/migrations/2000_04_01_000009_create_affiliations_table.php'),
+        base_path('vendor/aiarmada/references/database/migrations/2001_10_01_000001_create_references_table.php'),
+        base_path('vendor/aiarmada/engagement/database/migrations/2001_08_01_000001_create_engagement_follows_table.php'),
+        base_path('vendor/aiarmada/engagement/database/migrations/2001_08_01_000005_create_engagement_responses_table.php'),
+        base_path('vendor/aiarmada/communications/database/migrations/2000_05_01_000011_create_communication_preferences_table.php'),
     ];
 
     try {

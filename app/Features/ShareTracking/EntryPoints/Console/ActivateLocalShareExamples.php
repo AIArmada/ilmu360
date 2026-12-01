@@ -140,7 +140,7 @@ final class ActivateLocalShareExamples extends Command
 
         if (! $benefit instanceof RewardBenefitItem) {
             $benefit = app(CreateRewardBenefitItemAction::class)->handle(
-                $program,
+                (string) $program->getKey(),
                 'community-learning-pack',
                 'Community Learning Pack',
                 ['Use for one locally managed learning resource.'],

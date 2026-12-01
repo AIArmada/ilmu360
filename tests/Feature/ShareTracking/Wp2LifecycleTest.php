@@ -25,7 +25,7 @@ use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Commerce\EntryPoints\Checkout\CreateEventRegistrationsStep;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Actions\SetDefaultInventoryQuantity;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Orders\Contracts\OrderServiceInterface;
 use AIArmada\Seating\Contracts\SeatingMode;
@@ -168,10 +168,7 @@ function wp2lcPaidEvent(): array
         'status' => 'active',
         'visibility' => 'public',
     ]);
-    $ticket->inventoryLevels()->create([
-        'location_id' => InventoryLocation::getOrCreateDefault()->getKey(),
-        'quantity_on_hand' => 10,
-    ]);
+    app(SetDefaultInventoryQuantity::class)->execute($ticket, 10);
 
     return [$event, $ticket];
 }
@@ -692,10 +689,7 @@ it('freezes staff-issued offline admissions unattributed without leaking the sta
         'status' => 'active',
         'visibility' => 'public',
     ]);
-    $ticket->inventoryLevels()->create([
-        'location_id' => InventoryLocation::getOrCreateDefault()->getKey(),
-        'quantity_on_hand' => 3,
-    ]);
+    app(SetDefaultInventoryQuantity::class)->execute($ticket, 3);
 
     // The organizer carries a valid landing cookie of their own; it must
     // never credit the participant fact they issue at the desk.

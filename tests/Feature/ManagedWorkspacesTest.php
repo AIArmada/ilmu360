@@ -548,7 +548,7 @@ it('does not let a person admin transfer ownership', function (): void {
         ->and($person->fresh()->members()->whereKey($newOwner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName());
 });
 
-it('rejects a stale resolved membership mutation after ownership changes', function (): void {
+it('rejects demotion of a newly promoted owner after ownership changes', function (): void {
     $owner = User::factory()->create();
     $newOwner = User::factory()->create();
     $person = Person::factory()->create(['name' => 'Speaker Stale Membership']);
@@ -559,11 +559,13 @@ it('rejects a stale resolved membership mutation after ownership changes', funct
     $staleMember = $person->members()->whereKey($newOwner->getKey())->firstOrFail();
     app(TransferPersonOwnershipAction::class)->handle($person, $owner, $newOwner);
 
-    expect(function () use ($newOwner, $person, $staleMember): void {
-        withGlobalOwnerContext(function () use ($newOwner, $person, $staleMember): void {
-            app(AddMemberAction::class)->handleResolvedMember($person, $newOwner, MemberRole::Viewer, $staleMember);
+    expect($staleMember->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName());
+
+    expect(function () use ($newOwner, $person): void {
+        withGlobalOwnerContext(function () use ($newOwner, $person): void {
+            app(AddMemberAction::class)->changeExistingRole($person, $newOwner, MemberRole::Viewer, protectOwner: true);
         });
-    })->toThrow(RuntimeException::class, 'Membership changed while this mutation was in progress. Please retry.')
+    })->toThrow(AuthorizationException::class, 'Protected membership role.')
         ->and($person->fresh()->ownerMember()->count())->toBe(1)
         ->and($person->fresh()->members()->whereKey($newOwner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Owner->spatieRoleName());
 });

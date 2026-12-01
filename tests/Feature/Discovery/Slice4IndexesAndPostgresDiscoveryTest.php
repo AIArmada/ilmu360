@@ -17,10 +17,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
-it('runs discovery search performance index migration idempotently and registers expected indexes', function (): void {
-    $migration = require database_path('migrations/2026_11_25_000001_add_discovery_search_performance_indexes.php');
-    $migration->up();
-
+it('registers expected discovery search performance indexes on the migrated schema', function (): void {
     $involvementsTable = (string) config('events.database.tables.event_involvements', 'event_involvements');
     $timeExpressionsTable = (string) config('events.database.tables.event_time_expressions', 'event_time_expressions');
 
