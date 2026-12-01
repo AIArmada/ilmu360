@@ -311,7 +311,7 @@ final readonly class InstitutionDirectoryQuery
             ->values()
             ->all();
 
-        $facts = $this->scheduleReads->institutionDirectoryFacts($institutionIds);
+        $facts = $this->scheduleReads->institutionDirectoryFacts(array_values($institutionIds));
 
         foreach ($institutions as $institution) {
             $fact = $facts[(string) $institution->getKey()] ?? ['events_count' => 0, 'next_event' => null];

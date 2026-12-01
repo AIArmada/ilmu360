@@ -134,9 +134,9 @@ final class PersonDirectoryController extends FrontendController
         }
 
         $cards = $this->personCards->forIds(
-            collect($persons->items())
+            array_values(collect($persons->items())
                 ->map(static fn (Person $person): string => (string) $person->id)
-                ->all(),
+                ->all()),
             $user instanceof User ? (string) $user->id : null,
         );
 

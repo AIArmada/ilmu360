@@ -199,12 +199,12 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
             name: (string) $institution->name,
             type: $institutionType,
             primary_nickname: $institution->primaryNickname,
-            names: $institution->names->map(fn (InstitutionName $name): array => [
+            names: array_values($institution->names->map(fn (InstitutionName $name): array => [
                 'name_type' => $name->name_type->value,
                 'full_name' => $name->full_name,
                 'language_code' => $name->language_code,
                 'is_primary' => $name->is_primary,
-            ])->values()->all(),
+            ])->all()),
             display_name: (string) $institution->display_name,
             events_count: (int) ($institution->events_count ?? 0),
             public_image_url: $media['public_image_url'],

@@ -97,7 +97,7 @@ final readonly class SyncPersonDirectoryEffectsAction
 
         $this->referenceSearchCache->bumpPublicSearchVersion();
 
-        foreach (app(ReferenceQueries::class)->familyRootIds($referenceIds) as $rootId) {
+        foreach (app(ReferenceQueries::class)->familyRootIds(array_values($referenceIds)) as $rootId) {
             $this->referenceWorkflow->reindexSearchFamily($rootId);
         }
     }

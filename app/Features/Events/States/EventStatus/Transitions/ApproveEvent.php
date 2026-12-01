@@ -128,7 +128,7 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
 
         // Verify linked person profiles across all event roles.
         app(PersonWorkflow::class)->verifyPending(
-            $personIds->unique()->values()->map(static fn (mixed $id): string => (string) $id)->all(),
+            array_values($personIds->unique()->map(static fn (mixed $id): string => (string) $id)->all()),
         );
 
         $institutionIds = collect();
@@ -142,7 +142,7 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
         }
 
         app(InstitutionWorkflow::class)->verifyPending(
-            $institutionIds->unique()->values()->map(static fn (mixed $id): string => (string) $id)->all(),
+            array_values($institutionIds->unique()->map(static fn (mixed $id): string => (string) $id)->all()),
         );
 
         // Verify venue

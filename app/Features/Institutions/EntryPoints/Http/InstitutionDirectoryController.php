@@ -440,12 +440,12 @@ final class InstitutionDirectoryController extends FrontendController
             slug: (string) $institution->slug,
             name: (string) $institution->name,
             primary_nickname: $institution->primaryNickname,
-            names: $institution->names->map(fn (InstitutionName $name): array => [
+            names: array_values($institution->names->map(fn (InstitutionName $name): array => [
                 'name_type' => $name->name_type->value,
                 'full_name' => $name->full_name,
                 'language_code' => $name->language_code,
                 'is_primary' => $name->is_primary,
-            ])->values()->all(),
+            ])->all()),
             display_name: (string) $institution->display_name,
             description: $institution->description,
             status: $institution->status->value,

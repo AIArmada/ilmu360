@@ -269,7 +269,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
             ->paginate(perPage: $perPage, pageName: $pageName);
 
         return new EventSubmissionPage(
-            items: $page->getCollection()->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))->all(),
+            items: array_values($page->getCollection()->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))->all()),
             total: $page->total(),
             perPage: $page->perPage(),
             currentPage: $page->currentPage(),

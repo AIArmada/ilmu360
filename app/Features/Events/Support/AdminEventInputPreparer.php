@@ -252,7 +252,7 @@ final readonly class AdminEventInputPreparer
     private function requiresPersons(mixed $categoryIds): bool
     {
         return app(EventCategoryPolicyResolver::class)->requiresSpeaker(
-            app(EventCategoryCatalog::class)->validateTermIds(is_array($categoryIds) ? $categoryIds : [$categoryIds]),
+            app(EventCategoryCatalog::class)->validateTermIds(is_array($categoryIds) ? array_values($categoryIds) : [$categoryIds]),
         );
     }
 
