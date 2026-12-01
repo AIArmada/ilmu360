@@ -178,6 +178,7 @@ use App\Features\Events\Persistence\EventShareCardCacheStore;
 use App\Features\Events\Persistence\EventSubmissionOptionsCacheStore;
 use App\Features\Events\Persistence\ProductSignalsDashboardCacheStore;
 use App\Features\Events\Policies\EventPolicy;
+use App\Features\Events\Policies\EventTermPolicy;
 use App\Features\Events\Policies\EventTicketingPolicy;
 use App\Features\Events\Queries\EloquentAccountEventFacts;
 use App\Features\Events\Queries\EventCardsQuery;
@@ -437,6 +438,7 @@ class FeatureServiceProvider extends FeatureModule
         );
 
         Gate::policy(Event::class, EventPolicy::class);
+        Gate::policy(EventTerm::class, EventTermPolicy::class);
         Blade::component(EventJsonLd::class, 'event-json-ld');
 
         Relation::morphMap([

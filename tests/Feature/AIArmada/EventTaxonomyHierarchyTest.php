@@ -1,14 +1,19 @@
 <?php
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Events\Contracts\EventTaxonomyHierarchy;
+use AIArmada\Events\Features\Taxonomy\Actions\ManageEventTermAction;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Features\Taxonomy\Models\EventTermPolicy;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventCategoryPolicyResolver;
+use App\Models\User;
 use Database\Seeders\AIArmada\FoundationSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 use function Pest\Laravel\seed;
 
@@ -108,15 +113,31 @@ it('seeds policy rows for terms with requires_physical_delivery', function (): v
     )->toBeTrue();
 });
 
-it('does not cross taxonomy boundaries through term relationships', function (): void {
-    $firstTaxonomy = EventTaxonomy::factory()->create();
-    $secondTaxonomy = EventTaxonomy::factory()->create();
+it('rejects cross-taxonomy parents through the canonical term writer', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::findOrCreate('admin', 'web'));
+    $firstTaxonomy = EventTaxonomy::factory()->create(['is_hierarchical' => true]);
+    $secondTaxonomy = EventTaxonomy::factory()->create(['is_hierarchical' => true]);
     $parent = EventTerm::factory()->create(['event_taxonomy_id' => $firstTaxonomy->getKey()]);
-    $child = EventTerm::factory()->create([
-        'event_taxonomy_id' => $secondTaxonomy->getKey(),
-        'parent_id' => $parent->getKey(),
-    ]);
 
-    expect($child->parent)->toBeNull()
-        ->and($parent->children->contains('id', $child->getKey()))->toBeFalse();
+    expect(fn () => app(ManageEventTermAction::class)->save((string) $secondTaxonomy->getKey(), null, [
+        'code' => 'cross-taxonomy-child',
+        'name' => 'Cross taxonomy child',
+        'parent_id' => $parent->getKey(),
+    ], $admin))->toThrow(ValidationException::class);
+
+    expect(EventTerm::query()->where('code', 'cross-taxonomy-child')->exists())->toBeFalse()
+        ->and($parent->children()->exists())->toBeFalse();
+});
+
+it('denies taxonomy term writes for ordinary members', function (): void {
+    $member = User::factory()->create();
+    $taxonomy = EventTaxonomy::factory()->create();
+
+    expect(fn () => app(ManageEventTermAction::class)->save((string) $taxonomy->getKey(), null, [
+        'code' => 'unauthorized-term',
+        'name' => 'Unauthorized term',
+    ], $member))->toThrow(AuthorizationException::class);
+
+    expect(EventTerm::query()->where('code', 'unauthorized-term')->exists())->toBeFalse();
 });

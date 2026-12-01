@@ -10,6 +10,7 @@ declare(strict_types=1);
 // migration failure, no omitted index, no global string shortening, no
 // lossy uniqueness cast. Guarded worker databases only
 
+use AIArmada\Contacting\Features\SocialProfiles\Actions\CreateSocialProfileAction;
 use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -62,9 +63,7 @@ function wp3SocialSchemaCase(): void
             ->toContain('socialable_type', 'socialable_id', 'platform', 'purpose', 'WHERE', 'is_primary IS TRUE');
 
         // Real model insert: one primary per (socialable, platform, purpose).
-        $first = SocialProfile::query()->create([
-            'socialable_type' => $socialableType,
-            'socialable_id' => $socialableId,
+        $first = app(CreateSocialProfileAction::class)->execute($owner, [
             'platform' => 'facebook',
             'purpose' => 'general',
             'is_primary' => true,
@@ -73,7 +72,7 @@ function wp3SocialSchemaCase(): void
         expect($first->is_primary)->toBeTrue();
 
         // The database backstop rejects a duplicate primary for the same
-        // scope. Raw inserts bypass the model's sibling demotion so the
+        // scope. Raw inserts bypass the canonical writer's sibling demotion so the
         // unique index itself is exercised.
         $raw = [
             'id' => (string) Str::uuid(),
@@ -107,11 +106,9 @@ function wp3SocialSchemaCase(): void
             'is_primary' => false,
         ]));
 
-        // A different platform scopes a separate primary, through the real
-        // model (its sibling demotion is platform-scoped, so no demotion).
-        $other = SocialProfile::query()->create([
-            'socialable_type' => $socialableType,
-            'socialable_id' => $socialableId,
+        // A different platform scopes a separate primary, through the canonical
+        // writer (its sibling demotion is platform-scoped, so no demotion).
+        $other = app(CreateSocialProfileAction::class)->execute($owner, [
             'platform' => 'instagram',
             'purpose' => 'general',
             'is_primary' => true,
@@ -135,11 +132,9 @@ function wp3SocialSchemaCase(): void
             'socialable_id' => null,
         ]));
 
-        // Package behavior stays intact on the new schema: a second model
+        // Package behavior stays intact on the new schema: a second canonical
         // primary for the same scope demotes the first.
-        $replacement = SocialProfile::query()->create([
-            'socialable_type' => $socialableType,
-            'socialable_id' => $socialableId,
+        $replacement = app(CreateSocialProfileAction::class)->execute($owner, [
             'platform' => 'facebook',
             'purpose' => 'general',
             'is_primary' => true,
