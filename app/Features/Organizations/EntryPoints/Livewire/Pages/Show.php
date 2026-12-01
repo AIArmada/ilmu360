@@ -46,10 +46,9 @@ final class Show extends Component
      */
     public function channels(): array
     {
-        return collect(app(DonationChannelDirectory::class)->forOwner('organization', (string) $this->organization->getKey()))
+        return array_values(collect(app(DonationChannelDirectory::class)->forOwner('organization', (string) $this->organization->getKey()))
             ->filter(static fn (DonationChannelSummary $channel): bool => $channel->status === DonationChannelStatus::Verified)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function render(): View

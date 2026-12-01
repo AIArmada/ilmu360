@@ -48,9 +48,9 @@ final readonly class EventCardsQuery implements EventCards
             new EloquentCollection($occurrences->all())->loadMissing('media');
         }
 
-        return $this->orderedEvents($eventIds, $events->keyBy('id'))
+        return array_values($this->orderedEvents($eventIds, $events->keyBy('id'))
             ->map(fn (Event $event): array => $this->eventListPayloads->forEvent($event)->toArray())
-            ->all();
+            ->all());
     }
 
     /**
@@ -70,10 +70,9 @@ final readonly class EventCardsQuery implements EventCards
             ->get()
             ->keyBy('id');
 
-        return $this->orderedEvents($eventIds, $events)
+        return array_values($this->orderedEvents($eventIds, $events)
             ->map(static fn (Event $event): array => $event->toArray())
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

@@ -308,10 +308,9 @@ final readonly class PersonDirectoryQuery
             ->map(static fn (mixed $id): string => (string) $id)
             ->all();
 
-        return collect($scopedIds)
+        return array_values(collect($scopedIds)
             ->sortBy(static fn (string $id): int => $positions[$id] ?? PHP_INT_MAX)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

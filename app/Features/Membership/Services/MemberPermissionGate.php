@@ -166,10 +166,9 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
             ? $this->membersWithPermission($subjectType, $subjectId, $permission, $this->eligiblePersonScopeRoles($permission))
             : $this->membersWithPermission($subjectType, $subjectId, $permission);
 
-        return $members
+        return array_values($members
             ->map(static fn (User $member): string => (string) $member->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function canOnSubject(
@@ -334,10 +333,9 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
      */
     private function accountIds(Collection $members): array
     {
-        return $members
+        return array_values($members
             ->map(static fn (User $member): string => (string) $member->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

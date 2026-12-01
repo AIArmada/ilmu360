@@ -27,37 +27,34 @@ final readonly class EloquentAccountEventFacts implements AccountEventFacts
 
     public function ownedEventIds(string $accountId): array
     {
-        return Event::query()
+        return array_values(Event::query()
             ->where('owner_type', (new User)->getMorphClass())
             ->where('owner_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function submittedEventIds(string $accountId): array
     {
-        return EventSubmission::query()
+        return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
             ->pluck('event_id')
             ->filter()
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function eventSubmissionIds(string $accountId): array
     {
-        return EventSubmission::query()
+        return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function registrationIds(string $accountId): array

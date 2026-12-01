@@ -17,14 +17,13 @@ final class UserPrayerPreferences
      */
     public function institutionIds(string $accountId, PrayerType $prayerType): array
     {
-        return DB::table('user_prayer_institutions as preference')
+        return array_values(DB::table('user_prayer_institutions as preference')
             ->join('institutions', 'institutions.id', '=', 'preference.institution_id')
             ->where('preference.user_id', $accountId)
             ->where('preference.prayer_type', $prayerType->value)
             ->orderBy('institutions.name')
             ->pluck('preference.institution_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 }

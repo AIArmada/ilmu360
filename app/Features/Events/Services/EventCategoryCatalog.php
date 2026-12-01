@@ -104,10 +104,9 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
 
         $selected = array_fill_keys($this->validTermIds($termIds), true);
 
-        return collect($this->hierarchy->terms(self::TAXONOMY_CODE))
+        return array_values(collect($this->hierarchy->terms(self::TAXONOMY_CODE))
             ->filter(fn (EventTermData $term): bool => isset($selected[$term->id]))
             ->map(fn (EventTermData $term): string => $term->code)
-            ->values()
-            ->all();
+            ->all());
     }
 }

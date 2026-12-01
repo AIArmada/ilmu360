@@ -69,14 +69,14 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function personsForMember(string $accountId): array
     {
-        return Person::query()
+        return array_values(Person::query()
             ->whereHas('members', fn (Builder $query): Builder => $query->whereKey($accountId))
             ->with('titleAssignments.title.category')
             ->withCount('members')
             ->orderBy('name')
             ->get()
             ->map(fn (Person $person): PersonDirectoryRecord => $this->directoryRecord($person))
-            ->all();
+            ->all());
     }
 
     /**
@@ -456,24 +456,24 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function followedPersons(array $personIds): array
     {
-        return Person::query()
+        return array_values(Person::query()
             ->whereKey($personIds)
             ->with('titleAssignments.title.category')
             ->orderBy('name')
             ->get()
             ->map(fn (Person $person): PersonDirectoryRecord => $this->directoryRecord($person))
-            ->all();
+            ->all());
     }
 
     public function personsByIds(array $personIds): array
     {
-        return Person::query()
+        return array_values(Person::query()
             ->whereKey($personIds)
             ->with('titleAssignments.title.category')
             ->orderBy('name')
             ->get()
             ->map(fn (Person $person): PersonDirectoryRecord => $this->directoryRecord($person))
-            ->all();
+            ->all());
     }
 
     private function directoryRecord(Person $person): PersonDirectoryRecord

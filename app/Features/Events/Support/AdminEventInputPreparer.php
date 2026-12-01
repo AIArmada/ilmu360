@@ -328,7 +328,7 @@ final readonly class AdminEventInputPreparer
      */
     private function normalizeStringArray(iterable $values): array
     {
-        return Collection::make($values)
+        return array_values(Collection::make($values)
             ->map(function (mixed $value): ?string {
                 if (! is_scalar($value)) {
                     return null;
@@ -340,8 +340,7 @@ final readonly class AdminEventInputPreparer
             })
             ->filter()
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function normalizeEventStatus(mixed $value, string $fallback): string

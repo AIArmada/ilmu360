@@ -1294,11 +1294,10 @@ final readonly class EventFilterQueryBuilder
      */
     private function normalizeKeyPersonRoles(mixed $value): array
     {
-        return collect($this->normalizeArrayFilter($value))
+        return array_values(collect($this->normalizeArrayFilter($value))
             ->map(fn (mixed $role): ?string => EventKeyPersonRole::tryFrom((string) $role)?->value)
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function normalizeTextFilter(mixed $value): ?string

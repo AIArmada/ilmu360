@@ -147,7 +147,7 @@ final class OrganizationController extends Controller
      */
     private function publicDonationChannels(Organization $organization): array
     {
-        return collect(app(DonationChannelDirectory::class)->forOwner('organization', (string) $organization->getKey()))
+        return array_values(collect(app(DonationChannelDirectory::class)->forOwner('organization', (string) $organization->getKey()))
             ->filter(static fn (DonationChannelSummary $channel): bool => $channel->status === DonationChannelStatus::Verified)
             ->map(static fn (DonationChannelSummary $channel): array => [
                 'id' => $channel->id,
@@ -171,8 +171,7 @@ final class OrganizationController extends Controller
                 'swift_bic' => $channel->swift_bic,
                 'routing_code' => $channel->routing_code,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return array<string, mixed> */

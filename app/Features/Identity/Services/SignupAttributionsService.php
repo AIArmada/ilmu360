@@ -49,13 +49,12 @@ final readonly class SignupAttributionsService implements SignupAttributions
 
     public function confirmedReferralAccountIds(string $referrerAccountId): array
     {
-        return SignupAttribution::query()
+        return array_values(SignupAttribution::query()
             ->where('referrer_user_id', $referrerAccountId)
             ->where('status', SignupAttributionStatus::Confirmed->value)
             ->pluck('user_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

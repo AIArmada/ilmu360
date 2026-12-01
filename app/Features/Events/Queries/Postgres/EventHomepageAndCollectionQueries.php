@@ -71,7 +71,7 @@ final readonly class EventHomepageAndCollectionQueries
         $occurrencesTable = (new EventOccurrence)->getTable();
         $nowUtc = UserDateTimeFormatter::userNow()->utc();
 
-        return DB::table("{$occurrencesTable} as occ")
+        return array_values(DB::table("{$occurrencesTable} as occ")
             ->join('events as ev', 'ev.id', '=', 'occ.event_id')
             ->where('ev.status', 'approved')
             ->where('ev.visibility', EventVisibility::Public->value)
@@ -90,8 +90,7 @@ final readonly class EventHomepageAndCollectionQueries
                 'event_id' => (string) $row->event_id,
                 'occurrence_id' => (string) $row->occurrence_id,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -199,11 +198,10 @@ final readonly class EventHomepageAndCollectionQueries
         array $institutionIds,
         array $referenceIds,
     ): array {
-        return $this->homepageFollowedEventQuery($personIds, $institutionIds, $referenceIds)
+        return array_values($this->homepageFollowedEventQuery($personIds, $institutionIds, $referenceIds)
             ->pluck('events.id')
             ->map(static fn (mixed $eventId): string => (string) $eventId)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -875,15 +873,14 @@ final readonly class EventHomepageAndCollectionQueries
             return [];
         }
 
-        return Event::query()
+        return array_values(Event::query()
             ->whereKey($eventIds)
             ->when($activeOnly, fn (EventBuilder $query): EventBuilder => $query->active())
             ->with(['media', 'institution', 'institution.media', 'venue'])
             ->orderBy('starts_at')
             ->get()
             ->map(fn (Event $event): PlannerEventCard => $this->plannerCard($event))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @param list<string> $excludedEventIds */
@@ -910,7 +907,7 @@ final readonly class EventHomepageAndCollectionQueries
             return [];
         }
 
-        return Event::query()
+        return array_values(Event::query()
             ->whereKey($eventIds)
             ->with(['institution:id,name', 'venue:id,name'])
             ->get()
@@ -926,8 +923,7 @@ final readonly class EventHomepageAndCollectionQueries
                     venueName: $event->venue?->name,
                 );
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function eventTable(): string
@@ -978,7 +974,7 @@ final readonly class EventHomepageAndCollectionQueries
         string $visibility,
         int $limit,
     ): array {
-        return $this->applyInstitutionEventCardFilters(
+        return array_values($this->applyInstitutionEventCardFilters(
             $this->institutionEventCardQuery($institutionId),
             $search,
             $status,
@@ -991,8 +987,7 @@ final readonly class EventHomepageAndCollectionQueries
             ->limit($limit)
             ->get()
             ->map(fn (Event $event): InstitutionDashboardEventCard => $this->institutionDashboardCard($event))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function institutionRegistrationCount(string $institutionId): int
@@ -1488,7 +1483,7 @@ final readonly class EventHomepageAndCollectionQueries
         $eventInvolvementsTable = (new EventKeyPerson)->getTable();
         $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
 
-        return DB::table("{$eventInvolvementsTable} as event_involvements")
+        return array_values(DB::table("{$eventInvolvementsTable} as event_involvements")
             ->join("{$eventsTable} as events", 'events.id', '=', 'event_involvements.event_id')
             ->join("{$occurrencesTable} as occurrences", 'occurrences.event_id', '=', 'events.id')
             ->where('event_involvements.involveable_type', $this->personLookup->personMorphType())
@@ -1503,8 +1498,7 @@ final readonly class EventHomepageAndCollectionQueries
             ->distinct()
             ->pluck('event_involvements.involveable_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

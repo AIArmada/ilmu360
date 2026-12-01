@@ -51,7 +51,7 @@ final readonly class OrganizationWorkspaceService implements OrganizationWorkspa
             return [];
         }
 
-        return $organization->members()
+        return array_values($organization->members()
             ->orderBy('name')
             ->limit(max(0, $limit))
             ->get()
@@ -61,6 +61,6 @@ final readonly class OrganizationWorkspaceService implements OrganizationWorkspa
                 email: $member->getAttribute('email'),
                 role: (string) data_get($member->getRelationValue('pivot'), 'role'),
             ))
-            ->all();
+            ->all());
     }
 }

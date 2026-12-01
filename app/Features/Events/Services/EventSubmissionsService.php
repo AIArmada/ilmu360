@@ -279,13 +279,13 @@ final readonly class EventSubmissionsService implements EventSubmissions
     /** @return list<EventSubmissionCard> */
     public function recentForSubmitter(string $submitterId, int $limit = 5): array
     {
-        return $this->submitterQuery($submitterId)
+        return array_values($this->submitterQuery($submitterId)
             ->with($this->submissionRelations())
             ->latest('created_at')
             ->limit(max($limit, 1))
             ->get()
             ->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))
-            ->all();
+            ->all());
     }
 
     public function findCardForSubmitter(string $submitterId, string $submissionId): ?EventSubmissionCard
@@ -462,27 +462,27 @@ final readonly class EventSubmissionsService implements EventSubmissions
     /** @return list<EventSubmissionCard> */
     public function submissionsForAccount(string $accountId): array
     {
-        return EventSubmission::query()
+        return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
             ->with(['event.institution', 'event.persons', 'event.references', 'occurrence.involvements.involveable', 'occurrence.references.referenceable'])
             ->latest()
             ->get()
             ->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))
-            ->all();
+            ->all());
     }
 
     /** @return list<EventSubmissionCard> */
     public function plannerSubmissionsForAccount(string $accountId): array
     {
-        return EventSubmission::query()
+        return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
             ->with(['event.media', 'event.institution.media', 'event.venue', 'event.persons', 'event.references', 'occurrence.involvements.involveable', 'occurrence.references.referenceable'])
             ->latest()
             ->get()
             ->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))
-            ->all();
+            ->all());
     }
 
     public function existsForSubmitter(string $eventId, string $accountId): bool
