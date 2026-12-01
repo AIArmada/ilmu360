@@ -58,7 +58,6 @@ Schedule::command('app:prune-share-cards')
     ->name('prune-share-cards')
     ->withoutOverlapping();
 
-// Media maintenance: remove orphaned/deprecated files and keep conversions healthy.
 Schedule::command('media-library:clean --delete-orphaned --force')
     ->dailyAt('02:30')
     ->timezone('Asia/Kuala_Lumpur')
@@ -71,7 +70,6 @@ Schedule::command('media-library:regenerate --only-missing --with-responsive-ima
     ->name('media-library-regenerate-missing')
     ->withoutOverlapping();
 
-// Horizon metrics snapshots power the dashboard throughput and wait-time graphs.
 Schedule::command('horizon:snapshot')
     ->everyFiveMinutes()
     ->timezone('UTC')
