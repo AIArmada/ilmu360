@@ -14,6 +14,7 @@ use App\Features\Events\Api\EventScheduleFactSet;
 use App\Features\Events\Api\EventScheduleTimeFact;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Policies\PublicSchedulePolicy;
+use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
 use BackedEnum;
@@ -163,7 +164,7 @@ final readonly class EventScheduleOccurrencePaginator
             ->whereNotNull('occ.starts_at');
 
         $this->applyOccurrenceWindowFilters($occurrenceQuery, $filters, 'occ');
-        $this->applyOccurrenceTimeExpressionFilters($occurrenceQuery, $filters, 'occ');
+        $this->applyOccurrenceTimeExpressionFilters($occurrenceQuery, $filters);
 
         $titleExpression = "trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title))";
         $direction = $timeScope === 'past' ? 'desc' : 'asc';
@@ -271,20 +272,20 @@ final readonly class EventScheduleOccurrencePaginator
      */
     private function applyOccurrenceWindowFilters(Builder|QueryBuilder $query, array $filters, string $occurrencesTable): void
     {
-        $endInstant = "coalesce({$occurrencesTable}.ends_at, {$occurrencesTable}.starts_at)";
+        $endInstant = PrimaryOccurrenceSql::forOccurrenceEnd($occurrencesTable);
         $timeScope = $this->filterQueryBuilder->normalizeTimeScope($filters['time_scope'] ?? null);
         $nowUtc = UserDateTimeFormatter::userNow()->utc();
 
         if ($timeScope === 'past') {
-            $query->whereRaw("{$endInstant} < ?", [$nowUtc]);
+            $query->where($endInstant, '<', $nowUtc);
         } elseif ($timeScope === 'upcoming') {
-            $query->whereRaw("{$endInstant} >= ?", [$nowUtc]);
+            $query->where($endInstant, '>=', $nowUtc);
         }
 
         $startsAfter = UserDateTimeFormatter::parseUserDateToUtc($filters['starts_after'] ?? null, false);
 
         if ($startsAfter instanceof CarbonInterface) {
-            $query->whereRaw("{$endInstant} >= ?", [$startsAfter]);
+            $query->where($endInstant, '>=', $startsAfter);
         }
 
         $startsBefore = UserDateTimeFormatter::parseUserDateToUtc($filters['starts_before'] ?? null, true);
@@ -319,8 +320,9 @@ final readonly class EventScheduleOccurrencePaginator
      *
      * @param  array<string, mixed>  $filters
      */
-    private function applyOccurrenceTimeExpressionFilters(QueryBuilder $query, array $filters, string $occurrencesAlias): void
+    private function applyOccurrenceTimeExpressionFilters(QueryBuilder $query, array $filters): void
     {
+        $occurrencesAlias = 'occ';
         $timeExpressionsTable = (new EventTimeExpression)->getTable();
         $timingMode = $this->filterQueryBuilder->normalizeTimingModeFilter($filters['timing_mode'] ?? null);
         $prayerTimes = $this->filterQueryBuilder->normalizePrayerTimeFilters($filters['prayer_time'] ?? null);
@@ -440,7 +442,7 @@ final readonly class EventScheduleOccurrencePaginator
             && $this->filterQueryBuilder->databaseDriver() === 'pgsql'
         ) {
             $timezone = UserDateTimeFormatter::resolveTimezone();
-            $localTimeExpression = "to_char({$occurrencesAlias}.starts_at AT TIME ZONE ?, 'HH24:MI')";
+            $localTimeExpression = "to_char(occ.starts_at AT TIME ZONE ?, 'HH24:MI')";
 
             if ($startsTimeFrom !== null && $startsTimeUntil !== null) {
                 if ($startsTimeFrom <= $startsTimeUntil) {

@@ -47,11 +47,22 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $column = self::tableIdentifier((new EventOccurrence)->getTable()).'.starts_at';
         $connection = Event::query()->getConnection();
 
+        if (! $connection instanceof PostgresConnection && ! $connection instanceof SQLiteConnection) {
+            throw new InvalidArgumentException('Unsupported event schedule database connection.');
+        }
+
         return new self(match ($connection->getDriverName()) {
             'pgsql' => "to_char({$column} + interval '{$offsetMinutes} minutes', 'HH24:MI')",
             'sqlite' => "strftime('%H:%M', datetime({$column}, '{$offsetMinutes} minutes'))",
             default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
         });
+    }
+
+    public static function forOccurrenceEnd(string $table): self
+    {
+        $table = self::tableIdentifier($table);
+
+        return new self("coalesce({$table}.ends_at, {$table}.starts_at)");
     }
 
     /**

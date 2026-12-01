@@ -70,23 +70,15 @@ final readonly class EventPageScheduleService implements EventPageSchedule
     {
         $now = now();
         $table = (new Event)->getTable();
-        $primaryEndsAt = PrimaryOccurrenceSql::endInstant($table);
+        $primaryEndsAt = PrimaryOccurrenceSql::forEndInstant($table);
 
-        $totals = (clone $baseQuery)
-            ->reorder()
-            ->withoutEagerLoads()
-            ->selectRaw(
-                "SUM(CASE WHEN ({$primaryEndsAt}) >= ? THEN 1 ELSE 0 END) as upcoming_total, SUM(CASE WHEN ({$primaryEndsAt}) < ? THEN 1 ELSE 0 END) as past_total",
-                [$now, $now],
-            )
-            ->first();
-
-        $upcomingTotal = (int) ($totals?->getAttribute('upcoming_total') ?? 0);
-        $pastTotal = (int) ($totals?->getAttribute('past_total') ?? 0);
+        $totals = (clone $baseQuery)->reorder()->withoutEagerLoads();
+        $upcomingTotal = (clone $totals)->where($primaryEndsAt, '>=', $now)->count();
+        $pastTotal = (clone $totals)->where($primaryEndsAt, '<', $now)->count();
 
         /** @var EloquentCollection<int, Event> $upcoming */
         $upcoming = $upcomingTotal > 0
-            ? $this->query($baseQuery, $eagerLoads, PrimaryOccurrenceSql::forEndInstant($table), $now, upcoming: true)
+            ? $this->query($baseQuery, $eagerLoads, $primaryEndsAt, $now, upcoming: true)
                 ->orderBy('starts_at')
                 ->take($upcomingLimit)
                 ->get()
@@ -94,7 +86,7 @@ final readonly class EventPageScheduleService implements EventPageSchedule
 
         /** @var EloquentCollection<int, Event> $past */
         $past = $pastTotal > 0
-            ? $this->query($baseQuery, $eagerLoads, PrimaryOccurrenceSql::forEndInstant($table), $now, upcoming: false)
+            ? $this->query($baseQuery, $eagerLoads, $primaryEndsAt, $now, upcoming: false)
                 ->orderByDesc('starts_at')
                 ->take($pastLimit)
                 ->get()

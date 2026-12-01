@@ -1630,7 +1630,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'id',
             'venue_id',
         )
-            ->whereRaw("{$locations}.id = ".PrimaryLocationSql::selectedId($locations))
+            ->where("{$locations}.id", '=', PrimaryLocationSql::selectedIdQuery($locations))
             ->whereNull("{$locations}.event_occurrence_id")
             ->whereNull("{$locations}.event_session_id")
             ->where("{$locations}.location_role", 'primary')

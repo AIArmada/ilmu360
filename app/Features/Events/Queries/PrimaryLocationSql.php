@@ -46,6 +46,20 @@ class PrimaryLocationSql
             .self::selectedOrderSql('selected').' limit 1)';
     }
 
+    public static function selectedIdQuery(string $locationsTable): QueryBuilder
+    {
+        return (new Event)->getConnection()->table(self::table().' as selected')
+            ->select('selected.id')
+            ->whereColumn('selected.event_id', "{$locationsTable}.event_id")
+            ->whereNull('selected.event_occurrence_id')
+            ->whereNull('selected.event_session_id')
+            ->where('selected.location_role', 'primary')
+            ->orderBy('selected.sort_order')
+            ->orderBy('selected.created_at')
+            ->orderBy('selected.id')
+            ->limit(1);
+    }
+
     private static function selectedScopeSql(string $alias): string
     {
         return " and {$alias}.event_occurrence_id is null"

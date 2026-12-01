@@ -703,16 +703,17 @@ final readonly class EventHomepageAndCollectionQueries
 
         $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
         $details = DB::table('events')
-            ->join($occurrencesTable, "{$occurrencesTable}.event_id", '=', 'events.id')
+            ->join($occurrencesTable.' as next_occurrences', 'next_occurrences.event_id', '=', 'events.id')
             ->whereIn('events.id', $eventIds)
             ->whereNotNull('events.published_at')
             ->whereIn('events.status', Event::PUBLIC_STATUSES)
             ->where('events.visibility', EventVisibility::Public->value);
-        $this->constrainPublicUpcomingOccurrences($details, $occurrencesTable);
+        $this->constrainPublicUpcomingOccurrences($details, 'next_occurrences');
 
         return $details
             ->groupBy('events.id', 'events.slug', 'events.title')
-            ->selectRaw("events.id, events.slug, events.title, min(\"{$occurrencesTable}\".\"starts_at\") as next_event_starts_at")
+            ->select('events.id', 'events.slug', 'events.title')
+            ->selectRaw('min(next_occurrences.starts_at) as next_event_starts_at')
             ->get()
             ->mapWithKeys(static fn (object $row): array => [(string) $row->id => [
                 'slug' => (string) $row->slug,
@@ -1041,7 +1042,7 @@ final readonly class EventHomepageAndCollectionQueries
         }
 
         $paginator = $query
-            ->orderByRaw("CASE WHEN {$eventsTable}.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE WHEN events.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END")
             ->orderByDesc("{$eventsTable}.starts_at")
             ->orderByDesc("{$eventsTable}.updated_at")
             ->paginate(
@@ -1524,7 +1525,8 @@ final readonly class EventHomepageAndCollectionQueries
                     ->whereColumn("{$occurrencesTable}.event_id", "{$eventsTable}.id");
             })
             ->groupBy("{$eventsTable}.default_venue_id")
-            ->selectRaw("{$eventsTable}.default_venue_id as venue_id, count(*) as aggregate")
+            ->select("{$eventsTable}.default_venue_id as venue_id")
+            ->selectRaw('count(*) as aggregate')
             ->get();
 
         $counts = array_fill_keys($venueIds, 0);
