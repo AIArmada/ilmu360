@@ -23,6 +23,7 @@ final readonly class ExtensionRegistry
 
     /**
      * @template T of object
+     *
      * @param  class-string<T>|null  $expectedInterface
      * @return ($expectedInterface is null ? list<object> : list<T>)
      */
