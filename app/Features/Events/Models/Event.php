@@ -163,8 +163,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     #[\Override]
     protected static string $ownerScopeConfigKey = '';
 
-    protected static bool $ownerScopeEnabledByDefault = false;
-
     /**
      * Statuses reachable on public detail, listing and search surfaces.
      *
