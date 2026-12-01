@@ -188,10 +188,11 @@ class NotificationBell extends Component
         /** @var list<NotificationInboxMessageSnapshot> $messages */
         $messages = $page->messages;
 
-        return collect($messages)
+        return array_values(collect($messages)
             ->map(function (NotificationInboxMessageSnapshot $message) use ($timezone): array {
                 $createdAt = CarbonImmutable::parse($message->createdAt ?? CarbonImmutable::now());
                 $localCreatedAt = $createdAt->setTimezone($timezone);
+                $localCreatedAt->locale(app()->getLocale());
 
                 return [
                     'id' => $message->id,
@@ -201,13 +202,13 @@ class NotificationBell extends Component
                     'icon' => NotificationInboxPresentation::familyIcon($message->family),
                     'action_url' => $message->actionUrl,
                     'read' => $message->readAt !== null,
-                    'relative_time' => $localCreatedAt->locale(app()->getLocale())->shortRelativeDiffForHumans(),
+                    'relative_time' => $localCreatedAt->shortRelativeDiffForHumans(),
                     'absolute_time' => UserDateTimeFormatter::translatedFormat($createdAt, 'j M Y, g:i A', timezone: $timezone),
                     'created_at_iso' => $createdAt->toIso8601String(),
                     'group' => $localCreatedAt->isToday() ? 'today' : 'earlier',
                 ];
             })
             ->values()
-            ->all();
+            ->all());
     }
 }

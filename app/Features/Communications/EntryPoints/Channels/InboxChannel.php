@@ -11,8 +11,11 @@ use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Api\InAppNotificationMessage;
 use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Support\Normalization\EnumMapper;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 class InboxChannel
 {
@@ -25,6 +28,10 @@ class InboxChannel
     {
         if (! $notification instanceof InAppNotificationMessage) {
             return null;
+        }
+
+        if (! $notifiable instanceof Model && ! $notifiable instanceof MorphMany) {
+            throw new InvalidArgumentException('Inbox notifications require an Eloquent recipient.');
         }
 
         $deliveryId = GuardedDeliverySend::deliveryIdFor($notification, NotificationTransport::Inbox->value);
@@ -52,7 +59,7 @@ class InboxChannel
         });
     }
 
-    private function write(object $notifiable, InAppNotificationMessage $notification): NotificationInbox
+    private function write(Model|MorphMany $notifiable, InAppNotificationMessage $notification): NotificationInbox
     {
         $payload = $notification->inAppPayload();
         $family = EnumMapper::toPkgFamily($payload->family);
