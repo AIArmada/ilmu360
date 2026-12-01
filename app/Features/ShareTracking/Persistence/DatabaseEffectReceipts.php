@@ -109,10 +109,9 @@ final class DatabaseEffectReceipts implements EffectReceipts
             ->lockForUpdate()
             ->get());
 
-        return $receipts
+        return array_values($receipts
             ->map(fn (Model $receipt): EffectReceiptSnapshot => $this->snapshot($receipt))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function claim(
@@ -225,10 +224,9 @@ final class DatabaseEffectReceipts implements EffectReceipts
             ->lockForUpdate()
             ->get());
 
-        return $receipts
+        return array_values($receipts
             ->map(fn (Model $receipt): EffectReceiptSnapshot => $this->snapshot($receipt))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function cancelPendingBySource(string $sourceId): void

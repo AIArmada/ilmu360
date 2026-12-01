@@ -18,7 +18,7 @@ final readonly class EventCategoryPresenter
         $event->loadMissing(['classifications.term']);
         $paths = $this->pathsForCurrentRequest();
 
-        return $event->classifications
+        return array_values($event->classifications
             ->where('taxonomy_code', EventCategoryCatalog::TAXONOMY_CODE)
             ->sortBy('sort_order')
             ->map(function ($classification) use ($paths): ?array {
@@ -37,8 +37,7 @@ final readonly class EventCategoryPresenter
                 ];
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

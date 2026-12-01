@@ -332,12 +332,11 @@ final class SubmitEventPrefill
      */
     private static function languageState(Event $event): array
     {
-        return $event->languages
+        return array_values($event->languages
             ->pluck('id')
             ->filter(fn (mixed $id): bool => is_string($id) && $id !== '')
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -355,13 +354,12 @@ final class SubmitEventPrefill
             ->filter(fn (mixed $id): bool => is_string($id))
             ->all(), true);
 
-        return $duplicateEvent->persons
+        return array_values($duplicateEvent->persons
             ->pluck('id')
             ->filter(fn (mixed $personId): bool => $includePrivate || (is_string($personId) && isset($publicSpeakerIds[$personId])))
             ->map(fn (mixed $personId): ?string => is_string($personId) && $access->canUsePerson($submitter, $personId) ? $personId : null)
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -372,7 +370,7 @@ final class SubmitEventPrefill
         $access = app(SubmissionEntityAccess::class);
         $submitter = $actor;
 
-        return $duplicateEvent->keyPeople
+        return array_values($duplicateEvent->keyPeople
             ->filter(fn (EventKeyPerson $keyPerson): bool => $includePrivate || $keyPerson->visibility === 'public')
             ->filter(fn (EventKeyPerson $keyPerson): bool => $keyPerson->role_code !== EventKeyPersonRole::Speaker->value)
             ->map(function (EventKeyPerson $keyPerson) use ($access, $submitter): array {
@@ -393,8 +391,7 @@ final class SubmitEventPrefill
                     'notes' => filled($keyPerson->notes) ? (string) $keyPerson->notes : null,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

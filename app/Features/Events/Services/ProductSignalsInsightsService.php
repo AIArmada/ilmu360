@@ -150,7 +150,7 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
      */
     private function breakdown(Collection $events, string $property, int $totalEvents): array
     {
-        return $events
+        return array_values($events
             ->groupBy(fn (SignalEvent $event): string => $this->propertyValue($event, $property, 'unknown'))
             ->map(fn (Collection $group, string $key): array => [
                 'key' => $key,
@@ -159,8 +159,7 @@ final readonly class ProductSignalsInsightsService implements ProductSignalsInsi
                 'share' => $totalEvents > 0 ? round(($group->count() / $totalEvents) * 100, 1) : 0.0,
             ])
             ->sortByDesc('count')
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

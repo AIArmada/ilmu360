@@ -36,14 +36,13 @@ final class DatabaseOutcomeCorrections implements OutcomeCorrections
      */
     public function oldest(int $limit): array
     {
-        return ShareTrackingModel::query('share_outcome_correction')
+        return array_values(ShareTrackingModel::query('share_outcome_correction')
             ->orderBy('occurred_at')
             ->orderBy('id')
             ->limit($limit)
             ->get()
             ->map(fn (Model $correction): OutcomeCorrectionSnapshot => $this->snapshot($correction))
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function hasForBusinessKeyUnderLock(string $businessKey): bool

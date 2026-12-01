@@ -494,7 +494,7 @@ class RewardMemberIndex extends Component
      */
     private function appealableAwardsFor(string $memberId, string $memberType): array
     {
-        return RewardAward::query()
+        return array_values(RewardAward::query()
             ->where('recipient_type', $memberType)
             ->where('recipient_id', $memberId)
             ->orderByDesc('id')
@@ -504,7 +504,7 @@ class RewardMemberIndex extends Component
                 'id' => (string) $award->getKey(),
                 'label' => $award->component->value.' — '.$award->status->value,
             ])
-            ->all();
+            ->all());
     }
 
     /**

@@ -416,7 +416,7 @@ final readonly class AdminShareAnalyticsService
             ->pluck('latest', 'affiliate_id')
             ->all();
 
-        return $ranked
+        return array_values($ranked
             ->map(function (array $row) use (
                 $users, $signupsByAffiliate, $registrationsByAffiliate,
                 $latestLinks, $latestVisits, $latestOutcomes,
@@ -447,8 +447,7 @@ final readonly class AdminShareAnalyticsService
                     'last_activity_at' => $latest instanceof CarbonInterface ? $latest->toDateTimeString() : null,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -581,7 +580,7 @@ final readonly class AdminShareAnalyticsService
 
         $affiliatesById = $affiliates->keyBy('id');
 
-        return AffiliateTouchpoint::query()
+        return array_values(AffiliateTouchpoint::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->whereIn('affiliate_id', $affiliateIds)
             ->where('touchpoint_type', 'visit')
@@ -605,8 +604,7 @@ final readonly class AdminShareAnalyticsService
                     'occurred_at' => $visit->touched_at?->toDateTimeString(),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -628,7 +626,7 @@ final readonly class AdminShareAnalyticsService
 
         $affiliatesById = $affiliates->keyBy('id');
 
-        return AffiliateConversion::query()
+        return array_values(AffiliateConversion::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->whereIn('affiliate_id', $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
@@ -648,8 +646,7 @@ final readonly class AdminShareAnalyticsService
                     'occurred_at' => $conversion->occurred_at?->toDateTimeString(),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

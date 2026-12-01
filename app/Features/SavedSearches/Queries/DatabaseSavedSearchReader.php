@@ -20,7 +20,7 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
             $query->limit($limit);
         }
 
-        return $query->get()->map(fn (SavedSearch $savedSearch): SavedSearchSnapshot => $this->snapshot($savedSearch))->all();
+        return array_values($query->get()->map(fn (SavedSearch $savedSearch): SavedSearchSnapshot => $this->snapshot($savedSearch))->all());
     }
 
     public function notificationCandidates(): iterable
