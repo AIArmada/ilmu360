@@ -178,7 +178,7 @@ final readonly class DispatchDueRewardDigestsAction
 
             $communication = $this->communications->adoptOrDispatch(new ManagedNotificationDispatchRequest(
                 recipientId: $recipientId,
-                idempotencyKey: hash('sha256', (string) $slot->getAttribute('plan_key').'|'.(int) ($recomputed['delivery']['generation'] ?? 0)),
+                idempotencyKey: hash('sha256', $slot->getAttribute('plan_key').'|'.(int) ($recomputed['delivery']['generation'] ?? 0)),
                 category: 'digest',
                 priority: 'low',
                 timezone: $policy->timezone,
