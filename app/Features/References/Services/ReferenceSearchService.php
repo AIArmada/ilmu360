@@ -84,7 +84,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             ->all();
 
         if ($ids !== [] || mb_strlen($normalizedSearch) < 3) {
-            return $ids;
+            return array_values($ids);
         }
 
         return $this->scopedFuzzySearchIds($query, $normalizedSearch);
@@ -213,7 +213,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return $rows
+        return array_values($rows
             ->map(function (Reference $reference) use ($normalizedSearch, $authorNames, $maximumDistance): array {
                 $candidates = [
                     (string) $reference->title,
@@ -234,8 +234,8 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**

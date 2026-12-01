@@ -585,7 +585,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             $links = $this->getRelation('authorLinks');
 
             return $links instanceof EloquentCollection
-                ? $links->map(static fn (Model $link): string => (string) $link->getAttribute('contributor_id'))->values()->all()
+                ? array_values($links->map(static fn (Model $link): string => (string) $link->getAttribute('contributor_id'))->all())
                 : [];
         }
 

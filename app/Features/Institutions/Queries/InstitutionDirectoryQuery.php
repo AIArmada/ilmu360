@@ -354,15 +354,14 @@ final readonly class InstitutionDirectoryQuery
             ->all();
 
         if ($useDirectoryOrder) {
-            return $scopedIds;
+            return array_values($scopedIds);
         }
 
         $positions = array_flip($orderedIds);
 
-        return collect($scopedIds)
+        return array_values(collect($scopedIds)
             ->sortBy(static fn (string $id): int => $positions[$id] ?? PHP_INT_MAX)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

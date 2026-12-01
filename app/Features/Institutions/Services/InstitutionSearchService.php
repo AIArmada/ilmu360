@@ -104,7 +104,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->all();
 
         if ($ids !== [] || mb_strlen($normalizedSearch) < 3) {
-            return $ids;
+            return array_values($ids);
         }
 
         return $this->scopedFuzzySearchIds($query, $normalizedSearch);
@@ -194,15 +194,14 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     private function publicSearchIdsFromDatabase(string $normalizedSearch): array
     {
-        return Institution::query()
+        return array_values(Institution::query()
             ->whereIn('status', InstitutionStatus::publiclyVisibleValues())
             ->select('institutions.id')
             ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
             ->orderBy('name')
             ->pluck('institutions.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -288,7 +287,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return $rows
+        return array_values($rows
             ->map(function (Institution $institution) use ($normalizedSearch, $maximumDistance): array {
                 $candidates = [
                     (string) $institution->name,
@@ -303,8 +302,8 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**

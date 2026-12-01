@@ -201,7 +201,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return $rows
+        return array_values($rows
             ->map(function (Venue $venue) use ($normalizedSearch, $maximumDistance): array {
                 $candidates = [
                     (string) $venue->name,
@@ -216,7 +216,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 }

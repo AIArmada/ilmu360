@@ -136,13 +136,12 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function registrationIdsForAccount(string $accountId): array
     {
-        return Registration::query()
+        return array_values(Registration::query()
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -162,12 +161,11 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function verifiedCheckInIdsForAccount(string $accountId): array
     {
-        return EventCheckin::query()
+        return array_values(EventCheckin::query()
             ->where('verified_by_user_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function findRegistration(string $registrationId): ?RegistrationSnapshot

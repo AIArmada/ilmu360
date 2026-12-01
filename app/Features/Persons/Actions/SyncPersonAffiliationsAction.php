@@ -269,7 +269,7 @@ final readonly class SyncPersonAffiliationsAction
             ])
             ->values();
 
-        return $state->all();
+        return array_values($state->all());
     }
 
     /**

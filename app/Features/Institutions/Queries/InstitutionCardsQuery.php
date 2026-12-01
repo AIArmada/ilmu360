@@ -83,7 +83,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
 
     public function personAffiliations(string $personId, int $limit = 3): array
     {
-        return Institution::query()
+        return array_values(Institution::query()
             ->select('institutions.*')
             ->join('affiliations', function ($join) use ($personId): void {
                 $join->on('affiliations.institution_id', '=', 'institutions.id')
@@ -116,8 +116,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
                     'cover_url' => $media['cover_url'],
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function forSearch(

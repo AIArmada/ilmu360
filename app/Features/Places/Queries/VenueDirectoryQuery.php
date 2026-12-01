@@ -474,7 +474,7 @@ final readonly class VenueDirectoryQuery
             ->all();
 
         if ($useDirectoryOrder) {
-            return $scopedIds;
+            return array_values($scopedIds);
         }
 
         $positions = array_flip($orderedIds);

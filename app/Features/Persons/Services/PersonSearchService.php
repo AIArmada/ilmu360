@@ -88,7 +88,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             ->all();
 
         if ($ids !== [] || mb_strlen($normalizedSearch) < 3) {
-            return $ids;
+            return array_values($ids);
         }
 
         return $this->scopedFuzzySearchIds($query, $normalizedSearch);
@@ -272,7 +272,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
      */
     private function scoreFuzzyCandidates(EloquentCollection $rows, string $normalizedSearch): array
     {
-        return $rows
+        return array_values($rows
             ->map(function (Person $person) use ($normalizedSearch): array {
                 $candidate = $this->personCandidateSearchableName($person);
 
@@ -292,8 +292,8 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= 0.70)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**

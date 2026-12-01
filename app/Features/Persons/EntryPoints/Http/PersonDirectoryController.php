@@ -353,13 +353,13 @@ final class PersonDirectoryController extends FrontendController
      */
     private function personGalleryData(Person $person): array
     {
-        return $person->getMedia('gallery')
+        return array_values($person->getMedia('gallery')
             ->map(fn (Media $media): array => new PersonGalleryItemData(
                 id: (string) $media->getKey(),
                 name: $media->name,
                 url: $media->getUrl(),
                 thumb_url: $media->getAvailableUrl(['gallery_thumb']) ?: $media->getUrl(),
             )->toArray())
-            ->all();
+            ->all());
     }
 }

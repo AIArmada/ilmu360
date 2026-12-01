@@ -1403,10 +1403,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
      */
     private function monetaryConversionIds(Affiliate $affiliate): array
     {
-        return $this->monetaryConversionsQuery($affiliate)
+        return array_values($this->monetaryConversionsQuery($affiliate)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     /**
