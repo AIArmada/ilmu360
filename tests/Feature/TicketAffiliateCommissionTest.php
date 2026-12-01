@@ -458,7 +458,7 @@ it('finishes a registration refund and retries a payout-reserved commission reve
 it('ships with the share cash door and affiliate bonus programs disabled', function (): void {
     expect(config('affiliates.payouts.reward_award_settlement.enabled'))->toBeFalse()
         ->and(config('referrals.fulfillment.drivers.affiliate_cash.enabled'))->toBeFalse()
-        ->and(config('referrals.owner.enabled'))->toBeFalse()
+        ->and(\AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory::fromConfig('referrals.owner')->enabled)->toBeFalse()
         ->and(config('affiliates.bonuses.top_performer.enabled'))->toBeFalse()
         ->and(config('affiliates.bonuses.recruitment.enabled'))->toBeFalse()
         ->and(config('affiliates.bonuses.consistency.enabled'))->toBeFalse()

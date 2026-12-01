@@ -26,6 +26,7 @@ use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Actions\SyncPrimaryEventOccurrenceAction;
+use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
 use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Seating\Contracts\SeatingMode;
 use App\Features\Events\Models\Event;
@@ -592,7 +593,7 @@ function wp2PrepareRaceCase(TestCase $testCase): void
             'visibility' => 'public',
         ]);
         $ticket->inventoryLevels()->create([
-            'location_id' => InventoryLocation::getOrCreateDefault()->getKey(),
+            'location_id' => app(SaveInventoryLocation::class)->getOrCreateDefault()->getKey(),
             'quantity_on_hand' => 10,
         ]);
 

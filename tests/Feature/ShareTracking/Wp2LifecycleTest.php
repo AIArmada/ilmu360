@@ -866,7 +866,7 @@ it('inherits the frozen checkout decision for paid order registrations', functio
         intakeId: (string) $session->getKey(),
     ));
 
-    $session->forceFill(['order_id' => $order->getKey()])->save();
+    $session->forceFill(['order_id' => $order->id])->save();
 
     // The real post-payment pipeline: registrations first, then the share
     // provenance step inherits the persisted intent decision for each
@@ -1222,7 +1222,7 @@ it('freezes missing checkout provenance unattributed and blocks later repair cre
         intakeId: (string) $session->getKey(),
     ));
 
-    $session->forceFill(['order_id' => $order->getKey()])->save();
+    $session->forceFill(['order_id' => $order->id])->save();
 
     expect(OwnerContext::withOwner(null, fn () => app(CreateEventRegistrationsStep::class)->handle($session->fresh()))->isSuccessful())->toBeTrue();
 
@@ -1309,7 +1309,7 @@ it('freezes mismatched checkout intents unattributed and blocks later repair cre
         intakeId: (string) $session->getKey(),
     ));
 
-    $session->forceFill(['order_id' => $order->getKey()])->save();
+    $session->forceFill(['order_id' => $order->id])->save();
 
     expect(OwnerContext::withOwner(null, fn () => app(CreateEventRegistrationsStep::class)->handle($session->fresh()))->isSuccessful())->toBeTrue();
 
@@ -1389,7 +1389,7 @@ it('uses the trusted intent timestamp for corrupt checkout provenance clocks', f
         intakeId: (string) $session->getKey(),
     ));
 
-    $session->forceFill(['order_id' => $order->getKey()])->save();
+    $session->forceFill(['order_id' => $order->id])->save();
 
     expect(OwnerContext::withOwner(null, fn () => app(CreateEventRegistrationsStep::class)->handle($session->fresh()))->isSuccessful())->toBeTrue();
 
@@ -1464,7 +1464,7 @@ it('freezes paid registrations unattributed when scope cancels before fulfillmen
         intakeId: (string) $session->getKey(),
     ));
 
-    $session->forceFill(['order_id' => $order->getKey()])->save();
+    $session->forceFill(['order_id' => $order->id])->save();
 
     expect(OwnerContext::withOwner(null, fn () => app(CreateEventRegistrationsStep::class)->handle($session->fresh()))->isSuccessful())->toBeTrue();
 

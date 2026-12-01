@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use Illuminate\Support\Facades\Schema;
 
 it('uses the seating package defaults after the extraction', function (): void {
@@ -12,11 +13,7 @@ it('uses the seating package defaults after the extraction', function (): void {
         'seat_holds' => 'seat_holds',
         'seat_allocations' => 'seat_allocations',
     ])
-        ->and(config('seating.owner'))->toBe([
-            'enabled' => true,
-            'include_global' => false,
-            'auto_assign_on_create' => true,
-        ])
+        ->and(OwnerScopeConfigFactory::fromConfig('seating.owner'))->toEqual(OwnerScopeConfigFactory::fromGlobal())
         ->and(config('events.database.tables.event_seat_maps'))->toBeNull()
         ->and(config('events.database.tables.event_seat_sections'))->toBeNull()
         ->and(config('events.database.tables.event_seats'))->toBeNull()
