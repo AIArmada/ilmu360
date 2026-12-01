@@ -75,10 +75,10 @@ final class ResourceIntrospection
         'variables_schema',
     ];
 
-    /** @var array<class-string<resource>, list<string>> */
+    /** @var array<class-string<Resource>, list<string>> */
     private array $searchableColumnsCache = [];
 
-    /** @param class-string<resource> $resourceClass */
+    /** @param class-string<Resource> $resourceClass */
     public function keyFor(string $resourceClass): string
     {
         /** @var class-string<Model> $modelClass */
@@ -87,7 +87,10 @@ final class ResourceIntrospection
         return Str::kebab(Str::pluralStudly(class_basename($modelClass)));
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     * @param  class-string<Resource> $resourceClass
+     */
     public function relationNames(string $resourceClass): array
     {
         $relationNames = [];
@@ -105,7 +108,10 @@ final class ResourceIntrospection
         return array_values(array_unique($relationNames));
     }
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     * @param  class-string<Resource> $resourceClass
+     */
     public function searchableColumns(string $resourceClass): array
     {
         if (array_key_exists($resourceClass, $this->searchableColumnsCache)) {
@@ -229,12 +235,12 @@ final class ResourceIntrospection
     public function sanitizeCommunicationsAttributes(Model $record, array $attributes): array
     {
         return $this->isCommunicationsModel($record)
-            ? $this->removeCommunicationsPrivateAttributes($attributes)
+            ? array_filter($this->removeCommunicationsPrivateAttributes($attributes), is_string(...), ARRAY_FILTER_USE_KEY)
             : $attributes;
     }
 
     /**
-     * @param  class-string<resource>  $resourceClass
+     * @param  class-string<Resource>  $resourceClass
      */
     /** @param array<string, mixed> $parameters */
     public function safePanelUrl(string $resourceClass, string $page, array $parameters = []): ?string
@@ -251,7 +257,7 @@ final class ResourceIntrospection
     }
 
     /**
-     * @param  class-string<resource>  $resourceClass
+     * @param  class-string<Resource>  $resourceClass
      */
     public function resourcePanelUrl(string $resourceClass, string $page, Model $record): ?string
     {
@@ -262,7 +268,7 @@ final class ResourceIntrospection
         }
     }
 
-    /** @param class-string<resource> $resourceClass */
+    /** @param class-string<Resource> $resourceClass */
     public function canAccessResource(string $resourceClass, ?User $user): bool
     {
         return $this->canViewAny($resourceClass, $user)
@@ -273,7 +279,7 @@ final class ResourceIntrospection
             || $resourceClass::canReorder();
     }
 
-    /** @param class-string<resource> $resourceClass */
+    /** @param class-string<Resource> $resourceClass */
     public function canCreate(string $resourceClass, ?User $user): bool
     {
         $modelClass = $resourceClass::getModel();
@@ -283,7 +289,7 @@ final class ResourceIntrospection
             : $resourceClass::canCreate();
     }
 
-    /** @param class-string<resource> $resourceClass */
+    /** @param class-string<Resource> $resourceClass */
     public function canViewAny(string $resourceClass, ?User $user): bool
     {
         $modelClass = $resourceClass::getModel();
@@ -293,7 +299,7 @@ final class ResourceIntrospection
             : $resourceClass::canViewAny();
     }
 
-    /** @param class-string<resource> $resourceClass */
+    /** @param class-string<Resource> $resourceClass */
     public function canActOnRecord(string $ability, string $resourceClass, Model $record, ?User $user): bool
     {
         return $user instanceof User
@@ -310,7 +316,7 @@ final class ResourceIntrospection
     {
         $relationClass = is_object($relation) ? $relation::class : (is_string($relation) ? $relation : null);
 
-        if (! is_string($relationClass) || $relationClass === '') {
+        if (! is_string($relationClass) || ! class_exists($relationClass)) {
             return null;
         }
 

@@ -40,7 +40,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 abstract class AbstractMemberResourceDefinition implements ResourceDefinition, ResourceReader, ResourceWriter
 {
-    /** @param class-string<resource> $resourceClass */
+    /** @param class-string<Resource> $resourceClass */
     public function __construct(
         protected readonly MemberResourceContext $members,
         protected readonly MemberResourceHooks $hooks,
@@ -57,7 +57,7 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         return $this->members->base->introspection->keyFor($this->resourceClass);
     }
 
-    /** @return class-string<resource> */
+    /** @return class-string<Resource> */
     public function resourceClass(): string
     {
         return $this->resourceClass;
@@ -69,16 +69,22 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         return $this->resourceClass::getModel();
     }
 
-    /** @return class-string<resource>|null */
+    /** @return class-string<Resource>|null */
     public function adminResourceClass(): ?string
     {
-        return $this->hooks->adminResourceClass($this->resourceClass);
+        $resourceClass = $this->hooks->adminResourceClass($this->resourceClass);
+
+        if ($resourceClass !== null && ! is_a($resourceClass, Resource::class, true)) {
+            throw new \LogicException('Member hook must resolve a Filament resource.');
+        }
+
+        return $resourceClass;
     }
 
     /**
      * @return array{
      *   key: string,
-     *   resource_class: class-string<resource>,
+     *   resource_class: class-string<Resource>,
      *   model_class: class-string<Model>,
      *   model_label: string,
      *   plural_model_label: string,
@@ -158,7 +164,9 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         return $this->canWriteRecordWith($user, $scopedRecord);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: list<array<string, mixed>>, meta: array<string, mixed>}
+     */
     public function list(ResourceActor $actor, ResourceQuery $request): array
     {
         abort_unless($this->canAccess($actor), 403);
@@ -194,7 +202,9 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: array{resource: array<string, mixed>, record: array<string, mixed>}}
+     */
     public function show(ResourceActor $actor, string $recordId): array
     {
         abort_unless($this->canAccess($actor), 403);
@@ -209,7 +219,9 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: list<array<string, mixed>>, meta: array<string, mixed>}
+     */
     public function related(ResourceActor $actor, string $recordId, string $relation, ResourceQuery $request): array
     {
         abort_unless($this->canAccess($actor), 403);
@@ -278,7 +290,9 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null}}
+     */
     public function media(ResourceActor $actor, string $recordId): array
     {
         abort_unless($this->canAccess($actor), 403);
@@ -303,7 +317,7 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
             'data' => [
                 'resource_key' => $this->key(),
                 'record_key' => $recordId,
-                'media' => $media,
+                'media' => array_values($media),
                 'media_count' => count($media),
             ],
         ];

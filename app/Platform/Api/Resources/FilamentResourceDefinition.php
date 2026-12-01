@@ -19,6 +19,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * Owner features extend this class (or register it directly for package-owned
  * resources) and only add behaviour that is genuinely theirs.
+  * @phpstan-import-type AdminResourceMeta from AdminResourceMetadataBuilder
  */
 class FilamentResourceDefinition implements FilamentBackedResourceDefinition
 {
@@ -50,7 +51,7 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         return $this->writer;
     }
 
-    /** @return array<string, mixed> */
+    /** @return AdminResourceMeta */
     public function metadata(ResourceActor $actor): array
     {
         return $this->context->metadata->build(
@@ -60,7 +61,7 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         );
     }
 
-    /** @return list<array<string, mixed>> */
+    /** @return list<array{key: string, label: string, type: string, options?: array<string, string>}> */
     public function filters(ResourceActor $actor): array
     {
         return $this->context->metadata->filtersFor($this->resourceClass);
@@ -99,7 +100,9 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         return $user->can('update', $record);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: list<array<string, mixed>>, meta: array<string, mixed>}
+     */
     public function list(ResourceActor $actor, ResourceQuery $query): array
     {
         $user = $this->context->actors->user($actor);
@@ -145,7 +148,9 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: array{record: array<string, mixed>}}
+     */
     public function show(ResourceActor $actor, string $recordId): array
     {
         $user = $this->context->actors->user($actor);
@@ -161,7 +166,9 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: list<array<string, mixed>>, meta: array<string, mixed>}
+     */
     public function related(ResourceActor $actor, string $recordId, string $relation, ResourceQuery $query): array
     {
         $user = $this->context->actors->user($actor);
@@ -230,7 +237,9 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         ];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{data: array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null}}
+     */
     public function media(ResourceActor $actor, string $recordId): array
     {
         $user = $this->context->actors->user($actor);
@@ -259,7 +268,9 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         );
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @return array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null}
+     */
     protected function recordMediaData(string $resourceKey, string $recordKey, Model $record): array
     {
         $media = $record instanceof HasMedia
