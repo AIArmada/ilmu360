@@ -524,7 +524,7 @@ final readonly class SpatialAddressQuery
             ->where('is_active', true)
             ->when(
                 is_string($countryCode) && trim($countryCode) !== '',
-                static fn (Builder $query) => $query->where('country_code', strtoupper(trim($countryCode))),
+                static fn (Builder $query) => $query->where('country_code', strtoupper(trim($countryCode ?? ''))),
             )
             ->tap(static function (Builder $query) use ($lat, $lng): void {
                 /** @var Builder<AddressArea> $query */

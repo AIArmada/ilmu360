@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$parseList = static function (?string $value, bool $trimTrailingSlash = false): array {
+$parseList = static function (mixed $value, bool $trimTrailingSlash = false): array {
     if (! is_string($value) || trim($value) === '') {
         return [];
     }
@@ -36,33 +36,7 @@ $customSchemes = array_values(array_unique($parseList(env('MCP_CUSTOM_SCHEMES'))
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Redirect Domains
-    |--------------------------------------------------------------------------
-    |
-    | These domains are the domains that OAuth clients are permitted to use
-    | for redirect URIs. Each domain should be specified with its scheme
-    | and host. Domains not in this list will raise validation errors.
-    |
-    | Extend this allowlist with MCP_REDIRECT_DOMAINS as a comma-separated
-    | list when you add new hosted MCP clients.
-    |
-    */
-
     'redirect_domains' => $redirectDomains,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Allowed Custom Schemes
-    |--------------------------------------------------------------------------
-    |
-    | Native desktop OAuth clients may use private-use URI schemes for
-    | callback redirects. Keep this list empty unless a supported client
-    | requires one. Configure MCP_CUSTOM_SCHEMES as a comma-separated list
-    | when you need to allow schemes such as vscode or claude.
-    |
-    */
 
     'custom_schemes' => $customSchemes,
 

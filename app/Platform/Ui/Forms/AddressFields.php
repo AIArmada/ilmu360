@@ -897,7 +897,7 @@ class AddressFields
                     $inferredRoles = $get('google_inferred_area_roles');
 
                     return is_array($inferredRoles) && in_array($role, $inferredRoles, true)
-                        ? __('Suggested from the selected place name. Review this area.')
+                        ? (string) __('Suggested from the selected place name. Review this area.')
                         : null;
                 })
                 ->searchable()

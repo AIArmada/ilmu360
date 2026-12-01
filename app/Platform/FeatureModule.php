@@ -11,7 +11,13 @@ abstract class FeatureModule extends ServiceProvider
 {
     public function boot(): void
     {
-        $root = dirname(new ReflectionClass($this)->getFileName());
+        $file = new ReflectionClass($this)->getFileName();
+
+        if ($file === false) {
+            throw new \LogicException('Feature modules must be defined in a source file.');
+        }
+
+        $root = dirname($file);
 
         foreach (['web', 'api'] as $transport) {
             $path = $root.'/Routes/'.$transport.'.php';

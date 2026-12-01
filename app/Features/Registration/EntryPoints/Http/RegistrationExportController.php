@@ -86,7 +86,10 @@ class RegistrationExportController
             OwnerContext::withOwner(null, function () use ($registrationsQuery): void {
                 $handle = fopen('php://output', 'w');
 
-                // Header row
+                if ($handle === false) {
+                    throw new \RuntimeException('Unable to open registration export stream.');
+                }
+
                 fputcsv($handle, [
                     'Registration ID',
                     'Name',
