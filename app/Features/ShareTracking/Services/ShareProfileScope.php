@@ -64,7 +64,7 @@ final class ShareProfileScope
      */
     private static function activeGuestAffiliateIdsForClaimant(User $user): array
     {
-        return self::guestClaims()
+        return array_values(self::guestClaims()
             ->where('claimant_type', $user->getMorphClass())
             ->where('claimant_id', (string) $user->getKey())
             ->where('status', 'active')
@@ -72,8 +72,7 @@ final class ShareProfileScope
             ->pluck('affiliate_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public static function primaryAffiliateId(User $user): ?string

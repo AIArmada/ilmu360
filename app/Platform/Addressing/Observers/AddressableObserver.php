@@ -75,7 +75,7 @@ class AddressableObserver implements ShouldHandleEventsAfterCommit
             return [];
         }
 
-        return $events->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all();
+        return array_values($events->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     private function bumpDirectoryVersionsForAddress(Address $address): void

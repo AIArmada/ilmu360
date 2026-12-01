@@ -37,9 +37,9 @@ final readonly class DatabaseReportReader implements ReportReader
             $query->limit($limit);
         }
 
-        return $query->get()
+        return array_values($query->get()
             ->map(fn (Report $report): ReportSnapshot => $this->snapshot($report))
-            ->all();
+            ->all());
     }
 
     public function pageForReporter(

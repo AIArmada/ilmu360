@@ -100,7 +100,7 @@ final readonly class PersonCardsQuery implements PersonCards
             ))
             ->all();
 
-        return ['items' => $items, 'total' => count($personIds)];
+        return ['items' => array_values($items), 'total' => count($personIds)];
     }
 
     /**

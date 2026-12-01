@@ -487,7 +487,7 @@ class RewardMemberIndex extends Component
             ->map(static fn (RewardAppeal $appeal): array => RewardMemberPresenter::appealSummary($appeal))
             ->all();
 
-        return [$rows, $pager];
+        return [array_values($rows), $pager];
     }
 
     /**
@@ -541,7 +541,7 @@ class RewardMemberIndex extends Component
             })
             ->all();
 
-        return [$rows, $pager];
+        return [array_values($rows), $pager];
     }
 
     /**
@@ -549,7 +549,7 @@ class RewardMemberIndex extends Component
      */
     private function payeesFor(string $memberId, string $memberType): array
     {
-        return RewardPayee::query()
+        return array_values(RewardPayee::query()
             ->where('recipient_type', $memberType)
             ->where('recipient_id', $memberId)
             ->orderByDesc('verified_at')
@@ -557,7 +557,7 @@ class RewardMemberIndex extends Component
             ->limit(25)
             ->get()
             ->map(static fn (RewardPayee $payee): array => RewardMemberPresenter::payeeSummary($payee))
-            ->all();
+            ->all());
     }
 
     /**

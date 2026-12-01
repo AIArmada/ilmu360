@@ -934,7 +934,7 @@ final readonly class EventFilterQueryBuilder
                 ->paginate($perPage, ['events.id']);
 
             return [
-                'paginatedIds' => array_map(static fn (Event $event): string => (string) $event->getKey(), $paginator->items()),
+                'paginatedIds' => array_values(array_map(static fn (Event $event): string => (string) $event->getKey(), $paginator->items())),
                 'total' => $paginator->total(),
                 'currentPage' => $currentPage,
             ];

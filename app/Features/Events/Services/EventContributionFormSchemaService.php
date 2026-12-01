@@ -1649,12 +1649,11 @@ final class EventContributionFormSchemaService implements EventContributionFormS
      */
     private function selectedLanguageIds(EventContributionFormContext $context): array
     {
-        return $this->eventFor($context)?->languages
+        return array_values($this->eventFor($context)?->languages
             ?->pluck('id')
             ->filter(fn (mixed $id): bool => is_string($id) && $id !== '')
             ->unique()
-            ->values()
-            ->all() ?? [];
+            ->all() ?? []);
     }
 
     private function eventFor(EventContributionFormContext $context): ?Event

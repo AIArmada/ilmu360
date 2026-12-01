@@ -65,13 +65,12 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function lockedCheckInIdsForRegistration(string $registrationId): array
     {
-        return EventCheckin::query()
+        return array_values(EventCheckin::query()
             ->where('event_registration_id', $registrationId)
             ->lockForUpdate()
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function checkInSourceFacts(string $checkInId): ?CheckInSourceFacts
@@ -287,15 +286,14 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function checkInTransitionIdsForAccount(string $accountId): array
     {
-        return EventCheckin::query()
+        return array_values(EventCheckin::query()
             ->where('attendee_type', (new User)->getMorphClass())
             ->where('attendee_id', $accountId)
             ->where('attendance_type', 'check_in')
             ->whereNotNull('checked_in_at')
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
