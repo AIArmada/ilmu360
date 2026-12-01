@@ -733,11 +733,14 @@ class SavedSearchesIndex extends Component
     {
         foreach (['H:i:s', 'H:i'] as $format) {
             try {
-                return Carbon::createFromFormat(
+                $time = Carbon::createFromFormat(
                     $format,
                     $value,
                     app(UserDateTimeFormatting::class)->resolveTimezone()
-                )->format('g:i A');
+                );
+                if ($time instanceof Carbon) {
+                    return $time->format('g:i A');
+                }
             } catch (\Throwable) {
                 continue;
             }

@@ -53,7 +53,7 @@ final class SpeakerEventSeeder extends Seeder
                 $event = Event::query()->where('slug', $slug)->first();
 
                 if (! $event instanceof Event) {
-                    $event = Event::factory()->create([
+                    $event = Event::factory()->createOne([
                         'institution_id' => $institution->getKey(),
                         'default_venue_id' => null,
                         'title' => 'Kuliah Sejarah Bersama '.$speaker->name.' '.$sequence,
@@ -69,7 +69,7 @@ final class SpeakerEventSeeder extends Seeder
                     ]);
                 }
 
-                $event = Event::query()->findOrFail($event->getKey());
+                $event = Event::query()->whereKey($event->getKey())->firstOrFail();
 
                 $this->syncSeededEventLocation($event, institution: $institution);
 

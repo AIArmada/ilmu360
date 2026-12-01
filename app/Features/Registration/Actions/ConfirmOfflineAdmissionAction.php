@@ -189,7 +189,7 @@ final readonly class ConfirmOfflineAdmissionAction
             }
 
             $result['passes'] = $this->issuePasses->handle((string) $registration->getKey());
-            $result['registration'] = $registration->fresh(['participants', 'items', 'passes']);
+            $result['registration'] = $registrationClass::query()->with(['participants', 'items', 'passes'])->whereKey($registration->getKey())->firstOrFail();
         }
 
         return [

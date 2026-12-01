@@ -78,7 +78,6 @@ final readonly class ShareTrackingProfile
             return false;
         }
 
-        /** @var Affiliate $affiliate */
         $metadata = $affiliate->metadata;
 
         return is_array($metadata)
@@ -109,7 +108,8 @@ final readonly class ShareTrackingProfile
      */
     public static function isEligibleForNewCredit(?Affiliate $affiliate): bool
     {
-        if (! self::isMarked($affiliate)
+        if (! $affiliate instanceof Affiliate
+            || ! self::isMarked($affiliate)
             || ! $affiliate->status instanceof Active
             || $affiliate->deactivated_at !== null
             || $affiliate->paused_at !== null) {

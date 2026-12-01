@@ -69,7 +69,7 @@ class AdminResourceRegistry
         }
 
         /** @var array<int|string, class-string<resource>> $resources */
-        $resources = Filament::getPanel('admin')->getResources();
+        $resources = (Filament::getPanel('admin') ?? throw new \LogicException('The admin panel must be registered.'))->getResources();
 
         return $this->resourcesCache = array_values(array_filter(
             array_values($resources),

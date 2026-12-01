@@ -403,7 +403,8 @@ class RewardMemberIndex extends Component
             $version = $this->applicableVersion($program);
             $label = $cycle->milestone_key;
 
-            foreach (is_array($version?->rules['milestones'] ?? null) ? $version->rules['milestones'] : [] as $definition) {
+            $milestones = $version?->rules['milestones'] ?? [];
+            foreach (is_array($milestones) ? $milestones : [] as $definition) {
                 if (is_array($definition) && ($definition['key'] ?? null) === $cycle->milestone_key) {
                     $label = is_string($definition['label'] ?? null) ? $definition['label'] : $label;
 

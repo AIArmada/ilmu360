@@ -26,6 +26,7 @@ class UserRegistrationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        abort_if($user === null, 401);
 
         $registrations = Registration::query()
             ->whereKey(app(AccountEventFacts::class)->registrationIds((string) $user->getKey()))

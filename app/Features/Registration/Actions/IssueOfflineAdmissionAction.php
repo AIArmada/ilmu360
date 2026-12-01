@@ -419,6 +419,7 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
 
     /**
      * @param  array<string, mixed>  $participant
+     * @param  class-string<Model&Authenticatable>  $userClass
      * @return (Model&Authenticatable)|null
      */
     private function resolveParticipantUser(array $participant, string $userClass): ?Model
