@@ -160,9 +160,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     use AuditsModelChanges, HasAddresses, HasDonationChannels, HasFactory, HasMembers, HasResponses, HasStates, KeepsDeletedModels, Searchable;
 
-    #[\Override]
-    protected static string $ownerScopeConfigKey = '';
-
     /**
      * Statuses reachable on public detail, listing and search surfaces.
      *

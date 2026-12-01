@@ -343,10 +343,10 @@ function lcrDoubleConfirmCase(TestCase $testCase): void
             ],
         ]);
 
-        // Independent confirmation settles both ledgers exactly once; the
-        // loser observes the confirmation instead of re-spending.
         expect($request->refresh()->status)->toBe(RewardPayoutRequestStatus::Confirmed)
-            ->and(collect([$first, $second])->where('outcome', 'done')->count())->toBe(1)
+            ->and(collect([$first, $second])->where('outcome', 'done')->count())->toBe(2)
+            ->and($first['status'])->toBe(RewardPayoutRequestStatus::Confirmed->value)
+            ->and($second['status'])->toBe(RewardPayoutRequestStatus::Confirmed->value)
             ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))
             ->toBe(['funded' => 10000, 'reserved' => 0, 'net_spent' => 500, 'available' => 9500])
             ->and(RewardBudgetMovement::query()->where('kind', 'spend')->count())->toBe(1);
