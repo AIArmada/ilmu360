@@ -5,11 +5,11 @@ namespace App\Features\Moderation\Models;
 use AIArmada\Moderation\Models\ModerationAction;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
+use App\Platform\Models\MorphModelResolver;
 use Database\Factories\ModerationReviewFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Platform\Models\MorphModelResolver;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**

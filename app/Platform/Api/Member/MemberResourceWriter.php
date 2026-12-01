@@ -114,7 +114,7 @@ final readonly class MemberResourceWriter
     }
 
     /**
-     * @return class-string<Resource>
+     * @return class-string<resource>
      */
     private function adminResourceClass(AbstractMemberResourceDefinition $definition): string
     {

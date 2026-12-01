@@ -131,7 +131,7 @@ final readonly class AdminReportTriageService
         return $this->registry->resolveRecord($this->reportResourceClass(), $recordKey);
     }
 
-    /** @return class-string<Resource> */
+    /** @return class-string<resource> */
     private function reportResourceClass(): string
     {
         $resourceClass = $this->registry->resolve('reports');

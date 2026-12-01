@@ -788,13 +788,11 @@ class Show extends Component
     #[Computed]
     public function shareLinks(): array
     {
-        $platformLinks = app(ShareTrackingContract::class)->redirectLinks(
+        return app(ShareTrackingContract::class)->redirectLinks(
             route('events.show', $this->event),
             trim($this->event->title.' - '.config('app.name')),
             $this->event->title,
         );
-
-        return $platformLinks;
     }
 
     public function toggleSave(): void
