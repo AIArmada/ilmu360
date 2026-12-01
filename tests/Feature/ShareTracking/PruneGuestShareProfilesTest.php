@@ -142,7 +142,7 @@ it('prunes a stale unclaimed guest profile and keeps its published short link re
         ->and(AffiliateCredential::query()->where('affiliate_id', $affiliate->id)->exists())->toBeFalse()
         ->and(AffiliateOwnershipCapability::query()->where('affiliate_id', $affiliate->id)->exists())->toBeFalse()
         ->and($tracked instanceof Link ? Link::query()->whereKey($tracked->id)->exists() : true)->toBeTrue()
-        ->and($tracked instanceof Link ? Link::query()->whereKey($tracked->id)->value('subject_id') : null)->toBe('00000000-0000-0000-0000-000000000000');
+        ->and($tracked instanceof Link ? Link::query()->whereKey($tracked->id)->value('subject_id') : null)->toBeNull();
 });
 
 it('keeps guest profiles inside retention and dry runs delete nothing', function (): void {

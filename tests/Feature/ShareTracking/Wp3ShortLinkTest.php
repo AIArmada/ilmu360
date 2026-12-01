@@ -229,9 +229,11 @@ it('retains the public redirect with revoked credit after sharer deletion', func
 
     $tracked = Link::query()->withoutOwnerScope()->where('slug', $slug)->firstOrFail();
 
-    expect((string) $tracked->subject_id)->toBe('00000000-0000-0000-0000-000000000000')
+    expect($tracked->subject_id)->toBeNull()
+        ->and($tracked->subject_type)->toBe($link->getMorphClass())
         ->and($tracked->parameters)->toBe([])
-        ->and($tracked->name)->toBe('Detached share redirect');
+        ->and($tracked->utm_defaults)->toBe([])
+        ->and($tracked->name)->toBe('Detached link redirect');
 
     $response = $this->get(route('share.short', ['slug' => $slug]));
     $response->assertRedirect();

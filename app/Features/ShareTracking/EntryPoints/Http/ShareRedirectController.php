@@ -57,17 +57,14 @@ final class ShareRedirectController extends Controller
             abort(404);
         }
 
-        $shareLink = AffiliateLink::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->whereKey((string) $tracked->subject_id)
-            ->first();
-
-        if (! $shareLink instanceof AffiliateLink) {
-            // Detached share redirect: the owner deleted their profile, so
-            // the managed row was scrubbed into a minimal public mapping.
-            // The destination still opens; no share context is forwarded.
+        if ($tracked->subject_id === null) {
             return $this->redirectToPublicDestination($tracked->destination_url, []);
         }
+
+        $shareLink = AffiliateLink::query()
+            ->withoutGlobalScope(OwnerScope::class)
+            ->whereKey($tracked->subject_id)
+            ->firstOrFail();
 
         if (! $this->isEligibleShareLink($shareLink)) {
             // Disabled credit behaves like a plain URL: the public

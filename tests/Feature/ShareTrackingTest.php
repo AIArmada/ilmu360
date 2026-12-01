@@ -347,8 +347,9 @@ test('deleting share tracking detaches links-managed rows only for that sharer',
     // Its clicks survive on the detached row, unlinked from the user.
     $this->assertDatabaseHas($tracked->getTable(), [
         'id' => $tracked->id,
-        'name' => 'Detached share redirect',
-        'subject_id' => '00000000-0000-0000-0000-000000000000',
+        'name' => 'Detached link redirect',
+        'subject_type' => $deletedLink->getMorphClass(),
+        'subject_id' => null,
     ]);
     $this->assertDatabaseHas($click->getTable(), ['id' => $click->id]);
     $this->assertDatabaseHas($keptLink->getTable(), ['id' => $keptLink->id]);
