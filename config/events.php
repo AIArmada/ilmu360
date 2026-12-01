@@ -57,15 +57,16 @@ return [
         ],
     ],
 
+    'owner' => [
+        'enabled' => env('EVENTS_OWNER_ENABLED'),
+        'include_global' => env('EVENTS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('EVENTS_OWNER_AUTO_ASSIGN'),
+    ],
+
     'features' => [
         'auto_issue_passes' => env('EVENTS_AUTO_ISSUE_PASSES', true),
         'auto_allocate_seats' => env('EVENTS_AUTO_ALLOCATE_SEATS', true),
         'auto_revoke_passes_on_cancel' => env('EVENTS_AUTO_REVOKE_PASSES_ON_CANCEL', true),
-        'owner' => [
-            'enabled' => env('EVENTS_OWNER_ENABLED', false),
-            'include_global' => env('EVENTS_OWNER_INCLUDE_GLOBAL', false),
-            'auto_assign_on_create' => env('EVENTS_OWNER_AUTO_ASSIGN', true),
-        ],
         /**
          * Historical key name from the package. These options apply to all pricing modes
          * (free, paid, mixed) — not a free-only product constraint (ADR-009 / ADR-013).

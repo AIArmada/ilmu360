@@ -46,9 +46,9 @@ return [
 
     /* Ownership */
     'owner' => [
-        'enabled' => (bool) env('REWARDS_OWNER_ENABLED', false),
-        'include_global' => (bool) env('REWARDS_OWNER_INCLUDE_GLOBAL', false),
-        'auto_assign_on_create' => (bool) env('REWARDS_OWNER_AUTO_ASSIGN_ON_CREATE', true),
+        'enabled' => env('REWARDS_OWNER_ENABLED'),
+        'include_global' => env('REWARDS_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('REWARDS_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
     /* Defaults */

@@ -146,9 +146,9 @@ return [
     ],
 
     'owner' => [
-        'enabled' => env('CHECKOUT_OWNER_ENABLED', false),
-        'include_global' => false,
-        'auto_assign_on_create' => true,
+        'enabled' => env('CHECKOUT_OWNER_ENABLED'),
+        'include_global' => env('CHECKOUT_OWNER_INCLUDE_GLOBAL'),
+        'auto_assign_on_create' => env('CHECKOUT_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
     'routes' => [
