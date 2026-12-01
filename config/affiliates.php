@@ -335,6 +335,8 @@ return [
         'referral_param' => env('AFFILIATE_NETWORK_REFERRAL_PARAM', 'anl'),
         'session_key' => env('AFFILIATE_NETWORK_SESSION_KEY', 'affiliate_network.link_code'),
         'timeout_seconds' => env('AFFILIATE_NETWORK_TIMEOUT', 8),
+        'auto_register_middleware' => env('AFFILIATE_NETWORK_AUTO_REGISTER_MIDDLEWARE', false),
+        'middleware_group' => env('AFFILIATE_NETWORK_MIDDLEWARE_GROUP', 'web'),
     ],
 
     /*

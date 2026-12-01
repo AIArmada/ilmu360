@@ -7,6 +7,10 @@ return [
         'group' => 'Directory',
     ],
     'resources' => [
+        'institution' => [
+            'label_column' => 'name',
+            'search_columns' => null,
+        ],
         'enabled' => [
             'person' => false,
             'title' => true,
