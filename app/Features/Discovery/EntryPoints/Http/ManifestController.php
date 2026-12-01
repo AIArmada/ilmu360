@@ -92,7 +92,7 @@ class ManifestController extends FrontendController
     public function membershipApplication(string $subjectType): JsonResponse
     {
         $resolvedSubjectType = MemberSubjectType::fromPublicRouteSegment($subjectType);
-        abort_unless($resolvedSubjectType?->supportsMembershipApplication(), 404);
+        abort_unless($resolvedSubjectType instanceof MemberSubjectType && $resolvedSubjectType->supportsMembershipApplication(), 404);
 
         return response()->json([
             'data' => $this->contracts->membershipApplication($resolvedSubjectType),

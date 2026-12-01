@@ -777,7 +777,12 @@ class SuggestUpdate extends Component implements HasActions, HasForms
                     throw ValidationException::withMessages(["data.{$fieldName}" => __('Upload the image again and retry.')]);
                 }
 
-                $request->addMediaFromString($file->get())
+                $contents = $file->get();
+                if (! is_string($contents)) {
+                    throw ValidationException::withMessages(["data.{$fieldName}" => __('Upload the image again and retry.')]);
+                }
+
+                $request->addMediaFromString($contents)
                     ->usingFileName($field->getUploadedFileNameForStorage($file))
                     ->usingName($field->getMediaName($file) ?? pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
                     ->withCustomProperties([

@@ -41,7 +41,11 @@ class PersonsTable
                     ->state(fn (Person $record): int => $record->followersCount())
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query
                         ->withCount(['follows as followers_count' => fn (Builder $followQuery): Builder => $followQuery->where('status', 'active')])
-                        ->orderBy('followers_count', $direction)),
+                        ->orderBy('followers_count', match ($direction) {
+                            'asc' => 'asc',
+                            'desc' => 'desc',
+                            default => throw new \InvalidArgumentException('Invalid sort direction.'),
+                        })),
                 TextColumn::make('status')
                     ->badge()
                     ->sortable(),

@@ -642,7 +642,7 @@ class ContributionController extends FrontendController
 
         $approvedRequest = ContributionRequest::query()
             ->with(['entity', 'proposer', 'reviewer'])
-            ->findOrFail($contributionRequest->getKey());
+            ->whereKey($contributionRequest->getKey())->firstOrFail();
 
         return response()->json([
             'data' => [
@@ -682,7 +682,7 @@ class ContributionController extends FrontendController
 
         $rejectedRequest = ContributionRequest::query()
             ->with(['entity', 'proposer', 'reviewer'])
-            ->findOrFail($contributionRequest->getKey());
+            ->whereKey($contributionRequest->getKey())->firstOrFail();
 
         return response()->json([
             'data' => [
@@ -712,7 +712,7 @@ class ContributionController extends FrontendController
 
         $cancelledRequest = ContributionRequest::query()
             ->with(['entity', 'proposer', 'reviewer'])
-            ->findOrFail($contributionRequest->getKey());
+            ->whereKey($contributionRequest->getKey())->firstOrFail();
 
         return response()->json([
             'data' => [

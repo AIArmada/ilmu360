@@ -83,7 +83,11 @@ final readonly class PrepareEventSubmissionAction
             ]);
         }
 
-        $organizerKind = $primaryOrganizer->kind;
+        $organizerKind = match ($primaryOrganizer->kind) {
+            'institution' => 'institution',
+            'person' => 'person',
+            default => throw new \InvalidArgumentException('Unsupported primary organizer kind.'),
+        };
 
         [$targetInstitutionId, $targetVenueId] = $this->context->resolveTargetLocationFor($validated, $primaryOrganizer);
         $this->context->assertSpaceSelectionIsEligible($validated, $targetInstitutionId, $targetVenueId, $validationKeyPrefix);

@@ -6,10 +6,10 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\SortDirection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use SortDirection;
 
 /**
  * @extends Builder<Event>

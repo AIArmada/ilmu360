@@ -264,7 +264,7 @@ final class SubmitEventOptionsProvider
                 ->all();
 
             return [
-                'speaker_required_category_ids' => $speakerRequiredCategoryIds,
+                'speaker_required_category_ids' => array_values($speakerRequiredCategoryIds),
             ];
         });
 

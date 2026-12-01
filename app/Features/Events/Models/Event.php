@@ -2310,7 +2310,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         if (($width <= 0 || $height <= 0) && $relativePosterPath !== '') {
             try {
                 $posterContents = Storage::disk($posterMedia->disk)->get($relativePosterPath);
-                $dimensions = @getimagesizefromstring($posterContents);
+                $dimensions = is_string($posterContents) ? @getimagesizefromstring($posterContents) : false;
 
                 if (is_array($dimensions)) {
                     $width = max((int) $dimensions[0], 0);
