@@ -133,7 +133,7 @@ final readonly class EntitySubmissionAccess implements SubmissionEntityAccess
             ->values()
             ->all();
 
-        if ($this->unusablePersonIds($submitter, $personIds) !== []) {
+        if ($this->unusablePersonIds($submitter, array_values($personIds)) !== []) {
             throw ValidationException::withMessages([
                 SubmissionValues::prefixedKey('persons', $validationKeyPrefix) => __('Senarai penceramah mengandungi pilihan yang tidak dibenarkan untuk penghantaran ini.'),
             ]);

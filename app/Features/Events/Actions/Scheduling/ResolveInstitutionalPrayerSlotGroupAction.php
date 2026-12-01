@@ -218,7 +218,7 @@ final readonly class ResolveInstitutionalPrayerSlotGroupAction
      */
     private function categoryIds(array $categoryIds): array
     {
-        return array_values(collect($this->categories->validateTermIds($categoryIds))
+        return array_values(collect($this->categories->validateTermIds(array_values($categoryIds)))
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
             ->sort()

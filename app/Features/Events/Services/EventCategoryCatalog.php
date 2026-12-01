@@ -35,7 +35,7 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
 
     /**
      * @param  list<mixed>  $termIds
-     * @return array<int, string>
+     * @return list<string>
      */
     public function validateTermIds(array $termIds): array
     {
@@ -43,12 +43,12 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
             return [];
         }
 
-        return $this->hierarchy->minimalTermIds(self::TAXONOMY_CODE, $termIds);
+        return array_values($this->hierarchy->minimalTermIds(self::TAXONOMY_CODE, $termIds));
     }
 
     /**
      * @param  list<mixed>  $termIds
-     * @return array<int, string>
+     * @return list<string>
      */
     public function validTermIds(array $termIds): array
     {
@@ -56,12 +56,12 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
             return [];
         }
 
-        return $this->hierarchy->validTermIds(self::TAXONOMY_CODE, $termIds);
+        return array_values($this->hierarchy->validTermIds(self::TAXONOMY_CODE, $termIds));
     }
 
     /**
      * @param  list<string>  $termIds
-     * @return array<int, string>
+     * @return list<string>
      */
     public function descendantIds(array $termIds): array
     {
@@ -69,7 +69,7 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
             return [];
         }
 
-        return $this->hierarchy->descendantIds(self::TAXONOMY_CODE, $termIds);
+        return array_values($this->hierarchy->descendantIds(self::TAXONOMY_CODE, $termIds));
     }
 
     /**
@@ -85,11 +85,10 @@ final readonly class EventCategoryCatalog implements EventCategoryCatalogContrac
         $terms = collect($this->hierarchy->terms(self::TAXONOMY_CODE));
         $selected = array_fill_keys($this->validTermIds($termIds), true);
 
-        return $terms
+        return array_values($terms
             ->filter(fn (EventTermData $term): bool => isset($selected[$term->id]))
             ->map(fn (EventTermData $term): string => $term->name)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

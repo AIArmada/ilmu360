@@ -114,7 +114,7 @@ class GenerateEventSlugAction
      */
     public function personSlugSegmentsForState(array $personIds, ?string $primaryOrganizerKind, ?string $primaryOrganizerId): array
     {
-        $segments = $this->personSlugSegmentsForPersonIds($personIds);
+        $segments = $this->personSlugSegmentsForPersonIds(array_values($personIds));
 
         if ($segments === [] && $primaryOrganizerKind === 'person' && $primaryOrganizerId !== null) {
             $primaryOrganizer = EventModel::query('person')->find($primaryOrganizerId);

@@ -213,7 +213,7 @@ final readonly class ApplyEventContributionAction
     {
         $spaceIds = array_key_exists('space_ids', $payload)
             ? $this->normalizeStringArray(is_array($payload['space_ids']) ? $payload['space_ids'] : [])
-            : $event->locations->sortBy('sort_order')->pluck('venue_space_id')->filter()->map(strval(...))->values()->all();
+            : array_values($event->locations->sortBy('sort_order')->pluck('venue_space_id')->filter()->map(strval(...))->all());
 
         if ($spaceIds !== []) {
             if ($event->default_venue_id !== null) {

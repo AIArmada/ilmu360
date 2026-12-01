@@ -68,7 +68,7 @@ final readonly class ValidateEventSubmissionCategoriesAction
 
         try {
             return $this->policies->requiresPhysicalDelivery(
-                $this->categories->validateTermIds($categoryIds),
+                $this->categories->validateTermIds(array_values($categoryIds)),
             );
         } catch (ValidationException $exception) {
             $messages = [];

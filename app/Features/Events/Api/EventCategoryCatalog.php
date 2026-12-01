@@ -19,19 +19,19 @@ interface EventCategoryCatalog
 
     /**
      * @param  list<mixed>  $termIds
-     * @return array<int, string>
+     * @return list<string>
      */
     public function validateTermIds(array $termIds): array;
 
     /**
      * @param  list<mixed>  $termIds
-     * @return array<int, string>
+     * @return list<string>
      */
     public function validTermIds(array $termIds): array;
 
     /**
      * @param  list<string>  $termIds
-     * @return array<int, string>
+     * @return list<string>
      */
     public function descendantIds(array $termIds): array;
 
