@@ -88,7 +88,7 @@ function digestProgram(string $prefix, User $user, RewardProgramMode $mode = Rew
     TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
 
     EnrollRewardMemberAction::run(
-        $program, 'user', (string) $user->getKey(), $version, 'member-portal',
+        (string) $program->getKey(), 'user', (string) $user->getKey(), (string) $version->getKey(), 'member-portal',
         CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
@@ -244,7 +244,7 @@ it('plans a milestone section when a cycle achieves', function () {
     $version = $program->versions()->orderByDesc('version')->firstOrFail();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     $reader = new FakeRewardSourceFactReader;
@@ -288,7 +288,7 @@ it('leaves no slot for non-user and opted-out recipients without failing awards'
     $version = $program->versions()->orderByDesc('version')->firstOrFail();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $stranger, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $stranger, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     $reader = new FakeRewardSourceFactReader;

@@ -184,7 +184,7 @@ function journeyProgram(string $prefix, RewardProgramMode $mode, string $staffId
 function journeyCheckinAward(RewardProgram $program, mixed $version, User $member, User $staff): array
 {
     if (RewardEnrollment::query()->where('program_id', $program->getKey())->where('member_id', (string) $member->getKey())->doesntExist()) {
-        EnrollRewardMemberAction::run($program, 'user', (string) $member->getKey(), $version, 'member-portal');
+        EnrollRewardMemberAction::run((string) $program->getKey(), 'user', (string) $member->getKey(), (string) $version->getKey(), 'member-portal');
     }
 
     $actor = User::factory()->create();
@@ -221,7 +221,7 @@ function journeyCheckinAward(RewardProgram $program, mixed $version, User $membe
 function journeyAward(RewardProgram $program, mixed $version, User $member): array
 {
     if (RewardEnrollment::query()->where('program_id', $program->getKey())->where('member_id', (string) $member->getKey())->doesntExist()) {
-        EnrollRewardMemberAction::run($program, 'user', (string) $member->getKey(), $version, 'member-portal');
+        EnrollRewardMemberAction::run((string) $program->getKey(), 'user', (string) $member->getKey(), (string) $version->getKey(), 'member-portal');
     }
 
     $actor = User::factory()->create();

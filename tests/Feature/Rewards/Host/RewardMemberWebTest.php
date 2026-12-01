@@ -36,7 +36,7 @@ function webMemberProgram(string $prefix, RewardProgramMode $mode = RewardProgra
 function webMemberAward(RewardProgram $program, mixed $version, User $sharer): RewardAward
 {
     if (RewardEnrollment::query()->where('program_id', $program->getKey())->where('member_id', (string) $sharer->getKey())->doesntExist()) {
-        EnrollRewardMemberAction::run($program, 'user', (string) $sharer->getKey(), $version, 'member-portal');
+        EnrollRewardMemberAction::run((string) $program->getKey(), 'user', (string) $sharer->getKey(), (string) $version->getKey(), 'member-portal');
     }
 
     $actor = User::factory()->create();
@@ -70,7 +70,7 @@ it('renders the member rewards page and redeems from the catalog', function () {
     $memberId = (string) $member->getKey();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     CreditRewardPointsAction::run(

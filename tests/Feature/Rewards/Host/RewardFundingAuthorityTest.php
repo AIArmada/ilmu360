@@ -76,7 +76,7 @@ function faHeld($program, $version, string $source, ?string $memberId = null): a
     $memberId ??= (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     $reader = new FakeRewardSourceFactReader;
@@ -268,7 +268,7 @@ it('re-obligates an overturned rejection under a fresh epoch', function () {
     $memberId = (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     // Unverified at earning time: the award rejects at evaluation with

@@ -82,7 +82,7 @@ final class RewardCharacterizationFixtures
         TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
 
         EnrollRewardMemberAction::run(
-            $program, 'user', (string) $user->getKey(), $version, 'member-portal',
+            (string) $program->getKey(), 'user', (string) $user->getKey(), (string) $version->getKey(), 'member-portal',
             CarbonImmutable::parse('2026-06-10T00:00:00Z'),
         );
 

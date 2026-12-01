@@ -71,10 +71,10 @@ it('treats a verified bank destination as cash readiness and approves the award'
     RecordRewardFundingAction::run($program, 'MYR', 10000, 'finance-payee-source', 'user', $staff, 'staff');
 
     EnrollRewardMemberAction::run(
-        $program,
+        (string) $program->getKey(),
         'user',
         $memberId,
-        $version,
+        (string) $version->getKey(),
         'member-portal',
         CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );

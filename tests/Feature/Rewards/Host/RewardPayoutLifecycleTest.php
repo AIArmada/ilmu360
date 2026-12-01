@@ -58,10 +58,10 @@ it('runs the manual bank payout from funding to confirmed fulfillment', function
     $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
 
     EnrollRewardMemberAction::run(
-        $program,
+        (string) $program->getKey(),
         'user',
         $memberId,
-        $version,
+        (string) $version->getKey(),
         'member-portal',
         CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );

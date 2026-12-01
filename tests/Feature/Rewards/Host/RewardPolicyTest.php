@@ -51,7 +51,7 @@ function policySeed(string $prefix): array
         [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, RewardProgramMode::Recognition);
         TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
         TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
-        EnrollRewardMemberAction::run($program->refresh(), 'user', (string) $member->getKey(), $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
+        EnrollRewardMemberAction::run((string) $program->getKey(), 'user', (string) $member->getKey(), (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
 
         return [$program->refresh(), $version];
     })();

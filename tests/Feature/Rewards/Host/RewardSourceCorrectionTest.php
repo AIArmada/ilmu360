@@ -78,7 +78,7 @@ function correctionHeldAward(string $prefix, string $source, RewardProgramMode $
     $memberId = (string) User::factory()->create()->getKey();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version,
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(),
         'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
@@ -205,7 +205,7 @@ it('reverses fulfilled cash through recovery instead of blind transition', funct
     $version = $program->versions()->orderByDesc('version')->firstOrFail();
 
     EnrollRewardMemberAction::run(
-        $program->refresh(), 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     $reader = new FakeRewardSourceFactReader;

@@ -89,7 +89,7 @@ it('hides the prompt for an enrolled user even when the user has activity outcom
     [$program, $version] = activePromptRewardProgram('enrollment-prompt-enrolled');
     $user = User::factory()->create();
     makePromptActivityReceipt($user);
-    EnrollRewardMemberAction::run($program, 'user', (string) $user->getKey(), $version, 'member-portal');
+    EnrollRewardMemberAction::run((string) $program->getKey(), 'user', (string) $user->getKey(), (string) $version->getKey(), 'member-portal');
 
     Livewire::actingAs($user)
         ->test(UserDashboard::class)

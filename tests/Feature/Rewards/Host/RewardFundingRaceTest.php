@@ -172,8 +172,8 @@ it('obligates concurrent evaluations without lost reserves on real drivers', fun
         $memberOne = (string) Str::uuid();
         $memberTwo = (string) Str::uuid();
 
-        EnrollRewardMemberAction::run($program, 'user', $memberOne, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
-        EnrollRewardMemberAction::run($program, 'user', $memberTwo, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
+        EnrollRewardMemberAction::run((string) $program->getKey(), 'user', $memberOne, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
+        EnrollRewardMemberAction::run((string) $program->getKey(), 'user', $memberTwo, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
 
         [$first, $second] = runFundingRacePair($database, ['evaluate', 'evaluate'], [
             'slot-0' => [

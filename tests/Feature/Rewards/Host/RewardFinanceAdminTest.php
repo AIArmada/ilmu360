@@ -78,7 +78,7 @@ function financeAdminPayoutSetup(User $staff): array
     $memberId = (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     $reader = new FakeRewardSourceFactReader;
@@ -226,7 +226,7 @@ it('creates coupon-configured items and records recalls without table edits', fu
     $memberId = (string) $member->getKey();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     CreditRewardPointsAction::run(
