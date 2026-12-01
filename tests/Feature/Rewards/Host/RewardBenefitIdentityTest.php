@@ -256,7 +256,7 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
     // … cannot record usage on it, attributed or not …
     expect(fn () => RecordVoucherUsage::run(
         $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
-        ['idempotency_key' => 'foreign-use-1'], $stranger,
+        ['idempotency_key' => 'foreign-use-1'], new \AIArmada\CommerceSupport\Data\RecordReference($stranger->getMorphClass(), (string) $stranger->getKey()),
     ))->toThrow(InvalidVoucherException::class, 'another account');
 
     expect(fn () => RecordVoucherUsage::run(
@@ -268,10 +268,10 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
     // … while the recipient uses it normally.
     $usage = RecordVoucherUsage::run(
         $code, new Money(2000, new Currency('MYR')), 'reward-benefit',
-        ['idempotency_key' => 'bound-use-1'], $member,
+        ['idempotency_key' => 'bound-use-1'], new \AIArmada\CommerceSupport\Data\RecordReference($member->getMorphClass(), (string) $member->getKey()),
     );
 
-    expect($usage->redeemed_by_id)->toBe($memberId);
+    expect($usage->redeemedById)->toBe($memberId);
 
     // Consumption auto-resolves the recipient's canonical usage.
     $consumed = ConsumeRewardBenefitAction::run(
@@ -353,7 +353,7 @@ it('refuses usage recording after revocation expires the coupon', function () {
     expect($revoked->status)->toBe(RewardBenefitGrantStatus::Revoked)
         ->and(fn () => RecordVoucherUsage::run(
             (string) $issued->external_ref, new Money(2000, new Currency('MYR')), 'reward-benefit',
-            ['idempotency_key' => 'late-use-1'], $member,
+            ['idempotency_key' => 'late-use-1'], new \AIArmada\CommerceSupport\Data\RecordReference($member->getMorphClass(), (string) $member->getKey()),
         ))->toThrow(VoucherExpiredException::class);
 });
 

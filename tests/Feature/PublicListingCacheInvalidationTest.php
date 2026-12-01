@@ -136,7 +136,7 @@ it('clears majlis listing cache when event is submitted from public submit form'
             'description' => 'Cache invalidation check',
             'event_date' => now()->addDays(6)->toDateString(),
             'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
-            'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
+            'event_category_ids' => eventCategoryId('kuliah_ceramah'),
             'event_format' => EventFormat::Physical->value,
             'visibility' => EventVisibility::Public->value,
             'gender' => EventGenderRestriction::All->value,

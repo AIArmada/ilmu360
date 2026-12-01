@@ -122,7 +122,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
 
         $enrollment = $this->enrollmentFor($programId, $memberId, $recipientType);
 
-        LeaveRewardProgramAction::run($enrollment, $reason);
+        LeaveRewardProgramAction::run((string) $enrollment->getKey(), $reason);
     }
 
     public function reaccept(
@@ -146,7 +146,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
             return null;
         }
 
-        $acceptance = ReacceptRewardTermsAction::run($enrollment, $version, $acceptedVia);
+        $acceptance = ReacceptRewardTermsAction::run((string) $enrollment->getKey(), (string) $version->getKey(), $acceptedVia);
 
         $this->preclaimAction->preclaim(
             (string) $program->getKey(),

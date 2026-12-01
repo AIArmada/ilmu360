@@ -11,7 +11,7 @@ use AIArmada\Rewards\Features\Benefits\Actions\RedeemRewardBenefitAction;
 use AIArmada\Rewards\Features\Benefits\Actions\RevokeRewardBenefitGrantAction;
 use AIArmada\Rewards\Features\Points\Actions\ClawBackAwardPointsAction;
 use AIArmada\Rewards\Features\Points\Actions\MarkRewardReservationSubmittedAction;
-use AIArmada\Rewards\Features\Points\Models\RewardPointReservationSubmission;
+use AIArmada\Rewards\Data\RewardReservationSubmissionStatus;
 use AIArmada\Vouchers\Features\Lifecycle\Actions\RecordVoucherUsage;
 use Akaunting\Money\Currency;
 use Akaunting\Money\Money;
@@ -117,7 +117,7 @@ try {
         'mark' => (function () use ($p): array {
             $row = MarkRewardReservationSubmittedAction::run(
                 (string) $p['reservation_key'],
-                RewardPointReservationSubmission::STATUS_SENDING,
+                RewardReservationSubmissionStatus::Sending->value,
                 (string) $p['reference'],
                 CarbonImmutable::parse((string) $p['decided_at']),
             );
@@ -176,10 +176,10 @@ try {
                 new Money((int) $p['amount'], new Currency((string) $p['currency'])),
                 'reward-benefit',
                 ['idempotency_key' => (string) $p['idempotency_key']],
-                $redeemer,
+                new \AIArmada\CommerceSupport\Data\RecordReference($redeemer->getMorphClass(), (string) $redeemer->getKey()),
             );
 
-            return ['ok' => true, 'usage_id' => (string) $usage->getKey()];
+            return ['ok' => true, 'usage_id' => $usage->id];
         })(),
     };
 

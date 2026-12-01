@@ -30,11 +30,11 @@ final class RewardFinanceWorkerDb
      * and three voucher files run. Users + vouchers back the coupon
      * issuance/usage races; plain-UUID columns keep every file
      * standalone with no cross-table constraint. The communications
-     * subset is the eight tables the raced rewards boundary actually
+     * subset is the nine tables the raced rewards boundary actually
      * touches (dispatch, guarded channels with the external-mail
      * attempt boundary, cancel, reconcile, and
-     * preference/destination resolution); batch/thread/event/
-     * template/suppression/attachment/reference/tracking tables are
+     * preference/destination/suppression resolution); batch/thread/event/
+     * template/attachment/reference/tracking tables are
      * never read or written on this path.
      */
     public static function migrateWorkerDatabase(): void
@@ -47,7 +47,7 @@ final class RewardFinanceWorkerDb
         // along unmodified.
         $comms = [];
 
-        foreach (['03', '04', '05', '06', '07', '11', '16', '17'] as $sequence) {
+        foreach (['03', '04', '05', '06', '07', '11', '12', '16', '17'] as $sequence) {
             $found = glob(base_path('vendor/aiarmada/communications/database/migrations/2000_05_01_0000'.$sequence.'_*.php'));
 
             if (is_array($found)) {
@@ -67,7 +67,7 @@ final class RewardFinanceWorkerDb
         Assert::assertCount(33, $rewards, 'Exactly the thirty-three reward package migrations must run.');
         Assert::assertCount(1, $users ?: [], 'The users migration must run.');
         sort($comms);
-        Assert::assertCount(8, $comms, 'Exactly the eight touched original communications migrations must run.');
+        Assert::assertCount(9, $comms, 'Exactly the nine touched original communications migrations must run.');
         Assert::assertCount(1, $slots ?: [], 'The share-delivery migration must run.');
         Assert::assertCount(1, $corrections ?: [], 'The share-outcome-corrections migration must run.');
         Assert::assertIsArray($vouchers, 'Voucher migrations must exist.');

@@ -140,7 +140,7 @@ it('inherits effective authors from the root work without storing child links', 
         ->and($work->fresh()->authorIdsValue())->toBe([(string) $author->getKey()]);
 });
 
-it('drops stored author links when a work becomes a child record', function (): void {
+it('requires explicit authorship removal before a work becomes a child record', function (): void {
     $author = referenceAuthorPerson('Converted Author');
     $parent = Reference::factory()->create(['title' => 'Conversion Parent', 'type' => 'book']);
 
@@ -154,6 +154,16 @@ it('drops stored author links when a work becomes a child record', function (): 
 
     expect($reference->authorIdsValue())->toBe([(string) $author->getKey()]);
 
+    expect(fn () => $reference->update([
+        'record_kind' => 'part',
+        'parent_id' => $parent->getKey(),
+        'part_type' => 'jilid',
+        'part_number' => '1',
+    ]))->toThrow(ValidationException::class, 'Remove authorship before changing a work to another record kind.');
+
+    $reference->refresh();
+    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->clear($reference);
+
     $reference->update([
         'record_kind' => 'part',
         'parent_id' => $parent->getKey(),
@@ -165,7 +175,7 @@ it('drops stored author links when a work becomes a child record', function (): 
         ->and(ReferenceContributor::query()->count())->toBe(0);
 });
 
-it('drops stored author links when a work becomes a child with a simultaneous title change', function (): void {
+it('preserves the parent authors when explicitly cleared work becomes a child with a title change', function (): void {
     $ownAuthor = referenceAuthorPerson('Simultaneous Own Author');
     $parentAuthor = referenceAuthorPerson('Simultaneous Parent Author');
 
@@ -184,6 +194,8 @@ it('drops stored author links when a work becomes a child with a simultaneous ti
 
     $parentAuthorsBefore = $parent->fresh()->authorIdsValue();
     $parentTitleBefore = (string) $parent->fresh()->title;
+
+    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->clear($reference);
 
     $reference->update([
         'title' => 'Simultaneous Candidate Renamed',
@@ -596,7 +608,7 @@ it('clears authors with explicit null or empty array through the direct admin ed
     expect($reference->fresh()->authorIdsValue())->toBeEmpty()
         ->and(ReferenceContributor::query()->where('reference_id', $reference->getKey())->count())->toBe(0);
 
-    $reference->syncContributors(ReferenceContributorRole::Author, (new Person)->getMorphClass(), [(string) $author->getKey()]);
+    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->sync($reference, [(string) $author->getKey()]);
 
     expect($reference->fresh()->authorIdsValue())->toBe([(string) $author->getKey()]);
 
@@ -643,7 +655,7 @@ it('shows inherited authors on child quick creates without storing duplicates', 
         'type' => 'book',
         'status' => 'verified',
     ]);
-    $work->syncContributors(ReferenceContributorRole::Author, (new Person)->getMorphClass(), [(string) $author->getKey()]);
+    app(\App\Features\References\Actions\SyncReferenceContributorsAction::class)->sync($work, [(string) $author->getKey()]);
 
     $id = ReferenceFormSchema::createPending([
         'title' => 'Picker Work',

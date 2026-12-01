@@ -129,7 +129,7 @@ it('runs a staff-managed funded programme through explicit enrolment and a direc
     Queue::assertPushed(EvaluateRewardEntitlementJob::class, fn (EvaluateRewardEntitlementJob $job): bool => $job->businessKey === $activityKey);
 
     new EvaluateRewardEntitlementAction(app(RewardSourceFactReader::class))->handle(
-        $active,
+        (string) $active->getKey(),
         RewardComponent::Points,
         'user',
         (string) $member->getKey(),

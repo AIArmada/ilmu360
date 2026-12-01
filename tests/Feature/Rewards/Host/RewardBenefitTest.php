@@ -294,12 +294,12 @@ it('issues coupons on fulfillment and consumes only on canonical usage', functio
         new Money(2000, new Currency('MYR')),
         'reward-benefit',
         ['idempotency_key' => 'coupon-use-1', 'grant_key' => (string) $issued->grant_key],
-        $member,
+        new \AIArmada\CommerceSupport\Data\RecordReference($member->getMorphClass(), (string) $member->getKey()),
         'benefit redemption use',
     );
 
     $consumed = ConsumeRewardBenefitAction::run(
-        (string) $issued->getKey(), ['voucher_usage_id' => (string) $usage->getKey()],
+        (string) $issued->getKey(), ['voucher_usage_id' => $usage->id],
         'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T02:00:00Z'),
     );
 
