@@ -57,7 +57,8 @@ class ShowInvitation extends Component
             throw new RuntimeException('Invitation subject type is not valid.');
         }
 
-        $this->roleLabel = MemberRole::tryFrom($this->invitation->role)?->label() ?? $this->invitation->role;
+        $role = $this->invitation->role ?? throw new RuntimeException('Invitation role is not valid.');
+        $this->roleLabel = MemberRole::tryFrom($role)?->label() ?? $role;
 
         try {
             $this->subject = app(MemberSubjectResolver::class)->resolve($subjectType, (string) $this->invitation->subject_id);

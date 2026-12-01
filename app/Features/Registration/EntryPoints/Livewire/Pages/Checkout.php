@@ -374,7 +374,7 @@ final class Checkout extends Component
             ];
         }
 
-        if (! collect($participants)->contains(fn (array $participant): bool => $participant['is_purchaser'])) {
+        if ($participants !== [] && ! collect($participants)->contains(fn (array $participant): bool => $participant['is_purchaser'])) {
             $participants[0]['is_purchaser'] = true;
         }
 

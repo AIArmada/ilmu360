@@ -25,7 +25,8 @@ final readonly class StampVenueStatusTransitionAction
         };
 
         if ((string) $venue->status === 'verified') {
-            $venue->verified_by ??= auth()->id();
+            $actorId = auth()->id();
+            $venue->verified_by ??= $actorId === null ? null : (string) $actorId;
         }
     }
 }

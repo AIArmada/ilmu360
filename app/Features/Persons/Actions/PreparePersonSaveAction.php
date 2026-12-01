@@ -24,7 +24,8 @@ final readonly class PreparePersonSaveAction
             };
 
             if ($person->statusValue() === 'verified') {
-                $person->verified_by ??= auth()->id();
+                $actorId = auth()->id();
+                $person->verified_by ??= $actorId === null ? null : (string) $actorId;
             }
         }
 

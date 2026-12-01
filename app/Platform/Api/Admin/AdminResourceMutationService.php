@@ -20,14 +20,14 @@ class AdminResourceMutationService
         private readonly EloquentResourceWriterSupport $support,
     ) {}
 
-    /** @param class-string $resourceClass */
+    /** @param class-string<\Filament\Resources\Resource> $resourceClass */
     public function supports(string $resourceClass): bool
     {
         return $this->registry->writer($resourceClass) instanceof AbstractAdminResourceWriter;
     }
 
     /**
-     * @param  class-string  $resourceClass
+     * @param  class-string<\Filament\Resources\Resource>  $resourceClass
      * @return array<string, mixed>
      */
     public function schema(string $resourceClass, string $resourceKey, string $operation = 'create', ?Model $record = null): array
@@ -36,7 +36,7 @@ class AdminResourceMutationService
     }
 
     /**
-     * @param  class-string  $resourceClass
+     * @param  class-string<\Filament\Resources\Resource>  $resourceClass
      * @return array<string, mixed>
      */
     public function rules(string $resourceClass, bool $updating = false): array
@@ -45,7 +45,7 @@ class AdminResourceMutationService
     }
 
     /**
-     * @param  class-string  $resourceClass
+     * @param  class-string<\Filament\Resources\Resource>  $resourceClass
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
@@ -55,7 +55,7 @@ class AdminResourceMutationService
     }
 
     /**
-     * @param  class-string  $resourceClass
+     * @param  class-string<\Filament\Resources\Resource>  $resourceClass
      * @param  array<string, mixed>  $validated
      */
     public function store(string $resourceClass, array $validated, User $actor): Model
@@ -64,7 +64,7 @@ class AdminResourceMutationService
     }
 
     /**
-     * @param  class-string  $resourceClass
+     * @param  class-string<\Filament\Resources\Resource>  $resourceClass
      * @param  array<string, mixed>  $validated
      */
     public function update(string $resourceClass, Model $record, array $validated, User $actor): Model
@@ -81,6 +81,7 @@ class AdminResourceMutationService
         return $this->support->previewNormalizedPayload($normalizedPayload);
     }
 
+    /** @param class-string<\Filament\Resources\Resource> $resourceClass */
     private function writerFor(string $resourceClass): AbstractAdminResourceWriter
     {
         $writer = $this->registry->writer($resourceClass);

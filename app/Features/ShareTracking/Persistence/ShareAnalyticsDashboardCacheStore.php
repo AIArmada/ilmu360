@@ -8,17 +8,21 @@ use App\Features\ShareTracking\Services\Analytics\AdminShareAnalyticsService;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
 use Illuminate\Support\Facades\Cache;
 
+/** @phpstan-import-type ShareAnalyticsDashboard from AdminShareAnalyticsService */
 final readonly class ShareAnalyticsDashboardCacheStore
 {
     /**
-     * @return array<string, mixed>
+     * @return ShareAnalyticsDashboard
      */
     public function get(AdminShareAnalyticsService $analytics): array
     {
-        return Cache::remember(
+        /** @var ShareAnalyticsDashboard $dashboard */
+        $dashboard = Cache::remember(
             'filament.share-analytics.dashboard:'.app()->getLocale().':'.(ShareTrackingMeasurement::reportingStart() ?? 'unconfigured').':'.ShareTrackingMeasurement::definitionVersion(),
             now()->addMinute(),
             fn (): array => $analytics->dashboard(),
         );
+
+        return $dashboard;
     }
 }

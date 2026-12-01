@@ -193,10 +193,6 @@ class EventBuilder extends Builder
      * @param  \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Contracts\Database\Query\Expression|string  $column
      * @param  SortDirection|'asc'|'desc'  $direction
      */
-    /**
-     * @param  \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Contracts\Database\Query\Expression|string  $column
-     * @param  string  $direction
-     */
     public function orderBy($column, $direction = 'asc'): static
     {
         if (! is_string($column) || ! $this->shouldMapColumn($column)) {
@@ -240,6 +236,11 @@ class EventBuilder extends Builder
 
             return $this;
         }
+
+        $operator = match ($operator) {
+            '=', '!=', '<>', '<', '<=', '>', '>=' => $operator,
+            default => throw new \InvalidArgumentException('Unsupported occurrence comparison operator.'),
+        };
 
         $this->whereRaw("{$sql} {$operator} ?", [$value], $boolean);
 
