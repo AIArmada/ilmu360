@@ -130,6 +130,7 @@ if (is_array($pauseAfterDeliveryLock)) {
     DB::connection()->listen(function (QueryExecuted $event) use (
         &$lockCount,
         $pauseAfterDeliveryLock,
+        $readyDir,
         $markReady,
         $waitForRelease,
     ): void {
@@ -157,6 +158,11 @@ if (is_array($pauseAfterDeliveryLock)) {
 
         $targetCommunicationId = $pauseAfterDeliveryLock['communication_id'] ?? null;
         if (is_string($targetCommunicationId) && ! in_array($targetCommunicationId, $event->bindings, true)) {
+            return;
+        }
+
+        $providerMarker = $pauseAfterDeliveryLock['after_provider_marker'] ?? null;
+        if (is_string($providerMarker) && ! is_file($readyDir.'/'.$providerMarker)) {
             return;
         }
 
@@ -191,57 +197,24 @@ if (is_array($pauseAfterCancelUpdate)) {
     });
 }
 
-$beforeDeliveryLock = $workerBarriers['before_delivery_lock'] ?? null;
-if (is_array($beforeDeliveryLock)) {
+$beforeCommunicationLock = $workerBarriers['before_communication_lock'] ?? null;
+if (is_array($beforeCommunicationLock)) {
     DB::connection()->beforeExecuting(function (string $query, array $bindings) use (
-        $beforeDeliveryLock,
+        $beforeCommunicationLock,
         $markReady,
     ): void {
         $query = strtolower($query);
 
-        if (! str_contains($query, 'communication_deliveries') || ! str_contains($query, 'for update')) {
+        if (! str_contains($query, 'from "communications"') || ! str_contains($query, 'for update')) {
             return;
         }
 
-        $queryKind = (string) ($beforeDeliveryLock['query_kind'] ?? 'aggregate');
-        if ($queryKind === 'aggregate'
-            && (! str_contains($query, 'communication_id') || ! str_contains($query, 'order by'))
-        ) {
-            return;
-        }
-
-        $targetDeliveryId = $beforeDeliveryLock['delivery_id'] ?? null;
-        if (is_string($targetDeliveryId) && ! in_array($targetDeliveryId, $bindings, true)) {
-            return;
-        }
-
-        $targetCommunicationId = $beforeDeliveryLock['communication_id'] ?? null;
+        $targetCommunicationId = $beforeCommunicationLock['communication_id'] ?? null;
         if (is_string($targetCommunicationId) && ! in_array($targetCommunicationId, $bindings, true)) {
             return;
         }
 
-        $markReady((string) $beforeDeliveryLock['marker']);
-    });
-}
-
-$beforeDeliveryUpdate = $workerBarriers['before_delivery_update'] ?? null;
-if (is_array($beforeDeliveryUpdate)) {
-    DB::connection()->beforeExecuting(function (string $query, array $bindings) use (
-        $beforeDeliveryUpdate,
-        $markReady,
-    ): void {
-        $query = strtolower($query);
-        $targetDeliveryId = $beforeDeliveryUpdate['delivery_id'] ?? null;
-
-        if (! str_contains($query, 'update')
-            || ! str_contains($query, 'communication_deliveries')
-            || ! is_string($targetDeliveryId)
-            || ! in_array($targetDeliveryId, $bindings, true)
-        ) {
-            return;
-        }
-
-        $markReady((string) $beforeDeliveryUpdate['marker']);
+        $markReady((string) $beforeCommunicationLock['marker']);
     });
 }
 

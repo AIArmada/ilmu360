@@ -272,16 +272,17 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
      */
     private function lockAggregate(string $communicationId): ?array
     {
-        $deliveries = CommunicationDelivery::query()
-            ->where('communication_id', $communicationId)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get();
         $communication = Communication::query()->whereKey($communicationId)->lockForUpdate()->first();
 
         if (! $communication instanceof Communication) {
             return null;
         }
+
+        $deliveries = CommunicationDelivery::query()
+            ->where('communication_id', $communicationId)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
 
         $channelStatuses = [];
         $hasDelivered = false;

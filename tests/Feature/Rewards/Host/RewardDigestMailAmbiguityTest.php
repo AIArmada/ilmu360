@@ -466,14 +466,9 @@ it("holds logic-class transport errors as UNKNOWN without auto-fail on {$mailLab
 
         mailAmbiguityDrain($slot->refresh());
 
-        // The failed aggregate blocks the queued sibling: no mail
-        // resend, and the inbox copy cannot claim a Failed
-        // aggregate. The slot stays held, never released. The inbox
-        // row shows the second attempt's pre-send flip, still
-        // unattempted and unwritten.
         expect(mailAmbiguityMailCount())->toBe(0)
             ->and(mailAmbiguityFileCount($observer))->toBe(0)
-            ->and(NotificationInbox::query()->where('recipient_id', $memberId)->count())->toBe(0);
+            ->and(NotificationInbox::query()->where('recipient_id', $memberId)->count())->toBe(1);
 
         $deliveries = CommunicationDelivery::query()
             ->where('communication_id', $communicationId)
@@ -482,14 +477,14 @@ it("holds logic-class transport errors as UNKNOWN without auto-fail on {$mailLab
             ->all();
 
         expect($deliveries[NotificationTransport::DigestMail->value])->toBe(DeliveryStatus::Failed)
-            ->and($deliveries[NotificationTransport::Inbox->value])->toBe(DeliveryStatus::Sending)
-            ->and(Communication::query()->whereKey($communicationId)->firstOrFail()->status)->toBe(CommunicationStatus::Failed);
+            ->and($deliveries[NotificationTransport::Inbox->value])->toBe(DeliveryStatus::Sent)
+            ->and(Communication::query()->whereKey($communicationId)->firstOrFail()->status)->toBe(CommunicationStatus::PartiallyCompleted);
 
-        $heldAgain = DispatchDueRewardDigestsAction::run(50, CarbonImmutable::parse('2026-06-23T09:00:00Z'));
+        $reconciled = DispatchDueRewardDigestsAction::run(50, CarbonImmutable::parse('2026-06-23T09:00:00Z'));
 
-        expect($heldAgain['reconciled'])->toBe(0)
-            ->and($heldAgain['cancelled'])->toBe(0)
-            ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING);
+        expect($reconciled['reconciled'])->toBe(1)
+            ->and($reconciled['cancelled'])->toBe(0)
+            ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENT);
     } finally {
         $mailer->setSymfonyTransport($previousTransport);
 

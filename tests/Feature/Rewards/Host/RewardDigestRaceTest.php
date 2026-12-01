@@ -533,14 +533,13 @@ it("lets a sender finish before cancellation acquires the sorted delivery set on
                     0 => [
                         'pause_after_delivery_lock' => [
                             'query_kind' => 'single',
-                            'occurrence' => 3,
+                            'after_provider_marker' => $providerMarker,
                             'marker' => 'sender-delivery-locked',
                             'release' => 'release-sender',
                         ],
                     ],
                     1 => [
-                        'before_delivery_lock' => [
-                            'query_kind' => 'aggregate',
+                        'before_communication_lock' => [
                             'marker' => 'cancel-delivery-lock-started',
                         ],
                     ],
@@ -572,17 +571,13 @@ it("lets a sender finish before cancellation acquires the sorted delivery set on
     }
 });
 
-it("repairs a late send status flip after cancellation commits on {$digestLabel}", function (): void {
+it("refuses a competing send after cancellation commits on {$digestLabel}", function (): void {
     [$database, $previous] = RewardFinanceWorkerDb::setUp('dglatecxl');
 
     try {
         [$user, $slot] = digestRaceDueSlot('dg-late-cxl', 'dg-late-cxl-source-1');
         $slot = digestRaceQueueCommunication($slot);
         $communicationId = (string) $slot->communication_id;
-        $mailDeliveryId = (string) CommunicationDelivery::query()
-            ->where('communication_id', $communicationId)
-            ->where('channel', NotificationTransport::DigestMail->value)
-            ->value('id');
         $providerMarker = 'late-cancel-provider-sent';
 
         [$cancel, $send, $readyDir] = runDigestControlledPair(
@@ -613,16 +608,16 @@ it("repairs a late send status flip after cancellation commits on {$digestLabel}
                         ],
                     ],
                     1 => [
-                        'before_delivery_update' => [
-                            'delivery_id' => $mailDeliveryId,
-                            'marker' => 'late-send-pre-send-update-started',
+                        'before_communication_lock' => [
+                            'communication_id' => $communicationId,
+                            'marker' => 'late-send-communication-lock-started',
                         ],
                     ],
                 ],
             ],
             'dglatecxl',
             'cancel-deliveries-updated',
-            'late-send-pre-send-update-started',
+            'late-send-communication-lock-started',
             'release-cancel',
         );
 
@@ -665,14 +660,13 @@ it("reconciles after a sender commits its started attempt and delivery result on
                     0 => [
                         'pause_after_delivery_lock' => [
                             'query_kind' => 'single',
-                            'occurrence' => 3,
+                            'after_provider_marker' => $providerMarker,
                             'marker' => 'sender-result-delivery-locked',
                             'release' => 'release-sender',
                         ],
                     ],
                     1 => [
-                        'before_delivery_lock' => [
-                            'query_kind' => 'aggregate',
+                        'before_communication_lock' => [
                             'marker' => 'reconcile-delivery-lock-started',
                         ],
                     ],
@@ -790,8 +784,7 @@ it("settles an operator resolution before reconciliation without another send on
                         ],
                     ],
                     1 => [
-                        'before_delivery_lock' => [
-                            'query_kind' => 'aggregate',
+                        'before_communication_lock' => [
                             'communication_id' => $communicationId,
                             'marker' => 'reconcile-after-operator-started',
                         ],
