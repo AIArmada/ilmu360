@@ -1067,14 +1067,12 @@ final readonly class EventFilterQueryBuilder
     }
 
     /**
-     * @return array{0: string, 1: string, 2: string, 3: string}
+     * @return array{0: PrimaryLocationSql, 1: PrimaryLocationSql, 2: string, 3: string}
      */
     private function eventSpatialOwnerContext(string $eventsTable): array
     {
-        $primaryPackageVenue = PrimaryLocationSql::venueId($eventsTable);
-        $effectiveVenue = "coalesce({$eventsTable}.default_venue_id, {$primaryPackageVenue})";
-        $venueTable = $this->placeCatalog->venueTable();
-        $venueExists = "exists (select 1 from {$venueTable} where {$venueTable}.id = ({$effectiveVenue}))";
+        $effectiveVenue = PrimaryLocationSql::effectiveVenue($eventsTable);
+        $venueExists = PrimaryLocationSql::venueExists($eventsTable, $this->placeCatalog->venueTable());
 
         return [
             $effectiveVenue,

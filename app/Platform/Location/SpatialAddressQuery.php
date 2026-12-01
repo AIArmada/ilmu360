@@ -8,6 +8,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Addressing\Support\GeoDistance;
 use AIArmada\Addressing\Support\SpatialLocation;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -358,8 +359,8 @@ final readonly class SpatialAddressQuery
         float $lng,
         int $radiusKm,
         string $eventsTable,
-        string $effectiveVenueSql,
-        string $venueExistsSql,
+        Expression $effectiveVenueSql,
+        Expression $venueExistsSql,
         string $venueMorphType,
         string $institutionMorphType,
         ?array $columns = null,
@@ -371,16 +372,17 @@ final readonly class SpatialAddressQuery
         $addressesTable = AddressingTableResolver::resolve('addresses');
         $institutionIdExpression = "{$eventsTable}.institution_id";
         $connection = $query->getConnection();
+        $grammar = $query->getQuery()->getGrammar();
 
         $query
             ->leftJoin("{$addressablesTable} as venue_addressables", function ($join) use ($venueMorphType, $effectiveVenueSql): void {
-                $join->whereRaw("venue_addressables.addressable_id = {$effectiveVenueSql}")
+                $join->where('venue_addressables.addressable_id', '=', $effectiveVenueSql)
                     ->where('venue_addressables.addressable_type', $venueMorphType)
                     ->where('venue_addressables.is_primary', true);
             })
             ->leftJoin("{$addressesTable} as venue_addresses", 'venue_addresses.id', '=', 'venue_addressables.address_id')
             ->leftJoin("{$addressablesTable} as institution_addressables", function ($join) use ($institutionIdExpression, $institutionMorphType): void {
-                $join->whereRaw("institution_addressables.addressable_id = {$institutionIdExpression}")
+                $join->whereColumn('institution_addressables.addressable_id', $institutionIdExpression)
                     ->where('institution_addressables.addressable_type', $institutionMorphType)
                     ->where('institution_addressables.is_primary', true);
             })
@@ -388,37 +390,36 @@ final readonly class SpatialAddressQuery
 
         if ($this->isPostgisActive($connection)) {
             $radiusMeters = $radiusKm * 1000.0;
-            $locationExpression = "case when ({$effectiveVenueSql}) is null then institution_addresses.location when {$venueExistsSql} then venue_addresses.location end";
 
             $query
                 ->whereRaw(
-                    "( (({$effectiveVenueSql}) is null and institution_addresses.location is not null and ST_DWithin(institution_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)) or (({$effectiveVenueSql}) is not null and {$venueExistsSql} and venue_addresses.location is not null and ST_DWithin(venue_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)) )",
+                    SpatialAddressSql::eventPostgisWithin($effectiveVenueSql, $venueExistsSql, $grammar),
                     [$lng, $lat, $radiusMeters, $lng, $lat, $radiusMeters],
                 )
                 ->select($columns ?? ["{$eventsTable}.*"])
-                ->selectRaw("(ST_Distance({$locationExpression}, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0) as distance_km", [$lng, $lat])
+                ->addSelect(SpatialAddressSql::eventPostgisDistance($effectiveVenueSql, $venueExistsSql, $grammar))
                 ->orderBy('distance_km', 'asc');
+            $query->getQuery()->addBinding([$lng, $lat], 'select');
 
             return;
         }
 
         $driver = $connection instanceof Connection ? $connection->getDriverName() : null;
-        $castType = $driver === 'sqlite' ? 'real' : 'double precision';
-        $latitudeExpression = "case when ({$effectiveVenueSql}) is null then institution_addresses.latitude when {$venueExistsSql} then venue_addresses.latitude end";
-        $longitudeExpression = "case when ({$effectiveVenueSql}) is null then institution_addresses.longitude when {$venueExistsSql} then venue_addresses.longitude end";
+        $latitudeExpression = SpatialAddressSql::eventCoordinate($effectiveVenueSql, $venueExistsSql, $grammar, 'latitude');
+        $longitudeExpression = SpatialAddressSql::eventCoordinate($effectiveVenueSql, $venueExistsSql, $grammar, 'longitude');
         $box = GeoDistance::boundingBox($lat, $lng, (float) $radiusKm);
-        $distanceSql = GeoDistance::haversineSql($latitudeExpression, $longitudeExpression, $driver);
         $distanceBindings = GeoDistance::haversineBindings($lat, $lng);
 
         $query
-            ->whereRaw("{$latitudeExpression} is not null")
-            ->whereRaw("{$longitudeExpression} is not null")
-            ->whereRaw("({$latitudeExpression}) between cast(? as {$castType}) and cast(? as {$castType})", [$box['min_lat'], $box['max_lat']])
-            ->whereRaw("({$longitudeExpression}) between cast(? as {$castType}) and cast(? as {$castType})", [$box['min_lng'], $box['max_lng']])
+            ->whereNotNull($latitudeExpression)
+            ->whereNotNull($longitudeExpression)
+            ->whereRaw(SpatialAddressSql::coordinateBounds($latitudeExpression, $driver), [$box['min_lat'], $box['max_lat']])
+            ->whereRaw(SpatialAddressSql::coordinateBounds($longitudeExpression, $driver), [$box['min_lng'], $box['max_lng']])
             ->select($columns ?? ["{$eventsTable}.*"])
-            ->selectRaw("{$distanceSql} as distance_km", $distanceBindings)
-            ->whereRaw("{$distanceSql} <= ?", [...$distanceBindings, $radiusKm])
+            ->addSelect(SpatialAddressSql::eventHaversineDistance($latitudeExpression, $longitudeExpression, $driver))
+            ->whereRaw(SpatialAddressSql::eventHaversineWithin($latitudeExpression, $longitudeExpression, $driver), [...$distanceBindings, $radiusKm])
             ->orderBy('distance_km', 'asc');
+        $query->getQuery()->addBinding($distanceBindings, 'select');
     }
 
     /**
@@ -433,8 +434,8 @@ final readonly class SpatialAddressQuery
         float $east,
         float $north,
         string $eventsTable,
-        string $effectiveVenueSql,
-        string $venueExistsSql,
+        Expression $effectiveVenueSql,
+        Expression $venueExistsSql,
         string $venueMorphType,
         string $institutionMorphType,
     ): void {
@@ -475,8 +476,8 @@ final readonly class SpatialAddressQuery
         Builder $query,
         string $wkt,
         string $eventsTable,
-        string $effectiveVenueSql,
-        string $venueExistsSql,
+        Expression $effectiveVenueSql,
+        Expression $venueExistsSql,
         string $venueMorphType,
         string $institutionMorphType,
     ): void {
@@ -547,8 +548,8 @@ final readonly class SpatialAddressQuery
     private function applyEventDualOwnerExists(
         Builder $query,
         string $eventsTable,
-        string $effectiveVenueSql,
-        string $venueExistsSql,
+        Expression $effectiveVenueSql,
+        Expression $venueExistsSql,
         string $venueMorphType,
         string $institutionMorphType,
         string $addressablesTable,
@@ -575,14 +576,14 @@ final readonly class SpatialAddressQuery
                     $constrainAddress,
                 ): void {
                     $venueBranch
-                        ->whereRaw("({$effectiveVenueSql}) is not null")
+                        ->whereNotNull($effectiveVenueSql)
                         ->whereRaw($venueExistsSql)
                         ->whereExists(function ($subQuery) use ($addressablesTable, $addressesTable, $effectiveVenueSql, $venueMorphType, $constrainAddress): void {
                             $subQuery
                                 ->selectRaw('1')
                                 ->from($addressablesTable)
                                 ->join($addressesTable, "{$addressesTable}.id", '=', "{$addressablesTable}.address_id")
-                                ->whereRaw("{$addressablesTable}.addressable_id = {$effectiveVenueSql}")
+                                ->where("{$addressablesTable}.addressable_id", '=', $effectiveVenueSql)
                                 ->where("{$addressablesTable}.addressable_type", $venueMorphType)
                                 ->where("{$addressablesTable}.is_primary", true);
 
@@ -598,7 +599,7 @@ final readonly class SpatialAddressQuery
                     $constrainAddress,
                 ): void {
                     $institutionBranch
-                        ->whereRaw("({$effectiveVenueSql}) is null")
+                        ->whereNull($effectiveVenueSql)
                         ->whereNotNull("{$eventsTable}.institution_id")
                         ->whereExists(function ($subQuery) use ($addressablesTable, $addressesTable, $eventsTable, $institutionMorphType, $constrainAddress): void {
                             $subQuery
