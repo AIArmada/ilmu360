@@ -169,10 +169,8 @@ it('rejects revoked invitations', function () {
 
     app(RevokeInvitationAction::class)->handle($invitation, $inviter);
 
-    expect($invitation->fresh()->status)->toBe(InvitationStatus::Revoked);
-
-    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh(), $invitee))
-        ->toThrow(ValidationException::class);
+    expect($invitation->fresh()->status)->toBe(InvitationStatus::Revoked)
+        ->and(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh(), $invitee))->toThrow(ValidationException::class);
 });
 
 it('rejects reused invitations after they have already been accepted', function () {
