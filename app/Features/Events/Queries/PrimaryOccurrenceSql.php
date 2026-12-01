@@ -3,12 +3,44 @@
 namespace App\Features\Events\Queries;
 
 use App\Features\Events\Models\Event;
+use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Database\Grammar;
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Database\SQLiteConnection;
 use InvalidArgumentException;
 
-class PrimaryOccurrenceSql
+final class PrimaryOccurrenceSql implements Expression
 {
+    private function __construct(private readonly string $sql) {}
+
+    public function getValue(Grammar $grammar): string
+    {
+        return $this->sql;
+    }
+
+    public static function forColumn(string $column, ?string $eventsTable = null): self
+    {
+        return new self(self::column($column, $eventsTable));
+    }
+
+    public static function forEndInstant(?string $eventsTable = null): self
+    {
+        return new self(self::endInstant($eventsTable));
+    }
+
+    public static function forCoalescedEnd(?string $eventsTable = null): self
+    {
+        $endsAt = self::column('ends_at', $eventsTable);
+        $startsAt = self::column('starts_at', $eventsTable);
+
+        return new self("coalesce({$endsAt}, {$startsAt})");
+    }
+
+    public static function forUserTime(int $offsetMinutes, ?string $eventsTable = null): self
+    {
+        return new self(self::startsAtUserTimeExpression($offsetMinutes, $eventsTable));
+    }
+
     /**
      * @var list<string>
      */
@@ -37,8 +69,8 @@ class PrimaryOccurrenceSql
      */
     public static function endInstant(?string $eventsTable = null): string
     {
-        $occurrencesTable = config('events.database.tables.event_occurrences', 'event_occurrences');
-        $eventsTable ??= (new Event)->getTable();
+        $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
+        $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
 
         /** @var PostgresConnection|SQLiteConnection $connection */
         $connection = Event::query()->getConnection();
@@ -60,8 +92,8 @@ class PrimaryOccurrenceSql
 
     private static function expression(string $selectExpression, ?string $eventsTable = null): string
     {
-        $occurrencesTable = config('events.database.tables.event_occurrences', 'event_occurrences');
-        $eventsTable ??= (new Event)->getTable();
+        $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
+        $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
 
         /** @var PostgresConnection|SQLiteConnection $connection */
         $connection = Event::query()->getConnection();
@@ -98,6 +130,15 @@ class PrimaryOccurrenceSql
             'sqlite' => "json_extract({$eventsTable}.metadata, '$.public_submission_group.key') is not null",
             default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
         };
+    }
+
+    private static function tableIdentifier(string $table): string
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $table) !== 1) {
+            throw new InvalidArgumentException('Invalid event schedule table identifier.');
+        }
+
+        return $table;
     }
 
     /**
