@@ -539,7 +539,7 @@ class ProductionSpeakerSeeder extends Seeder
 
     private function localStateId(?stdClass $sourceState, AddressCountry $country): ?string
     {
-        if ($sourceState === null) {
+        if (! $sourceState instanceof stdClass) {
             return null;
         }
 
@@ -551,7 +551,7 @@ class ProductionSpeakerSeeder extends Seeder
 
     private function localCityId(?stdClass $sourceCity, AddressCountry $country, ?string $stateId): ?string
     {
-        if ($sourceCity === null) {
+        if (! $sourceCity instanceof stdClass) {
             return null;
         }
 

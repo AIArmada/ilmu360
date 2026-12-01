@@ -20,7 +20,7 @@ class AppPreferenceResolver implements PreferenceResolver
     ): bool {
         $recipient = $this->resolveUser($recipientType, $recipientId);
 
-        if ($recipient === null) {
+        if (! $recipient instanceof Model) {
             return true;
         }
 
@@ -59,7 +59,7 @@ class AppPreferenceResolver implements PreferenceResolver
     ): ?bool {
         $recipient = $this->resolveUser($recipientType, $recipientId);
 
-        if ($recipient === null) {
+        if (! $recipient instanceof Model) {
             return null;
         }
 

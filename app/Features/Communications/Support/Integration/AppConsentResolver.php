@@ -18,7 +18,7 @@ class AppConsentResolver implements ConsentResolver
     ): ConsentDecisionData {
         $recipient = $this->resolveUser($recipientType, $recipientId);
 
-        if ($recipient === null) {
+        if (! $recipient instanceof Model) {
             return new ConsentDecisionData(consented: true);
         }
 
