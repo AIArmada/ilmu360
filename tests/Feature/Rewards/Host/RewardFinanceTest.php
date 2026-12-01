@@ -92,7 +92,7 @@ it('treats a verified bank destination as cash readiness and approves the award'
         CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
 
-    $assessment = app(RewardFinancialReadinessChecker::class)->canApproveFinancial(\AIArmada\Rewards\Features\Entitlements\Queries\RewardAwardReadinessMapper::award($result->award));
+    $assessment = app(RewardFinancialReadinessChecker::class)->canApproveFinancial(AIArmada\Rewards\Features\Entitlements\Queries\RewardAwardReadinessMapper::award($result->award));
 
     expect($assessment->ready)->toBeFalse()
         ->and($assessment->blockers)->toContain('payee-unverified')
@@ -130,7 +130,7 @@ it('treats a verified bank destination as cash readiness and approves the award'
         'staff',
     );
 
-    expect(app(RewardFinancialReadinessChecker::class)->canApproveFinancial(\AIArmada\Rewards\Features\Entitlements\Queries\RewardAwardReadinessMapper::award($result->award))->ready)->toBeTrue();
+    expect(app(RewardFinancialReadinessChecker::class)->canApproveFinancial(AIArmada\Rewards\Features\Entitlements\Queries\RewardAwardReadinessMapper::award($result->award))->ready)->toBeTrue();
 
     $approved = new TransitionRewardAwardAction(
         app(RewardFinancialReadinessChecker::class),

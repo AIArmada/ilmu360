@@ -136,7 +136,7 @@ it('finds an unindexed person through an alternate name', function () {
         'status' => 'verified',
     ]);
 
-    app(\AIArmada\Persons\Features\Identity\Actions\SavePersonName::class)->create($person, [
+    app(AIArmada\Persons\Features\Identity\Actions\SavePersonName::class)->create($person, [
         'name_type' => PersonNameType::Display,
         'full_name' => 'Ahmad Dusuki Abdul Rani',
         'language_code' => 'ms',

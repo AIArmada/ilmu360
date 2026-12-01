@@ -31,7 +31,7 @@ it('shows the full person profile on the view page', function () {
         'allow_public_event_submission' => true,
     ]);
 
-    app(\AIArmada\Persons\Features\Identity\Actions\SavePersonName::class)->create($person, [
+    app(AIArmada\Persons\Features\Identity\Actions\SavePersonName::class)->create($person, [
         'name_type' => PersonNameType::Display->value,
         'full_name' => 'Azhar Idrus',
         'language_code' => 'ms',
