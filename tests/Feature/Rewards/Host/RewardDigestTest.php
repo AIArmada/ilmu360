@@ -350,7 +350,7 @@ it('sends once across mail and inbox and reconciles to sent with channel outcome
     $again = DispatchDueRewardDigestsAction::run(50, $slot->due_at->addMinutes(2));
 
     expect($again['dispatched'])->toBe(0)
-        ->and(Communication::query()->where('idempotency_key', (string) $slot->plan_key)->count())->toBe(1)
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(1)
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING);
 
     // The held transport drains through the real job exactly once.
@@ -373,7 +373,7 @@ it('sends once across mail and inbox and reconciles to sent with channel outcome
 
     expect($settled['dispatched'])->toBe(0)
         ->and($settled['reconciled'])->toBe(0)
-        ->and(Communication::query()->where('idempotency_key', (string) $slot->plan_key)->count())->toBe(1)
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(1)
         ->and(digestMailCount())->toBe(1);
 });
 
@@ -404,7 +404,7 @@ it('recovers a queued outage exactly once when the transport drains', function (
     expect($reconciled['reconciled'])->toBe(1)
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENT)
         ->and(digestMailCount())->toBe(1)
-        ->and(Communication::query()->where('idempotency_key', (string) $slot->plan_key)->count())->toBe(1);
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(1);
 });
 
 it('cancels planned material before send with no transport', function () {
@@ -427,7 +427,7 @@ it('cancels planned material before send with no transport', function () {
 
     expect($outcome['dispatched'])->toBe(0)
         ->and($outcome['cancelled'])->toBe(0)
-        ->and(Communication::query()->where('idempotency_key', (string) $slot->plan_key)->count())->toBe(0)
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(0)
         ->and(digestMailCount())->toBe(0);
 });
 
@@ -460,7 +460,7 @@ it('cancels planned slots on reversal when nothing remains, recalculates otherwi
 
     expect($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_CANCELLED)
         ->and($slot->payload['cancellation']['reason'])->toBe('award-reversed')
-        ->and(Communication::query()->where('idempotency_key', (string) $slot->plan_key)->count())->toBe(0);
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(0);
 });
 
 it('cancels queued transport on correction and redelivers recalculated material', function () {
@@ -632,7 +632,8 @@ it('requeues failed sends bounded, then cancels as delivery-failed', function ()
 
     expect($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_CANCELLED)
         ->and($slot->payload['cancellation']['reason'])->toBe('delivery-failed')
-        ->and(Communication::query()->where('idempotency_key', (string) $slot->plan_key)->count())->toBe(3)
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(3)
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->distinct()->count('idempotency_key'))->toBe(3)
         ->and(digestMailCount())->toBe(0);
 });
 
@@ -680,7 +681,7 @@ it('cancels instead of sending when the window holds nothing', function () {
 
     expect($outcome['cancelled'])->toBe(1)
         ->and($slot->refresh()->status)->toBe(RewardDigestSlot::STATUS_CANCELLED)
-        ->and(Communication::query()->where('idempotency_key', (string) $slot->plan_key)->count())->toBe(0);
+        ->and(Communication::query()->where('metadata->plan_key', (string) $slot->plan_key)->count())->toBe(0);
 });
 
 it('buckets the ceiling day in the recipient timezone', function () {

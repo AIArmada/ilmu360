@@ -178,7 +178,7 @@ final readonly class DispatchDueRewardDigestsAction
 
             $communication = $this->communications->adoptOrDispatch(new ManagedNotificationDispatchRequest(
                 recipientId: $recipientId,
-                idempotencyKey: (string) $slot->getAttribute('plan_key'),
+                idempotencyKey: hash('sha256', (string) $slot->getAttribute('plan_key').'|'.(int) ($recomputed['delivery']['generation'] ?? 0)),
                 category: 'digest',
                 priority: 'low',
                 timezone: $policy->timezone,
@@ -295,6 +295,7 @@ final readonly class DispatchDueRewardDigestsAction
             $payload = (array) ($slot->getAttribute('payload') ?? []);
             $attempts = ((int) ($payload['delivery']['attempts'] ?? 0)) + 1;
             $payload['delivery']['attempts'] = $attempts;
+            $payload['delivery']['generation'] = ((int) ($payload['delivery']['generation'] ?? 0)) + 1;
             $payload['delivery']['channels'] = $outcomes;
 
             if ($attempts >= self::MAX_DELIVERY_ATTEMPTS) {

@@ -62,7 +62,7 @@ it('shows the full person profile on the view page', function () {
             ->assertSee('Azhar Idrus')
             ->assertSee('Jalan Gasing')
             ->assertSee('Selangor')
-            ->assertSee('Active')
+            ->assertSee(__('Active'))
             ->assertSee('Status Penceramah');
     });
 });

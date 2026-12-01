@@ -416,7 +416,7 @@ it('closes coupon-use-vs-revocation to exactly one winner on real drivers', func
         $usages = VoucherUsage::query()->where('voucher_id', $voucher->getKey())->count();
 
         if (($use['ok'] ?? false) === true) {
-            expect($revoke['error'] ?? '')->toContain('was used')
+            expect($revoke['error'] ?? '')->toContain('already used')
                 ->and($issued->refresh()->status)->toBe(RewardBenefitGrantStatus::Issued)
                 ->and($usages)->toBe(1);
         } else {

@@ -56,13 +56,11 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
             if (is_string($candidateId) && $candidateId !== '') {
                 $locked = $this->lockAggregate($candidateId);
 
-                if ($locked !== null
-                    && $this->isSendable($locked['communication'])
-                    && $locked['deliveries']->isNotEmpty()
-                ) {
+                if ($locked !== null && $locked['deliveries']->isNotEmpty()) {
                     $snapshot = $locked['snapshot'];
 
-                    if ($snapshot->allPreSend
+                    if ($this->isSendable($locked['communication'])
+                        && $snapshot->allPreSend
                         && $snapshot->queuedAt instanceof CarbonImmutable
                         && $snapshot->queuedAt->addMinutes($request->stalledMinutes)->lessThan($request->now)
                     ) {
@@ -76,12 +74,17 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
                         $notification->withCommunicationContext(
                             (string) $locked['communication']->getKey(),
                             $deliveryIdsByChannel,
+                            $locked['communication']->owner_type,
+                            $locked['communication']->owner_id,
                         );
 
                         DispatchManagedNotificationJob::dispatch(
                             notifiable: $recipient,
                             notification: $notification,
                             channels: array_keys($deliveryIdsByChannel),
+                            ownerType: $locked['communication']->owner_type,
+                            ownerId: $locked['communication']->owner_id,
+                            ownerIsGlobal: $locked['communication']->owner_type === null && $locked['communication']->owner_id === null,
                         )->afterCommit();
                     }
 
@@ -123,17 +126,12 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
                 return false;
             }
 
-            foreach ($locked['deliveries'] as $delivery) {
-                if ($this->isDelivered($delivery->status)) {
-                    throw new InvalidArgumentException('Digest already delivered on at least one channel; cancellation is closed.');
-                }
+            if ($locked['snapshot']->hasDelivered) {
+                throw new InvalidArgumentException('Digest already delivered on at least one channel; cancellation is closed.');
+            }
 
-                if ($delivery->status instanceof DeliveryStatus && in_array($delivery->status, [
-                    DeliveryStatus::Sending,
-                    DeliveryStatus::Accepted,
-                ], true)) {
-                    throw new InvalidArgumentException('Digest delivery is in flight; reconcile first.');
-                }
+            if ($locked['snapshot']->hasAmbiguous) {
+                throw new InvalidArgumentException('Digest delivery is in flight; reconcile first.');
             }
 
             app(CancelCommunicationAction::class)->handle($communicationId, $reason);

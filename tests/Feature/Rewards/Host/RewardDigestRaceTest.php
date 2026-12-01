@@ -314,14 +314,14 @@ function digestRaceAssertDispatchCancelCoherent(string $memberId): void
         ->firstOrFail();
 
     $commIds = Communication::query()
-        ->where('idempotency_key', (string) $slot->plan_key)
+        ->where('metadata->plan_key', (string) $slot->plan_key)
         ->pluck('id')
         ->all();
 
     $planKey = (string) $slot->plan_key;
 
     $sentCount = static function () use ($planKey): int {
-        $ids = Communication::query()->where('idempotency_key', $planKey)->pluck('id')->all();
+        $ids = Communication::query()->where('metadata->plan_key', $planKey)->pluck('id')->all();
 
         return $ids === []
             ? 0

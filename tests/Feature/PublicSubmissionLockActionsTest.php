@@ -143,9 +143,10 @@ it('dispatches an institution toggle refresh event after adding an eligible memb
             'pageClass' => EditInstitution::class,
         ])
         ->callTableAction('addMember', data: [
-            'user_id' => $member->id,
-            'role_id' => 'owner',
+            'email' => $member->email,
+            'role' => 'admin',
         ])
+        ->assertHasNoTableActionErrors()
         ->assertDispatchedTo(EditInstitution::class, PublicSubmissionUiEvents::REFRESH_TOGGLE);
 });
 

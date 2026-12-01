@@ -16,9 +16,9 @@ use Illuminate\Database\Eloquent\Model;
  * channels (unique recipient + local_day): planning the same day twice
  * merges new categories into the stored slot and returns it, so the
  * single daily send covers every planned section. The plan_key is
- * stable (`gratitude:{recipient_id}:{local_day}`) and doubles as the
- * managed communication idempotency key, so crash recovery adopts
- * instead of duplicating sends. Payloads are coarse (section counts +
+ * stable (`gratitude:{recipient_id}:{local_day}`). Each retired transport
+ * advances the delivery generation; the plan key and generation together
+ * identify one communication, so crash recovery adopts rather than duplicates. Payloads are coarse (section counts +
  * window), recomputed before dispatch; corrections cancel or recalculate
  * pending material instead of sending stale thanks.
  *

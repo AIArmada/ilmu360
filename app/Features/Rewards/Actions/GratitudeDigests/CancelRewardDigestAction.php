@@ -81,9 +81,7 @@ final readonly class CancelRewardDigestAction
                 throw new InvalidArgumentException('Digest already cancelled.');
             }
 
-            if ($status === RewardsModel::SLOT_SENDING) {
-                $this->cancelSendingTransport($locked);
-            }
+            $retiredTransport = $status === RewardsModel::SLOT_SENDING && $this->cancelSendingTransport($locked);
 
             if ($force) {
                 $this->markCancelled($locked, $reason, $decided);
@@ -114,6 +112,11 @@ final readonly class CancelRewardDigestAction
             // for redelivery with the fresh payload (sending transport
             // was cancelled above). Delivery bookkeeping survives.
             $delivery = $slotPayload['delivery'] ?? null;
+
+            if ($retiredTransport) {
+                $delivery ??= [];
+                $delivery['generation'] = ((int) ($delivery['generation'] ?? 0)) + 1;
+            }
 
             if ($delivery !== null) {
                 $recomputed['delivery'] = $delivery;
@@ -163,14 +166,14 @@ final readonly class CancelRewardDigestAction
         return $count;
     }
 
-    private function cancelSendingTransport(Model $slot): void
+    private function cancelSendingTransport(Model $slot): bool
     {
         $communicationId = $slot->getAttribute('communication_id');
         if (! is_string($communicationId) || $communicationId === '') {
-            return;
+            return false;
         }
 
-        $this->communications->cancelBeforeSend($communicationId, 'digest-correction');
+        return $this->communications->cancelBeforeSend($communicationId, 'digest-correction');
     }
 
     /**
