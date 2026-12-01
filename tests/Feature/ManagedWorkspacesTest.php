@@ -559,13 +559,12 @@ it('rejects demotion of a newly promoted owner after ownership changes', functio
     $staleMember = $person->members()->whereKey($newOwner->getKey())->firstOrFail();
     app(TransferPersonOwnershipAction::class)->handle($person, $owner, $newOwner);
 
-    expect($staleMember->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName());
-
-    expect(function () use ($newOwner, $person): void {
-        withGlobalOwnerContext(function () use ($newOwner, $person): void {
-            app(AddMemberAction::class)->changeExistingRole($person, $newOwner, MemberRole::Viewer, protectOwner: true);
-        });
-    })->toThrow(AuthorizationException::class, 'Protected membership role.')
+    expect($staleMember->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName())
+        ->and(function () use ($newOwner, $person): void {
+            withGlobalOwnerContext(function () use ($newOwner, $person): void {
+                app(AddMemberAction::class)->changeExistingRole($person, $newOwner, MemberRole::Viewer, protectOwner: true);
+            });
+        })->toThrow(AuthorizationException::class, 'Protected membership role.')
         ->and($person->fresh()->ownerMember()->count())->toBe(1)
         ->and($person->fresh()->members()->whereKey($newOwner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Owner->spatieRoleName());
 });
