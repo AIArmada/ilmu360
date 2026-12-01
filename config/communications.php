@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 return [
     'features' => [
+        'native_capture' => (bool) env('COMMUNICATIONS_NATIVE_CAPTURE', true),
         'auto_capture' => (bool) env('COMMUNICATIONS_AUTO_CAPTURE', true),
-        // Package is the only dispatch path (ADR Phase 9). Flag kept for emergency off-switch only.
-        'dispatch_through_package' => (bool) env('COMMS_DISPATCH_THROUGH_PACKAGE', true),
+        'auto_capture_allowlist' => [],
+        'auto_capture_denylist' => [],
+        'auto_capture_families' => [],
+        'auto_capture_triggers' => [],
+        'auto_capture_ignored_channels' => [],
     ],
 
     'fencing' => [

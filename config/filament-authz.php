@@ -3,28 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'super_admin_role' => 'super_admin',
-
-    'wildcard_permissions' => true,
-
     'central_app' => true,
-
-    'authz_scopes' => [
-        'enabled' => true,
-        'auto_create' => true,
-    ],
-
-    'permissions' => [
-        'separator' => '.',
-        'case' => 'camel',
-    ],
-
-    'custom_permissions' => [],
-
-    'sync' => [
-        'permissions' => [],
-        'roles' => [],
-    ],
 
     'role_resource' => [
         'slug' => 'authz/roles',
@@ -65,6 +44,5 @@ return [
 
     'impersonate' => [
         'enabled' => true,
-        'guard' => 'web',
     ],
 ];

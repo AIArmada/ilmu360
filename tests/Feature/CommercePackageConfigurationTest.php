@@ -8,7 +8,10 @@ it('does not retain removed Commerce configuration keys', function (): void {
     expect(config('referrals.fulfillment.drivers.manual'))->not->toHaveKey('reference_metadata_key')
         ->and(config('ticketing.transfers'))->not->toHaveKey('expiry_grace_period')
         ->and(config('ticketing.notifications.ticket'))->not->toHaveKeys(['from_address', 'from_name'])
-        ->and(config('ticketing.events'))->toBeNull();
+        ->and(config('ticketing.events'))->toBeNull()
+        ->and(config('communications.features'))->not->toHaveKey('dispatch_through_package')
+        ->and(config('filament-authz'))->not->toHaveKeys(['super_admin_role', 'wildcard_permissions', 'authz_scopes', 'permissions', 'custom_permissions', 'sync'])
+        ->and(config('filament-authz.impersonate'))->not->toHaveKey('guard');
 });
 
 it('preserves current Commerce configuration options in host overrides', function (): void {
@@ -42,5 +45,9 @@ it('retains canonical nested Commerce settings alongside application overrides',
         ->and(config('signals.ingestion.browser.max_bytes'))->toBe(32768)
         ->and(config('signals.ingestion.browser.max_string_bytes'))->toBe(2048)
         ->and(config('signals.ingestion.trusted.replay_window_seconds'))->toBe(300)
-        ->and(config('signals.ingestion.trusted.secret'))->toBe(Env::get('SIGNALS_INGESTION_SECRET'));
+        ->and(config('signals.ingestion.trusted.secret'))->toBe(Env::get('SIGNALS_INGESTION_SECRET'))
+        ->and(config('signals.integrations.links.clicked_event_name'))->toBe('link.clicked')
+        ->and(config('signals.integrations.links.tracked_property.slug'))->toBe('commerce-links')
+        ->and(config('communications.features.native_capture'))->toBe((bool) Env::get('COMMUNICATIONS_NATIVE_CAPTURE', true))
+        ->and(config('communications.features'))->toHaveKeys(['auto_capture_allowlist', 'auto_capture_denylist', 'auto_capture_families', 'auto_capture_triggers', 'auto_capture_ignored_channels']);
 });
