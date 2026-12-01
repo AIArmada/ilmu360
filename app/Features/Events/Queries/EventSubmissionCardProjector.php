@@ -44,7 +44,7 @@ final readonly class EventSubmissionCardProjector
             : ($event instanceof Event ? $event->status : null);
         $statusValue = $status !== null ? (string) $status : null;
         $statusLabel = match (true) {
-            $status instanceof HasLabel => (string) $status->getLabel(),
+            $status instanceof HasLabel => $this->statusLabel($status),
             $status !== null && method_exists($status, 'label') => (string) $status->label(),
             $statusValue !== null => str($statusValue)->headline()->toString(),
             default => null,
@@ -196,5 +196,12 @@ final readonly class EventSubmissionCardProjector
     private function isMorph(mixed $record, string $alias): bool
     {
         return $record instanceof Model && $record->getMorphClass() === $alias;
+    }
+
+    private function statusLabel(HasLabel $status): string
+    {
+        $label = $status->getLabel();
+
+        return $label instanceof \Illuminate\Contracts\Support\Htmlable ? $label->toHtml() : ($label ?? '');
     }
 }

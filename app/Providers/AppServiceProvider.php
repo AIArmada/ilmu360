@@ -166,7 +166,7 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerPackageMigrations(): void
     {
-        foreach (glob(base_path('vendor/aiarmada/*')) as $packagePath) {
+        foreach (glob(base_path('vendor/aiarmada/*')) ?: [] as $packagePath) {
             $migrationDir = $packagePath.'/database/migrations';
 
             if (is_dir($migrationDir)) {

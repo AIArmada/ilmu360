@@ -173,7 +173,7 @@ class EventPayloadData extends Data
             $event,
         );
         $payload['change_announcements'] = $event->publishedChangeAnnouncements
-            ->map(fn (EventChangeAnnouncement $announcement): array => self::serializeChangeAnnouncement($announcement, $event))
+            ->map(fn (EventChangeAnnouncement $announcement): array => self::serializeChangeAnnouncement($announcement, $event) ?? throw new \LogicException('A published change announcement must serialize.'))
             ->values()
             ->all();
         $payload['replacement_event'] = self::serializeReplacementEventPreview($event->replacementLinkTarget());

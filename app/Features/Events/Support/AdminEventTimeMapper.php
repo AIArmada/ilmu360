@@ -242,7 +242,7 @@ class AdminEventTimeMapper
     protected static function parseEventDate(string $date, string $timezone): Carbon
     {
         if (preg_match('/^\d{2}\/\d{2}\/\d{4}$/', $date) === 1) {
-            return Carbon::createFromFormat('d/m/Y', $date, $timezone);
+            return Carbon::createFromFormat('d/m/Y', $date, $timezone) ?? throw new \InvalidArgumentException('Invalid event date.');
         }
 
         return Carbon::parse($date, $timezone);
@@ -312,7 +312,7 @@ class AdminEventTimeMapper
                 return [
                     'hour' => $hour,
                     'minute' => $minute,
-                    'meridiem' => $meridiem,
+                    'meridiem' => $meridiem === 'pm' ? 'pm' : 'am',
                 ];
             }
 
@@ -344,6 +344,7 @@ class AdminEventTimeMapper
         ];
     }
 
+    /** @return 'am'|'pm'|null */
     protected static function normalizeMeridiemFromRaw(string $value): ?string
     {
         if (preg_match('/\b(am|a\.m\.?|pagi)\b/u', $value) === 1) {

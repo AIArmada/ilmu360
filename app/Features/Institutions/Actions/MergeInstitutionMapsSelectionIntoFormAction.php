@@ -140,7 +140,7 @@ final class MergeInstitutionMapsSelectionIntoFormAction
     {
         $type = $row['type'] ?? null;
 
-        return $type instanceof BackedEnum ? $type->value : (is_string($type) ? $type : null);
+        return $type instanceof BackedEnum ? (string) $type->value : (is_string($type) ? $type : null);
     }
 
     /**

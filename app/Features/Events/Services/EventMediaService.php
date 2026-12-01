@@ -47,7 +47,7 @@ final readonly class EventMediaService implements EventMedia
             throw (new ModelNotFoundException)->setModel(Media::class, $stagedMediaIds);
         }
 
-        $ordered = array_map(fn (string $mediaId): Media => $staged->get($mediaId), $stagedMediaIds);
+        $ordered = array_map(fn (string $mediaId): Media => $staged->get($mediaId) ?? throw (new ModelNotFoundException)->setModel(Media::class, [$mediaId]), $stagedMediaIds);
 
         $this->mediaCollectionSync->applyStagedMedia(
             $event,

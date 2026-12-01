@@ -161,7 +161,7 @@ final readonly class ConfirmOfflineAdmissionAction
             );
 
             return [
-                'order' => $order->fresh(['items', 'payments']),
+                'order' => $order->fresh(['items', 'payments']) ?? throw new InvalidArgumentException('The offline admission order could not be refreshed.'),
                 'registration' => $registration->fresh(['participants', 'items', 'passes']),
                 'passes' => [],
             ];
@@ -224,9 +224,9 @@ final readonly class ConfirmOfflineAdmissionAction
             ->all();
 
         return [
-            'order' => $order->fresh(['items', 'payments']),
+            'order' => $order->fresh(['items', 'payments']) ?? throw new InvalidArgumentException('The offline admission order could not be refreshed.'),
             'registration' => $registration,
-            'passes' => $passes,
+            'passes' => array_values($passes),
         ];
     }
 

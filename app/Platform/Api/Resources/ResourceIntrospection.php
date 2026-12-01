@@ -114,6 +114,10 @@ final class ResourceIntrospection
 
         $modelClass = $resourceClass::getModel();
         $model = new $modelClass;
+        if (! $model instanceof Model) {
+            throw new \LogicException('Resource model must be an Eloquent model.');
+        }
+
         $table = $model->getTable();
         $candidates = [
             $resourceClass::getRecordTitleAttribute(),

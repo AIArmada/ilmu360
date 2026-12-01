@@ -101,6 +101,6 @@ final readonly class SaveReferenceAction
                 'socialProfiles',
                 'media',
             ])
-            ->find($reference->getKey()) ?? $reference;
+            ->whereKey($reference->getKey())->firstOrFail();
     }
 }

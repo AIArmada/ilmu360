@@ -62,7 +62,7 @@ final readonly class SubmitMembershipApplicationAction
                 $meta,
             );
 
-            return $this->applicationClass()::query()->findOrFail($submittedApplication->getKey());
+            return $this->applicationClass()::query()->whereKey($submittedApplication->getKey())->firstOrFail();
         }));
     }
 
