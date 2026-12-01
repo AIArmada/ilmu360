@@ -1170,21 +1170,16 @@ final readonly class EventHomepageAndCollectionQueries
         $table = (new Event)->getTable();
         $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
         $statuses = $this->stringValues(Event::PUBLIC_STATUSES);
-        $statusPlaceholders = implode(', ', array_fill(0, count($statuses), '?'));
 
         $rows = DB::table($table)
             ->whereIn('institution_id', $institutionIds)
             ->groupBy('institution_id')
             ->select('institution_id')
             ->selectRaw('count(*) as total_count')
-            ->selectRaw(
-                "sum(case when published_at is not null and status in ({$statusPlaceholders}) and visibility = ? and exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$table}.id) then 1 else 0 end) as public_count",
-                [...$statuses, EventVisibility::Public->value],
-            )
-            ->selectRaw(
-                "sum(case when exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$table}.id and {$occurrencesTable}.starts_at is not null and {$occurrencesTable}.starts_at >= ? and {$occurrencesTable}.starts_at <= ?) then 1 else 0 end) as upcoming_count",
-                [now(), now()->addDays(30)],
-            )
+            ->addSelect(PrimaryOccurrenceSql::institutionPublicCount($table, $occurrencesTable, count($statuses)))
+            ->addBinding([...$statuses, EventVisibility::Public->value], 'select')
+            ->addSelect(PrimaryOccurrenceSql::institutionUpcomingCount($table, $occurrencesTable))
+            ->addBinding([now(), now()->addDays(30)], 'select')
             ->selectRaw('sum(case when status = ? then 1 else 0 end) as draft_count', ['draft'])
             ->selectRaw('sum(case when status in (?, ?) then 1 else 0 end) as pending_count', ['pending', 'needs_changes'])
             ->get();

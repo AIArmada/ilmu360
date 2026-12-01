@@ -8,6 +8,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Actions\Spaces\GuardSpaceDeletionAction;
 use App\Platform\Auditing\AuditsModelChanges;
 use Database\Factories\SpaceFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -49,15 +50,16 @@ class Space extends VenueSpace implements AuditableContract
     }
 
     /**
-     * @param  callable(array<string, mixed>, static|null): array<string, mixed>|array<string, mixed>|int|null  $count
-     * @param  callable(array<string, mixed>, static|null): array<string, mixed>|array<string, mixed>  $state
+     * @param  (callable(array<string, mixed>, Model|null)): array<string, mixed>|array<string, mixed>|int|null  $count
+     * @param  (callable(array<string, mixed>, Model|null)): array<string, mixed>|array<string, mixed>  $state
      */
     #[\Override]
     public static function factory($count = null, $state = []): SpaceFactory
     {
-        return SpaceFactory::new()
-            ->count(is_numeric($count) ? $count : null)
-            ->state(is_callable($count) || is_array($count) ? $count : $state);
+        $factory = SpaceFactory::new()->count(is_numeric($count) ? $count : null);
+        $state = is_int($count) || $count === null ? $state : $count;
+
+        return $factory->state($state);
     }
 
     /**

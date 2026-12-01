@@ -235,7 +235,7 @@ final class ShareCohortAuthority
             ->whereIn("{$alias}.id", ShareProfileScope::guestClaims()->select((new AffiliateClaim)->getQualifiedKeyName()));
 
         if (DB::getDriverName() === 'pgsql') {
-            $query->whereColumn("{$alias}.claimant_id", DB::raw('"u"."id"::text'));
+            $query->whereColumn("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
         } else {
             $query->whereColumn("{$alias}.claimant_id", 'u.id');
         }

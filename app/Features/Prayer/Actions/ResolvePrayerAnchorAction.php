@@ -185,6 +185,10 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
 
     private function queueDailyRefresh(PrayerQuery $query, string $providerKey, string $cell): void
     {
+        if ($query->latitude === null || $query->longitude === null) {
+            return;
+        }
+
         $this->dispatchRefresh('daily', [
             'provider' => $providerKey,
             'cell' => $cell,

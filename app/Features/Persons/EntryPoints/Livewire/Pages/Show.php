@@ -3,7 +3,6 @@
 namespace App\Features\Persons\EntryPoints\Livewire\Pages;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
@@ -29,11 +28,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
-use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -363,15 +360,12 @@ class Show extends Component
                 'classifications.term',
             ]);
 
-            /** @var array<string, callable(MorphToMany<Address, Model, Pivot, 'pivot'>|HasMany<AddressAreaAssignment, Address>): mixed> $addressRelations */
-            $addressRelations = [
+            $roleEvents->load([
                 'institution.addresses' => $this->joinAddressStateName(...),
                 'institution.addresses.areaAssignments' => $this->joinAreaName(...),
                 'venue.addresses' => $this->joinAddressStateName(...),
                 'venue.addresses.areaAssignments' => $this->joinAreaName(...),
-            ];
-
-            $roleEvents->load($addressRelations);
+            ]);
         }
 
         return $this->eventPageData = [

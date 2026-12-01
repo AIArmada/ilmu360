@@ -73,8 +73,12 @@ final readonly class EventPageScheduleService implements EventPageSchedule
         $primaryEndsAt = PrimaryOccurrenceSql::forEndInstant($table);
 
         $totals = (clone $baseQuery)->reorder()->withoutEagerLoads();
-        $upcomingTotal = (clone $totals)->where($primaryEndsAt, '>=', $now)->count();
-        $pastTotal = (clone $totals)->where($primaryEndsAt, '<', $now)->count();
+        $totals->addSelect(PrimaryOccurrenceSql::scheduleTotals($table));
+        $totals->getQuery()->addBinding([$now, $now], 'select');
+        $counts = $totals->first();
+
+        $upcomingTotal = (int) ($counts?->getAttribute('upcoming_total') ?? 0);
+        $pastTotal = (int) ($counts?->getAttribute('past_total') ?? 0);
 
         /** @var EloquentCollection<int, Event> $upcoming */
         $upcoming = $upcomingTotal > 0

@@ -58,6 +58,30 @@ final readonly class PrimaryOccurrenceSql implements Expression
         });
     }
 
+    public static function institutionPublicCount(string $eventsTable, string $occurrencesTable, int $statusCount): self
+    {
+        $eventsTable = self::tableIdentifier($eventsTable);
+        $occurrencesTable = self::tableIdentifier($occurrencesTable);
+        $placeholders = implode(', ', array_fill(0, $statusCount, '?'));
+
+        return new self("sum(case when published_at is not null and status in ({$placeholders}) and visibility = ? and exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id) then 1 else 0 end) as public_count");
+    }
+
+    public static function institutionUpcomingCount(string $eventsTable, string $occurrencesTable): self
+    {
+        $eventsTable = self::tableIdentifier($eventsTable);
+        $occurrencesTable = self::tableIdentifier($occurrencesTable);
+
+        return new self("sum(case when exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.starts_at is not null and {$occurrencesTable}.starts_at >= ? and {$occurrencesTable}.starts_at <= ?) then 1 else 0 end) as upcoming_count");
+    }
+
+    public static function scheduleTotals(string $table): self
+    {
+        $end = self::endInstant($table);
+
+        return new self("SUM(CASE WHEN ({$end}) >= ? THEN 1 ELSE 0 END) as upcoming_total, SUM(CASE WHEN ({$end}) < ? THEN 1 ELSE 0 END) as past_total");
+    }
+
     public static function forOccurrenceEnd(string $table): self
     {
         $table = self::tableIdentifier($table);
