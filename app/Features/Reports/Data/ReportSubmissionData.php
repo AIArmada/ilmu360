@@ -22,7 +22,7 @@ class ReportSubmissionData extends Data
 
         return new self(
             id: (string) $report->id,
-            evidence: $evidence
+            evidence: array_values($evidence
                 ->map(fn (Media $media): array => [
                     'id' => (string) $media->getKey(),
                     'name' => $media->name !== '' ? $media->name : $media->file_name,
@@ -31,8 +31,7 @@ class ReportSubmissionData extends Data
                     'size' => (int) $media->size,
                     'url' => $media->getAvailableUrl(['thumb']) ?: $media->getUrl(),
                 ])
-                ->values()
-                ->all(),
+                ->all()),
         );
     }
 }

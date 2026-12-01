@@ -127,10 +127,7 @@ final readonly class MembershipAccountStateAction
             return [];
         }
 
-        return collect($rows)
-            ->filter(static fn (mixed $row): bool => is_array($row))
-            ->values()
-            ->all();
+        return array_values(array_filter($rows, is_array(...)));
     }
 
     /**

@@ -289,6 +289,10 @@ final readonly class EventSubmissionFormSchema
 
                     $formPath = $schema->getStatePath();
                     $ownerStatePath = $component->getStatePath();
+
+                    if ($formPath === null || $ownerStatePath === null) {
+                        throw new RuntimeException('Institution quick-add requires mounted form and owner state paths.');
+                    }
                     $nonce = $livewire->beginInstitutionQuickAddMapsSelection($formPath, $ownerStatePath);
                     data_set($livewire, $formPath.'.address.maps_selection_nonce', $nonce);
                     data_set($livewire, $formPath.'.address.maps_selection_token', null);
@@ -303,6 +307,10 @@ final readonly class EventSubmissionFormSchema
 
                 $formPath = $schema->getStatePath();
                 $ownerStatePath = $component->getStatePath();
+
+                if ($formPath === null || $ownerStatePath === null) {
+                    throw new RuntimeException('Institution quick-add requires mounted form and owner state paths.');
+                }
                 $verifiedMapsSelection = $livewire->verifiedInstitutionQuickAddMapsSelection(
                     $formPath,
                     $ownerStatePath,

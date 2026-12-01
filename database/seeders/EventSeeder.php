@@ -77,7 +77,7 @@ class EventSeeder extends Seeder
                 ->limit(90)
                 ->get();
             $seriesIds = Series::query()->pluck('id')->toArray();
-            $personIds = Person::query()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            $personIds = array_values(Person::query()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
             $venues = Venue::query()->get();
             $speakerRoleId = EventRole::query()->where('code', EventKeyPersonRole::Speaker->value)->value('id');
 
