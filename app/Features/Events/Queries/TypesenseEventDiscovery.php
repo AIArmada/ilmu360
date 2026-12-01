@@ -492,7 +492,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     {
         $startsBefore = $this->startsBeforeDateTime($filters);
 
-        return $startsBefore?->timestamp;
+        return $startsBefore?->getTimestamp();
     }
 
     /**

@@ -205,7 +205,7 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
     #[\Override]
     public function getTable(): string
     {
-        return $this->table;
+        return $this->table ?? throw new \LogicException('A table must be configured for donation_channels.');
     }
 
     public function registerMediaCollections(): void

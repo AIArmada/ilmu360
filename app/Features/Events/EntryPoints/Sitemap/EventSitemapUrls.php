@@ -19,11 +19,16 @@ final readonly class EventSitemapUrls implements SitemapUrlProvider
         $events = Event::query()
             ->active()
             ->orderBy('updated_at', 'desc')
+            ->whereNotNull('updated_at')
             ->select(['slug', 'updated_at'])
             ->limit(50000)
             ->cursor();
 
         foreach ($events as $event) {
+            if ($event->updated_at === null) {
+                continue;
+            }
+
             yield [
                 'loc' => route('events.show', $event->slug),
                 'lastmod' => $event->updated_at->toW3cString(),

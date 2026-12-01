@@ -93,7 +93,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     #[\Override]
     public function getTable(): string
     {
-        return $this->table;
+        return $this->table ?? throw new \LogicException('A table must be configured for references.');
     }
 
     #[\Override]

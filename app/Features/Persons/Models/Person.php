@@ -586,7 +586,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     #[\Override]
     public function getTable(): string
     {
-        return $this->table;
+        return $this->table ?? throw new \LogicException('A table must be configured for persons.');
     }
 
     /**

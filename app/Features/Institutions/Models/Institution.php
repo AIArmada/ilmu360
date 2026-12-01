@@ -512,7 +512,7 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
     #[\Override]
     public function getTable(): string
     {
-        return $this->table;
+        return $this->table ?? throw new \LogicException('A table must be configured for institutions.');
     }
 
     public function registerMediaCollections(): void

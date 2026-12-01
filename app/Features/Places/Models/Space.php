@@ -32,7 +32,7 @@ class Space extends VenueSpace implements AuditableContract
     #[\Override]
     public function getTable(): string
     {
-        return $this->table;
+        return $this->table ?? throw new \LogicException('A table must be configured for venue_spaces.');
     }
 
     protected static function booted(): void
