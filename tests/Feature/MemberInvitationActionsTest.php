@@ -7,6 +7,7 @@ use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Data\InvitationDeliveryData;
 use AIArmada\Membership\Data\InvitationRecipientData;
 use AIArmada\Membership\Drivers\EmailInvitationChannel;
+use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use App\Features\Institutions\Actions\DeleteInstitutionAction;
 use App\Features\Institutions\Models\Institution;
@@ -17,6 +18,7 @@ use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Membership\Services\MemberRoleCatalog;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
+use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
@@ -37,6 +39,8 @@ it('creates a member invitation with the requested subject and role', function (
     );
 
     expect($invitation)->toBeInstanceOf(MemberInvitation::class)
+        ->and($invitation)->toBeInstanceOf(Auditable::class)
+        ->and($invitation->status)->toBe(InvitationStatus::Pending)
         ->and($invitation->subject_type)->toBe(MemberSubjectType::Institution)
         ->and($invitation->subject_id)->toBe($institution->getKey())
         ->and($invitation->channel)->toBe(EmailInvitationChannel::CHANNEL)
@@ -122,6 +126,7 @@ it('accepts a member invitation and routes membership through the shared scoped 
 
     expect($institution->members()->whereKey($invitee->getKey())->exists())->toBeTrue()
         ->and(app(MemberRoleCatalog::class)->roleNamesFor($invitee, MemberSubjectType::Institution))->toBe(['admin'])
+        ->and($invitation->status)->toBe(InvitationStatus::Accepted)
         ->and($invitation->accepted_at)->not->toBeNull()
         ->and($invitation->accepted_by)->toBe($invitee->getKey());
 });
@@ -163,6 +168,8 @@ it('rejects revoked invitations', function () {
     );
 
     app(RevokeInvitationAction::class)->handle($invitation, $inviter);
+
+    expect($invitation->fresh()->status)->toBe(InvitationStatus::Revoked);
 
     expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh(), $invitee))
         ->toThrow(ValidationException::class);
