@@ -8,10 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('contribution_requests')) {
-            return;
-        }
-
         Schema::create('contribution_requests', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('type')->nullable();

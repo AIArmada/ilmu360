@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('avatar_url')->nullable();
             $table->unique(['provider', 'provider_id']);
             $table->unique(['user_id', 'provider']);
+            $table->index(['user_id', 'updated_at'], 'socialite_user_updated_idx');
             $table->timestamps();
         });
 

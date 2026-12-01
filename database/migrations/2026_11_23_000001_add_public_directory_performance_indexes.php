@@ -21,8 +21,6 @@ return new class extends Migration
         );
 
         $this->addIndex('persons', ['speaker_status', 'status', 'is_featured', 'order_column'], 'persons_public_featured_order_idx');
-
-        $this->addIndex('social_accounts', ['user_id', 'updated_at'], 'social_accounts_user_updated_idx');
     }
 
     /**
@@ -30,10 +28,6 @@ return new class extends Migration
      */
     private function addIndex(string $table, array $columns, string $indexName): void
     {
-        if (! Schema::hasTable($table) || Schema::hasIndex($table, $indexName)) {
-            return;
-        }
-
         Schema::table($table, function (Blueprint $blueprint) use ($columns, $indexName): void {
             $blueprint->index($columns, $indexName);
         });

@@ -10,10 +10,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('signup_attributions')) {
-            return;
-        }
-
         Schema::create('signup_attributions', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->unique();
