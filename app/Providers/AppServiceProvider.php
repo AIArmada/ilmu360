@@ -311,7 +311,7 @@ class AppServiceProvider extends ServiceProvider
 
                         $record = $component->getRecord();
 
-                        return MediaFileNamer::generateStorageFileName($record instanceof \Illuminate\Database\Eloquent\Model ? $record : null, $extension);
+                        return MediaFileNamer::generateStorageFileName($record instanceof Model ? $record : null, $extension);
                     }
                 );
 
@@ -320,7 +320,7 @@ class AppServiceProvider extends ServiceProvider
                         $record = $upload->getRecord();
 
                         return MediaFileNamer::resolveDisplayNameFromModel(
-                            $record instanceof \Illuminate\Database\Eloquent\Model ? $record : null,
+                            $record instanceof Model ? $record : null,
                             $upload->getCollection() ?? 'media',
                             $file->getClientOriginalName(),
                         );
