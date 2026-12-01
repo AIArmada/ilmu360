@@ -652,6 +652,7 @@
                 @endphp
                 @if($sortedDonationChannels->isNotEmpty())
                     <section
+                        id="donation-channels"
                         x-data="{ copiedId: null, qrModalUrl: null, qrModalAlt: '', async copy(text, id) { try { await navigator.clipboard.writeText(text); this.copiedId = id; setTimeout(() => { if (this.copiedId === id) this.copiedId = null; }, 2200); } catch (e) {} } }"
                         class="scroll-reveal reveal-right revealed rounded-[1.5rem] border border-emerald-100 bg-white p-5 shadow-sm"
                     >

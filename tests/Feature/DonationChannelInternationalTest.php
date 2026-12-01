@@ -11,6 +11,7 @@ use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Institutions\Api\InstitutionWorkflow;
 use App\Features\Institutions\Models\Institution;
+use Dom\HTMLDocument;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -710,10 +711,12 @@ it('renders routing codes on the public institution page for international banks
     ]);
     $channel->verify();
 
-    $this->get(route('institutions.show', $institution))
-        ->assertSuccessful()
-        ->assertSee('Dana Singapura')
-        ->assertSee('DBS Bank / POSB')
-        ->assertSee('081')
-        ->assertDontSee('7171');
+    $response = $this->get(route('institutions.show', $institution))->assertSuccessful();
+
+    $document = HTMLDocument::createFromString((string) $response->getContent(), LIBXML_NOERROR);
+    $donationSection = $document->querySelector('#donation-channels');
+
+    expect($donationSection)->not->toBeNull()
+        ->and($donationSection?->textContent)->toContain('Dana Singapura', 'DBS Bank / POSB', '081')
+        ->not->toContain('7171');
 });
