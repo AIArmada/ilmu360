@@ -30,7 +30,7 @@ class SeriesDetailData extends Data
             description: $series->description,
             visibility: (string) $series->visibility,
             is_following: $user?->isFollowing($series) ?? false,
-            media: SeriesDetailMediaData::fromModel($series)->toArray(),
+            media: ['cover_url' => SeriesDetailMediaData::fromModel($series)->cover_url],
         );
     }
 }

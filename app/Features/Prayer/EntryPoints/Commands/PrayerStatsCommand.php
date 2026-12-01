@@ -36,7 +36,7 @@ class PrayerStatsCommand extends Command
         ];
 
         if ($this->option('json')) {
-            $this->line(json_encode($stats, JSON_PRETTY_PRINT));
+            $this->line(json_encode($stats, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
 
             return $this->checkQueueAlert($total);
         }

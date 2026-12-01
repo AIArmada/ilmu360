@@ -290,14 +290,19 @@ class DocumentationLibrary
                     ],
                 ];
             })
-            ->filter()
+            ->filter(static fn (?array $row): bool => $row !== null)
             ->sortByDesc('score')
-            ->pluck('result')
-            ->values()
             ->all();
 
+        $matches = [];
+        foreach ($results as $row) {
+            if ($row !== null) {
+                $matches[] = $row['result'];
+            }
+        }
+
         return [
-            'results' => $results,
+            'results' => $matches,
         ];
     }
 

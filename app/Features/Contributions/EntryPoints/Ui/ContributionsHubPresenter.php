@@ -55,9 +55,13 @@ class ContributionsHubPresenter
         };
     }
 
-    public function subjectLabel(ContributionSubjectType|string $type): string
+    public function subjectLabel(ContributionSubjectType|string|null $type): string
     {
         $value = $type instanceof ContributionSubjectType ? $type->value : $type;
+
+        if ($value === null) {
+            return __('Unknown subject');
+        }
 
         return match ($value) {
             ContributionSubjectType::Event->value => __('Event'),
