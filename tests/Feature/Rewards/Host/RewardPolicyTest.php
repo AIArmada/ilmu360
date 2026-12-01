@@ -11,6 +11,8 @@ use AIArmada\Rewards\Features\Entitlements\Actions\OpenRewardAppealAction;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
+use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
+use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
@@ -164,4 +166,20 @@ it('authorizes appeals for involved members and deciding staff', function (): vo
     $staffAwardRecipient = User::factory()->create();
     policyAssignAdmin($staffAwardRecipient);
     expect(Gate::forUser($staffAwardRecipient)->allows('decide', $appeal))->toBeTrue();
+});
+
+it('authorizes canonical funding and platform program operations only for finance staff', function (): void {
+    $member = User::factory()->create();
+    $staff = User::factory()->create();
+    policyAssignAdmin($staff);
+    [$program] = RewardLedgerFixtures::seedVersionedProgram('policy-funding', RewardProgramMode::Recognition);
+    $programId = (string) $program->getKey();
+
+    expect(Gate::forUser($staff)->allows('record', RewardFundingSource::class))->toBeTrue()
+        ->and(Gate::forUser($staff)->allows('record', [RewardFundingEntry::class, $programId]))->toBeTrue()
+        ->and(Gate::forUser($staff)->allows('record', [RewardFundingEntry::class, (string) Str::uuid()]))->toBeFalse()
+        ->and(Gate::forUser($staff)->allows('reward-platform'))->toBeTrue()
+        ->and(Gate::forUser($member)->allows('record', RewardFundingSource::class))->toBeFalse()
+        ->and(Gate::forUser($member)->allows('record', [RewardFundingEntry::class, $programId]))->toBeFalse()
+        ->and(Gate::forUser($member)->allows('reward-platform'))->toBeFalse();
 });

@@ -21,6 +21,7 @@ use AIArmada\Rewards\Features\Entitlements\Models\RewardAppeal;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardRecovery;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
+use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Finance\Queries\FundedRewardFinancialReadinessChecker;
@@ -39,6 +40,7 @@ use App\Features\Rewards\Policies\RewardAwardPolicy;
 use App\Features\Rewards\Policies\RewardBenefitGrantPolicy;
 use App\Features\Rewards\Policies\RewardBenefitItemPolicy;
 use App\Features\Rewards\Policies\RewardFundingEntryPolicy;
+use App\Features\Rewards\Policies\RewardFundingSourcePolicy;
 use App\Features\Rewards\Policies\RewardPayeePolicy;
 use App\Features\Rewards\Policies\RewardPayoutRequestPolicy;
 use App\Features\Rewards\Policies\RewardProgramPolicy;
@@ -176,10 +178,14 @@ class FeatureServiceProvider extends FeatureModule
         Gate::policy(RewardBenefitGrant::class, RewardBenefitGrantPolicy::class);
         Gate::policy(RewardBenefitItem::class, RewardBenefitItemPolicy::class);
         Gate::policy(RewardFundingEntry::class, RewardFundingEntryPolicy::class);
+        Gate::policy(RewardFundingSource::class, RewardFundingSourcePolicy::class);
         Gate::policy(RewardPayee::class, RewardPayeePolicy::class);
         Gate::policy(RewardPayoutRequest::class, RewardPayoutRequestPolicy::class);
         Gate::policy(RewardProgram::class, RewardProgramPolicy::class);
         Gate::policy(RewardRecovery::class, RewardRecoveryPolicy::class);
+
+        Gate::define('reward-platform', static fn (mixed $actor): bool => $actor instanceof AccountActor
+            && $actor->hasAnyRole(['super_admin', 'admin']));
 
         // Fraud stewardship is authorized separately from award approval.
         Gate::define('reward-fraud-steward', static fn (mixed $actor): bool => $actor instanceof AccountActor
