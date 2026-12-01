@@ -167,7 +167,7 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
      */
     protected function normalizePayload(array $payload): array
     {
-        $eventCategoryIds = app(EventCategoryCatalog::class)->validateTermIds((array) ($payload['event_category_ids'] ?? []));
+        $eventCategoryIds = app(EventCategoryCatalog::class)->validateTermIds(array_values((array) ($payload['event_category_ids'] ?? [])));
         $prayerTime = $this->normalizeEnumValue($payload['prayer_time'] ?? null, EventPrayerTime::class);
         $customTime = $this->normalizeTime($payload['custom_time'] ?? null);
 
@@ -394,7 +394,7 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
             return [];
         }
 
-        return $this->languageCatalog->idsForCodes($codes);
+        return $this->languageCatalog->idsForCodes(array_values($codes));
     }
 
     /**

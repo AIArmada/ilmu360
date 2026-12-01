@@ -65,7 +65,7 @@ final readonly class DatabaseReportReader implements ReportReader
         $lastPage = max((int) ceil($total / $perPage), 1);
 
         return new ReportPage(
-            items: $items,
+            items: array_values($items),
             total: $total,
             perPage: $perPage,
             currentPage: $page,

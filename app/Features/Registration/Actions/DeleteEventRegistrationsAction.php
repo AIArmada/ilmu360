@@ -38,7 +38,7 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
             ->map(static fn (mixed $registrationId): string => (string) $registrationId)
             ->all();
 
-        $this->leafFirstRegistrationIds($registrationClass, $eventRegistrationIds);
+        $this->leafFirstRegistrationIds($registrationClass, array_values($eventRegistrationIds));
     }
 
     public function deleteParticipantChildrenBeforeVendorCascade(string $registrationId): void
@@ -86,7 +86,7 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
                 ->pluck('id')
                 ->map(static fn (mixed $registrationId): string => (string) $registrationId)
                 ->all();
-            $registrationIds = $this->leafFirstRegistrationIds($registrationClass, $eventRegistrationIds);
+            $registrationIds = $this->leafFirstRegistrationIds($registrationClass, array_values($eventRegistrationIds));
 
             foreach ($registrationIds as $registrationId) {
                 $registration = $registrationClass::query()

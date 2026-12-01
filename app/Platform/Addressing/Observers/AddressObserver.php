@@ -68,7 +68,7 @@ class AddressObserver implements ShouldHandleEventsAfterCommit
             ->values()
             ->all();
 
-        $this->effects->apply($subjects, $morphTypes);
+        $this->effects->apply($subjects, array_values($morphTypes));
     }
 
     /**

@@ -66,10 +66,9 @@ class SpacesTable
                         ->authorizeIndividualRecords('delete')
                         ->action(function (DeleteBulkAction $action, Collection $records): void {
                             app(SpaceWorkflow::class)->delete(
-                                $records
+                                array_values($records
                                     ->map(static fn (Model $space): string => (string) $space->getKey())
-                                    ->values()
-                                    ->all(),
+                                    ->all()),
                             );
 
                             $action->success();

@@ -330,11 +330,11 @@ final readonly class SubmissionContextResolver
 
         try {
             if ($targetVenueId !== null) {
-                $this->spaceEligibilityResolver->validateVenueSelection($targetVenueId, $spaceIds);
+                $this->spaceEligibilityResolver->validateVenueSelection($targetVenueId, array_values(array_filter($spaceIds, is_string(...))));
             }
 
             if ($targetInstitutionId !== null) {
-                $this->spaceEligibilityResolver->validateInstitutionSelection($targetInstitutionId, $spaceIds);
+                $this->spaceEligibilityResolver->validateInstitutionSelection($targetInstitutionId, array_values(array_filter($spaceIds, is_string(...))));
             }
         } catch (ValidationException $exception) {
             $messages = [];

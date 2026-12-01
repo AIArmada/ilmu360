@@ -85,6 +85,6 @@ class AddressableObserver implements ShouldHandleEventsAfterCommit
             ->map(static fn (Addressable $link): string => (string) $link->addressable_type)
             ->values()->all();
 
-        $this->effects->bumpAffectedDirectoryVersions($types);
+        $this->effects->bumpAffectedDirectoryVersions(array_values($types));
     }
 }

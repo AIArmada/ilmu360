@@ -128,7 +128,7 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
             ->values()
             ->all();
 
-        return $this->registrationFacts->paidRegistrationIds($candidateIds);
+        return $this->registrationFacts->paidRegistrationIds(array_values($candidateIds));
     }
 
     /**

@@ -44,12 +44,13 @@ class AdvancedEventSeeder extends Seeder
             ->inRandomOrder()
             ->first();
 
-        $personIds = Person::query()
+        $personIds = array_values(Person::query()
             ->where('status', 'verified')
             ->inRandomOrder()
             ->limit(6)
             ->pluck('id')
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
 
         $this->seedWeeklySeries($institution, $personIds);
         $this->seedRamadanProgram($institution, $personIds);
