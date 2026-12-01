@@ -39,15 +39,14 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
 
     public function followedSubjectIds(string $accountId, EngagementSubjectType $subjectType): array
     {
-        return Follow::query()
+        return array_values(Follow::query()
             ->where('follower_type', (new User)->getMorphClass())
             ->where('follower_id', $accountId)
             ->where('followable_type', $this->subjectMorphClass($subjectType))
             ->where('status', 'active')
             ->pluck('followable_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -96,28 +95,26 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
      */
     public function followerAccountIds(EngagementSubjectType $subjectType, string $subjectId): array
     {
-        return Follow::query()
+        return array_values(Follow::query()
             ->where('follower_type', (new User)->getMorphClass())
             ->where('followable_type', $this->subjectMorphClass($subjectType))
             ->where('followable_id', $subjectId)
             ->where('status', 'active')
             ->pluck('follower_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function savedEventIds(string $accountId): array
     {
-        return Bookmark::query()
+        return array_values(Bookmark::query()
             ->where('bookmarker_type', (new User)->getMorphClass())
             ->where('bookmarker_id', $accountId)
             ->where('bookmarkable_type', $this->morphType('event'))
             ->where('status', 'active')
             ->pluck('bookmarkable_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -132,7 +129,7 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
             return [];
         }
 
-        return Bookmark::query()
+        return array_values(Bookmark::query()
             ->where('bookmarker_type', (new User)->getMorphClass())
             ->where('bookmarker_id', $accountId)
             ->where('bookmarkable_type', $this->morphType('event'))
@@ -140,13 +137,12 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
             ->where('status', 'active')
             ->pluck('bookmarkable_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function goingEventIds(string $accountId): array
     {
-        return Response::query()
+        return array_values(Response::query()
             ->where('responder_type', (new User)->getMorphClass())
             ->where('responder_id', $accountId)
             ->where('respondable_type', $this->morphType('event'))
@@ -154,8 +150,7 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
             ->where('status', 'active')
             ->pluck('respondable_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -170,7 +165,7 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
             return [];
         }
 
-        return Response::query()
+        return array_values(Response::query()
             ->where('responder_type', (new User)->getMorphClass())
             ->where('responder_id', $accountId)
             ->where('respondable_type', $this->morphType('event'))
@@ -179,8 +174,7 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
             ->where('status', 'active')
             ->pluck('respondable_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function hasSavedEvent(string $accountId, string $eventId): bool

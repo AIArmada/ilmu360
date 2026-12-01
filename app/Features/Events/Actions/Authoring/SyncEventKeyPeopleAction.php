@@ -79,10 +79,9 @@ final readonly class SyncEventKeyPeopleAction
      */
     private function managedRoleCodes(): array
     {
-        return collect(EventKeyPersonRole::cases())
+        return array_values(collect(EventKeyPersonRole::cases())
             ->map(static fn (EventKeyPersonRole $role): string => $role->value)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

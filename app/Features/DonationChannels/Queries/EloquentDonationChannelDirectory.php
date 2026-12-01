@@ -14,13 +14,13 @@ final readonly class EloquentDonationChannelDirectory implements DonationChannel
 {
     public function forOwner(string $ownerType, string $ownerId): array
     {
-        return $this->queryForOwner($ownerType, $ownerId)
+        return array_values($this->queryForOwner($ownerType, $ownerId)
             ->with('media')
             ->orderByDesc('is_default')
             ->orderBy('created_at')
             ->get()
             ->map(fn (DonationChannel $channel): DonationChannelSummary => $this->summary($channel))
-            ->all();
+            ->all());
     }
 
     public function findForOwner(string $ownerType, string $ownerId, string $channelId): ?DonationChannelSummary

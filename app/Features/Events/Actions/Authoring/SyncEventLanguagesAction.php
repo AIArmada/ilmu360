@@ -70,13 +70,13 @@ final readonly class SyncEventLanguagesAction
      */
     private function languageDiff(string $eventId): array
     {
-        return $this->resolvedLanguages($eventId)
+        return array_values($this->resolvedLanguages($eventId)
             ->map(fn (Model $language): array => [
                 'id' => (string) $language->getKey(),
                 'name' => (string) $language->getAttribute('name'),
                 'code' => (string) $language->getAttribute('code'),
             ])
-            ->all();
+            ->all());
     }
 
     /**

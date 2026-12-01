@@ -125,13 +125,13 @@ class SyncEventResourceRelationsAction
             return [];
         }
 
-        return collect($rows)->filter(static fn (mixed $row): bool => is_array($row))->map(static fn (array $row): array => [
+        return array_values(collect($rows)->filter(static fn (mixed $row): bool => is_array($row))->map(static fn (array $row): array => [
             'role_code' => $row['role_code'] ?? null,
             'involveable_type' => ($row['involveable_type'] ?? null) === 'person' ? 'person' : null,
             'involveable_id' => $row['involveable_id'] ?? null,
             'display_name' => $row['display_name'] ?? null,
             'visibility' => $row['visibility'] ?? 'public',
             'notes' => $row['notes'] ?? null,
-        ])->values()->all();
+        ])->all());
     }
 }

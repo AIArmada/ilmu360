@@ -224,7 +224,7 @@ class GenerateEventSlugAction
      */
     private function normalizedPersonSlugs(array $personSlugs): array
     {
-        return collect($personSlugs)
+        return array_values(collect($personSlugs)
             ->map(function (mixed $personSlug): ?string {
                 if (! is_string($personSlug)) {
                     return null;
@@ -236,8 +236,7 @@ class GenerateEventSlugAction
             })
             ->filter()
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -246,7 +245,7 @@ class GenerateEventSlugAction
      */
     private function normalizedPersonIds(array $personIds): array
     {
-        return collect($personIds)
+        return array_values(collect($personIds)
             ->map(function (mixed $personId): ?string {
                 if (! is_string($personId) && ! is_int($personId)) {
                     return null;
@@ -258,8 +257,7 @@ class GenerateEventSlugAction
             })
             ->filter()
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

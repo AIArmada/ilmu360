@@ -462,10 +462,9 @@ final readonly class ValidateEventSubmissionInputAction
             $values = [$values];
         }
 
-        return collect($values)
+        return array_values(collect($values)
             ->map(fn (mixed $value): string => $this->enumValue($value))
             ->filter(fn (string $value): bool => $value !== '')
-            ->values()
-            ->all();
+            ->all());
     }
 }

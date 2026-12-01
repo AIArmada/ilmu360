@@ -50,11 +50,10 @@ final readonly class SubmissionRelationSync
      */
     public function normalizePersonIds(array $personIds): array
     {
-        return collect($personIds)
+        return array_values(collect($personIds)
             ->filter(fn (mixed $personId): bool => is_string($personId) && Str::isUuid($personId))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return list<array<string, mixed>> */
