@@ -73,7 +73,8 @@ class Show extends Component
 
     public function mount(Person $person): void
     {
-        $canBypassVisibility = auth()->user()?->hasAnyRole(['super_admin', 'moderator']) ?? false;
+        $user = auth()->user();
+        $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
             ($canBypassVisibility
@@ -84,7 +85,7 @@ class Show extends Component
 
         $this->person = $person;
         $this->loadPersonRelations();
-        $this->isFollowing = auth()->user()?->isFollowing($person) ?? false;
+        $this->isFollowing = $user instanceof User && $user->isFollowing($person);
     }
 
     public function toggleFollow(): void

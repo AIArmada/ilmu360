@@ -31,7 +31,9 @@ class UserResource extends BaseUserResource
     #[\Override]
     protected static function hasAuthzDirectoryAccess(): bool
     {
-        if (auth()->user()?->hasAnyRole(['super_admin', 'admin'])) {
+        $user = auth()->user();
+
+        if ($user instanceof User && $user->hasAnyRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -41,7 +43,9 @@ class UserResource extends BaseUserResource
     #[\Override]
     protected static function checkAbility(string $action): bool
     {
-        if (auth()->user()?->hasAnyRole(['super_admin', 'admin'])) {
+        $user = auth()->user();
+
+        if ($user instanceof User && $user->hasAnyRole(['super_admin', 'admin'])) {
             return true;
         }
 

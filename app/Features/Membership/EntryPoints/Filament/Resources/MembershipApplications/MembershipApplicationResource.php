@@ -11,6 +11,7 @@ use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplication
 use App\Features\Membership\Models\MembershipApplication;
 use App\Platform\Auditing\AuditsRelationManager;
 use BackedEnum;
+use App\Models\User;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -127,6 +128,8 @@ class MembershipApplicationResource extends Resource
     #[\Override]
     public static function canAccess(): bool
     {
-        return auth()->user()?->hasAnyRole(['super_admin', 'admin', 'moderator']) ?? false;
+        $user = auth()->user();
+
+        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
     }
 }

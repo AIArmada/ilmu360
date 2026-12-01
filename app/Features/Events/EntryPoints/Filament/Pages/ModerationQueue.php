@@ -696,6 +696,8 @@ class ModerationQueue extends Page implements HasTable
     #[\Override]
     public static function canAccess(): bool
     {
-        return auth()->user()?->hasAnyRole(['super_admin', 'admin', 'moderator']) ?? false;
+        $user = auth()->user();
+
+        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
     }
 }

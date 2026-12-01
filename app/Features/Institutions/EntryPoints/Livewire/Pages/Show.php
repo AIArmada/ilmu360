@@ -61,7 +61,8 @@ class Show extends Component
 
     public function mount(Institution $institution): void
     {
-        $canBypassVisibility = auth()->user()?->hasAnyRole(['super_admin', 'moderator']) ?? false;
+        $user = auth()->user();
+        $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
             in_array($institution->status, InstitutionStatus::publiclyVisible(), true) || $canBypassVisibility,
@@ -71,7 +72,7 @@ class Show extends Component
         $this->institution = $institution;
         $this->loadInstitutionRelations();
 
-        $this->isFollowing = auth()->user()?->isFollowing($institution) ?? false;
+        $this->isFollowing = $user instanceof User && $user->isFollowing($institution);
     }
 
     protected function eventSaveReturnUrl(): string

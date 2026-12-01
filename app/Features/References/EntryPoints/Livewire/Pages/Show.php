@@ -52,7 +52,8 @@ class Show extends Component
 
     public function mount(Reference $reference): void
     {
-        $canBypassVisibility = auth()->user()?->hasAnyRole(['super_admin', 'moderator']) ?? false;
+        $user = auth()->user();
+        $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
             $reference->isPubliclyVisible() || $canBypassVisibility,
@@ -61,7 +62,7 @@ class Show extends Component
 
         $this->reference = $reference;
         $this->loadReferenceRelations();
-        $this->isFollowing = auth()->user()?->isFollowing($reference) ?? false;
+        $this->isFollowing = $user instanceof User && $user->isFollowing($reference);
     }
 
     protected function eventSaveReturnUrl(): string
