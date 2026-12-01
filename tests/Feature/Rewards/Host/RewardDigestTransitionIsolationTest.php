@@ -76,7 +76,7 @@ it('aborts the evaluation when the planner fails outside the refusal contract', 
     ));
 
     expect(fn () => new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse('2026-06-15T10:00:00Z'),
     ))->toThrow(RuntimeException::class, 'digest infrastructure unavailable');
 
@@ -105,7 +105,7 @@ it('aborts the reversal when cancelPendingFor fails because there is no try/catc
     ));
 
     expect(fn () => new TransitionRewardAwardAction(null, $reader)->handle(
-        $award, RewardAwardStatus::Reversed, 'user', RewardLedgerFixtures::staffId(), 'staff',
+        (string) $award->getKey(), RewardAwardStatus::Reversed, 'user', RewardLedgerFixtures::staffId(), 'staff',
         'source-invalid', null, null, CarbonImmutable::parse('2026-06-15T12:00:00Z'),
     ))->toThrow(RuntimeException::class, 'digest cancellation unavailable');
 

@@ -126,14 +126,14 @@ function financeRaceFulfilledAward(string $prefix, string $source): array
     $reader->seed(RewardLedgerFixtures::fact($source, $memberId));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
 
     $staff = RewardLedgerFixtures::staffId();
 
     $fulfilled = new TransitionRewardAwardAction(null, $reader)->handle(
-        $result->award, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill',
+        (string) $result->award->getKey(), RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'fulfill',
         null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
@@ -198,7 +198,7 @@ it('closes redeem-vs-reversal to exactly one winner on real drivers', function (
         $staff = RewardLedgerFixtures::staffId();
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'race-seat', 'Race seat', ['Good standing'], 10, 'pts', false, 5,
+            (string) $program->getKey(), 'race-seat', 'Race seat', ['Good standing'], 10, 'pts', false, 5,
             'user', $staff, 'staff',
         );
 
@@ -275,7 +275,7 @@ it('closes fulfill-vs-cancel to exactly one winner on real drivers', function ()
         $staff = RewardLedgerFixtures::staffId();
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'fulcan-seat', 'Fulcan seat', ['Good standing'], 10, 'pts', false, 5,
+            (string) $program->getKey(), 'fulcan-seat', 'Fulcan seat', ['Good standing'], 10, 'pts', false, 5,
             'user', $staff, 'staff',
         );
 
@@ -332,7 +332,7 @@ it('restores exactly once under a raced double cancel on real drivers', function
         $staff = RewardLedgerFixtures::staffId();
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'dblcan-seat', 'Dblcan seat', ['Good standing'], 10, 'pts', false, 5,
+            (string) $program->getKey(), 'dblcan-seat', 'Dblcan seat', ['Good standing'], 10, 'pts', false, 5,
             'user', $staff, 'staff',
         );
 
@@ -378,14 +378,14 @@ it('closes coupon-use-vs-revocation to exactly one winner on real drivers', func
         financeRaceUserRow($memberId);
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'userev-credit', 'Userev credit', ['Good standing'], 10, 'pts', false, 3,
+            (string) $program->getKey(), 'userev-credit', 'Userev credit', ['Good standing'], 10, 'pts', false, 3,
             'user', $staff, 'staff', null, ['voucher' => ['type' => 'fixed', 'value' => 2000, 'currency' => 'MYR']],
         );
 
         $grant = financeRaceReservedGrant($program, $memberId, $item, 'race-userev-1', 'coupon');
 
         $issued = FulfillRewardBenefitAction::run(
-            $grant, [], 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-16T13:00:00Z'),
+            (string) $grant->getKey(), [], 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-16T13:00:00Z'),
         );
 
         $code = (string) $issued->external_ref;
@@ -442,7 +442,7 @@ it('converges fulfill-vs-reversal without deadlock on real drivers', function ()
         $staff = RewardLedgerFixtures::staffId();
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'fulrev-seat', 'Fulrev seat', ['Good standing'], 10, 'pts', false, 5,
+            (string) $program->getKey(), 'fulrev-seat', 'Fulrev seat', ['Good standing'], 10, 'pts', false, 5,
             'user', $staff, 'staff',
         );
 
@@ -510,7 +510,7 @@ it('refuses concurrent over-reservation beyond capacity on real drivers', functi
         financeRaceCredit($memberB, $program->family_key, (string) $program->getKey(), 10, 'seed:race-stockcap-b');
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'stockcap-seat', 'Stockcap seat', ['Good standing'], 10, 'pts', false, 1,
+            (string) $program->getKey(), 'stockcap-seat', 'Stockcap seat', ['Good standing'], 10, 'pts', false, 1,
             'user', $staff, 'staff',
         );
 
@@ -561,7 +561,7 @@ it('collapses a raced same-key same-term double redeem onto one grant', function
         $staff = RewardLedgerFixtures::staffId();
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'dblkey-seat', 'Dblkey seat', ['Good standing'], 10, 'pts', false, 5,
+            (string) $program->getKey(), 'dblkey-seat', 'Dblkey seat', ['Good standing'], 10, 'pts', false, 5,
             'user', $staff, 'staff',
         );
 
@@ -601,7 +601,7 @@ it('refuses a raced same-key cross-recipient redeem on real drivers', function (
         financeRaceCredit($memberB, $program->family_key, (string) $program->getKey(), 10, 'seed:race-xkey-b');
 
         $item = CreateRewardBenefitItemAction::run(
-            $program, 'xkey-seat', 'Xkey seat', ['Good standing'], 10, 'pts', false, 5,
+            (string) $program->getKey(), 'xkey-seat', 'Xkey seat', ['Good standing'], 10, 'pts', false, 5,
             'user', $staff, 'staff',
         );
 

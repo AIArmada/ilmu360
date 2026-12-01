@@ -40,16 +40,16 @@ it('refuses cash activation until confirmed funding exists, then activates', fun
     [$program] = RewardLedgerFixtures::seedVersionedProgram('finance-funded', RewardProgramMode::Cash);
     $staff = RewardLedgerFixtures::staffId();
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
 
-    expect(fn () => TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active))
+    expect(fn () => TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active))
         ->toThrow(InvalidArgumentException::class, 'no-confirmed-funding:MYR')
         ->and($program->fresh()->status)->toBe(RewardProgramStatus::Ready);
 
     RecordRewardFundingSourceAction::run('finance-funded-source', 'MYR', 10000, 'user', $staff, 'staff');
-    RecordRewardFundingAction::run($program, 'MYR', 10000, 'finance-funded-source', 'user', $staff, 'staff');
+    RecordRewardFundingAction::run((string) $program->getKey(), 'MYR', 10000, 'finance-funded-source', 'user', $staff, 'staff');
 
-    $active = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    $active = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     expect($active->status)->toBe(RewardProgramStatus::Active)
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR'))->toBe([
@@ -68,7 +68,7 @@ it('treats a verified bank destination as cash readiness and approves the award'
     $memberId = (string) Str::uuid();
 
     RecordRewardFundingSourceAction::run('finance-payee-source', 'MYR', 10000, 'user', $staff, 'staff');
-    RecordRewardFundingAction::run($program, 'MYR', 10000, 'finance-payee-source', 'user', $staff, 'staff');
+    RecordRewardFundingAction::run((string) $program->getKey(), 'MYR', 10000, 'finance-payee-source', 'user', $staff, 'staff');
 
     EnrollRewardMemberAction::run(
         (string) $program->getKey(),
@@ -83,7 +83,7 @@ it('treats a verified bank destination as cash readiness and approves the award'
     $reader->seed(RewardLedgerFixtures::fact('finance-payee-attendance', $memberId));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program,
+        (string) $program->getKey(),
         RewardComponent::Cash,
         'user',
         $memberId,

@@ -84,8 +84,8 @@ function digestUser(array $settings = [], array $triggers = []): User
 function digestProgram(string $prefix, User $user, RewardProgramMode $mode = RewardProgramMode::Points): array
 {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, $mode);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     EnrollRewardMemberAction::run(
         (string) $program->getKey(), 'user', (string) $user->getKey(), (string) $version->getKey(), 'member-portal',
@@ -102,7 +102,7 @@ function digestApproveAward($program, User $user, string $source, string $at): a
     $reader->seed(RewardLedgerFixtures::fact($source, $memberId));
 
     new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse($at),
     );
 
@@ -112,7 +112,7 @@ function digestApproveAward($program, User $user, string $source, string $at): a
         ->firstOrFail();
 
     $approved = new TransitionRewardAwardAction(null, $reader)->handle(
-        $award, RewardAwardStatus::Approved, 'user', RewardLedgerFixtures::staffId(), 'staff',
+        (string) $award->getKey(), RewardAwardStatus::Approved, 'user', RewardLedgerFixtures::staffId(), 'staff',
         'verified-ok', null, null, CarbonImmutable::parse($at),
     );
 
@@ -238,8 +238,8 @@ it('plans a milestone section when a cycle achieves', function () {
 
     $milestones = [['key' => 'three-checkins', 'target_count' => 2, 'window_days' => 30, 'reward' => ['type' => 'points', 'points' => 5, 'unit' => 'pts']]];
     [$program] = RewardLedgerFixtures::seedVersionedProgram('r7-mile', RewardProgramMode::Points, ['milestones' => $milestones]);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $version = $program->versions()->orderByDesc('version')->firstOrFail();
 
@@ -282,8 +282,8 @@ it('leaves no slot for non-user and opted-out recipients without failing awards'
     $stranger = (string) Str::uuid();
 
     [$program] = RewardLedgerFixtures::seedVersionedProgram('r7-optout', RewardProgramMode::Points);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $version = $program->versions()->orderByDesc('version')->firstOrFail();
 
@@ -295,7 +295,7 @@ it('leaves no slot for non-user and opted-out recipients without failing awards'
     $reader->seed(RewardLedgerFixtures::fact('src-r7-optout-1', $stranger));
 
     new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, RewardComponent::Points, 'user', $stranger, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Points, 'user', $stranger, RewardBeneficiaryRole::Recipient,
         'src-r7-optout-1', CarbonImmutable::parse('2026-06-15T10:00:00Z'),
     );
 
@@ -303,7 +303,7 @@ it('leaves no slot for non-user and opted-out recipients without failing awards'
 
     // No User row: the award approves, planning yields no slot.
     $approved = new TransitionRewardAwardAction(null, $reader)->handle(
-        $award, RewardAwardStatus::Approved, 'user', RewardLedgerFixtures::staffId(), 'staff',
+        (string) $award->getKey(), RewardAwardStatus::Approved, 'user', RewardLedgerFixtures::staffId(), 'staff',
         'verified-ok', null, null, CarbonImmutable::parse('2026-06-15T10:00:00Z'),
     );
 
@@ -445,7 +445,7 @@ it('cancels planned slots on reversal when nothing remains, recalculates otherwi
 
     // One of two reverses: the slot recalculates and stays planned.
     new TransitionRewardAwardAction(null, $reader)->handle(
-        $first, RewardAwardStatus::Reversed, 'user', $staff, 'staff',
+        (string) $first->getKey(), RewardAwardStatus::Reversed, 'user', $staff, 'staff',
         'source-invalid', null, null, CarbonImmutable::parse('2026-06-15T12:00:00Z'),
     );
 
@@ -454,7 +454,7 @@ it('cancels planned slots on reversal when nothing remains, recalculates otherwi
 
     // The last one reverses: nothing left, the slot cancels.
     new TransitionRewardAwardAction(null, $reader)->handle(
-        $second, RewardAwardStatus::Reversed, 'user', $staff, 'staff',
+        (string) $second->getKey(), RewardAwardStatus::Reversed, 'user', $staff, 'staff',
         'source-invalid', null, null, CarbonImmutable::parse('2026-06-15T13:00:00Z'),
     );
 
@@ -485,7 +485,7 @@ it('cancels queued transport on correction and redelivers recalculated material'
     // Correction while queued: the transport cancels, material
     // recalculates, the slot requeues for redelivery.
     new TransitionRewardAwardAction(null, $reader)->handle(
-        $first, RewardAwardStatus::Reversed, 'user', $staff, 'staff',
+        (string) $first->getKey(), RewardAwardStatus::Reversed, 'user', $staff, 'staff',
         'source-invalid', null, null, CarbonImmutable::parse('2026-06-15T12:00:00Z'),
     );
 

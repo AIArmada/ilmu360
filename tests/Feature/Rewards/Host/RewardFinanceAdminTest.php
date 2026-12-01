@@ -68,12 +68,12 @@ function financeAdminPayoutSetup(User $staff): array
     );
 
     RecordRewardFundingAction::run(
-        $program, 'MYR', 10000, 'TREASURY-admin-fin', 'user', $funder, 'staff',
+        (string) $program->getKey(), 'MYR', 10000, 'TREASURY-admin-fin', 'user', $funder, 'staff',
         null, CarbonImmutable::parse('2026-06-02T00:00:00Z'),
     );
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $memberId = (string) Str::uuid();
 
@@ -85,7 +85,7 @@ function financeAdminPayoutSetup(User $staff): array
     $reader->seed(RewardLedgerFixtures::fact('src-admin-fin-1', $memberId));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         'src-admin-fin-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
 
@@ -95,12 +95,12 @@ function financeAdminPayoutSetup(User $staff): array
     );
 
     $approved = new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
-        $result->award, RewardAwardStatus::Approved, 'user', (string) $staff->getKey(), 'staff', 'policy-ok',
+        (string) $result->award->getKey(), RewardAwardStatus::Approved, 'user', (string) $staff->getKey(), 'staff', 'policy-ok',
         null, null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
 
     $request = RequestRewardPayoutAction::run(
-        $approved, $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
+        (string) $approved->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
 
@@ -160,8 +160,8 @@ it('renders finance tables and runs record, verify, and approve actions', functi
 
 it('renders benefit catalog and fraud stewardship tables', function (): void {
     [$program] = RewardLedgerFixtures::seedVersionedProgram('admin-ben-ui', RewardProgramMode::Points);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     Livewire::actingAs($this->staff)
         ->test(ListRewardBenefitItems::class)
@@ -197,8 +197,8 @@ it('renders benefit catalog and fraud stewardship tables', function (): void {
 
 it('creates coupon-configured items and records recalls without table edits', function (): void {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram('admin-ben-coupon', RewardProgramMode::Points);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     Livewire::actingAs($this->staff)
         ->test(ListRewardBenefitItems::class)
@@ -237,7 +237,7 @@ it('creates coupon-configured items and records recalls without table edits', fu
     );
 
     $manual = CreateRewardBenefitItemAction::run(
-        $program, 'ui-manual', 'UI manual', ['Good standing'], 100, 'pts', false, 4,
+        (string) $program->getKey(), 'ui-manual', 'UI manual', ['Good standing'], 100, 'pts', false, 4,
         'user', (string) $this->staff->getKey(), 'admin',
     );
 
@@ -247,7 +247,7 @@ it('creates coupon-configured items and records recalls without table edits', fu
     );
 
     $issued = FulfillRewardBenefitAction::run(
-        $grant, ['handoff_reference' => 'DESK-UI'], 'user', (string) $this->staff->getKey(), 'admin',
+        (string) $grant->getKey(), ['handoff_reference' => 'DESK-UI'], 'user', (string) $this->staff->getKey(), 'admin',
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 

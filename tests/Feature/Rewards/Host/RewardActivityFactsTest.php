@@ -57,8 +57,8 @@ function seedActivityRewardProgram(string $prefix, User ...$members): array
         ['eligibility' => ['outcomes' => ['event_registration', 'event_checkin']]],
     );
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     foreach ($members as $member) {
         EnrollRewardMemberAction::run(
@@ -85,8 +85,8 @@ function seedActivityRewardProgramWithRules(
     User ...$members,
 ): array {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, $mode, $ruleOverrides);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     foreach ($members as $member) {
         EnrollRewardMemberAction::run(
@@ -168,7 +168,7 @@ function evaluateHostRewardFact(
     RewardBeneficiaryRole $role,
 ): void {
     new EvaluateRewardEntitlementAction(app(RewardSourceFactReader::class))->handle(
-        $program->refresh(),
+        (string) $program->getKey(),
         RewardComponent::Points,
         'user',
         $recipientId,
@@ -871,7 +871,7 @@ it('keeps enroll-first share rewards and source claims idempotent after reaccept
     $publishedAt = CarbonImmutable::now('UTC')->subSecond();
 
     app(PublishRewardProgramVersionAction::class)->handle(
-        $program,
+        (string) $program->getKey(),
         $publishedAt,
         $rules,
         $terms,

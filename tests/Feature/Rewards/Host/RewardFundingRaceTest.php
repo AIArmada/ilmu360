@@ -162,12 +162,12 @@ it('obligates concurrent evaluations without lost reserves on real drivers', fun
             null, CarbonImmutable::parse('2026-06-02T00:00:00Z'),
         );
         RecordRewardFundingAction::run(
-            $program, 'MYR', 10000, 'TREASURY-race-obl', 'user', $staff, 'staff',
+            (string) $program->getKey(), 'MYR', 10000, 'TREASURY-race-obl', 'user', $staff, 'staff',
             null, CarbonImmutable::parse('2026-06-02T00:00:00Z'),
         );
 
-        TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-        $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+        TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+        $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
         $memberOne = (string) Str::uuid();
         $memberTwo = (string) Str::uuid();
@@ -226,7 +226,7 @@ it('keeps the funding lock current under an established stale snapshot on real d
         $program = CreateRewardProgramAction::run('race-stale-'.Str::lower(Str::random(6)), 'Race stale', RewardProgramMode::Cash, null, null, 'race');
 
         RecordRewardFundingAction::run(
-            $program, 'MYR', 4000, 'TREASURY-race-stale', 'user', $staff, 'staff',
+            (string) $program->getKey(), 'MYR', 4000, 'TREASURY-race-stale', 'user', $staff, 'staff',
             null, CarbonImmutable::parse('2026-06-02T00:00:00Z'),
         );
 

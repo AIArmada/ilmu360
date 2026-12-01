@@ -97,7 +97,7 @@ final class RewardLedgerFixtures
 
         $at = CarbonImmutable::parse($effective);
         $version = app(PublishRewardProgramVersionAction::class)->handle(
-            $program,
+            (string) $program->getKey(),
             $at,
             $rules,
             self::terms($mode),
@@ -124,8 +124,8 @@ final class RewardLedgerFixtures
     ): array {
         [$program, $version] = self::seedVersionedProgram($prefix, $mode, $ruleOverrides, $effective);
 
-        TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-        TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+        TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+        TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
         $memberId = (string) Str::uuid();
         $enrollment = EnrollRewardMemberAction::run(

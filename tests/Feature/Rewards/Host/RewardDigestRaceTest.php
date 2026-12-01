@@ -214,8 +214,8 @@ function digestRaceDueSlot(string $prefix, string $source): array
 {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, RewardProgramMode::Points);
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $user = User::factory()->create();
     $memberId = (string) $user->getKey();
@@ -236,14 +236,14 @@ function digestRaceDueSlot(string $prefix, string $source): array
     // Evaluated and approved at the same instant the raced workers plan
     // from, so the pre-existing awards section shares their ceiling day.
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program->refresh(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
     $staff = RewardLedgerFixtures::staffId();
 
     new TransitionRewardAwardAction(null, $reader)->handle(
-        $result->award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'approve',
+        (string) $result->award->getKey(), RewardAwardStatus::Approved, 'user', $staff, 'staff', 'approve',
         null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 

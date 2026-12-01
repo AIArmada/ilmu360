@@ -78,8 +78,8 @@ final class RewardCharacterizationFixtures
     public static function digestProgram(string $prefix, User $user, RewardProgramMode $mode = RewardProgramMode::Points): array
     {
         [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, $mode);
-        TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-        TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+        TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+        TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
         EnrollRewardMemberAction::run(
             (string) $program->getKey(), 'user', (string) $user->getKey(), (string) $version->getKey(), 'member-portal',
@@ -95,8 +95,8 @@ final class RewardCharacterizationFixtures
     public static function activeProgram(string $prefix, RewardProgramMode $mode = RewardProgramMode::Points): array
     {
         [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, $mode);
-        TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-        $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+        TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+        $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
         return [$program->refresh(), $version];
     }
@@ -111,7 +111,7 @@ final class RewardCharacterizationFixtures
         $reader->seed(RewardLedgerFixtures::fact($source, $memberId));
 
         new EvaluateRewardEntitlementAction($reader)->handle(
-            $program, RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+            (string) $program->getKey(), RewardComponent::Points, 'user', $memberId, RewardBeneficiaryRole::Recipient,
             $source, CarbonImmutable::parse($at),
         );
 
@@ -131,7 +131,7 @@ final class RewardCharacterizationFixtures
         [$award, $reader] = self::evaluateAward($program, $user, $source, $at);
 
         $approved = new TransitionRewardAwardAction(null, $reader)->handle(
-            $award, RewardAwardStatus::Approved, 'user', RewardLedgerFixtures::staffId(), 'staff',
+            (string) $award->getKey(), RewardAwardStatus::Approved, 'user', RewardLedgerFixtures::staffId(), 'staff',
             'verified-ok', null, null, CarbonImmutable::parse($at),
         );
 

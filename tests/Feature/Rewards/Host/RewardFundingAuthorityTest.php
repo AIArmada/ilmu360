@@ -60,13 +60,13 @@ function faProgram(string $prefix, int $fundedMinor, string $currency = 'MYR', ?
     );
 
     RecordRewardFundingAction::run(
-        $program, $currency, $fundedMinor, 'TREASURY-'.$prefix,
+        (string) $program->getKey(), $currency, $fundedMinor, 'TREASURY-'.$prefix,
         'user', $funder, 'staff', ['document' => 'treasury-'.$prefix],
         CarbonImmutable::parse('2026-06-02T00:00:00Z'),
     );
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     return [$program, $version];
 }
@@ -83,7 +83,7 @@ function faHeld($program, $version, string $source, ?string $memberId = null): a
     $reader->seed(RewardLedgerFixtures::fact($source, $memberId));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
 
@@ -96,7 +96,7 @@ function faHeld($program, $version, string $source, ?string $memberId = null): a
 function faApprove(RewardAward $award, $reader, string $staff, string $at): RewardAward
 {
     return new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
-        $award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'policy-ok', null, null, CarbonImmutable::parse($at),
+        (string) $award->getKey(), RewardAwardStatus::Approved, 'user', $staff, 'staff', 'policy-ok', null, null, CarbonImmutable::parse($at),
     );
 }
 
@@ -108,17 +108,17 @@ it('allocates one deposit across two programs and refuses overallocation per cur
     // The SAME confirmed 10000 deposit feeds both programs: 7000 + 4000
     // would overallocate, so the second allocation refuses.
     expect(fn () => RecordRewardFundingAction::run(
-        $programB, 'MYR', 4000, 'TREASURY-fa-split-a',
+        (string) $programB->getKey(), 'MYR', 4000, 'TREASURY-fa-split-a',
         'user', $funder, 'staff', null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'refusing overallocation');
 
     RecordRewardFundingAction::run(
-        $programB, 'MYR', 3000, 'TREASURY-fa-split-a',
+        (string) $programB->getKey(), 'MYR', 3000, 'TREASURY-fa-split-a',
         'user', $funder, 'staff', null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
     );
 
-    TransitionRewardProgramStatusAction::run($programB, RewardProgramStatus::Ready);
-    $programB = TransitionRewardProgramStatusAction::run($programB, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $programB->getKey(), RewardProgramStatus::Ready);
+    $programB = TransitionRewardProgramStatusAction::run((string) $programB->getKey(), RewardProgramStatus::Active);
 
     expect(RewardBudgetLedger::balances((string) $programA->getKey(), 'MYR'))
         ->toBe(['funded' => 7000, 'reserved' => 0, 'net_spent' => 0, 'available' => 7000])
@@ -135,7 +135,7 @@ it('allocates one deposit across two programs and refuses overallocation per cur
         null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
     );
     RecordRewardFundingAction::run(
-        $programB, 'USD', 5000, 'TREASURY-fa-split-usd',
+        (string) $programB->getKey(), 'USD', 5000, 'TREASURY-fa-split-usd',
         'user', $funder, 'staff', null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
     );
 
@@ -149,14 +149,14 @@ it('refuses allocation without a recorded source and replays retries on same ter
     [$funder] = faStaff();
 
     expect(fn () => RecordRewardFundingAction::run(
-        $program, 'MYR', 500, 'TREASURY-ghost',
+        (string) $program->getKey(), 'MYR', 500, 'TREASURY-ghost',
         'user', $funder, 'staff', null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'Unknown confirmed funding source');
 
     // Ambiguous operator retry: identical terms replay the same row
     // instead of double-counting; conflicting terms refuse.
     $replayed = RecordRewardFundingAction::run(
-        $program, 'MYR', 1000, 'TREASURY-fa-nosrc',
+        (string) $program->getKey(), 'MYR', 1000, 'TREASURY-fa-nosrc',
         'user', $funder, 'staff', ['document' => 'treasury-fa-nosrc'],
         CarbonImmutable::parse('2026-06-02T00:00:00Z'),
     );
@@ -170,7 +170,7 @@ it('refuses allocation without a recorded source and replays retries on same ter
         ->and((string) $replayed->getKey())->toBe((string) $entries->first()->getKey())
         ->and(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['funded'])->toBe(1000)
         ->and(fn () => RecordRewardFundingAction::run(
-            $program, 'MYR', 600, 'TREASURY-fa-nosrc',
+            (string) $program->getKey(), 'MYR', 600, 'TREASURY-fa-nosrc',
             'user', $funder, 'staff', null, CarbonImmutable::parse('2026-06-03T00:00:00Z'),
         ))->toThrow(InvalidArgumentException::class, 'already bound to different terms');
 });
@@ -215,7 +215,7 @@ it('holds earning harmless for shortfall while the approval gate waits for fundi
     // ...and passes once the treasury tops the allocation up. The new
     // ref needs its own confirmed source first.
     expect(fn () => RecordRewardFundingAction::run(
-        $program, 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
+        (string) $program->getKey(), 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'Unknown confirmed funding source');
 
@@ -225,7 +225,7 @@ it('holds earning harmless for shortfall while the approval gate waits for fundi
     );
 
     RecordRewardFundingAction::run(
-        $program, 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
+        (string) $program->getKey(), 'MYR', 9600, 'TREASURY-fa-short-topup', 'user', $staff, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
 
@@ -242,7 +242,7 @@ it('releases the held obligation on rejection with replay-safe double release', 
     expect(RewardBudgetLedger::balances((string) $program->getKey(), 'MYR')['reserved'])->toBe(500);
 
     $rejected = new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
-        $award, RewardAwardStatus::Rejected, 'user', $staff, 'staff', 'not-qualified',
+        (string) $award->getKey(), RewardAwardStatus::Rejected, 'user', $staff, 'staff', 'not-qualified',
         null, null, CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
@@ -252,7 +252,7 @@ it('releases the held obligation on rejection with replay-safe double release', 
 
     // A second rejection is a replay no-op, never a double credit.
     $again = new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
-        $rejected, RewardAwardStatus::Rejected, 'user', $staff, 'staff', 'not-qualified',
+        (string) $rejected->getKey(), RewardAwardStatus::Rejected, 'user', $staff, 'staff', 'not-qualified',
         null, null, CarbonImmutable::parse('2026-06-16T01:00:00Z'),
     );
 
@@ -280,7 +280,7 @@ it('re-obligates an overturned rejection under a fresh epoch', function () {
     ));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         'src-fa-over-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
 
@@ -299,14 +299,14 @@ it('re-obligates an overturned rejection under a fresh epoch', function () {
     $reader->seed(RewardLedgerFixtures::fact('src-fa-over-1', $memberId));
 
     $opened = OpenRewardAppealAction::run(
-        $award, 'user', $memberId, 'member', 'verification-completed', null, CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+        (string) $award->getKey(), 'user', $memberId, 'member', 'verification-completed', null, CarbonImmutable::parse('2026-06-18T00:00:00Z'),
     );
     AdvanceRewardAppealAction::run(
-        $opened, RewardAppealStatus::InReview, 'user', $reviewer, 'admin', 'taking-case',
+        (string) $opened->getKey(), RewardAppealStatus::InReview, 'user', $reviewer, 'admin', 'taking-case',
         null, CarbonImmutable::parse('2026-06-18T01:00:00Z'),
     );
     new AdvanceRewardAppealAction($reader)->handle(
-        $opened, RewardAppealStatus::Overturned, 'user', $reviewer, 'admin', 'evidence-now-qualified',
+        (string) $opened->getKey(), RewardAppealStatus::Overturned, 'user', $reviewer, 'admin', 'evidence-now-qualified',
         ['review' => 'verified'], CarbonImmutable::parse('2026-06-18T02:00:00Z'),
     );
 
@@ -335,7 +335,7 @@ it('converts the held obligation into the payout reserve without double counting
     // Held: 500 obligated. Request: 500 retired, 500 reserved — the
     // ledger prices only the incremental reserve, never 500 + 500.
     $request = RequestRewardPayoutAction::run(
-        $approved, $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
+        (string) $approved->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
 
@@ -343,13 +343,13 @@ it('converts the held obligation into the payout reserve without double counting
         ->toBe(['funded' => 10000, 'reserved' => 500, 'net_spent' => 0, 'available' => 9500]);
 
     $request = ApproveRewardPayoutAction::run(
-        $request, 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
+        (string) $request->getKey(), 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
     );
     $request = SubmitRewardPayoutAction::run(
-        $request, 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
     );
     $request = ConfirmRewardPayoutAction::run(
-        $request,
+        (string) $request->getKey(),
         ['bank_reference' => 'BANK-FA-CONV', 'transferred_at' => '2026-06-18T01:00:00Z'],
         'user', $confirmer, 'staff', CarbonImmutable::parse('2026-06-18T01:00:00Z'),
     );
@@ -371,14 +371,14 @@ it('keeps manual payouts reserved until independent confirmation', function () {
 
     $approved = faApprove($award, $reader, $staff, '2026-06-17T00:00:00Z');
     $request = RequestRewardPayoutAction::run(
-        $approved, $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
+        (string) $approved->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
     $request = ApproveRewardPayoutAction::run(
-        $request, 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
+        (string) $request->getKey(), 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
     );
     $request = SubmitRewardPayoutAction::run(
-        $request, 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
     );
 
     expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted)
@@ -388,7 +388,7 @@ it('keeps manual payouts reserved until independent confirmation', function () {
     // A manual payout already submitted cannot be resubmitted; the single
     // attempt-1 reserve stands and only independent confirmation spends it.
     expect(fn () => SubmitRewardPayoutAction::run(
-        $request, 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T01:00:00Z'),
+        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T01:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'Only approved or unknown payouts can be submitted.');
 
     expect(RewardBudgetMovement::query()
@@ -401,7 +401,7 @@ it('keeps manual payouts reserved until independent confirmation', function () {
 
     // Reconciliation never attests receipt for a manual rail.
     $request = ReconcileRewardPayoutAction::run(
-        $request, 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T02:00:00Z'),
+        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T02:00:00Z'),
     );
 
     expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted)
@@ -421,22 +421,22 @@ it('bounds confirmed recoveries to actual spend and refuses to mint budget', fun
 
     $approved = faApprove($award, $reader, $staff, '2026-06-17T00:00:00Z');
     $request = RequestRewardPayoutAction::run(
-        $approved, $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
+        (string) $approved->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
     $request = ApproveRewardPayoutAction::run(
-        $request, 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
+        (string) $request->getKey(), 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
     );
     $request = SubmitRewardPayoutAction::run(
-        $request, 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
     );
     $request = ConfirmRewardPayoutAction::run(
-        $request, ['bank_reference' => 'BANK-FA-REC'], 'user', $confirmer, 'staff',
+        (string) $request->getKey(), ['bank_reference' => 'BANK-FA-REC'], 'user', $confirmer, 'staff',
         CarbonImmutable::parse('2026-06-19T00:00:00Z'),
     );
 
     $fulfilled = new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
-        $approved, RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'paid',
+        (string) $approved->getKey(), RewardAwardStatus::Fulfilled, 'user', $staff, 'staff', 'paid',
         null, null, CarbonImmutable::parse('2026-06-19T01:00:00Z'),
     );
 
@@ -444,13 +444,13 @@ it('bounds confirmed recoveries to actual spend and refuses to mint budget', fun
         ->toBe(['funded' => 10000, 'reserved' => 0, 'net_spent' => 500, 'available' => 9500]);
 
     $outcome = ReverseRewardFulfillmentAction::run(
-        $fulfilled, 'user', $staff, 'staff', 'source-invalid', null, CarbonImmutable::parse('2026-06-20T00:00:00Z'),
+        (string) $fulfilled->getKey(), 'user', $staff, 'staff', 'source-invalid', null, CarbonImmutable::parse('2026-06-20T00:00:00Z'),
     );
 
     $recovery = RewardRecovery::query()->whereKey($outcome['recovery_ids'][0])->firstOrFail();
 
     $settled = SettleRewardRecoveryAction::run(
-        $recovery, ['recovery_proof' => 'bank-credit-FA-REC'], 'user', $staff, 'staff',
+        (string) $recovery->getKey(), ['recovery_proof' => 'bank-credit-FA-REC'], 'user', $staff, 'staff',
         CarbonImmutable::parse('2026-06-21T00:00:00Z'),
     );
 
@@ -461,12 +461,12 @@ it('bounds confirmed recoveries to actual spend and refuses to mint budget', fun
     // Nothing remains spent: a second recovery against the same spend
     // would mint budget, so it refuses.
     $second = OpenRewardRecoveryAction::run(
-        $fulfilled->refresh(), 'dispute', null, null, 500, 'MYR', null, null,
+        (string) $fulfilled->getKey(), 'dispute', null, null, 500, 'MYR', null, null,
         'user', $staff, 'staff', 'double-claim', null, CarbonImmutable::parse('2026-06-22T00:00:00Z'),
     );
 
     expect(fn () => SettleRewardRecoveryAction::run(
-        $second, ['recovery_proof' => 'bank-credit-FAKE'], 'user', $staff, 'staff',
+        (string) $second->getKey(), ['recovery_proof' => 'bank-credit-FAKE'], 'user', $staff, 'staff',
         CarbonImmutable::parse('2026-06-23T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'mint budget');
 });
@@ -502,14 +502,14 @@ it('labels member payout funds truthfully across every status', function () {
 
     $approved = faApprove($award->refresh(), $reader, $staff, '2026-06-17T00:00:00Z');
     $request = RequestRewardPayoutAction::run(
-        $approved, $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
+        (string) $approved->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
     $request = ApproveRewardPayoutAction::run(
-        $request, 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
+        (string) $request->getKey(), 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
     );
     $request = SubmitRewardPayoutAction::run(
-        $request, 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+        (string) $request->getKey(), 'user', $staff, 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
     );
 
     expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted);

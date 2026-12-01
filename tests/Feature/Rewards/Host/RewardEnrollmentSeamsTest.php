@@ -221,7 +221,7 @@ it('keeps explicit api versions while web surfaces resolve the published version
     $effective = CarbonImmutable::now('UTC')->addDay();
 
     $secondVersion = app(PublishRewardProgramVersionAction::class)->handle(
-        $program->refresh(),
+        (string) $program->getKey(),
         $effective,
         RewardLedgerFixtures::rules(RewardProgramMode::Points),
         RewardLedgerFixtures::terms(RewardProgramMode::Points),

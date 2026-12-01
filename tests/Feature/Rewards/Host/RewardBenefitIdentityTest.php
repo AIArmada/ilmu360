@@ -43,8 +43,8 @@ use Tests\Feature\Rewards\Host\Support\RewardLedgerFixtures;
 function bidProgram(string $prefix): array
 {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, RewardProgramMode::Points);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     return [$program, $version];
 }
@@ -70,7 +70,7 @@ function bidFundedMember($program, $version, int $points, ?CarbonImmutable $expi
 function bidItem($program, string $key, int $cost = 200, int $capacity = 5): RewardBenefitItem
 {
     return CreateRewardBenefitItemAction::run(
-        $program, $key, 'Benefit '.$key, ['Good standing'], $cost, 'pts', false, $capacity,
+        (string) $program->getKey(), $key, 'Benefit '.$key, ['Good standing'], $cost, 'pts', false, $capacity,
         'user', (string) Str::uuid(), 'staff',
     );
 }
@@ -221,7 +221,7 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
     $operator = (string) Str::uuid();
 
     $item = CreateRewardBenefitItemAction::run(
-        $program, 'bound-credit', 'Bound credit', ['Good standing'], 400, 'pts', false, 3,
+        (string) $program->getKey(), 'bound-credit', 'Bound credit', ['Good standing'], 400, 'pts', false, 3,
         'user', $staff, 'staff', null, ['voucher' => ['type' => 'fixed', 'value' => 2000, 'currency' => 'MYR']],
     );
 
@@ -231,7 +231,7 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
     );
 
     $issued = FulfillRewardBenefitAction::run(
-        $grant, [], 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T00:00:00Z'),
+        (string) $grant->getKey(), [], 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
     $code = (string) $issued->external_ref;
@@ -275,7 +275,7 @@ it('binds issued coupon codes to the recipient at validation and usage', functio
 
     // Consumption auto-resolves the recipient's canonical usage.
     $consumed = ConsumeRewardBenefitAction::run(
-        $issued->refresh(), [], 'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T02:00:00Z'),
+        (string) $issued->getKey(), [], 'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T02:00:00Z'),
     );
 
     expect($consumed->status)->toBe(RewardBenefitGrantStatus::Consumed);
@@ -290,7 +290,7 @@ it('refuses consumption on a foreign usage row even when cited explicitly', func
     $operator = (string) Str::uuid();
 
     $item = CreateRewardBenefitItemAction::run(
-        $program, 'foreign-credit', 'Foreign credit', ['Good standing'], 400, 'pts', false, 3,
+        (string) $program->getKey(), 'foreign-credit', 'Foreign credit', ['Good standing'], 400, 'pts', false, 3,
         'user', $staff, 'staff', null, ['voucher' => ['type' => 'fixed', 'value' => 2000, 'currency' => 'MYR']],
     );
 
@@ -300,7 +300,7 @@ it('refuses consumption on a foreign usage row even when cited explicitly', func
     );
 
     $issued = FulfillRewardBenefitAction::run(
-        $grant, [], 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T00:00:00Z'),
+        (string) $grant->getKey(), [], 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
     // White-box guard proof: a foreign usage row for the voucher cannot
@@ -319,7 +319,7 @@ it('refuses consumption on a foreign usage row even when cited explicitly', func
     ]);
 
     expect(fn () => ConsumeRewardBenefitAction::run(
-        $issued, ['voucher_usage_id' => (string) $foreign->getKey()],
+        (string) $issued->getKey(), ['voucher_usage_id' => (string) $foreign->getKey()],
         'user', $memberId, 'member', CarbonImmutable::parse('2026-06-16T02:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'not redeemed by the grant recipient')
         ->and($issued->refresh()->status)->toBe(RewardBenefitGrantStatus::Issued);
@@ -333,7 +333,7 @@ it('refuses usage recording after revocation expires the coupon', function () {
     $operator = (string) Str::uuid();
 
     $item = CreateRewardBenefitItemAction::run(
-        $program, 'revuse-credit', 'Revuse credit', ['Good standing'], 400, 'pts', false, 3,
+        (string) $program->getKey(), 'revuse-credit', 'Revuse credit', ['Good standing'], 400, 'pts', false, 3,
         'user', $staff, 'staff', null, ['voucher' => ['type' => 'fixed', 'value' => 2000, 'currency' => 'MYR']],
     );
 
@@ -343,11 +343,11 @@ it('refuses usage recording after revocation expires the coupon', function () {
     );
 
     $issued = FulfillRewardBenefitAction::run(
-        $grant, [], 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T00:00:00Z'),
+        (string) $grant->getKey(), [], 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
     $revoked = RevokeRewardBenefitGrantAction::run(
-        $issued, 'user', $operator, 'staff', 'unused-recall', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
+        (string) $issued->getKey(), 'user', $operator, 'staff', 'unused-recall', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
     );
 
     expect($revoked->status)->toBe(RewardBenefitGrantStatus::Revoked)
@@ -370,25 +370,25 @@ it('records manual recalls through the reachable action and refuses replays', fu
 
     // Reserved grants cannot record a handoff recall.
     expect(fn () => RecordRewardBenefitRecallAction::run(
-        $grant, 'EARLY-1', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-15T01:00:00Z'),
+        (string) $grant->getKey(), 'EARLY-1', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-15T01:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'Only issued grants');
 
     $issued = FulfillRewardBenefitAction::run(
-        $grant, ['handoff_reference' => 'DESK-9'], 'user', $operator, 'staff',
+        (string) $grant->getKey(), ['handoff_reference' => 'DESK-9'], 'user', $operator, 'staff',
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
     $recorded = RecordRewardBenefitRecallAction::run(
-        $issued, 'RECALL-9', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
+        (string) $issued->getKey(), 'RECALL-9', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T01:00:00Z'),
     );
 
     expect($recorded->evidence['recall_reference'])->toBe('RECALL-9')
         ->and(fn () => RecordRewardBenefitRecallAction::run(
-            $recorded->refresh(), 'RECALL-10', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T02:00:00Z'),
+            (string) $recorded->getKey(), 'RECALL-10', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-16T02:00:00Z'),
         ))->toThrow(InvalidArgumentException::class, 'already recorded');
 
     $revoked = RevokeRewardBenefitGrantAction::run(
-        $recorded->refresh(), 'user', $operator, 'staff', 'seat-recalled', CarbonImmutable::parse('2026-06-16T03:00:00Z'),
+        (string) $recorded->getKey(), 'user', $operator, 'staff', 'seat-recalled', CarbonImmutable::parse('2026-06-16T03:00:00Z'),
     );
 
     expect($revoked->status)->toBe(RewardBenefitGrantStatus::Revoked);
@@ -406,19 +406,19 @@ it('revokes after lot expiry into expired value under frozen refund terms', func
     );
 
     $issued = FulfillRewardBenefitAction::run(
-        $grant, ['handoff_reference' => 'DESK-11'], 'user', $operator, 'staff',
+        (string) $grant->getKey(), ['handoff_reference' => 'DESK-11'], 'user', $operator, 'staff',
         CarbonImmutable::parse('2026-06-16T00:00:00Z'),
     );
 
     RecordRewardBenefitRecallAction::run(
-        $issued, 'RECALL-11', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'),
+        (string) $issued->getKey(), 'RECALL-11', 'user', $operator, 'staff', CarbonImmutable::parse('2026-06-21T00:00:00Z'),
     );
 
     // Revocation after the captured lots expired: the refund inherits
     // the past expiry and reports as expired value — never spendable
     // resurrection — while stock restocks exactly once.
     $revoked = RevokeRewardBenefitGrantAction::run(
-        $issued->refresh(), 'user', $operator, 'staff', 'late-recall', CarbonImmutable::parse('2026-06-21T01:00:00Z'),
+        (string) $issued->getKey(), 'user', $operator, 'staff', 'late-recall', CarbonImmutable::parse('2026-06-21T01:00:00Z'),
     );
 
     $buckets = RewardPointLedger::balancesFor('user', $member, $program->family_key, 'pts', CarbonImmutable::parse('2026-06-22T00:00:00Z'));
@@ -458,12 +458,12 @@ it('restores exactly once when cancel races nothing but replays the key', functi
     );
 
     $cancelled = CancelRewardBenefitGrantAction::run(
-        $grant, 'user', $member, 'member', 'changed-mind', CarbonImmutable::parse('2026-06-15T01:00:00Z'),
+        (string) $grant->getKey(), 'user', $member, 'member', 'changed-mind', CarbonImmutable::parse('2026-06-15T01:00:00Z'),
     );
 
     expect($cancelled->status)->toBe(RewardBenefitGrantStatus::Revoked)
         ->and(fn () => CancelRewardBenefitGrantAction::run(
-            $cancelled->refresh(), 'user', $member, 'member', 'again', CarbonImmutable::parse('2026-06-15T02:00:00Z'),
+            (string) $cancelled->getKey(), 'user', $member, 'member', 'again', CarbonImmutable::parse('2026-06-15T02:00:00Z'),
         ))->toThrow(InvalidArgumentException::class, 'Only reserved grants');
 
     $buckets = RewardPointLedger::balancesFor('user', $member, $program->family_key, 'pts', CarbonImmutable::parse('2026-07-01T00:00:00Z'));

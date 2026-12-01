@@ -15,8 +15,8 @@ use Tests\Feature\Rewards\Host\Support\RewardLedgerFixtures;
 
 it('serves the member benefit catalog, redemption, grants, use, and cancel flow', function () {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram('api-ben', RewardProgramMode::Points);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $member = User::factory()->create();
     $memberId = (string) $member->getKey();
@@ -34,7 +34,7 @@ it('serves the member benefit catalog, redemption, grants, use, and cancel flow'
     );
 
     CreateRewardBenefitItemAction::run(
-        $program, 'api-seat', 'API seat', ['Good standing'], 200, 'pts', false, 5,
+        (string) $program->getKey(), 'api-seat', 'API seat', ['Good standing'], 200, 'pts', false, 5,
         'user', $staffId, 'staff',
     );
 
