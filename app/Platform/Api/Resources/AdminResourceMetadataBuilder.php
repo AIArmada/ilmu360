@@ -10,9 +10,6 @@ use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Builds the exact admin resource metadata envelope from a Filament resource
- * plus the owner-provided hooks.
- *
  * @phpstan-type AdminResourceMeta array{
  *   key: string,
  *   resource_class: class-string<Resource>,

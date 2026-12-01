@@ -19,7 +19,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  *
  * Owner features extend this class (or register it directly for package-owned
  * resources) and only add behaviour that is genuinely theirs.
-  * @phpstan-import-type AdminResourceMeta from AdminResourceMetadataBuilder
+ *
+ * @phpstan-import-type AdminResourceMeta from AdminResourceMetadataBuilder
  */
 class FilamentResourceDefinition implements FilamentBackedResourceDefinition
 {
@@ -238,7 +239,7 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
     }
 
     /**
-     * @return array{data: array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null}}
+     * @return array{data: array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null, cover_url?: string|null}}
      */
     public function media(ResourceActor $actor, string $recordId): array
     {
@@ -269,7 +270,7 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
     }
 
     /**
-     * @return array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null}
+     * @return array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null, cover_url?: string|null}
      */
     protected function recordMediaData(string $resourceKey, string $recordKey, Model $record): array
     {
@@ -290,7 +291,7 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         return [
             'resource_key' => $resourceKey,
             'record_key' => $recordKey,
-            'media' => $media,
+            'media' => array_values($media),
             'media_count' => count($media),
         ];
     }

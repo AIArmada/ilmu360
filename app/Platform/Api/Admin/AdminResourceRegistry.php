@@ -6,6 +6,7 @@ use App\Platform\Admin\ExcludedFromAdminApi;
 use App\Platform\Api\Resources\AbstractAdminResourceWriter;
 use App\Platform\Api\Resources\EloquentResourceQuery;
 use App\Platform\Api\Resources\EloquentResourceSerializer;
+use App\Platform\Api\Resources\FilamentBackedResourceDefinition;
 use App\Platform\Api\Resources\ResourceActorResolver;
 use App\Platform\Api\Resources\ResourceDefinitionDirectory;
 use App\Platform\Api\Resources\ResourceDefinitionRegistry;
@@ -21,25 +22,7 @@ use RuntimeException;
  * Ordered admin resource discovery plus thin delegation to the registered
  * owner definitions.
  *
- * @phpstan-type AdminResourceMeta array{
- *   key: string,
- *   resource_class: class-string<Resource>,
- *   model_class: class-string<Model>,
- *   model_label: string,
- *   plural_model_label: string,
- *   navigation_group: string|null,
- *   record_title_attribute: string|null,
- *   pages: array<string, bool>,
- *   relations: list<string>,
- *   abilities: array<string, bool>,
- *   filters: list<array{key: string, label: string, type: string, options?: array<string, string>}>,
- *   write_support: array<string, bool>,
- *   api_routes: array<string, string|null>,
- *   mcp_tools: array<string, mixed>,
- *   panel_routes: array<string, string|null>,
- *   timezone_sensitive: bool,
- *   date_semantics: array<string, mixed>|null
- * }
+ * @phpstan-import-type AdminResourceMeta from \App\Platform\Api\Resources\AdminResourceMetadataBuilder
  */
 class AdminResourceRegistry
 {
@@ -256,11 +239,11 @@ class AdminResourceRegistry
     /**
      * @param  class-string<Resource> $resourceClass
      */
-    public function definition(string $resourceClass): \App\Platform\Api\Resources\FilamentResourceDefinition
+    public function definition(string $resourceClass): FilamentBackedResourceDefinition
     {
         $definition = $this->directory->definitionForClass($resourceClass);
 
-        if (! $definition instanceof \App\Platform\Api\Resources\FilamentResourceDefinition) {
+        if (! $definition instanceof FilamentBackedResourceDefinition) {
             throw new RuntimeException(sprintf(
                 'No admin resource definition is registered for [%s].',
                 $resourceClass,

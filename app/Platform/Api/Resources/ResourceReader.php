@@ -22,7 +22,7 @@ interface ResourceReader extends ResourceDefinition
     public function related(ResourceActor $actor, string $recordId, string $relation, ResourceQuery $query): array;
 
     /**
-     * @return array{data: array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null}}
+     * @return array{data: array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null, cover_url?: string|null}}
      */
     public function media(ResourceActor $actor, string $recordId): array;
 }
