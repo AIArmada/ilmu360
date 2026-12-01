@@ -27,7 +27,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Actions\SyncPrimaryEventOccurrenceAction;
 use AIArmada\Inventory\Features\Stock\Actions\SaveInventoryLocation;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
 use AIArmada\Seating\Contracts\SeatingMode;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionCheckout;
