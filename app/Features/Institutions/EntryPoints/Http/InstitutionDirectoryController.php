@@ -466,7 +466,7 @@ final class InstitutionDirectoryController extends FrontendController
             social_media: $this->searchPayloadTransformer->socialMediaData($institution->socialProfiles),
             waze_url: $addressModel?->waze_url,
             donation_channels: array_values(array_map(
-                fn (DonationChannelSummary $channel): array => $this->institutionDonationChannelData($channel),
+                $this->institutionDonationChannelData(...),
                 array_filter(
                     $this->donationChannels->forOwner($institution->getMorphClass(), (string) $institution->getKey()),
                     static fn (DonationChannelSummary $channel): bool => $channel->status === DonationChannelStatus::Verified,
@@ -499,12 +499,12 @@ final class InstitutionDirectoryController extends FrontendController
     private function institutionDonationChannelData(DonationChannelSummary $channel): array
     {
         return new InstitutionDonationChannelData(
-            id: (string) $channel->id,
+            id: $channel->id,
             label: (string) $channel->label,
-            method: (string) $channel->method,
-            method_display: (string) $channel->method_display,
-            recipient: (string) $channel->recipient,
-            payment_details: (string) $channel->payment_details,
+            method: $channel->method,
+            method_display: $channel->method_display,
+            recipient: $channel->recipient,
+            payment_details: $channel->payment_details,
             bank_name: $channel->bank_name,
             bank_code: $channel->bank_code,
             account_number: $channel->account_number,
@@ -512,7 +512,7 @@ final class InstitutionDirectoryController extends FrontendController
             duitnow_value: $channel->duitnow_value,
             ewallet_provider: $channel->ewallet_provider,
             ewallet_handle: $channel->ewallet_handle,
-            is_default: (bool) $channel->is_default,
+            is_default: $channel->is_default,
             qr_url: $channel->qr_url,
             qr_full_url: $channel->qr_full_url,
             currency: $channel->currency,
