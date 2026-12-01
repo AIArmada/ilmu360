@@ -102,7 +102,7 @@ it('publishes every mode from structured controls without hand-written JSON', fu
         ->and((new RewardRuleValidator)->termsErrors($payload['terms'], $payload['rules']))->toBeEmpty();
 
     $version = PublishRewardProgramVersionAction::run(
-        $program,
+        (string) $program->getKey(),
         CarbonImmutable::now('UTC')->addDay(),
         $payload['rules'],
         $payload['terms'],

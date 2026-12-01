@@ -140,7 +140,7 @@ function journeyProgram(string $prefix, RewardProgramMode $mode, string $staffId
     $asOf = CarbonImmutable::now('UTC')->subHour();
 
     $version = PublishRewardProgramVersionAction::run(
-        $program,
+        (string) $program->getKey(),
         $asOf,
         $payload['rules'],
         $payload['terms'],
@@ -156,7 +156,7 @@ function journeyProgram(string $prefix, RewardProgramMode $mode, string $staffId
             ['document' => 'treasury-'.$prefix], CarbonImmutable::now('UTC')->subHours(2),
         );
         RecordRewardFundingAction::run(
-            $program, 'MYR', 10000, 'TREASURY-'.$prefix,
+            (string) $program->getKey(), 'MYR', 10000, 'TREASURY-'.$prefix,
             'user', $staffId, 'staff', ['document' => 'treasury-'.$prefix],
             CarbonImmutable::now('UTC')->subHours(2),
         );
@@ -164,13 +164,13 @@ function journeyProgram(string $prefix, RewardProgramMode $mode, string $staffId
 
     if ($mode === RewardProgramMode::Benefit) {
         CreateRewardBenefitItemAction::run(
-            $program, 'ebook-credit', 'Ebook credit', ['Good standing'], null, null, true, 5,
+            (string) $program->getKey(), 'ebook-credit', 'Ebook credit', ['Good standing'], null, null, true, 5,
             'user', $staffId, 'staff',
         );
     }
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     return [$program->refresh(), $version];
 }
@@ -257,14 +257,14 @@ function journeyApprove(RewardAward $award, string $staffId): RewardAward
     }
 
     return TransitionRewardAwardAction::run(
-        $award, RewardAwardStatus::Approved, 'user', $staffId, 'staff', 'policy-ok',
+        (string) $award->getKey(), RewardAwardStatus::Approved, 'user', $staffId, 'staff', 'policy-ok',
     );
 }
 
 function journeyFulfill(RewardAward $award, string $staffId): RewardAward
 {
     return TransitionRewardAwardAction::run(
-        $award, RewardAwardStatus::Fulfilled, 'user', $staffId, 'staff', 'fulfill-ok',
+        (string) $award->getKey(), RewardAwardStatus::Fulfilled, 'user', $staffId, 'staff', 'fulfill-ok',
     );
 }
 
@@ -381,14 +381,14 @@ it('journeys a cash award from funding to paid fulfillment to recovery', functio
     $approved = journeyApprove($award, $staffId);
 
     $request = RequestRewardPayoutAction::run(
-        $approved, $payee, 'bank_transfer', 'program', 'user', (string) $requester->getKey(), 'staff',
+        (string) $approved->getKey(), $payee, 'bank_transfer', 'program', 'user', (string) $requester->getKey(), 'staff',
     );
     $request = ApproveRewardPayoutAction::run(
-        $request, 'user', (string) $approver->getKey(), 'staff', 'finance-ok',
+        (string) $request->getKey(), 'user', (string) $approver->getKey(), 'staff', 'finance-ok',
     );
-    $request = SubmitRewardPayoutAction::run($request, 'user', $staffId, 'staff');
+    $request = SubmitRewardPayoutAction::run((string) $request->getKey(), 'user', $staffId, 'staff');
     $request = ConfirmRewardPayoutAction::run(
-        $request, ['bank_reference' => 'BANK-JOURNEY-1', 'transferred_at' => CarbonImmutable::now('UTC')->toIso8601String()],
+        (string) $request->getKey(), ['bank_reference' => 'BANK-JOURNEY-1', 'transferred_at' => CarbonImmutable::now('UTC')->toIso8601String()],
         'user', $staffId, 'staff',
     );
 
@@ -408,7 +408,7 @@ it('journeys a cash award from funding to paid fulfillment to recovery', functio
     expect($recovery->status)->toBe(RewardRecoveryStatus::Open);
 
     $settled = SettleRewardRecoveryAction::run(
-        $recovery, ['recovery_proof' => 'BANK-RETURN-1'], 'user', $staffId, 'staff',
+        (string) $recovery->getKey(), ['recovery_proof' => 'BANK-RETURN-1'], 'user', $staffId, 'staff',
     );
 
     expect($settled->status)->toBe(RewardRecoveryStatus::Settled);
@@ -431,14 +431,14 @@ it('journeys a benefit award from catalog setup to issued grant to revocation', 
     expect($grant->status)->toBe(RewardBenefitGrantStatus::Reserved);
 
     FulfillRewardBenefitAction::run(
-        $grant, ['handoff_reference' => 'DESK-JOURNEY-1'], 'user', $staffId, 'staff',
+        (string) $grant->getKey(), ['handoff_reference' => 'DESK-JOURNEY-1'], 'user', $staffId, 'staff',
     );
 
     expect($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Issued);
 
     // The handed-over benefit comes back first: recall proof, then revoke.
-    RecordRewardBenefitRecallAction::run($grant->refresh(), 'RECALL-JOURNEY-1', 'user', $staffId, 'staff');
-    RevokeRewardBenefitGrantAction::run($grant->refresh(), 'user', $staffId, 'staff', 'Source withdrawn before use.');
+    RecordRewardBenefitRecallAction::run((string) $grant->getKey(), 'RECALL-JOURNEY-1', 'user', $staffId, 'staff');
+    RevokeRewardBenefitGrantAction::run((string) $grant->getKey(), 'user', $staffId, 'staff', 'Source withdrawn before use.');
 
     expect($grant->refresh()->status)->toBe(RewardBenefitGrantStatus::Revoked);
 

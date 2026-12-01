@@ -27,8 +27,8 @@ use Tests\Feature\Rewards\Host\Support\RewardLedgerFixtures;
 function webMemberProgram(string $prefix, RewardProgramMode $mode = RewardProgramMode::Points): array
 {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, $mode);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     return [$program->refresh(), $version];
 }
@@ -63,8 +63,8 @@ function webMemberAward(RewardProgram $program, mixed $version, User $sharer): R
 
 it('renders the member rewards page and redeems from the catalog', function () {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram('web-member', RewardProgramMode::Points);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $member = User::factory()->create();
     $memberId = (string) $member->getKey();
@@ -81,7 +81,7 @@ it('renders the member rewards page and redeems from the catalog', function () {
     );
 
     $item = CreateRewardBenefitItemAction::run(
-        $program, 'web-seat', 'Web seat', ['Good standing'], 200, 'pts', false, 5,
+        (string) $program->getKey(), 'web-seat', 'Web seat', ['Good standing'], 200, 'pts', false, 5,
         'user', (string) Str::uuid(), 'staff',
     );
 

@@ -15,8 +15,8 @@ use Tests\Feature\Rewards\Host\Support\RewardLedgerFixtures;
 
 it('expires due point lots through the operator command, idempotently', function (): void {
     [$program] = RewardLedgerFixtures::seedVersionedProgram('expiry-proof', RewardProgramMode::Points);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $member = User::factory()->create();
     $memberId = (string) $member->getKey();

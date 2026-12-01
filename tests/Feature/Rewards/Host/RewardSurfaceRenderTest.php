@@ -53,12 +53,12 @@ function renderSweepSeed(string $key): array
     );
 
     RecordRewardFundingAction::run(
-        $program, 'MYR', 50000, 'TREASURY-render-'.$key, 'user', $renderFunder, 'staff',
+        (string) $program->getKey(), 'MYR', 50000, 'TREASURY-render-'.$key, 'user', $renderFunder, 'staff',
         null, CarbonImmutable::parse('2026-06-02T00:00:00Z'),
     );
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $member = User::factory()->create();
     $memberId = (string) $member->getKey();
@@ -75,7 +75,7 @@ function renderSweepSeed(string $key): array
     );
 
     CreateRewardBenefitItemAction::run(
-        $program, 'render-seat', 'Render seat', ['Good standing'], 200, 'pts', false, 5,
+        (string) $program->getKey(), 'render-seat', 'Render seat', ['Good standing'], 200, 'pts', false, 5,
         'user', (string) Str::uuid(), 'staff',
     );
 

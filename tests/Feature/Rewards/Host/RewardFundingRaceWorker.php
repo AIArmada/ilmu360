@@ -114,7 +114,7 @@ try {
             $reader->seed(RewardLedgerFixtures::fact((string) $p['source_key'], (string) $p['member_id']));
 
             $result = new EvaluateRewardEntitlementAction($reader)->handle(
-                $program, RewardComponent::Cash, 'user', (string) $p['member_id'], RewardBeneficiaryRole::Recipient,
+                (string) $program->getKey(), RewardComponent::Cash, 'user', (string) $p['member_id'], RewardBeneficiaryRole::Recipient,
                 (string) $p['source_key'], CarbonImmutable::parse((string) $p['decided_at']),
             );
 

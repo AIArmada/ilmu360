@@ -57,7 +57,7 @@ function lcrProgram(string $family): RewardProgram
     );
 
     RecordRewardFundingAction::run(
-        $program, 'MYR', 10000, 'TREASURY-'.$family,
+        (string) $program->getKey(), 'MYR', 10000, 'TREASURY-'.$family,
         'user', $funder, 'staff', ['document' => 'treasury-1'],
         CarbonImmutable::parse('2026-06-02T00:00:00Z'),
     );
@@ -104,12 +104,12 @@ function lcrRequest(RewardAward $award, string $memberId, string $method, string
     );
 
     $request = RequestRewardPayoutAction::run(
-        $award, $payee, $method, 'program', 'user', $requester, 'staff',
+        (string) $award->getKey(), $payee, $method, 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
 
     $request = ApproveRewardPayoutAction::run(
-        $request, 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
+        (string) $request->getKey(), 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
     );
 
     return [$request, ['staff' => $staff, 'verifier' => $verifier, 'requester' => $requester, 'approver' => $approver]];
@@ -222,10 +222,10 @@ function lcrDoubleReverseCase(TestCase $testCase): void
         $confirmer = (string) Str::uuid();
 
         $request = SubmitRewardPayoutAction::run(
-            $request, 'user', $actors['staff'], 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+            (string) $request->getKey(), 'user', $actors['staff'], 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
         );
         $request = ConfirmRewardPayoutAction::run(
-            $request,
+            (string) $request->getKey(),
             ['bank_reference' => 'BANK-RACE-RR', 'transferred_at' => '2026-06-19T00:00:00Z'],
             'user', $confirmer, 'staff',
             CarbonImmutable::parse('2026-06-19T00:00:00Z'),
@@ -285,7 +285,7 @@ function lcrDoubleCancelCase(TestCase $testCase): void
 
         // Requested, never approved: no manual submission exists yet.
         $request = RequestRewardPayoutAction::run(
-            $award, $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
+            (string) $award->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
             null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
         );
 
@@ -326,7 +326,7 @@ function lcrDoubleConfirmCase(TestCase $testCase): void
         // Main process drives the manual request to Submitted; both
         // workers then race the independent confirmation.
         $request = SubmitRewardPayoutAction::run(
-            $request, 'user', $actors['staff'], 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
+            (string) $request->getKey(), 'user', $actors['staff'], 'staff', CarbonImmutable::parse('2026-06-18T00:00:00Z'),
         );
 
         expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted);

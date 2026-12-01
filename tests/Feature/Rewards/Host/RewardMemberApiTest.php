@@ -43,8 +43,8 @@ function memberApiActingAs(User $user): void
 function memberApiProgram(string $prefix, RewardProgramMode $mode = RewardProgramMode::Recognition): array
 {
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram($prefix, $mode);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     return [$program->refresh(), $version];
 }
@@ -129,7 +129,7 @@ it('runs the catalog, enroll, show, reaccept, and leave journey', function (): v
     $terms['material']['earn_basis'] = 'Revised earn basis for reacceptance coverage.';
     $now = CarbonImmutable::now('UTC');
     $v2 = PublishRewardProgramVersionAction::run(
-        $program, $now, RewardLedgerFixtures::rules(RewardProgramMode::Recognition), $terms, 'material terms revision', null, null, $now,
+        (string) $program->getKey(), $now, RewardLedgerFixtures::rules(RewardProgramMode::Recognition), $terms, 'material terms revision', null, null, $now,
     );
 
     test()->getJson('/api/v1/rewards/programs/'.$program->getKey())
@@ -268,7 +268,7 @@ it('reports point balances only after fulfillment', function (): void {
     expect($award->status)->toBe(RewardAwardStatus::Approved);
 
     $staff = User::factory()->create();
-    TransitionRewardAwardAction::run($award, RewardAwardStatus::Fulfilled, 'user', (string) $staff->getKey(), 'staff', 'member-api fulfillment');
+    TransitionRewardAwardAction::run((string) $award->getKey(), RewardAwardStatus::Fulfilled, 'user', (string) $staff->getKey(), 'staff', 'member-api fulfillment');
 
     $balances = test()->getJson('/api/v1/rewards/balances')->assertOk();
     $balances->assertJsonFragment(['family_key' => $program->family_key, 'unit' => 'pts']);

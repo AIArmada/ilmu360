@@ -50,8 +50,8 @@ function adminHeldAward(User $staff, bool $suspect = false): RewardAward
         'admin-award', RewardProgramMode::Recognition,
         $suspect ? [] : ['holds' => ['manual_review_outcomes' => ['signup']]],
     );
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
     EnrollRewardMemberAction::run((string) $program->getKey(), 'user', (string) $sharer->getKey(), (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
 
     $actor = User::factory()->create();
@@ -204,7 +204,7 @@ it('lets staff decide an appeal from the appeals table', function (): void {
     $award = adminHeldAward($this->staff);
 
     $appeal = OpenRewardAppealAction::run(
-        $award, 'user', (string) $award->recipient_id, 'member',
+        (string) $award->getKey(), 'user', (string) $award->recipient_id, 'member',
         'Please recheck my held award.',
     );
     expect($appeal->status)->toBe(RewardAppealStatus::Open);

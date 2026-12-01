@@ -52,10 +52,10 @@ it('runs the manual bank payout from funding to confirmed fulfillment', function
     [$program, $version] = RewardLedgerFixtures::seedVersionedProgram('payout-live', RewardProgramMode::Cash);
 
     RecordRewardFundingSourceAction::run('payout-live-source', 'MYR', 10000, 'user', $staff, 'staff');
-    RecordRewardFundingAction::run($program, 'MYR', 10000, 'payout-live-source', 'user', $staff, 'staff');
+    RecordRewardFundingAction::run((string) $program->getKey(), 'MYR', 10000, 'payout-live-source', 'user', $staff, 'staff');
 
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     EnrollRewardMemberAction::run(
         (string) $program->getKey(),
@@ -70,7 +70,7 @@ it('runs the manual bank payout from funding to confirmed fulfillment', function
     $reader->seed(RewardLedgerFixtures::fact('payout-live-attendance', $memberId));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program,
+        (string) $program->getKey(),
         RewardComponent::Cash,
         'user',
         $memberId,
@@ -111,7 +111,7 @@ it('runs the manual bank payout from funding to confirmed fulfillment', function
     );
 
     $award = $transition->handle(
-        $result->award,
+        (string) $result->award->getKey(),
         RewardAwardStatus::Approved,
         'user',
         $staff,
@@ -120,7 +120,7 @@ it('runs the manual bank payout from funding to confirmed fulfillment', function
     );
 
     $request = RequestRewardPayoutAction::run(
-        $award,
+        (string) $award->getKey(),
         $payee,
         'bank_transfer',
         'program',
@@ -130,26 +130,26 @@ it('runs the manual bank payout from funding to confirmed fulfillment', function
     );
 
     $request = ApproveRewardPayoutAction::run(
-        $request,
+        (string) $request->getKey(),
         'user',
         $approver,
         'staff',
         'independent-finance-approval',
     );
 
-    $request = SubmitRewardPayoutAction::run($request, 'user', $staff, 'staff');
+    $request = SubmitRewardPayoutAction::run((string) $request->getKey(), 'user', $staff, 'staff');
 
     expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted)
         ->and($request->external_reference_id)->toBeNull()
         ->and($request->external_payout_id)->toBe('manual:reward-payout:'.$award->getKey());
 
-    $request = ReconcileRewardPayoutAction::run($request, 'user', $staff, 'staff');
+    $request = ReconcileRewardPayoutAction::run((string) $request->getKey(), 'user', $staff, 'staff');
 
     expect($request->status)->toBe(RewardPayoutRequestStatus::Submitted)
         ->and($request->confirmed_at)->toBeNull();
 
     $request = ConfirmRewardPayoutAction::run(
-        $request,
+        (string) $request->getKey(),
         [
             'bank_reference' => 'PAYOUT-LIVE-BANK-1',
             'transferred_at' => '2026-06-17T00:00:00Z',
@@ -171,7 +171,7 @@ it('runs the manual bank payout from funding to confirmed fulfillment', function
         ]);
 
     $fulfilled = $transition->handle(
-        $award,
+        (string) $award->getKey(),
         RewardAwardStatus::Fulfilled,
         'user',
         $staff,

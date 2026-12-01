@@ -56,7 +56,7 @@ it('runs a staff-managed funded programme through explicit enrolment and a direc
 
     $publishedAt = CarbonImmutable::now('UTC')->subSecond();
     $version = app(PublishRewardProgramVersionAction::class)->handle(
-        $program,
+        (string) $program->getKey(),
         $publishedAt,
         $rules,
         RewardLedgerFixtures::terms(RewardProgramMode::Combined),
@@ -66,9 +66,9 @@ it('runs a staff-managed funded programme through explicit enrolment and a direc
         $publishedAt,
     );
 
-    $ready = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
+    $ready = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
     expect($ready->status)->toBe(RewardProgramStatus::Ready)
-        ->and(fn () => TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active))->toThrow(InvalidArgumentException::class, 'no-confirmed-funding:MYR')
+        ->and(fn () => TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active))->toThrow(InvalidArgumentException::class, 'no-confirmed-funding:MYR')
         ->and($program->refresh()->status)->toBe(RewardProgramStatus::Ready);
 
     $sourceRef = 'SLICE3-'.$family;
@@ -83,7 +83,7 @@ it('runs a staff-managed funded programme through explicit enrolment and a direc
         $publishedAt,
     );
     RecordRewardFundingAction::run(
-        $program,
+        (string) $program->getKey(),
         'MYR',
         10000,
         $sourceRef,
@@ -94,7 +94,7 @@ it('runs a staff-managed funded programme through explicit enrolment and a direc
         $publishedAt,
     );
 
-    $active = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    $active = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
     EnrollRewardMemberAction::run(
         (string) $active->getKey(),
         'user',

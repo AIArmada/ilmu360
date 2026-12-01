@@ -66,11 +66,11 @@ function correctionHeldAward(string $prefix, string $source, RewardProgramMode $
             ['document' => 'treasury-1'], CarbonImmutable::parse('2026-06-02T00:00:00Z'),
         );
         RecordRewardFundingAction::run(
-            $program, 'MYR', 100000, 'TREASURY-'.$prefix, 'user', $funder, 'staff',
+            (string) $program->getKey(), 'MYR', 100000, 'TREASURY-'.$prefix, 'user', $funder, 'staff',
             ['document' => 'treasury-1'], CarbonImmutable::parse('2026-06-02T00:00:00Z'),
         );
-        TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-        $program = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+        TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+        $program = TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
     } else {
         [$program, $version] = RewardLedgerFixtures::seedActiveEnrolled($prefix, $mode);
     }
@@ -86,7 +86,7 @@ function correctionHeldAward(string $prefix, string $source, RewardProgramMode $
     $reader->seed(RewardLedgerFixtures::fact($source, $memberId));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program, $mode === RewardProgramMode::Cash ? RewardComponent::Cash : RewardComponent::Points,
+        (string) $program->getKey(), $mode === RewardProgramMode::Cash ? RewardComponent::Cash : RewardComponent::Points,
         'user', $memberId, RewardBeneficiaryRole::Recipient,
         $source, CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
@@ -107,7 +107,7 @@ function correctionRow(string $businessKey, string $reason = 'event-withdrawn'):
 function correctionApprove(RewardAward $award, $reader, string $staff, string $at = '2026-06-16T00:00:00Z'): RewardAward
 {
     return new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
-        $award, RewardAwardStatus::Approved, 'user', $staff, 'staff', 'policy-ok', null, null, CarbonImmutable::parse($at),
+        (string) $award->getKey(), RewardAwardStatus::Approved, 'user', $staff, 'staff', 'policy-ok', null, null, CarbonImmutable::parse($at),
     );
 }
 
@@ -195,11 +195,11 @@ it('reverses fulfilled cash through recovery instead of blind transition', funct
         ['document' => 'treasury-1'], CarbonImmutable::parse('2026-06-02T00:00:00Z'),
     );
     RecordRewardFundingAction::run(
-        $program, 'MYR', 100000, 'TREASURY-corr-cash-1', 'user', $staffId, 'staff',
+        (string) $program->getKey(), 'MYR', 100000, 'TREASURY-corr-cash-1', 'user', $staffId, 'staff',
         ['document' => 'treasury-1'], CarbonImmutable::parse('2026-06-02T00:00:00Z'),
     );
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
-    TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Ready);
+    TransitionRewardProgramStatusAction::run((string) $program->getKey(), RewardProgramStatus::Active);
 
     $memberId = (string) User::factory()->create()->getKey();
     $version = $program->versions()->orderByDesc('version')->firstOrFail();
@@ -212,7 +212,7 @@ it('reverses fulfilled cash through recovery instead of blind transition', funct
     $reader->seed(RewardLedgerFixtures::fact('src-corr-cash-1', $memberId));
 
     $result = new EvaluateRewardEntitlementAction($reader)->handle(
-        $program->refresh(), RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
+        (string) $program->getKey(), RewardComponent::Cash, 'user', $memberId, RewardBeneficiaryRole::Recipient,
         'src-corr-cash-1', CarbonImmutable::parse('2026-06-15T00:00:00Z'),
     );
 
@@ -228,28 +228,28 @@ it('reverses fulfilled cash through recovery instead of blind transition', funct
     $award = correctionApprove($result->award, $reader, $staffId);
 
     $request = RequestRewardPayoutAction::run(
-        $award, $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
+        (string) $award->getKey(), $payee, 'bank_transfer', 'program', 'user', $requester, 'staff',
         null, CarbonImmutable::parse('2026-06-17T00:00:00Z'),
     );
     $request = ApproveRewardPayoutAction::run(
-        $request, 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
+        (string) $request->getKey(), 'user', $approver, 'staff', 'finance-ok', CarbonImmutable::parse('2026-06-17T01:00:00Z'),
     );
     $request = SubmitRewardPayoutAction::run(
-        $request, 'user', $staffId, 'staff', CarbonImmutable::parse('2026-06-17T02:00:00Z'),
+        (string) $request->getKey(), 'user', $staffId, 'staff', CarbonImmutable::parse('2026-06-17T02:00:00Z'),
     );
     ConfirmRewardPayoutAction::run(
-        $request, ['bank_reference' => 'BANK-CO-1', 'transferred_at' => '2026-06-17T03:00:00Z'],
+        (string) $request->getKey(), ['bank_reference' => 'BANK-CO-1', 'transferred_at' => '2026-06-17T03:00:00Z'],
         'user', $staffId, 'staff', CarbonImmutable::parse('2026-06-17T03:00:00Z'),
     );
 
     $award = new TransitionRewardAwardAction(app(RewardFinancialReadinessChecker::class), $reader)->handle(
-        $award->refresh(), RewardAwardStatus::Fulfilled, 'user', $staffId, 'staff', 'fulfill',
+        (string) $award->getKey(), RewardAwardStatus::Fulfilled, 'user', $staffId, 'staff', 'fulfill',
         null, null, CarbonImmutable::parse('2026-06-17T04:00:00Z'),
     );
 
     // Raw reversal of fulfilled cash refuses loudly — no silent skip.
     expect(fn () => new TransitionRewardAwardAction(null, $reader)->handle(
-        $award->refresh(), RewardAwardStatus::Reversed, 'user', $staffId, 'staff', 'blind',
+        (string) $award->getKey(), RewardAwardStatus::Reversed, 'user', $staffId, 'staff', 'blind',
         null, null, CarbonImmutable::parse('2026-06-19T00:00:00Z'),
     ))->toThrow(InvalidArgumentException::class, 'fulfillment connector');
 
