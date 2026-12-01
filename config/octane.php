@@ -27,31 +27,7 @@ use Laravel\Octane\Octane;
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Octane Server
-    |--------------------------------------------------------------------------
-    |
-    | This value determines the default "server" that will be used by Octane
-    | when starting, restarting, or stopping your server via the CLI. You
-    | are free to change this to the supported server of your choosing.
-    |
-    | Supported: "roadrunner", "swoole", "frankenphp"
-    |
-    */
-
     'server' => env('OCTANE_SERVER', 'roadrunner'),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Force HTTPS
-    |--------------------------------------------------------------------------
-    |
-    | When this configuration value is set to "true", Octane will inform the
-    | framework that all absolute links must be generated using the HTTPS
-    | protocol. Otherwise your links may be generated using plain HTTP.
-    |
-    */
 
     'https' => env('OCTANE_HTTPS', false),
 
@@ -171,17 +147,6 @@ return [
         'bytes' => 10000,
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | File Watching
-    |--------------------------------------------------------------------------
-    |
-    | The following list of files and directories will be watched when using
-    | the --watch option offered by Octane. If any of the directories and
-    | files are changed, Octane will automatically reload your workers.
-    |
-    */
-
     'watch' => [
         'app',
         'bootstrap',
@@ -194,44 +159,9 @@ return [
         '.env',
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Garbage Collection Threshold
-    |--------------------------------------------------------------------------
-    |
-    | When executing long-lived PHP scripts such as Octane, memory can build
-    | up before being cleared by PHP. You can force Octane to run garbage
-    | collection if your application consumes this amount of megabytes.
-    |
-    */
-
     'garbage' => 50,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Maximum Execution Time
-    |--------------------------------------------------------------------------
-    |
-    | The following setting configures the maximum execution time for requests
-    | being handled by Octane. You may set this value to 0 to indicate that
-    | there isn't a specific time limit on Octane request execution time.
-    |
-    */
-
     'max_execution_time' => 30,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Worker Restart Threshold
-    |--------------------------------------------------------------------------
-    |
-    | Octane allows you to configure the maximum number of requests a worker
-    | may process before it is restarted. This is a useful safety valve
-    | against long-running workers that may develop memory leaks.
-    |
-    | Supported: an integer number of requests, or null to disable.
-    |
-    */
 
     'max_requests' => env('OCTANE_MAX_REQUESTS', 500),
 

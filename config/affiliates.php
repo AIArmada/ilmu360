@@ -33,11 +33,6 @@ $tables = [
 ];
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Database
-    |--------------------------------------------------------------------------
-    */
     'database' => [
         'table_prefix' => $tablePrefix,
         'tables' => $tables,
@@ -59,12 +54,6 @@ return [
         'default' => env('AFFILIATES_DEFAULT_CURRENCY', 'MYR'),
         'percentage_scale' => env('AFFILIATES_PERCENTAGE_SCALE', 100), // basis points (100 = 1%)
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Features / Behavior
-    |--------------------------------------------------------------------------
-    */
 
     'features' => [
         'cart_integration' => [
@@ -178,24 +167,12 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Voucher Integration
-    |--------------------------------------------------------------------------
-    */
-
     'integrations' => [
         'vouchers' => [
             'attach_on_apply' => env('AFFILIATES_ATTACH_ON_VOUCHER', true),
             'match_default_voucher_code' => env('AFFILIATES_MATCH_DEFAULT_VOUCHER', true),
         ],
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Commission Settings
-    |--------------------------------------------------------------------------
-    */
 
     'commissions' => [
         'auto_approve' => env('AFFILIATES_AUTO_APPROVE', false),
@@ -229,12 +206,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Tracking Defaults
-    |--------------------------------------------------------------------------
-    */
-
     'tracking' => [
         'attribution_ttl_days' => env('AFFILIATES_ATTRIBUTION_TTL_DAYS', 30),
         'max_attributions_per_identifier' => env('AFFILIATES_ATTRIBUTION_MAX', 5),
@@ -252,12 +223,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Events
-    |--------------------------------------------------------------------------
-    */
-
     'events' => [
         'dispatch_attributed' => env('AFFILIATES_EVENT_ATTRIBUTED', true),
         // Open-registration auto-approval listens for this event: disabling
@@ -265,12 +230,6 @@ return [
         'dispatch_conversion' => env('AFFILIATES_EVENT_CONVERSION', true),
         'dispatch_webhooks' => env('AFFILIATES_EVENT_WEBHOOKS', false),
     ],
-
-    /*
-|--------------------------------------------------------------------------
-| Webhooks
-|--------------------------------------------------------------------------
-*/
 
     'webhooks' => [
         'signature_secret' => env('AFFILIATES_WEBHOOK_SIGNATURE_SECRET'),
@@ -285,12 +244,6 @@ return [
         ],
     ],
 
-    /*
-|--------------------------------------------------------------------------
-| Links
-|--------------------------------------------------------------------------
-*/
-
     // Public Handles
     'handles' => [
         'allow_custom' => true,
@@ -301,12 +254,6 @@ return [
         'parameter' => env('AFFILIATES_LINK_PARAM', 'aff'),
         'allowed_hosts' => array_filter(explode(',', (string) env('AFFILIATES_LINK_ALLOWED_HOSTS', ''))),
     ],
-
-    /*
-|--------------------------------------------------------------------------
-| Public API
-|--------------------------------------------------------------------------
-*/
 
     'api' => [
         'enabled' => env('AFFILIATES_API_ENABLED', false),
@@ -340,12 +287,6 @@ return [
         'middleware_group' => env('AFFILIATE_NETWORK_MIDDLEWARE_GROUP', 'web'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Tax
-    |--------------------------------------------------------------------------
-    */
-
     'tax' => [
         'storage_disk' => env('AFFILIATES_TAX_STORAGE_DISK', 'local'),
         'pdf_driver' => env('AFFILIATES_TAX_PDF_DRIVER', 'browsershot'),
@@ -358,12 +299,6 @@ return [
             'tin' => env('AFFILIATES_TAX_PAYER_TIN', ''),
         ],
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Bonuses
-    |--------------------------------------------------------------------------
-    */
 
     'bonuses' => [
         'top_performer' => [
@@ -397,12 +332,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Fraud Detection
-    |--------------------------------------------------------------------------
-    */
-
     'fraud' => [
         'enabled' => env('AFFILIATES_FRAUD_ENABLED', true),
         'blocking_threshold' => env('AFFILIATES_FRAUD_BLOCK_THRESHOLD', 100),
@@ -422,12 +351,6 @@ return [
             ],
         ],
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Upline / MLM Settings
-    |--------------------------------------------------------------------------
-    */
 
     'upline' => [
         'enabled' => false,

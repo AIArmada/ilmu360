@@ -4,113 +4,28 @@ declare(strict_types=1);
 
 return [
 
-    /*
-    |---------------------------------------------------------------------------
-    | Component Locations
-    |---------------------------------------------------------------------------
-    |
-    | This value sets the root directories that'll be used to resolve view-based
-    | components like single and multi-file components. The make command will
-    | use the first directory in this array to add new component files to.
-    |
-    */
-
     'component_locations' => [
         resource_path('views/components'),
         resource_path('views/livewire'),
     ],
-
-    /*
-    |---------------------------------------------------------------------------
-    | Component Namespaces
-    |---------------------------------------------------------------------------
-    |
-    | This value sets default namespaces that will be used to resolve view-based
-    | components like single-file and multi-file components. These folders'll
-    | also be referenced when creating new components via the make command.
-    |
-    */
 
     'component_namespaces' => [
         'layouts' => resource_path('views/layouts'),
         'pages' => resource_path('views/components/pages'),
     ],
 
-    /*
-    |---------------------------------------------------------------------------
-    | Page Layout
-    |---------------------------------------------------------------------------
-    | The view that will be used as the layout when rendering a single component as
-    | an entire page via `Route::livewire('/post/create', 'pages::create-post')`.
-    | In this case, the content of pages::create-post will render into $slot.
-    |
-    */
-
     'component_layout' => 'layouts.app',
 
-    /*
-    |---------------------------------------------------------------------------
-    | Lazy Loading Placeholder
-    |---------------------------------------------------------------------------
-    | Livewire allows you to lazy load components that would otherwise slow down
-    | the initial page load. Every component can have a custom placeholder or
-    | you can define the default placeholder view for all components below.
-    |
-    */
-
     'component_placeholder' => null, // Example: 'placeholders::skeleton'
-
-    /*
-    |---------------------------------------------------------------------------
-    | Make Command
-    |---------------------------------------------------------------------------
-    | This value determines the default configuration for the artisan make command
-    | You can configure the component type (sfc, mfc, class) and whether to use
-    | the high-voltage (⚡) emoji as a prefix in the sfc|mfc component names.
-    |
-    */
 
     'make_command' => [
         'type' => 'sfc', // Options: 'sfc', 'mfc', 'class'
         'emoji' => true, // Options: true, false
     ],
 
-    /*
-    |---------------------------------------------------------------------------
-    | Class Namespace
-    |---------------------------------------------------------------------------
-    |
-    | This value sets the root class namespace for Livewire component classes in
-    | your application. This value will change where component auto-discovery
-    | finds components. It's also referenced by the file creation commands.
-    |
-    */
-
     'class_namespace' => 'App\\Livewire',
 
-    /*
-    |---------------------------------------------------------------------------
-    | Class Path
-    |---------------------------------------------------------------------------
-    |
-    | This value is used to specify the path where Livewire component class files
-    | are created when running creation commands like `artisan make:livewire`.
-    | This path is customizable to match your projects directory structure.
-    |
-    */
-
     'class_path' => app_path('Livewire'),
-
-    /*
-    |---------------------------------------------------------------------------
-    | View Path
-    |---------------------------------------------------------------------------
-    |
-    | This value is used to specify where Livewire component Blade templates are
-    | stored when running file creation commands like `artisan make:livewire`.
-    | It is also used if you choose to omit a component's render() method.
-    |
-    */
 
     'view_path' => resource_path('views/livewire'),
 
@@ -138,17 +53,6 @@ return [
         'max_upload_time' => 5, // Max duration (in minutes) before an upload is invalidated...
         'cleanup' => true, // Should cleanup temporary uploads older than 24 hrs...
     ],
-
-    /*
-    |---------------------------------------------------------------------------
-    | Render On Redirect
-    |---------------------------------------------------------------------------
-    |
-    | This value determines if Livewire will run a component's `render()` method
-    | after a redirect has been triggered using something like `redirect(...)`
-    | Setting this to true will render the view once more before redirecting
-    |
-    */
 
     'render_on_redirect' => false,
 
@@ -180,17 +84,6 @@ return [
 
     'inject_assets' => true,
 
-    /*
-    |---------------------------------------------------------------------------
-    | Navigate (SPA mode)
-    |---------------------------------------------------------------------------
-    |
-    | By adding `wire:navigate` to links in your Livewire application, Livewire
-    | will prevent the default link handling and instead request those pages
-    | via AJAX, creating an SPA-like effect. Configure this behavior here.
-    |
-    */
-
     'navigate' => [
         'show_progress_bar' => true,
         'progress_bar_color' => '#2299dd',
@@ -221,17 +114,6 @@ return [
     */
 
     'smart_wire_keys' => true,
-
-    /*
-    |---------------------------------------------------------------------------
-    | Pagination Theme
-    |---------------------------------------------------------------------------
-    |
-    | When enabling Livewire's pagination feature by using the `WithPagination`
-    | trait, Livewire will use Tailwind templates to render pagination views
-    | on the page. If you want Bootstrap CSS, you can specify: "bootstrap"
-    |
-    */
 
     'pagination_theme' => 'tailwind',
 

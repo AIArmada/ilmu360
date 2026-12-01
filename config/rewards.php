@@ -6,7 +6,6 @@ $tablePrefix = env('REWARDS_TABLE_PREFIX', 'reward_');
 
 return [
 
-    /* Database */
     'database' => [
         'json_column_type' => env('REWARDS_JSON_COLUMN_TYPE', 'jsonb'),
 
@@ -47,14 +46,12 @@ return [
         ],
     ],
 
-    /* Ownership */
     'owner' => [
         'enabled' => env('REWARDS_OWNER_ENABLED'),
         'include_global' => env('REWARDS_OWNER_INCLUDE_GLOBAL'),
         'auto_assign_on_create' => env('REWARDS_OWNER_AUTO_ASSIGN_ON_CREATE'),
     ],
 
-    /* Defaults */
     'currencies' => ['MYR', 'USD', 'SGD', 'IDR', 'THB', 'GBP', 'EUR', 'AUD'],
 
     'limits' => [
@@ -62,7 +59,6 @@ return [
         'max_minor_units' => 999999999999,
     ],
 
-    /* Features */
     'outcomes' => [
         'event_checkin',
         'event_submission',
