@@ -57,7 +57,7 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
             ->get()
             ->all();
 
-        return array_values(array_map(static fn (object $row): array => get_object_vars($row), $rows));
+        return array_values(array_map(get_object_vars(...), $rows));
     }
 
     private function deleteScopedRoleRows(string $accountId): void

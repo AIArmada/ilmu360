@@ -163,7 +163,7 @@ class EventSeeder extends Seeder
 
                 foreach ($events as $event) {
                     // Randomly select 1-3 persons
-                    if (! empty($personIds)) {
+                    if ($personIds !== []) {
                         $numPersons = min(random_int(1, 3), count($personIds));
                         $selectedPersons = (array) array_rand(array_flip($personIds), $numPersons);
                         foreach (array_values($selectedPersons) as $index => $personId) {
