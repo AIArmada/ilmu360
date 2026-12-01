@@ -16,10 +16,6 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use InvalidArgumentException;
 
-/**
- * Canonical spatial proximity, bounding-box, polygon, and boundary queries
- * built on `aiarmada/addressing` PostGIS columns with SQLite/GeoDistance fallback.
- */
 final readonly class SpatialAddressQuery
 {
     public function isPostgisActive(ConnectionInterface $connection): bool
@@ -509,8 +505,6 @@ final readonly class SpatialAddressQuery
     }
 
     /**
-     * Reverse-resolve covering administrative areas when PostGIS boundary polygons are loaded.
-     *
      * @return EloquentCollection<int, AddressArea>
      */
     public function resolveCoveringAreas(float $lat, float $lng, ?string $countryCode = null): EloquentCollection

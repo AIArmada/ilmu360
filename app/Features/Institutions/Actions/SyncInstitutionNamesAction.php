@@ -9,9 +9,6 @@ use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Replace an institution's names with the supplied rows.
- */
 final readonly class SyncInstitutionNamesAction
 {
     /**

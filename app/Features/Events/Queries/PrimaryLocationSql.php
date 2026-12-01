@@ -107,13 +107,6 @@ final readonly class PrimaryLocationSql implements Expression
         return " order by {$alias}.sort_order asc, {$alias}.created_at asc, {$alias}.id asc";
     }
 
-    /**
-     * Constrain an event_locations query to the single selected canonical
-     * primary row for its event.
-     *
-     * This helper only manipulates SQL constraints, so it lives at the
-     * query layer: Eloquent callers pass their underlying query builder.
-     */
     public static function constrainToSelected(QueryBuilder $query): void
     {
         $table = self::table();

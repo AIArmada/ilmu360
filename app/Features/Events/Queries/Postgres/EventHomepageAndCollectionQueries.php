@@ -44,10 +44,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-/**
- * Internal query collaborator for homepage selections, directory projections,
- * collection cards, and dashboard/workspace event reads.
- */
 final readonly class EventHomepageAndCollectionQueries
 {
     public function __construct(

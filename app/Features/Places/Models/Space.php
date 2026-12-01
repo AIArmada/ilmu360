@@ -50,8 +50,8 @@ class Space extends VenueSpace implements AuditableContract
     }
 
     /**
-     * @param  (callable(array<string, mixed>, Model|null)): array<string, mixed>|array<string, mixed>|int|null  $count
-     * @param  (callable(array<string, mixed>, Model|null)): array<string, mixed>|array<string, mixed>  $state
+     * @param  (callable(array<string, mixed>, Model|null): array<string, mixed>)|array<string, mixed>|int|null  $count
+     * @param  (callable(array<string, mixed>, Model|null): array<string, mixed>)|array<string, mixed>  $state
      */
     #[\Override]
     public static function factory($count = null, $state = []): SpaceFactory

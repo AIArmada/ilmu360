@@ -26,9 +26,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Internal occurrence-level schedule paginator and schedule-fact projector.
- */
 final readonly class EventScheduleOccurrencePaginator
 {
     public function __construct(
@@ -204,8 +201,6 @@ final readonly class EventScheduleOccurrencePaginator
     }
 
     /**
-     * Project owner-scoped event models into immutable schedule facts.
-     *
      * @param  EloquentCollection<int, Event>  $events
      * @param  array<string, float>  $distanceByEventId
      */
@@ -464,9 +459,6 @@ final readonly class EventScheduleOccurrencePaginator
         }
     }
 
-    /**
-     * Require the parent event's current public state before projecting facts.
-     */
     private function isCurrentlyPublicParentEvent(Event $event): bool
     {
         $visibility = $event->visibility;

@@ -279,11 +279,6 @@ class EventBuilder extends Builder
     }
 
     /**
-     * @param  mixed  $operator
-     * @param  mixed  $value
-     */
-
-    /**
      * @return list<mixed>
      */
     private function normalizeValues(mixed $values): array
