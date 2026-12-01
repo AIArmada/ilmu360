@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Persons\Enums\PersonNameType;
-use AIArmada\Persons\Features\Identity\Models\PersonName;
 use App\Features\Institutions\Api\Enums\InstitutionNameType;
 use App\Features\Institutions\Api\InstitutionSearchCache;
 use App\Features\Institutions\Models\Institution;
@@ -137,8 +136,7 @@ it('finds an unindexed person through an alternate name', function () {
         'status' => 'verified',
     ]);
 
-    PersonName::query()->create([
-        'person_id' => $person->getKey(),
+    app(\AIArmada\Persons\Features\Identity\Actions\SavePersonName::class)->create($person, [
         'name_type' => PersonNameType::Display,
         'full_name' => 'Ahmad Dusuki Abdul Rani',
         'language_code' => 'ms',

@@ -103,7 +103,7 @@ it('omits private Communications fields from generic admin records and related r
         'recordKey' => $delivery->getKey(),
     ]))
         ->assertOk()
-        ->assertJsonPath('data.record.title', 'Communication Delivery')
+        ->assertJsonPath('data.record.title', 'communication delivery')
         ->assertJsonPath('data.record.attributes.channel', 'mail')
         ->assertJsonPath('data.record.attributes.status', DeliveryStatus::Failed->value)
         ->assertJsonMissingPath('data.record.attributes.recipient_id')

@@ -72,6 +72,14 @@ function submitAtomicityPayload(EventTerm $domainTag, EventTerm $disciplineTag, 
     ], $overrides);
 }
 
+function submitAtomicityFormPayload(EventTerm $domainTag, EventTerm $disciplineTag, array $overrides = []): array
+{
+    return submitAtomicityPayload($domainTag, $disciplineTag, [
+        'event_category_ids' => eventCategoryId('kuliah_ceramah'),
+        ...$overrides,
+    ]);
+}
+
 function submitAtomicityRequest(): Request
 {
     return Request::create('/tambah-majlis', 'POST', server: ['REMOTE_ADDR' => '127.0.0.1']);
@@ -84,7 +92,7 @@ it('persists guest contacts privately with NONE admission and a single UTC occur
 
     setSubmitEventFormState(
         Livewire::test(Create::class),
-        submitAtomicityPayload($this->domainTag, $this->disciplineTag, [
+        submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
             'event_date' => $eventDate,
             'primary_organizer_id' => $person->getKey(),
             'persons' => [$person->getKey()],
@@ -131,7 +139,7 @@ it('rolls back the submission when share tracking fails', function () {
 
     $component = setSubmitEventFormState(
         Livewire::actingAs($user)->test(Create::class),
-        submitAtomicityPayload($this->domainTag, $this->disciplineTag, [
+        submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
             'title' => 'Tracking Failure Submission',
             'primary_organizer_id' => $person->getKey(),
             'persons' => [$person->getKey()],
@@ -165,7 +173,7 @@ it('records the share outcome in the submission transaction', function () {
 
     setSubmitEventFormState(
         Livewire::actingAs($user)->test(Create::class),
-        submitAtomicityPayload($this->domainTag, $this->disciplineTag, [
+        submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
             'title' => 'Tracked Submission',
             'primary_organizer_id' => $person->getKey(),
             'persons' => [$person->getKey()],
@@ -197,7 +205,7 @@ it('rolls the graph back and suppresses after-commit effects when completion fai
 
     $component = setSubmitEventFormState(
         Livewire::withQueryParams(['institution' => $institution->id])->actingAs($user)->test(Create::class),
-        submitAtomicityPayload($this->domainTag, $this->disciplineTag, [
+        submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
             'title' => 'Rolled Back Submission',
             'location_same_as_institution' => true,
             'persons' => [$person->getKey()],
@@ -281,7 +289,7 @@ it('does not let an ordinary member auto-approve verify pending related records'
     // submitting institution? No: pending entities stay untouched.
     setSubmitEventFormState(
         Livewire::withQueryParams(['institution' => $institution->id])->actingAs($user)->test(Create::class),
-        submitAtomicityPayload($this->domainTag, $this->disciplineTag, [
+        submitAtomicityFormPayload($this->domainTag, $this->disciplineTag, [
             'title' => 'Member Auto Approve Submission',
             'location_same_as_institution' => false,
             'location_type' => 'venue',

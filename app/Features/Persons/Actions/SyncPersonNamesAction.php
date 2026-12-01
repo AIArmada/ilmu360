@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Persons\Actions;
 
 use AIArmada\Persons\Enums\PersonNameType;
+use AIArmada\Persons\Features\Identity\Actions\SavePersonName;
+use App\Features\Persons\Models\Person;
 use App\Features\Persons\Models\PersonName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -18,6 +20,18 @@ final readonly class SyncPersonNamesAction
      * @param  mixed  $namesPayload  List of name rows from a contribution/admin payload.
      */
     public function handle(Model $person, mixed $namesPayload): void
+    {
+        if (! $person instanceof Person) {
+            throw new \InvalidArgumentException('A persisted person is required.');
+        }
+
+        $person->getConnection()->transaction(function () use ($person, $namesPayload): void {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $this->syncLocked($locked, $namesPayload);
+        });
+    }
+
+    private function syncLocked(Person $person, mixed $namesPayload): void
     {
         $personId = (string) $person->getKey();
         $existing = PersonName::query()
@@ -55,19 +69,14 @@ final readonly class SyncPersonNamesAction
                 'is_primary' => $isPrimary,
             ];
 
-            if ($name instanceof Model) {
-                $name->update($attributes);
-                $retainedIds[] = (string) $name->getKey();
-            } else {
-                $created = PersonName::query()->create([
-                    'person_id' => $personId,
-                    ...$attributes,
-                ]);
-                $retainedIds[] = (string) $created->getKey();
-            }
+            $writer = app(SavePersonName::class);
+            $saved = $name instanceof PersonName
+                ? $writer->update($person, $name, $attributes)
+                : $writer->create($person, $attributes);
+            $retainedIds[] = (string) $saved->getKey();
         }
 
-        $this->deleteMissing($existing, $retainedIds);
+        $this->deleteMissing($person, $existing, $retainedIds);
     }
 
     /**
@@ -77,23 +86,21 @@ final readonly class SyncPersonNamesAction
      */
     public function save(Model $person, array $attributes, ?string $nameId = null): string
     {
+        if (! $person instanceof Person) {
+            throw new \InvalidArgumentException('A persisted person is required.');
+        }
+
         $personId = (string) $person->getKey();
         $existing = $nameId !== null
             ? PersonName::query()->where('person_id', $personId)->find($nameId)
             : null;
 
-        if ($existing instanceof Model) {
-            $existing->update($attributes);
+        $writer = app(SavePersonName::class);
+        $saved = $existing instanceof PersonName
+            ? $writer->update($person, $existing, $attributes)
+            : $writer->create($person, $attributes);
 
-            return (string) $existing->getKey();
-        }
-
-        $created = PersonName::query()->create([
-            'person_id' => $personId,
-            ...$attributes,
-        ]);
-
-        return (string) $created->getKey();
+        return (string) $saved->getKey();
     }
 
     /**
@@ -105,20 +112,31 @@ final readonly class SyncPersonNamesAction
             return 0;
         }
 
-        return PersonName::query()
-            ->where('person_id', (string) $person->getKey())
-            ->whereKey($nameIds)
-            ->delete();
+        if (! $person instanceof Person) {
+            throw new \InvalidArgumentException('A persisted person is required.');
+        }
+
+        return $person->getConnection()->transaction(function () use ($person, $nameIds): int {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $names = PersonName::query()->where('person_id', (string) $locked->getKey())->whereKey($nameIds)->get();
+            $writer = app(SavePersonName::class);
+
+            foreach ($names as $name) {
+                $writer->delete($locked, $name);
+            }
+
+            return $names->count();
+        });
     }
 
     /**
      * @param  Collection<string, PersonName>  $existing
      * @param  list<string>  $retainedIds
      */
-    private function deleteMissing(Collection $existing, array $retainedIds): void
+    private function deleteMissing(Person $person, Collection $existing, array $retainedIds): void
     {
         $existing
             ->reject(static fn (Model $name): bool => in_array((string) $name->getKey(), $retainedIds, true))
-            ->each(static fn (Model $name): ?bool => $name->delete());
+            ->each(static fn (PersonName $name): bool => app(SavePersonName::class)->delete($person, $name));
     }
 }
