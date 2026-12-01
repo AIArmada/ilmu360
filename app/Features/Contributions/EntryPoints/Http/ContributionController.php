@@ -1187,7 +1187,7 @@ class ContributionController extends FrontendController
      */
     private function multipleDirectEditMediaData(array $mediaItems, array $preferredConversions = []): array
     {
-        return collect($mediaItems)
+        return array_values(collect($mediaItems)
             ->map(function (Media $media) use ($preferredConversions): array {
                 $thumbUrl = $media->getAvailableUrl($preferredConversions);
 
@@ -1202,8 +1202,7 @@ class ContributionController extends FrontendController
                     'thumb_url' => $thumbUrl !== '' ? $thumbUrl : null,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function httpUrl(mixed $value): ?string

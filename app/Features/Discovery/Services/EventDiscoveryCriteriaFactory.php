@@ -198,6 +198,6 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
      */
     private function arrayValue(mixed $value): array
     {
-        return is_array($value) ? $value : ($value === null ? [] : [$value]);
+        return is_array($value) ? array_values($value) : ($value === null ? [] : [$value]);
     }
 }

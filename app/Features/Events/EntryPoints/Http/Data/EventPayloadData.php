@@ -469,10 +469,9 @@ class EventPayloadData extends Data
     private static function enumListValues(mixed $value): ?array
     {
         if ($value instanceof Collection) {
-            return $value
+            return array_values($value
                 ->map(static fn (mixed $item): mixed => self::enumValue($item))
-                ->values()
-                ->all();
+                ->all());
         }
 
         if (is_array($value)) {

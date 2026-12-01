@@ -191,7 +191,7 @@ class GenerateEventSlugAction
             ->get(['id', 'slug'])
             ->keyBy(fn (Model $person): string => (string) $person->getKey());
 
-        return collect($normalizedPersonIds)
+        return array_values(collect($normalizedPersonIds)
             ->map(function (string $personId) use ($personsById): ?string {
                 $personSlug = $personsById->get($personId)?->getAttribute('slug');
 
@@ -200,8 +200,7 @@ class GenerateEventSlugAction
                     : null;
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function slugDateForEvent(Model $event): ?CarbonInterface

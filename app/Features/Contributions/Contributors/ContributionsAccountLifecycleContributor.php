@@ -54,11 +54,10 @@ final readonly class ContributionsAccountLifecycleContributor implements Account
      */
     private function requestIds(string $column, string $accountId): array
     {
-        return ContributionModel::query('contribution_request')
+        return array_values(ContributionModel::query('contribution_request')
             ->where($column, $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 }

@@ -58,6 +58,6 @@ class SearchAdminEventsRequest extends FormRequest
             ->values()
             ->all();
 
-        return $normalized === [] ? null : $normalized;
+        return $normalized === [] ? null : array_values($normalized);
     }
 }

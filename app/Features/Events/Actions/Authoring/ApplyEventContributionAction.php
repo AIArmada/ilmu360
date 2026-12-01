@@ -261,7 +261,7 @@ final readonly class ApplyEventContributionAction
      */
     private function normalizeStringArray(iterable $values): array
     {
-        return collect($values)
+        return array_values(collect($values)
             ->map(function (mixed $value): ?string {
                 if ($value instanceof BackedEnum) {
                     return trim((string) $value->value) ?: null;
@@ -270,8 +270,7 @@ final readonly class ApplyEventContributionAction
                 return is_string($value) && trim($value) !== '' ? trim($value) : null;
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -280,7 +279,7 @@ final readonly class ApplyEventContributionAction
      */
     private function normalizeKeyPeople(iterable $entries): array
     {
-        return collect($entries)
+        return array_values(collect($entries)
             ->map(function (mixed $entry): ?array {
                 if (! is_array($entry)) {
                     return null;
@@ -306,7 +305,6 @@ final readonly class ApplyEventContributionAction
                 ];
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 }

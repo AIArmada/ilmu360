@@ -39,10 +39,9 @@ final readonly class CatalogDispatcher
      */
     public function donationBanks(?string $countryId): array
     {
-        return collect($this->donationProfiles->forCountryId($countryId)->banks->options())
+        return array_values(collect($this->donationProfiles->forCountryId($countryId)->banks->options())
             ->map(static fn (string $name, int|string $code): array => ['code' => (string) $code, 'name' => $name])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

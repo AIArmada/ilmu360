@@ -922,15 +922,14 @@ class EventCoverPromptBuilder
      */
     private function personNames(Event $event): array
     {
-        return $event->keyPeople
+        return array_values($event->keyPeople
             ->filter(fn (EventKeyPerson $keyPerson): bool => $this->roleValue($keyPerson->role_code) === EventKeyPersonRole::Speaker->value)
             ->map(fn (EventKeyPerson $keyPerson): string => $keyPerson->person instanceof Person
                 ? (string) $keyPerson->person->name
                 : (string) ($keyPerson->display_name ?? ''))
             ->filter(fn (string $name): bool => trim($name) !== '')
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function nonSpeakerKeyPeopleLine(Event $event): ?string
@@ -950,11 +949,10 @@ class EventCoverPromptBuilder
      */
     private function referenceTitles(Event $event): array
     {
-        return $event->references
+        return array_values($event->references
             ->map(fn (Reference $reference): string => $reference->displayTitle())
             ->filter(fn (string $title): bool => trim($title) !== '')
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function taxonomyLine(Event $event): ?string
