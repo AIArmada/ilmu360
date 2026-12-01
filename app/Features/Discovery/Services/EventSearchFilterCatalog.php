@@ -33,7 +33,7 @@ final readonly class EventSearchFilterCatalog implements SearchFilterCatalog
 
     public function label(string $filterKey, string $value): ?string
     {
-        return match ($filterKey) {
+        $label = match ($filterKey) {
             'event_format' => EventFormat::tryFrom($value)?->getLabel(),
             'gender' => EventGenderRestriction::tryFrom($value)?->getLabel(),
             'age_group' => EventAgeGroup::tryFrom($value)?->getLabel(),
@@ -49,6 +49,8 @@ final readonly class EventSearchFilterCatalog implements SearchFilterCatalog
             },
             default => null,
         };
+
+        return is_string($label) ? $label : null;
     }
 
     public function validCategoryIds(array $ids): array

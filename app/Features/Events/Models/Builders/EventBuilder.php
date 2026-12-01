@@ -303,7 +303,7 @@ class EventBuilder extends Builder
     private function normalizeValues(mixed $values): array
     {
         if ($values instanceof Collection) {
-            return $values->values()->all();
+            return array_values($values->all());
         }
 
         if (is_array($values)) {

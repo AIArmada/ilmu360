@@ -134,7 +134,7 @@ final readonly class EventRecordActionContributor implements RecordActionContrib
             return [];
         }
 
-        return [
+        return array_values(array_filter([
             $this->workflowSchemaActionDescriptor(
                 key: 'get_event_moderation_schema',
                 label: 'Fetch event moderation schema',
@@ -153,6 +153,6 @@ final readonly class EventRecordActionContributor implements RecordActionContrib
                 schemaActionKey: 'get_event_moderation_schema',
                 schema: $schema,
             ),
-        ];
+        ], is_array(...)));
     }
 }

@@ -611,12 +611,7 @@ class SuggestUpdate extends Component implements HasActions, HasForms
 
     private function canonicalSubjectId(): string
     {
-        return match (true) {
-            $this->entity instanceof Institution => $this->entity->slug,
-            $this->entity instanceof Person => $this->entity->slug,
-            $this->entity instanceof Reference => $this->entity->slug,
-            default => $this->entity->slug,
-        };
+        return $this->entity->slug ?? throw new RuntimeException('Contribution subject has no canonical slug.');
     }
 
     private function shouldRedirectToCanonicalSubjectUrl(ContributionSubjectType $subjectType, string $subjectId): bool

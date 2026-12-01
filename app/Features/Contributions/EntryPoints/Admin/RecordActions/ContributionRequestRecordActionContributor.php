@@ -56,7 +56,7 @@ final readonly class ContributionRequestRecordActionContributor implements Recor
             return [];
         }
 
-        return [
+        return array_values(array_filter([
             $this->workflowSchemaActionDescriptor(
                 key: 'get_contribution_request_review_schema',
                 label: 'Fetch contribution request review schema',
@@ -75,6 +75,6 @@ final readonly class ContributionRequestRecordActionContributor implements Recor
                 schemaActionKey: 'get_contribution_request_review_schema',
                 schema: $schema,
             ),
-        ];
+        ], is_array(...)));
     }
 }

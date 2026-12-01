@@ -688,9 +688,10 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->where('audience_type', 'age_group')
             ->sortBy('sort_order')
             ->pluck('value')
-            ->toArray();
+            ->map(static fn (mixed $value): string => (string) $value)
+            ->all();
 
-        return $values !== [] ? $values : null;
+        return $values !== [] ? array_values($values) : null;
     }
 
     public function getChildrenAllowedAttribute(mixed $value): ?bool
@@ -1177,7 +1178,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             default => $this->occurrences()->withoutGlobalScopes()->get(),
         };
 
-        return $occurrences
+        return array_values($occurrences
             ->filter(fn (EventOccurrence $occurrence): bool => in_array((string) $occurrence->status, self::UPCOMING_SCHEDULE_STATUSES, true)
                 && in_array(
                     $occurrence->visibility instanceof BackedEnum ? $occurrence->visibility->value : (string) $occurrence->visibility,
@@ -1185,8 +1186,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                     true,
                 ))
             ->map(fn (EventOccurrence $occurrence): CarbonInterface => $occurrence->ends_at ?? $occurrence->starts_at)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

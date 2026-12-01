@@ -53,8 +53,8 @@ final readonly class MemberContributionWorkflowService
 
         return [
             'data' => [
-                'my_requests' => $myRequests->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all(),
-                'pending_approvals' => $pendingApprovals->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all(),
+                'my_requests' => array_values($myRequests->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all()),
+                'pending_approvals' => array_values($pendingApprovals->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all()),
             ],
         ];
     }

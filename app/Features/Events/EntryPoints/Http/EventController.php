@@ -753,7 +753,7 @@ class EventController extends Controller
             ]);
         }
 
-        return $requestedFields;
+        return array_values($requestedFields);
     }
 
     /**

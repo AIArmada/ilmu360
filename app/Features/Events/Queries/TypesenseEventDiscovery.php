@@ -482,7 +482,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
      */
     protected function startsAfterTimestamp(array $filters, string $timeScope = 'upcoming'): ?int
     {
-        return $this->startsAfterDateTime($filters, $timeScope)?->timestamp;
+        return $this->startsAfterDateTime($filters, $timeScope)?->getTimestamp();
     }
 
     /**

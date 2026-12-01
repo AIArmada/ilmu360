@@ -61,15 +61,14 @@ class CreateSeries extends CreateRecord
         }
 
         return [
-            'languages' => $record->languages()
+            'languages' => array_values($record->languages()
                 ->orderBy('languages.name')
                 ->get(['languages.id', 'languages.name'])
                 ->map(fn (Language $language): array => [
                     'id' => (string) $language->getKey(),
                     'name' => $language->name,
                 ])
-                ->values()
-                ->all(),
+                ->all()),
         ];
     }
 }

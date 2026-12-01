@@ -1223,11 +1223,11 @@ class CreateAdvanced extends Component implements HasForms
     /** @return list<string> */
     protected function religiousDomainIds(): array
     {
-        return EventTerm::query()
+        return array_values(EventTerm::query()
             ->where('code', DomainTermCode::AgamaKerohanian->value)
             ->pluck('id')
             ->map(strval(...))
-            ->all();
+            ->all());
     }
 
     protected function religiousTopicVisibilityJs(): string

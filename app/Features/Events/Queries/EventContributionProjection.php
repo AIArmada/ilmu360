@@ -254,11 +254,10 @@ final readonly class EventContributionProjection implements ContributionProjecti
     private function enumCollectionValues(mixed $collection): array
     {
         if ($collection instanceof Collection) {
-            return $collection
-                ->map(fn (mixed $value): ?string => $value instanceof BackedEnum ? $value->value : (is_string($value) ? $value : null))
+            return array_values($collection
+                ->map(fn (mixed $value): ?string => $value instanceof BackedEnum ? (string) $value->value : (is_string($value) ? $value : null))
                 ->filter()
-                ->values()
-                ->all();
+                ->all());
         }
 
         if (is_array($collection)) {
