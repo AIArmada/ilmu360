@@ -34,7 +34,7 @@ return [
         'form' => [
             'fields' => ['name', 'email', 'phone', 'timezone', 'email_verified_at', 'phone_verified_at', 'password'],
             'roles' => true,
-            'role_scope_mode' => 'all',
+            'role_scope_mode' => 'global_only',
             'permissions' => true,
         ],
         'relation_managers' => [

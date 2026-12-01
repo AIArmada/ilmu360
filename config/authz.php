@@ -6,6 +6,6 @@ return [
     'scopes' => [
         'enabled' => true,
         'auto_create' => true,
-        'enforce' => true,
+        'enforce' => false,
     ],
 ];
