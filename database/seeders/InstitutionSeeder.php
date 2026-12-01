@@ -62,7 +62,7 @@ class InstitutionSeeder extends Seeder
         $malaysia = $this->malaysiaCountry();
         $states = $this->malaysiaPackageStates();
 
-        $this->command->info('Seeding featured institutions with coordinates...');
+        $this->command?->info('Seeding featured institutions with coordinates...');
 
         // 1. Seed Real Institutions with coordinates (skip mosques that are already in CSV)
         foreach ($realInstitutions as $data) {
@@ -124,7 +124,7 @@ class InstitutionSeeder extends Seeder
             // }
         }
 
-        $this->command->info('Completed seeding featured institutions.');
+        $this->command?->info('Completed seeding featured institutions.');
 
         // 2. Seed Additional Fake Institutions (surau, educational centers, etc.)
         // Add variety to complement the real mosque data
@@ -134,7 +134,7 @@ class InstitutionSeeder extends Seeder
             'masjid' => 10,
         ];
 
-        $this->command->info('Seeding additional institutions...');
+        $this->command?->info('Seeding additional institutions...');
 
         foreach ($additionalTypes as $type => $count) {
             $institutions = Institution::factory()->count($count)->ofType($type)->create([
@@ -170,6 +170,6 @@ class InstitutionSeeder extends Seeder
             });
         }
 
-        $this->command->info('Completed seeding additional institutions.');
+        $this->command?->info('Completed seeding additional institutions.');
     }
 }

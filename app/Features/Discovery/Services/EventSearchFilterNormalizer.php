@@ -387,7 +387,7 @@ final class EventSearchFilterNormalizer implements SearchFilterNormalizer
     private function isCanonicalDate(string $value): bool
     {
         try {
-            return CarbonImmutable::createFromFormat('!Y-m-d', $value, 'UTC')->format('Y-m-d') === $value;
+            return CarbonImmutable::createFromFormat('!Y-m-d', $value, 'UTC')?->format('Y-m-d') === $value;
         } catch (\Throwable) {
             return false;
         }

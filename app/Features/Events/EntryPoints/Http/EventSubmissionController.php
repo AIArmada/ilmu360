@@ -146,7 +146,7 @@ class EventSubmissionController extends FrontendController
                     'status' => (string) $event->status,
                     'visibility' => $result['visibility'],
                 ],
-                'occurrence' => [
+                'occurrence' => $occurrence === null ? null : [
                     'id' => $occurrence->getKey(),
                     'slug' => $occurrence->slug,
                     'title' => $occurrence->title,

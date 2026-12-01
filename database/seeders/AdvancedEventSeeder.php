@@ -57,7 +57,7 @@ class AdvancedEventSeeder extends Seeder
         $this->seedMultiDayStandalone($institution, $personIds);
         $this->seedStandaloneSpecialLecture($institution, $personIds);
 
-        $this->command->info('  [AdvancedEventSeeder] Seeded 5 event examples with package occurrences and sessions.');
+        $this->command?->info('  [AdvancedEventSeeder] Seeded 5 event examples with package occurrences and sessions.');
     }
 
     /**

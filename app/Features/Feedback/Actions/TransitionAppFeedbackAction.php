@@ -53,7 +53,8 @@ class TransitionAppFeedbackAction
         [$feedback, $changed] = DB::transaction(function () use ($actor, $feedback, $target, $resolutionNote): array {
             $feedback = AppFeedback::query()
                 ->lockForUpdate()
-                ->findOrFail($feedback->getKey());
+                ->whereKey($feedback->getKey())
+                ->firstOrFail();
 
             $current = $feedback->status;
 

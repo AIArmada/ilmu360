@@ -112,9 +112,11 @@ use Spatie\ModelStates\HasStates;
  * @property Carbon|null $starts_at
  * @property Carbon|null $ends_at
  * @property string|null $timezone
- * @property EventStatus|string $status
+ * @property-read EventStatus $status
+ * @property-write EventStatus|string $status
  * @property string|null $schedule_kind
- * @property EventVisibility|string|null $visibility
+ * @property-read EventVisibility|null $visibility
+ * @property-write EventVisibility|string|null $visibility
  * @property string|null $delivery_mode
  * @property TimingMode|string|null $timing_mode
  * @property PrayerReference|string|null $prayer_reference

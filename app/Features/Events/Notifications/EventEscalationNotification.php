@@ -112,7 +112,8 @@ class EventEscalationNotification extends Notification implements ShouldQueue
         $locale = method_exists($notifiable, 'preferredLocale')
             ? (string) $notifiable->preferredLocale()
             : app()->getLocale();
-        $startsAt = $this->event->starts_at->copy()->timezone($timezone)->locale($locale);
+        $startsAt = $this->event->starts_at->copy()->timezone($timezone);
+        $startsAt->locale($locale);
 
         return $startsAt->translatedFormat('l, j F Y').', '.$startsAt->format('h:i A');
     }

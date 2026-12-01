@@ -49,7 +49,8 @@ class PostAppFeedbackMessageAction
         $result = DB::transaction(function () use ($author, $feedback, $validated): array {
             $lockedFeedback = AppFeedback::query()
                 ->lockForUpdate()
-                ->findOrFail($feedback->getKey());
+                ->whereKey($feedback->getKey())
+                ->firstOrFail();
 
             if (! in_array($lockedFeedback->status, [AppFeedbackStatus::New, AppFeedbackStatus::Triaged], true)) {
                 throw ValidationException::withMessages([

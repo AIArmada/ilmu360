@@ -66,7 +66,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
                         : null,
                     'space_name_snapshot' => array_key_exists($spaceId, $existingSnapshots)
                         ? $existingSnapshots[$spaceId]
-                        : ($spaces[$spaceId]->getAttribute('name') ?? null),
+                        : ($spaces[$spaceId] ?? null)?->getAttribute('name'),
                     'visibility' => 'public',
                     'status' => 'active',
                     'sort_order' => $i,
