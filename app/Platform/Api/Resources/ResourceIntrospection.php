@@ -75,10 +75,10 @@ final class ResourceIntrospection
         'variables_schema',
     ];
 
-    /** @var array<class-string<Resource>, list<string>> */
+    /** @var array<class-string<resource>, list<string>> */
     private array $searchableColumnsCache = [];
 
-    /** @param class-string<Resource> $resourceClass */
+    /** @param class-string<resource> $resourceClass */
     public function keyFor(string $resourceClass): string
     {
         /** @var class-string<Model> $modelClass */
@@ -88,8 +88,8 @@ final class ResourceIntrospection
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return list<string>
-     * @param  class-string<Resource> $resourceClass
      */
     public function relationNames(string $resourceClass): array
     {
@@ -109,8 +109,8 @@ final class ResourceIntrospection
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return list<string>
-     * @param  class-string<Resource> $resourceClass
      */
     public function searchableColumns(string $resourceClass): array
     {
@@ -240,7 +240,7 @@ final class ResourceIntrospection
     }
 
     /**
-     * @param  class-string<Resource>  $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     /** @param array<string, mixed> $parameters */
     public function safePanelUrl(string $resourceClass, string $page, array $parameters = []): ?string
@@ -257,7 +257,7 @@ final class ResourceIntrospection
     }
 
     /**
-     * @param  class-string<Resource>  $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function resourcePanelUrl(string $resourceClass, string $page, Model $record): ?string
     {
@@ -268,7 +268,7 @@ final class ResourceIntrospection
         }
     }
 
-    /** @param class-string<Resource> $resourceClass */
+    /** @param class-string<resource> $resourceClass */
     public function canAccessResource(string $resourceClass, ?User $user): bool
     {
         return $this->canViewAny($resourceClass, $user)
@@ -279,7 +279,7 @@ final class ResourceIntrospection
             || $resourceClass::canReorder();
     }
 
-    /** @param class-string<Resource> $resourceClass */
+    /** @param class-string<resource> $resourceClass */
     public function canCreate(string $resourceClass, ?User $user): bool
     {
         $modelClass = $resourceClass::getModel();
@@ -289,7 +289,7 @@ final class ResourceIntrospection
             : $resourceClass::canCreate();
     }
 
-    /** @param class-string<Resource> $resourceClass */
+    /** @param class-string<resource> $resourceClass */
     public function canViewAny(string $resourceClass, ?User $user): bool
     {
         $modelClass = $resourceClass::getModel();
@@ -299,7 +299,7 @@ final class ResourceIntrospection
             : $resourceClass::canViewAny();
     }
 
-    /** @param class-string<Resource> $resourceClass */
+    /** @param class-string<resource> $resourceClass */
     public function canActOnRecord(string $ability, string $resourceClass, Model $record, ?User $user): bool
     {
         return $user instanceof User

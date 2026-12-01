@@ -45,7 +45,7 @@ class MemberResourceRegistry
     ) {}
 
     /**
-     * @return list<class-string<Resource>>
+     * @return list<class-string<resource>>
      */
     public function resources(): array
     {
@@ -53,7 +53,7 @@ class MemberResourceRegistry
     }
 
     /**
-     * @return list<class-string<Resource>>
+     * @return list<class-string<resource>>
      */
     public function accessibleResources(): array
     {
@@ -64,7 +64,7 @@ class MemberResourceRegistry
     }
 
     /**
-     * @return class-string<Resource>|null
+     * @return class-string<resource>|null
      */
     public function resolve(string $resourceKey): ?string
     {
@@ -73,7 +73,7 @@ class MemberResourceRegistry
 
     /**
      * @param  class-string<Model>  $modelClass
-     * @return class-string<Resource>|null
+     * @return class-string<resource>|null
      */
     public function resolveForModel(string $modelClass): ?string
     {
@@ -129,7 +129,7 @@ class MemberResourceRegistry
     }
 
     /**
-     * @param  class-string<Resource> $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function keyFor(string $resourceClass): string
     {
@@ -154,8 +154,8 @@ class MemberResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return list<string>
-     * @param  class-string<Resource> $resourceClass
      */
     public function searchableColumns(string $resourceClass): array
     {

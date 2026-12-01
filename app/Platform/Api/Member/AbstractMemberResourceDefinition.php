@@ -40,7 +40,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 abstract class AbstractMemberResourceDefinition implements ResourceDefinition, ResourceReader, ResourceWriter
 {
-    /** @param class-string<Resource> $resourceClass */
+    /** @param class-string<resource> $resourceClass */
     public function __construct(
         protected readonly MemberResourceContext $members,
         protected readonly MemberResourceHooks $hooks,
@@ -57,7 +57,7 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         return $this->members->base->introspection->keyFor($this->resourceClass);
     }
 
-    /** @return class-string<Resource> */
+    /** @return class-string<resource> */
     public function resourceClass(): string
     {
         return $this->resourceClass;
@@ -69,7 +69,7 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         return $this->resourceClass::getModel();
     }
 
-    /** @return class-string<Resource>|null */
+    /** @return class-string<resource>|null */
     public function adminResourceClass(): ?string
     {
         $resourceClass = $this->hooks->adminResourceClass($this->resourceClass);
@@ -84,7 +84,7 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
     /**
      * @return array{
      *   key: string,
-     *   resource_class: class-string<Resource>,
+     *   resource_class: class-string<resource>,
      *   model_class: class-string<Model>,
      *   model_label: string,
      *   plural_model_label: string,

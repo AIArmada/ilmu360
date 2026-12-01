@@ -26,10 +26,10 @@ use RuntimeException;
  */
 class AdminResourceRegistry
 {
-    /** @var list<class-string<Resource>>|null */
+    /** @var list<class-string<resource>>|null */
     private ?array $resourcesCache = null;
 
-    /** @var list<class-string<Resource>>|null */
+    /** @var list<class-string<resource>>|null */
     private ?array $accessibleResourcesCache = null;
 
     public function __construct(
@@ -42,14 +42,14 @@ class AdminResourceRegistry
         private readonly ResourceDefinitionDirectory $directory,
     ) {}
 
-    /** @return list<class-string<Resource>> */
+    /** @return list<class-string<resource>> */
     public function resources(): array
     {
         if (is_array($this->resourcesCache)) {
             return $this->resourcesCache;
         }
 
-        /** @var array<int|string, class-string<Resource>> $resources */
+        /** @var array<int|string, class-string<resource>> $resources */
         $resources = (Filament::getPanel('admin') ?? throw new \LogicException('The admin panel must be registered.'))->getResources();
 
         return $this->resourcesCache = array_values(array_filter(
@@ -58,7 +58,7 @@ class AdminResourceRegistry
         ));
     }
 
-    /** @return list<class-string<Resource>> */
+    /** @return list<class-string<resource>> */
     public function accessibleResources(): array
     {
         if (is_array($this->accessibleResourcesCache)) {
@@ -72,7 +72,7 @@ class AdminResourceRegistry
     }
 
     /**
-     * @return class-string<Resource>|null
+     * @return class-string<resource>|null
      */
     public function resolve(string $resourceKey): ?string
     {
@@ -86,8 +86,8 @@ class AdminResourceRegistry
     }
 
     /**
-     * @param class-string<Model> $modelClass
-     * @return class-string<Resource>|null
+     * @param  class-string<Model>  $modelClass
+     * @return class-string<resource>|null
      */
     public function resolveForModel(string $modelClass): ?string
     {
@@ -102,7 +102,7 @@ class AdminResourceRegistry
     }
 
     /**
-     * @param  class-string<Resource> $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function canAccessResource(string $resourceClass): bool
     {
@@ -110,8 +110,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return AdminResourceMeta
-     * @param  class-string<Resource> $resourceClass
      */
     public function metadata(string $resourceClass): array
     {
@@ -119,8 +119,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return Builder<Model>
-     * @param  class-string<Resource> $resourceClass
      */
     public function queryFor(string $resourceClass): Builder
     {
@@ -128,7 +128,7 @@ class AdminResourceRegistry
     }
 
     /**
-     * @param  class-string<Resource> $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function resolveRecord(string $resourceClass, string $recordKey): Model
     {
@@ -136,8 +136,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return array<string, bool>
-     * @param  class-string<Resource> $resourceClass
      */
     public function recordAbilities(string $resourceClass, Model $record): array
     {
@@ -149,7 +149,7 @@ class AdminResourceRegistry
     }
 
     /**
-     * @param  class-string<Resource> $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function keyFor(string $resourceClass): string
     {
@@ -157,7 +157,7 @@ class AdminResourceRegistry
     }
 
     /**
-     * @param  class-string<Resource> $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function hooksFor(string $resourceClass): ?Contracts\AdminResourceHooks
     {
@@ -165,8 +165,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return list<array{key: string, label: string, type: string, options?: array<string, string>}>
-     * @param  class-string<Resource> $resourceClass
      */
     public function filters(string $resourceClass): array
     {
@@ -174,8 +174,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return list<array{key: string, label: string, type: string, options?: array<string, string>}>
-     * @param  class-string<Resource> $resourceClass
      */
     public function filterMetadata(string $resourceClass): array
     {
@@ -191,8 +191,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return array<string, mixed>
-     * @param  class-string<Resource> $resourceClass
      */
     public function serializeRecord(string $resourceClass, Model $record): array
     {
@@ -204,8 +204,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return array<string, mixed>
-     * @param  class-string<Resource> $resourceClass
      */
     public function serializeRecordDetail(string $resourceClass, Model $record): array
     {
@@ -228,8 +228,8 @@ class AdminResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return list<string>
-     * @param  class-string<Resource> $resourceClass
      */
     public function searchableColumns(string $resourceClass): array
     {
@@ -237,7 +237,7 @@ class AdminResourceRegistry
     }
 
     /**
-     * @param  class-string<Resource> $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function definition(string $resourceClass): FilamentBackedResourceDefinition
     {
@@ -254,7 +254,7 @@ class AdminResourceRegistry
     }
 
     /**
-     * @param  class-string<Resource> $resourceClass
+     * @param  class-string<resource>  $resourceClass
      */
     public function writer(string $resourceClass): ?AbstractAdminResourceWriter
     {

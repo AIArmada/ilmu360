@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class AdminResourceMetadataBuilder
 {
-    /** @var array<class-string<Resource>, list<array{key: string, label: string, type: string, options?: array<string, string>}>> */
+    /** @var array<class-string<resource>, list<array{key: string, label: string, type: string, options?: array<string, string>}>> */
     private array $filtersCache = [];
 
     public function __construct(
@@ -41,7 +41,7 @@ final class AdminResourceMetadataBuilder
     ) {}
 
     /**
-     * @param  class-string<Resource>  $resourceClass
+     * @param  class-string<resource>  $resourceClass
      * @return AdminResourceMeta
      */
     public function build(string $resourceClass, bool $supportsMutation, ?User $user): array
@@ -112,7 +112,7 @@ final class AdminResourceMetadataBuilder
     }
 
     /**
-     * @param  class-string<Resource>  $resourceClass
+     * @param  class-string<resource>  $resourceClass
      * @return list<array{key: string, label: string, type: string, options?: array<string, string>}>
      */
     public function filtersFor(string $resourceClass): array
@@ -125,7 +125,7 @@ final class AdminResourceMetadataBuilder
     }
 
     /**
-     * @param  class-string<Resource>  $resourceClass
+     * @param  class-string<resource>  $resourceClass
      * @return list<array{key: string, label: string, type: string, options?: array<string, string>}>
      */
     public function filterMetadata(string $resourceClass): array
@@ -142,7 +142,7 @@ final class AdminResourceMetadataBuilder
     }
 
     /**
-     * @param  class-string<Resource>  $resourceClass
+     * @param  class-string<resource>  $resourceClass
      * @return array<string, mixed>|null
      */
     public function dateSemanticsFor(string $resourceClass): ?array
@@ -151,7 +151,7 @@ final class AdminResourceMetadataBuilder
     }
 
     /**
-     * @param  class-string<Resource>  $resourceClass
+     * @param  class-string<resource>  $resourceClass
      * @param  array<string, mixed>  $pages
      * @param  array<string, mixed>|null  $dateSemantics
      * @param  list<array{key: string, label: string, type: string, options?: array<string, string>}>  $filters
