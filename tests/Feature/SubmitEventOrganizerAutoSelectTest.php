@@ -42,7 +42,7 @@ function submitEventOrganizerFormData(array $fixtures, array $overrides = []): a
         'title' => 'Auto Select Person Event',
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
-        'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
+        'event_category_ids' => eventCategoryId('kuliah_ceramah'),
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
         'languages' => [languageId('ms')],
@@ -100,7 +100,7 @@ it('uses the organizer person slug when no explicit persons are selected', funct
         submitEventOrganizerFormData($fixtures, [
             'title' => 'Organizer Fallback Submit Event',
             'event_date' => $eventDate,
-            'event_category_ids' => [eventCategoryId('lain_lain')],
+            'event_category_ids' => eventCategoryId('lain_lain'),
             'persons' => [],
         ]),
     )

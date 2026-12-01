@@ -41,14 +41,14 @@ test('live url is not required on the public submit-event form', function () {
 test('community event type forces physical format', function () {
     Livewire::test(Create::class)
         ->set('data.event_format', EventFormat::Online->value)
-        ->set('data.event_category_ids', [eventCategoryId('komuniti_kebajikan')])
+        ->set('data.event_category_ids', eventCategoryId('komuniti_kebajikan'))
         ->assertSet('data.event_format', EventFormat::Physical->value);
 });
 
 test('non-community event type does not force physical format', function () {
     Livewire::test(Create::class)
         ->set('data.event_format', EventFormat::Online->value)
-        ->set('data.event_category_ids', [eventCategoryId('kuliah_ceramah')])
+        ->set('data.event_category_ids', eventCategoryId('kuliah_ceramah'))
         ->assertSet('data.event_format', EventFormat::Online->value);
 });
 
