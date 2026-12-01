@@ -129,11 +129,15 @@ final readonly class ManageShareTrackingAccountLifecycleAction
      */
     private function snapshotRowsForAffiliate(array $records, string $affiliateId): array
     {
-        return collect($records)
-            ->filter(fn (mixed $row): bool => is_array($row)
-                && (string) ($row['affiliate_id'] ?? '') === $affiliateId)
-            ->values()
-            ->all();
+        $rows = [];
+
+        foreach ($records as $row) {
+            if (is_array($row) && (string) ($row['affiliate_id'] ?? '') === $affiliateId) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
     }
 
     /**

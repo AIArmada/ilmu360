@@ -27,8 +27,14 @@ class TrackShareAttribution
             return $response;
         }
 
+        $cookieName = (string) config('share-tracking.cookie.name', 'i360_share');
+
+        if ($cookieName === '') {
+            throw new \InvalidArgumentException('The share tracking cookie name must not be empty.');
+        }
+
         $response->headers->setCookie(cookie(
-            name: (string) config('share-tracking.cookie.name', 'i360_share'),
+            name: $cookieName,
             value: $cookieValue,
             minutes: (int) config('share-tracking.cookie.minutes', 60 * 24 * 30),
             path: (string) config('share-tracking.cookie.path', '/'),

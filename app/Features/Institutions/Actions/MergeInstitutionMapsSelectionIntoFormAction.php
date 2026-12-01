@@ -75,8 +75,8 @@ final class MergeInstitutionMapsSelectionIntoFormAction
 
         return [
             'state' => $formState,
-            'autofilled_contacts' => array_values($autofilledContacts),
-            'autofilled_social_profiles' => array_values($autofilledSocialProfiles),
+            'autofilled_contacts' => $autofilledContacts,
+            'autofilled_social_profiles' => $autofilledSocialProfiles,
             'autofilled_name' => $displayName,
             'autofilled_type' => $autofilledType,
         ];

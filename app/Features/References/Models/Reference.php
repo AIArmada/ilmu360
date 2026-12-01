@@ -203,9 +203,10 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     {
         $table ??= $query instanceof Builder ? $query->getModel()->getTable() : 'references';
 
-        return $query
-            ->whereNotNull($table.'.published_at')
+        $query->whereNotNull($table.'.published_at')
             ->whereIn($table.'.status', self::PUBLIC_STATUSES);
+
+        return $query;
     }
 
     public function isPubliclyVisible(): bool

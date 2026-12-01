@@ -515,7 +515,7 @@ class SavedSearchesIndex extends Component
             $areaName = filled($areaId) ? app(SearchFilterLabels::class)->label('area_assignments', (string) $areaId) : null;
 
             if (filled($areaName)) {
-                return __('di :place', ['place' => $areaName]);
+                return (string) __('di :place', ['place' => $areaName]);
             }
         }
 
@@ -523,14 +523,14 @@ class SavedSearchesIndex extends Component
         $cityName = filled($cityId) ? app(SearchFilterLabels::class)->label('city_id', (string) $cityId) : null;
 
         if (filled($cityName)) {
-            return __('di :place', ['place' => $cityName]);
+            return (string) __('di :place', ['place' => $cityName]);
         }
 
         $stateId = $this->filters['state_id'] ?? null;
         $stateName = filled($stateId) ? app(SearchFilterLabels::class)->label('state_id', (string) $stateId) : null;
 
         if (filled($stateName)) {
-            return __('di :place', ['place' => $stateName]);
+            return (string) __('di :place', ['place' => $stateName]);
         }
 
         $countryId = $this->filters['country_id'] ?? null;
@@ -713,8 +713,8 @@ class SavedSearchesIndex extends Component
     private function booleanLabel(string $value): ?string
     {
         return match (mb_strtolower(trim($value))) {
-            '1', 'true', 'yes', 'on' => __('Yes'),
-            '0', 'false', 'no', 'off' => __('No'),
+            '1', 'true', 'yes', 'on' => (string) __('Yes'),
+            '0', 'false', 'no', 'off' => (string) __('No'),
             default => null,
         };
     }

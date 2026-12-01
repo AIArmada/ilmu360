@@ -332,7 +332,13 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
             }
 
             $result['passes'] = $this->issuePasses->handle((string) $registration->getKey());
-            $result['registration'] = $registration->fresh(['participants', 'items', 'passes']);
+            $refreshed = $registration->fresh(['participants', 'items', 'passes']);
+
+            if (! $refreshed instanceof $registrationClass) {
+                throw new InvalidArgumentException('The offline admission registration could not be refreshed after issuing passes.');
+            }
+
+            $result['registration'] = $refreshed;
         }
 
         return $this->receipt($result['order'], $result['registration'], $result['passes']);

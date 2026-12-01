@@ -52,7 +52,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             return [];
         }
 
-        return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => Venue::query()
+        return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => array_values(Venue::query()
             ->active()
             ->where('status', 'verified')
             ->select('venues.id')
@@ -60,8 +60,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             ->orderBy('venues.name')
             ->pluck('venues.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all());
+            ->all()));
     }
 
     /**

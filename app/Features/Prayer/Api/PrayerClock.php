@@ -155,6 +155,8 @@ final readonly class PrayerClock
      * wall clock across a DST transition. Callers apply this to
      * clock-attached isha only — day-validated absolute stamps keep
      * whatever date they carry.
+     *
+     * @return ($isha is CarbonImmutable ? CarbonImmutable : null)
      */
     public static function rollOvernightIsha(?CarbonImmutable $isha, ?CarbonImmutable $maghrib, string $timezone): ?CarbonImmutable
     {

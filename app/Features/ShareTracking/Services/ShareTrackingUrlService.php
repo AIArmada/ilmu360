@@ -474,7 +474,7 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<int|string, mixed>
      */
     private function normalizeQueryFromUrl(string $url): array
     {
@@ -488,8 +488,8 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @param  array<string, mixed>  $query
-     * @return array<string, mixed>
+     * @param  array<int|string, mixed>  $query
+     * @return array<int|string, mixed>
      */
     private function sortQueryRecursively(array $query): array
     {

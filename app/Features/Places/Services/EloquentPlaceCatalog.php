@@ -182,7 +182,7 @@ final readonly class EloquentPlaceCatalog implements PlaceCatalog
 
         if ($fallbackVenueIds !== []) {
             foreach ($this->fallbackInstitutionAddresses($fallbackVenueIds) as $venueId => $addressId) {
-                if (($summaries[$venueId]['address_id'] ?? null) === null) {
+                if (isset($summaries[$venueId]) && $summaries[$venueId]['address_id'] === null) {
                     $summaries[$venueId]['address_id'] = $addressId;
                 }
             }

@@ -783,12 +783,11 @@ class Show extends Component
     }
 
     /**
-     * @return array{whatsapp: string, telegram: string, threads: string, facebook: string, x: string, instagram: string, tiktok: string, email: string}
+     * @return array<string, string>
      */
     #[Computed]
     public function shareLinks(): array
     {
-        /** @var array<string, string> $platformLinks */
         $platformLinks = app(ShareTrackingContract::class)->redirectLinks(
             route('events.show', $this->event),
             trim($this->event->title.' - '.config('app.name')),

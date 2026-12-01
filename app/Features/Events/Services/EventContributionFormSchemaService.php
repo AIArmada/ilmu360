@@ -406,7 +406,7 @@ final class EventContributionFormSchemaService implements EventContributionFormS
                     Select::make($keys[EventContributionFormFields::SERIES_IDS])
                         ->label(__('Siri'))
                         ->placeholder(__('Pilih siri'))
-                        ->helperText($isCreate ? __('Applies when the submission creates a new event.') : null)
+                        ->helperText($isCreate ? (string) __('Applies when the submission creates a new event.') : null)
                         ->options(fn (): array => $this->seriesOptions($context))
                         ->multiple()
                         ->searchable()
@@ -1546,7 +1546,7 @@ final class EventContributionFormSchemaService implements EventContributionFormS
     }
 
     /**
-     * @return array<string, string>
+     * @return array<int|string, string>
      */
     private function languageOptions(EventContributionFormContext $context): array
     {
