@@ -106,7 +106,7 @@ function resolveCmdAmbiguous(string $prefix, string $source): array
         $memberId = (string) $user->getKey();
 
         EnrollRewardMemberAction::run(
-            $program->refresh(), 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+            (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
         );
 
         $reader = new FakeRewardSourceFactReader;

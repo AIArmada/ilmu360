@@ -75,7 +75,7 @@ function benefitFundedMember($program, $version, int $points): array
     $memberId = (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     CreditRewardPointsAction::run(
@@ -257,7 +257,7 @@ it('issues coupons on fulfillment and consumes only on canonical usage', functio
     $version = $program->currentVersion()->firstOrFail();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     CreditRewardPointsAction::run(
@@ -326,7 +326,7 @@ it('fulfills a direct-entitlement benefit award through the catalog', function (
     $memberId = (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     $reader = new FakeRewardSourceFactReader;
@@ -389,7 +389,7 @@ it('reverses a confirmed cash payout through recovery and settles the budget', f
     $memberId = (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     $reader = new FakeRewardSourceFactReader;

@@ -26,7 +26,7 @@ final class RewardFinanceWorkerDb
 
     /**
      * Runs the actual migrations against the worker connection. Fails
-     * loudly unless exactly the thirty rewards package files, one users,
+     * loudly unless exactly the thirty-three rewards package files, one users,
      * and three voucher files run. Users + vouchers back the coupon
      * issuance/usage races; plain-UUID columns keep every file
      * standalone with no cross-table constraint. The communications
@@ -39,7 +39,7 @@ final class RewardFinanceWorkerDb
      */
     public static function migrateWorkerDatabase(): void
     {
-        $rewards = glob(base_path('vendor/aiarmada/rewards/database/migrations/2001_05_01_*_create_reward_*.php'));
+        $rewards = glob(base_path('vendor/aiarmada/rewards/database/migrations/2001_07_01_*_create_reward_*.php'));
         $users = glob(database_path('migrations/0001_01_01_000000_create_users_table.php'));
         // Award approval plans the real gratitude digest and digest races
         // send through the real transport, so the touched ORIGINAL
@@ -48,7 +48,7 @@ final class RewardFinanceWorkerDb
         $comms = [];
 
         foreach (['03', '04', '05', '06', '07', '11', '16', '17'] as $sequence) {
-            $found = glob(base_path('vendor/aiarmada/communications/database/migrations/2000_01_01_0000'.$sequence.'_*.php'));
+            $found = glob(base_path('vendor/aiarmada/communications/database/migrations/2000_05_01_0000'.$sequence.'_*.php'));
 
             if (is_array($found)) {
                 array_push($comms, ...$found);
@@ -56,7 +56,7 @@ final class RewardFinanceWorkerDb
         }
         $slots = glob(database_path('migrations/2026_10_08_040001_create_share_delivery_tables.php'));
         $corrections = glob(database_path('migrations/2026_10_06_201909_create_share_outcome_corrections_table.php'));
-        $vouchers = glob(base_path('vendor/aiarmada/vouchers/database/migrations/2001_04_01_00000*_create_voucher*.php'));
+        $vouchers = glob(base_path('vendor/aiarmada/vouchers/database/migrations/2002_05_01_00000*_create_voucher*.php'));
         $observability = [
             database_path('migrations/2026_01_11_090456_create_audits_table.php'),
             database_path('migrations/2026_01_21_095013_create_activity_log_table.php'),
@@ -64,7 +64,7 @@ final class RewardFinanceWorkerDb
 
         Assert::assertIsArray($rewards, 'Reward package migrations must exist.');
         sort($rewards);
-        Assert::assertCount(30, $rewards, 'Exactly the thirty reward package migrations must run.');
+        Assert::assertCount(33, $rewards, 'Exactly the thirty-three reward package migrations must run.');
         Assert::assertCount(1, $users ?: [], 'The users migration must run.');
         sort($comms);
         Assert::assertCount(8, $comms, 'Exactly the eight touched original communications migrations must run.');

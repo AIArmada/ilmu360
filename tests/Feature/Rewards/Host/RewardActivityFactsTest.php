@@ -62,10 +62,10 @@ function seedActivityRewardProgram(string $prefix, User ...$members): array
 
     foreach ($members as $member) {
         EnrollRewardMemberAction::run(
-            $program->refresh(),
+            (string) $program->getKey(),
             'user',
             (string) $member->getKey(),
-            $version,
+            (string) $version->getKey(),
             'member-portal',
             CarbonImmutable::now('UTC')->subDay(),
         );
@@ -90,10 +90,10 @@ function seedActivityRewardProgramWithRules(
 
     foreach ($members as $member) {
         EnrollRewardMemberAction::run(
-            $program->refresh(),
+            (string) $program->getKey(),
             'user',
             (string) $member->getKey(),
-            $version,
+            (string) $version->getKey(),
             'member-portal',
             CarbonImmutable::now('UTC')->subDay(),
         );

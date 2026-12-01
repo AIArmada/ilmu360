@@ -54,7 +54,7 @@ function bidFundedMember($program, $version, int $points, ?CarbonImmutable $expi
     $memberId = (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     CreditRewardPointsAction::run(
@@ -81,7 +81,7 @@ function bidCouponMember($program, $version, int $points = 400): User
     $memberId = (string) $member->getKey();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     CreditRewardPointsAction::run(
@@ -176,7 +176,7 @@ it('never serves another member’s grant through the member redemption endpoint
         $id = (string) $user->getKey();
 
         EnrollRewardMemberAction::run(
-            $program, 'user', $id, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+            (string) $program->getKey(), 'user', $id, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
         );
 
         CreditRewardPointsAction::run(

@@ -52,7 +52,7 @@ function adminHeldAward(User $staff, bool $suspect = false): RewardAward
     );
     TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Ready);
     TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
-    EnrollRewardMemberAction::run($program->refresh(), 'user', (string) $sharer->getKey(), $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
+    EnrollRewardMemberAction::run((string) $program->getKey(), 'user', (string) $sharer->getKey(), (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'));
 
     $actor = User::factory()->create();
     $key = ShareOutcomeBusinessKey::signup((string) $actor->getKey());

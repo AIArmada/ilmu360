@@ -23,7 +23,7 @@ it('serves the member benefit catalog, redemption, grants, use, and cancel flow'
     $staffId = (string) Str::uuid();
 
     EnrollRewardMemberAction::run(
-        $program, 'user', $memberId, $version, 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
+        (string) $program->getKey(), 'user', $memberId, (string) $version->getKey(), 'member-portal', CarbonImmutable::parse('2026-06-10T00:00:00Z'),
     );
 
     CreditRewardPointsAction::run(

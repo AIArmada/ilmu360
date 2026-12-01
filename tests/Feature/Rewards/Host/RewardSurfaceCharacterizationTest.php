@@ -271,10 +271,10 @@ it('denies generic admin API mutation for every reward Filament resource', funct
 it('has no app writes to package reward tables', function (): void {
     $packageModels = array_map(
         static fn (string $path): string => basename($path, '.php'),
-        glob(base_path('vendor/aiarmada/rewards/src/Models/*.php')) ?: [],
+        glob(base_path('vendor/aiarmada/rewards/src/Features/*/Models/*.php')) ?: [],
     );
 
-    expect($packageModels)->toHaveCount(30);
+    expect($packageModels)->toHaveCount(33);
 
     $violations = [];
 

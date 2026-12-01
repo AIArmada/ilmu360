@@ -96,10 +96,10 @@ it('runs a staff-managed funded programme through explicit enrolment and a direc
 
     $active = TransitionRewardProgramStatusAction::run($program, RewardProgramStatus::Active);
     EnrollRewardMemberAction::run(
-        $active,
+        (string) $active->getKey(),
         'user',
         (string) $member->getKey(),
-        $version,
+        (string) $version->getKey(),
         'member-portal',
         CarbonImmutable::now('UTC'),
     );

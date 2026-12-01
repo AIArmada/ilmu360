@@ -72,10 +72,10 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         $acceptedVia ??= $recordSignal ? 'member-portal' : 'api';
 
         $enrollment = EnrollRewardMemberAction::run(
-            $program,
+            (string) $program->getKey(),
             $recipientType,
             $memberId,
-            $version,
+            (string) $version->getKey(),
             $acceptedVia,
         );
 

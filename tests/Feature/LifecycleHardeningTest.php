@@ -174,7 +174,7 @@ it('hashes invitation tokens and keeps invitation lifecycle fields behind transi
         ->and($invitation->getCasts()['accepted_at'])->toBe('immutable_datetime')
         ->and($invitation->getCasts()['last_state_change_at'])->toBe('immutable_datetime');
 
-    $invitation->transitionStatus(InvitationStatus::Accepted, $invitee);
+    $invitation->transitionStatusTo(InvitationStatus::Accepted, $invitee);
     $invitation->refresh();
 
     expect($invitation->status)->toBe(InvitationStatus::Accepted)

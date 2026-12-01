@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Confirmed;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Pending;
-use AIArmada\Inventory\Features\Stock\Models\InventoryLocation;
+use AIArmada\Inventory\Features\Stock\Actions\SetDefaultInventoryQuantity;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Seating\Contracts\SeatingMode;
@@ -51,10 +51,7 @@ function offlineAdmissionFixture(User $organizer): array
         'status' => 'active',
         'visibility' => 'public',
     ]);
-    $ticket->inventoryLevels()->create([
-        'location_id' => InventoryLocation::getOrCreateDefault()->getKey(),
-        'quantity_on_hand' => 3,
-    ]);
+    app(SetDefaultInventoryQuantity::class)->execute($ticket, 3);
 
     return ['event' => $event->fresh(), 'ticket' => $ticket->fresh()];
 }

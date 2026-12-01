@@ -129,10 +129,10 @@ final class RewardLedgerFixtures
 
         $memberId = (string) Str::uuid();
         $enrollment = EnrollRewardMemberAction::run(
-            $program,
+            (string) $program->getKey(),
             'user',
             $memberId,
-            $version,
+            (string) $version->getKey(),
             'member-portal',
             CarbonImmutable::parse($enrolledAt),
         );
