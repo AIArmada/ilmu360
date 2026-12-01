@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use App\Features\Membership\Models\MemberInvitation;
 use Illuminate\Support\Env;
 
 it('inherits the global owner configuration unless a package explicitly overrides it', function (string $package, string $autoAssignEnv): void {
@@ -43,4 +44,13 @@ it('inherits the global owner configuration unless a package explicitly override
 it('uses only the canonical owner configuration location for events and signals', function (): void {
     expect(config('events.features'))->not->toHaveKey('owner')
         ->and(config('signals.features'))->not->toHaveKey('owner');
+});
+
+it('keeps subject-scoped membership invitations independent of global owner scoping', function (): void {
+    config()->set([
+        'commerce-support.owner.enabled' => true,
+        'membership.owner.enabled' => true,
+    ]);
+
+    expect(MemberInvitation::ownerScopeConfig()->enabled)->toBeFalse();
 });

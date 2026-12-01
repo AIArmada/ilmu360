@@ -32,11 +32,7 @@ class MemberInvitation extends PackageMembershipInvitation implements Auditable
 
     use AuditsModelChanges;
 
-    #[\Override]
-    protected static string $ownerScopeConfigKey = '';
-
-    #[\Override]
-    protected static bool $ownerScopeEnabledByDefault = false;
+    protected static bool $ownerScopeEnabled = false;
 
     /**
      * @var list<string>
