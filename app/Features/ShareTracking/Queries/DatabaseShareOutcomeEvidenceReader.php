@@ -158,7 +158,7 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
     }
 
     /**
-     * @param literal-string $cellExpression
+     * @param  literal-string  $cellExpression
      * @return array<string, array{outcomes: int, sharers: int, participants: int}>
      */
     private function aggregateCells(Builder $evidence, string $cellExpression): array
