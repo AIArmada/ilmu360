@@ -137,16 +137,16 @@ final readonly class SpatialAddressQuery
 
             $query
                 ->whereNotNull("{$addressesAlias}.location")
-                ->whereRaw("ST_DWithin({$addressesAlias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)", [$lng, $lat, $radiusMeters])
-                ->selectRaw("(ST_Distance({$addressesAlias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0) as distance_km", [$lng, $lat])
+                ->whereRaw(SpatialAddressSql::postgisWithin($addressesAlias), [$lng, $lat, $radiusMeters])
+                ->addSelect(SpatialAddressSql::postgisDistance($addressesAlias))
                 ->orderBy('distance_km');
+            $query->getQuery()->addBinding([$lng, $lat], 'select');
 
             return;
         }
 
         $driver = $connection instanceof Connection ? $connection->getDriverName() : null;
         $box = GeoDistance::boundingBox($lat, $lng, (float) $radiusKm);
-        $distanceSql = GeoDistance::haversineSql("{$addressesAlias}.latitude", "{$addressesAlias}.longitude", $driver);
         $distanceBindings = GeoDistance::haversineBindings($lat, $lng);
 
         $query
@@ -154,9 +154,10 @@ final readonly class SpatialAddressQuery
             ->whereNotNull("{$addressesAlias}.longitude")
             ->whereBetween("{$addressesAlias}.latitude", [$box['min_lat'], $box['max_lat']])
             ->whereBetween("{$addressesAlias}.longitude", [$box['min_lng'], $box['max_lng']])
-            ->selectRaw("{$distanceSql} as distance_km", $distanceBindings)
-            ->whereRaw("{$distanceSql} <= ?", [...$distanceBindings, $radiusKm])
+            ->addSelect(SpatialAddressSql::haversineDistance($addressesAlias, $driver))
+            ->whereRaw(SpatialAddressSql::haversineWithin($addressesAlias, $driver), [...$distanceBindings, $radiusKm])
             ->orderBy('distance_km');
+        $query->getQuery()->addBinding($distanceBindings, 'select');
     }
 
     /**
@@ -184,21 +185,22 @@ final readonly class SpatialAddressQuery
 
         if ($this->isPostgisActive($connection)) {
             $query
-                ->selectRaw("case when {$addressesAlias}.location is not null then (ST_Distance({$addressesAlias}.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0) end as distance_km", [$lng, $lat])
-                ->orderByRaw("case when {$addressesAlias}.location is null then 1 else 0 end asc")
+                ->addSelect(SpatialAddressSql::postgisDistance($addressesAlias, nullable: true))
+                ->orderBy(SpatialAddressSql::missingCoordinates($addressesAlias, postgis: true))
                 ->orderBy('distance_km');
+            $query->getQuery()->addBinding([$lng, $lat], 'select');
 
             return;
         }
 
         $driver = $connection instanceof Connection ? $connection->getDriverName() : null;
-        $distanceSql = GeoDistance::haversineSql("{$addressesAlias}.latitude", "{$addressesAlias}.longitude", $driver);
         $distanceBindings = GeoDistance::haversineBindings($lat, $lng);
 
         $query
-            ->selectRaw("case when {$addressesAlias}.latitude is not null and {$addressesAlias}.longitude is not null then {$distanceSql} end as distance_km", $distanceBindings)
-            ->orderByRaw("case when {$addressesAlias}.latitude is null or {$addressesAlias}.longitude is null then 1 else 0 end asc")
+            ->addSelect(SpatialAddressSql::haversineDistance($addressesAlias, $driver, nullable: true))
+            ->orderBy(SpatialAddressSql::missingCoordinates($addressesAlias, postgis: false))
             ->orderBy('distance_km');
+        $query->getQuery()->addBinding($distanceBindings, 'select');
     }
 
     /**
