@@ -190,7 +190,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
      */
     private function publicSearchIdsFromLocalSearch(string $normalizedSearch): array
     {
-        return Person::query()
+        return array_values(Person::query()
             ->whereIn('status', ['verified', 'pending'])
             ->select('persons.id')
             ->tap(fn (Builder $query): Builder => $this->applyIndexedSearchWithLocalIndex($query, $normalizedSearch))
@@ -198,8 +198,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             ->orderBy('name')
             ->pluck('persons.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -355,7 +354,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
         $limit = $this->engineResolver->resultLimit();
 
         if ($this->engineResolver->activeDriver() === 'database') {
-            return Person::search($search)
+            return array_values(Person::search($search)
                 ->query(static function (Builder $query) use ($options, $limit): Builder {
                     if (($options['filter_by'] ?? null) === 'status:=[verified,pending]') {
                         $query->whereIn('status', ['verified', 'pending']);
@@ -366,8 +365,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->values()
-                ->all();
+                ->all());
         }
 
         $scoutOptions = $this->engineResolver->usesTypesense()

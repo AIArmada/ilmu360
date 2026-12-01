@@ -70,12 +70,11 @@ final readonly class SyncReferenceContributorsAction
      */
     public function authorIds(Model $reference): array
     {
-        return ReferenceContributor::query()
+        return array_values(ReferenceContributor::query()
             ->where('reference_id', (string) $reference->getKey())
             ->where('role', ReferenceContributorRole::Author->value)
             ->pluck('contributor_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 }

@@ -177,15 +177,14 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     private function publicSearchIdsFromDatabase(string $normalizedSearch): array
     {
-        return Reference::query()
+        return array_values(Reference::query()
             ->active()
             ->select('references.id')
             ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
             ->orderBy('references.title')
             ->pluck('references.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -503,13 +502,12 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         $limit = $this->engineResolver->resultLimit();
 
         if ($this->engineResolver->activeDriver() === 'database') {
-            return Reference::search($search)
+            return array_values(Reference::search($search)
                 ->query(static fn (Builder $query): Builder => $query->limit($limit))
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->values()
-                ->all();
+                ->all());
         }
 
         $scoutOptions = $this->engineResolver->usesTypesense()

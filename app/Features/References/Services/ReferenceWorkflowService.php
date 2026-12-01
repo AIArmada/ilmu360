@@ -147,12 +147,11 @@ final readonly class ReferenceWorkflowService implements ReferenceWorkflow
 
     public function verifiedIdsForAccount(string $accountId): array
     {
-        return Reference::query()
+        return array_values(Reference::query()
             ->where('verified_by', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function detachVerifier(string $accountId): void

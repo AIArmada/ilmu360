@@ -99,15 +99,14 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
     {
         $userMorphTypes = array_values(array_unique([(new User)->getMorphClass(), User::class]));
 
-        return Registration::query()
+        return array_values(Registration::query()
             ->where('event_id', $eventId)
             ->active()
             ->whereIn('registrant_type', $userMorphTypes)
             ->pluck('registrant_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function checkInFacts(string $checkInId): ?EventCheckInFacts
@@ -151,12 +150,11 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function checkInIdsForAccount(string $accountId): array
     {
-        return EventCheckin::query()
+        return array_values(EventCheckin::query()
             ->where('attendee_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -223,14 +221,14 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
     /** @return list<RegistrationSnapshot> */
     public function registrationsForAccount(string $accountId): array
     {
-        return Registration::query()
+        return array_values(Registration::query()
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $accountId)
             ->with('event')
             ->latest()
             ->get()
             ->map(fn (Registration $registration): RegistrationSnapshot => $this->snapshots->registration($registration))
-            ->all();
+            ->all());
     }
 
     /** @param list<string> $registrationIds
@@ -238,38 +236,38 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function plannerRegistrationsForIds(array $registrationIds): array
     {
-        return Registration::query()
+        return array_values(Registration::query()
             ->whereKey($registrationIds)
             ->active()
             ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
             ->latest()
             ->get()
             ->map(fn (Registration $registration): RegistrationSnapshot => $this->snapshots->registration($registration))
-            ->all();
+            ->all());
     }
 
     /** @return list<CheckInSnapshot> */
     public function checkInsForAccount(string $accountId): array
     {
-        return EventCheckin::query()
+        return array_values(EventCheckin::query()
             ->where('attendee_id', $accountId)
             ->with(['event', 'verifiedBy:id,name'])
             ->orderByDesc('checked_in_at')
             ->get()
             ->map(fn (EventCheckin $checkIn): CheckInSnapshot => $this->snapshots->checkIn($checkIn))
-            ->all();
+            ->all());
     }
 
     /** @return list<CheckInSnapshot> */
     public function plannerCheckInsForAccount(string $accountId): array
     {
-        return EventCheckin::query()
+        return array_values(EventCheckin::query()
             ->where('attendee_id', $accountId)
             ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
             ->orderByDesc('checked_in_at')
             ->get()
             ->map(fn (EventCheckin $checkIn): CheckInSnapshot => $this->snapshots->checkIn($checkIn))
-            ->all();
+            ->all());
     }
 
     /**
@@ -277,14 +275,13 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function confirmedRegistrationIdsForAccount(string $accountId): array
     {
-        return Registration::query()
+        return array_values(Registration::query()
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $accountId)
             ->where('status', 'confirmed')
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

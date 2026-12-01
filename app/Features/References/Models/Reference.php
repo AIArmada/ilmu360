@@ -545,7 +545,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function effectiveAuthorsStructured(): array
     {
-        return $this->effectiveAuthorPersons()
+        return array_values($this->effectiveAuthorPersons()
             ->map(static function (Person $person): array {
                 $formatted = trim((string) $person->formatted_name);
 
@@ -555,8 +555,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
                     'slug' => (string) $person->slug,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -590,11 +589,10 @@ class Reference extends PackageReference implements AuditableContract, Followabl
                 : [];
         }
 
-        return $this->authorLinks()
+        return array_values($this->authorLinks()
             ->pluck('contributor_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function recordKindValue(): string
