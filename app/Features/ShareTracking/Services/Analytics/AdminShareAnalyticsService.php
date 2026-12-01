@@ -250,7 +250,7 @@ final readonly class AdminShareAnalyticsService
             $channels = $channels->merge($observed);
         }
 
-        return $channels
+        return array_values($channels
             ->filter(fn (mixed $provider): bool => is_string($provider) && $provider !== '')
             ->unique()
             ->values()
@@ -312,8 +312,7 @@ final readonly class AdminShareAnalyticsService
                 $left['visits'],
                 $left['outbound_shares'],
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -518,7 +517,7 @@ final readonly class AdminShareAnalyticsService
 
         $affiliatesById = $affiliates->keyBy('id');
 
-        return $links
+        return array_values($links
             ->map(fn (AffiliateLink $link): array => [
                 'link' => $link,
                 'outcomes' => (int) ($outcomesByLink[(string) $link->id] ?? 0),
@@ -557,8 +556,7 @@ final readonly class AdminShareAnalyticsService
                     'last_shared_at' => $link->updated_at?->toDateTimeString(),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

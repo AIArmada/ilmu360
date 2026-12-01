@@ -75,13 +75,12 @@ final readonly class SelectionCatalogCache implements SelectionCatalog
 
     public function languageCatalogOptions(): array
     {
-        return collect($this->languageRows())
+        return array_values(collect($this->languageRows())
             ->map(static fn (array $language): array => [
                 'id' => $language['id'],
                 'label' => $language['name'],
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function countryOptions(): array

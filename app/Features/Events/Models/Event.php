@@ -1540,7 +1540,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     private function toScoutDatabaseSearchableArray(): array
     {
-        $description = trim(strip_tags((string) $this->description));
+        $description = $this->normalizeDescriptionText($this->description);
 
         return array_filter([
             'title' => (string) $this->title,

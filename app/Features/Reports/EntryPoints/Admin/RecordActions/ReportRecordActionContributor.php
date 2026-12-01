@@ -57,7 +57,7 @@ final readonly class ReportRecordActionContributor implements RecordActionContri
             return [];
         }
 
-        return [
+        return array_values(array_filter([
             $this->workflowSchemaActionDescriptor(
                 key: 'get_report_triage_schema',
                 label: 'Fetch report triage schema',
@@ -76,6 +76,6 @@ final readonly class ReportRecordActionContributor implements RecordActionContri
                 schemaActionKey: 'get_report_triage_schema',
                 schema: $schema,
             ),
-        ];
+        ], is_array(...)));
     }
 }

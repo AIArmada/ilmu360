@@ -6,7 +6,7 @@ namespace App\Features\Institutions\Api;
 
 interface InstitutionCatalog
 {
-    /** @return list<array{id: string, label: string}> */
+    /** @return list<array{id: string, label: string, slug: string}> */
     public function membershipApplicationSubjects(string $search): array;
 
     /** @return list<array{id: string, label: string}> */

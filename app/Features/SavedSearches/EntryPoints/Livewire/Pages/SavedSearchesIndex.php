@@ -547,13 +547,12 @@ class SavedSearchesIndex extends Component
      */
     private function resolvedSuggestedLabels(mixed $ids, callable $resolver): array
     {
-        return collect((array) $ids)
+        return array_values(collect((array) $ids)
             ->filter(fn (mixed $id): bool => is_scalar($id) && filled($id))
             ->map(fn (mixed $id): ?string => $resolver((string) $id))
-            ->filter(filled(...))
+            ->filter(static fn (?string $label): bool => is_string($label) && filled($label))
             ->take(2)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
