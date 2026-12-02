@@ -123,7 +123,7 @@ final class DatabaseEffectReceipts implements EffectReceipts
         string $workerId,
         string $leaseToken,
     ): ?EffectReceiptSnapshot {
-        if (! Str::isUuid($leaseToken)) {
+        if (! $this->validLeaseIdentity($receiptId, $leaseToken)) {
             return null;
         }
 
@@ -164,6 +164,10 @@ final class DatabaseEffectReceipts implements EffectReceipts
         string $workerId,
         string $leaseToken,
     ): ?EffectReceiptSnapshot {
+        if (! $this->validLeaseIdentity($receiptId, $leaseToken)) {
+            return null;
+        }
+
         return DB::transaction(function () use ($receiptId, $workerId, $leaseToken): ?EffectReceiptSnapshot {
             $locked = ShareTrackingModel::query('share_effect_receipt')
                 ->whereKey($receiptId)
@@ -201,6 +205,10 @@ final class DatabaseEffectReceipts implements EffectReceipts
 
     public function releaseToPending(string $receiptId, string $workerId, string $leaseToken): void
     {
+        if (! $this->validLeaseIdentity($receiptId, $leaseToken)) {
+            return;
+        }
+
         ShareTrackingModel::query('share_effect_receipt')
             ->whereKey($receiptId)
             ->where('lease_token', $leaseToken)
@@ -258,6 +266,10 @@ final class DatabaseEffectReceipts implements EffectReceipts
         ShareEffectStatus $status,
         string $timestampColumn,
     ): void {
+        if (! $this->validLeaseIdentity($receiptId, $leaseToken)) {
+            return;
+        }
+
         ShareTrackingModel::query('share_effect_receipt')
             ->whereKey($receiptId)
             ->where('lease_token', $leaseToken)
@@ -269,6 +281,11 @@ final class DatabaseEffectReceipts implements EffectReceipts
                 'lease_expires_at' => null,
                 $timestampColumn => now(),
             ]);
+    }
+
+    private function validLeaseIdentity(string $receiptId, string $leaseToken): bool
+    {
+        return Str::isUuid($receiptId) && Str::isUuid($leaseToken);
     }
 
     private function snapshot(Model $receipt): EffectReceiptSnapshot
