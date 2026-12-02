@@ -65,11 +65,9 @@ final readonly class NotificationInboxManagementService implements NotificationI
 
     public function unreadCountForAccount(string $accountId): int
     {
-        return OwnerContext::withOwner(null, function () use ($accountId): int {
-            return $this->visibleInboxQuery($accountId)
-                ->whereNull('read_at')
-                ->count();
-        });
+        return OwnerContext::withOwner(null, fn (): int => $this->visibleInboxQuery($accountId)
+            ->whereNull('read_at')
+            ->count());
     }
 
     public function markAsRead(string $accountId, string $messageId): NotificationInboxMessageSnapshot

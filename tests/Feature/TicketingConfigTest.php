@@ -44,7 +44,7 @@ it('preserves upstream resource configuration contracts', function (): void {
         ->and(config('filament-events.resources.enabled.event_term'))->toBeTrue()
         ->and(config('filament-events.resources.navigation_sort.event_taxonomy'))->toBe(20)
         ->and(config('filament-events.resources.navigation_sort.event_term'))->toBe(21)
-        ->and(config('filament-events.resources.term_form_extensions'))->toContain(\App\Features\Events\EntryPoints\Filament\TermDomainMappingExtension::class)
+        ->and(config('filament-events.resources.term_form_extensions'))->toContain(App\Features\Events\EntryPoints\Filament\TermDomainMappingExtension::class)
         ->and(config('filament-events.resources.venue_space_relation_managers'))->toBe([])
         ->and(config('filament-rewards.platform_program_ability'))->toBe('reward-platform');
 });
