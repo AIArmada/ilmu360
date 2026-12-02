@@ -339,7 +339,7 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         $record = $this->resolveRecord(trim($recordId));
         abort_unless($this->canWriteRecordWith($user, $record), 403);
 
-        return $this->schemaForRecord($actor, $this->key(), $record);
+        return $this->members->writer->schemaForRecord($this, $this->key(), $record);
     }
 
     /**
@@ -389,22 +389,6 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
             'record_id' => (string) $record->getKey(),
             'record' => $this->serializeRecordDetailFor($user, $record),
         ];
-    }
-
-    /**
-     * Legacy member mutation entrypoint for an already-resolved record.
-     *
-     * @return array<string, mixed>
-     */
-    public function schemaForRecord(ResourceActor $actor, string $resourceKey, Model $record): array
-    {
-        $user = $this->user($actor);
-        abort_unless($user instanceof User, 403);
-        abort_unless($this->adminResourceClass() !== null, 404);
-        abort_unless($this->canWriteResourceWith($user), 403);
-        abort_unless($this->canWriteRecordWith($user, $record), 403);
-
-        return $this->members->writer->schemaForRecord($this, $resourceKey, $record);
     }
 
     /** @return array<string, mixed> */
