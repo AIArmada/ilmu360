@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Features\Persons\Models\Person;
 use App\Platform\Search\ReconcileSearchIndexJob;
 use Illuminate\Support\Facades\Queue;
-use Laravel\Scout\Engines\Engine;
 use Laravel\Scout\EngineManager;
+use Laravel\Scout\Engines\Engine;
 
 it('reconciles delayed index jobs against the current public state and deletion', function (): void {
     Queue::fake();

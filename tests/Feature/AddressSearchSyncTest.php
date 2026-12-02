@@ -3,8 +3,8 @@
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
-use Illuminate\Support\Facades\Queue;
 use App\Platform\Search\ReconcileSearchIndexJob;
+use Illuminate\Support\Facades\Queue;
 
 it('queues person reindexing when a person address changes', function () {
     Queue::fake();

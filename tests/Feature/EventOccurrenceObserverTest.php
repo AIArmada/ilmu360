@@ -3,8 +3,8 @@
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Events\Models\Event;
-use Illuminate\Support\Facades\Queue;
 use App\Platform\Search\ReconcileSearchIndexJob;
+use Illuminate\Support\Facades\Queue;
 
 function searchableEvent(): Event
 {
