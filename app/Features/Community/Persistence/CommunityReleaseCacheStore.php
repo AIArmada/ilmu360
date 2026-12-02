@@ -11,6 +11,7 @@ final readonly class CommunityReleaseCacheStore
 {
     /**
      * @template T of array<string, mixed>
+     *
      * @param  Closure(): T  $resolver
      * @return T
      */

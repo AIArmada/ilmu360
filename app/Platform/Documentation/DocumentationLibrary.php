@@ -364,6 +364,7 @@ class DocumentationLibrary
         }
 
         $key = 'documentation:search-body:'.hash('sha256', $release.'|'.$document['relative_path']);
+
         return app(DocumentationSearchCacheStore::class)->remember($key, $load);
     }
 
