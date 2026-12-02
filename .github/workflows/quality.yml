@@ -217,11 +217,17 @@ jobs:
       - name: Check Commerce namespace references
         run: php tools/commerce-contract-check.php ../commerce
 
-      - name: Inspect owner scope and dependency call sites
+      - name: Enforce canonical application owner scopes
+        run: |
+          if git grep -n -F -e 'OwnerContext::setForRequest(null)' -e 'withoutGlobalScope(OwnerScope::class)' -- app; then
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+
+      - name: Inspect dependency call sites
         if: github.event_name == 'pull_request' && github.event.pull_request.draft
         run: |
-          git grep -n -F -C 3 'OwnerContext::setForRequest(null)' -- app || test "$?" -eq 1
-          git grep -n -F -C 3 'withoutGlobalScope(OwnerScope::class)' -- app || test "$?" -eq 1
           git grep -n -F -e "AIArmada\\Promotions\\" -e "AIArmada\\Tax\\" -e "AIArmada\\Cashier\\" -e "Clockwork\\" -e 'clockwork(' -- app bootstrap routes config tests || test "$?" -eq 1
 
   phpstan:
@@ -356,7 +362,18 @@ jobs:
             tests/Feature/EventEscalationTest.php \
             tests/Feature/ShareTracking/CommittedShareSignalsTest.php \
             tests/Feature/Referrals/Host/ReferralQualificationTest.php \
-            tests/Feature/Rewards/Host/RewardDigestRaceTest.php
+            tests/Feature/Rewards/Host/RewardDigestRaceTest.php \
+            tests/Feature/FilamentGlobalRolePanelAccessTest.php \
+            tests/Feature/ContributionPagesTest.php \
+            tests/Feature/MembershipApplicationPagesTest.php \
+            tests/Feature/ModerationQueueTest.php \
+            tests/Feature/DashboardPagesTest.php \
+            tests/Feature/EventShowPageTest.php \
+            tests/Feature/EventOfflineAdmissionsTest.php \
+            tests/Feature/EventParticipantsWorkspaceTest.php \
+            tests/Feature/EventRegistrationQuestionsWorkspaceTest.php \
+            tests/Feature/ReferenceShowPageTest.php \
+            tests/Feature/ReportAdminResourceTest.php
 
   tests:
     needs: [changes, dependencies, phpstan]
