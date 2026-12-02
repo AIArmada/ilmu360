@@ -36,7 +36,7 @@ it('replaces invalid request identifiers without permitting unbounded or unsafe 
     $id = ApiResponseFactory::requestId($request);
 
     expect($id)->not->toBe($header)
-        ->and(\Illuminate\Support\Str::isUuid($id))->toBeTrue()
+        ->and(Illuminate\Support\Str::isUuid($id))->toBeTrue()
         ->and(ApiResponseFactory::requestId($request))->toBe($id);
 })->with(['spaces' => 'invalid id', 'oversized' => str_repeat('a', 129), 'punctuation' => 'invalid,identifier']);
 
