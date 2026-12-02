@@ -24,32 +24,32 @@ final readonly class MarkAllNotificationInboxMessagesReadAction
 
     public function handle(string $accountId): int
     {
-        OwnerContext::setForRequest(null);
+        return OwnerContext::withOwner(null, function () use ($accountId): int {
+            $recipient = $this->resolveRecipient->handle($accountId);
+            $unreadMessages = NotificationInbox::query()
+                ->where('recipient_type', $this->userMorphType->morphClass())
+                ->where('recipient_id', $accountId)
+                ->whereNull('archived_at')
+                ->whereNull('read_at');
 
-        $recipient = $this->resolveRecipient->handle($accountId);
-        $unreadMessages = NotificationInbox::query()
-            ->where('recipient_type', $this->userMorphType->morphClass())
-            ->where('recipient_id', $accountId)
-            ->whereNull('archived_at')
-            ->whereNull('read_at');
+            $updated = $unreadMessages->count();
 
-        $updated = $unreadMessages->count();
+            if ($updated > 0) {
+                $this->notificationInboxService->markAllAsRead(
+                    $recipient->morphMany(NotificationInbox::class, 'recipient')->whereNull('archived_at'),
+                );
+                $this->signals->record(
+                    eventName: 'notification.read_all',
+                    eventCategory: 'notification',
+                    actorId: $accountId,
+                    properties: [
+                        'updated_count' => $updated,
+                    ],
+                    request: request(),
+                );
+            }
 
-        if ($updated > 0) {
-            $this->notificationInboxService->markAllAsRead(
-                $recipient->morphMany(NotificationInbox::class, 'recipient')->whereNull('archived_at'),
-            );
-            $this->signals->record(
-                eventName: 'notification.read_all',
-                eventCategory: 'notification',
-                actorId: $accountId,
-                properties: [
-                    'updated_count' => $updated,
-                ],
-                request: request(),
-            );
-        }
-
-        return $updated;
+            return $updated;
+        });
     }
 }

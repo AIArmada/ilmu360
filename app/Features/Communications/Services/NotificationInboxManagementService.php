@@ -33,43 +33,43 @@ final readonly class NotificationInboxManagementService implements NotificationI
         int $page,
         bool $newestFirst = false,
     ): NotificationInboxPageSnapshot {
-        OwnerContext::setForRequest(null);
+        return OwnerContext::withOwner(null, function () use ($accountId, $familyValue, $status, $perPage, $page, $newestFirst): NotificationInboxPageSnapshot {
+            $storedFamily = $familyValue !== null
+                ? NotificationInboxPresentation::storedFamilyValue($familyValue)
+                : null;
+            $query = $this->visibleInboxQuery($accountId)
+                ->when($storedFamily !== null, fn (Builder $builder) => $builder->where('family', $storedFamily))
+                ->when($status === 'unread', fn (Builder $builder) => $builder->whereNull('read_at'))
+                ->when($status === 'read', fn (Builder $builder) => $builder->whereNotNull('read_at'));
 
-        $storedFamily = $familyValue !== null
-            ? NotificationInboxPresentation::storedFamilyValue($familyValue)
-            : null;
-        $query = $this->visibleInboxQuery($accountId)
-            ->when($storedFamily !== null, fn (Builder $builder) => $builder->where('family', $storedFamily))
-            ->when($status === 'unread', fn (Builder $builder) => $builder->whereNull('read_at'))
-            ->when($status === 'read', fn (Builder $builder) => $builder->whereNotNull('read_at'));
+            if ($newestFirst) {
+                $query->orderByDesc('created_at');
+            }
 
-        if ($newestFirst) {
-            $query->orderByDesc('created_at');
-        }
+            $paginator = $query->paginate(max(1, $perPage), ['*'], 'page', max(1, $page));
 
-        $paginator = $query->paginate(max(1, $perPage), ['*'], 'page', max(1, $page));
+            /** @var list<NotificationInboxMessageSnapshot> $messages */
+            $messages = collect($paginator->items())
+                ->map(fn (NotificationInbox $message): NotificationInboxMessageSnapshot => $this->snapshots->fromModel($message))
+                ->values()
+                ->all();
 
-        /** @var list<NotificationInboxMessageSnapshot> $messages */
-        $messages = collect($paginator->items())
-            ->map(fn (NotificationInbox $message): NotificationInboxMessageSnapshot => $this->snapshots->fromModel($message))
-            ->values()
-            ->all();
-
-        return new NotificationInboxPageSnapshot(
-            messages: $messages,
-            page: $paginator->currentPage(),
-            perPage: $paginator->perPage(),
-            total: $paginator->total(),
-        );
+            return new NotificationInboxPageSnapshot(
+                messages: $messages,
+                page: $paginator->currentPage(),
+                perPage: $paginator->perPage(),
+                total: $paginator->total(),
+            );
+        });
     }
 
     public function unreadCountForAccount(string $accountId): int
     {
-        OwnerContext::setForRequest(null);
-
-        return $this->visibleInboxQuery($accountId)
-            ->whereNull('read_at')
-            ->count();
+        return OwnerContext::withOwner(null, function () use ($accountId): int {
+            return $this->visibleInboxQuery($accountId)
+                ->whereNull('read_at')
+                ->count();
+        });
     }
 
     public function markAsRead(string $accountId, string $messageId): NotificationInboxMessageSnapshot

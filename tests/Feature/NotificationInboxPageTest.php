@@ -222,3 +222,22 @@ it('paginates the inbox with readable page controls', function () {
         ->assertSee('1 / 2')
         ->assertSee('Next');
 });
+
+it('restores a caller owner after reading or updating the global inbox', function (): void {
+    $user = User::factory()->create();
+    $owner = User::factory()->create();
+    $inbox = app(\App\Features\Communications\Api\NotificationInboxManagement::class);
+
+    \AIArmada\CommerceSupport\Support\OwnerContext::withOwner($owner, function () use ($user, $owner, $inbox): void {
+        $accountId = (string) $user->getKey();
+
+        expect($inbox->unreadCountForAccount($accountId))->toBe(0)
+            ->and(\AIArmada\CommerceSupport\Support\OwnerContext::resolve()?->is($owner))->toBeTrue();
+        expect($inbox->pageForAccount($accountId, null, 'all', 20, 1)->total)->toBe(0)
+            ->and(\AIArmada\CommerceSupport\Support\OwnerContext::resolve()?->is($owner))->toBeTrue();
+        expect($inbox->markAllAsRead($accountId))->toBe(0)
+            ->and(\AIArmada\CommerceSupport\Support\OwnerContext::resolve()?->is($owner))->toBeTrue();
+        expect(fn () => $inbox->markAsRead($accountId, (string) \Illuminate\Support\Str::uuid()))->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+            ->and(\AIArmada\CommerceSupport\Support\OwnerContext::resolve()?->is($owner))->toBeTrue();
+    });
+});

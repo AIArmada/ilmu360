@@ -351,6 +351,7 @@ jobs:
             tests/Feature/CommerceOwnerScopeConfigurationTest.php \
             tests/Feature/CommerceOwnerJobContextTest.php \
             tests/Feature/CommunicationsRecipientSnapshotTest.php \
+            tests/Feature/NotificationInboxPageTest.php \
             tests/Feature/EventCheckoutTest.php \
             tests/Feature/EventEscalationTest.php \
             tests/Feature/ShareTracking/CommittedShareSignalsTest.php \
