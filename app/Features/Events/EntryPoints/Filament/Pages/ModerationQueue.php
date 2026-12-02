@@ -2,7 +2,6 @@
 
 namespace App\Features\Events\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\EventEscalationType;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
@@ -43,11 +42,6 @@ use UnitEnum;
 class ModerationQueue extends Page implements HasTable
 {
     use InteractsWithTable;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     #[\Override]
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClipboardDocumentCheck;

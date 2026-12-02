@@ -2,7 +2,6 @@
 
 namespace App\Features\Events\EntryPoints\Filament\Widgets;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UrlSanitizer;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
@@ -27,11 +26,6 @@ class PendingApprovalEventsWidget extends TableWidget
 {
     #[\Override]
     protected static bool $isLazy = false;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     #[\Override]
     protected static ?int $sort = 1;
