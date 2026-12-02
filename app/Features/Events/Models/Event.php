@@ -1243,6 +1243,28 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $endInstant instanceof CarbonInterface ? $endInstant : null;
     }
 
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = [
+        'institution',
+        'institution.addresses.areaAssignments.area',
+        'venue',
+        'venue.addresses.areaAssignments.area',
+        'primaryLocation',
+        'primaryLocationVenue.addresses.areaAssignments.area',
+        'persons',
+        'keyPeople.person',
+        'personKeyPeople.person',
+        'activeSearchReferences',
+        'classifications',
+        'primaryOccurrence',
+        'occurrences',
+        'displayOccurrence.media',
+        'timeExpressions',
+        'links',
+        'audiences',
+        'languages',
+    ];
+
     /**
      * @param  Builder<Event>  $query
      * @return Builder<Event>
@@ -1250,26 +1272,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
-            ->with([
-                'institution',
-                'institution.addresses.areaAssignments.area',
-                'venue',
-                'venue.addresses.areaAssignments.area',
-                'primaryLocation',
-                'primaryLocationVenue.addresses.areaAssignments.area',
-                'persons',
-                'keyPeople.person',
-                'personKeyPeople.person',
-                'activeSearchReferences',
-                'classifications',
-                'primaryOccurrence',
-                'occurrences',
-                'displayOccurrence.media',
-                'timeExpressions',
-                'links',
-                'audiences',
-                'languages',
-            ])
+            ->with(self::SEARCH_INDEX_RELATIONS)
             ->whereNotNull('events.published_at')
             ->whereIn('events.status', self::PUBLIC_STATUSES)
             ->where('events.visibility', EventVisibility::Public)
@@ -1283,7 +1286,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function makeSearchableUsing(Collection $models): Collection
     {
         if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
-            $models->loadMissing($this->makeAllSearchableUsing($this->newQuery())->getEagerLoads());
+            $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
         }
 
         return $models;
@@ -1301,25 +1304,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return $this->toScoutDatabaseSearchableArray();
         }
 
-        $this->loadMissing([
-            'institution',
-            'institution.addresses.areaAssignments.area',
-            'venue',
-            'venue.addresses.areaAssignments.area',
-            'primaryLocation',
-            'primaryLocationVenue.addresses.areaAssignments.area',
-            'persons',
-            'keyPeople.person',
-            'classifications',
-            'primaryOccurrence',
-            'displayOccurrence.media',
-            'timeExpressions',
-            'links',
-            'audiences',
-            'languages',
-            'personKeyPeople.person',
-            'activeSearchReferences',
-        ]);
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
         $locationAddress = $this->resolvedLocationAddress();
         $institution = $this->institution;
         $venue = $this->venue;

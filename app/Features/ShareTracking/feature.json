@@ -25,6 +25,9 @@
     ],
     "store:share-analytics-dashboard": [
       "App\\Features\\ShareTracking\\Persistence\\ShareAnalyticsDashboardCacheStore"
+    ],
+    "store:share-committed-visit-hints": [
+      "App\\Features\\ShareTracking\\Persistence\\CommittedVisitLookup"
     ]
   },
   "aliases": {

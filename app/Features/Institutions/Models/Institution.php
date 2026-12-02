@@ -148,6 +148,9 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
         ]);
     }
 
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = ['names', 'addresses'];
+
     /**
      * @param  Builder<Institution>  $query
      * @return Builder<Institution>
@@ -155,7 +158,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
-            ->with(['names', 'addresses'])
+            ->with(self::SEARCH_INDEX_RELATIONS)
             ->whereIn('institutions.status', InstitutionStatus::publiclyVisibleValues());
     }
 
@@ -166,7 +169,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
     {
         if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
-            $models->loadMissing($this->makeAllSearchableUsing($this->newQuery())->getEagerLoads());
+            $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
         }
 
         return $models;

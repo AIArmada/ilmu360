@@ -334,6 +334,9 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         ]);
     }
 
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = ['names', 'titleAssignments.title', 'addresses'];
+
     /**
      * @param  Builder<Person>  $query
      * @return Builder<Person>
@@ -341,7 +344,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
-            ->with(['names', 'titleAssignments.title', 'addresses'])
+            ->with(self::SEARCH_INDEX_RELATIONS)
             ->whereIn('persons.status', ['verified', 'pending'])
             ->where('persons.speaker_status', SpeakerStatus::Active->value);
     }
@@ -353,7 +356,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
     {
         if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
-            $models->loadMissing($this->makeAllSearchableUsing($this->newQuery())->getEagerLoads());
+            $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
         }
 
         return $models;

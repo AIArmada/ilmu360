@@ -59,6 +59,8 @@ return [
 
     'visit_dedupe_minutes' => 5,
 
+    'visit_cache_store' => env('CACHE_STORE', 'database') === 'redis' ? 'redis' : null,
+
     'campaign_metadata_keys' => [
         'utm_source',
         'utm_medium',

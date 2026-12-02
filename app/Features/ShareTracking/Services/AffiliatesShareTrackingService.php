@@ -68,6 +68,7 @@ use App\Features\ShareTracking\Exceptions\ShareProfileNotEligibleException;
 use App\Features\ShareTracking\Models\ShareBrowserSelection;
 use App\Features\ShareTracking\Models\ShareOutcomeCorrection;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
+use App\Features\ShareTracking\Persistence\CommittedVisitLookup;
 use App\Features\ShareTracking\Support\ShareTrackingFinance;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
@@ -2412,13 +2413,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function dedupeVisitExists(string $browserKey, string $linkId, string $safeUrl): bool
     {
-        return AffiliateTouchpoint::query()->useWritePdo()
-            ->where('visitor_key', $browserKey)
-            ->where('affiliate_link_id', $linkId)
-            ->where('touchpoint_type', 'visit')
-            ->where('url', $safeUrl)
-            ->where('touched_at', '>=', now()->subMinutes((int) config('share-tracking.visit_dedupe_minutes', 5)))
-            ->exists();
+        return app(CommittedVisitLookup::class)->exists($browserKey, $linkId, $safeUrl);
     }
 
     private function isSameExplicitLanding(AffiliateAttribution $current, AffiliateLink $lockedLink, ?string $shareProvider): bool
