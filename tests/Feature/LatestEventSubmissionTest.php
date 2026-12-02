@@ -43,7 +43,7 @@ it('eager loads only the latest submission per event with a deterministic UUID t
             SubmitterContactPresenter::whatsappUrlForEvent($event);
         }
 
-        expect(DB::getQueryLog())->toBe([]);
+        expect(DB::getQueryLog())->toBeEmpty();
     } finally {
         DB::disableQueryLog();
     }
