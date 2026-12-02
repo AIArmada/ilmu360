@@ -33,7 +33,8 @@ interface EventSchedulePageData
         ?string $viewerId = null,
     ): array;
 
-    /** @param list<string> $referenceIds
+    /**
+     * @param  list<string>  $referenceIds
      * @return array{upcoming: list<PublicScheduleRenderedCard>, past: list<PublicScheduleRenderedCard>, upcoming_total: int, past_total: int, upcoming_overall_total: int, past_overall_total: int}
      */
     public function forReferenceFamily(

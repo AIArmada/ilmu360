@@ -3,10 +3,12 @@
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Contacting\Enums\SocialPlatform;
+use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
+use App\Features\Events\Api\EventSchedulePageData;
 use App\Features\Events\Models\Event;
 use App\Features\Inspirations\Models\Inspiration;
 use App\Features\Institutions\Api\Enums\InstitutionType;
@@ -26,6 +28,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 use Spatie\Permission\PermissionRegistrar;
 
 it('renders the institution show page for a verified institution', function () {
@@ -1047,7 +1050,7 @@ it('reads engagement only for the visible institution schedule cards', function 
     ]));
     $visibleId = (string) $events->first()->getKey();
 
-    $this->mock(\App\Features\Engagement\Api\EventEngagement::class, function (\Mockery\MockInterface $mock) use ($viewer, $visibleId): void {
+    $this->mock(EventEngagement::class, function (MockInterface $mock) use ($viewer, $visibleId): void {
         $mock->shouldReceive('savedEventIdsFor')->once()
             ->with((string) $viewer->getKey(), [$visibleId])
             ->andReturn([$visibleId]);
@@ -1056,7 +1059,7 @@ it('reads engagement only for the visible institution schedule cards', function 
             ->andReturn([]);
     });
 
-    $page = app(\App\Features\Events\Api\EventSchedulePageData::class)->forInstitution(
+    $page = app(EventSchedulePageData::class)->forInstitution(
         (string) $institution->getKey(),
         1,
         1,
