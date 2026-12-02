@@ -42,9 +42,12 @@ it('event me returns current going state for the authenticated user', function (
     Sanctum::actingAs($this->user);
 
     $this->putJson(route('api.events.going.update', $this->event));
+    $this->putJson(route('api.events.saved.update', $this->event));
 
     $this->getJson(route('api.events.me.show', $this->event))
         ->assertOk()
+        ->assertJsonPath('data.saved.is_saved', true)
+        ->assertJsonPath('data.saved.saves_count', 1)
         ->assertJsonPath('data.going.is_going', true)
         ->assertJsonPath('data.going.going_count', 1)
         ->assertJsonPath('meta.request_id', fn (string $requestId) => filled($requestId));

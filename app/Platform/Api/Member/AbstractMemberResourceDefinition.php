@@ -256,6 +256,7 @@ abstract class AbstractMemberResourceDefinition implements ResourceDefinition, R
         }
 
         if ($relatedDefinition instanceof AbstractMemberResourceDefinition) {
+            $builder->with($this->members->base->introspection->apiRelations($relatedModel));
             ResourceReadSupport::applyDefaultOrdering($builder, $relatedDefinition->resourceClass());
         } else {
             ResourceReadSupport::applyDefaultOrderingForModel($builder, $relatedModel);

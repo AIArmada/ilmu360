@@ -4,8 +4,6 @@ namespace App\Features\Events\EntryPoints\Http;
 
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
-use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
-use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Discovery\Api\SearchSignal;
@@ -36,6 +34,7 @@ use App\Features\Registration\Api\RegistrationLookup;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Platform\Api\ApiPagination;
+use App\Platform\Api\ApiResponseFactory;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Signals\SignalRecorder;
 use Closure;
@@ -125,6 +124,14 @@ class EventController extends Controller
     {
         $requestedFields = $this->requestedFields($request, self::EVENT_LIST_FIELDS);
 
+        $addressFilterApplied = false;
+        $addressFilter = function (Builder $query) use ($request, &$addressFilterApplied): void {
+            if (! $addressFilterApplied) {
+                $this->applyEventAddressFilterFromRequest($query, $request);
+                $addressFilterApplied = true;
+            }
+        };
+
         /** @var list<AllowedFilter> $allowedFilters */
         $allowedFilters = [
             AllowedFilter::callback('status', function (Builder $query, mixed $value): void {
@@ -204,37 +211,10 @@ class EventController extends Controller
                     $query->where(PrimaryOccurrenceSql::forColumn('ends_at', $query->getModel()->getTable()), '<=', $endsBefore);
                 }
             }),
-            AllowedFilter::callback('country_id', function (Builder $query, mixed $value) use ($request): void {
-                $countryIds = $this->normalizeArrayFilter($value);
-                if ($countryIds === []) {
-                    return;
-                }
-
-                $this->applyEventAddressFilterFromRequest($query, $request);
-            }),
-            AllowedFilter::callback('state_id', function (Builder $query, mixed $value) use ($request): void {
-                $stateIds = $this->normalizeArrayFilter($value);
-                if ($stateIds === []) {
-                    return;
-                }
-
-                $this->applyEventAddressFilterFromRequest($query, $request);
-            }),
-            AllowedFilter::callback('city_id', function (Builder $query, mixed $value) use ($request): void {
-                $cityIds = $this->normalizeArrayFilter($value);
-                if ($cityIds === []) {
-                    return;
-                }
-
-                $this->applyEventAddressFilterFromRequest($query, $request);
-            }),
-            AllowedFilter::callback('area_assignments', function (Builder $query, mixed $value) use ($request): void {
-                $assignments = $this->normalizeAreaAssignments($value);
-
-                if ($assignments !== []) {
-                    $this->applyEventAddressFilterFromRequest($query, $request);
-                }
-            }),
+            AllowedFilter::callback('country_id', $addressFilter),
+            AllowedFilter::callback('state_id', $addressFilter),
+            AllowedFilter::callback('city_id', $addressFilter),
+            AllowedFilter::callback('area_assignments', $addressFilter),
             AllowedFilter::callback('person', function (Builder $query, mixed $value): void {
                 $personIds = $this->normalizeArrayFilter($value);
                 if ($personIds === []) {
@@ -628,29 +608,15 @@ class EventController extends Controller
             (string) $user->getKey(),
         );
 
-        $savesCount = Bookmark::forBookmarkable($event)->active()->count();
-
-        $isSaved = Bookmark::forBookmarker($user)
-            ->forBookmarkable($event)
-            ->active()
-            ->exists();
-
-        $goingCount = Response::query()
-            ->where('respondable_type', $event->getMorphClass())
-            ->where('respondable_id', $event->getKey())
-            ->where('response_type', 'going')
-            ->active()
-            ->count();
-
-        $isGoing = app(EventEngagement::class)->isGoingToEvent(
+        $engagement = app(EventEngagement::class)->stateFor(
             (string) $user->getKey(),
             (string) $event->getKey(),
         );
 
         return response()->json([
             'data' => EventMeData::fromState(
-                saved: new EventSaveStateData($isSaved, $savesCount),
-                going: new EventGoingStateData($isGoing, $goingCount),
+                saved: new EventSaveStateData($engagement->isSaved, $engagement->savesCount),
+                going: new EventGoingStateData($engagement->isGoing, $engagement->goingCount),
                 registration: new EventRegistrationStatusData($registrationData instanceof EventRegistrationData, $registrationData),
                 checkIn: new EventCheckInStateData(
                     is_checked_in: $isCheckedIn,
@@ -661,7 +627,7 @@ class EventController extends Controller
                 ),
             )->toArray(),
             'meta' => [
-                'request_id' => $request->header('X-Request-ID', (string) Str::uuid()),
+                'request_id' => ApiResponseFactory::requestId($request),
             ],
         ]);
     }
