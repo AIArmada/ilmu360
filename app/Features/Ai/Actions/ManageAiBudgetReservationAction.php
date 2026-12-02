@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Ai\Actions;
 
 use App\Features\Ai\Api\AiBudgetDecision;
+use App\Features\Ai\Support\AiBudgetAmount;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -34,7 +35,9 @@ final readonly class ManageAiBudgetReservationAction
                 return $decision;
             }
 
-            if ($estimatedCostUsd === null || ! is_finite($estimatedCostUsd) || $estimatedCostUsd < 0 || $estimatedCostUsd >= 1_000_000) {
+            $reservedCost = AiBudgetAmount::reservationCost($estimatedCostUsd);
+
+            if ($reservedCost === null) {
                 return new AiBudgetDecision('defer', 'cost_estimate_unavailable');
             }
 
@@ -46,7 +49,7 @@ final readonly class ManageAiBudgetReservationAction
                 'operation' => $operation,
                 'provider' => $provider,
                 'model' => $model,
-                'estimated_cost_usd' => ceil($estimatedCostUsd * 100_000_000) / 100_000_000,
+                'estimated_cost_usd' => $reservedCost,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -208,7 +211,7 @@ final readonly class ManageAiBudgetReservationAction
 
     private function validCost(?float $cost): bool
     {
-        return $cost !== null && is_finite($cost) && $cost >= 0 && $cost < 1_000_000;
+        return $cost !== null && is_finite($cost) && $cost >= 0 && round($cost, 8) < 1_000_000;
     }
 
     private function lockBudget(): void

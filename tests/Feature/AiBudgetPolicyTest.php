@@ -436,3 +436,29 @@ it('reads the complete budget ledger in a single database statement', function (
         $connection->flushQueryLog();
     }
 });
+
+it('reserves exact decimal estimates without floating point overcharging', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 0.07);
+    config()->set('ai.budget.privileged_approval_threshold_usd', 0.07);
+
+    $budget = app(AiBudget::class);
+
+    expect($budget->decide('agent_prompt', 'openai', 'test', 0.07)->decision)->toBe('allow')
+        ->and($budget->decide('agent_prompt', 'openai', 'test', 0.070000001)->reasonCode)->toBe('monthly_budget_exceeded');
+
+    $budget->execute('agent_prompt', 'openai', 'test', 0.07, static fn () => null);
+
+    expect((float) DB::table('ai_budget_reservations')->value('estimated_cost_usd'))->toBe(0.07);
+});
+
+it('rejects estimates that round beyond the maximum stored decimal', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 2_000_000);
+    config()->set('ai.budget.privileged_approval_threshold_usd', 2_000_000);
+
+    $budget = app(AiBudget::class);
+
+    expect($budget->decide('agent_prompt', 'openai', 'test', 999999.999999999)->reasonCode)->toBe('cost_estimate_unavailable')
+        ->and(fn () => $budget->execute('agent_prompt', 'openai', 'test', 999999.999999999, static fn (): never => throw new LogicException('Provider must not be called.')))
+        ->toThrow(RuntimeException::class, 'cost_estimate_unavailable')
+        ->and(DB::table('ai_budget_reservations')->count())->toBe(0);
+});

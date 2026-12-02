@@ -7,6 +7,7 @@ namespace App\Features\Ai\Services;
 use App\Features\Ai\Actions\ManageAiBudgetReservationAction;
 use App\Features\Ai\Api\AiBudget;
 use App\Features\Ai\Api\AiBudgetDecision;
+use App\Features\Ai\Support\AiBudgetAmount;
 use Closure;
 use RuntimeException;
 
@@ -33,7 +34,9 @@ final readonly class AiBudgetPolicy implements AiBudget
             return new AiBudgetDecision('deny', 'unsupported_budget_currency');
         }
 
-        if ($estimatedCostUsd === null || ! is_finite($estimatedCostUsd) || $estimatedCostUsd < 0 || $estimatedCostUsd >= 1_000_000) {
+        $reservedCost = AiBudgetAmount::reservationCost($estimatedCostUsd);
+
+        if ($reservedCost === null) {
             return new AiBudgetDecision('defer', 'cost_estimate_unavailable');
         }
 
@@ -50,7 +53,6 @@ final readonly class AiBudgetPolicy implements AiBudget
         }
 
         $periodUsage = $this->usageLedger->currentPeriodCostUsd();
-        $reservedCost = ceil($estimatedCostUsd * 100_000_000) / 100_000_000;
 
         if (round(round($periodUsage, 8) + $reservedCost, 8) > (float) $periodLimit) {
             return new AiBudgetDecision('deny', 'monthly_budget_exceeded');
