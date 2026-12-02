@@ -87,7 +87,7 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
     }
 
     /**
-     * @param Builder<Affiliate> $query
+     * @param  Builder<Affiliate>  $query
      * @return Builder<Affiliate>
      */
     private function eligibleCandidates(Builder $query): Builder
