@@ -11,6 +11,7 @@ use AIArmada\Communications\Enums\CommunicationCategory;
 use AIArmada\Communications\Enums\CommunicationPriority;
 use AIArmada\Communications\Enums\CommunicationStatus;
 use AIArmada\Communications\Enums\DeliveryStatus;
+use AIArmada\Communications\Exceptions\DuplicateCommunicationException;
 use AIArmada\Communications\Features\Aggregate\Actions\CancelCommunicationAction;
 use AIArmada\Communications\Features\Delivery\Actions\DispatchManagedNotificationAction;
 use AIArmada\Communications\Features\Delivery\Actions\PersistDeliveryFencingAction;
@@ -48,62 +49,70 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
                 return null;
             }
 
-            $candidateId = Communication::query()
-                ->where('idempotency_key', $request->idempotencyKey)
-                ->orderByDesc('id')
-                ->value('id');
+            $context = new CommunicationContextData(
+                category: CommunicationCategory::from($request->category)->value,
+                priority: CommunicationPriority::from($request->priority)->value,
+                timezone: $request->timezone,
+                idempotencyKey: $request->idempotencyKey,
+                metadata: $request->metadata,
+            );
 
-            if (is_string($candidateId) && $candidateId !== '') {
-                $locked = $this->lockAggregate($candidateId);
+            try {
+                $communication = $this->dispatchNotification->handleUnique(
+                    $recipient,
+                    new ManagedNotification($request->message),
+                    $context,
+                );
+            } catch (DuplicateCommunicationException) {
+                $existingId = Communication::query()
+                    ->forOwner()
+                    ->where('idempotency_key', $context->normalizedIdempotencyKey())
+                    ->value('id');
 
-                if ($locked !== null && $locked['deliveries']->isNotEmpty()) {
-                    $snapshot = $locked['snapshot'];
+                if (! is_string($existingId) || $existingId === '') {
+                    return null;
+                }
 
-                    if ($this->isSendable($locked['communication'])
-                        && $snapshot->allPreSend
-                        && $snapshot->queuedAt instanceof CarbonImmutable
-                        && $snapshot->queuedAt->addMinutes($request->stalledMinutes)->lessThan($request->now)
-                    ) {
-                        $notification = new ManagedNotification($request->redriveMessage);
-                        $deliveryIdsByChannel = [];
+                $locked = $this->lockAggregate($existingId);
 
-                        foreach ($locked['deliveries'] as $delivery) {
-                            $deliveryIdsByChannel[(string) $delivery->channel] = (string) $delivery->getKey();
-                        }
+                if ($locked === null || $locked['deliveries']->isEmpty()) {
+                    return null;
+                }
 
-                        $notification->withCommunicationContext(
-                            (string) $locked['communication']->getKey(),
-                            $deliveryIdsByChannel,
-                            $locked['communication']->owner_type,
-                            $locked['communication']->owner_id,
-                        );
+                $snapshot = $locked['snapshot'];
 
-                        DispatchManagedNotificationJob::dispatch(
-                            notifiable: $recipient,
-                            notification: $notification,
-                            channels: array_keys($deliveryIdsByChannel),
-                            ownerType: $locked['communication']->owner_type,
-                            ownerId: $locked['communication']->owner_id,
-                            ownerIsGlobal: $locked['communication']->owner_type === null && $locked['communication']->owner_id === null,
-                        )->afterCommit();
+                if ($this->isSendable($locked['communication'])
+                    && $snapshot->allPreSend
+                    && $snapshot->queuedAt instanceof CarbonImmutable
+                    && $snapshot->queuedAt->addMinutes($request->stalledMinutes)->lessThan($request->now)
+                ) {
+                    $notification = new ManagedNotification($request->redriveMessage);
+                    $deliveryIdsByChannel = [];
+
+                    foreach ($locked['deliveries'] as $delivery) {
+                        $deliveryIdsByChannel[(string) $delivery->channel] = (string) $delivery->getKey();
                     }
 
-                    return $snapshot;
+                    $notification->withCommunicationContext(
+                        (string) $locked['communication']->getKey(),
+                        $deliveryIdsByChannel,
+                        $locked['communication']->owner_type,
+                        $locked['communication']->owner_id,
+                    );
+
+                    DispatchManagedNotificationJob::dispatch(
+                        notifiable: $recipient,
+                        notification: $notification,
+                        channels: array_keys($deliveryIdsByChannel),
+                        ownerType: $locked['communication']->owner_type,
+                        ownerId: $locked['communication']->owner_id,
+                        ownerIsGlobal: $locked['communication']->owner_type === null && $locked['communication']->owner_id === null,
+                    )->afterCommit();
                 }
+
+                return $snapshot;
             }
 
-            $notification = new ManagedNotification($request->message);
-            $communication = $this->dispatchNotification->handle(
-                $recipient,
-                $notification,
-                new CommunicationContextData(
-                    category: CommunicationCategory::from($request->category)->value,
-                    priority: CommunicationPriority::from($request->priority)->value,
-                    timezone: $request->timezone,
-                    idempotencyKey: $request->idempotencyKey,
-                    metadata: $request->metadata,
-                ),
-            );
             $created = $this->lockAggregate((string) $communication->getKey());
 
             return $created !== null && $created['deliveries']->isNotEmpty()
