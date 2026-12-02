@@ -19,6 +19,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
@@ -538,4 +539,32 @@ it('does not count initial pending-event occurrence submissions in the queue bad
     ModerationQueue::flushNavigationBadgeCache();
 
     expect(ModerationQueue::getNavigationBadge())->toBe('2');
+});
+
+it('counts distinct reported events without retrieving the report identifiers and memoizes tab counts', function (): void {
+    $event = Event::factory()->create(['status' => 'approved']);
+
+    foreach (User::factory()->count(2)->create() as $reporter) {
+        $event->reports()->create([
+            'reporter_id' => $reporter->getKey(),
+            'category' => 'other',
+            'description' => 'Review this event.',
+        ]);
+    }
+
+    $queue = app(ModerationQueue::class);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($queue->getTabs()['reports']['count'])->toBe(1);
+
+        $queries = DB::getQueryLog();
+
+        expect($queries)->toHaveCount(3)
+            ->and($queue->getTabs()['reports']['count'])->toBe(1)
+            ->and(DB::getQueryLog())->toBe($queries);
+    } finally {
+        DB::disableQueryLog();
+    }
 });

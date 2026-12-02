@@ -14,7 +14,6 @@ use App\Features\Events\States\EventStatus\NeedsChanges;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Events\States\EventStatus\Rejected;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
-use App\Features\Reports\Api\ReportReader;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -72,14 +71,6 @@ class ModerationQueue extends Page implements HasTable
     #[Url(as: 'tab')]
     public string $activeTab = 'pending';
 
-    /**
-     * Report entity ids are the same for every tab badge and the table query
-     * within one request; resolved once per request and cleared on tab change.
-     *
-     * @var list<string>|null
-     */
-    private ?array $cachedOpenReportEntityIds = null;
-
     public function mount(): void
     {
         $this->activeTab = $this->normalizeActiveTab($this->activeTab);
@@ -89,7 +80,6 @@ class ModerationQueue extends Page implements HasTable
     {
         $this->unmountTableAction();
         $this->activeTab = $this->normalizeActiveTab($tab);
-        $this->cachedOpenReportEntityIds = null;
 
         $this->resetTable();
         $this->resetTableSearch();
@@ -112,16 +102,25 @@ class ModerationQueue extends Page implements HasTable
      */
     public function getTabs(): array
     {
+        return once(fn (): array => $this->resolveTabs());
+    }
+
+    /**
+     * @return array<string, array{label: string, icon: string, count: int, badgeColor: string}>
+     */
+    private function resolveTabs(): array
+    {
+        $recentlyRejectedSince = now()->subDays(7);
         $counts = Event::query()
             ->where(fn (Builder $query): Builder => $query
                 ->whereIn('status', [Pending::$name, NeedsChanges::$name])
                 ->orWhere(fn (Builder $rejected): Builder => $rejected
                     ->where('status', Rejected::$name)
-                    ->where('updated_at', '>=', now()->subDays(7))))
+                    ->where('updated_at', '>=', $recentlyRejectedSince)))
             ->toBase()
             ->selectRaw('sum(case when status = ? then 1 else 0 end) as pending', [Pending::$name])
             ->selectRaw('sum(case when status = ? then 1 else 0 end) as needs_changes', [NeedsChanges::$name])
-            ->selectRaw('sum(case when status = ? and updated_at >= ? then 1 else 0 end) as recently_rejected', [Rejected::$name, now()->subDays(7)])
+            ->selectRaw('sum(case when status = ? and updated_at >= ? then 1 else 0 end) as recently_rejected', [Rejected::$name, $recentlyRejectedSince])
             ->first();
 
         /** @var array<string, int|string|null> $countsArray */
@@ -151,7 +150,7 @@ class ModerationQueue extends Page implements HasTable
             'reports' => [
                 'label' => 'Reports',
                 'icon' => 'heroicon-o-flag',
-                'count' => count($this->openReportEntityIds()),
+                'count' => $this->withOpenReports(Event::query())->count(),
                 'badgeColor' => 'danger',
             ],
             'recently_rejected' => [
@@ -611,18 +610,19 @@ class ModerationQueue extends Page implements HasTable
 
         return match ($this->activeTab) {
             'needs_changes' => $query->whereState('status', NeedsChanges::class),
-            'reports' => $query->whereIn('events.id', $this->openReportEntityIds()),
+            'reports' => $this->withOpenReports($query),
             'recently_rejected' => $query->whereState('status', Rejected::class)->where('events.updated_at', '>=', now()->subDays(7)),
             default => $query->whereState('status', Pending::class),
         };
     }
 
     /**
-     * @return list<string>
+     * @param  Builder<Event>  $query
+     * @return Builder<Event>
      */
-    private function openReportEntityIds(): array
+    private function withOpenReports(Builder $query): Builder
     {
-        return $this->cachedOpenReportEntityIds ??= app(ReportReader::class)->openEntityIds('event');
+        return $query->whereHas('reports', fn (Builder $reports): Builder => $reports->where('status', 'open'));
     }
 
     private function canReviewOccurrence(EventSubmission $record): bool
