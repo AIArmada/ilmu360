@@ -69,9 +69,16 @@ class SavedSearchesIndex extends Component
     {
         $user = auth()->user();
 
-        return $user instanceof ResourceOwner
+        $searches = $user instanceof ResourceOwner
             ? collect(app(SavedSearchReader::class)->forOwner($user->resourceOwnerType(), $user->resourceOwnerId()))
             : collect();
+
+        app(SearchFilterLabels::class)->prime([
+            $this->filters,
+            ...$searches->map(static fn (SavedSearchSnapshot $search): array => $search->filters ?? [])->values()->all(),
+        ]);
+
+        return $searches;
     }
 
     public function save(): void

@@ -47,17 +47,25 @@ class Show extends Component
 
     public function mount(Reference $reference): void
     {
+        $this->reference = $reference;
+        $this->authorizeReference();
+        $this->loadReferenceRelations();
+        $user = auth()->user();
+        $this->isFollowing = $user instanceof User && $user->isFollowing($reference);
+    }
+
+    public function hydrate(): void
+    {
+        $this->authorizeReference();
+        $this->reference->unsetRelations();
+    }
+
+    private function authorizeReference(): void
+    {
         $user = auth()->user();
         $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
-        abort_unless(
-            $reference->isPubliclyVisible() || $canBypassVisibility,
-            404,
-        );
-
-        $this->reference = $reference;
-        $this->loadReferenceRelations();
-        $this->isFollowing = $user instanceof User && $user->isFollowing($reference);
+        abort_unless($this->reference->isPubliclyVisible() || $canBypassVisibility, 404);
     }
 
     protected function eventSaveReturnUrl(): string
@@ -335,7 +343,7 @@ class Show extends Component
     private function loadReferenceRelations(): void
     {
         OwnerContext::withOwner(null, function (): void {
-            $this->reference->load([
+            $this->reference->loadMissing([
                 'media',
                 'socialProfiles',
                 'authors.titleAssignments.title.category',

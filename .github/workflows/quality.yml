@@ -414,7 +414,9 @@ jobs:
             tests/Feature/Wave2InfrastructureTest.php \
             tests/Unit/DatabaseFuzzyMatcherTest.php \
             tests/Feature/Discovery/PgTrgmMatchEquivalenceTest.php \
-            tests/Feature/EventSearchTest.php
+            tests/Feature/EventSearchTest.php \
+            tests/Feature/SearchFilterLabelsTest.php \
+            tests/Feature/SavedSearchPageTest.php
 
       - name: Verify production-only Composer installation
         run: |
