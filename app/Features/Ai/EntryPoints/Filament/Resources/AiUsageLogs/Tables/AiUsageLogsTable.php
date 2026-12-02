@@ -159,20 +159,18 @@ class AiUsageLogsTable
             throw new \InvalidArgumentException('Unsupported AI usage filter.');
         }
 
-        return once(static function () use ($column): array {
-            return AiUsageLog::query()
-                ->select($column)
-                ->whereNotNull($column)
-                ->when($column !== 'operation', fn (Builder $query): Builder => $query->where($column, '!=', ''))
-                ->distinct()
-                ->orderBy($column)
-                ->pluck($column, $column)
-                ->mapWithKeys(static fn (mixed $value, mixed $key): array => [
-                    (string) $key => $column === 'operation'
-                        ? str((string) $value)->replace('_', ' ')->headline()->toString()
-                        : (string) $value,
-                ])
-                ->all();
-        });
+        return once(static fn (): array => AiUsageLog::query()
+            ->select($column)
+            ->whereNotNull($column)
+            ->when($column !== 'operation', fn (Builder $query): Builder => $query->where($column, '!=', ''))
+            ->distinct()
+            ->orderBy($column)
+            ->pluck($column, $column)
+            ->mapWithKeys(static fn (mixed $value, mixed $key): array => [
+                (string) $key => $column === 'operation'
+                    ? str((string) $value)->replace('_', ' ')->headline()->toString()
+                    : (string) $value,
+            ])
+            ->all());
     }
 }
