@@ -1623,6 +1623,15 @@ describe('Event Search Filters', function () {
 
         expect($hits->total)->toBe(252)
             ->and($hits->eventIds)->toHaveCount(20);
+
+        $discovery = app(PostgresEventDiscovery::class);
+        $facts = $discovery->publicScheduleFactSet('Samadx', ['time_scope' => 'all']);
+        $lastPage = $discovery->paginatePublicScheduleOccurrences('Samadx', ['time_scope' => 'all'], 13, 20, 'time');
+
+        expect(array_unique($facts->eventIds))->toHaveCount(252)
+            ->and($facts->leaves)->toHaveCount(252)
+            ->and($lastPage['total'])->toBe(252)
+            ->and($lastPage['rows'])->toHaveCount(12);
     });
 
     it('updates event results live when search changes', function () {
