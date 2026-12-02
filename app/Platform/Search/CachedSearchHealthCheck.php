@@ -7,9 +7,6 @@ namespace App\Platform\Search;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
-use Illuminate\Cache\Repository;
-use Illuminate\Contracts\Cache\LockProvider;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -32,44 +29,12 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
 
         $ttl = max(1, (int) config('discovery.cache.ttls.health_check', 30));
 
-        if (! (bool) config('discovery.cache.enabled', true)) {
-            return $this->probeHealth();
-        }
-
-        $storeName = config('discovery.cache.store');
-        $store = Cache::store(is_string($storeName) && $storeName !== '' ? $storeName : null);
-        $key = self::CACHE_KEY.':'.$this->cache->version(self::VERSION_KEY);
-        $cached = $store->get($key);
-
-        if (is_bool($cached)) {
-            return $cached;
-        }
-
-        if (! $store instanceof Repository || ! $store->getStore() instanceof LockProvider) {
-            return false;
-        }
-
-        $lock = $store->getStore()->lock($key.':probe', 15);
-
-        if (! $lock->get()) {
-            return $store->get($key.':last') === true;
-        }
-
-        try {
-            $cached = $store->get($key);
-
-            if (is_bool($cached)) {
-                return $cached;
-            }
-
-            $healthy = $this->probeHealth();
-            $store->put($key.':last', $healthy, $ttl * 2);
-            $store->put($key, $healthy, $ttl);
-
-            return $healthy;
-        } finally {
-            $lock->release();
-        }
+        return $this->cache->rememberLastKnownBool(
+            self::VERSION_KEY,
+            self::CACHE_KEY,
+            $ttl,
+            fn (): bool => $this->probeHealth(),
+        );
     }
 
     public function bust(): void
