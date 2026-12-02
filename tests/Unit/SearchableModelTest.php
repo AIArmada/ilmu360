@@ -180,7 +180,7 @@ it('excludes unpublished references from public event search payloads', function
             $unpublishedReference->getKey(),
         ]);
 
-        $payload = $event->toSearchableArray();
+        $payload = $event->fresh()->toSearchableArray();
 
         expect($payload['reference_ids'])
             ->toContain((string) $publishedPendingReference->getKey())

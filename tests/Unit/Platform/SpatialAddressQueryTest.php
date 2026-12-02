@@ -29,6 +29,7 @@ function makePostgresEloquentBuilder(string $modelClass): EloquentBuilder
 {
     $mockConnection = Mockery::mock(Connection::class);
     $mockConnection->shouldReceive('getDriverName')->andReturn('pgsql');
+    $mockConnection->shouldReceive('getDatabaseName')->andReturn('test');
     $mockConnection->shouldReceive('getTablePrefix')->andReturn('');
     $mockConnection->shouldReceive('getQueryGrammar')->andReturn(new PostgresGrammar($mockConnection));
     $mockConnection->shouldReceive('getPostProcessor')->andReturn(new PostgresProcessor);

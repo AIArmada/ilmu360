@@ -681,17 +681,17 @@ it('starts fallback candidate paging at page one and continues past stale search
 
     $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($id): void {
         $mock->shouldReceive('searchIds')->once()
-            ->with('Different Fuzzy Candidate', ['time_scope' => 'all'], 100, 'time', 1)
+            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 1)
             ->andReturn(new EventSearchHitIds([], total: 0, candidateTotal: 101));
         $mock->shouldReceive('searchIds')->once()
-            ->with('Different Fuzzy Candidate', ['time_scope' => 'all'], 100, 'time', 2)
+            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 2)
             ->andReturn(new EventSearchHitIds([$id], total: 101, candidateTotal: 101));
     });
 
     request()->query->set('page', 2);
 
     $page = app(PublicScheduleDiscoveryService::class)->search(
-        query: 'Different Fuzzy Candidate',
+        query: 'Zqxv Jkqz',
         filters: ['time_scope' => 'all'],
         perPage: 1,
     );

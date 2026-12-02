@@ -58,6 +58,28 @@ final readonly class PublishedContractSchemasContributor implements DocumentSche
         $this->normalizeInstitutionWorkspace($document);
         $this->normalizeAccountEventLists($document);
         $this->normalizeEntityDetails($document);
+        $this->normalizeRequestIds($document);
+    }
+
+    private function normalizeRequestIds(OpenApi $document): void
+    {
+        foreach ([
+            ['/events/{event}/going', 'delete', 200],
+            ['/events/{event}/saved', 'delete', 200],
+            ['/events/{event}/registrations', 'post', 201],
+            ['/events/{event}/me', 'get', 200],
+            ['/institution-workspace', 'get', 200],
+            ['/me/events/going', 'get', 200],
+            ['/me/events/saved', 'get', 200],
+            ['/contributions/institutions', 'post', 201],
+            ['/contributions/persons', 'post', 201],
+        ] as [$path, $method, $status]) {
+            $schema = $this->responseSchema($document, $path, $method, $status);
+
+            if ($schema instanceof Schema && $this->propertyAt($schema->type, ['meta', 'request_id']) instanceof Type) {
+                $this->setProperty($schema, ['meta', 'request_id'], new StringType);
+            }
+        }
     }
 
     private function normalizeAdminResourceMetadata(OpenApi $document): void
