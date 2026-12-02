@@ -14,8 +14,6 @@ use Illuminate\Support\Str;
 final class Wave2RedisProbeJob implements ShouldQueue
 {
     use Queueable;
-
-    public function handle(): void {}
 }
 
 it('coordinates real Redis fills and releases locks after contention', function (): void {
