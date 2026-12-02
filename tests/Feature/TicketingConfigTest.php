@@ -48,3 +48,16 @@ it('preserves upstream resource configuration contracts', function (): void {
         ->and(config('filament-events.resources.venue_space_relation_managers'))->toBe([])
         ->and(config('filament-rewards.platform_program_ability'))->toBe('reward-platform');
 });
+
+it('inherits canonical Commerce defaults while preserving host policy', function (): void {
+    expect(config('affiliates.database.tables.credentials'))->not->toBeNull()
+        ->and(config('affiliates.database.tables.ownership_capabilities'))->not->toBeNull()
+        ->and(config('affiliates.database.tables.claims'))->not->toBeNull()
+        ->and(config('affiliates.database.tables.creative_asset_cleanups'))->not->toBeNull()
+        ->and(config('affiliates.payouts.multi_level.enabled'))->toBeFalse()
+        ->and(config('affiliates.upline.enabled'))->toBeFalse()
+        ->and(config('filament-affiliates.features.admin.ranks'))->toBeFalse()
+        ->and(config('filament-affiliates.exports.pdf_driver'))->not->toBeNull()
+        ->and(config('signals.defaults.primary_outcome_event_name'))->not->toBeNull()
+        ->and(config('rewards.payouts.methods'))->toBe(['bank_transfer']);
+});
