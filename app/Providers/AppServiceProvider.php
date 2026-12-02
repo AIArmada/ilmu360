@@ -134,6 +134,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(McpSurfaceRegistry::class);
 
         $this->app->bind(SignalRecorder::class, ProductSignalRecorder::class);
+        $this->app->scoped(\App\Platform\Mcp\McpAuthenticatedUserResolver::class);
         $this->app->scoped(VisitorCountryResolver::class);
         $this->app->alias(VisitorCountryResolver::class, VisitorCountryResolving::class);
         $this->app->scoped(LocationSlugResolver::class);

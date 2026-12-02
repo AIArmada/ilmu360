@@ -15,11 +15,10 @@ final readonly class EventMediaExtractionCacheStore
      */
     public function remember(string $identity, Closure $resolver): array
     {
-        $key = 'event-media-extraction:'.$identity;
         $ttl = max(1, (int) config('ai.features.event_media_extraction.cache_ttl_seconds', 900));
 
         /** @var array<string, mixed> $result */
-        $result = Cache::remember($key, $ttl, $resolver);
+        $result = Cache::remember('event-media-extraction:'.$identity, $ttl, $resolver);
 
         return $result;
     }

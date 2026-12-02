@@ -26,8 +26,16 @@ final readonly class ApiJsonResponseNormalizer
             return $response;
         }
 
-        $normalized = $this->normalizeErrorPayload($request, $payload, $response->getStatusCode());
-        $normalized = $this->appendRequestId($normalized, $request);
+        $requestId = ApiResponseFactory::requestId($request);
+        $response->headers->set('X-Request-ID', $requestId);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->remove('ETag');
+        $response->headers->remove('Last-Modified');
+
+        $normalized = $response->getStatusCode() >= 400
+            ? $this->normalizeErrorPayload($request, $payload, $response->getStatusCode())
+            : $payload;
+        $normalized = $this->appendRequestId($normalized, $requestId);
 
         if ($normalized !== $payload) {
             $response->setData($normalized);
@@ -54,10 +62,6 @@ final readonly class ApiJsonResponseNormalizer
      */
     private function normalizeErrorPayload(Request $request, array $payload, int $status): array
     {
-        if ($status < 400) {
-            return $payload;
-        }
-
         $message = $this->resolveErrorMessage($payload, $status);
         $validationErrors = is_array($payload['errors'] ?? null) ? $payload['errors'] : null;
         $error = is_array($payload['error'] ?? null) ? $payload['error'] : [];
@@ -86,10 +90,10 @@ final readonly class ApiJsonResponseNormalizer
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function appendRequestId(array $payload, Request $request): array
+    private function appendRequestId(array $payload, string $requestId): array
     {
         $meta = $this->meta($payload);
-        $meta['request_id'] = ApiResponseFactory::requestId($request);
+        $meta['request_id'] = $requestId;
 
         $payload['meta'] = $meta;
 

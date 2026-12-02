@@ -26,7 +26,9 @@ final class ApiResponseFactory
         }
 
         $header = $request->header('X-Request-ID');
-        $requestId = is_string($header) && trim($header) !== '' ? $header : (string) Str::uuid();
+        $requestId = is_string($header) && preg_match('/\A[A-Za-z0-9._:-]{1,128}\z/', $header) === 1
+            ? $header
+            : (string) Str::uuid();
         $request->attributes->set('api.request_id', $requestId);
 
         return $requestId;
