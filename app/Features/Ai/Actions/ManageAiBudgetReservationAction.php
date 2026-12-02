@@ -55,6 +55,28 @@ final readonly class ManageAiBudgetReservationAction
         }, 3);
     }
 
+    public function attachInvocation(string $id, string $invocationId): void
+    {
+        if (DB::transactionLevel() !== 0) {
+            throw new RuntimeException('AI invocation linkage requires an independent committed transaction.');
+        }
+
+        DB::transaction(function () use ($id, $invocationId): void {
+            $this->lockBudget();
+            $reservation = DB::table('ai_budget_reservations')->where('id', $id)->first();
+
+            if ($reservation === null || $reservation->settled_at !== null || $reservation->invocation_id !== null
+                || DB::table('ai_budget_reservations')->where('invocation_id', $invocationId)->exists()) {
+                throw new LogicException('AI reservation already used or unavailable.');
+            }
+
+            DB::table('ai_budget_reservations')->where('id', $id)->update([
+                'invocation_id' => $invocationId,
+                'updated_at' => now(),
+            ]);
+        }, 3);
+    }
+
     /** @param Closure(): ?float $recordUsage */
     public function recordInvocation(?string $id, string $invocationId, ?string $providerResponseId, Closure $recordUsage): void
     {
@@ -62,15 +84,19 @@ final readonly class ManageAiBudgetReservationAction
             $this->lockBudget();
             $actualCostUsd = $recordUsage();
 
-            if ($id === null) {
+            $reservation = $id === null
+                ? DB::table('ai_budget_reservations')->where('invocation_id', $invocationId)->first()
+                : DB::table('ai_budget_reservations')->where('id', $id)->first();
+
+            if ($reservation === null) {
+                if ($id !== null) {
+                    throw new LogicException('AI budget reservation not found.');
+                }
+
                 return;
             }
 
-            $reservation = DB::table('ai_budget_reservations')->where('id', $id)->first();
-
-            if ($reservation === null) {
-                throw new LogicException('AI budget reservation not found.');
-            }
+            $id = (string) $reservation->id;
 
             if (($reservation->invocation_id !== null && $reservation->invocation_id !== $invocationId)
                 || DB::table('ai_budget_reservations')->where('invocation_id', $invocationId)->where('id', '!=', $id)->exists()) {

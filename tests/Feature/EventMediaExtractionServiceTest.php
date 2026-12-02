@@ -65,7 +65,12 @@ function fakeOpenAiExtractionResponse(): array
 
 it('sends livewire image uploads with the detected mime type', function () {
     Http::fake([
-        'api.openai.com/*' => Http::response(fakeOpenAiExtractionResponse()),
+        'api.openai.com/*' => function () {
+            expect(DB::transactionLevel())->toBe(0)
+                ->and(DB::table('ai_budget_reservations')->sole()->invocation_id)->not->toBeNull();
+
+            return Http::response(fakeOpenAiExtractionResponse());
+        },
     ]);
 
     $component = Livewire::test(Create::class)

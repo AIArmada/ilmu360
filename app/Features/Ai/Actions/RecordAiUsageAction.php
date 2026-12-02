@@ -12,6 +12,7 @@ use Laravel\Ai\Events\AgentStreamed;
 use Laravel\Ai\Events\AudioGenerated;
 use Laravel\Ai\Events\EmbeddingsGenerated;
 use Laravel\Ai\Events\ImageGenerated;
+use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\Reranked;
 use Laravel\Ai\Events\TranscriptionGenerated;
 use Laravel\Ai\Responses\Data\TextUsage;
@@ -26,6 +27,15 @@ class RecordAiUsageAction
         private AiBudgetReservationContext $reservationContext,
         private ManageAiBudgetReservationAction $reservations,
     ) {}
+
+    public function starting(PromptingAgent $event): void
+    {
+        $reservationId = $this->reservationContext->current();
+
+        if ($reservationId !== null) {
+            $this->reservations->attachInvocation($reservationId, $event->invocationId);
+        }
+    }
 
     public function handle(
         AgentPrompted|AgentStreamed|ImageGenerated|TranscriptionGenerated|EmbeddingsGenerated|Reranked|AudioGenerated $event
@@ -52,7 +62,7 @@ class RecordAiUsageAction
             ? $this->reservationContext->current()
             : null;
 
-        $providerResponseId = $reservationId !== null && $event instanceof AgentPrompted
+        $providerResponseId = $event instanceof AgentPrompted && ! $event instanceof AgentStreamed
             ? $this->providerResponseId($event)
             : null;
 

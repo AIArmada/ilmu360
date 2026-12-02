@@ -296,3 +296,38 @@ function runAiBudgetRace(string $database, string $mode, string $reservation = '
         File::deleteDirectory($directory);
     }
 }
+
+it('retains the invocation identity before a paid request and settles late usage without request context', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 1.0);
+    $budget = app(AiBudget::class);
+    $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
+    $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
+
+    $id = $budget->execute('event_media_extraction', 'openai', 'test', 0.75, function () use ($context, $reservations): string {
+        $id = (string) $context->current();
+        $reservations->attachInvocation($id, 'late-invocation');
+
+        expect(fn () => $reservations->attachInvocation($id, 'duplicate-invocation'))->toThrow(LogicException::class);
+
+        return $id;
+    });
+
+    expect($context->current())->toBeNull()
+        ->and(DB::table('ai_budget_reservations')->where('id', $id)->value('invocation_id'))->toBe('late-invocation');
+
+    $reservations->recordInvocation(null, 'late-invocation', 'resp_recovered', static function (): float {
+        AiUsageLog::query()->create([
+            'invocation_id' => 'late-invocation',
+            'operation' => 'agent_prompt',
+            'provider' => 'openai',
+            'cost_usd' => 0.25,
+            'currency' => 'USD',
+        ]);
+
+        return 0.25;
+    });
+
+    expect(DB::table('ai_budget_reservations')->where('id', $id)->value('provider_request_id'))->toBe('resp_recovered')
+        ->and(DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->not->toBeNull()
+        ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.75)->decision)->toBe('allow');
+});
