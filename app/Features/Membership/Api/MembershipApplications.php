@@ -14,6 +14,9 @@ interface MembershipApplications
      */
     public function forApplicant(string $accountId): array;
 
+    /** @return array{items: list<MembershipApplicationDetail>, has_more: bool} */
+    public function forApplicantPage(string $accountId, int $page, int $perPage): array;
+
     public function find(string $applicationId): ?MembershipApplicationDetail;
 
     /**

@@ -563,3 +563,69 @@ function memberParityPhone(): string
 {
     return '+6011'.random_int(10000000, 99999999);
 }
+
+it('paginates member contribution queues independently and preserves reviewer authorization', function (): void {
+    [$member, $institution] = memberParityAccessContext('admin');
+    $other = User::factory()->create();
+    $unrelated = Institution::factory()->create(['status' => 'verified']);
+    $common = [
+        'type' => ContributionRequestType::Update,
+        'subject_type' => ContributionSubjectType::Institution,
+        'entity_type' => $institution->getMorphClass(),
+        'status' => ContributionRequestStatus::Pending,
+    ];
+    $own = ContributionRequest::factory()->create($common + [
+        'entity_id' => $unrelated->getKey(),
+        'proposer_id' => $member->getKey(),
+    ]);
+    $reviewable = ContributionRequest::factory()->create($common + [
+        'entity_id' => $institution->getKey(),
+        'proposer_id' => $other->getKey(),
+    ]);
+    ContributionRequest::factory()->create($common + [
+        'entity_id' => $unrelated->getKey(),
+        'proposer_id' => $other->getKey(),
+    ]);
+    $server = MemberServer::actingAs($member);
+
+    $first = memberMcpStructuredContent($server->tool(MemberListContributionRequestsTool::class, ['page' => 1, 'per_page' => 1])->assertOk());
+    $second = memberMcpStructuredContent($server->tool(MemberListContributionRequestsTool::class, ['page' => 2, 'per_page' => 1])->assertOk());
+
+    expect(array_column($first['data']['my_requests'], 'id'))->toBe([$own->getKey()])
+        ->and(array_column($first['data']['pending_approvals'], 'id'))->toBe([$reviewable->getKey()])
+        ->and($first['meta']['my_requests']['has_more'])->toBeFalse()
+        ->and($first['meta']['pending_approvals']['has_more'])->toBeFalse()
+        ->and($second['data']['my_requests'])->toBe([])
+        ->and($second['data']['pending_approvals'])->toBe([]);
+});
+
+it('paginates membership applications with a stable ordering and account scope', function (): void {
+    [$member] = memberParityAccessContext('admin');
+    $other = User::factory()->create();
+    $applications = collect();
+
+    foreach ([$member, $member, $other] as $applicant) {
+        $institution = Institution::factory()->create(['status' => 'verified']);
+        $application = OwnerContext::withOwner(null, fn () => MembershipApplication::factory()->create([
+            'subject_type' => MemberSubjectType::Institution->value,
+            'subject_id' => $institution->getKey(),
+            'applicant_id' => $applicant->getKey(),
+            'status' => ApplicationStatus::Pending,
+            'created_at' => now()->startOfDay(),
+        ]));
+
+        if ($applicant->is($member)) {
+            $applications->push((string) $application->getKey());
+        }
+    }
+
+    $expected = $applications->sortDesc()->values()->all();
+    $server = MemberServer::actingAs($member);
+    $first = memberMcpStructuredContent($server->tool(MemberListMembershipApplicationsTool::class, ['per_page' => 1])->assertOk());
+    $second = memberMcpStructuredContent($server->tool(MemberListMembershipApplicationsTool::class, ['page' => 2, 'per_page' => 1])->assertOk());
+
+    expect(array_column($first['data'], 'id'))->toBe([$expected[0]])
+        ->and($first['meta']['has_more'])->toBeTrue()
+        ->and(array_column($second['data'], 'id'))->toBe([$expected[1]])
+        ->and($second['meta']['has_more'])->toBeFalse();
+});

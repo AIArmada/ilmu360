@@ -52,9 +52,32 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
             ->where('applicant_id', $accountId)
             ->with(['reviewer', 'media'])
             ->latest('created_at')
+            ->orderByDesc('id')
             ->get()
             ->map(fn (Model $application): MembershipApplicationDetail => MembershipValueMapper::applicationDetail($application, $this->subjectCatalog))
             ->all());
+    }
+
+    public function forApplicantPage(string $accountId, int $page, int $perPage): array
+    {
+        return OwnerContext::withOwner(null, function () use ($accountId, $page, $perPage): array {
+            $applications = $this->query()
+                ->where('applicant_id', $accountId)
+                ->with(['reviewer', 'media'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->offset(($page - 1) * $perPage)
+                ->limit($perPage + 1)
+                ->get();
+
+            return [
+                'items' => $applications->take($perPage)
+                    ->map(fn (Model $application): MembershipApplicationDetail => MembershipValueMapper::applicationDetail($application, $this->subjectCatalog))
+                    ->values()
+                    ->all(),
+                'has_more' => $applications->count() > $perPage,
+            ];
+        });
     }
 
     public function find(string $applicationId): ?MembershipApplicationDetail

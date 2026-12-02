@@ -38,16 +38,17 @@ final readonly class MemberContributionWorkflowService
         $requestIds = $this->contributionRequestReader->requestIdsForProposer((string) $actor->getKey());
 
         $myRequests = $requestIds === []
-            ? ContributionRequest::query()->whereRaw('1 = 0')->get()
+            ? new \Illuminate\Database\Eloquent\Collection
             : ContributionRequest::query()
                 ->whereKey($requestIds)
                 ->with(['entity', 'proposer', 'reviewer'])
                 ->latest('created_at')
+                ->orderByDesc('id')
                 ->get();
 
         $pendingApprovals = ContributionRequest::query()
             ->whereKey($this->contributionReviewAccess->pendingRequestIds((string) $actor->getKey()))
-            ->with(['entity', 'proposer'])
+            ->with(['entity', 'proposer', 'reviewer'])
             ->latest('created_at')
             ->get();
 
@@ -55,6 +56,48 @@ final readonly class MemberContributionWorkflowService
             'data' => [
                 'my_requests' => array_values($myRequests->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all()),
                 'pending_approvals' => array_values($pendingApprovals->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all()),
+            ],
+        ];
+    }
+
+    /**
+     * @return array{
+     *     data: array{my_requests: list<array<string, mixed>>, pending_approvals: list<array<string, mixed>>},
+     *     meta: array{page: int, per_page: int, my_requests: array{has_more: bool}, pending_approvals: array{has_more: bool}}
+     * }
+     */
+    public function listPage(User $actor, int $page, int $perPage): array
+    {
+        $accountId = (string) $actor->getKey();
+        $mine = ContributionRequest::query()
+            ->where('proposer_id', $accountId)
+            ->with(['entity', 'proposer', 'reviewer'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage + 1)
+            ->get();
+
+        $review = $this->contributionReviewAccess->pendingRequestIdsPage($accountId, $page, $perPage);
+        $pending = $review['ids'] === []
+            ? new \Illuminate\Database\Eloquent\Collection
+            : ContributionRequest::query()
+                ->whereKey($review['ids'])
+                ->with(['entity', 'proposer', 'reviewer'])
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get();
+
+        return [
+            'data' => [
+                'my_requests' => $mine->take($perPage)->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->values()->all(),
+                'pending_approvals' => $pending->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->values()->all(),
+            ],
+            'meta' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'my_requests' => ['has_more' => $mine->count() > $perPage],
+                'pending_approvals' => ['has_more' => $review['has_more']],
             ],
         ];
     }
