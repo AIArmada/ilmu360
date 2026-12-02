@@ -26,6 +26,10 @@ final class PassportKeyProvisioner
             return;
         }
 
+        if (filled($privateKey) || filled($publicKey)) {
+            throw new RuntimeException('The explicitly configured Passport RSA key pair is invalid or incomplete.');
+        }
+
         if (self::loadKeyPairFromDefaultPaths()) {
             return;
         }
@@ -122,16 +126,12 @@ final class PassportKeyProvisioner
         $lockHandle = @fopen($lockPath, 'c+');
 
         if ($lockHandle === false) {
-            self::writeKeyPair($privatePath, $publicPath);
-
-            return;
+            throw new RuntimeException('Unable to open the Passport key generation lock.');
         }
 
         try {
             if (! flock($lockHandle, LOCK_EX)) {
-                self::writeKeyPair($privatePath, $publicPath);
-
-                return;
+                throw new RuntimeException('Unable to acquire the Passport key generation lock.');
             }
 
             if (self::loadKeyPairFromDefaultPaths()) {

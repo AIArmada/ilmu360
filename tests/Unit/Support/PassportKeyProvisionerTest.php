@@ -138,3 +138,38 @@ it('refuses to generate missing or mismatched passport keys outside local and te
         File::deleteDirectory($sandboxPath);
     }
 });
+
+it('does not silently replace explicitly configured invalid passport keys with default files', function (): void {
+    $sandboxPath = storage_path('framework/testing/passport-invalid-config-'.Str::uuid());
+    File::ensureDirectoryExists($sandboxPath);
+
+    $originalPrivateKey = config('passport.private_key');
+    $originalPublicKey = config('passport.public_key');
+    $originalKeyPath = Passport::keyPath('oauth-private.key');
+    $key = RSA::createKey(2048);
+
+    Passport::loadKeysFrom($sandboxPath);
+    File::put(Passport::keyPath('oauth-private.key'), (string) $key);
+    File::put(Passport::keyPath('oauth-public.key'), (string) $key->getPublicKey());
+
+    try {
+        config()->set('passport.private_key', 'invalid-key');
+        config()->set('passport.public_key', (string) $key->getPublicKey());
+
+        expect(fn () => PassportKeyProvisioner::ensure())->toThrow(RuntimeException::class, 'explicitly configured Passport RSA key pair')
+            ->and(config('passport.private_key'))->toBe('invalid-key')
+            ->and(File::get(Passport::keyPath('oauth-private.key')))->toBe((string) $key);
+
+        config()->set('passport.private_key', null);
+        config()->set('passport.public_key', null);
+
+        PassportKeyProvisioner::ensure();
+
+        expect(config('passport.private_key'))->toBe((string) $key);
+    } finally {
+        config()->set('passport.private_key', $originalPrivateKey);
+        config()->set('passport.public_key', $originalPublicKey);
+        Passport::loadKeysFrom(dirname($originalKeyPath));
+        File::deleteDirectory($sandboxPath);
+    }
+});
