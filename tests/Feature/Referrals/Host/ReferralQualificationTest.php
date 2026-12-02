@@ -123,7 +123,7 @@ it('qualifies the first accepted registration and fulfils points plus the single
         occurredAt: $registeredAt,
     );
     Queue::assertPushed(QualifyReferralFromShareOutcomeJob::class, fn (QualifyReferralFromShareOutcomeJob $job): bool => $job->businessKey === $sourceKey);
-    (new QualifyReferralFromShareOutcomeJob($sourceKey))->handle();
+    new QualifyReferralFromShareOutcomeJob($sourceKey)->handle();
 
     $invite->refresh();
     $rewards = ReferralReward::query()->where('invite_id', $invite->getKey())->orderBy('side')->get();
@@ -162,7 +162,7 @@ it('qualifies the first accepted registration and fulfils points plus the single
         actor: $invitee,
         occurredAt: $checkin->checked_in_at,
     );
-    (new QualifyReferralFromShareOutcomeJob($checkinKey))->handle();
+    new QualifyReferralFromShareOutcomeJob($checkinKey)->handle();
 
     expect(ReferralReward::query()->where('invite_id', $invite->getKey())->count())->toBe(2)
         ->and(RewardAward::query()->where('source_business_key', 'referrals:qualified:'.$invite->getKey().':referrer')->count())->toBe(1)
@@ -192,7 +192,7 @@ it('qualifies a staff-verified check-in when no registration was recorded first'
         occurredAt: $checkin->checked_in_at,
     );
     Queue::assertPushed(QualifyReferralFromShareOutcomeJob::class);
-    (new QualifyReferralFromShareOutcomeJob($sourceKey))->handle();
+    new QualifyReferralFromShareOutcomeJob($sourceKey)->handle();
 
     expect($invite->refresh()->status)->toBe(ReferralInviteStatus::Rewarded)
         ->and($invite->qualification_business_key)->toBe($sourceKey)
@@ -218,9 +218,9 @@ it('preserves both rewards when a reversal job arrives before the source is inva
         actor: $invitee,
         occurredAt: $registration->registered_at,
     );
-    (new QualifyReferralFromShareOutcomeJob($sourceKey))->handle();
+    new QualifyReferralFromShareOutcomeJob($sourceKey)->handle();
 
-    (new ReverseReferralRewardsForShareOutcomeJob($sourceKey, 'registration-cancelled'))->handle();
+    new ReverseReferralRewardsForShareOutcomeJob($sourceKey, 'registration-cancelled')->handle();
 
     $rewards = ReferralReward::query()->where('invite_id', $invite->getKey())->get();
     $voucherReward = $rewards->firstWhere('side', ReferralRewardSide::Referee);
@@ -249,12 +249,12 @@ it('reverses fulfilled points and voucher sides when the qualifying source is ca
     ]);
     $sourceKey = ShareOutcomeBusinessKey::eventRegistration((string) $registration->getKey());
     app(AffiliatesShareTrackingService::class)->recordOutcome(ShareOutcomeType::EventRegistration, $sourceKey, actor: $invitee, occurredAt: $registeredAt);
-    (new QualifyReferralFromShareOutcomeJob($sourceKey))->handle();
+    new QualifyReferralFromShareOutcomeJob($sourceKey)->handle();
 
     $registration->forceFill(['status' => 'cancelled'])->save();
     app(ShareOutcomeReversals::class)->reverse($sourceKey, 'registration-cancelled');
     Queue::assertPushed(ReverseReferralRewardsForShareOutcomeJob::class, fn (ReverseReferralRewardsForShareOutcomeJob $job): bool => $job->businessKey === $sourceKey);
-    (new ReverseReferralRewardsForShareOutcomeJob($sourceKey, 'registration-cancelled'))->handle();
+    new ReverseReferralRewardsForShareOutcomeJob($sourceKey, 'registration-cancelled')->handle();
 
     $rewards = ReferralReward::query()->where('invite_id', $invite->getKey())->get();
     $voucherReward = $rewards->firstWhere('side', ReferralRewardSide::Referee);
