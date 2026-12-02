@@ -56,7 +56,6 @@ return [
             'create_order' => true,
             'create_event_registrations' => true,
             'record_checkout_share_provenance' => true,
-            'issue_event_passes' => true,
             'dispatch_documents' => true,
         ],
         'order' => [
@@ -73,7 +72,6 @@ return [
             'create_order',
             'create_event_registrations',
             'record_checkout_share_provenance',
-            'issue_event_passes',
             'dispatch_documents',
             'commit_scoped_capacity',
         ],
