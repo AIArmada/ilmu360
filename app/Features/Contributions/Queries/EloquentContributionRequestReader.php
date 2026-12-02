@@ -6,7 +6,6 @@ namespace App\Features\Contributions\Queries;
 
 use App\Features\Contributions\Api\ContributionRequestReader;
 use App\Features\Contributions\Support\ContributionModel;
-use Illuminate\Database\Query\Builder;
 
 final readonly class EloquentContributionRequestReader implements ContributionRequestReader
 {
@@ -39,16 +38,6 @@ final readonly class EloquentContributionRequestReader implements ContributionRe
             ->value('id');
 
         return $id !== null ? (string) $id : null;
-    }
-
-    public function entityReferences(string $entityType, string $qualifiedEntityKey): Builder
-    {
-        $query = ContributionModel::modelClass()::query();
-
-        return $query->where('entity_type', $entityType)
-            ->whereColumn($query->getModel()->qualifyColumn('entity_id'), $qualifiedEntityKey)
-            ->selectRaw('1')
-            ->toBase();
     }
 
     public function pendingRequestIdForEntity(string $entityType, string $entityId): ?string

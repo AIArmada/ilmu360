@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Api;
 
-use Illuminate\Database\Query\Builder;
-
 /**
  * Public read and write boundary for membership applications.
  */
@@ -18,8 +16,6 @@ interface MembershipApplications
 
     /** @return array{items: list<MembershipApplicationDetail>, has_more: bool} */
     public function forApplicantPage(string $accountId, int $page, int $perPage): array;
-
-    public function subjectReferences(string $subjectType, string $qualifiedSubjectKey): Builder;
 
     public function find(string $applicationId): ?MembershipApplicationDetail;
 

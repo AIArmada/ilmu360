@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Institutions\Actions;
 
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
-use App\Features\Contributions\Api\ContributionRequestReader;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Membership\Api\MembershipApplications;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -54,8 +52,6 @@ final readonly class PruneOrphanedInstitutionsAction
     {
         $model = new Institution;
         $key = $model->getQualifiedKeyName();
-        $contributions = app(ContributionRequestReader::class)->entityReferences($model->getMorphClass(), $key);
-        $applications = app(MembershipApplications::class)->subjectReferences($model->getMorphClass(), $key);
         $involvements = EventInvolvement::query()
             ->where('involveable_type', $model->getMorphClass())
             ->whereColumn('involveable_id', $key);
@@ -71,8 +67,8 @@ final readonly class PruneOrphanedInstitutionsAction
             ->whereDoesntHave('venues')
             ->whereDoesntHave('spaces')
             ->whereDoesntHave('persons')
-            ->whereNotExists($contributions)
-            ->whereNotExists($applications)
+            ->whereDoesntHave('contributionRequests')
+            ->whereDoesntHave('membershipApplications')
             ->whereNotExists($involvements->toBase()->selectRaw('1'));
     }
 }

@@ -23,9 +23,11 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Image\Enums\Fit;
@@ -104,6 +106,12 @@ class Venue extends PackageVenue implements AuditableContract, HasAddressRelated
             app(StampVenueStatusTransitionAction::class)->handle($venue);
         });
 
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function contributionRequests(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
     }
 
     /**

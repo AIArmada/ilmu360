@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Features\Places\Actions;
 
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use App\Features\Contributions\Api\ContributionRequestReader;
 use App\Features\Places\Actions\Venues\DeleteVenueAction;
 use App\Features\Places\Api\PruneOrphanedVenues;
 use App\Features\Places\Models\Venue;
@@ -55,7 +54,6 @@ final readonly class PruneOrphanedVenuesAction implements PruneOrphanedVenues
     {
         $model = new Venue;
         $key = $model->getQualifiedKeyName();
-        $contributions = app(ContributionRequestReader::class)->entityReferences($model->getMorphClass(), $key);
         $locations = EventLocation::query()->whereColumn('venue_id', $key);
 
         return Venue::query()
@@ -66,7 +64,7 @@ final readonly class PruneOrphanedVenuesAction implements PruneOrphanedVenues
             ->whereDoesntHave('childVenues')
             ->whereDoesntHave('institutions')
             ->whereDoesntHave('media')
-            ->whereNotExists($contributions)
+            ->whereDoesntHave('contributionRequests')
             ->whereNotExists($locations->toBase()->selectRaw('1'));
     }
 }

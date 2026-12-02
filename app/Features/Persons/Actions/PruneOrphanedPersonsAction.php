@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Actions;
 
-use App\Features\Contributions\Api\ContributionRequestReader;
-use App\Features\Membership\Api\MembershipApplications;
 use App\Features\Persons\Api\PruneOrphanedPersons;
 use App\Features\Persons\Models\Person;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,11 +50,6 @@ final readonly class PruneOrphanedPersonsAction implements PruneOrphanedPersons
     /** @return Builder<Person> */
     private function candidates(Carbon $threshold): Builder
     {
-        $model = new Person;
-        $key = $model->getQualifiedKeyName();
-        $contributions = app(ContributionRequestReader::class)->entityReferences($model->getMorphClass(), $key);
-        $applications = app(MembershipApplications::class)->subjectReferences($model->getMorphClass(), $key);
-
         return Person::query()
             ->where('status', 'pending')
             ->where('created_at', '<', $threshold)
@@ -67,7 +60,7 @@ final readonly class PruneOrphanedPersonsAction implements PruneOrphanedPersons
             ->whereDoesntHave('follows')
             ->whereDoesntHave('media')
             ->whereDoesntHave('institutions')
-            ->whereNotExists($contributions)
-            ->whereNotExists($applications);
+            ->whereDoesntHave('contributionRequests')
+            ->whereDoesntHave('membershipApplications');
     }
 }

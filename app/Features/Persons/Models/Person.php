@@ -558,6 +558,18 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         return $this->belongsTo(MorphModelResolver::resolve('user'), 'verified_by');
     }
 
+    /** @return MorphMany<Model, $this> */
+    public function contributionRequests(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
+    }
+
+    /** @return MorphMany<Model, $this> */
+    public function membershipApplications(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('membership_application'), 'subject');
+    }
+
     /**
      * @return MorphMany<Model, $this>
      */
