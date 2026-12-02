@@ -31,11 +31,11 @@ final class SubmitterContactPresenter
     {
         return OwnerContext::withOwner(null, function () use ($event): array {
             $event->loadMissing([
-                'submissions.contactMethods',
-                'submissions.submitter',
+                'latestSubmission.contactMethods',
+                'latestSubmission.submitter',
             ]);
 
-            $submission = self::latestSubmission($event);
+            $submission = $event->latestSubmission;
 
             if ($submission instanceof EventSubmission) {
                 return self::contactPartsForSubmission($submission);
@@ -94,26 +94,6 @@ final class SubmitterContactPresenter
         }
 
         return 'https://wa.me/'.$identifier;
-    }
-
-    private static function latestSubmission(Event $event): ?EventSubmission
-    {
-        if ($event->relationLoaded('submissions')) {
-            /** @var EventSubmission|null $submission */
-            $submission = $event->submissions
-                ->sortByDesc(fn (EventSubmission $submission): int => $submission->created_at?->getTimestamp() ?? 0)
-                ->first();
-
-            return $submission;
-        }
-
-        /** @var EventSubmission|null $submission */
-        $submission = $event->submissions()
-            ->with(['contactMethods', 'submitter'])
-            ->latest()
-            ->first();
-
-        return $submission;
     }
 
     private static function submissionContactValue(EventSubmission $submission, ContactMethodType $type): ?string

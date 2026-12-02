@@ -148,6 +148,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read EventLocation|null $primaryLocation
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventClassification> $classifications
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventSubmission> $submissions
+ * @property-read EventSubmission|null $latestSubmission
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventEscalation> $escalations
  * @property Carbon|null $updated_at
  * @property Carbon|null $created_at
@@ -1901,6 +1902,15 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $relation = $this->hasMany(EventSubmission::class);
 
         return $relation;
+    }
+
+    /** @return HasOne<EventSubmission, $this> */
+    public function latestSubmission(): HasOne
+    {
+        return $this->hasOne(EventSubmission::class)
+            ->orderByRaw('created_at desc nulls last')
+            ->orderByDesc('id')
+            ->limit(1);
     }
 
     /**
