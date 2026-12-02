@@ -97,13 +97,20 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
         foreach ($groups as $group => $ids) {
             $ids = array_values($ids);
 
-            match ($group) {
-                'area_assignments' => $this->primeNames($this->adminAreaNames, $ids, $this->selectionCatalog->addressAreaNamesByIds(...)),
-                'institution_id' => $this->primeNames($this->institutionNames, $ids, $this->institutions->displayNamesByIds(...)),
-                'venue_id' => $this->primeNames($this->venueNames, $ids, $this->places->venueNamesByIds(...)),
-                'person_ids' => $this->primeNames($this->personNames, $ids, $this->persons->namesByIds(...)),
-                default => null,
-            };
+            switch ($group) {
+                case 'area_assignments':
+                    $this->primeNames($this->adminAreaNames, $ids, $this->selectionCatalog->addressAreaNamesByIds(...));
+                    break;
+                case 'institution_id':
+                    $this->primeNames($this->institutionNames, $ids, $this->institutions->displayNamesByIds(...));
+                    break;
+                case 'venue_id':
+                    $this->primeNames($this->venueNames, $ids, $this->places->venueNamesByIds(...));
+                    break;
+                case 'person_ids':
+                    $this->primeNames($this->personNames, $ids, $this->persons->namesByIds(...));
+                    break;
+            }
         }
     }
 
