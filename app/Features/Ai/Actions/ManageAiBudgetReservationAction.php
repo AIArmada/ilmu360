@@ -51,9 +51,9 @@ final readonly class ManageAiBudgetReservationAction
     }
 
     /** @param Closure(): ?float $recordUsage */
-    public function recordInvocation(?string $id, string $invocationId, Closure $recordUsage): void
+    public function recordInvocation(?string $id, string $invocationId, ?string $providerResponseId, Closure $recordUsage): void
     {
-        DB::transaction(function () use ($id, $invocationId, $recordUsage): void {
+        DB::transaction(function () use ($id, $invocationId, $providerResponseId, $recordUsage): void {
             $this->lockBudget();
             $actualCostUsd = $recordUsage();
 
@@ -67,9 +67,29 @@ final readonly class ManageAiBudgetReservationAction
                 throw new LogicException('AI budget reservation not found.');
             }
 
-            if ($reservation->settled_at !== null
-                || ($reservation->invocation_id !== null && $reservation->invocation_id !== $invocationId)
+            if (($reservation->invocation_id !== null && $reservation->invocation_id !== $invocationId)
                 || DB::table('ai_budget_reservations')->where('invocation_id', $invocationId)->where('id', '!=', $id)->exists()) {
+                return;
+            }
+
+            if ($providerResponseId !== null && ($reservation->provider !== 'openai'
+                || ($reservation->provider_request_id !== null && $reservation->provider_request_id !== $providerResponseId)
+                || DB::table('ai_budget_reservations')->where('provider', 'openai')->where('provider_request_id', $providerResponseId)->where('id', '!=', $id)->exists())) {
+                return;
+            }
+
+            if ($reservation->settled_at !== null) {
+                if ($reservation->invocation_id === null && $providerResponseId !== null && $reservation->provider_request_id === $providerResponseId) {
+                    DB::table('ai_budget_reservations')->where('id', $id)->update([
+                        'invocation_id' => $invocationId,
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                return;
+            }
+
+            if ($reservation->provider_request_id !== null && $reservation->provider_request_id !== $providerResponseId) {
                 return;
             }
 
@@ -78,6 +98,7 @@ final readonly class ManageAiBudgetReservationAction
 
             DB::table('ai_budget_reservations')->where('id', $id)->update([
                 'invocation_id' => $invocationId,
+                'provider_request_id' => $providerResponseId,
                 'actual_cost_usd' => $knownCost ? $actualCostUsd : null,
                 'settled_at' => $knownCost ? $now : null,
                 'updated_at' => $now,
@@ -105,11 +126,11 @@ final readonly class ManageAiBudgetReservationAction
                 return;
             }
 
-            if ($reservation->settled_at !== null || $reservation->provider_request_id !== null) {
+            if ($reservation->settled_at !== null || ($reservation->provider_request_id !== null && $reservation->provider_request_id !== $providerRequestId)) {
                 throw new InvalidArgumentException('Reservation already settled or linked to different evidence.');
             }
 
-            if (DB::table('ai_budget_reservations')->where('provider', $provider)->where('provider_request_id', $providerRequestId)->exists()) {
+            if (DB::table('ai_budget_reservations')->where('provider', $provider)->where('provider_request_id', $providerRequestId)->where('id', '!=', $id)->exists()) {
                 throw new InvalidArgumentException('Provider request evidence is already assigned to another reservation.');
             }
 

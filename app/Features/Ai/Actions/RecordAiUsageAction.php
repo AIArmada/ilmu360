@@ -14,6 +14,7 @@ use Laravel\Ai\Events\EmbeddingsGenerated;
 use Laravel\Ai\Events\ImageGenerated;
 use Laravel\Ai\Events\Reranked;
 use Laravel\Ai\Events\TranscriptionGenerated;
+use Laravel\Ai\Responses\AgentResponse;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -52,7 +53,11 @@ class RecordAiUsageAction
             ? $this->reservationContext->current()
             : null;
 
-        $this->reservations->recordInvocation($reservationId, $event->invocationId, static function () use ($payload): ?float {
+        $providerResponseId = $reservationId !== null && $event instanceof AgentPrompted
+            ? $this->providerResponseId($event)
+            : null;
+
+        $this->reservations->recordInvocation($reservationId, $event->invocationId, $providerResponseId, static function () use ($payload): ?float {
             $log = AiUsageLog::query()->firstOrCreate(
                 ['invocation_id' => $payload['invocation_id']],
                 $payload,
@@ -62,6 +67,19 @@ class RecordAiUsageAction
 
             return $log->getAttribute('currency') === 'USD' && is_numeric($cost) ? (float) $cost : null;
         });
+    }
+
+    private function providerResponseId(AgentPrompted $event): ?string
+    {
+        $response = $event->response;
+
+        if (! $response instanceof AgentResponse || $response->meta->provider !== 'openai' || $response->steps->count() !== 1) {
+            return null;
+        }
+
+        $id = $response->raw?->json('id');
+
+        return is_string($id) && strlen($id) <= 191 && preg_match('/^resp_[A-Za-z0-9_-]+$/D', $id) === 1 ? $id : null;
     }
 
     /**

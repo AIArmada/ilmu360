@@ -6,6 +6,8 @@ use App\Features\Events\Persistence\EventMediaExtractionCacheStore;
 use App\Features\Events\Services\EventMediaExtractionService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
@@ -81,7 +83,8 @@ it('sends livewire image uploads with the detected mime type', function () {
         ->extract(sourceForEventMediaExtraction($file))
         ->toArray();
 
-    expect($payload['title'])->toBe('Majlis Ilmu');
+    expect($payload['title'])->toBe('Majlis Ilmu')
+        ->and(DB::table('ai_budget_reservations')->sole()->provider_request_id)->toBe('resp_test');
 
     $request = Http::recorded()[0][0] ?? null;
 
@@ -135,7 +138,7 @@ it('rejects oversized extraction sources before invoking the provider', function
 
 it('reuses an extraction only for the same authenticated account and model', function (): void {
     config()->set('ai.features.event_media_extraction.model', 'gpt-6.1-sol');
-    Http::fake(['api.openai.com/*' => Http::response(fakeOpenAiExtractionResponse())]);
+    Http::fake(['api.openai.com/*' => fn () => Http::response(array_replace(fakeOpenAiExtractionResponse(), ['id' => 'resp_'.Str::uuid()]))]);
     $source = sourceForEventMediaExtraction(UploadedFile::fake()->image('poster.jpg', 120, 160));
     $this->actingAs(App\Models\User::factory()->create());
 

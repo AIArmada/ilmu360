@@ -86,8 +86,8 @@ it('settles a confirmed charge once and avoids counting the usage log twice', fu
             return 0.25;
         };
 
-        $reservations->recordInvocation((string) $id, 'budget-settlement-test', $record);
-        $reservations->recordInvocation((string) $id, 'budget-settlement-test', $record);
+        $reservations->recordInvocation((string) $id, 'budget-settlement-test', 'resp_budget_settlement', $record);
+        $reservations->recordInvocation((string) $id, 'budget-settlement-test', 'resp_budget_settlement', $record);
     });
 
     expect($context->current())->toBeNull()
@@ -101,7 +101,7 @@ it('keeps usage and reservation settlement atomic when recording fails', functio
     $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
 
     expect(fn () => $budget->execute('event_media_extraction', 'openai', 'test', 0.75, function () use ($context, $reservations): void {
-        $reservations->recordInvocation($context->current(), 'interrupted-usage', static function (): never {
+        $reservations->recordInvocation($context->current(), 'interrupted-usage', null, static function (): never {
             AiUsageLog::query()->create([
                 'invocation_id' => 'interrupted-usage',
                 'operation' => 'agent_prompt',
@@ -153,4 +153,45 @@ it('rejects nested reservations before creating another financial obligation', f
     });
 
     expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->count())->toBe(1);
+});
+
+it('links a late invocation to the same manually reconciled provider response without double charging', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 1.0);
+    $budget = app(AiBudget::class);
+    $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
+    $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
+    $actor = App\Models\User::factory()->create();
+    $id = (string) $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
+
+    $reservations->reconcile($id, 'openai', 'resp_late', 0.25, (string) $actor->getKey());
+    $reservations->recordInvocation($id, 'late-usage', 'resp_late', static function (): float {
+        AiUsageLog::query()->firstOrCreate(['invocation_id' => 'late-usage'], [
+            'operation' => 'agent_prompt',
+            'provider' => 'openai',
+            'cost_usd' => 0.25,
+            'currency' => 'USD',
+        ]);
+
+        return 0.25;
+    });
+
+    expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->where('id', $id)->value('invocation_id'))->toBe('late-usage')
+        ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.75)->decision)->toBe('allow');
+});
+
+it('retains provider evidence for unknown costs until matching reconciliation', function (): void {
+    $budget = app(AiBudget::class);
+    $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
+    $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
+    $actor = App\Models\User::factory()->create();
+    $id = (string) $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
+
+    $reservations->recordInvocation($id, 'unknown-cost', 'resp_unknown', static fn (): ?float => null);
+
+    expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->where('id', $id)->value('provider_request_id'))->toBe('resp_unknown')
+        ->and(fn () => $reservations->reconcile($id, 'openai', 'resp_wrong', 0.25, (string) $actor->getKey()))->toThrow(InvalidArgumentException::class);
+
+    $reservations->reconcile($id, 'openai', 'resp_unknown', 0.25, (string) $actor->getKey());
+
+    expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->not->toBeNull();
 });
