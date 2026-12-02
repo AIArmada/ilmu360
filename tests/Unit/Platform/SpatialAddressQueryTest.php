@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Addressing\Support\GeoDistance;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Queries\PrimaryLocationSql;
 use App\Features\Institutions\Models\Institution;
 use App\Platform\Location\SpatialAddressQuery;
 use Illuminate\Database\Connection;
@@ -173,8 +174,8 @@ it('builds PostGIS ST_Intersects SQL for primary address bounds and polygon quer
 it('builds PostGIS dual-owner ST_DWithin, ST_MakeEnvelope, and ST_GeomFromText SQL for events on pgsql', function (): void {
     config()->set('addressing.features.spatial.postgis', true);
     $spatial = new SpatialAddressQuery;
-    $effectiveVenue = 'coalesce(events.default_venue_id, (select el.venue_id from event_locations as el))';
-    $venueExists = "exists (select 1 from venues where venues.id = ({$effectiveVenue}))";
+    $effectiveVenue = PrimaryLocationSql::effectiveVenue('events');
+    $venueExists = PrimaryLocationSql::venueExists('events', 'venues');
 
     $nearbyEvents = makePostgresEloquentBuilder(Event::class);
     $spatial->applyEventNearby(
@@ -262,8 +263,8 @@ it('falls back to GeoDistance Haversine and bounding-box SQL on sqlite connectio
 it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries on sqlite connections', function (): void {
     config()->set('database.connections.sqlite', ['driver' => 'sqlite', 'database' => ':memory:']);
     $spatial = new SpatialAddressQuery;
-    $effectiveVenue = 'coalesce(events.default_venue_id, (select el.venue_id from event_locations as el))';
-    $venueExists = "exists (select 1 from venues where venues.id = ({$effectiveVenue}))";
+    $effectiveVenue = PrimaryLocationSql::effectiveVenue('events');
+    $venueExists = PrimaryLocationSql::venueExists('events', 'venues');
 
     $nearbyEvents = Event::on('sqlite');
     $spatial->applyEventNearby(

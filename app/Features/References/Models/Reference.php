@@ -291,8 +291,8 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     {
         $query->orWhereRaw(
             $query->getModel()->getConnection()->getDriverName() === 'pgsql'
-                ? "COALESCE(references.reference_parts::text, '') ILIKE ?"
-                : "COALESCE(CAST(references.reference_parts AS TEXT), '') LIKE ?",
+                ? "COALESCE(\"references\".\"reference_parts\"::text, '') ILIKE ?"
+                : "COALESCE(CAST(\"references\".\"reference_parts\" AS TEXT), '') LIKE ?",
             [$pattern],
         );
     }
