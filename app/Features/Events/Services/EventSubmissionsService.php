@@ -510,7 +510,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
         }
 
         if ($status instanceof State) {
-            return (string) $status->getValue();
+            return $status->getValue();
         }
 
         return (string) $status;
@@ -557,7 +557,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
         }
 
         return $value instanceof State
-            ? (string) $value->getValue()
+            ? $value->getValue()
             : null;
     }
 
