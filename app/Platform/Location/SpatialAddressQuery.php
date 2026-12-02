@@ -376,7 +376,7 @@ final readonly class SpatialAddressQuery
                 ->where('nearby_addressables.is_primary', true)
                 ->whereIn('nearby_addressables.addressable_type', [$venueMorphType, $institutionMorphType])
                 ->whereNotNull('nearby_addresses.location')
-                ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses')->getValue($grammar), [$lng, $lat, $radiusKm * 1000.0])
+                ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
                 ->select('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type')
                 ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)) / 1000.0 as distance_km', [$lng, $lat])
                 ->groupBy('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type');
