@@ -26,18 +26,47 @@ class ApiDocumentationDocumentResolver
         return $this->resolveArtifact()['document'];
     }
 
-    /** @return array{document: array<string, mixed>, etag: string} */
-    public function resolveArtifact(): array
+    public function currentArtifactKey(): string
     {
-        $cacheScope = sha1(implode('|', [
+        return 'api-documentation:openapi-artifact:'.$this->cacheScope().':'.$this->versionResolver->current();
+    }
+
+    public function publishedReleaseEtag(string $cacheKey): ?string
+    {
+        if (! $this->hasImmutableRelease() || Cache::get($this->latestCacheKeyPointer()) !== $cacheKey) {
+            return null;
+        }
+
+        return hash('sha256', $cacheKey);
+    }
+
+    private function hasImmutableRelease(): bool
+    {
+        $release = config('scramble.release_fingerprint');
+
+        return is_string($release) && trim($release) !== '';
+    }
+
+    private function cacheScope(): string
+    {
+        return sha1(implode('|', [
             app()->environment(),
             $this->urlResolver->apiBaseUrl(),
             (string) config('scramble.api_domain', ''),
             (string) config('scramble.api_path', 'api/v1'),
         ]));
+    }
 
-        $cacheKey = 'api-documentation:openapi-artifact:'.$cacheScope.':'.$this->versionResolver->current();
-        $latestCacheKeyPointer = 'api-documentation:openapi-artifact:latest-key:'.$cacheScope;
+    private function latestCacheKeyPointer(): string
+    {
+        return 'api-documentation:openapi-artifact:latest-key:'.$this->cacheScope();
+    }
+
+    /** @return array{document: array<string, mixed>, etag: string} */
+    public function resolveArtifact(?string $cacheKey = null): array
+    {
+        $cacheKey ??= $this->currentArtifactKey();
+        $latestCacheKeyPointer = $this->latestCacheKeyPointer();
         $cachedArtifact = $this->cachedArtifact($cacheKey);
         $previousCacheKey = Cache::get($latestCacheKeyPointer);
 
@@ -115,7 +144,9 @@ class ApiDocumentationDocumentResolver
         $document = ($this->generator)($this->configFactory->make());
         $artifact = [
             'document' => $document,
-            'etag' => hash('sha256', json_encode($document, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)),
+            'etag' => $this->hasImmutableRelease()
+                ? hash('sha256', $cacheKey)
+                : hash('sha256', json_encode($document, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)),
         ];
         Cache::forever($cacheKey, $artifact);
 

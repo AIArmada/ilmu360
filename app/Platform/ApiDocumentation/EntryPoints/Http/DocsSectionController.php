@@ -23,14 +23,26 @@ class DocsSectionController extends Controller
 
         abort_unless(is_array($section), 404);
 
-        $artifact = $documentResolver->resolveArtifact();
+        $cacheKey = $documentResolver->currentArtifactKey();
         $response = new JsonResponse;
         $response->setPublic();
         $response->setMaxAge(300);
         $response->setSharedMaxAge(3600);
         $response->headers->addCacheControlDirective('stale-while-revalidate', '86400');
         $response->headers->set('Vary', 'Accept, Host');
-        $response->setEtag(hash('sha256', serialize([$artifact['etag'], $sectionKey, $section, $urlResolver->docsJsonUrl()])), true);
+        $sectionEtag = fn (string $etag): string => hash('sha256', serialize([$etag, $sectionKey, $section, $urlResolver->docsJsonUrl()]));
+        $publishedEtag = $documentResolver->publishedReleaseEtag($cacheKey);
+
+        if ($publishedEtag !== null) {
+            $response->setEtag($sectionEtag($publishedEtag), true);
+
+            if ($response->isNotModified($request)) {
+                return $response;
+            }
+        }
+
+        $artifact = $documentResolver->resolveArtifact($cacheKey);
+        $response->setEtag($sectionEtag($artifact['etag']), true);
 
         if ($response->isNotModified($request)) {
             return $response;

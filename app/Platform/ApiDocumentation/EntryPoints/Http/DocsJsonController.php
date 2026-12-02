@@ -15,7 +15,7 @@ class DocsJsonController extends Controller
         Request $request,
         ApiDocumentationDocumentResolver $documentResolver,
     ): JsonResponse {
-        $artifact = $documentResolver->resolveArtifact();
+        $cacheKey = $documentResolver->currentArtifactKey();
         $response = new JsonResponse;
 
         $response->setPublic();
@@ -23,7 +23,18 @@ class DocsJsonController extends Controller
         $response->setSharedMaxAge(3600);
         $response->headers->addCacheControlDirective('stale-while-revalidate', '86400');
         $response->headers->set('Vary', 'Accept, Host');
-        $response->setEtag($artifact['etag']);
+        $publishedEtag = $documentResolver->publishedReleaseEtag($cacheKey);
+
+        if ($publishedEtag !== null) {
+            $response->setEtag($publishedEtag, true);
+
+            if ($response->isNotModified($request)) {
+                return $response;
+            }
+        }
+
+        $artifact = $documentResolver->resolveArtifact($cacheKey);
+        $response->setEtag($artifact['etag'], true);
 
         if (! $response->isNotModified($request)) {
             $response->setEncodingOptions(JSON_PRETTY_PRINT);

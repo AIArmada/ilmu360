@@ -924,3 +924,36 @@ it('requires an immutable documentation release fingerprint outside development 
         config()->set('scramble.release_fingerprint', $originalFingerprint);
     }
 });
+
+it('returns conditional responses for an immutable published release without retrieving or regenerating the document', function (): void {
+    config()->set('scramble.release_fingerprint', 'conditional-immutable-release');
+    $version = app(ApiDocumentationVersionResolver::class)->current();
+    forgetDocsJsonCacheKeys($version);
+
+    mock(Generator::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('__invoke')->once()->andReturn([
+            'openapi' => '3.1.0',
+            'info' => ['title' => 'Immutable release'],
+            'paths' => ['/events' => ['get' => []]],
+        ]);
+    });
+
+    try {
+        $full = $this->getJson('https://api.ilmu360.test/docs.json')->assertOk();
+        $section = $this->getJson('https://api.ilmu360.test/docs/events.json')->assertOk();
+
+        Cache::forget(docsJsonCacheKey($version));
+
+        $this->getJson('https://api.ilmu360.test/docs.json', [
+            'If-None-Match' => (string) $full->headers->get('ETag'),
+        ])->assertStatus(304);
+
+        $this->getJson('https://api.ilmu360.test/docs/events.json', [
+            'If-None-Match' => (string) $section->headers->get('ETag'),
+        ])->assertStatus(304);
+
+        expect(Cache::get(docsJsonCacheKey($version)))->toBeNull();
+    } finally {
+        forgetDocsJsonCacheKeys($version);
+    }
+});
