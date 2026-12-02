@@ -337,7 +337,7 @@ it('batches membership application subjects and reuses their presentation', func
         ->for($institution, 'subject')
         ->create());
     $missing = new MembershipApplication;
-    $missing->forceFill(['subject_type' => MemberSubjectType::Institution, 'subject_id' => (string) \Illuminate\Support\Str::uuid()]);
+    $missing->forceFill(['subject_type' => MemberSubjectType::Institution, 'subject_id' => (string) Illuminate\Support\Str::uuid()]);
     $applications->push($missing);
 
     DB::enableQueryLog();
