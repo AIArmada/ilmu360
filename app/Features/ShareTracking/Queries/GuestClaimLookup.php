@@ -6,7 +6,6 @@ namespace App\Features\ShareTracking\Queries;
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use App\Features\ShareTracking\Api\GuestClaims;
 use App\Features\ShareTracking\Api\GuestClaimSnapshot;
 use App\Features\ShareTracking\Services\ShareProfileScope;
@@ -23,7 +22,7 @@ final readonly class GuestClaimLookup implements GuestClaims
     public function activeClaimantId(string $affiliateId, bool $lockAffiliate = false): ?string
     {
         if ($lockAffiliate) {
-            Affiliate::query()->withoutGlobalScope(OwnerScope::class)
+            Affiliate::query()->withoutOwnerScope()
                 ->whereKey($affiliateId)->lockForUpdate()->first();
         }
 
@@ -60,7 +59,7 @@ final readonly class GuestClaimLookup implements GuestClaims
     public function lockMarkedGuestAffiliate(string $affiliateId): bool
     {
         $affiliate = Affiliate::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereKey($affiliateId)
             ->lockForUpdate()
             ->first();

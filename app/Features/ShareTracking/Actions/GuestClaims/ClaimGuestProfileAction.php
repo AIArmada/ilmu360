@@ -9,7 +9,6 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
 use App\Features\Identity\Api\SignupAttributionWorkflow;
 use App\Features\ShareTracking\Api\GuestClaims;
@@ -191,7 +190,7 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
         }
 
         $attributionIds = AffiliateAttribution::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->where('affiliate_id', $claim->affiliateId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)

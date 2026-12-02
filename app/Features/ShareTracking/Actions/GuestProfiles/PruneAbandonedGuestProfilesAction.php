@@ -15,7 +15,6 @@ use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use App\Features\ShareTracking\Api\FinancialObligationReader;
 use App\Features\ShareTracking\Api\GuestProfilePruner;
 use App\Features\ShareTracking\Api\TrackedShareLinkDetacher;
@@ -42,9 +41,7 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         $cutoff = now()->subDays($retentionDays);
 
         $candidates = Affiliate::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->whereNull('owner_type')
-            ->whereNull('owner_id')
+            ->globalOnly()
             ->where('purpose', ShareTrackingProfile::PURPOSE_SHARE_GUEST)
             ->where('created_at', '<=', $cutoff)
             ->orderBy('created_at')
@@ -58,7 +55,7 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         foreach ($candidates as $candidate) {
             $deletable = OwnerContext::withOwner(null, fn (): ?Affiliate => DB::transaction(function () use ($candidate, $cutoff, $dryRun): ?Affiliate {
                 $affiliate = Affiliate::query()
-                    ->withoutGlobalScope(OwnerScope::class)
+                    ->withoutOwnerScope()
                     ->whereKey($candidate->getKey())
                     ->lockForUpdate()
                     ->first();
@@ -95,7 +92,7 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         }
 
         if (AffiliateConversion::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->where('affiliate_id', $affiliate->getKey())
             ->exists()) {
             return false;
