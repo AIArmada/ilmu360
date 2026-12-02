@@ -118,7 +118,7 @@ class ViewUser extends ViewRecord
      */
     public function apiTokens(): array
     {
-        return collect(app(AccountAdministration::class)->tokens((string) $this->userRecord()->getKey()))
+        return array_values(collect(app(AccountAdministration::class)->tokens((string) $this->userRecord()->getKey()))
             ->map(fn (AccountToken $token): array => [
                 'id' => $token->id,
                 'name' => $token->name,
@@ -129,7 +129,7 @@ class ViewUser extends ViewRecord
                     $token->lastUsedAt instanceof \DateTimeImmutable ? CarbonImmutable::instance($token->lastUsedAt) : null
                 ),
             ])
-            ->all();
+            ->all());
     }
 
     public function apiDocsUrl(): string

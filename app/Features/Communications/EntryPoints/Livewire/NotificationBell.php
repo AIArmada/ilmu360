@@ -188,26 +188,28 @@ class NotificationBell extends Component
         /** @var list<NotificationInboxMessageSnapshot> $messages */
         $messages = $page->messages;
 
-        return collect($messages)
-            ->map(function (NotificationInboxMessageSnapshot $message) use ($timezone): array {
-                $createdAt = CarbonImmutable::parse($message->createdAt ?? CarbonImmutable::now());
-                $localCreatedAt = $createdAt->setTimezone($timezone);
+        $notifications = [];
 
-                return [
-                    'id' => $message->id,
-                    'title' => $message->title,
-                    'body' => $message->body,
-                    'family_label' => NotificationInboxPresentation::familyLabel($message->family),
-                    'icon' => NotificationInboxPresentation::familyIcon($message->family),
-                    'action_url' => $message->actionUrl,
-                    'read' => $message->readAt !== null,
-                    'relative_time' => $localCreatedAt->locale(app()->getLocale())->shortRelativeDiffForHumans(),
-                    'absolute_time' => UserDateTimeFormatter::translatedFormat($createdAt, 'j M Y, g:i A', timezone: $timezone),
-                    'created_at_iso' => $createdAt->toIso8601String(),
-                    'group' => $localCreatedAt->isToday() ? 'today' : 'earlier',
-                ];
-            })
-            ->values()
-            ->all();
+        foreach ($messages as $message) {
+            $createdAt = CarbonImmutable::parse($message->createdAt ?? CarbonImmutable::now());
+            $localCreatedAt = $createdAt->setTimezone($timezone)->locale(app()->getLocale());
+            assert($localCreatedAt instanceof CarbonImmutable);
+
+            $notifications[] = [
+                'id' => $message->id,
+                'title' => $message->title,
+                'body' => $message->body,
+                'family_label' => NotificationInboxPresentation::familyLabel($message->family),
+                'icon' => NotificationInboxPresentation::familyIcon($message->family),
+                'action_url' => $message->actionUrl,
+                'read' => $message->readAt !== null,
+                'relative_time' => $localCreatedAt->shortRelativeDiffForHumans(),
+                'absolute_time' => UserDateTimeFormatter::translatedFormat($createdAt, 'j M Y, g:i A', timezone: $timezone),
+                'created_at_iso' => $createdAt->toIso8601String(),
+                'group' => $localCreatedAt->isToday() ? 'today' : 'earlier',
+            ];
+        }
+
+        return $notifications;
     }
 }

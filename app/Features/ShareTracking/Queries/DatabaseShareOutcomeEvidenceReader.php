@@ -128,7 +128,7 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
             ->values()
             ->all();
 
-        return $this->registrationFacts->paidRegistrationIds($candidateIds);
+        return $this->registrationFacts->paidRegistrationIds(array_values($candidateIds));
     }
 
     /**
@@ -158,6 +158,7 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
     }
 
     /**
+     * @param  literal-string  $cellExpression
      * @return array<string, array{outcomes: int, sharers: int, participants: int}>
      */
     private function aggregateCells(Builder $evidence, string $cellExpression): array
@@ -263,6 +264,7 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
         });
     }
 
+    /** @return literal-string */
     private function metadataRegistrationIdExpression(): string
     {
         return match (DB::getDriverName()) {
@@ -272,6 +274,7 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
         };
     }
 
+    /** @return literal-string */
     private function channelExpression(): string
     {
         return "COALESCE(NULLIF(c.channel, ''), '".ShareOutcomeEvidence::UNKNOWN_CHANNEL."')";

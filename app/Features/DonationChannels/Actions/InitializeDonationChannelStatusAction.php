@@ -36,7 +36,8 @@ final readonly class InitializeDonationChannelStatusAction
         }
 
         if ($status === DonationChannelStatus::Verified) {
-            $channel->verified_by ??= auth()->id();
+            $actorId = auth()->id();
+            $channel->verified_by ??= $actorId === null ? null : (string) $actorId;
         }
     }
 

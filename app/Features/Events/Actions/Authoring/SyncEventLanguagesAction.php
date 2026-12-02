@@ -33,7 +33,7 @@ final readonly class SyncEventLanguagesAction
         $before = $this->languageDiff($eventId);
 
         $languageClass = MorphModelResolver::resolve('language');
-        $languageCodes = collect($languageClass::codesForIds($languageIds->all()));
+        $languageCodes = collect($languageClass::codesForIds(array_values($languageIds->all())));
 
         OwnerContext::withOwner($event->getRelationValue('owner'), function () use ($eventId, $languageCodes): void {
             $query = EventLanguage::query()
@@ -70,13 +70,13 @@ final readonly class SyncEventLanguagesAction
      */
     private function languageDiff(string $eventId): array
     {
-        return $this->resolvedLanguages($eventId)
+        return array_values($this->resolvedLanguages($eventId)
             ->map(fn (Model $language): array => [
                 'id' => (string) $language->getKey(),
                 'name' => (string) $language->getAttribute('name'),
                 'code' => (string) $language->getAttribute('code'),
             ])
-            ->all();
+            ->all());
     }
 
     /**

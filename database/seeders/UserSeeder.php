@@ -80,9 +80,9 @@ class UserSeeder extends Seeder
         );
         $this->markEmailAsVerified($user);
 
-        $this->command->info('User accounts seeded successfully!');
-        $this->command->newLine();
-        $this->command->table(
+        $this->command?->info('User accounts seeded successfully!');
+        $this->command?->newLine();
+        $this->command?->table(
             ['Email', 'Password', 'Role'],
             [
                 ['superadmin@ilmu360.com', 'password', 'super_admin'],

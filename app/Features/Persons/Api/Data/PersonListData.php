@@ -7,7 +7,7 @@ namespace App\Features\Persons\Api\Data;
 final readonly class PersonListData
 {
     /**
-     * @param  array{id: int, name: string, iso2: string, key: ?string}|null  $country
+     * @param  array{id: string, name: string, iso2: string, key: ?string}|null  $country
      */
     public function __construct(
         public string $id,

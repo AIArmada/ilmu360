@@ -141,7 +141,7 @@ final readonly class AdminEventRelationsSynchronizer
      */
     private function normalizeStringArray(iterable $values): array
     {
-        return Collection::make($values)
+        return array_values(Collection::make($values)
             ->map(function (mixed $value): ?string {
                 if (! is_scalar($value)) {
                     return null;
@@ -153,7 +153,6 @@ final readonly class AdminEventRelationsSynchronizer
             })
             ->filter()
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 }

@@ -306,7 +306,7 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @param  array<string, scalar|null>  $params
+     * @param  array<string, scalar|array<array-key, scalar|null>|null>  $params
      */
     public function appendQueryParameters(string $url, array $params): string
     {
@@ -474,7 +474,7 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<int|string, mixed>
      */
     private function normalizeQueryFromUrl(string $url): array
     {
@@ -488,8 +488,8 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @param  array<string, mixed>  $query
-     * @return array<string, mixed>
+     * @param  array<int|string, mixed>  $query
+     * @return array<int|string, mixed>
      */
     private function sortQueryRecursively(array $query): array
     {
@@ -537,7 +537,7 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @param  array<string, mixed>  $query
+     * @param  array<int|string, mixed>  $query
      * @return array{name: string, parameters: array<string, mixed>}|null
      */
     private function matchInternalRoute(string $path, array $query): ?array
@@ -562,7 +562,7 @@ final readonly class ShareTrackingUrlService
 
     /**
      * @param  array<string, mixed>  $parameters
-     * @param  array<string, mixed>  $query
+     * @param  array<int|string, mixed>  $query
      * @return array{
      *     subject_type: string,
      *     subject_id: string|null,
@@ -789,7 +789,7 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @param  array<string, mixed>  $query
+     * @param  array<int|string, mixed>  $query
      * @return array{
      *     subject_type: string,
      *     subject_id: string|null,
@@ -860,7 +860,7 @@ final readonly class ShareTrackingUrlService
     }
 
     /**
-     * @param  array<string, mixed>  $query
+     * @param  array<int|string, mixed>  $query
      */
     private function buildAbsoluteUrl(string $path, array $query): string
     {

@@ -43,7 +43,7 @@ final readonly class EloquentAccountAccess implements AccountAccess
     {
         $user = $this->resolveUser($login);
 
-        if (! $user instanceof User || ! Hash::check($password, $user->password)) {
+        if (! $user instanceof User || ! is_string($user->password) || ! Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([
                 'login' => [__('auth.failed')],
             ]);

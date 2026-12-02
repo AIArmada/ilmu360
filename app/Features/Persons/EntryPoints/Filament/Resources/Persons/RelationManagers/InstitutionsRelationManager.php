@@ -148,10 +148,9 @@ class InstitutionsRelationManager extends RelationManager
 
                             app(PersonWorkflow::class)->detachAffiliations(
                                 (string) $owner->getKey(),
-                                $records
+                                array_values($records
                                     ->map(static fn (Model $record): string => (string) $record->getKey())
-                                    ->values()
-                                    ->all(),
+                                    ->all()),
                             );
 
                             $action->success();
@@ -161,7 +160,7 @@ class InstitutionsRelationManager extends RelationManager
                         ->using(function (DeleteBulkAction $action, Collection $records): void {
                             try {
                                 $deleted = app(InstitutionWorkflow::class)->delete(
-                                    $records->modelKeys(),
+                                    array_values(array_map(strval(...), $records->modelKeys())),
                                 );
                             } catch (Throwable $exception) {
                                 report($exception);

@@ -4,16 +4,6 @@ declare(strict_types=1);
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Enable Blaze
-    |--------------------------------------------------------------------------
-    |
-    | When set to false, Blaze skips optimization and components render
-    | through the default Blade pipeline.
-    |
-    */
-
     'enabled' => env('BLAZE_ENABLED', true),
 
     /*

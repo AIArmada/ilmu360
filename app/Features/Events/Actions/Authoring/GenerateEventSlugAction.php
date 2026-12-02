@@ -114,7 +114,7 @@ class GenerateEventSlugAction
      */
     public function personSlugSegmentsForState(array $personIds, ?string $primaryOrganizerKind, ?string $primaryOrganizerId): array
     {
-        $segments = $this->personSlugSegmentsForPersonIds($personIds);
+        $segments = $this->personSlugSegmentsForPersonIds(array_values($personIds));
 
         if ($segments === [] && $primaryOrganizerKind === 'person' && $primaryOrganizerId !== null) {
             $primaryOrganizer = EventModel::query('person')->find($primaryOrganizerId);
@@ -191,7 +191,7 @@ class GenerateEventSlugAction
             ->get(['id', 'slug'])
             ->keyBy(fn (Model $person): string => (string) $person->getKey());
 
-        return collect($normalizedPersonIds)
+        return array_values(collect($normalizedPersonIds)
             ->map(function (string $personId) use ($personsById): ?string {
                 $personSlug = $personsById->get($personId)?->getAttribute('slug');
 
@@ -200,8 +200,7 @@ class GenerateEventSlugAction
                     : null;
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function slugDateForEvent(Model $event): ?CarbonInterface
@@ -224,7 +223,7 @@ class GenerateEventSlugAction
      */
     private function normalizedPersonSlugs(array $personSlugs): array
     {
-        return collect($personSlugs)
+        return array_values(collect($personSlugs)
             ->map(function (mixed $personSlug): ?string {
                 if (! is_string($personSlug)) {
                     return null;
@@ -236,8 +235,7 @@ class GenerateEventSlugAction
             })
             ->filter()
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -246,7 +244,7 @@ class GenerateEventSlugAction
      */
     private function normalizedPersonIds(array $personIds): array
     {
-        return collect($personIds)
+        return array_values(collect($personIds)
             ->map(function (mixed $personId): ?string {
                 if (! is_string($personId) && ! is_int($personId)) {
                     return null;
@@ -258,8 +256,7 @@ class GenerateEventSlugAction
             })
             ->filter()
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

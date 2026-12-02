@@ -83,7 +83,11 @@ final readonly class PrepareEventSubmissionAction
             ]);
         }
 
-        $organizerKind = $primaryOrganizer->kind;
+        $organizerKind = match ($primaryOrganizer->kind) {
+            'institution' => 'institution',
+            'person' => 'person',
+            default => throw new \InvalidArgumentException('Unsupported primary organizer kind.'),
+        };
 
         [$targetInstitutionId, $targetVenueId] = $this->context->resolveTargetLocationFor($validated, $primaryOrganizer);
         $this->context->assertSpaceSelectionIsEligible($validated, $targetInstitutionId, $targetVenueId, $validationKeyPrefix);
@@ -120,7 +124,7 @@ final readonly class PrepareEventSubmissionAction
 
         $autoApproved = $scopedInstitutionId !== null;
         $personSlugSegments = $this->authoring->personSlugSegmentsForState(
-            is_array($validated['persons'] ?? null) ? $validated['persons'] : [],
+            is_array($validated['persons'] ?? null) ? array_values($validated['persons']) : [],
             $organizerKind,
             $primaryOrganizer->id,
         );

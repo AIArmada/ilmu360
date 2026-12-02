@@ -69,7 +69,7 @@ class AuditsRelationManager extends RelationManager
                 $query->with(['user', 'auditable'])
                     ->orderBy(
                         (string) config('filament-auditing.audits_sort.column', 'created_at'),
-                        (string) config('filament-auditing.audits_sort.direction', 'desc'),
+                        strtolower((string) config('filament-auditing.audits_sort.direction', 'desc')) === 'asc' ? 'asc' : 'desc',
                     );
             })
             ->emptyStateHeading('No audit entries yet')

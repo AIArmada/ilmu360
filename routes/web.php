@@ -85,9 +85,6 @@ Route::get('/k/{slug}', [ShareRedirectController::class, 'show'])
     ->where('slug', '[A-Za-z0-9_-]+')
     ->name('share.short');
 
-// Authentication is handled by Fortify
-
-// Events (with search rate limiting)
 Route::livewire('/majlis', 'pages.events.index')
     ->middleware('throttle:search')
     ->name('events.index');
@@ -101,7 +98,6 @@ Route::livewire('/majlis/{event:slug}/{occurrenceSlug}', 'pages.events.occurrenc
     ->middleware(ResolvePublicSlugRedirect::class)
     ->name('events.occurrence');
 
-// Event Submission (Public)
 Route::livewire('/tambah-majlis', Create::class)
     ->name('submit-event.create');
 Route::livewire('/tambah-majlis/berjaya', 'pages.submit-event.success')->name('submit-event.success');
@@ -165,7 +161,6 @@ Route::livewire('/majlis/{event:slug}/{occurrenceSlug}/{sessionSlug}', 'pages.ev
     ->middleware(ResolvePublicSlugRedirect::class)
     ->name('events.session');
 
-// Institutions (with search rate limiting)
 Route::livewire('/institusi', 'pages.institutions.index')
     ->middleware('throttle:search')
     ->name('institutions.index');
@@ -173,7 +168,6 @@ Route::livewire('/institusi/{institution:slug}', 'pages.institutions.show')
     ->middleware(ResolvePublicSlugRedirect::class)
     ->name('institutions.show');
 
-// Persons (with search rate limiting)
 Route::livewire('/penceramah', 'pages.persons.index')
     ->middleware('throttle:search')
     ->name('persons.index');
@@ -181,7 +175,6 @@ Route::livewire('/penceramah/{person:slug}', 'pages.persons.show')
     ->middleware(ResolvePublicSlugRedirect::class)
     ->name('persons.show');
 
-// Venues
 Route::livewire('/tempat', 'pages.venues.index')
     ->middleware('throttle:search')
     ->name('venues.index');
@@ -189,10 +182,8 @@ Route::livewire('/lokasi/{venue:slug}', 'pages.venues.show')
     ->middleware(ResolvePublicSlugRedirect::class)
     ->name('venues.show');
 
-// Series
 Route::livewire('/siri/{series:slug}', 'pages.series.show')->name('series.show');
 
-// References
 Route::livewire('/rujukan', 'pages.references.index')
     ->middleware('throttle:search')
     ->name('references.index');
@@ -200,7 +191,6 @@ Route::livewire('/rujukan/{reference:slug}', 'pages.references.show')
     ->middleware(ResolvePublicSlugRedirect::class)
     ->name('references.show');
 
-// Sitemap
 Route::middleware('throttle:search')->group(function (): void {
     Route::get('/peta-laman.xml', [SitemapController::class, 'index'])->name('sitemap.index');
     Route::get('/peta-laman-majlis.xml', [SitemapController::class, 'events'])->name('sitemap.events');

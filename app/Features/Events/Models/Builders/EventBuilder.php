@@ -6,10 +6,9 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\SortDirection;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use SortDirection;
 
 /**
  * @extends Builder<Event>
@@ -117,27 +116,22 @@ class EventBuilder extends Builder
         $end = $normalizedValues[1] ?? null;
 
         return $this->where(function (self $query) use ($end, $columnName, $not, $start): void {
-            $sql = PrimaryOccurrenceSql::column($columnName, $query->getModel()->getTable());
+            $sql = PrimaryOccurrenceSql::forColumn($columnName, $query->getModel()->getTable());
 
             if ($not) {
                 $query
-                    ->whereRaw("{$sql} < ?", [$start])
-                    ->orWhereRaw("{$sql} > ?", [$end]);
+                    ->where($sql, '<', $start)
+                    ->orWhere($sql, '>', $end);
 
                 return;
             }
 
             $query
-                ->whereRaw("{$sql} >= ?", [$start])
-                ->whereRaw("{$sql} <= ?", [$end]);
+                ->where($sql, '>=', $start)
+                ->where($sql, '<=', $end);
         }, null, null, $boolean);
     }
 
-    /**
-     * @param  string|array|Expression  $columns
-     * @param  string  $boolean
-     * @param  bool  $not
-     */
     /**
      * @param  string|array<mixed>|Expression  $columns
      * @param  string  $boolean
@@ -162,10 +156,6 @@ class EventBuilder extends Builder
         return $this;
     }
 
-    /**
-     * @param  string|array|Expression  $columns
-     * @param  string  $boolean
-     */
     /**
      * @param  string|array<mixed>|Expression  $columns
      * @param  string  $boolean
@@ -193,10 +183,6 @@ class EventBuilder extends Builder
      * @param  \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Contracts\Database\Query\Expression|string  $column
      * @param  SortDirection|'asc'|'desc'  $direction
      */
-    /**
-     * @param  \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder<*>|\Illuminate\Contracts\Database\Query\Expression|string  $column
-     * @param  string  $direction
-     */
     public function orderBy($column, $direction = 'asc'): static
     {
         if (! is_string($column) || ! $this->shouldMapColumn($column)) {
@@ -208,7 +194,7 @@ class EventBuilder extends Builder
         $columnName = $this->columnName($column);
 
         if (in_array($columnName, self::OccurrenceBackedColumns, true)) {
-            parent::orderBy(DB::raw(PrimaryOccurrenceSql::column($columnName, $this->getModel()->getTable())), $direction);
+            parent::orderBy(PrimaryOccurrenceSql::forColumn($columnName, $this->getModel()->getTable()), $direction);
 
             return $this;
         }
@@ -233,15 +219,20 @@ class EventBuilder extends Builder
         string $boolean,
         int $argumentCount,
     ): static {
-        $sql = PrimaryOccurrenceSql::column($column, $this->getModel()->getTable());
+        $sql = PrimaryOccurrenceSql::forColumn($column, $this->getModel()->getTable());
 
         if ($argumentCount === 2) {
-            $this->whereRaw("{$sql} = ?", [$operator], $boolean);
+            parent::where($sql, '=', $operator, $boolean);
 
             return $this;
         }
 
-        $this->whereRaw("{$sql} {$operator} ?", [$value], $boolean);
+        $operator = match ($operator) {
+            '=', '!=', '<>', '<', '<=', '>', '>=' => $operator,
+            default => throw new \InvalidArgumentException('Unsupported occurrence comparison operator.'),
+        };
+
+        parent::where($sql, $operator, $value, $boolean);
 
         return $this;
     }
@@ -259,11 +250,8 @@ class EventBuilder extends Builder
             return $this;
         }
 
-        $sql = PrimaryOccurrenceSql::column($column, $this->getModel()->getTable());
-        $operator = $not ? 'not in' : 'in';
-        $placeholders = implode(', ', array_fill(0, count($normalizedValues), '?'));
-
-        $this->whereRaw("{$sql} {$operator} ({$placeholders})", $normalizedValues, $boolean);
+        $sql = PrimaryOccurrenceSql::forColumn($column, $this->getModel()->getTable());
+        parent::whereIn($sql, $normalizedValues, $boolean, $not);
 
         return $this;
     }
@@ -284,18 +272,11 @@ class EventBuilder extends Builder
 
     private function whereOccurrenceNull(string $column, string $boolean, bool $not): static
     {
-        $sql = PrimaryOccurrenceSql::column($column, $this->getModel()->getTable());
-        $operator = $not ? 'is not null' : 'is null';
-
-        $this->whereRaw("{$sql} {$operator}", [], $boolean);
+        $sql = PrimaryOccurrenceSql::forColumn($column, $this->getModel()->getTable());
+        parent::whereNull($sql, $boolean, $not);
 
         return $this;
     }
-
-    /**
-     * @param  mixed  $operator
-     * @param  mixed  $value
-     */
 
     /**
      * @return list<mixed>
@@ -303,7 +284,7 @@ class EventBuilder extends Builder
     private function normalizeValues(mixed $values): array
     {
         if ($values instanceof Collection) {
-            return $values->values()->all();
+            return array_values($values->all());
         }
 
         if (is_array($values)) {

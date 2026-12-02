@@ -37,7 +37,7 @@ class SearchPayloadTransformer
      */
     public function countryData(?Address $address): ?array
     {
-        return CountryData::fromAddress($address)?->toArray();
+        return CountryData::fromAddress($address)?->payload();
     }
 
     /**

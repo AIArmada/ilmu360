@@ -77,10 +77,9 @@ class ReferencesTable
                         ->authorizeIndividualRecords('delete')
                         ->action(function (DeleteBulkAction $action, Collection $records): void {
                             app(ReferenceWorkflow::class)->delete(
-                                $records
+                                array_values($records
                                     ->map(static fn (Model $reference): string => (string) $reference->getKey())
-                                    ->values()
-                                    ->all(),
+                                    ->all()),
                             );
 
                             $action->success();

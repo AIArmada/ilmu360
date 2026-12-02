@@ -33,12 +33,11 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
 
     public function idsForAccount(string $accountId): array
     {
-        return ModerationReview::query()
+        return array_values(ModerationReview::query()
             ->where('actioned_by_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function detachAccount(string $accountId): void

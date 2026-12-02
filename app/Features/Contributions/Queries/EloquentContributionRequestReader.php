@@ -11,22 +11,20 @@ final readonly class EloquentContributionRequestReader implements ContributionRe
 {
     public function requestIdsForProposer(string $accountId): array
     {
-        return ContributionModel::modelClass()::query()
+        return array_values(ContributionModel::modelClass()::query()
             ->where('proposer_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function requestIdsForReviewer(string $accountId): array
     {
-        return ContributionModel::modelClass()::query()
+        return array_values(ContributionModel::modelClass()::query()
             ->where('reviewer_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function pendingRequestIdForProposerAndEntity(string $proposerId, string $entityType, string $entityId): ?string

@@ -25,7 +25,7 @@ final readonly class EloquentPersonCatalog implements PersonCatalog
             $this->personSearchService->applyIndexedSearch($query, $normalized);
         }
 
-        return $query
+        return array_values($query
             ->orderBy('name')
             ->limit(50)
             ->get()
@@ -34,7 +34,7 @@ final readonly class EloquentPersonCatalog implements PersonCatalog
                 'slug' => (string) $person->slug,
                 'label' => $person->formatted_name,
             ])
-            ->all();
+            ->all());
     }
 
     public function submissionOptions(?string $accountId, ?string $search = null, int $limit = 50): array
@@ -57,13 +57,13 @@ final readonly class EloquentPersonCatalog implements PersonCatalog
             $this->personSearchService->applyIndexedSearch($query, $normalized);
         }
 
-        return $query
+        return array_values($query
             ->limit($limit)
             ->get()
             ->map(fn (Person $person): array => [
                 'id' => (string) $person->id,
                 'label' => $person->formatted_name,
             ])
-            ->all();
+            ->all());
     }
 }

@@ -377,7 +377,7 @@ final class OwnedWriteRule implements Rule
     {
         while ($node instanceof Node\Expr\MethodCall || $node instanceof Node\Expr\NullsafeMethodCall || $node instanceof Node\Expr\StaticCall) {
             if ($node->name instanceof Node\Identifier && in_array(strtolower($node->name->toString()), ['table', 'from'], true)
-                && isset($node->args[0]) && $node->args[0]->value instanceof Node\Expr) {
+                && ($node->args[0] ?? null) instanceof Node\Arg) {
                 $tables = $this->tableArguments($node->args[0]->value, $scope);
 
                 if ($tables !== []) {

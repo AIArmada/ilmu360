@@ -53,7 +53,7 @@ class ReportsTable
                         return app(ResolveReportCategoryOptionsAction::class)->handle((string) $record->entity_type)[$state]
                             ?? Str::headline($state);
                     })
-                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('report_type', $direction)),
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('report_type', $direction === 'asc' ? 'asc' : 'desc')),
                 TextColumn::make('description')
                     ->label('Details')
                     ->limit(60)

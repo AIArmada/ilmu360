@@ -57,7 +57,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
                 (string) $institution->id => $this->toArray(
                     $institution,
                     in_array((string) $institution->id, $followingIds, true),
-                    $distances[(string) $institution->id] ?? null,
+                    isset($distances[(string) $institution->id]) ? (float) $distances[(string) $institution->id] : null,
                 ),
             ])
             ->all();
@@ -83,7 +83,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
 
     public function personAffiliations(string $personId, int $limit = 3): array
     {
-        return Institution::query()
+        return array_values(Institution::query()
             ->select('institutions.*')
             ->join('affiliations', function ($join) use ($personId): void {
                 $join->on('affiliations.institution_id', '=', 'institutions.id')
@@ -116,8 +116,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
                     'cover_url' => $media['cover_url'],
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function forSearch(
@@ -165,7 +164,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
             ->map(fn (Institution $institution): array => $this->toArray($institution, false))
             ->all();
 
-        return ['items' => $items, 'total' => $total];
+        return ['items' => array_values($items), 'total' => $total];
     }
 
     /**
@@ -200,18 +199,18 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
             name: (string) $institution->name,
             type: $institutionType,
             primary_nickname: $institution->primaryNickname,
-            names: $institution->names->map(fn (InstitutionName $name): array => [
+            names: array_values($institution->names->map(fn (InstitutionName $name): array => [
                 'name_type' => $name->name_type->value,
                 'full_name' => $name->full_name,
                 'language_code' => $name->language_code,
                 'is_primary' => $name->is_primary,
-            ])->values()->all(),
+            ])->all()),
             display_name: (string) $institution->display_name,
             events_count: (int) ($institution->events_count ?? 0),
             public_image_url: $media['public_image_url'],
             logo_url: $media['logo_url'],
             cover_url: $media['cover_url'],
-            country: CountryData::fromAddress($institution->primaryAddress())?->toArray(),
+            country: CountryData::fromAddress($institution->primaryAddress())?->payload(),
             location: $location !== '' ? $location : null,
             distance_km: $distanceKm,
             is_following: $isFollowing,

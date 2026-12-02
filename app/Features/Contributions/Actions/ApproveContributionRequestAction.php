@@ -445,7 +445,7 @@ class ApproveContributionRequestAction
                 (string) $entity->getKey(),
                 $request->getMorphClass(),
                 (string) $request->getKey(),
-                $staged->map(fn (Media $media): string => (string) $media->getKey())->all(),
+                array_values($staged->map(fn (Media $media): string => (string) $media->getKey())->all()),
             );
 
             return;

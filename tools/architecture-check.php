@@ -29,7 +29,12 @@ use PHPStan\PhpDocParser\Parser\TypeParser;
 use PHPStan\PhpDocParser\ParserConfig;
 
 $options = getopt('', ['root:', 'json']);
-$root = realpath($options['root'] ?? dirname(__DIR__));
+$rootOption = $options['root'] ?? dirname(__DIR__);
+if (! is_string($rootOption)) {
+    fwrite(STDERR, "Specify exactly one --root directory.\n");
+    exit(2);
+}
+$root = realpath($rootOption);
 if (! $root || ! is_file($root.'/vendor/autoload.php')) {
     fwrite(STDERR, "Run composer install (with dev dependencies) first.\n");
     exit(2);
@@ -72,8 +77,17 @@ $phpDocReturnType = static function (string $docComment) use ($phpDocParser, $ph
     return null;
 };
 
+$readSource = static function (string $path): string {
+    $source = file_get_contents($path);
+    if ($source === false) {
+        throw new RuntimeException("Unable to read {$path}.");
+    }
+
+    return $source;
+};
+
 try {
-    $config = json_decode(file_get_contents($root.'/tools/architecture.json'), true, 512, JSON_THROW_ON_ERROR);
+    $config = json_decode($readSource($root.'/tools/architecture.json'), true, 512, JSON_THROW_ON_ERROR);
     if (($config['schema'] ?? null) !== 1 || ! is_array($config['exceptions'] ?? null)
         || ! is_array($config['root_store_writers'] ?? null)) {
         throw new RuntimeException('Invalid tools/architecture.json schema.');
@@ -798,7 +812,7 @@ try {
 
                     if (in_array($methodName, ['each', 'map', 'transform', 'tap'], true)) {
                         foreach ($call->args as $argument) {
-                            if (! $argument->value instanceof Node\Expr\Closure && ! $argument->value instanceof Node\Expr\ArrowFunction) {
+                            if (! $argument instanceof Node\Arg || (! $argument->value instanceof Node\Expr\Closure && ! $argument->value instanceof Node\Expr\ArrowFunction)) {
                                 continue;
                             }
 
@@ -1015,7 +1029,7 @@ try {
     };
 
     foreach ($paths as $relative => $path) {
-        $registrationAst = $parser->parse(file_get_contents($path)) ?? [];
+        $registrationAst = $parser->parse($readSource($path)) ?? [];
         $registrationTraverser = new NodeTraverser;
         $registrationTraverser->addVisitor(new NameResolver);
         $registrationAst = $registrationTraverser->traverse($registrationAst);
@@ -1068,7 +1082,7 @@ try {
         if (! $featureModel && ! preg_match('~^app/Models/~', $relative)) {
             continue;
         }
-        $modelAst = $parser->parse(file_get_contents($path)) ?? [];
+        $modelAst = $parser->parse($readSource($path)) ?? [];
         $resolver = new NodeTraverser;
         $resolver->addVisitor(new NameResolver);
         $modelAst = $resolver->traverse($modelAst);
@@ -1094,7 +1108,7 @@ try {
         }
     }
     foreach ($paths as $relative => $path) {
-        $ast = $parser->parse(file_get_contents($path)) ?? [];
+        $ast = $parser->parse($readSource($path)) ?? [];
         $traverser = new NodeTraverser;
         $traverser->addVisitor(new NameResolver);
         $traverser->addVisitor(new ParentConnectingVisitor);
@@ -1991,7 +2005,12 @@ try {
                 return $globalImports;
             }
 
-            $namespaceName = substr($className, 0, strrpos($className, '\\'));
+            $separator = strrpos($className, '\\');
+            if ($separator === false) {
+                return $globalImports;
+            }
+
+            $namespaceName = substr($className, 0, $separator);
 
             return $importsByNamespace[$namespaceName] ?? $globalImports;
         };
@@ -2098,8 +2117,9 @@ try {
 
             $declaringClass = $nodeClassNames[spl_object_id($methodNode)] ?? null;
             $imports = $importsForClass(is_string($declaringClass) ? $declaringClass : null);
-            $namespaceName = is_string($declaringClass) && str_contains($declaringClass, '\\')
-                ? substr($declaringClass, 0, strrpos($declaringClass, '\\'))
+            $separator = is_string($declaringClass) ? strrpos($declaringClass, '\\') : false;
+            $namespaceName = is_string($declaringClass) && $separator !== false
+                ? substr($declaringClass, 0, $separator)
                 : '';
 
             foreach ($phpDoc->children as $child) {
@@ -2129,8 +2149,9 @@ try {
 
             $declaringClass = $nodeClassNames[spl_object_id($methodNode)] ?? null;
             $imports = $importsForClass(is_string($declaringClass) ? $declaringClass : null);
-            $namespaceName = is_string($declaringClass) && str_contains($declaringClass, '\\')
-                ? substr($declaringClass, 0, strrpos($declaringClass, '\\'))
+            $separator = is_string($declaringClass) ? strrpos($declaringClass, '\\') : false;
+            $namespaceName = is_string($declaringClass) && $separator !== false
+                ? substr($declaringClass, 0, $separator)
                 : '';
 
             foreach ($phpDoc->children as $child) {
@@ -2226,12 +2247,12 @@ try {
                     }
                 }
                 if ($methodName !== null && in_array(strtolower($methodName), ['table', 'from'], true)
-                    && isset($expression->args[0]) && $expression->args[0]->value instanceof Node\Scalar\String_
+                    && ($expression->args[0] ?? null) instanceof Node\Arg && $expression->args[0]->value instanceof Node\Scalar\String_
                     && $expression->args[0]->value->value === $table) {
                     $evidence['table'] = true;
                 }
 
-                if ($methodName === 'query' && isset($expression->args[0])
+                if ($methodName === 'query' && ($expression->args[0] ?? null) instanceof Node\Arg
                     && $expression->args[0]->value instanceof Node\Scalar\String_) {
                     $resource = $aliasResources[$expression->args[0]->value->value] ?? null;
                     $modelsForResource = is_string($resource) ? $resourceModels[$resource] ?? [] : [];
@@ -2260,12 +2281,12 @@ try {
                     $evidence['relation'] = true;
                 }
                 if ($expression->name instanceof Node\Identifier && in_array(strtolower($expression->name->toString()), ['table', 'from'], true)
-                    && isset($expression->args[0]) && $expression->args[0]->value instanceof Node\Scalar\String_
+                    && ($expression->args[0] ?? null) instanceof Node\Arg && $expression->args[0]->value instanceof Node\Scalar\String_
                     && $expression->args[0]->value->value === $table) {
                     $evidence['table'] = true;
                 }
                 if ($expression->name instanceof Node\Identifier && strtolower($expression->name->toString()) === 'query'
-                    && isset($expression->args[0]) && $expression->args[0]->value instanceof Node\Scalar\String_) {
+                    && ($expression->args[0] ?? null) instanceof Node\Arg && $expression->args[0]->value instanceof Node\Scalar\String_) {
                     $resource = $aliasResources[$expression->args[0]->value->value] ?? null;
                     $modelsForResource = is_string($resource) ? $resourceModels[$resource] ?? [] : [];
 
@@ -2793,6 +2814,10 @@ try {
                 }
 
                 foreach ($scopeMember->args as $argument) {
+                    if (! $argument instanceof Node\Arg) {
+                        continue;
+                    }
+
                     $callback = $argument->value;
 
                     if (! $callback instanceof Node\Expr\Closure && ! $callback instanceof Node\Expr\ArrowFunction) {

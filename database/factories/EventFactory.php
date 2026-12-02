@@ -232,7 +232,7 @@ class EventFactory extends PackageEventFactory
                 $startsAt = $schedule['starts_at'] ?? null;
                 $event->published_at = $startsAt instanceof CarbonInterface
                     ? Carbon::instance($startsAt)->subDay()
-                    : now();
+                    : Carbon::instance(now());
             }
         })->afterCreating(function (PackageEvent $event): void {
             if (! $event instanceof Event) {

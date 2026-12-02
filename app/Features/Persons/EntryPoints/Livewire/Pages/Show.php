@@ -3,7 +3,6 @@
 namespace App\Features\Persons\EntryPoints\Livewire\Pages;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
@@ -29,11 +28,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
-use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
@@ -73,7 +70,8 @@ class Show extends Component
 
     public function mount(Person $person): void
     {
-        $canBypassVisibility = auth()->user()?->hasAnyRole(['super_admin', 'moderator']) ?? false;
+        $user = auth()->user();
+        $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
             ($canBypassVisibility
@@ -84,7 +82,7 @@ class Show extends Component
 
         $this->person = $person;
         $this->loadPersonRelations();
-        $this->isFollowing = auth()->user()?->isFollowing($person) ?? false;
+        $this->isFollowing = $user instanceof User && $user->isFollowing($person);
     }
 
     public function toggleFollow(): void
@@ -323,7 +321,6 @@ class Show extends Component
             ->orderBy("{$occurrencesTable}.created_at")
             ->orderBy("{$occurrencesTable}.id")
             ->limit(1);
-        $primaryOccurrenceSql = $primaryOccurrence->toSql();
 
         $other = $this->person->nonSpeakerEventKeyPeople()
             ->whereHas('event', function (Builder $query): void {
@@ -334,7 +331,8 @@ class Show extends Component
             })
             ->with('event')
             ->reorder()
-            ->orderByRaw("({$primaryOccurrenceSql}) asc nulls last", $primaryOccurrence->getBindings())
+            ->addSelect(['primary_occurrence_sort' => $primaryOccurrence])
+            ->orderByRaw('primary_occurrence_sort asc nulls last')
             ->orderBy('sort_order')
             ->get();
 
@@ -362,15 +360,12 @@ class Show extends Component
                 'classifications.term',
             ]);
 
-            /** @var array<string, callable(MorphToMany<Address, Model, Pivot, 'pivot'>|HasMany<AddressAreaAssignment, Address>): mixed> $addressRelations */
-            $addressRelations = [
+            $roleEvents->load([
                 'institution.addresses' => $this->joinAddressStateName(...),
                 'institution.addresses.areaAssignments' => $this->joinAreaName(...),
                 'venue.addresses' => $this->joinAddressStateName(...),
                 'venue.addresses.areaAssignments' => $this->joinAreaName(...),
-            ];
-
-            $roleEvents->load($addressRelations);
+            ]);
         }
 
         return $this->eventPageData = [

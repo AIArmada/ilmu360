@@ -5,11 +5,11 @@ namespace App\Features\Moderation\Models;
 use AIArmada\Moderation\Models\ModerationAction;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
+use App\Platform\Models\MorphModelResolver;
 use Database\Factories\ModerationReviewFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -49,15 +49,15 @@ class ModerationReview extends ModerationAction implements Auditable
     {
         return $query
             ->where('actionable_id', $eventId)
-            ->where('actionable_type', (new (Relation::getMorphedModel('event')))->getMorphClass());
+            ->where('actionable_type', (new (MorphModelResolver::resolve('event')))->getMorphClass());
     }
 
     /**
-     * @return BelongsTo<\Illuminate\Database\Eloquent\Model, $this>
+     * @return BelongsTo<\App\Features\Events\Models\Event, $this>
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo((string) Relation::getMorphedModel('event'), 'actionable_id');
+        return $this->belongsTo(MorphModelResolver::resolve('event'), 'actionable_id');
     }
 
     /**

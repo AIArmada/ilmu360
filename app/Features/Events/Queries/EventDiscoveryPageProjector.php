@@ -25,7 +25,7 @@ final readonly class EventDiscoveryPageProjector
         }, $paginator->items());
 
         return new EventDiscoveryPage(
-            items: $items,
+            items: array_values($items),
             total: $paginator->total(),
             perPage: $paginator->perPage(),
             currentPage: $paginator->currentPage(),

@@ -8,6 +8,7 @@ use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\InstitutionSearchCache;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionName;
+use App\Features\Institutions\Queries\InstitutionNameOrder;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
@@ -104,7 +105,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->all();
 
         if ($ids !== [] || mb_strlen($normalizedSearch) < 3) {
-            return $ids;
+            return array_values($ids);
         }
 
         return $this->scopedFuzzySearchIds($query, $normalizedSearch);
@@ -194,15 +195,14 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     private function publicSearchIdsFromDatabase(string $normalizedSearch): array
     {
-        return Institution::query()
+        return array_values(Institution::query()
             ->whereIn('status', InstitutionStatus::publiclyVisibleValues())
             ->select('institutions.id')
             ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
             ->orderBy('name')
             ->pluck('institutions.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -288,7 +288,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return $rows
+        return array_values($rows
             ->map(function (Institution $institution) use ($normalizedSearch, $maximumDistance): array {
                 $candidates = [
                     (string) $institution->name,
@@ -303,8 +303,8 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**
@@ -354,21 +354,11 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->where('is_primary', true)
             ->limit(1);
 
-        $nameQuerySql = $nameQuery->toSql();
-        $nameQueryBindings = $nameQuery->getBindings();
+        $order = new InstitutionNameOrder($nameQuery->toBase());
+        $query->orderBy($order);
+        $query->getQuery()->addBinding($order->bindings($normalizedSearch), 'order');
 
         return $query
-            ->orderByRaw(
-                "case when lower(coalesce(institutions.name, '')) = ? or lower(coalesce(({$nameQuerySql}), '')) = ? then 0 when lower(coalesce(institutions.name, '')) like ? or lower(coalesce(({$nameQuerySql}), '')) like ? then 1 else 2 end",
-                [
-                    $normalizedSearch,
-                    ...$nameQueryBindings,
-                    $normalizedSearch,
-                    $normalizedSearch.'%',
-                    ...$nameQueryBindings,
-                    $normalizedSearch.'%',
-                ]
-            )
             ->orderByRaw("length(coalesce(institutions.name, ''))")
             ->orderBy('institutions.name')
             ->orderBy('institutions.id');
@@ -404,13 +394,12 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
         $limit = $this->engineResolver->resultLimit();
 
         if ($this->engineResolver->activeDriver() === 'database') {
-            return Institution::search($search)
+            return array_values(Institution::search($search)
                 ->query(static fn (Builder $query): Builder => $query->limit($limit))
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->values()
-                ->all();
+                ->all());
         }
 
         $scoutOptions = $this->engineResolver->usesTypesense()

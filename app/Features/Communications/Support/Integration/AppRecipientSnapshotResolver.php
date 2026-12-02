@@ -6,6 +6,7 @@ use AIArmada\Communications\Contracts\RecipientSnapshotResolver;
 use AIArmada\Communications\Data\RecipientSnapshotData;
 use App\Shared\Auth\UserMorphType;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 final readonly class AppRecipientSnapshotResolver implements RecipientSnapshotResolver
 {
@@ -15,6 +16,10 @@ final readonly class AppRecipientSnapshotResolver implements RecipientSnapshotRe
 
     public function resolve(mixed $notifiable): RecipientSnapshotData
     {
+        if (! is_object($notifiable)) {
+            throw new InvalidArgumentException('Recipient snapshots require an object.');
+        }
+
         $identifier = method_exists($notifiable, 'getKey')
             ? (string) $notifiable->getKey()
             : (string) spl_object_id($notifiable);

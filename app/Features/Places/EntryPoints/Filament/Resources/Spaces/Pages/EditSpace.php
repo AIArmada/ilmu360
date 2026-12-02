@@ -82,15 +82,14 @@ class EditSpace extends EditRecord
         }
 
         return [
-            'institutions' => $record->institutions()
+            'institutions' => array_values($record->institutions()
                 ->orderBy('institutions.name')
                 ->get(['institutions.id', 'institutions.name'])
                 ->map(fn (Institution $institution): array => [
                     'id' => (string) $institution->getKey(),
                     'name' => $institution->name,
                 ])
-                ->values()
-                ->all(),
+                ->all()),
         ];
     }
 }

@@ -74,11 +74,10 @@ final readonly class ShareTrackingProfile
 
     public static function isMarkedMemberForOwner(?Affiliate $affiliate, string $ownerType, string $ownerId): bool
     {
-        if (! self::isMarked($affiliate)) {
+        if (! $affiliate instanceof Affiliate || ! self::isMarked($affiliate)) {
             return false;
         }
 
-        /** @var Affiliate $affiliate */
         $metadata = $affiliate->metadata;
 
         return is_array($metadata)
@@ -89,11 +88,10 @@ final readonly class ShareTrackingProfile
 
     public static function isMarkedGuest(?Affiliate $affiliate): bool
     {
-        if (! self::isMarked($affiliate)) {
+        if (! $affiliate instanceof Affiliate || ! self::isMarked($affiliate)) {
             return false;
         }
 
-        /** @var Affiliate $affiliate */
         $metadata = $affiliate->metadata;
 
         return is_array($metadata)
@@ -109,14 +107,14 @@ final readonly class ShareTrackingProfile
      */
     public static function isEligibleForNewCredit(?Affiliate $affiliate): bool
     {
-        if (! self::isMarked($affiliate)
+        if (! $affiliate instanceof Affiliate
+            || ! self::isMarked($affiliate)
             || ! $affiliate->status instanceof Active
             || $affiliate->deactivated_at !== null
             || $affiliate->paused_at !== null) {
             return false;
         }
 
-        /** @var Affiliate $affiliate */
         $metadata = $affiliate->metadata;
 
         if (($metadata[self::KIND_KEY] ?? null) === self::KIND_GUEST) {

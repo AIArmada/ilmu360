@@ -159,7 +159,7 @@ final readonly class PersistNewEventSubmissionAction
         }
 
         if (is_array($state['series_ids'] ?? null) && $state['series_ids'] !== []) {
-            $this->syncAssociations->syncSeries($event, $state['series_ids']);
+            $this->syncAssociations->syncSeries($event, array_values(array_filter($state['series_ids'], is_string(...))));
         }
 
         return $event;

@@ -84,7 +84,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             ->all();
 
         if ($ids !== [] || mb_strlen($normalizedSearch) < 3) {
-            return $ids;
+            return array_values($ids);
         }
 
         return $this->scopedFuzzySearchIds($query, $normalizedSearch);
@@ -177,15 +177,14 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     private function publicSearchIdsFromDatabase(string $normalizedSearch): array
     {
-        return Reference::query()
+        return array_values(Reference::query()
             ->active()
             ->select('references.id')
             ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
             ->orderBy('references.title')
             ->pluck('references.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -214,7 +213,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return $rows
+        return array_values($rows
             ->map(function (Reference $reference) use ($normalizedSearch, $authorNames, $maximumDistance): array {
                 $candidates = [
                     (string) $reference->title,
@@ -235,8 +234,8 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**
@@ -384,10 +383,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 ->orWhereLike('references.publisher', "%{$normalizedSearch}%")
                 ->orWhereLike('references.description', "%{$normalizedSearch}%")
                 ->orWhereLike('references.edition_label', "%{$normalizedSearch}%")
-                ->orWhereLike($this->numericSearchColumn($innerQuery, 'edition_number'), "%{$normalizedSearch}%")
+                ->orWhereLike($this->numericSearchColumn('edition_number'), "%{$normalizedSearch}%")
                 ->orWhereLike('references.isbn', "%{$normalizedSearch}%")
                 ->orWhereLike('references.language', "%{$normalizedSearch}%")
-                ->orWhereLike($this->numericSearchColumn($innerQuery, 'year'), "%{$normalizedSearch}%")
+                ->orWhereLike($this->numericSearchColumn('year'), "%{$normalizedSearch}%")
                 ->orWherePartTextLike("%{$normalizedSearch}%");
 
             if (preg_match('/^(?:cetakan|edisi|edition)\s+(\d+)$/i', $normalizedSearch, $editionMatch) === 1) {
@@ -407,10 +406,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                             ->orWhereLike('references.publisher', "%{$token}%")
                             ->orWhereLike('references.description', "%{$token}%")
                             ->orWhereLike('references.edition_label', "%{$token}%")
-                            ->orWhereLike($this->numericSearchColumn($singleTokenQuery, 'edition_number'), "%{$token}%")
+                            ->orWhereLike($this->numericSearchColumn('edition_number'), "%{$token}%")
                             ->orWhereLike('references.isbn', "%{$token}%")
                             ->orWhereLike('references.language', "%{$token}%")
-                            ->orWhereLike($this->numericSearchColumn($singleTokenQuery, 'year'), "%{$token}%")
+                            ->orWhereLike($this->numericSearchColumn('year'), "%{$token}%")
                             ->orWherePartTextLike("%{$token}%");
                     });
                 }
@@ -444,7 +443,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 foreach ($patterns as $pattern) {
                     $candidateQuery
                         ->orWhereAuthorNameLike($pattern)
-                        ->orWhereLike($this->numericSearchColumn($candidateQuery, 'edition_number'), $pattern);
+                        ->orWhereLike($this->numericSearchColumn('edition_number'), $pattern);
                 }
             });
         }
@@ -461,19 +460,18 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
                 $candidateQuery
                     ->orWhereAuthorNameLike($pattern)
-                    ->orWhereLike($this->numericSearchColumn($candidateQuery, 'edition_number'), $pattern);
+                    ->orWhereLike($this->numericSearchColumn('edition_number'), $pattern);
             }
         });
     }
 
-    /**
-     * @param  Builder<Reference>  $query
-     */
-    private function numericSearchColumn(Builder $query, string $column): ExpressionContract
+    private function numericSearchColumn(string $column): ExpressionContract
     {
-        $wrapped = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn($column));
-
-        return new Expression('CAST('.$wrapped.' AS TEXT)');
+        return new Expression(match ($column) {
+            'edition_number' => 'CAST("references"."edition_number" AS TEXT)',
+            'year' => 'CAST("references"."year" AS TEXT)',
+            default => throw new \InvalidArgumentException('Unsupported numeric reference search column.'),
+        });
     }
 
     /**
@@ -482,7 +480,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
     {
-        $wrappedTitleColumn = $query->getQuery()->getGrammar()->wrap($query->getModel()->qualifyColumn('title'));
+        $wrappedTitleColumn = '"references"."title"';
 
         return $query
             ->orderByRaw(
@@ -503,13 +501,12 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         $limit = $this->engineResolver->resultLimit();
 
         if ($this->engineResolver->activeDriver() === 'database') {
-            return Reference::search($search)
+            return array_values(Reference::search($search)
                 ->query(static fn (Builder $query): Builder => $query->limit($limit))
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->values()
-                ->all();
+                ->all());
         }
 
         $scoutOptions = $this->engineResolver->usesTypesense()

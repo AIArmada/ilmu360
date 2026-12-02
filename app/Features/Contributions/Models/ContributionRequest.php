@@ -20,6 +20,10 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Collections\MediaCollection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+/**
+ * @property array<string, mixed>|null $proposed_data
+ * @property array<string, mixed>|null $original_data
+ */
 class ContributionRequest extends Model implements AuditableContract, HasMedia
 {
     public const string PENDING_COUNT_VERSION_KEY = 'nav_badge:contribution_requests:pending:version:v1';

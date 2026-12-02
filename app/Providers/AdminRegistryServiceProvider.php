@@ -99,7 +99,7 @@ class AdminRegistryServiceProvider extends ServiceProvider
 
         /** @var list<class-string<\Filament\Resources\Resource>> $resources */
         $resources = array_values(array_filter(
-            array_values(Filament::getPanel('admin')->getResources()),
+            array_values((Filament::getPanel('admin') ?? throw new \LogicException('The admin panel must be registered.'))->getResources()),
             static fn (string $resource): bool => ! is_subclass_of($resource, ExcludedFromAdminApi::class),
         ));
 

@@ -52,8 +52,10 @@ final readonly class SyncPersonTitleEffectsAction
 
     private function syncPerson(mixed $titleable): void
     {
-        if ($titleable instanceof Person) {
-            $this->personSearchService->syncPersonRecord($titleable->fresh());
+        $person = $titleable instanceof Person ? $titleable->fresh() : null;
+
+        if ($person instanceof Person) {
+            $this->personSearchService->syncPersonRecord($person);
         }
     }
 }

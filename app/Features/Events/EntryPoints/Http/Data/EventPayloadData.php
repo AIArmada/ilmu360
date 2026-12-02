@@ -173,7 +173,7 @@ class EventPayloadData extends Data
             $event,
         );
         $payload['change_announcements'] = $event->publishedChangeAnnouncements
-            ->map(fn (EventChangeAnnouncement $announcement): array => self::serializeChangeAnnouncement($announcement, $event))
+            ->map(fn (EventChangeAnnouncement $announcement): array => self::serializeChangeAnnouncement($announcement, $event) ?? throw new \LogicException('A published change announcement must serialize.'))
             ->values()
             ->all();
         $payload['replacement_event'] = self::serializeReplacementEventPreview($event->replacementLinkTarget());
@@ -469,10 +469,9 @@ class EventPayloadData extends Data
     private static function enumListValues(mixed $value): ?array
     {
         if ($value instanceof Collection) {
-            return $value
+            return array_values($value
                 ->map(static fn (mixed $item): mixed => self::enumValue($item))
-                ->values()
-                ->all();
+                ->all());
         }
 
         if (is_array($value)) {

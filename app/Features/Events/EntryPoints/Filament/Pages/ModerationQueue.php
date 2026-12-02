@@ -198,7 +198,11 @@ class ModerationQueue extends Page implements HasTable
                     'case when exists (select 1 from event_escalations where event_escalations.event_id = events.id and event_escalations.type = ? and event_escalations.resolved_at is null) then 1 else 0 end desc',
                     [EventEscalationType::Priority->value],
                 )
-                ->orderBy('events.starts_at', $direction)
+                ->orderBy('events.starts_at', match ($direction) {
+                    'asc' => 'asc',
+                    'desc' => 'desc',
+                    default => throw new \InvalidArgumentException('Invalid sort direction.'),
+                })
                 ->orderByDesc('events.created_at'))
             ->columns([
                 IconColumn::make('priority')
@@ -696,6 +700,8 @@ class ModerationQueue extends Page implements HasTable
     #[\Override]
     public static function canAccess(): bool
     {
-        return auth()->user()?->hasAnyRole(['super_admin', 'admin', 'moderator']) ?? false;
+        $user = auth()->user();
+
+        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
     }
 }

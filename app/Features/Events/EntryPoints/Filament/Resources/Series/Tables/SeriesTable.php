@@ -69,7 +69,7 @@ class SeriesTable
                         ->using(function (DeleteBulkAction $action, Collection $records): void {
                             try {
                                 $deleted = app(SeriesAuthoring::class)->deleteMany(
-                                    $records->modelKeys(),
+                                    array_values(array_map(strval(...), $records->modelKeys())),
                                 );
                             } catch (Throwable $exception) {
                                 report($exception);

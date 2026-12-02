@@ -145,7 +145,7 @@ final readonly class AdminShareAnalyticsService
         $affiliates = Affiliate::query()->withoutGlobalScope(OwnerScope::class)->with('owner')->get()
             ->filter(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarked($affiliate))
             ->values();
-        $affiliateIds = $affiliates->map(fn (Affiliate $affiliate): string => (string) $affiliate->id)->all();
+        $affiliateIds = array_values($affiliates->map(fn (Affiliate $affiliate): string => (string) $affiliate->id)->all());
         $users = $this->usersForAffiliates($affiliates);
 
         $summary = $this->summary($affiliates, $affiliateIds, $startedAt, $now);
@@ -250,7 +250,7 @@ final readonly class AdminShareAnalyticsService
             $channels = $channels->merge($observed);
         }
 
-        return $channels
+        return array_values($channels
             ->filter(fn (mixed $provider): bool => is_string($provider) && $provider !== '')
             ->unique()
             ->values()
@@ -312,8 +312,7 @@ final readonly class AdminShareAnalyticsService
                 $left['visits'],
                 $left['outbound_shares'],
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -388,7 +387,7 @@ final readonly class AdminShareAnalyticsService
             ->take($limit)
             ->values();
 
-        $topIds = $ranked->map(fn (array $row): string => (string) $row['affiliate']->id)->all();
+        $topIds = array_values($ranked->map(fn (array $row): string => (string) $row['affiliate']->id)->all());
 
         $signupsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'signup', $startedAt, $now);
         $registrationsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'event_registration', $startedAt, $now);
@@ -416,7 +415,7 @@ final readonly class AdminShareAnalyticsService
             ->pluck('latest', 'affiliate_id')
             ->all();
 
-        return $ranked
+        return array_values($ranked
             ->map(function (array $row) use (
                 $users, $signupsByAffiliate, $registrationsByAffiliate,
                 $latestLinks, $latestVisits, $latestOutcomes,
@@ -447,8 +446,7 @@ final readonly class AdminShareAnalyticsService
                     'last_activity_at' => $latest instanceof CarbonInterface ? $latest->toDateTimeString() : null,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -519,7 +517,7 @@ final readonly class AdminShareAnalyticsService
 
         $affiliatesById = $affiliates->keyBy('id');
 
-        return $links
+        return array_values($links
             ->map(fn (AffiliateLink $link): array => [
                 'link' => $link,
                 'outcomes' => (int) ($outcomesByLink[(string) $link->id] ?? 0),
@@ -558,8 +556,7 @@ final readonly class AdminShareAnalyticsService
                     'last_shared_at' => $link->updated_at?->toDateTimeString(),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -581,7 +578,7 @@ final readonly class AdminShareAnalyticsService
 
         $affiliatesById = $affiliates->keyBy('id');
 
-        return AffiliateTouchpoint::query()
+        return array_values(AffiliateTouchpoint::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->whereIn('affiliate_id', $affiliateIds)
             ->where('touchpoint_type', 'visit')
@@ -605,8 +602,7 @@ final readonly class AdminShareAnalyticsService
                     'occurred_at' => $visit->touched_at?->toDateTimeString(),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -628,7 +624,7 @@ final readonly class AdminShareAnalyticsService
 
         $affiliatesById = $affiliates->keyBy('id');
 
-        return AffiliateConversion::query()
+        return array_values(AffiliateConversion::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->whereIn('affiliate_id', $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
@@ -648,8 +644,7 @@ final readonly class AdminShareAnalyticsService
                     'occurred_at' => $conversion->occurred_at?->toDateTimeString(),
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

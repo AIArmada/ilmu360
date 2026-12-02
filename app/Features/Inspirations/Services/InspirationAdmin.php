@@ -126,10 +126,10 @@ final readonly class InspirationAdmin implements InspirationAdminContract
      */
     private function enumValues(string $enumClass): array
     {
-        return array_map(
+        return array_values(array_map(
             static fn (BackedEnum $case): string|int => $case->value,
             $enumClass::cases(),
-        );
+        ));
     }
 
     /**

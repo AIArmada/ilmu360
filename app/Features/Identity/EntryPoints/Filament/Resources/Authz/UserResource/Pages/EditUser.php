@@ -85,7 +85,7 @@ class EditUser extends EditRecord
     {
         $user = $this->userRecord();
 
-        return collect(MemberSubjectType::cases())
+        return array_values(collect(MemberSubjectType::cases())
             ->map(function (MemberSubjectType $subjectType) use ($user): ?array {
                 $pivotRole = $this->pivotRoleSlug($user, $subjectType);
 
@@ -107,8 +107,7 @@ class EditUser extends EditRecord
                 ];
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function applyProtectedScopedRole(string $subjectTypeValue): void

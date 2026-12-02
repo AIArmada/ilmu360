@@ -85,7 +85,7 @@ final readonly class RegistrationAccountLifecycleContributor implements AccountL
             'verified_event_checkin_ids' => $verifiedCheckinIds,
             'registration_ids' => $registrationIds,
             'event_checkin_ids' => $checkinIds,
-            'retained_fact_counts' => $this->retainedFactCounts($registrationIds, $checkinIds),
+            'retained_fact_counts' => $this->retainedFactCounts(array_values($registrationIds), array_values($checkinIds)),
         ];
     }
 

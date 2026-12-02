@@ -103,7 +103,7 @@ class McpTokenManager
     {
         $availableServers = $this->availableServers($user);
 
-        return $user->tokens()
+        return array_values($user->tokens()
             ->latest('created_at')
             ->get(['id', 'name', 'abilities', 'created_at', 'last_used_at'])
             ->map(function (PersonalAccessToken $token) use ($availableServers): ?array {
@@ -116,8 +116,7 @@ class McpTokenManager
                 return $this->serializeToken($token, $server, $availableServers[$server]);
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function revoke(User $user, int $tokenId): void
@@ -162,10 +161,9 @@ class McpTokenManager
      */
     private function tokenAbilities(PersonalAccessToken $token): array
     {
-        return Collection::make($token->abilities)
+        return array_values(Collection::make($token->abilities)
             ->filter(fn (mixed $ability): bool => is_string($ability) && $ability !== '')
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function formatTimestamp(mixed $timestamp): ?string

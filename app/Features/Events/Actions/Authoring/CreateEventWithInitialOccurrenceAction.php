@@ -222,7 +222,7 @@ final readonly class CreateEventWithInitialOccurrenceAction implements AdvancedE
             return [];
         }
 
-        return collect($rows)
+        return array_values(collect($rows)
             ->filter(fn (mixed $row): bool => is_array($row))
             ->map(static fn (array $row): array => [
                 'role_code' => $row['role_code'] ?? null,
@@ -232,7 +232,6 @@ final readonly class CreateEventWithInitialOccurrenceAction implements AdvancedE
                 'visibility' => $row['visibility'] ?? 'public',
                 'notes' => $row['notes'] ?? null,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 }

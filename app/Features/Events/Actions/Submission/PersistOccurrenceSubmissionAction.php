@@ -196,7 +196,7 @@ final readonly class PersistOccurrenceSubmissionAction
         if (is_array($state['languages'] ?? null) && $state['languages'] !== []) {
             $this->syncLanguages->handle(
                 $occurrence,
-                EventModel::languageCodesForIds($state['languages']),
+                EventModel::languageCodesForIds(array_values($state['languages'])),
                 metadata: ['source' => 'commerce_languages'],
             );
         }

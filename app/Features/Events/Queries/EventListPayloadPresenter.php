@@ -40,6 +40,10 @@ final readonly class EventListPayloadPresenter
         $eventFormatValue = $this->enumValue($eventFormat);
         $status = $event->status;
         $statusValue = (string) $status;
+        $statusLabel = $status instanceof HasLabel ? $status->getLabel() : null;
+        if ($statusLabel instanceof \Illuminate\Contracts\Support\Htmlable) {
+            $statusLabel = $statusLabel->toHtml();
+        }
 
         return new EventListData(
             id: (string) $event->id,
@@ -57,7 +61,7 @@ final readonly class EventListPayloadPresenter
                 : null,
             visibility: $this->enumValue($event->visibility),
             status: $statusValue,
-            status_label: $status instanceof HasLabel ? $status->getLabel() : Str::headline($statusValue),
+            status_label: $statusLabel ?? Str::headline($statusValue),
             event_categories: $eventCategories,
             event_format: $eventFormatValue,
             event_format_label: $this->eventFormatLabel($eventFormatValue),
@@ -75,10 +79,9 @@ final readonly class EventListPayloadPresenter
             venue: $event->venue instanceof Venue
                 ? EventListVenueData::fromModel($event->venue)->toArray()
                 : null,
-            persons: $event->persons
+            persons: array_values($event->persons
                 ->map(fn (Person $person): array => EventListPersonData::fromModel($person)->toArray())
-                ->values()
-                ->all(),
+                ->all()),
         );
     }
 

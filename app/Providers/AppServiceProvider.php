@@ -166,7 +166,7 @@ class AppServiceProvider extends ServiceProvider
      */
     private function registerPackageMigrations(): void
     {
-        foreach (glob(base_path('vendor/aiarmada/*')) as $packagePath) {
+        foreach (glob(base_path('vendor/aiarmada/*')) ?: [] as $packagePath) {
             $migrationDir = $packagePath.'/database/migrations';
 
             if (is_dir($migrationDir)) {
@@ -309,16 +309,22 @@ class AppServiceProvider extends ServiceProvider
                     static function (SpatieMediaLibraryFileUpload $component, TemporaryUploadedFile $file): string {
                         $extension = (string) ($file->getClientOriginalExtension() ?: $file->extension());
 
-                        return MediaFileNamer::generateStorageFileName($component->getRecord(), $extension);
+                        $record = $component->getRecord();
+
+                        return MediaFileNamer::generateStorageFileName($record instanceof Model ? $record : null, $extension);
                     }
                 );
 
                 $upload->mediaName(
-                    static fn (TemporaryUploadedFile $file): string => MediaFileNamer::resolveDisplayNameFromModel(
-                        $upload->getRecord(),
-                        $upload->getCollection() ?? 'media',
-                        $file->getClientOriginalName(),
-                    )
+                    static function (TemporaryUploadedFile $file) use ($upload): string {
+                        $record = $upload->getRecord();
+
+                        return MediaFileNamer::resolveDisplayNameFromModel(
+                            $record instanceof Model ? $record : null,
+                            $upload->getCollection() ?? 'media',
+                            $file->getClientOriginalName(),
+                        );
+                    }
                 );
 
                 $upload->customProperties(

@@ -6,6 +6,7 @@ namespace App\Features\Institutions\EntryPoints\Filament\Ahli\Resources\Institut
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Institutions\EntryPoints\Filament\Ahli\Resources\Institutions\InstitutionResource;
+use App\Models\User;
 use Filament\Schemas\Components\Component;
 use Filament\Support\Components\Attributes\Unexposed;
 use Livewire\Attributes\Locked;
@@ -22,8 +23,9 @@ class EditInstitution extends \App\Features\Institutions\EntryPoints\Filament\Re
     #[Unexposed]
     public function mount(int|string $record): void
     {
+        $user = auth()->user();
         $this->managingMemberInvitations = request()->query('relation') === 'member_invitations'
-            && auth()->user()?->canPublishDirectoryUpdates() !== true;
+            && (! $user instanceof User || ! $user->canPublishDirectoryUpdates());
 
         if (! $this->managingMemberInvitations) {
             parent::mount($record);

@@ -50,11 +50,10 @@ final readonly class SubmissionRelationSync
      */
     public function normalizePersonIds(array $personIds): array
     {
-        return collect($personIds)
+        return array_values(collect($personIds)
             ->filter(fn (mixed $personId): bool => is_string($personId) && Str::isUuid($personId))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return list<array<string, mixed>> */
@@ -64,14 +63,14 @@ final readonly class SubmissionRelationSync
             return [];
         }
 
-        return collect($rows)->filter(fn (mixed $row): bool => is_array($row))->map(static fn (array $row): array => [
+        return array_values(collect($rows)->filter(fn (mixed $row): bool => is_array($row))->map(static fn (array $row): array => [
             'role_code' => $row['role_code'] ?? null,
             'involveable_type' => ($row['involveable_type'] ?? null) === 'person' ? 'person' : null,
             'involveable_id' => $row['involveable_id'] ?? null,
             'display_name' => $row['display_name'] ?? null,
             'visibility' => $row['visibility'] ?? 'public',
             'notes' => $row['notes'] ?? null,
-        ])->values()->all();
+        ])->all());
     }
 
     /**

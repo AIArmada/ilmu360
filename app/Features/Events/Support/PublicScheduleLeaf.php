@@ -53,10 +53,9 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
      */
     public function sessionIds(): array
     {
-        return $this->sessions
+        return array_values($this->sessions
             ->map(fn (EventSession $session): string => (string) $session->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function event(): Event

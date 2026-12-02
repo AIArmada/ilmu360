@@ -26,20 +26,18 @@ final class CaptureEventAccountOwnershipAction
         $userType = $user->getMorphClass();
 
         return [
-            'owned_event_ids' => EventModel::query('event')
+            'owned_event_ids' => array_values(EventModel::query('event')
                 ->where('owner_type', $userType)
                 ->where('owner_id', $accountId)
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->values()
-                ->all(),
-            'event_submission_ids' => EventModel::query('event_submission')
+                ->all()),
+            'event_submission_ids' => array_values(EventModel::query('event_submission')
                 ->where('submitter_type', $userType)
                 ->where('submitter_id', $accountId)
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->values()
-                ->all(),
+                ->all()),
         ];
     }
 }

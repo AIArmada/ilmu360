@@ -104,11 +104,10 @@ final readonly class EventAuthoringService implements EventAuthoring
 
         $persons = $event->persons();
 
-        return $persons
+        return array_values($persons
             ->pluck($persons->getRelated()->getQualifiedKeyName())
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

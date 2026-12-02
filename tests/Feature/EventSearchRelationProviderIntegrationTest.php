@@ -8,7 +8,6 @@ use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
 use App\Features\Events\Api\EventCategoryCatalog;
-use App\Features\Events\Api\EventScheduleSql;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventCardsQuery;
 use App\Features\Events\Queries\EventCategoryPresenter;
@@ -67,7 +66,6 @@ it('returns immutable PostgreSQL search hits without importing event models into
         personLookup: app(PersonLookup::class),
         referenceQueries: $referenceQueries,
         eventListPayloads: app(EventListPayloadPresenter::class),
-        eventScheduleSql: app(EventScheduleSql::class),
         publicReferenceConstraint: $publicReferenceConstraint,
         eventCategories: app(EventCategoryPresenter::class),
         spaceLocation: app(SpaceLocation::class),

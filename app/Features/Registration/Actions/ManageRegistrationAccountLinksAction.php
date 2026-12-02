@@ -101,10 +101,9 @@ final readonly class ManageRegistrationAccountLinksAction
             return [];
         }
 
-        return collect($ids)
+        return array_values(collect($ids)
             ->filter(static fn (mixed $id): bool => is_string($id) || is_int($id))
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 }

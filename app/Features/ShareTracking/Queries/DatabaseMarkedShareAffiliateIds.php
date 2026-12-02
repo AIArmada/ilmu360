@@ -14,12 +14,11 @@ final readonly class DatabaseMarkedShareAffiliateIds implements MarkedShareAffil
     /** @return list<string> */
     public function allMarkedAffiliateIds(): array
     {
-        return Affiliate::query()
+        return array_values(Affiliate::query()
             ->withoutGlobalScope(OwnerScope::class)
             ->get()
             ->filter(static fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarked($affiliate))
             ->map(static fn (Affiliate $affiliate): string => (string) $affiliate->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 }

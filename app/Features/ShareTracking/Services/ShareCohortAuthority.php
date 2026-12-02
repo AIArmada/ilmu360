@@ -205,6 +205,7 @@ final class ShareCohortAuthority
         ];
     }
 
+    /** @return literal-string */
     private function windowEndExpression(): string
     {
         return match (DB::getDriverName()) {
@@ -234,7 +235,7 @@ final class ShareCohortAuthority
             ->whereIn("{$alias}.id", ShareProfileScope::guestClaims()->select((new AffiliateClaim)->getQualifiedKeyName()));
 
         if (DB::getDriverName() === 'pgsql') {
-            $query->whereRaw("\"{$alias}\".\"claimant_id\" = \"u\".\"id\"::text");
+            $query->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
         } else {
             $query->whereColumn("{$alias}.claimant_id", 'u.id');
         }
@@ -262,6 +263,7 @@ final class ShareCohortAuthority
 
     /**
      * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
      */
     private function whereHasFirstShare(
         Builder $query,
@@ -303,6 +305,7 @@ final class ShareCohortAuthority
 
     /**
      * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
      */
     private function whereHasAcceptedParticipation(
         Builder $query,

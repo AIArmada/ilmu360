@@ -50,14 +50,14 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
      */
     private function scopedPermissionRows(string $tableKey, string $accountId): array
     {
-        return DB::table($this->permissionTable($tableKey))
+        $rows = DB::table($this->permissionTable($tableKey))
             ->where($this->permissionModelKeyName(), $accountId)
             ->where('model_type', $this->userMorphType->morphClass())
             ->whereNotNull($this->permissionTeamKey())
             ->get()
-            ->map(static fn (object $row): array => (array) $row)
-            ->values()
             ->all();
+
+        return array_values(array_map(get_object_vars(...), $rows));
     }
 
     private function deleteScopedRoleRows(string $accountId): void
@@ -128,9 +128,6 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
             return [];
         }
 
-        return collect($rows)
-            ->filter(static fn (mixed $row): bool => is_array($row))
-            ->values()
-            ->all();
+        return array_values(array_filter($rows, is_array(...)));
     }
 }

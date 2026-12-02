@@ -201,7 +201,7 @@ final readonly class EventScheduleHydrator
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<int|string, mixed>
      */
     private function scheduleRelations(): array
     {

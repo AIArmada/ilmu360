@@ -18,11 +18,11 @@ final class SocialAccountLifecycleAction
     public function snapshot(string $accountId): array
     {
         return [
-            'social_accounts' => SocialAccount::query()
+            'social_accounts' => array_values(SocialAccount::query()
                 ->where('user_id', $accountId)
                 ->get()
                 ->map->attributesToArray()
-                ->all(),
+                ->all()),
         ];
     }
 

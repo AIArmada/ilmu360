@@ -556,7 +556,10 @@ class AdminResourceService
         return false;
     }
 
-    /** @param Builder<Model> $query */
+    /**
+     * @param  Builder<Model>  $query
+     * @param  class-string<\Filament\Resources\Resource>  $resourceClass
+     */
     public function applyDefaultOrdering(Builder $query, string $resourceClass): void
     {
         ResourceReadSupport::applyDefaultOrdering($query, $resourceClass);

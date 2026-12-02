@@ -6,7 +6,6 @@ namespace App\Platform;
 
 use RuntimeException;
 
-/** Source-controlled ownership metadata; no database, container or parser dependency. */
 final class FeatureCatalog
 {
     /** @var array<string, array<string, mixed>> */
@@ -72,9 +71,7 @@ final class FeatureCatalog
     {
         $root = rtrim($root, '/');
         $configPath = $root.'/tools/architecture.json';
-        $config = is_file($configPath)
-            ? json_decode((string) file_get_contents($configPath), true, 512, JSON_THROW_ON_ERROR)
-            : [];
+        $config = is_file($configPath) ? self::readManifest($configPath) : [];
         if (! is_array($config)
             || ($config !== [] && ($config['schema'] ?? null) !== 1)
             || ! is_array($config['root_store_writers'] ?? [])) {
@@ -93,7 +90,12 @@ final class FeatureCatalog
             if (! is_file($path)) {
                 throw new RuntimeException("Missing {$path}");
             }
-            $data = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
+            $data = self::readManifest($path);
+            $resolvedFolder = realpath($folder);
+
+            if ($resolvedFolder === false) {
+                throw new RuntimeException("Cannot resolve feature folder: {$folder}");
+            }
             if (! preg_match('/^[A-Z][A-Za-z0-9]*$/D', $name) || ($data['schema'] ?? null) !== 1
                 || ($data['name'] ?? null) !== $name || ! is_array($data['owns'] ?? null)
                 || ! is_file($folder.'/FeatureServiceProvider.php')) {
@@ -117,7 +119,8 @@ final class FeatureCatalog
                         throw new RuntimeException("{$resource}: write classes must be under {$prefix}Actions or Persistence.");
                     }
                     $file = $root.'/app/'.str_replace('\\', '/', substr($class, 4)).'.php';
-                    if (! is_file($file) || ! str_starts_with(realpath($file), realpath($folder).DIRECTORY_SEPARATOR)) {
+                    $resolvedFile = realpath($file);
+                    if ($resolvedFile === false || ! is_file($resolvedFile) || ! str_starts_with($resolvedFile, $resolvedFolder.DIRECTORY_SEPARATOR)) {
                         throw new RuntimeException("Missing/escaped write class: {$class}");
                     }
                     $writes[$class][] = $resource;
@@ -140,7 +143,8 @@ final class FeatureCatalog
                         throw new RuntimeException("{$path}: invalid extension class for {$slot}.");
                     }
                     $file = $root.'/app/'.str_replace('\\', '/', substr($class, 4)).'.php';
-                    if (! is_file($file) || ! str_starts_with(realpath($file), realpath($folder).DIRECTORY_SEPARATOR)) {
+                    $resolvedFile = realpath($file);
+                    if ($resolvedFile === false || ! is_file($resolvedFile) || ! str_starts_with($resolvedFile, $resolvedFolder.DIRECTORY_SEPARATOR)) {
                         throw new RuntimeException("{$path}: missing extension class {$class}.");
                     }
                     $extensions[$slot][] = $class;
@@ -187,6 +191,17 @@ final class FeatureCatalog
             'extensions' => $extensions,
             'rootStoreWriters' => $rootStoreWriters,
         ];
+    }
+
+    private static function readManifest(string $path): mixed
+    {
+        $contents = file_get_contents($path);
+
+        if ($contents === false) {
+            throw new RuntimeException("Cannot read manifest: {$path}");
+        }
+
+        return json_decode($contents, true, 512, JSON_THROW_ON_ERROR);
     }
 
     /**

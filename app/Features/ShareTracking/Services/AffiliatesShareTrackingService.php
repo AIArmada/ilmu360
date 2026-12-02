@@ -1403,10 +1403,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
      */
     private function monetaryConversionIds(Affiliate $affiliate): array
     {
-        return $this->monetaryConversionsQuery($affiliate)
+        return array_values($this->monetaryConversionsQuery($affiliate)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     /**
@@ -1419,15 +1419,14 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return [];
         }
 
-        return AffiliateConversion::query()
+        return array_values(AffiliateConversion::query()
             ->where('affiliate_id', $affiliate->id)
             ->whereIn('id', $conversionIds)
             ->whereNotNull($column)
             ->pluck($column)
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -2786,7 +2785,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     }
 
     /**
-     * @return array{visitor_key?: string, attribution_cookie?: string, encoded?: string}
+     * @return array{visitor_key?: string|null, attribution_cookie?: string|null, encoded?: string}
      */
     private function readCookieState(Request $request): array
     {

@@ -292,23 +292,23 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
 
     public function followedReferences(array $referenceIds): array
     {
-        return Reference::query()
+        return array_values(Reference::query()
             ->whereKey($referenceIds)
             ->with(['media'])
             ->orderBy('title')
             ->get()
             ->map(fn (Reference $reference): ReferenceSummary => $this->summary($reference))
-            ->all();
+            ->all());
     }
 
     public function referencesByIds(array $referenceIds): array
     {
-        return Reference::query()
+        return array_values(Reference::query()
             ->whereKey($referenceIds)
             ->orderBy('title')
             ->get()
             ->map(fn (Reference $reference): ReferenceSummary => $this->summary($reference))
-            ->all();
+            ->all());
     }
 
     public function title(string $referenceId): ?string

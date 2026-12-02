@@ -254,7 +254,7 @@ class CatalogController extends FrontendController
     public function membershipApplicationSubjects(string $subjectType, Request $request): JsonResponse
     {
         $resolvedSubjectType = MemberSubjectType::fromPublicRouteSegment($subjectType);
-        abort_unless($resolvedSubjectType?->supportsMembershipApplication(), 404);
+        abort_unless($resolvedSubjectType instanceof MemberSubjectType && $resolvedSubjectType->supportsMembershipApplication(), 404);
 
         return response()->json([
             'data' => $this->catalogs->membershipApplicationSubjects(

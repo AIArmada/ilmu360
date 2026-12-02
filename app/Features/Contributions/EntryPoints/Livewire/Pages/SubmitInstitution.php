@@ -204,7 +204,7 @@ class SubmitInstitution extends Component implements HasActions, HasForms
 
             return $fetchGooglePlacePhotoPreviewsAction->handle(
                 $placeId,
-                is_array($place['photos'] ?? null) ? $place['photos'] : [],
+                is_array($place['photos'] ?? null) ? array_values(array_filter($place['photos'], is_array(...))) : [],
             );
         } catch (\Throwable) {
             return [];

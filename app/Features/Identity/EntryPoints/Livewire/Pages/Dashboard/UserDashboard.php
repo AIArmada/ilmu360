@@ -120,7 +120,7 @@ class UserDashboard extends Component
 
             $outcomes = $eligibility['outcomes'] ?? [];
 
-            if (! is_array($outcomes) || ! $this->hasBankedRewardOutcome($user, $outcomes)) {
+            if (! is_array($outcomes) || ! $this->hasBankedRewardOutcome($user, array_values($outcomes))) {
                 continue;
             }
 
@@ -918,7 +918,7 @@ class UserDashboard extends Component
                 ->map(static fn (string $id): string => 'registration:'.$id)
                 ->all();
 
-            if ($registrationTransitions !== [] && app(SourceReceiptReader::class)->hasForSourceTransitions('event_registration', $registrationTransitions)) {
+            if ($registrationTransitions !== [] && app(SourceReceiptReader::class)->hasForSourceTransitions('event_registration', array_values($registrationTransitions))) {
                 return true;
             }
         }
@@ -931,7 +931,7 @@ class UserDashboard extends Component
             ->map(static fn (string $id): string => 'checkin:'.$id)
             ->all();
 
-        return $checkinTransitions !== [] && app(SourceReceiptReader::class)->hasForSourceTransitions('event_checkin', $checkinTransitions);
+        return $checkinTransitions !== [] && app(SourceReceiptReader::class)->hasForSourceTransitions('event_checkin', array_values($checkinTransitions));
     }
 
     protected function translatedEventWorkflowStatusLabel(string $status): string

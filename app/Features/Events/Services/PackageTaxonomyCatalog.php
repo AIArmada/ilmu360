@@ -18,15 +18,14 @@ final readonly class PackageTaxonomyCatalog implements TaxonomyCatalog
     public function terms(string $taxonomyCode, ?string $search = null, int $limit = 50): array
     {
         if (mb_trim((string) $search) === '') {
-            return collect($this->selectionCatalog->taxonomyTermRows($taxonomyCode))
+            return array_values(collect($this->selectionCatalog->taxonomyTermRows($taxonomyCode))
                 ->take(max(1, $limit))
                 ->map(static fn (array $term): array => [
                     'id' => $term['id'],
                     'label' => $term['name'],
                     'code' => $term['code'],
                 ])
-                ->values()
-                ->all();
+                ->all());
         }
 
         return $this->hierarchy->searchTerms($taxonomyCode, $search, $limit);

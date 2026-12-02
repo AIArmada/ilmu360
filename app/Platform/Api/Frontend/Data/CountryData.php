@@ -16,6 +16,17 @@ class CountryData extends Data
         public ?string $key,
     ) {}
 
+    /** @return array{id: string, name: string, iso2: string, key: ?string} */
+    public function payload(): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'iso2' => $this->iso2,
+            'key' => $this->key,
+        ];
+    }
+
     public static function fromAddress(?Address $address): ?self
     {
         if (! $address instanceof Address || ! is_string($address->country_id)) {

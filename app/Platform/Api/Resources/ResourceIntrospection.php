@@ -87,7 +87,10 @@ final class ResourceIntrospection
         return Str::kebab(Str::pluralStudly(class_basename($modelClass)));
     }
 
-    /** @return list<string> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return list<string>
+     */
     public function relationNames(string $resourceClass): array
     {
         $relationNames = [];
@@ -105,7 +108,10 @@ final class ResourceIntrospection
         return array_values(array_unique($relationNames));
     }
 
-    /** @return list<string> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return list<string>
+     */
     public function searchableColumns(string $resourceClass): array
     {
         if (array_key_exists($resourceClass, $this->searchableColumnsCache)) {
@@ -114,6 +120,10 @@ final class ResourceIntrospection
 
         $modelClass = $resourceClass::getModel();
         $model = new $modelClass;
+        if (! $model instanceof Model) {
+            throw new \LogicException('Resource model must be an Eloquent model.');
+        }
+
         $table = $model->getTable();
         $candidates = [
             $resourceClass::getRecordTitleAttribute(),
@@ -225,7 +235,7 @@ final class ResourceIntrospection
     public function sanitizeCommunicationsAttributes(Model $record, array $attributes): array
     {
         return $this->isCommunicationsModel($record)
-            ? $this->removeCommunicationsPrivateAttributes($attributes)
+            ? array_filter($this->removeCommunicationsPrivateAttributes($attributes), is_string(...), ARRAY_FILTER_USE_KEY)
             : $attributes;
     }
 
@@ -306,7 +316,7 @@ final class ResourceIntrospection
     {
         $relationClass = is_object($relation) ? $relation::class : (is_string($relation) ? $relation : null);
 
-        if (! is_string($relationClass) || $relationClass === '') {
+        if (! is_string($relationClass) || ! class_exists($relationClass)) {
             return null;
         }
 

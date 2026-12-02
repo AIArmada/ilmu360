@@ -2,13 +2,104 @@
 
 namespace App\Features\Events\Queries;
 
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
+use Illuminate\Contracts\Database\Query\Expression;
+use Illuminate\Database\Grammar;
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Database\SQLiteConnection;
 use InvalidArgumentException;
 
-class PrimaryOccurrenceSql
+final readonly class PrimaryOccurrenceSql implements Expression
 {
+    private function __construct(private string $sql) {}
+
+    public function getValue(Grammar $grammar): string
+    {
+        return $this->sql;
+    }
+
+    public static function forColumn(string $column, ?string $eventsTable = null): self
+    {
+        return new self(self::column($column, $eventsTable));
+    }
+
+    public static function forEndInstant(?string $eventsTable = null): self
+    {
+        return new self(self::endInstant($eventsTable));
+    }
+
+    public static function forCoalescedEnd(?string $eventsTable = null): self
+    {
+        $endsAt = self::column('ends_at', $eventsTable);
+        $startsAt = self::column('starts_at', $eventsTable);
+
+        return new self("coalesce({$endsAt}, {$startsAt})");
+    }
+
+    public static function forUserTime(int $offsetMinutes, ?string $eventsTable = null): self
+    {
+        return new self(self::startsAtUserTimeExpression($offsetMinutes, $eventsTable));
+    }
+
+    public static function forOccurrenceUserTime(int $offsetMinutes): self
+    {
+        $column = self::tableIdentifier((new EventOccurrence)->getTable()).'.starts_at';
+        $connection = Event::query()->getConnection();
+
+        if (! $connection instanceof PostgresConnection && ! $connection instanceof SQLiteConnection) {
+            throw new InvalidArgumentException('Unsupported event schedule database connection.');
+        }
+
+        return new self(match ($connection->getDriverName()) {
+            'pgsql' => "to_char({$column} + interval '{$offsetMinutes} minutes', 'HH24:MI')",
+            'sqlite' => "strftime('%H:%M', datetime({$column}, '{$offsetMinutes} minutes'))",
+            default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
+        });
+    }
+
+    public static function institutionPublicCount(string $eventsTable, string $occurrencesTable, int $statusCount): self
+    {
+        if ($statusCount < 1) {
+            throw new InvalidArgumentException('At least one public event status is required.');
+        }
+
+        $eventsTable = self::tableIdentifier($eventsTable);
+        $occurrencesTable = self::tableIdentifier($occurrencesTable);
+        $placeholders = implode(', ', array_fill(0, $statusCount, '?'));
+
+        return new self("sum(case when published_at is not null and status in ({$placeholders}) and visibility = ? and exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id) then 1 else 0 end) as public_count");
+    }
+
+    public static function institutionUpcomingCount(string $eventsTable, string $occurrencesTable): self
+    {
+        $eventsTable = self::tableIdentifier($eventsTable);
+        $occurrencesTable = self::tableIdentifier($occurrencesTable);
+
+        return new self("sum(case when exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.starts_at is not null and {$occurrencesTable}.starts_at >= ? and {$occurrencesTable}.starts_at <= ?) then 1 else 0 end) as upcoming_count");
+    }
+
+    public static function personDashboardStatusPriority(string $eventsTable): self
+    {
+        $eventsTable = self::tableIdentifier($eventsTable);
+
+        return new self("CASE WHEN {$eventsTable}.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END");
+    }
+
+    public static function scheduleTotals(string $table): self
+    {
+        $end = self::endInstant($table);
+
+        return new self("SUM(CASE WHEN ({$end}) >= ? THEN 1 ELSE 0 END) as upcoming_total, SUM(CASE WHEN ({$end}) < ? THEN 1 ELSE 0 END) as past_total");
+    }
+
+    public static function forOccurrenceEnd(string $table): self
+    {
+        $table = self::tableIdentifier($table);
+
+        return new self("coalesce({$table}.ends_at, {$table}.starts_at)");
+    }
+
     /**
      * @var list<string>
      */
@@ -37,8 +128,8 @@ class PrimaryOccurrenceSql
      */
     public static function endInstant(?string $eventsTable = null): string
     {
-        $occurrencesTable = config('events.database.tables.event_occurrences', 'event_occurrences');
-        $eventsTable ??= (new Event)->getTable();
+        $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
+        $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
 
         /** @var PostgresConnection|SQLiteConnection $connection */
         $connection = Event::query()->getConnection();
@@ -50,18 +141,13 @@ class PrimaryOccurrenceSql
         $primaryEffectiveEnd = "(select {$effectiveEnd} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
         $groupedEffectiveEnd = "(select max({$effectiveEnd}) from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.status in ({$upcomingStatuses}) and {$occurrencesTable}.visibility in ({$publicVisibilities}))";
 
-        // The events table has no own date columns: a managed event's date
-        // attributes project from its primary occurrence, so that projection is
-        // the fallback. Grouped parents are dateless, so they keep the null
-        // projection when no eligible occurrence exists instead of surfacing an
-        // ineligible (draft, private or terminal) occurrence date.
         return "(case when {$groupKeyExists} then {$groupedEffectiveEnd} else {$primaryEffectiveEnd} end)";
     }
 
     private static function expression(string $selectExpression, ?string $eventsTable = null): string
     {
-        $occurrencesTable = config('events.database.tables.event_occurrences', 'event_occurrences');
-        $eventsTable ??= (new Event)->getTable();
+        $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
+        $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
 
         /** @var PostgresConnection|SQLiteConnection $connection */
         $connection = Event::query()->getConnection();
@@ -98,6 +184,15 @@ class PrimaryOccurrenceSql
             'sqlite' => "json_extract({$eventsTable}.metadata, '$.public_submission_group.key') is not null",
             default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
         };
+    }
+
+    private static function tableIdentifier(string $table): string
+    {
+        if (preg_match('/^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*$/D', $table) !== 1) {
+            throw new InvalidArgumentException('Invalid event schedule table identifier.');
+        }
+
+        return $table;
     }
 
     /**

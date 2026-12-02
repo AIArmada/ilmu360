@@ -188,12 +188,12 @@ final class DatabaseFuzzyMatcher
         string $normalizedSearch,
         ?float $threshold = null,
     ): void {
-        $wrapped = $query->getQuery()->getGrammar()->wrap($column);
         $resolvedThreshold = $threshold ?? $this->pgTrgmThreshold();
 
-        $query->orWhereRaw(
-            "(lower(coalesce({$wrapped}, '')) % ? or word_similarity(?, lower(coalesce({$wrapped}, ''))) >= ?)",
+        $query->whereRaw(
+            new PgTrgmMatch($column),
             [$normalizedSearch, $normalizedSearch, $resolvedThreshold],
+            'or',
         );
     }
 

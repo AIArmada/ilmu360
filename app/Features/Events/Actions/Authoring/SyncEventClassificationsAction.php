@@ -43,7 +43,7 @@ class SyncEventClassificationsAction
         $existingByTaxonomy = $existing->groupBy(fn ($classification): string => (string) $classification->taxonomy_code);
         $categoryValues = array_key_exists('event_category_ids', $validated)
             ? $this->categoryCatalog->validateTermIds($this->toList($validated['event_category_ids']))
-            : $existingByTaxonomy->get(EventCategoryCatalog::TAXONOMY_CODE, collect())->pluck('event_term_id')->map(strval(...))->all();
+            : array_values($existingByTaxonomy->get(EventCategoryCatalog::TAXONOMY_CODE, collect())->pluck('event_term_id')->map(strval(...))->all());
 
         return $this->synchronizer->handle(
             scope: $scope,
@@ -69,7 +69,7 @@ class SyncEventClassificationsAction
                     'is_active' => true,
                 ],
             ])->all(),
-            explicitTermIds: collect($validated['taxonomy_term_ids'] ?? [])
+            explicitTermIds: array_values(collect($validated['taxonomy_term_ids'] ?? [])
                 ->merge($existing->filter(fn ($classification): bool => ! in_array($classification->taxonomy_code, [
                     EventCategoryCatalog::TAXONOMY_CODE,
                     EventTaxonomyCode::Domain->value,
@@ -79,8 +79,7 @@ class SyncEventClassificationsAction
                 ], true))->pluck('event_term_id'))
                 ->filter(fn (mixed $id): bool => is_string($id) && $id !== '')
                 ->unique()
-                ->values()
-                ->all(),
+                ->all()),
         );
     }
 
@@ -114,7 +113,7 @@ class SyncEventClassificationsAction
 
     /**
      * @param  array<string, mixed>  $validated
-     * @return array<int, mixed>
+     * @return list<mixed>
      */
     private function valuesFor(array $validated, string $taxonomyCode, mixed $existingByTaxonomy): array
     {
@@ -130,7 +129,7 @@ class SyncEventClassificationsAction
         }
 
         return $existingByTaxonomy instanceof Collection
-            ? $existingByTaxonomy->get($taxonomyCode, collect())->pluck('event_term_id')->all()
+            ? array_values($existingByTaxonomy->get($taxonomyCode, collect())->pluck('event_term_id')->all())
             : [];
     }
 
@@ -138,7 +137,7 @@ class SyncEventClassificationsAction
      * Normalize a taxonomy value into a list. Single-select fields submit a
      * scalar; multi-select fields submit a list. Both are valid inputs.
      *
-     * @return array<int, mixed>
+     * @return list<mixed>
      */
     private function toList(mixed $value): array
     {
@@ -150,6 +149,6 @@ class SyncEventClassificationsAction
             return filled($value) ? [$value] : [];
         }
 
-        return $value;
+        return array_values($value);
     }
 }

@@ -42,7 +42,7 @@ class SearchRequestNormalizer
             ]);
         }
 
-        return $requestedFields;
+        return array_values($requestedFields);
     }
 
     /**

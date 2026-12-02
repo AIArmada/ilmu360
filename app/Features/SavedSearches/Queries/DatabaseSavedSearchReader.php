@@ -20,7 +20,7 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
             $query->limit($limit);
         }
 
-        return $query->get()->map(fn (SavedSearch $savedSearch): SavedSearchSnapshot => $this->snapshot($savedSearch))->all();
+        return array_values($query->get()->map(fn (SavedSearch $savedSearch): SavedSearchSnapshot => $this->snapshot($savedSearch))->all());
     }
 
     public function notificationCandidates(): iterable
@@ -59,7 +59,7 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
 
     public function restorationSnapshotForOwner(string $ownerType, string $ownerId): array
     {
-        return $this->ownerQuery($ownerType, $ownerId)->get()->map->attributesToArray()->all();
+        return array_values($this->ownerQuery($ownerType, $ownerId)->get()->map->attributesToArray()->all());
     }
 
     /** @return Builder<SavedSearch> */

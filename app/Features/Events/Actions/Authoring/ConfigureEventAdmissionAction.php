@@ -237,7 +237,7 @@ final readonly class ConfigureEventAdmissionAction
             }
         }
 
-        return $map->fresh(['sections']);
+        return $map->load('sections');
     }
 
     /**

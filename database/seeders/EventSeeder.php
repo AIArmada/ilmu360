@@ -51,15 +51,8 @@ class EventSeeder extends Seeder
     /**
      * @var array<string, string>
      */
-
-    /**
-     * @var array<string, string>
-     */
     private array $schedulePersonIds = [];
 
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $this->seedEventSpaces();
@@ -84,7 +77,7 @@ class EventSeeder extends Seeder
                 ->limit(90)
                 ->get();
             $seriesIds = Series::query()->pluck('id')->toArray();
-            $personIds = Person::query()->pluck('id')->toArray();
+            $personIds = array_values(Person::query()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
             $venues = Venue::query()->get();
             $speakerRoleId = EventRole::query()->where('code', EventKeyPersonRole::Speaker->value)->value('id');
 
@@ -103,8 +96,6 @@ class EventSeeder extends Seeder
                 $randomSeriesId = empty($seriesIds) ? null : $seriesIds[array_rand($seriesIds)];
                 $randomVenue = $venues->isEmpty() ? null : $venues->random();
 
-                // Create 10 events per institution
-                // Start with no location, then assign exactly one location per event.
                 $events = Event::factory()->count(10)->create([
                     'institution_id' => null,
                     'default_venue_id' => null,
@@ -172,7 +163,7 @@ class EventSeeder extends Seeder
 
                 foreach ($events as $event) {
                     // Randomly select 1-3 persons
-                    if (! empty($personIds)) {
+                    if ($personIds !== []) {
                         $numPersons = min(random_int(1, 3), count($personIds));
                         $selectedPersons = (array) array_rand(array_flip($personIds), $numPersons);
                         foreach (array_values($selectedPersons) as $index => $personId) {

@@ -63,6 +63,9 @@ class MemberResourceRegistry
         ));
     }
 
+    /**
+     * @return class-string<resource>|null
+     */
     public function resolve(string $resourceKey): ?string
     {
         return $this->directory->resolve($resourceKey)?->resourceClass();
@@ -70,6 +73,7 @@ class MemberResourceRegistry
 
     /**
      * @param  class-string<Model>  $modelClass
+     * @return class-string<resource>|null
      */
     public function resolveForModel(string $modelClass): ?string
     {
@@ -124,6 +128,9 @@ class MemberResourceRegistry
         return $this->definitionFor($resourceClass)?->canWrite($this->actor()) ?? false;
     }
 
+    /**
+     * @param  class-string<resource>  $resourceClass
+     */
     public function keyFor(string $resourceClass): string
     {
         return $this->definitionFor($resourceClass)?->key()
@@ -147,6 +154,7 @@ class MemberResourceRegistry
     }
 
     /**
+     * @param  class-string<resource>  $resourceClass
      * @return list<string>
      */
     public function searchableColumns(string $resourceClass): array

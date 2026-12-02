@@ -3,19 +3,13 @@
 declare(strict_types=1);
 
 return [
-    /* Navigation */
-
     'navigation' => [
         'group' => 'E-commerce',
     ],
 
-    /* Widgets */
-
     'widgets' => [
         'currency' => env('AFFILIATES_DEFAULT_CURRENCY', 'MYR'),
     ],
-
-    /* Features */
 
     'features' => [
         'admin' => [
@@ -34,8 +28,6 @@ return [
             'creatives' => true,
         ],
     ],
-
-    /* Portal */
 
     'portal' => [
         'panel_id' => env('AFFILIATES_PORTAL_PANEL_ID', 'affiliate'),
@@ -72,14 +64,10 @@ return [
         ],
     ],
 
-    /* Integrations */
-
     'integrations' => [
         'filament_cart' => true,
         'filament_vouchers' => true,
     ],
-
-    /* Resources */
 
     'resources' => [
         'navigation_sort' => [

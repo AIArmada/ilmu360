@@ -300,7 +300,7 @@ class ReferenceFormSchema implements ReferenceQuickCreate
     {
         return Reference::query()->when($publicOnly, fn (Builder $query) => $query->active())->with('parentReference.parentReference')->where('type', 'book')
             ->whereIn('record_kind', self::value($get('record_kind')) === 'edition' ? ['work'] : ['work', 'edition'])
-            ->when($record?->exists, fn (Builder $query) => $query->whereKeyNot($record->getKey()));
+            ->when($record instanceof Reference && $record->exists, fn (Builder $query) => $query->whereKeyNot($record?->getKey()));
     }
 
     /** @return array<string, string> */
@@ -337,7 +337,7 @@ class ReferenceFormSchema implements ReferenceQuickCreate
         $term = '%'.$search.'%';
         $query->where('title', 'like', $term)->orWhere('isbn', 'like', $term)
             ->orWhere('edition_label', 'like', $term)->orWhere('publisher', 'like', $term)
-            ->orWhereRaw('CAST('.$query->getQuery()->getGrammar()->wrap('year').' AS TEXT) LIKE ?', [$term]);
+            ->orWhereRaw('CAST("year" AS TEXT) LIKE ?', [$term]);
         $query->orWherePartTextLike($term);
     }
 

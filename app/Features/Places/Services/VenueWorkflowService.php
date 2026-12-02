@@ -93,12 +93,11 @@ final readonly class VenueWorkflowService implements VenueWorkflow
 
     public function verifiedIdsForAccount(string $accountId): array
     {
-        return Venue::query()
+        return array_values(Venue::query()
             ->where('verified_by', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function detachVerifier(string $accountId): void

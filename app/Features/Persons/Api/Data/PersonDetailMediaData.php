@@ -13,10 +13,14 @@ final readonly class PersonDetailMediaData
     ) {}
 
     /**
-     * @return array<string, mixed>
+     * @return array{avatar_url: string, main_url: string, share_image_url: string}
      */
     public function toArray(): array
     {
-        return get_object_vars($this);
+        return [
+            'avatar_url' => $this->avatar_url,
+            'main_url' => $this->main_url,
+            'share_image_url' => $this->share_image_url,
+        ];
     }
 }

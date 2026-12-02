@@ -109,6 +109,11 @@ final class OperationSchemaPatcher
 
     public function nullableReference(Components $components, string $name): Reference
     {
-        return (clone $components->getSchemaReference($name))->nullable(true);
+        $reference = $components->getSchemaReference($name);
+        if (! $reference instanceof Reference) {
+            throw new \LogicException('Expected an OpenAPI schema reference.');
+        }
+
+        return (clone $reference)->nullable(true);
     }
 }

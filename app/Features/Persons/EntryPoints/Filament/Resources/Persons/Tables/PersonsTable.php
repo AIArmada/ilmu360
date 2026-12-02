@@ -41,7 +41,11 @@ class PersonsTable
                     ->state(fn (Person $record): int => $record->followersCount())
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query
                         ->withCount(['follows as followers_count' => fn (Builder $followQuery): Builder => $followQuery->where('status', 'active')])
-                        ->orderBy('followers_count', $direction)),
+                        ->orderBy('followers_count', match ($direction) {
+                            'asc' => 'asc',
+                            'desc' => 'desc',
+                            default => throw new \InvalidArgumentException('Invalid sort direction.'),
+                        })),
                 TextColumn::make('status')
                     ->badge()
                     ->sortable(),
@@ -106,10 +110,9 @@ class PersonsTable
                         ->authorizeIndividualRecords('delete')
                         ->action(function (DeleteBulkAction $action, Collection $records): void {
                             app(PersonWorkflow::class)->delete(
-                                $records
+                                array_values($records
                                     ->map(static fn (Model $person): string => (string) $person->getKey())
-                                    ->values()
-                                    ->all(),
+                                    ->all()),
                             );
 
                             $action->success();

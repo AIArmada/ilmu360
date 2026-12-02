@@ -239,7 +239,7 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
      */
     private function pendingInstitutionClaims(?string $excludeInstitutionId = null, ?string $excludeRequestId = null): array
     {
-        return ContributionRequest::query()
+        return array_values(ContributionRequest::query()
             ->select(['id', 'type', 'entity_id', 'proposed_data'])
             ->where('subject_type', ContributionSubjectType::Institution->value)
             ->whereIn('type', [ContributionRequestType::Create->value, ContributionRequestType::Update->value])
@@ -249,7 +249,7 @@ final readonly class EnsureUniqueContributionCreateAction implements Institution
             ))
             ->when($excludeRequestId !== null, fn (Builder $query) => $query->whereKeyNot($excludeRequestId))
             ->get()
-            ->all();
+            ->all());
     }
 
     /**

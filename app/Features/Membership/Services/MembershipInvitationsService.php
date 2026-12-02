@@ -58,11 +58,11 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         MemberSubjectType $subjectType,
         string $subjectId,
     ): array {
-        return $this->pendingQuery($subjectType, $subjectId)
+        return array_values($this->pendingQuery($subjectType, $subjectId)
             ->latest('created_at')
             ->get()
             ->map(static fn (Model $invitation): MembershipInvitationDetail => MembershipValueMapper::invitation($invitation))
-            ->all();
+            ->all());
     }
 
     public function recentForSubject(
@@ -70,14 +70,14 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         string $subjectId,
         int $limit = 20,
     ): array {
-        return $this->query()
+        return array_values($this->query()
             ->where('subject_type', $subjectType->value)
             ->where('subject_id', $subjectId)
             ->latest('created_at')
             ->limit(max(0, $limit))
             ->get()
             ->map(static fn (Model $invitation): MembershipInvitationDetail => MembershipValueMapper::invitation($invitation))
-            ->all();
+            ->all());
     }
 
     public function pendingExistsForRecipient(

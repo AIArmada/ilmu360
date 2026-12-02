@@ -211,14 +211,13 @@ final readonly class ApplyChangeAnnouncementMutationsAction
     /** @return list<string> */
     private function existingSpaceIds(Event $event): array
     {
-        return $event->locations
+        return array_values($event->locations
             ->sortBy('sort_order')
             ->pluck('venue_space_id')
             ->filter()
             ->map(strval(...))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return list<string> */

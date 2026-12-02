@@ -1007,7 +1007,7 @@ class CreateAdvanced extends Component implements HasForms
             'form.space_ids' => ['nullable', 'array'],
             'form.space_ids.*' => ['uuid'],
             'form.default_event_category_ids' => ['required', 'array', 'min:1'],
-            'form.default_event_category_ids.*' => ['uuid', Rule::in(app(EventCategoryCatalog::class)->validTermIds((array) ($this->form['default_event_category_ids'] ?? [])))],
+            'form.default_event_category_ids.*' => ['uuid', Rule::in(app(EventCategoryCatalog::class)->validTermIds(array_values((array) ($this->form['default_event_category_ids'] ?? []))))],
             'form.default_event_format' => ['required', Rule::in(array_column(EventFormat::cases(), 'value'))],
             'form.domain_tags' => $domainOptions !== []
                 ? ['required', 'string', 'uuid', Rule::in(array_keys($domainOptions))]
@@ -1223,11 +1223,11 @@ class CreateAdvanced extends Component implements HasForms
     /** @return list<string> */
     protected function religiousDomainIds(): array
     {
-        return EventTerm::query()
+        return array_values(EventTerm::query()
             ->where('code', DomainTermCode::AgamaKerohanian->value)
             ->pluck('id')
             ->map(strval(...))
-            ->all();
+            ->all());
     }
 
     protected function religiousTopicVisibilityJs(): string

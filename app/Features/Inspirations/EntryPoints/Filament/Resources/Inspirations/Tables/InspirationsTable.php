@@ -104,7 +104,7 @@ class InspirationsTable
                     DeleteBulkAction::make()
                         ->authorizeIndividualRecords('delete')
                         ->using(function (Collection $records): void {
-                            app(DeleteInspirationsAction::class)->handle($records->pluck('id')->all());
+                            app(DeleteInspirationsAction::class)->handle(array_values($records->modelKeys()));
                         }),
                 ]),
             ]);

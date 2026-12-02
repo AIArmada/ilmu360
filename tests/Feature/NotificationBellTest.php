@@ -264,3 +264,18 @@ it('links see all notifications to the all view of the inbox', function () {
         ->test(NotificationBell::class)
         ->assertSeeHtml('href="'.route('notifications', ['status' => 'all']).'"');
 });
+
+it('formats notification relative times in Malay', function () {
+    Carbon::setTestNow('2026-11-13 08:00:00');
+    $user = User::factory()->create(['timezone' => 'Asia/Kuala_Lumpur']);
+    createBellTestNotification($user, ['created_at' => now()->subHours(2)]);
+
+    app()->setLocale('ms');
+    session()->put('locale', 'ms');
+
+    Livewire::actingAs($user)
+        ->test(NotificationBell::class)
+        ->call('loadNotifications')
+        ->assertSet('loadFailed', false)
+        ->assertSet('notifications.0.relative_time', '2 jam yang lepas');
+});

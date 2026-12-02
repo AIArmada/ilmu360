@@ -25,7 +25,7 @@ final readonly class InstitutionContributionProjection implements ContributionPr
     use \App\Shared\Contributions\Support\BuildsContributionDescriptors;
     use \App\Shared\Contributions\Support\BuildsContributionSubjectState;
 
-    /** @return array<string, mixed> */
+    /** @return array{accepts_partial_updates: bool, fields: list<array<string, mixed>>, conditional_rules: list<array<string, mixed>>, direct_edit_media_fields: list<string>} */
     public function contractFor(string $subjectId): array
     {
         $this->resolve($subjectId);
@@ -165,11 +165,10 @@ final readonly class InstitutionContributionProjection implements ContributionPr
      */
     private function donationChannelsState(Collection $channels): array
     {
-        return $channels
+        return array_values($channels
             ->sortBy('created_at')
             ->map(fn (DonationChannel $channel): array => $this->donationChannelRow($channel))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return array<string, mixed> */

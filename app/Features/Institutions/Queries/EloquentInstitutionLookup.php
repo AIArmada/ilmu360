@@ -81,23 +81,23 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function institutionsByIds(array $institutionIds): array
     {
-        return Institution::query()
+        return array_values(Institution::query()
             ->whereKey($institutionIds)
             ->orderBy('name')
             ->get()
             ->map(fn (Institution $institution): InstitutionDirectoryRecord => $this->directoryRecord($institution))
-            ->all();
+            ->all());
     }
 
     public function institutionsForMember(string $accountId): array
     {
-        return Institution::query()
+        return array_values(Institution::query()
             ->whereHas('members', fn (Builder $query): Builder => $query->whereKey($accountId))
             ->withCount('members')
             ->orderBy('name')
             ->get()
             ->map(fn (Institution $institution): InstitutionDirectoryRecord => $this->directoryRecord($institution))
-            ->all();
+            ->all());
     }
 
     /**
@@ -216,12 +216,12 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function followedInstitutions(array $institutionIds): array
     {
-        return Institution::query()
+        return array_values(Institution::query()
             ->whereKey($institutionIds)
             ->orderBy('name')
             ->get()
             ->map(fn (Institution $institution): InstitutionDirectoryRecord => $this->directoryRecord($institution))
-            ->all();
+            ->all());
     }
 
     private function directoryRecord(Institution $institution): InstitutionDirectoryRecord
@@ -378,12 +378,12 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
             $query->searchNameOrNickname($search);
         }
 
-        return $query->orderBy('name')->limit(max(1, $limit))->with('names')
+        return array_values($query->orderBy('name')->limit(max(1, $limit))->with('names')
             ->get(['id', 'name'])
             ->map(static fn (Institution $institution): DirectoryOption => new DirectoryOption(
                 id: (string) $institution->id,
                 label: $institution->display_name,
-            ))->all();
+            ))->all());
     }
 
     /**
@@ -417,9 +417,9 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
             return [];
         }
 
-        return Institution::query()->where('institutions.status', InstitutionStatus::Verified->value)
+        return array_values(Institution::query()->where('institutions.status', InstitutionStatus::Verified->value)
             ->whereKey($institutionIds)->pluck('institutions.id')
-            ->map(static fn (mixed $id): string => (string) $id)->values()->all();
+            ->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     /**

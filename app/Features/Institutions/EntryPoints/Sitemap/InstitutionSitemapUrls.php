@@ -19,11 +19,16 @@ final readonly class InstitutionSitemapUrls implements SitemapUrlProvider
         $institutions = Institution::query()
             ->active()
             ->orderBy('updated_at', 'desc')
+            ->whereNotNull('updated_at')
             ->select(['slug', 'updated_at'])
             ->limit(50000)
             ->cursor();
 
         foreach ($institutions as $institution) {
+            if ($institution->updated_at === null) {
+                continue;
+            }
+
             yield [
                 'loc' => route('institutions.show', $institution->slug),
                 'lastmod' => $institution->updated_at->toW3cString(),

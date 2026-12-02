@@ -311,7 +311,7 @@ class SuggestUpdate extends Component implements HasActions, HasForms
 
             return $fetchGooglePlacePhotoPreviewsAction->handle(
                 $placeId,
-                is_array($place['photos'] ?? null) ? $place['photos'] : [],
+                is_array($place['photos'] ?? null) ? array_values(array_filter($place['photos'], is_array(...))) : [],
             );
         } catch (\Throwable) {
             return [];
@@ -611,12 +611,7 @@ class SuggestUpdate extends Component implements HasActions, HasForms
 
     private function canonicalSubjectId(): string
     {
-        return match (true) {
-            $this->entity instanceof Institution => $this->entity->slug,
-            $this->entity instanceof Person => $this->entity->slug,
-            $this->entity instanceof Reference => $this->entity->slug,
-            default => $this->entity->slug,
-        };
+        return $this->entity->slug ?? throw new RuntimeException('Contribution subject has no canonical slug.');
     }
 
     private function shouldRedirectToCanonicalSubjectUrl(ContributionSubjectType $subjectType, string $subjectId): bool
@@ -782,7 +777,12 @@ class SuggestUpdate extends Component implements HasActions, HasForms
                     throw ValidationException::withMessages(["data.{$fieldName}" => __('Upload the image again and retry.')]);
                 }
 
-                $request->addMediaFromString($file->get())
+                $contents = $file->get();
+                if (! is_string($contents)) {
+                    throw ValidationException::withMessages(["data.{$fieldName}" => __('Upload the image again and retry.')]);
+                }
+
+                $request->addMediaFromString($contents)
                     ->usingFileName($field->getUploadedFileNameForStorage($file))
                     ->usingName($field->getMediaName($file) ?? pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME))
                     ->withCustomProperties([

@@ -217,6 +217,6 @@ final readonly class AdminEventFormStateBuilder
             ->values()
             ->all();
 
-        return $normalized !== [] ? $normalized : $default;
+        return $normalized !== [] ? array_values($normalized) : $default;
     }
 }

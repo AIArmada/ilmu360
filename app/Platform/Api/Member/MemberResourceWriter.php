@@ -7,6 +7,7 @@ namespace App\Platform\Api\Member;
 use App\Models\User;
 use App\Platform\Api\Admin\AdminResourceMutationService;
 use App\Platform\Mcp\McpWriteSchemaFormatter;
+use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -113,7 +114,7 @@ final readonly class MemberResourceWriter
     }
 
     /**
-     * @return class-string
+     * @return class-string<resource>
      */
     private function adminResourceClass(AbstractMemberResourceDefinition $definition): string
     {

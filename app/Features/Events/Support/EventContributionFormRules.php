@@ -42,7 +42,7 @@ final class EventContributionFormRules
             $state = [$state];
         }
 
-        return collect($state)
+        return array_values(collect($state)
             ->map(function (mixed $ageGroup): ?string {
                 if ($ageGroup instanceof EventAgeGroup) {
                     return $ageGroup->value;
@@ -55,8 +55,7 @@ final class EventContributionFormRules
                 return null;
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -150,11 +149,10 @@ final class EventContributionFormRules
             $state = [$state];
         }
 
-        return collect($state)
+        return array_values(collect($state)
             ->filter(fn (mixed $value): bool => is_scalar($value) && trim((string) $value) !== '')
             ->map(fn (mixed $value): string => (string) $value)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -170,11 +168,10 @@ final class EventContributionFormRules
             $values = [$values];
         }
 
-        return collect($values)
+        return array_values(collect($values)
             ->map(fn (mixed $value): ?string => is_string($value) && trim($value) !== '' ? trim($value) : null)
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -190,11 +187,10 @@ final class EventContributionFormRules
             $state = [$state];
         }
 
-        return collect($state)
+        return array_values(collect($state)
             ->filter(fn (mixed $value): bool => is_scalar($value) && Str::isUuid((string) $value))
             ->map(fn (mixed $value): string => (string) $value)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public static function hasAgamaKerohanianTopic(mixed $topicIds): bool
@@ -296,7 +292,7 @@ final class EventContributionFormRules
     private static function toList(mixed $value): array
     {
         if ($value instanceof Collection) {
-            return $value->all();
+            return array_values($value->all());
         }
 
         if (! is_array($value)) {

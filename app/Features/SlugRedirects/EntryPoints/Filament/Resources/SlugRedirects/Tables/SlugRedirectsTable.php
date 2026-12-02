@@ -77,9 +77,9 @@ class SlugRedirectsTable
                         ->authorizeIndividualRecords('delete')
                         ->using(function (DeleteBulkAction $action, Collection $records): void {
                             $deleted = app(SlugRedirectAdministration::class)->deleteMany(
-                                $records
+                                array_values($records
                                     ->map(static fn (Model $record): string => (string) $record->getKey())
-                                    ->all(),
+                                    ->all()),
                             );
 
                             if ($deleted > 0) {

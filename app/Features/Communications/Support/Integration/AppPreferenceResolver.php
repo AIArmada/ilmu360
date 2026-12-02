@@ -7,6 +7,7 @@ use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Features\Communications\Api\NotificationChannel;
 use App\Features\Communications\Support\Normalization\EnumMapper;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class AppPreferenceResolver implements PreferenceResolver
@@ -19,7 +20,7 @@ class AppPreferenceResolver implements PreferenceResolver
     ): bool {
         $recipient = $this->resolveUser($recipientType, $recipientId);
 
-        if ($recipient === null) {
+        if (! $recipient instanceof Model) {
             return true;
         }
 
@@ -58,7 +59,7 @@ class AppPreferenceResolver implements PreferenceResolver
     ): ?bool {
         $recipient = $this->resolveUser($recipientType, $recipientId);
 
-        if ($recipient === null) {
+        if (! $recipient instanceof Model) {
             return null;
         }
 
@@ -78,7 +79,7 @@ class AppPreferenceResolver implements PreferenceResolver
         return in_array($this->mapChannel($channel), $channels, true);
     }
 
-    private function resolveUser(?string $recipientType, ?string $recipientId): ?object
+    private function resolveUser(?string $recipientType, ?string $recipientId): ?Model
     {
         if ($recipientType === null || $recipientId === null) {
             return null;
@@ -87,7 +88,7 @@ class AppPreferenceResolver implements PreferenceResolver
         $modelClass = Relation::getMorphedModel($recipientType)
             ?? (class_exists($recipientType) ? $recipientType : null);
 
-        if ($modelClass === null) {
+        if ($modelClass === null || ! is_a($modelClass, Model::class, true)) {
             return null;
         }
 

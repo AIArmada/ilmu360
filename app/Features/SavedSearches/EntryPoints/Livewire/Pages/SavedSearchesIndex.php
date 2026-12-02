@@ -515,7 +515,7 @@ class SavedSearchesIndex extends Component
             $areaName = filled($areaId) ? app(SearchFilterLabels::class)->label('area_assignments', (string) $areaId) : null;
 
             if (filled($areaName)) {
-                return __('di :place', ['place' => $areaName]);
+                return (string) __('di :place', ['place' => $areaName]);
             }
         }
 
@@ -523,14 +523,14 @@ class SavedSearchesIndex extends Component
         $cityName = filled($cityId) ? app(SearchFilterLabels::class)->label('city_id', (string) $cityId) : null;
 
         if (filled($cityName)) {
-            return __('di :place', ['place' => $cityName]);
+            return (string) __('di :place', ['place' => $cityName]);
         }
 
         $stateId = $this->filters['state_id'] ?? null;
         $stateName = filled($stateId) ? app(SearchFilterLabels::class)->label('state_id', (string) $stateId) : null;
 
         if (filled($stateName)) {
-            return __('di :place', ['place' => $stateName]);
+            return (string) __('di :place', ['place' => $stateName]);
         }
 
         $countryId = $this->filters['country_id'] ?? null;
@@ -538,7 +538,7 @@ class SavedSearchesIndex extends Component
             ? app(SearchFilterLabels::class)->label('country_id', (string) $countryId)
             : null;
 
-        return filled($countryName) ? __('di :place', ['place' => $countryName]) : null;
+        return filled($countryName) ? (string) __('di :place', ['place' => $countryName]) : null;
     }
 
     /**
@@ -547,13 +547,12 @@ class SavedSearchesIndex extends Component
      */
     private function resolvedSuggestedLabels(mixed $ids, callable $resolver): array
     {
-        return collect((array) $ids)
+        return array_values(collect((array) $ids)
             ->filter(fn (mixed $id): bool => is_scalar($id) && filled($id))
             ->map(fn (mixed $id): ?string => $resolver((string) $id))
-            ->filter(filled(...))
+            ->filter(static fn (?string $label): bool => is_string($label) && filled($label))
             ->take(2)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -714,8 +713,8 @@ class SavedSearchesIndex extends Component
     private function booleanLabel(string $value): ?string
     {
         return match (mb_strtolower(trim($value))) {
-            '1', 'true', 'yes', 'on' => __('Yes'),
-            '0', 'false', 'no', 'off' => __('No'),
+            '1', 'true', 'yes', 'on' => (string) __('Yes'),
+            '0', 'false', 'no', 'off' => (string) __('No'),
             default => null,
         };
     }
@@ -733,11 +732,14 @@ class SavedSearchesIndex extends Component
     {
         foreach (['H:i:s', 'H:i'] as $format) {
             try {
-                return Carbon::createFromFormat(
+                $time = Carbon::createFromFormat(
                     $format,
                     $value,
                     app(UserDateTimeFormatting::class)->resolveTimezone()
-                )->format('g:i A');
+                );
+                if ($time instanceof Carbon) {
+                    return $time->format('g:i A');
+                }
             } catch (\Throwable) {
                 continue;
             }

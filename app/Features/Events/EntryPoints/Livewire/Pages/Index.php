@@ -723,7 +723,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->multiple()
                             ->getSearchResultsUsing(fn (string $search): array => $this->searchPersonOptions($search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->personOptionLabels($values))
+                            ->getOptionLabelsUsing(fn (array $values): array => $this->personOptionLabels(array_values(array_filter($values, is_string(...)))))
                             ->extraAttributes(['data-signal-control' => 'person_ids'])
                             ->live(),
                     ]),
@@ -747,7 +747,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->multiple()
                             ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('domain', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('domain', $values))
+                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('domain', array_values(array_filter($values, is_string(...)))))
                             ->live(),
 
                         Select::make('discipline_tag_ids')
@@ -756,7 +756,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->multiple()
                             ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('discipline', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('discipline', $values))
+                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('discipline', array_values(array_filter($values, is_string(...)))))
                             ->live(),
 
                         Select::make('source_tag_ids')
@@ -765,7 +765,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->multiple()
                             ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('source', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('source', $values))
+                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('source', array_values(array_filter($values, is_string(...)))))
                             ->live(),
 
                         Select::make('issue_tag_ids')
@@ -774,7 +774,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->multiple()
                             ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('issue', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('issue', $values))
+                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('issue', array_values(array_filter($values, is_string(...)))))
                             ->live(),
 
                         Select::make('reference_ids')
@@ -783,7 +783,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->multiple()
                             ->getSearchResultsUsing(fn (string $search): array => $this->searchReferenceOptions($search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->referenceOptionLabels($values))
+                            ->getOptionLabelsUsing(fn (array $values): array => $this->referenceOptionLabels(array_values(array_filter($values, is_string(...)))))
                             ->live(),
                     ]),
 

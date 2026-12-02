@@ -20,15 +20,14 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
     {
         $actor = $this->reviewer($reviewerId);
 
-        return ContributionModel::query('contribution_request')
+        return array_values(ContributionModel::query('contribution_request')
             ->where('status', ContributionRequestStatus::Pending)
             ->with(['entity', 'proposer'])
             ->latest('created_at')
             ->get()
             ->filter(static fn (Model $request): bool => Gate::forUser($actor)->allows('review', $request))
             ->map(static fn (Model $request): string => (string) $request->getKey())
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function reviewableRequestId(string $reviewerId, string $requestId): string

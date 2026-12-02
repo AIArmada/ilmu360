@@ -99,7 +99,7 @@ class DonationChannelsTable
                         ->using(function (DeleteBulkAction $action, Collection $records): void {
                             try {
                                 $deleted = app(DonationChannelWorkflow::class)->delete(
-                                    $records->modelKeys(),
+                                    array_values(array_map(strval(...), $records->modelKeys())),
                                 );
                             } catch (Throwable $exception) {
                                 report($exception);

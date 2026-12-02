@@ -36,7 +36,6 @@ use App\Platform\Http\Middleware\EnsureAdminApiAccess;
 use App\Platform\Telemetry\EntryPoints\Http\MobileTelemetryController;
 use Illuminate\Support\Facades\Route;
 
-// Public API endpoints
 Route::prefix('v1')->group(function () {
     Route::name('api.client.')->group(function () {
         Route::prefix('documentation')->name('documentation.')->group(function (): void {
@@ -76,7 +75,6 @@ Route::prefix('v1')->group(function () {
             ->name('submit-event.store');
     });
 
-    // Events API with query builder
     Route::middleware('throttle:search')->group(function (): void {
         Route::get('/events', [EventController::class, 'index'])->name('api.events.index');
         Route::get('/events/{event}', [EventController::class, 'show'])->name('api.events.show');
@@ -87,7 +85,6 @@ Route::prefix('v1')->group(function () {
 
 });
 
-// Authenticated API endpoints
 Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::prefix('admin')
         ->middleware(EnsureAdminApiAccess::class)

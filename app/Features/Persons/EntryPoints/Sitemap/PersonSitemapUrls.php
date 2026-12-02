@@ -20,11 +20,16 @@ final readonly class PersonSitemapUrls implements SitemapUrlProvider
             ->active()
             ->speakers()
             ->orderBy('updated_at', 'desc')
+            ->whereNotNull('updated_at')
             ->select(['slug', 'updated_at'])
             ->limit(50000)
             ->cursor();
 
         foreach ($persons as $person) {
+            if ($person->updated_at === null) {
+                continue;
+            }
+
             yield [
                 'loc' => route('persons.show', $person->slug),
                 'lastmod' => $person->updated_at->toW3cString(),

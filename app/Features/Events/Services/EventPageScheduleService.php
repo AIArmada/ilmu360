@@ -70,19 +70,15 @@ final readonly class EventPageScheduleService implements EventPageSchedule
     {
         $now = now();
         $table = (new Event)->getTable();
-        $primaryEndsAt = PrimaryOccurrenceSql::endInstant($table);
+        $primaryEndsAt = PrimaryOccurrenceSql::forEndInstant($table);
 
-        $totals = (clone $baseQuery)
-            ->reorder()
-            ->withoutEagerLoads()
-            ->selectRaw(
-                "SUM(CASE WHEN ({$primaryEndsAt}) >= ? THEN 1 ELSE 0 END) as upcoming_total, SUM(CASE WHEN ({$primaryEndsAt}) < ? THEN 1 ELSE 0 END) as past_total",
-                [$now, $now],
-            )
-            ->first();
+        $totals = (clone $baseQuery)->reorder()->withoutEagerLoads();
+        $totals->addSelect(PrimaryOccurrenceSql::scheduleTotals($table));
+        $totals->getQuery()->addBinding([$now, $now], 'select');
+        $counts = $totals->first();
 
-        $upcomingTotal = (int) ($totals?->getAttribute('upcoming_total') ?? 0);
-        $pastTotal = (int) ($totals?->getAttribute('past_total') ?? 0);
+        $upcomingTotal = (int) ($counts?->getAttribute('upcoming_total') ?? 0);
+        $pastTotal = (int) ($counts?->getAttribute('past_total') ?? 0);
 
         /** @var EloquentCollection<int, Event> $upcoming */
         $upcoming = $upcomingTotal > 0
@@ -101,8 +97,8 @@ final readonly class EventPageScheduleService implements EventPageSchedule
             : new EloquentCollection;
 
         return [
-            'upcoming' => $upcoming->map($this->card(...))->values()->all(),
-            'past' => $past->map($this->card(...))->values()->all(),
+            'upcoming' => array_values($upcoming->map($this->card(...))->all()),
+            'past' => array_values($past->map($this->card(...))->all()),
             'upcoming_total' => $upcomingTotal,
             'past_total' => $pastTotal,
         ];
@@ -126,11 +122,11 @@ final readonly class EventPageScheduleService implements EventPageSchedule
      * @param  array<int|string, string|array<string, mixed>|\Closure>  $eagerLoads
      * @return Builder<Event>
      */
-    private function query(Builder $baseQuery, array $eagerLoads, string $endInstant, CarbonInterface $now, bool $upcoming): Builder
+    private function query(Builder $baseQuery, array $eagerLoads, PrimaryOccurrenceSql $endInstant, CarbonInterface $now, bool $upcoming): Builder
     {
         return (clone $baseQuery)
             ->select('events.*')
-            ->whereRaw("{$endInstant} ".($upcoming ? '>=' : '<').' ?', [$now])
+            ->where($endInstant, $upcoming ? '>=' : '<', $now)
             ->with($eagerLoads);
     }
 

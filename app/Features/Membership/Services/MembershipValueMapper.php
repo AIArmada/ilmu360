@@ -102,7 +102,7 @@ final readonly class MembershipValueMapper
             grantedRole: $grantedRole,
             reviewedAt: self::dateTime($application->getAttribute('reviewed_at')),
             cancelledAt: self::dateTime($application->getAttribute('cancelled_at')),
-            evidence: $evidence,
+            evidence: array_values($evidence),
         );
     }
 

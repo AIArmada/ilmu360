@@ -6,6 +6,7 @@ namespace App\Features\Persons\Actions;
 
 use AIArmada\Persons\Features\Identity\Actions\ReorderFeaturedPersonsAction as PackageReorder;
 use App\Features\Persons\Models\Person;
+use App\Models\User;
 use App\Shared\Auditing\RecordsCustomAuditEvents;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,8 @@ final readonly class ReorderFeaturedPersonsAction
      */
     public function handle(array $order): void
     {
-        abort_unless(auth()->user()?->hasGlobalAdminAccess(), 403);
+        $user = auth()->user();
+        abort_unless($user instanceof User && $user->hasGlobalAdminAccess(), 403);
 
         DB::transaction(function () use ($order): void {
             $this->packageReorder->handle(Person::class, $order, function (array $before, array $after): void {

@@ -24,6 +24,7 @@ use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Persons\Api\SpeakerStatus;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use stdClass;
 
 /**
  * Imports production speakers from the restored dump database into the local
@@ -215,7 +217,7 @@ class ProductionSpeakerSeeder extends Seeder
         return $this->sourceConnectionName;
     }
 
-    private function importSpeaker(object $sourceSpeaker): Person
+    private function importSpeaker(stdClass $sourceSpeaker): Person
     {
         $name = trim((string) $sourceSpeaker->name);
 
@@ -361,7 +363,7 @@ class ProductionSpeakerSeeder extends Seeder
         return is_array($decoded) ? $decoded : null;
     }
 
-    private function importNames(object $sourceSpeaker, Person $person): void
+    private function importNames(stdClass $sourceSpeaker, Person $person): void
     {
         $name = trim((string) $sourceSpeaker->name);
 
@@ -420,7 +422,7 @@ class ProductionSpeakerSeeder extends Seeder
         return self::TITLE_ALIASES[$key] ?? $title;
     }
 
-    private function importTitles(object $sourceSpeaker, Person $person): void
+    private function importTitles(stdClass $sourceSpeaker, Person $person): void
     {
         $titles = [];
 
@@ -458,7 +460,7 @@ class ProductionSpeakerSeeder extends Seeder
         }
     }
 
-    private function importAddress(object $source, object $sourceSpeaker, Person $person): void
+    private function importAddress(Connection $source, stdClass $sourceSpeaker, Person $person): void
     {
         $sourceAddress = $source->table('addresses')
             ->where('addressable_type', 'speaker')
@@ -535,9 +537,9 @@ class ProductionSpeakerSeeder extends Seeder
         }
     }
 
-    private function localStateId(?object $sourceState, AddressCountry $country): ?string
+    private function localStateId(?stdClass $sourceState, AddressCountry $country): ?string
     {
-        if ($sourceState === null) {
+        if (! $sourceState instanceof stdClass) {
             return null;
         }
 
@@ -547,9 +549,9 @@ class ProductionSpeakerSeeder extends Seeder
             ->value('id');
     }
 
-    private function localCityId(?object $sourceCity, AddressCountry $country, ?string $stateId): ?string
+    private function localCityId(?stdClass $sourceCity, AddressCountry $country, ?string $stateId): ?string
     {
-        if ($sourceCity === null) {
+        if (! $sourceCity instanceof stdClass) {
             return null;
         }
 
@@ -560,7 +562,7 @@ class ProductionSpeakerSeeder extends Seeder
             ->value('id');
     }
 
-    private function importAreaAssignments(object $source, string $sourceAddressId, Address $address): void
+    private function importAreaAssignments(Connection $source, string $sourceAddressId, Address $address): void
     {
         $areaTable = AddressingTableResolver::resolve('areas');
 
@@ -621,7 +623,7 @@ class ProductionSpeakerSeeder extends Seeder
         }
     }
 
-    private function importSocialProfiles(object $source, object $sourceSpeaker, Person $person): void
+    private function importSocialProfiles(Connection $source, stdClass $sourceSpeaker, Person $person): void
     {
         $profiles = $source->table('social_media')
             ->where('socialable_type', 'speaker')
@@ -703,7 +705,7 @@ class ProductionSpeakerSeeder extends Seeder
         return SocialPlatform::tryFrom($platform)?->value;
     }
 
-    private function importSearchTerms(object $source, object $sourceSpeaker, Person $person): void
+    private function importSearchTerms(Connection $source, stdClass $sourceSpeaker, Person $person): void
     {
         $terms = $source->table('speaker_search_terms')
             ->where('speaker_id', $sourceSpeaker->id)
@@ -735,7 +737,7 @@ class ProductionSpeakerSeeder extends Seeder
         }
     }
 
-    private function importMemberLinks(object $source, object $sourceSpeaker, Person $person): void
+    private function importMemberLinks(Connection $source, stdClass $sourceSpeaker, Person $person): void
     {
         $sourceMembers = $source->table('speaker_user')
             ->join('users', 'speaker_user.user_id', '=', 'users.id')
@@ -766,7 +768,7 @@ class ProductionSpeakerSeeder extends Seeder
         }
     }
 
-    private function importInstitutionLinks(object $source, object $sourceSpeaker, Person $person): void
+    private function importInstitutionLinks(Connection $source, stdClass $sourceSpeaker, Person $person): void
     {
         $sourceLinks = $source->table('institution_speaker')
             ->join('institutions', 'institution_speaker.institution_id', '=', 'institutions.id')
@@ -815,7 +817,7 @@ class ProductionSpeakerSeeder extends Seeder
         }
     }
 
-    private function importEventLinks(object $source, object $sourceSpeaker, Person $person): void
+    private function importEventLinks(Connection $source, stdClass $sourceSpeaker, Person $person): void
     {
         $sourceEventLinks = $source->table('event_involvements')
             ->join('events', 'event_involvements.event_id', '=', 'events.id')
@@ -879,7 +881,7 @@ class ProductionSpeakerSeeder extends Seeder
         }
     }
 
-    private function importMediaMetadata(object $source, object $sourceSpeaker, Person $person): void
+    private function importMediaMetadata(Connection $source, stdClass $sourceSpeaker, Person $person): void
     {
         $mediaRecords = $source->table('media')
             ->where('model_type', 'speaker')

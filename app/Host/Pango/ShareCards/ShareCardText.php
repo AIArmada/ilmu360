@@ -131,11 +131,10 @@ final class ShareCardText
 
         $normalized = Normalizer::normalize($text, Normalizer::FORM_C);
 
-        if ($normalized === false) {
+        if (! is_string($normalized)) {
             return null;
         }
 
-        // Single-line strips: every line break or tab becomes one space first.
         $normalized = str_replace("\t", ' ', $normalized);
         $normalized = preg_replace('/\R+/u', ' ', $normalized) ?? '';
 
@@ -144,7 +143,6 @@ final class ShareCardText
         // needs them and isolates cannot leak past their own scope.
         $normalized = preg_replace('/\p{Cc}+/u', '', $normalized) ?? '';
 
-        // Neutralize explicit direction overrides/embeddings and the BOM.
         $normalized = preg_replace(self::BIDI_OVERRIDE_PATTERN, '', $normalized) ?? '';
 
         // Strip Unicode non-characters (guaranteed .notdef boxes).

@@ -36,10 +36,9 @@ final readonly class MemberRoleCatalog
             /** @var Collection<int, Role> $roles */
             $roles = $user instanceof User ? $user->roles : new Collection;
 
-            return $roles
+            return array_values($roles
                 ->map(fn (Role $role): string => $role->name)
-                ->values()
-                ->all();
+                ->all());
         } finally {
             setPermissionsTeamId($previousTeamId);
         }

@@ -12,6 +12,7 @@ use App\Features\Reports\Api\TriageReportInput;
 use App\Models\User;
 use App\Platform\Api\Admin\AdminResourceRegistry;
 use App\Platform\Api\Admin\Concerns\ProvidesWorkflowResponse;
+use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -130,6 +131,7 @@ final readonly class AdminReportTriageService
         return $this->registry->resolveRecord($this->reportResourceClass(), $recordKey);
     }
 
+    /** @return class-string<resource> */
     private function reportResourceClass(): string
     {
         $resourceClass = $this->registry->resolve('reports');

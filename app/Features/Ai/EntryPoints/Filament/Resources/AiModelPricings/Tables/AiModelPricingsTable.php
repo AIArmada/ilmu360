@@ -99,7 +99,7 @@ class AiModelPricingsTable
                     DeleteBulkAction::make()
                         ->authorizeIndividualRecords('delete')
                         ->using(function (Collection $records): void {
-                            app(DeleteAiModelPricingsAction::class)->handle($records->pluck('id')->all());
+                            app(DeleteAiModelPricingsAction::class)->handle(array_values($records->map(static fn (AiModelPricing $record): string => (string) $record->getKey())->all()));
                         }),
                 ]),
             ]);

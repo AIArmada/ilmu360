@@ -158,27 +158,27 @@ class EventController extends Controller
             AllowedFilter::callback('starts_after', function (Builder $query, mixed $value): void {
                 $startsAfter = $this->parseDate($value, false);
                 if ($startsAfter instanceof Carbon) {
-                    $query->whereRaw(PrimaryOccurrenceSql::column('starts_at', $query->getModel()->getTable()).' >= ?', [$startsAfter]);
+                    $query->where(PrimaryOccurrenceSql::forColumn('starts_at', $query->getModel()->getTable()), '>=', $startsAfter);
                 }
             }),
             AllowedFilter::callback('starts_before', function (Builder $query, mixed $value): void {
                 $startsBefore = $this->parseDate($value, true);
                 if ($startsBefore instanceof Carbon) {
-                    $query->whereRaw(PrimaryOccurrenceSql::column('starts_at', $query->getModel()->getTable()).' <= ?', [$startsBefore]);
+                    $query->where(PrimaryOccurrenceSql::forColumn('starts_at', $query->getModel()->getTable()), '<=', $startsBefore);
                 }
             }),
             AllowedFilter::callback('starts_at_after', function (Builder $query, mixed $value) use ($request): void {
                 $startsAtAfter = $this->parseDateTime($value, $request);
 
                 if ($startsAtAfter instanceof Carbon) {
-                    $query->whereRaw(PrimaryOccurrenceSql::column('starts_at', $query->getModel()->getTable()).' >= ?', [$startsAtAfter]);
+                    $query->where(PrimaryOccurrenceSql::forColumn('starts_at', $query->getModel()->getTable()), '>=', $startsAtAfter);
                 }
             }),
             AllowedFilter::callback('starts_at_before', function (Builder $query, mixed $value) use ($request): void {
                 $startsAtBefore = $this->parseDateTime($value, $request);
 
                 if ($startsAtBefore instanceof Carbon) {
-                    $query->whereRaw(PrimaryOccurrenceSql::column('starts_at', $query->getModel()->getTable()).' <= ?', [$startsAtBefore]);
+                    $query->where(PrimaryOccurrenceSql::forColumn('starts_at', $query->getModel()->getTable()), '<=', $startsAtBefore);
                 }
             }),
             AllowedFilter::callback('starts_on_local_date', function (Builder $query, mixed $value): void {
@@ -186,8 +186,8 @@ class EventController extends Controller
                 $startsOnLocalDateEnd = $this->parseDate($value, true);
 
                 if ($startsOnLocalDateStart instanceof Carbon && $startsOnLocalDateEnd instanceof Carbon) {
-                    $query->whereRaw(
-                        PrimaryOccurrenceSql::column('starts_at', $query->getModel()->getTable()).' between ? and ?',
+                    $query->whereBetween(
+                        PrimaryOccurrenceSql::forColumn('starts_at', $query->getModel()->getTable()),
                         [$startsOnLocalDateStart, $startsOnLocalDateEnd],
                     );
                 }
@@ -195,13 +195,13 @@ class EventController extends Controller
             AllowedFilter::callback('ends_after', function (Builder $query, mixed $value): void {
                 $endsAfter = $this->parseDate($value, false);
                 if ($endsAfter instanceof Carbon) {
-                    $query->whereRaw(PrimaryOccurrenceSql::column('ends_at', $query->getModel()->getTable()).' >= ?', [$endsAfter]);
+                    $query->where(PrimaryOccurrenceSql::forColumn('ends_at', $query->getModel()->getTable()), '>=', $endsAfter);
                 }
             }),
             AllowedFilter::callback('ends_before', function (Builder $query, mixed $value): void {
                 $endsBefore = $this->parseDate($value, true);
                 if ($endsBefore instanceof Carbon) {
-                    $query->whereRaw(PrimaryOccurrenceSql::column('ends_at', $query->getModel()->getTable()).' <= ?', [$endsBefore]);
+                    $query->where(PrimaryOccurrenceSql::forColumn('ends_at', $query->getModel()->getTable()), '<=', $endsBefore);
                 }
             }),
             AllowedFilter::callback('country_id', function (Builder $query, mixed $value) use ($request): void {
@@ -382,11 +382,10 @@ class EventController extends Controller
             }),
             AllowedFilter::callback('reference_ids', function (Builder $query, mixed $value): void {
                 $referenceIds = $this->referenceQueries->expandReferenceIdsForFiltering(
-                    collect($this->normalizeArrayFilter($value))
+                    array_values(collect($this->normalizeArrayFilter($value))
                         ->map(static fn (mixed $referenceId): string => $referenceId)
                         ->filter(static fn (string $referenceId): bool => $referenceId !== '')
-                        ->values()
-                        ->all(),
+                        ->all()),
                 );
 
                 if ($referenceIds === []) {
@@ -419,11 +418,10 @@ class EventController extends Controller
                     return;
                 }
 
-                $operator = $this->databaseLikeOperator();
-                $query->where(function (Builder $searchQuery) use ($searchTerm, $operator): void {
+                $query->where(function (Builder $searchQuery) use ($searchTerm): void {
                     $searchQuery
                         ->whereLike('title', "%{$searchTerm}%")
-                        ->orWhereRaw($this->descriptionSearchSql($operator), ["%{$searchTerm}%"]);
+                        ->orWhereRaw($this->descriptionSearchSql(), ["%{$searchTerm}%"]);
                 });
             }),
             AllowedFilter::callback('prayer_time', function (Builder $query, mixed $value) use ($request): void {
@@ -488,12 +486,12 @@ class EventController extends Controller
             AllowedSort::callback('starts_at', function (Builder $query, bool $descending): void {
                 $direction = $descending ? 'desc' : 'asc';
 
-                $query->orderByRaw(PrimaryOccurrenceSql::column('starts_at', $query->getModel()->getTable())." {$direction}");
+                $query->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $query->getModel()->getTable()), $direction);
             }),
             AllowedSort::callback('ends_at', function (Builder $query, bool $descending): void {
                 $direction = $descending ? 'desc' : 'asc';
 
-                $query->orderByRaw(PrimaryOccurrenceSql::column('ends_at', $query->getModel()->getTable())." {$direction}");
+                $query->orderBy(PrimaryOccurrenceSql::forColumn('ends_at', $query->getModel()->getTable()), $direction);
             }),
             'created_at',
             'updated_at',
@@ -754,7 +752,7 @@ class EventController extends Controller
             ]);
         }
 
-        return $requestedFields;
+        return array_values($requestedFields);
     }
 
     /**
@@ -923,8 +921,8 @@ class EventController extends Controller
     private function applyDhuhaPrayerTimeFilter(Builder $query, Request $request): void
     {
         $offsetMinutes = $this->userUtcOffsetMinutes($request);
-        $parentStartsAtUserTimeSql = $this->startsAtUserTimeSqlExpression($offsetMinutes);
-        $occurrenceStartsAtUserTimeSql = $this->occurrenceStartsAtUserTimeSqlExpression($offsetMinutes);
+        $parentStartsAtUserTimeSql = PrimaryOccurrenceSql::forUserTime($offsetMinutes);
+        $occurrenceStartsAtUserTimeSql = PrimaryOccurrenceSql::forOccurrenceUserTime($offsetMinutes);
 
         // An explicit prayer anchor defines the schedule bucket even when its
         // resolved clock time falls in the Dhuha morning window. In particular,
@@ -993,7 +991,7 @@ class EventController extends Controller
      *
      * @param  Builder<TModel>  $query
      */
-    private function constrainDhuhaTimeScope(Builder $query, string $startsAtUserTimeSql): void
+    private function constrainDhuhaTimeScope(Builder $query, PrimaryOccurrenceSql $startsAtUserTimeSql): void
     {
         $expression = new EventTimeExpression;
         $sessionId = $expression->qualifyColumn('event_session_id');
@@ -1037,23 +1035,10 @@ class EventController extends Controller
                         ->whereDoesntHave('timeExpressions', fn (Builder $timeQuery) => $timeQuery
                             ->whereNull($sessionId)
                             ->where('time_mode', TimingMode::PrayerRelative->value))
-                        ->whereRaw("{$startsAtUserTimeSql} >= ?", ['07:30'])
-                        ->whereRaw("{$startsAtUserTimeSql} < ?", ['11:30']);
+                        ->where($startsAtUserTimeSql, '>=', '07:30')
+                        ->where($startsAtUserTimeSql, '<', '11:30');
                 });
         });
-    }
-
-    private function occurrenceStartsAtUserTimeSqlExpression(int $offsetMinutes): string
-    {
-        $column = (new EventOccurrence)->qualifyColumn('starts_at');
-        /** @var Connection $connection */
-        $connection = Event::query()->getConnection();
-
-        return match ($connection->getDriverName()) {
-            'pgsql' => "to_char({$column} + interval '{$offsetMinutes} minutes', 'HH24:MI')",
-            'sqlite' => "strftime('%H:%M', datetime({$column}, '{$offsetMinutes} minutes'))",
-            default => throw new \InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
-        };
     }
 
     /**
@@ -1283,16 +1268,12 @@ class EventController extends Controller
         return $normalized === '' ? null : $normalized;
     }
 
-    private function databaseLikeOperator(): string
-    {
-        return $this->databaseDriver() === 'pgsql' ? 'ILIKE' : 'LIKE';
-    }
-
-    private function descriptionSearchSql(string $operator): string
+    /** @return literal-string */
+    private function descriptionSearchSql(): string
     {
         return match ($this->databaseDriver()) {
-            'pgsql' => "COALESCE(description::text, '') {$operator} ?",
-            default => "COALESCE(CAST(description AS TEXT), '') {$operator} ?",
+            'pgsql' => "COALESCE(description::text, '') ILIKE ?",
+            default => "COALESCE(CAST(description AS TEXT), '') LIKE ?",
         };
     }
 
@@ -1302,11 +1283,6 @@ class EventController extends Controller
         $connection = Event::query()->getConnection();
 
         return $connection->getDriverName();
-    }
-
-    private function startsAtUserTimeSqlExpression(int $offsetMinutes): string
-    {
-        return PrimaryOccurrenceSql::startsAtUserTimeExpression($offsetMinutes);
     }
 
     private function userUtcOffsetMinutes(?Request $request = null): int

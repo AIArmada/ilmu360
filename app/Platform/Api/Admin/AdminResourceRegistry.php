@@ -6,8 +6,8 @@ use App\Platform\Admin\ExcludedFromAdminApi;
 use App\Platform\Api\Resources\AbstractAdminResourceWriter;
 use App\Platform\Api\Resources\EloquentResourceQuery;
 use App\Platform\Api\Resources\EloquentResourceSerializer;
+use App\Platform\Api\Resources\FilamentBackedResourceDefinition;
 use App\Platform\Api\Resources\ResourceActorResolver;
-use App\Platform\Api\Resources\ResourceDefinition;
 use App\Platform\Api\Resources\ResourceDefinitionDirectory;
 use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\Api\Resources\ResourceIntrospection;
@@ -16,32 +16,13 @@ use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
 use RuntimeException;
 
 /**
  * Ordered admin resource discovery plus thin delegation to the registered
  * owner definitions.
  *
- * @phpstan-type AdminResourceMeta array{
- *   key: string,
- *   resource_class: class-string<Resource>,
- *   model_class: class-string<Model>,
- *   model_label: string,
- *   plural_model_label: string,
- *   navigation_group: string|null,
- *   record_title_attribute: string|null,
- *   pages: array<string, bool>,
- *   relations: list<string>,
- *   abilities: array<string, bool>,
- *   filters: list<array{key: string, label: string, type: string, options?: array<string, string>}>,
- *   write_support: array<string, bool>,
- *   api_routes: array<string, string|null>,
- *   mcp_tools: array<string, mixed>,
- *   panel_routes: array<string, string|null>,
- *   timezone_sensitive: bool,
- *   date_semantics: array<string, mixed>|null
- * }
+ * @phpstan-import-type AdminResourceMeta from \App\Platform\Api\Resources\AdminResourceMetadataBuilder
  */
 class AdminResourceRegistry
 {
@@ -69,7 +50,7 @@ class AdminResourceRegistry
         }
 
         /** @var array<int|string, class-string<resource>> $resources */
-        $resources = Filament::getPanel('admin')->getResources();
+        $resources = (Filament::getPanel('admin') ?? throw new \LogicException('The admin panel must be registered.'))->getResources();
 
         return $this->resourcesCache = array_values(array_filter(
             array_values($resources),
@@ -90,6 +71,9 @@ class AdminResourceRegistry
         ));
     }
 
+    /**
+     * @return class-string<resource>|null
+     */
     public function resolve(string $resourceKey): ?string
     {
         foreach ($this->resources() as $resourceClass) {
@@ -101,7 +85,10 @@ class AdminResourceRegistry
         return null;
     }
 
-    /** @param class-string<Model> $modelClass */
+    /**
+     * @param  class-string<Model>  $modelClass
+     * @return class-string<resource>|null
+     */
     public function resolveForModel(string $modelClass): ?string
     {
         foreach ($this->resources() as $resourceClass) {
@@ -114,29 +101,44 @@ class AdminResourceRegistry
         return null;
     }
 
+    /**
+     * @param  class-string<resource>  $resourceClass
+     */
     public function canAccessResource(string $resourceClass): bool
     {
         return $this->definition($resourceClass)->canAccess($this->actors->current());
     }
 
-    /** @return AdminResourceMeta */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return AdminResourceMeta
+     */
     public function metadata(string $resourceClass): array
     {
         return $this->definition($resourceClass)->metadata($this->actors->current());
     }
 
-    /** @return Builder<Model> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return Builder<Model>
+     */
     public function queryFor(string $resourceClass): Builder
     {
         return $this->queries->forResource($resourceClass);
     }
 
+    /**
+     * @param  class-string<resource>  $resourceClass
+     */
     public function resolveRecord(string $resourceClass, string $recordKey): Model
     {
         return $this->queries->resolveRecord($resourceClass, $recordKey);
     }
 
-    /** @return array<string, bool> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return array<string, bool>
+     */
     public function recordAbilities(string $resourceClass, Model $record): array
     {
         return $this->serializer->recordAbilities(
@@ -146,32 +148,52 @@ class AdminResourceRegistry
         );
     }
 
+    /**
+     * @param  class-string<resource>  $resourceClass
+     */
     public function keyFor(string $resourceClass): string
     {
         return $this->introspection->keyFor($resourceClass);
     }
 
+    /**
+     * @param  class-string<resource>  $resourceClass
+     */
     public function hooksFor(string $resourceClass): ?Contracts\AdminResourceHooks
     {
         return $this->hooks->for($resourceClass);
     }
 
-    /** @return list<array{key: string, label: string, type: string, options?: array<string, string>}> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return list<array{key: string, label: string, type: string, options?: array<string, string>}>
+     */
     public function filters(string $resourceClass): array
     {
         return $this->definition($resourceClass)->filters($this->actors->current());
     }
 
-    /** @return list<array{key: string, label: string, type: string, options?: array<string, string>}> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return list<array{key: string, label: string, type: string, options?: array<string, string>}>
+     */
     public function filterMetadata(string $resourceClass): array
     {
         return array_map(
-            static fn (array $filter): array => Arr::only($filter, ['key', 'label', 'type', 'options']),
+            static fn (array $filter): array => [
+                'key' => $filter['key'],
+                'label' => $filter['label'],
+                'type' => $filter['type'],
+                ...(isset($filter['options']) ? ['options' => $filter['options']] : []),
+            ],
             $this->filters($resourceClass),
         );
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return array<string, mixed>
+     */
     public function serializeRecord(string $resourceClass, Model $record): array
     {
         return $this->serializer->serializeRecord(
@@ -181,7 +203,10 @@ class AdminResourceRegistry
         );
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return array<string, mixed>
+     */
     public function serializeRecordDetail(string $resourceClass, Model $record): array
     {
         return $this->serializer->serializeRecordDetail(
@@ -202,17 +227,23 @@ class AdminResourceRegistry
         return $this->serializer->communicationsRecordTitle($record);
     }
 
-    /** @return list<string> */
+    /**
+     * @param  class-string<resource>  $resourceClass
+     * @return list<string>
+     */
     public function searchableColumns(string $resourceClass): array
     {
         return $this->introspection->searchableColumns($resourceClass);
     }
 
-    public function definition(string $resourceClass): ResourceDefinition
+    /**
+     * @param  class-string<resource>  $resourceClass
+     */
+    public function definition(string $resourceClass): FilamentBackedResourceDefinition
     {
         $definition = $this->directory->definitionForClass($resourceClass);
 
-        if (! $definition instanceof ResourceDefinition) {
+        if (! $definition instanceof FilamentBackedResourceDefinition) {
             throw new RuntimeException(sprintf(
                 'No admin resource definition is registered for [%s].',
                 $resourceClass,
@@ -222,6 +253,9 @@ class AdminResourceRegistry
         return $definition;
     }
 
+    /**
+     * @param  class-string<resource>  $resourceClass
+     */
     public function writer(string $resourceClass): ?AbstractAdminResourceWriter
     {
         $writer = $this->definitions->writer(ResourceSurface::Admin, $this->keyFor($resourceClass));

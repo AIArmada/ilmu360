@@ -31,7 +31,7 @@ final readonly class EventContributionProjection implements ContributionProjecti
         private EventAuthoring $authoring,
     ) {}
 
-    /** @return array<string, mixed> */
+    /** @return array{accepts_partial_updates: bool, fields: list<array<string, mixed>>, conditional_rules: list<array<string, mixed>>, direct_edit_media_fields: list<string>} */
     public function contractFor(string $subjectId): array
     {
         $this->resolve($subjectId);
@@ -254,11 +254,10 @@ final readonly class EventContributionProjection implements ContributionProjecti
     private function enumCollectionValues(mixed $collection): array
     {
         if ($collection instanceof Collection) {
-            return $collection
-                ->map(fn (mixed $value): ?string => $value instanceof BackedEnum ? $value->value : (is_string($value) ? $value : null))
+            return array_values($collection
+                ->map(fn (mixed $value): ?string => $value instanceof BackedEnum ? (string) $value->value : (is_string($value) ? $value : null))
                 ->filter()
-                ->values()
-                ->all();
+                ->all());
         }
 
         if (is_array($collection)) {
@@ -274,7 +273,7 @@ final readonly class EventContributionProjection implements ContributionProjecti
      */
     private function normalizeStringArray(iterable $values): array
     {
-        return collect($values)
+        return array_values(collect($values)
             ->map(function (mixed $value): ?string {
                 if ($value instanceof BackedEnum) {
                     return trim((string) $value->value) ?: null;
@@ -283,7 +282,6 @@ final readonly class EventContributionProjection implements ContributionProjecti
                 return is_string($value) && trim($value) !== '' ? trim($value) : null;
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 }

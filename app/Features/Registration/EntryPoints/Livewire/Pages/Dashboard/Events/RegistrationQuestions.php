@@ -77,10 +77,10 @@ final class RegistrationQuestions extends Component
             $this->questionForm['session_id'] = '';
 
             if ($this->questionForm['occurrence_id'] === '') {
-                $this->questionForm['occurrence_id'] = array_key_first($this->occurrenceOptions());
+                $this->questionForm['occurrence_id'] = array_key_first($this->occurrenceOptions()) ?? '';
             }
         } elseif ($this->questionForm['occurrence_id'] === '') {
-            $this->questionForm['occurrence_id'] = array_key_first($this->occurrenceOptions());
+            $this->questionForm['occurrence_id'] = array_key_first($this->occurrenceOptions()) ?? '';
         }
     }
 
@@ -233,7 +233,7 @@ final class RegistrationQuestions extends Component
         ];
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{scope: string, occurrence_id: string, session_id: string, question: string, description: string, type: string, options: string, is_required: bool} */
     private function defaultQuestionForm(): array
     {
         return [

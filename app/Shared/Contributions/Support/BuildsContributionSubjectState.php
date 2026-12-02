@@ -62,7 +62,7 @@ trait BuildsContributionSubjectState
      */
     private function contactMethodsState(Collection $contacts): array
     {
-        return $contacts
+        return array_values($contacts
             ->sortBy('created_at')
             ->map(fn (ContactMethod $contact): array => [
                 'type' => $contact->type instanceof BackedEnum ? $contact->type->value : (string) $contact->type,
@@ -71,8 +71,7 @@ trait BuildsContributionSubjectState
                 'is_primary' => (bool) $contact->is_primary,
                 'is_public' => (bool) $contact->is_public,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -81,7 +80,7 @@ trait BuildsContributionSubjectState
      */
     private function socialMediaState(Collection $entries): array
     {
-        return $entries
+        return array_values($entries
             ->sortBy('created_at')
             ->map(fn (SocialProfile $entry): array => [
                 'platform' => $entry->platform instanceof BackedEnum ? $entry->platform->value : (string) $entry->platform,
@@ -91,7 +90,6 @@ trait BuildsContributionSubjectState
                 'is_primary' => (bool) $entry->is_primary,
                 'is_public' => (bool) $entry->is_public,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 }

@@ -253,7 +253,7 @@ final class Checkout extends Component
                 ));
 
                 $session = OwnerContext::withOwner(null, fn (): CheckoutSession => CheckoutSession::query()
-                    ->findOrFail($prepared['session_id']));
+                    ->whereKey($prepared['session_id'])->firstOrFail());
 
                 // Replayed submissions reuse the durable session and must not
                 // submit a second provider payment. A still-pending session is
@@ -374,7 +374,7 @@ final class Checkout extends Component
             ];
         }
 
-        if (! collect($participants)->contains(fn (array $participant): bool => $participant['is_purchaser'])) {
+        if ($participants !== [] && ! collect($participants)->contains(fn (array $participant): bool => $participant['is_purchaser'])) {
             $participants[0]['is_purchaser'] = true;
         }
 

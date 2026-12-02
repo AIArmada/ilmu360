@@ -47,14 +47,14 @@ class MediaFileNamer extends FileNamer
     /**
      * Generate the canonical immutable storage filename: {base}-{8-char-ulid}.{ext}.
      */
-    public static function generateStorageFileName(?Model $model, string $extension, ?string $baseName = null): string
+    public static function generateStorageFileName(?Model $model, ?string $extension, ?string $baseName = null): string
     {
         $base = filled($baseName)
             ? (self::slugifyBaseName($baseName) ?? 'media')
             : self::resolveBaseNameFromModel($model);
 
         $suffix = strtolower(substr((string) Str::ulid(), -8));
-        $normalizedExtension = strtolower(ltrim(trim($extension), '.'));
+        $normalizedExtension = strtolower(ltrim(trim($extension ?? ''), '.'));
 
         return $normalizedExtension !== ''
             ? "{$base}-{$suffix}.{$normalizedExtension}"

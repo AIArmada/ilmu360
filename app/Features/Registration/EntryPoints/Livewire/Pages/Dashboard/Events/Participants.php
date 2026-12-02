@@ -599,7 +599,7 @@ final class Participants extends Component
                     ->whereLike('registration_no', $like)
                     ->orWhereLike('external_order_id', $like))
                 ->orWhereRaw(
-                    'CAST('.$searchQuery->getQuery()->getGrammar()->wrap('metadata').' AS TEXT) LIKE ?',
+                    'CAST("metadata" AS TEXT) LIKE ?',
                     ['%'.$identityHash.'%'],
                 );
         });

@@ -6,6 +6,8 @@ namespace App\Features\Institutions\EntryPoints\Http;
 
 use AIArmada\Addressing\Data\AddressLocationData;
 use AIArmada\Addressing\Support\AddressLocationScope;
+use App\Features\DonationChannels\Api\Data\DonationChannelSummary;
+use App\Features\DonationChannels\Api\DonationChannelDirectory;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
@@ -76,6 +78,7 @@ final class InstitutionDirectoryController extends FrontendController
         private readonly SubjectFollows $subjectFollows,
         private readonly SearchPayloadTransformer $searchPayloadTransformer,
         private readonly SpatialAddressQuery $spatialAddressQuery,
+        private readonly DonationChannelDirectory $donationChannels,
     ) {}
 
     #[Group('Institution', 'Public institution directory and detail endpoints.')]
@@ -184,9 +187,9 @@ final class InstitutionDirectoryController extends FrontendController
         }
 
         $cards = $this->institutionCards->forIds(
-            collect($institutions->items())
+            array_values(collect($institutions->items())
                 ->map(static fn (Institution $institution): string => (string) $institution->id)
-                ->all(),
+                ->all()),
             $user instanceof User ? (string) $user->id : null,
             collect($institutions->items())
                 ->mapWithKeys(static fn (Institution $institution): array => [
@@ -273,7 +276,6 @@ final class InstitutionDirectoryController extends FrontendController
                 'addresses.country',
                 'contactMethods',
                 'socialProfiles',
-                'donationChannels.media',
                 'persons' => fn ($query) => $query->where('status', 'verified')->orderByPivot('is_primary', 'desc')->limit(12),
                 'persons.media',
                 'spaces' => fn ($query) => $query->where('status', 'active'),
@@ -438,12 +440,12 @@ final class InstitutionDirectoryController extends FrontendController
             slug: (string) $institution->slug,
             name: (string) $institution->name,
             primary_nickname: $institution->primaryNickname,
-            names: $institution->names->map(fn (InstitutionName $name): array => [
+            names: array_values($institution->names->map(fn (InstitutionName $name): array => [
                 'name_type' => $name->name_type->value,
                 'full_name' => $name->full_name,
                 'language_code' => $name->language_code,
                 'is_primary' => $name->is_primary,
-            ])->values()->all(),
+            ])->all()),
             display_name: (string) $institution->display_name,
             description: $institution->description,
             status: $institution->status->value,
@@ -463,12 +465,13 @@ final class InstitutionDirectoryController extends FrontendController
             contacts: $this->searchPayloadTransformer->contactData($institution->contactMethods),
             social_media: $this->searchPayloadTransformer->socialMediaData($institution->socialProfiles),
             waze_url: $addressModel?->waze_url,
-            donation_channels: $institution->donationChannels
-                ->where('status', DonationChannelStatus::Verified)
-                ->sortByDesc('is_default')
-                ->map(fn ($channel): array => $this->institutionDonationChannelData($channel))
-                ->values()
-                ->all(),
+            donation_channels: array_values(array_map(
+                $this->institutionDonationChannelData(...),
+                array_filter(
+                    $this->donationChannels->forOwner($institution->getMorphClass(), (string) $institution->getKey()),
+                    static fn (DonationChannelSummary $channel): bool => $channel->status === DonationChannelStatus::Verified,
+                ),
+            )),
         )->toArray();
     }
 
@@ -493,15 +496,15 @@ final class InstitutionDirectoryController extends FrontendController
     /**
      * @return array<string, mixed>
      */
-    private function institutionDonationChannelData(object $channel): array
+    private function institutionDonationChannelData(DonationChannelSummary $channel): array
     {
         return new InstitutionDonationChannelData(
-            id: (string) $channel->id,
+            id: $channel->id,
             label: (string) $channel->label,
-            method: (string) $channel->method,
-            method_display: (string) $channel->method_display,
-            recipient: (string) $channel->recipient,
-            payment_details: (string) $channel->payment_details,
+            method: $channel->method,
+            method_display: $channel->method_display,
+            recipient: $channel->recipient,
+            payment_details: $channel->payment_details,
             bank_name: $channel->bank_name,
             bank_code: $channel->bank_code,
             account_number: $channel->account_number,
@@ -509,9 +512,9 @@ final class InstitutionDirectoryController extends FrontendController
             duitnow_value: $channel->duitnow_value,
             ewallet_provider: $channel->ewallet_provider,
             ewallet_handle: $channel->ewallet_handle,
-            is_default: (bool) $channel->is_default,
-            qr_url: $channel->getFirstMediaUrl('qr', 'thumb') ?: $channel->getFirstMediaUrl('qr') ?: null,
-            qr_full_url: $channel->getFirstMediaUrl('qr') ?: null,
+            is_default: $channel->is_default,
+            qr_url: $channel->qr_url,
+            qr_full_url: $channel->qr_full_url,
             currency: $channel->currency,
             iban: $channel->iban,
             swift_bic: $channel->swift_bic,

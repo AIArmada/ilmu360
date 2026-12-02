@@ -108,6 +108,6 @@ class InstitutionResource extends Resource
         ?Model $tenant = null,
         bool $shouldGuessMissingParameters = false
     ): string {
-        return Filament::getPanel($panel ?? 'ahli')->getUrl($tenant) ?? route('dashboard.institutions');
+        return Filament::getPanel($panel ?? 'ahli')?->getUrl($tenant) ?? route('dashboard.institutions');
     }
 }

@@ -323,9 +323,9 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
             ->get();
 
         $stats = app(EventScheduleReads::class)->institutionEventStats(
-            $institutions
+            array_values($institutions
                 ->map(static fn (Institution $institution): string => (string) $institution->getKey())
-                ->all(),
+                ->all()),
         );
 
         return $institutions->each(function (Institution $institution) use ($stats): void {
@@ -629,7 +629,7 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
     }
 
     /**
-     * @return array<string, array<int, string>|string>
+     * @return array<string, list<string>>
      */
     protected function memberCreationRules(): array
     {
@@ -640,7 +640,7 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
     }
 
     /**
-     * @return array<string, array<int, string>|string>
+     * @return array<string, list<string>>
      */
     protected function memberRoleRules(): array
     {

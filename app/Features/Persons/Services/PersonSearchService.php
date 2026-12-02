@@ -88,7 +88,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             ->all();
 
         if ($ids !== [] || mb_strlen($normalizedSearch) < 3) {
-            return $ids;
+            return array_values($ids);
         }
 
         return $this->scopedFuzzySearchIds($query, $normalizedSearch);
@@ -190,7 +190,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
      */
     private function publicSearchIdsFromLocalSearch(string $normalizedSearch): array
     {
-        return Person::query()
+        return array_values(Person::query()
             ->whereIn('status', ['verified', 'pending'])
             ->select('persons.id')
             ->tap(fn (Builder $query): Builder => $this->applyIndexedSearchWithLocalIndex($query, $normalizedSearch))
@@ -198,8 +198,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             ->orderBy('name')
             ->pluck('persons.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -273,7 +272,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
      */
     private function scoreFuzzyCandidates(EloquentCollection $rows, string $normalizedSearch): array
     {
-        return $rows
+        return array_values($rows
             ->map(function (Person $person) use ($normalizedSearch): array {
                 $candidate = $this->personCandidateSearchableName($person);
 
@@ -293,8 +292,8 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= 0.70)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 
     /**
@@ -355,7 +354,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
         $limit = $this->engineResolver->resultLimit();
 
         if ($this->engineResolver->activeDriver() === 'database') {
-            return Person::search($search)
+            return array_values(Person::search($search)
                 ->query(static function (Builder $query) use ($options, $limit): Builder {
                     if (($options['filter_by'] ?? null) === 'status:=[verified,pending]') {
                         $query->whereIn('status', ['verified', 'pending']);
@@ -366,8 +365,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->values()
-                ->all();
+                ->all());
         }
 
         $scoutOptions = $this->engineResolver->usesTypesense()

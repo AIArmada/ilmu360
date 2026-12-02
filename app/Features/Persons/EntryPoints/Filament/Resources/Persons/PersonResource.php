@@ -70,7 +70,7 @@ class PersonResource extends PackagePersonResource
     public static function getRelations(): array
     {
         return [
-            ...array_filter(parent::getRelations(), fn (string $class): bool => ! in_array($class, [
+            ...array_filter(parent::getRelations(), fn (mixed $class): bool => ! in_array($class, [
                 PackageAffiliationsRelationManager::class,
                 PackageNamesRelationManager::class,
             ], true)),

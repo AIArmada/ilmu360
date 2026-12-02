@@ -403,7 +403,8 @@ class RewardMemberIndex extends Component
             $version = $this->applicableVersion($program);
             $label = $cycle->milestone_key;
 
-            foreach (is_array($version?->rules['milestones'] ?? null) ? $version->rules['milestones'] : [] as $definition) {
+            $milestones = $version?->rules['milestones'] ?? [];
+            foreach (is_array($milestones) ? $milestones : [] as $definition) {
                 if (is_array($definition) && ($definition['key'] ?? null) === $cycle->milestone_key) {
                     $label = is_string($definition['label'] ?? null) ? $definition['label'] : $label;
 
@@ -486,7 +487,7 @@ class RewardMemberIndex extends Component
             ->map(static fn (RewardAppeal $appeal): array => RewardMemberPresenter::appealSummary($appeal))
             ->all();
 
-        return [$rows, $pager];
+        return [array_values($rows), $pager];
     }
 
     /**
@@ -494,7 +495,7 @@ class RewardMemberIndex extends Component
      */
     private function appealableAwardsFor(string $memberId, string $memberType): array
     {
-        return RewardAward::query()
+        return array_values(RewardAward::query()
             ->where('recipient_type', $memberType)
             ->where('recipient_id', $memberId)
             ->orderByDesc('id')
@@ -504,7 +505,7 @@ class RewardMemberIndex extends Component
                 'id' => (string) $award->getKey(),
                 'label' => $award->component->value.' — '.$award->status->value,
             ])
-            ->all();
+            ->all());
     }
 
     /**
@@ -540,7 +541,7 @@ class RewardMemberIndex extends Component
             })
             ->all();
 
-        return [$rows, $pager];
+        return [array_values($rows), $pager];
     }
 
     /**
@@ -548,7 +549,7 @@ class RewardMemberIndex extends Component
      */
     private function payeesFor(string $memberId, string $memberType): array
     {
-        return RewardPayee::query()
+        return array_values(RewardPayee::query()
             ->where('recipient_type', $memberType)
             ->where('recipient_id', $memberId)
             ->orderByDesc('verified_at')
@@ -556,7 +557,7 @@ class RewardMemberIndex extends Component
             ->limit(25)
             ->get()
             ->map(static fn (RewardPayee $payee): array => RewardMemberPresenter::payeeSummary($payee))
-            ->all();
+            ->all());
     }
 
     /**

@@ -93,7 +93,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     #[\Override]
     public function getTable(): string
     {
-        return $this->table;
+        return $this->table ?? throw new \LogicException('A table must be configured for references.');
     }
 
     #[\Override]
@@ -203,9 +203,10 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     {
         $table ??= $query instanceof Builder ? $query->getModel()->getTable() : 'references';
 
-        return $query
-            ->whereNotNull($table.'.published_at')
+        $query->whereNotNull($table.'.published_at')
             ->whereIn($table.'.status', self::PUBLIC_STATUSES);
+
+        return $query;
     }
 
     public function isPubliclyVisible(): bool
@@ -288,16 +289,12 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     #[Scope]
     protected function orWherePartTextLike(Builder $query, string $pattern): void
     {
-        $connection = $query->getModel()->getConnection();
-        $column = $connection->getQueryGrammar()->wrap($query->getModel()->qualifyColumn('reference_parts'));
-        $driver = $connection->getDriverName();
-        $operator = $driver === 'pgsql' ? 'ILIKE' : 'LIKE';
-        $expression = match ($driver) {
-            'pgsql' => "COALESCE({$column}::text, '')",
-            default => "COALESCE(CAST({$column} AS TEXT), '')",
-        };
-
-        $query->orWhereRaw("{$expression} {$operator} ?", [$pattern]);
+        $query->orWhereRaw(
+            $query->getModel()->getConnection()->getDriverName() === 'pgsql'
+                ? "COALESCE(\"references\".\"reference_parts\"::text, '') ILIKE ?"
+                : "COALESCE(CAST(\"references\".\"reference_parts\" AS TEXT), '') LIKE ?",
+            [$pattern],
+        );
     }
 
     public function shouldBeSearchable(): bool
@@ -545,7 +542,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function effectiveAuthorsStructured(): array
     {
-        return $this->effectiveAuthorPersons()
+        return array_values($this->effectiveAuthorPersons()
             ->map(static function (Person $person): array {
                 $formatted = trim((string) $person->formatted_name);
 
@@ -555,8 +552,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
                     'slug' => (string) $person->slug,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -586,15 +582,14 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             $links = $this->getRelation('authorLinks');
 
             return $links instanceof EloquentCollection
-                ? $links->map(static fn (Model $link): string => (string) $link->getAttribute('contributor_id'))->values()->all()
+                ? array_values($links->map(static fn (Model $link): string => (string) $link->getAttribute('contributor_id'))->all())
                 : [];
         }
 
-        return $this->authorLinks()
+        return array_values($this->authorLinks()
             ->pluck('contributor_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function recordKindValue(): string

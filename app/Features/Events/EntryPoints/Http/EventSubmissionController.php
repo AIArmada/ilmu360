@@ -57,7 +57,7 @@ class EventSubmissionController extends FrontendController
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable'],
             'event_category_ids' => ['required', 'array', 'min:1'],
-            'event_category_ids.*' => ['uuid', Rule::in(app(EventCategoryCatalog::class)->validTermIds((array) $request->input('event_category_ids', [])))],
+            'event_category_ids.*' => ['uuid', Rule::in(app(EventCategoryCatalog::class)->validTermIds(array_values((array) $request->input('event_category_ids', []))))],
             'event_date' => ['required', 'date'],
             'prayer_time' => ['required', 'string', Rule::in(array_column(EventPrayerTime::cases(), 'value'))],
             'custom_time' => ['nullable', 'date_format:H:i'],
@@ -146,7 +146,7 @@ class EventSubmissionController extends FrontendController
                     'status' => (string) $event->status,
                     'visibility' => $result['visibility'],
                 ],
-                'occurrence' => [
+                'occurrence' => $occurrence === null ? null : [
                     'id' => $occurrence->getKey(),
                     'slug' => $occurrence->slug,
                     'title' => $occurrence->title,

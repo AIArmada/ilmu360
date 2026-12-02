@@ -86,7 +86,10 @@ class RegistrationExportController
             OwnerContext::withOwner(null, function () use ($registrationsQuery): void {
                 $handle = fopen('php://output', 'w');
 
-                // Header row
+                if ($handle === false) {
+                    throw new \RuntimeException('Unable to open registration export stream.');
+                }
+
                 fputcsv($handle, [
                     'Registration ID',
                     'Name',
@@ -276,7 +279,15 @@ class RegistrationExportController
             ['\\\\', '\\%', '\\_'],
             $term,
         );
-        $wrappedColumn = $query->getQuery()->getGrammar()->wrap($column);
+        $wrappedColumn = match ($column) {
+            'registration_no' => '"registration_no"',
+            'external_order_id' => '"external_order_id"',
+            'name' => '"name"',
+            'metadata' => '"metadata"',
+            'value' => '"value"',
+            'normalized_value' => '"normalized_value"',
+            default => throw new \InvalidArgumentException('Unsupported registration export search column.'),
+        };
 
         return $query->whereRaw(
             "CAST({$wrappedColumn} AS TEXT) LIKE ? ESCAPE ?",

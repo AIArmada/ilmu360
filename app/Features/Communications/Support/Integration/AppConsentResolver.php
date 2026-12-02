@@ -5,6 +5,7 @@ namespace App\Features\Communications\Support\Integration;
 use AIArmada\Communications\Contracts\ConsentResolver;
 use AIArmada\Communications\Data\ConsentDecisionData;
 use App\Features\Communications\Api\NotificationChannel;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class AppConsentResolver implements ConsentResolver
@@ -17,7 +18,7 @@ class AppConsentResolver implements ConsentResolver
     ): ConsentDecisionData {
         $recipient = $this->resolveUser($recipientType, $recipientId);
 
-        if ($recipient === null) {
+        if (! $recipient instanceof Model) {
             return new ConsentDecisionData(consented: true);
         }
 
@@ -39,7 +40,7 @@ class AppConsentResolver implements ConsentResolver
         );
     }
 
-    private function resolveUser(?string $recipientType, ?string $recipientId): ?object
+    private function resolveUser(?string $recipientType, ?string $recipientId): ?Model
     {
         if ($recipientType === null || $recipientId === null) {
             return null;
@@ -48,7 +49,7 @@ class AppConsentResolver implements ConsentResolver
         $modelClass = Relation::getMorphedModel($recipientType)
             ?? (class_exists($recipientType) ? $recipientType : null);
 
-        if ($modelClass === null) {
+        if ($modelClass === null || ! is_a($modelClass, Model::class, true)) {
             return null;
         }
 

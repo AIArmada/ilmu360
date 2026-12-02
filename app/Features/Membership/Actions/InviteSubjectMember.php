@@ -82,8 +82,8 @@ final readonly class InviteSubjectMember
                 channel: $channel,
                 recipient: $recipient,
                 subjectType: $subject->getMorphClass(),
-                subjectId: $invitation->subject_id,
-                role: $invitation->role,
+                subjectId: (string) $subject->getKey(),
+                role: $memberRole->spatieRoleName(),
                 token: $rawToken,
                 expiresAt: $invitation->expires_at,
             );

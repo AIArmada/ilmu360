@@ -37,9 +37,9 @@ final readonly class DatabaseReportReader implements ReportReader
             $query->limit($limit);
         }
 
-        return $query->get()
+        return array_values($query->get()
             ->map(fn (Report $report): ReportSnapshot => $this->snapshot($report))
-            ->all();
+            ->all());
     }
 
     public function pageForReporter(
@@ -65,7 +65,7 @@ final readonly class DatabaseReportReader implements ReportReader
         $lastPage = max((int) ceil($total / $perPage), 1);
 
         return new ReportPage(
-            items: $items,
+            items: array_values($items),
             total: $total,
             perPage: $perPage,
             currentPage: $page,
@@ -180,35 +180,32 @@ final readonly class DatabaseReportReader implements ReportReader
 
     public function openEntityIds(string $entityType): array
     {
-        return Report::query()
+        return array_values(Report::query()
             ->where('status', Report::STATUS_OPEN)
             ->where('entity_type', $entityType)
             ->distinct()
             ->pluck('entity_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function reporterReportIds(string $reporterId): array
     {
-        return Report::query()
+        return array_values(Report::query()
             ->where('reporter_id', $reporterId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function handlerReportIds(string $handlerId): array
     {
-        return Report::query()
+        return array_values(Report::query()
             ->where('handled_by', $handlerId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

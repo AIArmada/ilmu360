@@ -80,13 +80,13 @@ final readonly class OrganizationAccessService implements OrganizationAccess
             return [];
         }
 
-        return $this->query()
+        return array_values($this->query()
             ->whereKey($organizationIds)
             ->withCount('members')
             ->orderBy('name')
             ->get()
             ->map(fn (Organization $organization): OrganizationSummary => $this->summary($organization))
-            ->all();
+            ->all());
     }
 
     public function can(string $accountId, string $organizationId, string $ability): bool

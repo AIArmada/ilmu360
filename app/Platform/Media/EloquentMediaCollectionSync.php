@@ -90,7 +90,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
     }
 
     /**
-     * @param  array<int, UploadedFile>|null  $files
+     * @param  array<array-key, mixed>|null  $files
      */
     public function syncMultiple(HasMedia $model, ?array $files, string $collection, bool $replace = false): void
     {

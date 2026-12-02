@@ -1352,14 +1352,12 @@ class Index extends Component
     private function applyProposedDataSearch(Builder $query, string $pattern): void
     {
         $connection = DB::connection();
-        $column = $connection->getQueryGrammar()->wrap('proposed_data');
-        $isPostgres = $connection->getDriverName() === 'pgsql';
-        $operator = $isPostgres ? 'ILIKE' : 'LIKE';
-        $expression = $isPostgres
-            ? "COALESCE({$column}::text, '')"
-            : "COALESCE(CAST({$column} AS TEXT), '')";
-
-        $query->orWhereRaw("{$expression} {$operator} ?", [$pattern]);
+        $query->orWhereRaw(
+            $connection->getDriverName() === 'pgsql'
+                ? "COALESCE(\"proposed_data\"::text, '') ILIKE ?"
+                : "COALESCE(CAST(\"proposed_data\" AS TEXT), '') LIKE ?",
+            [$pattern],
+        );
     }
 
     /**

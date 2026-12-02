@@ -219,7 +219,7 @@ class ShareAnalyticsController extends FrontendController
      */
     private function arrayRows(Collection $rows): array
     {
-        return $rows->values()->all();
+        return array_values($rows->all());
     }
 
     /**
@@ -228,10 +228,9 @@ class ShareAnalyticsController extends FrontendController
      */
     private function linkRows(Collection $links): array
     {
-        return $links
+        return array_values($links
             ->map(fn (ShareTrackingLinkData $link): array => $this->linkRow($link))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -268,10 +267,9 @@ class ShareAnalyticsController extends FrontendController
      */
     private function visitRows(Collection $visits): array
     {
-        return $visits
+        return array_values($visits
             ->map(fn (ShareTrackingVisitData $visit): array => $this->visitRow($visit))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -298,10 +296,9 @@ class ShareAnalyticsController extends FrontendController
      */
     private function outcomeRows(Collection $outcomes): array
     {
-        return $outcomes
+        return array_values($outcomes
             ->map(fn (ShareTrackingOutcomeData $outcome): array => $this->outcomeRow($outcome))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

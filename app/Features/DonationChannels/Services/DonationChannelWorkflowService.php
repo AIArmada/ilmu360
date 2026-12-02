@@ -74,12 +74,11 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     public function verifiedIdsForAccount(string $accountId): array
     {
-        return DonationChannel::query()
+        return array_values(DonationChannel::query()
             ->where('verified_by', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function detachVerifier(string $accountId): void

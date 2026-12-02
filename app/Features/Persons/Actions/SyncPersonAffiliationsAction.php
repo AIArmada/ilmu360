@@ -42,7 +42,7 @@ final readonly class SyncPersonAffiliationsAction
             ->values()
             ->all();
 
-        $knownInstitutions = $this->institutions->rawNamesByIds($requestedIds);
+        $knownInstitutions = $this->institutions->rawNamesByIds(array_values($requestedIds));
 
         $retainedIds = [];
         $primaryId = null;
@@ -243,10 +243,10 @@ final readonly class SyncPersonAffiliationsAction
     private function auditState(Person $person): array
     {
         $institutionNames = $this->institutions->rawNamesByIds(
-            $this->affiliationsQuery($person)
+            array_values($this->affiliationsQuery($person)
                 ->pluck('institution_id')
                 ->map(static fn (mixed $id): string => (string) $id)
-                ->all(),
+                ->all()),
         );
 
         /** @var Collection<int, array{id: string, name: string, position: ?string, is_primary: bool}> $state */
@@ -269,7 +269,7 @@ final readonly class SyncPersonAffiliationsAction
             ])
             ->values();
 
-        return $state->all();
+        return array_values($state->all());
     }
 
     /**

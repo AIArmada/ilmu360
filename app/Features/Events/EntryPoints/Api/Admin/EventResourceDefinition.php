@@ -34,13 +34,14 @@ final class EventResourceDefinition extends FilamentResourceDefinition
         );
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{resource_key: string, record_key: string, media: list<array<string, mixed>>, media_count: int, card_image_url?: string|null, poster_url?: string|null, cover_url?: string|null} */
     protected function recordMediaData(string $resourceKey, string $recordKey, Model $record): array
     {
         $data = parent::recordMediaData($resourceKey, $recordKey, $record);
 
         if ($record instanceof Event) {
-            $data['card_image_url'] = $record->getAttribute('card_image_url');
+            $cardImageUrl = $record->getAttribute('card_image_url');
+            $data['card_image_url'] = is_string($cardImageUrl) ? $cardImageUrl : null;
             $data['poster_url'] = $record->getFirstMediaUrl('poster', 'poster_thumb') ?: $record->getFirstMediaUrl('poster');
             $data['cover_url'] = $record->getFirstMediaUrl('cover', 'thumb') ?: $record->getFirstMediaUrl('cover');
         }

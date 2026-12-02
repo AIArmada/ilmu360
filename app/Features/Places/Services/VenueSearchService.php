@@ -52,7 +52,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             return [];
         }
 
-        return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => Venue::query()
+        return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => array_values(Venue::query()
             ->active()
             ->where('status', 'verified')
             ->select('venues.id')
@@ -60,8 +60,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             ->orderBy('venues.name')
             ->pluck('venues.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all());
+            ->all()));
     }
 
     /**
@@ -201,7 +200,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return $rows
+        return array_values($rows
             ->map(function (Venue $venue) use ($normalizedSearch, $maximumDistance): array {
                 $candidates = [
                     (string) $venue->name,
@@ -216,7 +215,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
             ->sortByDesc('score')
             ->pluck('id')
-            ->values()
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
     }
 }

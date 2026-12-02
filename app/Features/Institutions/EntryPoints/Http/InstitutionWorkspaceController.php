@@ -48,7 +48,7 @@ class InstitutionWorkspaceController extends FrontendController
         abort_unless($availableInstitutions->isNotEmpty(), 403);
 
         $eventCounts = $this->eventReader->institutionEventCounts(
-            $availableInstitutions->map(static fn (Institution $institution): string => (string) $institution->getKey())->all(),
+            array_values($availableInstitutions->map(static fn (Institution $institution): string => (string) $institution->getKey())->all()),
         );
 
         foreach ($availableInstitutions as $availableInstitution) {

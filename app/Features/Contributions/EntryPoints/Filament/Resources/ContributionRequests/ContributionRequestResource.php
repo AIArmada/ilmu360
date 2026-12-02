@@ -9,6 +9,7 @@ use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionReques
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Support\ContributionRequestPresenter;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Tables\ContributionRequestsTable;
 use App\Features\Contributions\Models\ContributionRequest;
+use App\Models\User;
 use App\Platform\Auditing\AuditsRelationManager;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -127,6 +128,8 @@ class ContributionRequestResource extends Resource
     #[\Override]
     public static function canAccess(): bool
     {
-        return auth()->user()?->hasAnyRole(['super_admin', 'admin', 'moderator']) ?? false;
+        $user = auth()->user();
+
+        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
     }
 }

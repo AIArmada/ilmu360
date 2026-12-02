@@ -40,7 +40,8 @@ class LinkAppFeedbackGitHubIssueAction
         $feedback = DB::transaction(function () use ($feedback, $issueNumber, $issueUrl): AppFeedback {
             $feedback = AppFeedback::query()
                 ->lockForUpdate()
-                ->findOrFail($feedback->getKey());
+                ->whereKey($feedback->getKey())
+                ->firstOrFail();
 
             if ($feedback->github_escalation_status === AppFeedbackGitHubStatus::Created) {
                 throw ValidationException::withMessages([

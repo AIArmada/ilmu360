@@ -31,9 +31,6 @@ final class MorphModelResolver
     }
 
     /**
-     * Preserve the runtime morph identity check used by owner actions accepting
-     * package models through generic Eloquent entry points.
-     *
      * @template TModel of Model
      *
      * @param  TModel  $model

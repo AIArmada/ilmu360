@@ -7,7 +7,7 @@ namespace App\Features\Institutions\Api\Data;
 final readonly class InstitutionListData
 {
     /**
-     * @param  array{id: int, name: string, iso2: string, key: ?string}|null  $country
+     * @param  array{id: string, name: string, iso2: string, key: ?string}|null  $country
      * @param  list<array{name_type: string, full_name: string, language_code: string, is_primary: bool}>  $names
      */
     public function __construct(

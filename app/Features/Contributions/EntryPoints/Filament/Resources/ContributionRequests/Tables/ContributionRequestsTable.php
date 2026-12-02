@@ -120,7 +120,7 @@ class ContributionRequestsTable
                         ->using(function (DeleteBulkAction $action, Collection $records): void {
                             try {
                                 $deleted = app(ContributionRequestLifecycle::class)->delete(
-                                    $records->modelKeys(),
+                                    array_values(array_map(strval(...), $records->modelKeys())),
                                 );
                             } catch (Throwable $exception) {
                                 report($exception);

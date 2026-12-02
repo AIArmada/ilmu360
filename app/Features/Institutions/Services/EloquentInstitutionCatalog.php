@@ -22,7 +22,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
 
         $this->applySearch($query, $search);
 
-        return $query
+        return array_values($query
             ->orderBy('name')
             ->with('names')
             ->limit(50)
@@ -32,7 +32,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
                 'slug' => (string) $institution->slug,
                 'label' => $institution->display_name,
             ])
-            ->all();
+            ->all());
     }
 
     public function prayerOptions(string $search): array
@@ -44,7 +44,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
 
         $this->applySearch($query, $search);
 
-        return $query
+        return array_values($query
             ->with('names')
             ->limit(50)
             ->get(['id', 'name'])
@@ -52,7 +52,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
                 'id' => (string) $institution->id,
                 'label' => $institution->display_name,
             ])
-            ->all();
+            ->all());
     }
 
     public function roleOptions(): array
@@ -77,7 +77,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
 
         $this->applySearch($query, (string) $search);
 
-        return $query
+        return array_values($query
             ->limit($limit)
             ->with('names')
             ->get(['institutions.id', 'institutions.name'])
@@ -85,7 +85,7 @@ final readonly class EloquentInstitutionCatalog implements InstitutionCatalog
                 'id' => (string) $institution->id,
                 'label' => $institution->display_name,
             ])
-            ->all();
+            ->all());
     }
 
     /** @param Builder<Institution> $query */

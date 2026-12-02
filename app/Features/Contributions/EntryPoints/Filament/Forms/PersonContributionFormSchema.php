@@ -472,7 +472,7 @@ class PersonContributionFormSchema implements PersonContributionSchema
     private static function institutionLabels(array $values): array
     {
         return app(InstitutionLookup::class)->displayNamesByIds(
-            array_map(static fn (mixed $value): string => (string) $value, $values),
+            array_values(array_map(static fn (mixed $value): string => (string) $value, $values)),
         );
     }
 }

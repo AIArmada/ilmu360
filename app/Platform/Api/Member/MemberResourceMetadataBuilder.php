@@ -271,7 +271,7 @@ final class MemberResourceMetadataBuilder
     {
         $relationClass = is_object($relation) ? $relation::class : (is_string($relation) ? $relation : null);
 
-        if (! is_string($relationClass) || $relationClass === '') {
+        if (! is_string($relationClass) || ! class_exists($relationClass)) {
             return null;
         }
 

@@ -642,7 +642,7 @@ class ContributionController extends FrontendController
 
         $approvedRequest = ContributionRequest::query()
             ->with(['entity', 'proposer', 'reviewer'])
-            ->findOrFail($contributionRequest->getKey());
+            ->whereKey($contributionRequest->getKey())->firstOrFail();
 
         return response()->json([
             'data' => [
@@ -682,7 +682,7 @@ class ContributionController extends FrontendController
 
         $rejectedRequest = ContributionRequest::query()
             ->with(['entity', 'proposer', 'reviewer'])
-            ->findOrFail($contributionRequest->getKey());
+            ->whereKey($contributionRequest->getKey())->firstOrFail();
 
         return response()->json([
             'data' => [
@@ -712,7 +712,7 @@ class ContributionController extends FrontendController
 
         $cancelledRequest = ContributionRequest::query()
             ->with(['entity', 'proposer', 'reviewer'])
-            ->findOrFail($contributionRequest->getKey());
+            ->whereKey($contributionRequest->getKey())->firstOrFail();
 
         return response()->json([
             'data' => [
@@ -1134,7 +1134,7 @@ class ContributionController extends FrontendController
         foreach ($directEditMediaFields as $field) {
             if ($field === 'gallery') {
                 $state[$field] = $this->multipleDirectEditMediaData(
-                    $entity->getMedia('gallery')->all(),
+                    array_values($entity->getMedia('gallery')->all()),
                     $entity instanceof Event ? ['thumb'] : ['gallery_thumb', 'thumb'],
                 );
 
@@ -1187,7 +1187,7 @@ class ContributionController extends FrontendController
      */
     private function multipleDirectEditMediaData(array $mediaItems, array $preferredConversions = []): array
     {
-        return collect($mediaItems)
+        return array_values(collect($mediaItems)
             ->map(function (Media $media) use ($preferredConversions): array {
                 $thumbUrl = $media->getAvailableUrl($preferredConversions);
 
@@ -1202,8 +1202,7 @@ class ContributionController extends FrontendController
                     'thumb_url' => $thumbUrl !== '' ? $thumbUrl : null,
                 ];
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function httpUrl(mixed $value): ?string

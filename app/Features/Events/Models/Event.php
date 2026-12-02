@@ -112,9 +112,11 @@ use Spatie\ModelStates\HasStates;
  * @property Carbon|null $starts_at
  * @property Carbon|null $ends_at
  * @property string|null $timezone
- * @property EventStatus|string $status
+ * @property-read EventStatus $status
+ * @property-write EventStatus|string $status
  * @property string|null $schedule_kind
- * @property EventVisibility|string|null $visibility
+ * @property-read EventVisibility|null $visibility
+ * @property-write EventVisibility|string|null $visibility
  * @property string|null $delivery_mode
  * @property TimingMode|string|null $timing_mode
  * @property PrayerReference|string|null $prayer_reference
@@ -686,9 +688,10 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->where('audience_type', 'age_group')
             ->sortBy('sort_order')
             ->pluck('value')
-            ->toArray();
+            ->map(static fn (mixed $value): string => (string) $value)
+            ->all();
 
-        return $values !== [] ? $values : null;
+        return $values !== [] ? array_values($values) : null;
     }
 
     public function getChildrenAllowedAttribute(mixed $value): ?bool
@@ -1175,7 +1178,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             default => $this->occurrences()->withoutGlobalScopes()->get(),
         };
 
-        return $occurrences
+        return array_values($occurrences
             ->filter(fn (EventOccurrence $occurrence): bool => in_array((string) $occurrence->status, self::UPCOMING_SCHEDULE_STATUSES, true)
                 && in_array(
                     $occurrence->visibility instanceof BackedEnum ? $occurrence->visibility->value : (string) $occurrence->visibility,
@@ -1183,8 +1186,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                     true,
                 ))
             ->map(fn (EventOccurrence $occurrence): CarbonInterface => $occurrence->ends_at ?? $occurrence->starts_at)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -1538,7 +1540,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     private function toScoutDatabaseSearchableArray(): array
     {
-        $description = trim(strip_tags((string) $this->description));
+        $description = $this->normalizeDescriptionText($this->description);
 
         return array_filter([
             'title' => (string) $this->title,
@@ -1628,7 +1630,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'id',
             'venue_id',
         )
-            ->whereRaw("{$locations}.id = ".PrimaryLocationSql::selectedId($locations))
+            ->where("{$locations}.id", '=', PrimaryLocationSql::selectedIdQuery($locations))
             ->whereNull("{$locations}.event_occurrence_id")
             ->whereNull("{$locations}.event_session_id")
             ->where("{$locations}.location_role", 'primary')
@@ -2308,7 +2310,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         if (($width <= 0 || $height <= 0) && $relativePosterPath !== '') {
             try {
                 $posterContents = Storage::disk($posterMedia->disk)->get($relativePosterPath);
-                $dimensions = @getimagesizefromstring($posterContents);
+                $dimensions = is_string($posterContents) ? @getimagesizefromstring($posterContents) : false;
 
                 if (is_array($dimensions)) {
                     $width = max((int) $dimensions[0], 0);

@@ -44,12 +44,13 @@ class AdvancedEventSeeder extends Seeder
             ->inRandomOrder()
             ->first();
 
-        $personIds = Person::query()
+        $personIds = array_values(Person::query()
             ->where('status', 'verified')
             ->inRandomOrder()
             ->limit(6)
             ->pluck('id')
-            ->all();
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
 
         $this->seedWeeklySeries($institution, $personIds);
         $this->seedRamadanProgram($institution, $personIds);
@@ -57,7 +58,7 @@ class AdvancedEventSeeder extends Seeder
         $this->seedMultiDayStandalone($institution, $personIds);
         $this->seedStandaloneSpecialLecture($institution, $personIds);
 
-        $this->command->info('  [AdvancedEventSeeder] Seeded 5 event examples with package occurrences and sessions.');
+        $this->command?->info('  [AdvancedEventSeeder] Seeded 5 event examples with package occurrences and sessions.');
     }
 
     /**

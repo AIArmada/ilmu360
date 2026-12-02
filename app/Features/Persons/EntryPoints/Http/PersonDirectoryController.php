@@ -14,7 +14,6 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\InstitutionCards;
 use App\Features\Persons\Api\Data\PersonDetailData;
 use App\Features\Persons\Api\Data\PersonDetailMediaData;
-use App\Features\Persons\Api\Data\PersonGalleryItemData;
 use App\Features\Persons\Api\Documentation\Schemas\PersonDetailResponse;
 use App\Features\Persons\Api\Documentation\Schemas\PersonDirectoryResponse;
 use App\Features\Persons\Api\PersonCards;
@@ -134,9 +133,9 @@ final class PersonDirectoryController extends FrontendController
         }
 
         $cards = $this->personCards->forIds(
-            collect($persons->items())
+            array_values(collect($persons->items())
                 ->map(static fn (Person $person): string => (string) $person->id)
-                ->all(),
+                ->all()),
             $user instanceof User ? (string) $user->id : null,
         );
 
@@ -353,13 +352,13 @@ final class PersonDirectoryController extends FrontendController
      */
     private function personGalleryData(Person $person): array
     {
-        return $person->getMedia('gallery')
-            ->map(fn (Media $media): array => new PersonGalleryItemData(
-                id: (string) $media->getKey(),
-                name: $media->name,
-                url: $media->getUrl(),
-                thumb_url: $media->getAvailableUrl(['gallery_thumb']) ?: $media->getUrl(),
-            )->toArray())
-            ->all();
+        return array_values($person->getMedia('gallery')
+            ->map(fn (Media $media): array => [
+                'id' => (string) $media->getKey(),
+                'name' => $media->name,
+                'url' => $media->getUrl(),
+                'thumb_url' => $media->getAvailableUrl(['gallery_thumb']) ?: $media->getUrl(),
+            ])
+            ->all());
     }
 }

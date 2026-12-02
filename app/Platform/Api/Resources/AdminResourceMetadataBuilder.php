@@ -7,11 +7,28 @@ namespace App\Platform\Api\Resources;
 use App\Models\User;
 use App\Platform\Api\Admin\AdminResourceHookRegistry;
 use Filament\Resources\Resource;
-use Illuminate\Support\Arr;
+use Illuminate\Database\Eloquent\Model;
 
 /**
- * Builds the exact admin resource metadata envelope from a Filament resource
- * plus the owner-provided hooks.
+ * @phpstan-type AdminResourceMeta array{
+ *   key: string,
+ *   resource_class: class-string<Resource>,
+ *   model_class: class-string<Model>,
+ *   model_label: string,
+ *   plural_model_label: string,
+ *   navigation_group: string|null,
+ *   record_title_attribute: string|null,
+ *   pages: array<string, bool>,
+ *   relations: list<string>,
+ *   abilities: array<string, bool>,
+ *   filters: list<array{key: string, label: string, type: string, options?: array<string, string>}>,
+ *   write_support: array<string, bool>,
+ *   api_routes: array<string, string|null>,
+ *   mcp_tools: array<string, mixed>,
+ *   panel_routes: array<string, string|null>,
+ *   timezone_sensitive: bool,
+ *   date_semantics: array<string, mixed>|null
+ * }
  */
 final class AdminResourceMetadataBuilder
 {
@@ -25,7 +42,7 @@ final class AdminResourceMetadataBuilder
 
     /**
      * @param  class-string<resource>  $resourceClass
-     * @return array<string, mixed>
+     * @return AdminResourceMeta
      */
     public function build(string $resourceClass, bool $supportsMutation, ?User $user): array
     {
@@ -34,6 +51,9 @@ final class AdminResourceMetadataBuilder
         $filters = $this->filterMetadata($resourceClass);
         $dateSemantics = $this->dateSemanticsFor($resourceClass);
         $modelClass = $resourceClass::getModel();
+        if (! is_a($modelClass, Model::class, true)) {
+            throw new \LogicException('Resource model must be an Eloquent model.');
+        }
 
         return [
             'key' => $key,
@@ -111,7 +131,12 @@ final class AdminResourceMetadataBuilder
     public function filterMetadata(string $resourceClass): array
     {
         return array_map(
-            static fn (array $filter): array => Arr::only($filter, ['key', 'label', 'type', 'options']),
+            static fn (array $filter): array => [
+                'key' => $filter['key'],
+                'label' => $filter['label'],
+                'type' => $filter['type'],
+                ...(isset($filter['options']) ? ['options' => $filter['options']] : []),
+            ],
             $this->filtersFor($resourceClass),
         );
     }

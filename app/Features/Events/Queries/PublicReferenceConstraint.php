@@ -22,8 +22,10 @@ final readonly class PublicReferenceConstraint
     {
         $table ??= $query instanceof Builder ? $query->getModel()->getTable() : 'references';
 
-        return $query
+        $query
             ->whereNotNull($table.'.published_at')
             ->whereIn($table.'.status', $this->references->publiclyVisibleStatuses());
+
+        return $query;
     }
 }

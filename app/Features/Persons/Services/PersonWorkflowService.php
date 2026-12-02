@@ -165,12 +165,11 @@ final readonly class PersonWorkflowService implements PersonWorkflow
 
     public function verifiedIdsForAccount(string $accountId): array
     {
-        return Person::query()
+        return array_values(Person::query()
             ->where('verified_by', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function detachVerifier(string $accountId): void

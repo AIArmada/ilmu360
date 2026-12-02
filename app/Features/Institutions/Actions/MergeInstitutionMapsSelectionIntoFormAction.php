@@ -40,8 +40,8 @@ final class MergeInstitutionMapsSelectionIntoFormAction
 
         $contacts = is_array($formState['contactMethods'] ?? null) ? $formState['contactMethods'] : [];
         $socialProfiles = is_array($formState['social_media'] ?? null) ? $formState['social_media'] : [];
-        $autofilledContacts = is_array($selection['autofilled_contacts'] ?? null) ? $selection['autofilled_contacts'] : [];
-        $autofilledSocialProfiles = is_array($selection['autofilled_social_profiles'] ?? null) ? $selection['autofilled_social_profiles'] : [];
+        $autofilledContacts = is_array($selection['autofilled_contacts'] ?? null) ? array_values(array_filter($selection['autofilled_contacts'], is_array(...))) : [];
+        $autofilledSocialProfiles = is_array($selection['autofilled_social_profiles'] ?? null) ? array_values(array_filter($selection['autofilled_social_profiles'], is_array(...))) : [];
 
         $formState['contactMethods'] = $this->replaceAutofilledRows(
             $contacts,
@@ -75,8 +75,8 @@ final class MergeInstitutionMapsSelectionIntoFormAction
 
         return [
             'state' => $formState,
-            'autofilled_contacts' => array_values($autofilledContacts),
-            'autofilled_social_profiles' => array_values($autofilledSocialProfiles),
+            'autofilled_contacts' => $autofilledContacts,
+            'autofilled_social_profiles' => $autofilledSocialProfiles,
             'autofilled_name' => $displayName,
             'autofilled_type' => $autofilledType,
         ];
@@ -102,7 +102,7 @@ final class MergeInstitutionMapsSelectionIntoFormAction
 
         $newAutofilledRows = array_values(array_filter(
             $newAutofilledRows,
-            fn (mixed $row): bool => ! is_array($row) || ! $this->autofilledRowAlreadyPresent($row, $remainingRows),
+            fn (array $row): bool => ! $this->autofilledRowAlreadyPresent($row, $remainingRows),
         ));
 
         return array_values(array_merge($remainingRows, $newAutofilledRows));
@@ -140,7 +140,7 @@ final class MergeInstitutionMapsSelectionIntoFormAction
     {
         $type = $row['type'] ?? null;
 
-        return $type instanceof BackedEnum ? $type->value : (is_string($type) ? $type : null);
+        return $type instanceof BackedEnum ? (string) $type->value : (is_string($type) ? $type : null);
     }
 
     /**

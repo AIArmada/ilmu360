@@ -45,14 +45,13 @@ final class EventCategoryPolicy implements EventCategoryPolicyResolver
             return $this->enabledPoliciesByTermSet[$cacheKey] = [];
         }
 
-        return $this->enabledPoliciesByTermSet[$cacheKey] = EventTermPolicy::query()
+        return $this->enabledPoliciesByTermSet[$cacheKey] = array_values(EventTermPolicy::query()
             ->whereIn('event_term_id', $descendantIds)
             ->whereIn('policy_code', ['requires_speaker', 'requires_physical_delivery'])
             ->where('is_enabled', true)
             ->pluck('policy_code')
             ->map(strval(...))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 }

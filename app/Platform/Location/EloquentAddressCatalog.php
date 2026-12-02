@@ -20,15 +20,14 @@ final readonly class EloquentAddressCatalog implements AddressCatalog
 
     public function countries(): array
     {
-        return collect($this->selectionCatalog->countryRows())
+        return array_values(collect($this->selectionCatalog->countryRows())
             ->map(static fn (array $country): array => [
                 'id' => $country['id'],
                 'label' => $country['name'],
                 'iso2' => strtoupper($country['iso2']),
                 'key' => Str::slug($country['name']),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function states(?string $countryId): array

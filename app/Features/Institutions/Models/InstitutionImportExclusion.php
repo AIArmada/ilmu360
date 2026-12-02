@@ -56,7 +56,7 @@ class InstitutionImportExclusion extends Model
     #[\Override]
     public function getTable(): string
     {
-        return $this->table;
+        return $this->table ?? throw new \LogicException('A table must be configured for institution_import_exclusions.');
     }
 
     public static function forIdentity(string $source, string $externalRef): ?static

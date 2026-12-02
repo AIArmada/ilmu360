@@ -204,9 +204,9 @@ final readonly class EventFilterQueryBuilder
 
         $queryBuilder = Event::query();
         $table = $queryBuilder->getModel()->getTable();
-        $startsAtColumn = PrimaryOccurrenceSql::column('starts_at', $table);
-        $endsAtColumn = PrimaryOccurrenceSql::column('ends_at', $table);
-        $endInstantColumn = "coalesce({$endsAtColumn}, {$startsAtColumn})";
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $table);
+        $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table);
+        $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table);
 
         $queryBuilder
             ->whereIn("{$table}.status", Event::PUBLIC_STATUSES)
@@ -217,15 +217,15 @@ final readonly class EventFilterQueryBuilder
         $startsAfter = $this->startsAfterDateTime($filters, $timeScope);
 
         if ($startsAfter instanceof CarbonInterface) {
-            $queryBuilder->whereRaw($endInstantColumn.' >= ?', [$startsAfter]);
+            $queryBuilder->where($endInstantColumn, '>=', $startsAfter);
         }
 
         $startsBefore = $this->startsBeforeDateTime($filters);
 
         if ($startsBefore instanceof CarbonInterface) {
-            $queryBuilder->whereRaw($startsAtColumn.' <= ?', [$startsBefore]);
+            $queryBuilder->where($startsAtColumn, '<=', $startsBefore);
         } elseif ($timeScope === 'past') {
-            $queryBuilder->whereRaw($endInstantColumn.' < ?', [now()]);
+            $queryBuilder->where($endInstantColumn, '<', now());
         }
 
         $startsOnLocalDateRange = $this->startsOnLocalDateRange($filters);
@@ -233,7 +233,7 @@ final readonly class EventFilterQueryBuilder
         if ($startsOnLocalDateRange !== null) {
             [$startsOnLocalDateStart, $startsOnLocalDateEnd] = $startsOnLocalDateRange;
 
-            $queryBuilder->whereRaw($startsAtColumn.' between ? and ?', [$startsOnLocalDateStart, $startsOnLocalDateEnd]);
+            $queryBuilder->whereBetween($startsAtColumn, [$startsOnLocalDateStart, $startsOnLocalDateEnd]);
         }
 
         if (filled($query)) {
@@ -298,7 +298,7 @@ final readonly class EventFilterQueryBuilder
             });
         }
 
-        $rawCategoryIds = $this->normalizeArrayFilter($filters['event_category_ids'] ?? null);
+        $rawCategoryIds = $this->uuidFilterValues($filters['event_category_ids'] ?? null);
         $categoryIds = $rawCategoryIds !== [] ? $this->categoryCatalog->descendantIds($rawCategoryIds) : [];
 
         if ($categoryIds !== []) {
@@ -601,9 +601,9 @@ final readonly class EventFilterQueryBuilder
         $hasEndTime = $this->normalizeBooleanFilter($filters['has_end_time'] ?? null);
 
         if ($hasEndTime === true) {
-            $queryBuilder->whereRaw($endsAtColumn.' is not null');
+            $queryBuilder->whereNotNull($endsAtColumn);
         } elseif ($hasEndTime === false) {
-            $queryBuilder->whereRaw($endsAtColumn.' is null');
+            $queryBuilder->whereNull($endsAtColumn);
         }
 
         return $queryBuilder;
@@ -844,20 +844,17 @@ final readonly class EventFilterQueryBuilder
      */
     private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query): void
     {
-        $startsAtColumn = PrimaryOccurrenceSql::column('starts_at', $queryBuilder->getModel()->getTable());
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable());
 
         if ($sort === 'relevance' && is_string($query) && $query !== '') {
             $operator = $this->databaseLikeOperator();
 
             $queryBuilder
                 ->orderByRaw(
-                    "CASE
-                        WHEN events.title {$operator} ? THEN 1
-                        ELSE 2
-                    END",
-                    ["%{$query}%"]
+                    $operator === 'ILIKE' ? 'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END' : 'CASE WHEN events.title LIKE ? THEN 1 ELSE 2 END',
+                    ["%{$query}%"],
                 )
-                ->orderByRaw("{$startsAtColumn} asc");
+                ->orderBy($startsAtColumn);
 
             return;
         }
@@ -866,12 +863,12 @@ final readonly class EventFilterQueryBuilder
             $queryBuilder
                 ->withCount('savedBy')
                 ->orderByDesc('saved_by_count')
-                ->orderByRaw("{$startsAtColumn} asc");
+                ->orderBy($startsAtColumn);
 
             return;
         }
 
-        $queryBuilder->orderByRaw("{$startsAtColumn} asc");
+        $queryBuilder->orderBy($startsAtColumn);
     }
 
     /**
@@ -930,11 +927,11 @@ final readonly class EventFilterQueryBuilder
 
         if ($normalizedSearch === '') {
             $paginator = $this->buildDatabaseQuery(null, $filters)
-                ->orderByRaw(PrimaryOccurrenceSql::column('starts_at', (new Event)->getTable()).' asc')
+                ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable()))
                 ->paginate($perPage, ['events.id']);
 
             return [
-                'paginatedIds' => array_map(static fn (Event $event): string => (string) $event->getKey(), $paginator->items()),
+                'paginatedIds' => array_values(array_map(static fn (Event $event): string => (string) $event->getKey(), $paginator->items())),
                 'total' => $paginator->total(),
                 'currentPage' => $currentPage,
             ];
@@ -1065,19 +1062,17 @@ final readonly class EventFilterQueryBuilder
         );
 
         return $queryBuilder
-            ->orderByRaw(PrimaryOccurrenceSql::column('starts_at', $eventsTable).' asc')
+            ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable))
             ->paginate($perPage);
     }
 
     /**
-     * @return array{0: string, 1: string, 2: string, 3: string}
+     * @return array{0: PrimaryLocationSql, 1: PrimaryLocationSql, 2: string, 3: string}
      */
     private function eventSpatialOwnerContext(string $eventsTable): array
     {
-        $primaryPackageVenue = PrimaryLocationSql::venueId($eventsTable);
-        $effectiveVenue = "coalesce({$eventsTable}.default_venue_id, {$primaryPackageVenue})";
-        $venueTable = $this->placeCatalog->venueTable();
-        $venueExists = "exists (select 1 from {$venueTable} where {$venueTable}.id = ({$effectiveVenue}))";
+        $effectiveVenue = PrimaryLocationSql::effectiveVenue($eventsTable);
+        $venueExists = PrimaryLocationSql::venueExists($eventsTable, $this->placeCatalog->venueTable());
 
         return [
             $effectiveVenue,
@@ -1247,7 +1242,7 @@ final readonly class EventFilterQueryBuilder
     {
         return array_values(array_filter(
             $this->normalizeArrayFilter($value),
-            fn (string $candidate): bool => Str::isUuid($candidate),
+            fn (mixed $candidate): bool => is_string($candidate) && Str::isUuid($candidate),
         ));
     }
 
@@ -1294,11 +1289,10 @@ final readonly class EventFilterQueryBuilder
      */
     private function normalizeKeyPersonRoles(mixed $value): array
     {
-        return collect($this->normalizeArrayFilter($value))
+        return array_values(collect($this->normalizeArrayFilter($value))
             ->map(fn (mixed $role): ?string => EventKeyPersonRole::tryFrom((string) $role)?->value)
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function normalizeTextFilter(mixed $value): ?string
@@ -1321,33 +1315,33 @@ final readonly class EventFilterQueryBuilder
             return;
         }
 
-        $expression = $this->startsAtUserTimeSqlExpression($this->userUtcOffsetMinutes());
+        $expression = PrimaryOccurrenceSql::forUserTime($this->userUtcOffsetMinutes());
 
         if ($startsTimeFrom !== null && $startsTimeUntil !== null) {
             if ($startsTimeFrom <= $startsTimeUntil) {
                 $queryBuilder
-                    ->whereRaw("{$expression} >= ?", [$startsTimeFrom])
-                    ->whereRaw("{$expression} <= ?", [$startsTimeUntil]);
+                    ->where($expression, '>=', $startsTimeFrom)
+                    ->where($expression, '<=', $startsTimeUntil);
 
                 return;
             }
 
             $queryBuilder->where(function (Builder $timeQuery) use ($expression, $startsTimeFrom, $startsTimeUntil): void {
                 $timeQuery
-                    ->whereRaw("{$expression} >= ?", [$startsTimeFrom])
-                    ->orWhereRaw("{$expression} <= ?", [$startsTimeUntil]);
+                    ->where($expression, '>=', $startsTimeFrom)
+                    ->orWhere($expression, '<=', $startsTimeUntil);
             });
 
             return;
         }
 
         if ($startsTimeFrom !== null) {
-            $queryBuilder->whereRaw("{$expression} >= ?", [$startsTimeFrom]);
+            $queryBuilder->where($expression, '>=', $startsTimeFrom);
 
             return;
         }
 
-        $queryBuilder->whereRaw("{$expression} <= ?", [(string) $startsTimeUntil]);
+        $queryBuilder->where($expression, '<=', (string) $startsTimeUntil);
     }
 
     private function resolvePrayerReferenceFromFilter(string $prayerTime): ?PrayerReference
@@ -1382,11 +1376,6 @@ final readonly class EventFilterQueryBuilder
     private function databaseLikeOperator(): string
     {
         return $this->databaseDriver() === 'pgsql' ? 'ILIKE' : 'LIKE';
-    }
-
-    private function startsAtUserTimeSqlExpression(int $offsetMinutes): string
-    {
-        return PrimaryOccurrenceSql::startsAtUserTimeExpression($offsetMinutes);
     }
 
     private function userUtcOffsetMinutes(): int

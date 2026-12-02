@@ -46,7 +46,8 @@ class EscalateAppFeedbackToGitHubAction
         $feedback = DB::transaction(function () use ($feedback): AppFeedback {
             $feedback = AppFeedback::query()
                 ->lockForUpdate()
-                ->findOrFail($feedback->getKey());
+                ->whereKey($feedback->getKey())
+                ->firstOrFail();
 
             if ($feedback->github_escalation_status !== AppFeedbackGitHubStatus::NotRequested) {
                 throw ValidationException::withMessages([
@@ -107,7 +108,8 @@ class EscalateAppFeedbackToGitHubAction
         return DB::transaction(function () use ($feedback, $attributes): AppFeedback {
             $current = AppFeedback::query()
                 ->lockForUpdate()
-                ->findOrFail($feedback->getKey());
+                ->whereKey($feedback->getKey())
+                ->firstOrFail();
 
             if ($current->github_escalation_status === AppFeedbackGitHubStatus::Pending
                 && $current->github_escalation_token === $feedback->github_escalation_token) {

@@ -29,14 +29,14 @@ final readonly class EloquentPlaceCatalog implements PlaceCatalog
             $query->whereLike('name', '%'.$normalizedSearch.'%');
         }
 
-        return $query
+        return array_values($query
             ->limit($limit)
             ->get(['id', 'name'])
             ->map(fn (Venue $venue): array => [
                 'id' => (string) $venue->id,
                 'label' => (string) $venue->name,
             ])
-            ->all();
+            ->all());
     }
 
     public function spaces(?string $institutionId = null): array
@@ -45,10 +45,9 @@ final readonly class EloquentPlaceCatalog implements PlaceCatalog
             ? $this->spaceEligibilityResolver->institutionOptions($institutionId, activeOnly: true)
             : $this->spaceEligibilityResolver->catalogOptions(activeOnly: true);
 
-        return collect($options)
+        return array_values(collect($options)
             ->map(static fn (string $label, string $id): array => ['id' => $id, 'label' => $label])
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function resolveVenueIdentifier(string $identifier): ?string
@@ -183,7 +182,7 @@ final readonly class EloquentPlaceCatalog implements PlaceCatalog
 
         if ($fallbackVenueIds !== []) {
             foreach ($this->fallbackInstitutionAddresses($fallbackVenueIds) as $venueId => $addressId) {
-                if (($summaries[$venueId]['address_id'] ?? null) === null) {
+                if (isset($summaries[$venueId]) && $summaries[$venueId]['address_id'] === null) {
                     $summaries[$venueId]['address_id'] = $addressId;
                 }
             }

@@ -75,21 +75,21 @@ class SyncEventResourceRelationsAction
         $event->syncLanguages($languageIds);
 
         $classificationState = [
-            'domain_tags' => is_array($state['domain_tags'] ?? null) ? $state['domain_tags'] : [],
-            'discipline_tags' => is_array($state['discipline_tags'] ?? null) ? $state['discipline_tags'] : [],
-            'source_tags' => is_array($state['source_tags'] ?? null) ? $state['source_tags'] : [],
-            'issue_tags' => is_array($state['issue_tags'] ?? null) ? $state['issue_tags'] : [],
-            'taxonomy_term_ids' => is_array($state['taxonomy_term_ids'] ?? null) ? $state['taxonomy_term_ids'] : [],
+            'domain_tags' => is_array($state['domain_tags'] ?? null) ? array_values($state['domain_tags']) : [],
+            'discipline_tags' => is_array($state['discipline_tags'] ?? null) ? array_values($state['discipline_tags']) : [],
+            'source_tags' => is_array($state['source_tags'] ?? null) ? array_values($state['source_tags']) : [],
+            'issue_tags' => is_array($state['issue_tags'] ?? null) ? array_values($state['issue_tags']) : [],
+            'taxonomy_term_ids' => is_array($state['taxonomy_term_ids'] ?? null) ? array_values($state['taxonomy_term_ids']) : [],
         ];
         if (array_key_exists('event_category_ids', $state)) {
-            $classificationState['event_category_ids'] = is_array($state['event_category_ids']) ? $state['event_category_ids'] : [];
+            $classificationState['event_category_ids'] = is_array($state['event_category_ids']) ? array_values($state['event_category_ids']) : [];
         }
         $this->classifications->handle($event, $classificationState);
 
         if ($syncKeyPeople) {
             $this->syncKeyPeople->syncEvent(
                 $event,
-                is_array($state['persons'] ?? null) ? $state['persons'] : [],
+                is_array($state['persons'] ?? null) ? array_values(array_filter($state['persons'], is_string(...))) : [],
                 $this->canonicalKeyPeople($state['other_key_people'] ?? []),
             );
         }
@@ -125,13 +125,13 @@ class SyncEventResourceRelationsAction
             return [];
         }
 
-        return collect($rows)->filter(static fn (mixed $row): bool => is_array($row))->map(static fn (array $row): array => [
+        return array_values(collect($rows)->filter(static fn (mixed $row): bool => is_array($row))->map(static fn (array $row): array => [
             'role_code' => $row['role_code'] ?? null,
             'involveable_type' => ($row['involveable_type'] ?? null) === 'person' ? 'person' : null,
             'involveable_id' => $row['involveable_id'] ?? null,
             'display_name' => $row['display_name'] ?? null,
             'visibility' => $row['visibility'] ?? 'public',
             'notes' => $row['notes'] ?? null,
-        ])->values()->all();
+        ])->all());
     }
 }

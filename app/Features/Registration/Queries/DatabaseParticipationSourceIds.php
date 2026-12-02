@@ -30,12 +30,12 @@ final readonly class DatabaseParticipationSourceIds implements ParticipationSour
      */
     private function ids(string $modelClass, string $column, string $scopeId): array
     {
-        return $modelClass::query()
+        return array_values($modelClass::query()
             ->where($column, $scopeId)
             ->lockForUpdate()
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+            ->all());
     }
 
     private function scopeColumn(string $scope): string

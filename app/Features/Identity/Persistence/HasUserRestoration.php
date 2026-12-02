@@ -178,10 +178,7 @@ trait HasUserRestoration
             return [];
         }
 
-        return collect($rows)
-            ->filter(fn (mixed $row): bool => is_array($row))
-            ->values()
-            ->all();
+        return array_values(array_filter($rows, is_array(...)));
     }
 
     /**
@@ -195,13 +192,14 @@ trait HasUserRestoration
      */
     private function permissionRows(QueryBuilder $query): array
     {
-        return $query
+        $rows = $query
             ->where($this->permissionModelKeyName(), $this->getKey())
             ->where('model_type', $this->getMorphClass())
             ->whereNull($this->permissionTeamKey())
             ->get()
-            ->map(fn (object $row): array => (array) $row)
             ->all();
+
+        return array_values(array_map(get_object_vars(...), $rows));
     }
 
     private function permissionModelKeyName(): string

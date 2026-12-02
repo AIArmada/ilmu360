@@ -13,7 +13,12 @@ $prefixes = [];
 $classesByBasename = [];
 
 foreach (glob($commerce.'/packages/*/composer.json') ?: [] as $manifest) {
-    $package = json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+    $source = file_get_contents($manifest);
+    if ($source === false) {
+        throw new RuntimeException("Unable to read {$manifest}.");
+    }
+
+    $package = json_decode($source, true, flags: JSON_THROW_ON_ERROR);
 
     foreach ($package['autoload']['psr-4'] ?? [] as $prefix => $directories) {
         if (! str_starts_with($prefix, 'AIArmada\\')) {
@@ -96,6 +101,10 @@ foreach (['app', 'bootstrap', 'config', 'database', 'routes', 'tests', 'resource
 
         $scanned++;
         $source = file_get_contents($file->getPathname());
+        if ($source === false) {
+            throw new RuntimeException("Unable to read {$path}.");
+        }
+
         $tokens = array_values(array_filter(token_get_all($source), static fn (array|string $token): bool => ! is_array($token) || ! in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)));
         $count = count($tokens);
 

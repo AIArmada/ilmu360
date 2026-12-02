@@ -84,7 +84,8 @@ final readonly class PrepareInstitutionPersistenceAction
             $institution->stale_inactive_flagged_at = null;
 
             if ($status === InstitutionStatus::Verified) {
-                $institution->verified_by ??= auth()->id();
+                $actorId = auth()->id();
+                $institution->verified_by ??= $actorId === null ? null : (string) $actorId;
             }
         }
     }

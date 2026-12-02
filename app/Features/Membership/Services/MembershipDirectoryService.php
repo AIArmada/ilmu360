@@ -39,11 +39,10 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
             $query->where('role', $role);
         }
 
-        return $query
+        return array_values($query
             ->pluck($subjectKey)
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function membershipsFor(
