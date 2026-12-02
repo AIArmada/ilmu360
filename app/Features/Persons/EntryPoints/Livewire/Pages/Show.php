@@ -65,21 +65,31 @@ class Show extends Component
 
     public function mount(Person $person): void
     {
+        $this->person = $person;
+        $this->authorizePerson();
+        $this->loadPersonRelations();
+        $user = auth()->user();
+        $this->isFollowing = $user instanceof User && $user->isFollowing($person);
+    }
+
+    public function hydrate(): void
+    {
+        $this->authorizePerson();
+        $this->person->unsetRelations();
+    }
+
+    private function authorizePerson(): void
+    {
         $user = auth()->user();
         $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
             ($canBypassVisibility
-                || (in_array((string) $person->status, ['verified', 'pending'], true)
-                    && $person->speaker_status === SpeakerStatus::Active)),
+                || (in_array((string) $this->person->status, ['verified', 'pending'], true)
+                    && $this->person->speaker_status === SpeakerStatus::Active)),
             404
         );
-
-        $this->person = $person;
-        $this->loadPersonRelations();
-        $this->isFollowing = $user instanceof User && $user->isFollowing($person);
     }
-
     public function toggleFollow(): void
     {
         $user = auth()->user();

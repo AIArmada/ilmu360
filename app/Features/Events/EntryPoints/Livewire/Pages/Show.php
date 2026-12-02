@@ -66,6 +66,10 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 #[Title('Event Details')]
 class Show extends Component
 {
+    /** @var array<string, bool> */
+    private array $eventOwnership = [];
+
+    #[Locked]
     public Event $event;
 
     public bool $isSaved = false;
@@ -102,7 +106,19 @@ class Show extends Component
 
     public function mount(Event $event): void
     {
+        $this->loadEventPage($event);
+    }
+
+    public function hydrate(): void
+    {
+        $this->loadEventPage($this->event);
+    }
+
+    protected function loadEventPage(Event $event): void
+    {
         $this->authorizeEventView($event);
+        $event->unsetRelations();
+        $this->singleOccurrence = null;
 
         OwnerContext::withOwner(null, function () use ($event): void {
             $publicScheduleScope = $this->publicScheduleScope($event);
@@ -1199,7 +1215,9 @@ class Show extends Component
             return false;
         }
 
-        return EventSubmission::where('event_id', $event->id)
+        $key = (string) $event->getKey().':'.(string) $user->getKey();
+
+        return $this->eventOwnership[$key] ??= EventSubmission::where('event_id', $event->id)
             ->where('submitter_type', $user->getMorphClass())
             ->where('submitter_id', $user->id)
             ->exists();

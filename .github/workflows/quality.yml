@@ -422,7 +422,11 @@ jobs:
             tests/Feature/Discovery/SpatialDiscoveryFiltersTest.php \
             tests/Feature/PublicDirectoryPerformanceTest.php \
             tests/Feature/InstitutionDirectoryQueryTest.php \
-            tests/Feature/VenueSearchAndDirectoryTest.php
+            tests/Feature/VenueSearchAndDirectoryTest.php \
+            tests/Feature/EventShowPageTest.php \
+            tests/Feature/InstitutionShowPageTest.php \
+            tests/Feature/PersonShowEventSaveTest.php \
+            tests/Feature/ReferenceShowPageTest.php
 
       - name: Verify production-only Composer installation
         run: |

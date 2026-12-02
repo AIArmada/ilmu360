@@ -56,20 +56,29 @@ class Show extends Component
 
     public function mount(Institution $institution): void
     {
+        $this->institution = $institution;
+        $this->authorizeInstitution();
+        $this->loadInstitutionRelations();
+        $user = auth()->user();
+        $this->isFollowing = $user instanceof User && $user->isFollowing($institution);
+    }
+
+    public function hydrate(): void
+    {
+        $this->authorizeInstitution();
+        $this->institution->unsetRelations();
+    }
+
+    private function authorizeInstitution(): void
+    {
         $user = auth()->user();
         $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
-            in_array($institution->status, InstitutionStatus::publiclyVisible(), true) || $canBypassVisibility,
+            in_array($this->institution->status, InstitutionStatus::publiclyVisible(), true) || $canBypassVisibility,
             404,
         );
-
-        $this->institution = $institution;
-        $this->loadInstitutionRelations();
-
-        $this->isFollowing = $user instanceof User && $user->isFollowing($institution);
     }
-
     protected function eventSaveReturnUrl(): string
     {
         return route('institutions.show', $this->institution, absolute: false);

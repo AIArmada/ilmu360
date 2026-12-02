@@ -1025,3 +1025,12 @@ it('passes the typed institution metadata shape from the show page follow', func
 
     expect($received)->toBe(['institution_id' => $institution->getKey()]);
 });
+
+it('denies institution Livewire actions after public visibility is revoked', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $component = Livewire::test('pages.institutions.show', ['institution' => $institution])->assertStatus(200);
+
+    $institution->updateQuietly(['status' => 'rejected']);
+
+    $component->call('loadMoreUpcoming')->assertStatus(404);
+});

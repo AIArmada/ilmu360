@@ -1288,3 +1288,17 @@ describe('Event Show Page Speaker Portraits', function () {
             ->not->toContain('/avatar/');
     });
 });
+
+it('denies event Livewire actions after public visibility is revoked', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $component = Livewire::test('pages.events.show', ['event' => $event])->assertStatus(200);
+    $event->updateQuietly(['visibility' => 'private']);
+
+    $component->call('toggleGoing')->assertStatus(404);
+});
