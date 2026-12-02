@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Ai\Services\AiCostResolver;
 use App\Features\Events\Api\EventMediaExtractionSource;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Persistence\EventMediaExtractionCacheStore;
@@ -207,4 +208,22 @@ it('releases the extraction fill lock when a provider call fails', function (): 
         ->toThrow(RuntimeException::class, 'Provider failed')
         ->and($cache->remember($identity, fn (): array => ['title' => 'Recovered']))
         ->toBe(['title' => 'Recovered']);
+});
+
+it('retains the provider receipt if local pricing resolution fails after a paid response', function (): void {
+    Http::fake(['api.openai.com/*' => Http::response(fakeOpenAiExtractionResponse())]);
+    $this->mock(AiCostResolver::class, function (Mockery\MockInterface $mock): void {
+        $mock->shouldReceive('resolve')->once()->andThrow(new RuntimeException('Pricing unavailable.'));
+    });
+
+    expect(fn () => app(EventMediaExtractionService::class)->extract(
+        sourceForEventMediaExtraction(UploadedFile::fake()->image('poster.jpg', 120, 160)),
+    ))->toThrow(RuntimeException::class, 'Pricing unavailable.');
+
+    $reservation = DB::table('ai_budget_reservations')->sole();
+
+    expect($reservation->invocation_id)->not->toBeNull()
+        ->and($reservation->provider_request_id)->toBe('resp_test')
+        ->and($reservation->settled_at)->toBeNull()
+        ->and(DB::table('ai_usage_logs')->count())->toBe(0);
 });

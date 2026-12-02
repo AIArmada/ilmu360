@@ -44,6 +44,14 @@ class RecordAiUsageAction
             return;
         }
 
+        $providerResponseId = $event instanceof AgentPrompted && ! $event instanceof AgentStreamed
+            ? $this->providerResponseId($event)
+            : null;
+
+        if ($providerResponseId !== null) {
+            $this->reservations->recordProviderReceipt($event->invocationId, $providerResponseId);
+        }
+
         if ($event instanceof AgentPrompted) {
             $payload = $this->payloadFromAgentPrompted($event);
         } elseif ($event instanceof ImageGenerated) {
@@ -60,10 +68,6 @@ class RecordAiUsageAction
 
         $reservationId = $event instanceof AgentPrompted && ! $event instanceof AgentStreamed
             ? $this->reservationContext->current()
-            : null;
-
-        $providerResponseId = $event instanceof AgentPrompted && ! $event instanceof AgentStreamed
-            ? $this->providerResponseId($event)
             : null;
 
         $this->reservations->recordInvocation($reservationId, $event->invocationId, $providerResponseId, static function () use ($payload): ?float {

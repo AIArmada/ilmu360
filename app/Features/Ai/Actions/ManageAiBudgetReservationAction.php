@@ -77,6 +77,35 @@ final readonly class ManageAiBudgetReservationAction
         }, 3);
     }
 
+    public function recordProviderReceipt(string $invocationId, string $providerResponseId): void
+    {
+        if (! DB::table('ai_budget_reservations')->where('invocation_id', $invocationId)->exists()) {
+            return;
+        }
+
+        if (DB::transactionLevel() !== 0) {
+            throw new RuntimeException('AI provider evidence requires an independent committed transaction.');
+        }
+
+        DB::transaction(function () use ($invocationId, $providerResponseId): void {
+            $this->lockBudget();
+            $reservation = DB::table('ai_budget_reservations')->where('invocation_id', $invocationId)->first();
+
+            if ($reservation === null || $reservation->provider !== 'openai'
+                || ($reservation->provider_request_id !== null && $reservation->provider_request_id !== $providerResponseId)
+                || DB::table('ai_budget_reservations')->where('provider', 'openai')->where('provider_request_id', $providerResponseId)->where('id', '!=', $reservation->id)->exists()) {
+                return;
+            }
+
+            if ($reservation->provider_request_id === null && $reservation->settled_at === null) {
+                DB::table('ai_budget_reservations')->where('id', $reservation->id)->update([
+                    'provider_request_id' => $providerResponseId,
+                    'updated_at' => now(),
+                ]);
+            }
+        }, 3);
+    }
+
     /** @param Closure(): ?float $recordUsage */
     public function recordInvocation(?string $id, string $invocationId, ?string $providerResponseId, Closure $recordUsage): void
     {
