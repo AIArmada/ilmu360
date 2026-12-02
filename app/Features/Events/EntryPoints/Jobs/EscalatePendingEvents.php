@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Jobs;
 
+use AIArmada\CommerceSupport\Contracts\OwnerScopedJob;
+use AIArmada\CommerceSupport\Data\OwnerJobContext;
+use AIArmada\CommerceSupport\Traits\OwnerContextJob;
 use AIArmada\Events\Data\EventEscalationType;
 use AIArmada\Events\Features\Governance\Models\EventEscalation;
 use App\Features\Events\Actions\Escalations\RecordPendingEventEscalationAction;
@@ -17,12 +20,20 @@ use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
-class EscalatePendingEvents implements ShouldQueue
+class EscalatePendingEvents implements OwnerScopedJob, ShouldQueue
 {
+    use OwnerContextJob;
     use Queueable;
 
-    public function handle(EventEscalationTransport $transport, RecordPendingEventEscalationAction $records): void
+    public function ownerContext(): OwnerJobContext
     {
+        return OwnerJobContext::explicitGlobal();
+    }
+
+    protected function performJob(): void
+    {
+        $transport = app(EventEscalationTransport::class);
+        $records = app(RecordPendingEventEscalationAction::class);
         $now = now()->toImmutable();
         $moderators = null;
         $superAdmins = null;
