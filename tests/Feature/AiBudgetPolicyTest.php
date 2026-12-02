@@ -110,9 +110,8 @@ it('keeps usage and reservation settlement atomic when recording fails', functio
             ]);
             throw new RuntimeException('recording interrupted');
         });
-    }))->toThrow(RuntimeException::class, 'recording interrupted');
-
-    expect(AiUsageLog::query()->where('invocation_id', 'interrupted-usage')->exists())->toBeFalse()
+    }))->toThrow(RuntimeException::class, 'recording interrupted')
+        ->and(AiUsageLog::query()->where('invocation_id', 'interrupted-usage')->exists())->toBeFalse()
         ->and(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->whereNull('settled_at')->count())->toBe(1);
 });
 
