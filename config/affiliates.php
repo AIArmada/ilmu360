@@ -3,23 +3,6 @@
 declare(strict_types=1);
 
 return [
-    'public_pages' => [
-        'enabled' => env('AFFILIATES_PUBLIC_PAGES_ENABLED', true),
-        'view_data_key' => env('AFFILIATES_PUBLIC_PAGES_VIEW_DATA_KEY', 'affiliateReferral'),
-        'auto_register_middleware' => env('AFFILIATES_PUBLIC_PAGES_AUTO_MIDDLEWARE', true),
-        'route' => [
-            'enabled' => env('AFFILIATES_PUBLIC_REFERRAL_ROUTE_ENABLED', true),
-            'path' => env('AFFILIATES_PUBLIC_REFERRAL_ROUTE_PATH', 'r/{affiliateCode}'),
-            'name' => env('AFFILIATES_PUBLIC_REFERRAL_ROUTE_NAME', 'affiliate.referral.entry'),
-            'middleware' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('AFFILIATES_PUBLIC_REFERRAL_ROUTE_MIDDLEWARE', 'web'))))),
-            'destination_parameter' => env('AFFILIATES_PUBLIC_REFERRAL_DESTINATION_PARAMETER', 'to'),
-            'destinations' => [
-                'home' => env('AFFILIATES_PUBLIC_REFERRAL_HOME_PATH', '/'),
-                'checkout' => env('AFFILIATES_PUBLIC_REFERRAL_CHECKOUT_PATH', '/checkout'),
-            ],
-        ],
-    ],
-
     'payouts' => [
         'currency' => 'MYR',
         'reference_prefix' => env('AFFILIATES_PAYOUT_REF_PREFIX', 'PO-'),
@@ -41,19 +24,6 @@ return [
         'stripe' => [
             'secret_key' => env('AFFILIATES_STRIPE_SECRET_KEY', ''),
         ],
-    ],
-
-    'merchant' => [
-        'network_url' => env('AFFILIATE_NETWORK_URL'),
-        'prefix' => env('AFFILIATE_NETWORK_PREFIX', 'api/affiliate-network'),
-        'site' => env('AFFILIATE_NETWORK_SITE'),
-        'token' => env('AFFILIATE_NETWORK_TOKEN'),
-        'referral_param' => env('AFFILIATE_NETWORK_REFERRAL_PARAM', 'anl'),
-        'session_key' => env('AFFILIATE_NETWORK_SESSION_KEY', 'affiliate_network.link_code'),
-        'connect_timeout_seconds' => env('AFFILIATE_NETWORK_CONNECT_TIMEOUT', 3),
-        'timeout_seconds' => env('AFFILIATE_NETWORK_TIMEOUT', 8),
-        'auto_register_middleware' => env('AFFILIATE_NETWORK_AUTO_REGISTER_MIDDLEWARE', false),
-        'middleware_group' => env('AFFILIATE_NETWORK_MIDDLEWARE_GROUP', 'web'),
     ],
 
     'bonuses' => [
