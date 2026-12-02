@@ -129,8 +129,7 @@ class Show extends Component
             $publicMaterialScope = $this->publicMaterialScope();
             $capacityRegistrationScope = $this->capacityRegistrationScope();
 
-            $event->loadCount(['registrations' => $capacityRegistrationScope]);
-            $event->loadSum(['registrations' => $capacityRegistrationScope], 'total_participants');
+            $this->loadCapacityRegistrationTotals($event);
             $this->registrationsCount = $event->registrations_count;
             $event->load([
                 'media',
@@ -1141,6 +1140,20 @@ class Show extends Component
                 ->orderBy('sort_order')
                 ->orderBy('title');
         };
+    }
+
+    protected function loadCapacityRegistrationTotals(Event $event): void
+    {
+        $query = $event->registrations()->getQuery();
+        ($this->capacityRegistrationScope())($query);
+
+        $totals = $query->toBase()
+            ->selectRaw('count(*) as registrations_count, sum(total_participants) as registrations_sum_total_participants')
+            ->first();
+
+        $event->setAttribute('registrations_count', (int) ($totals->registrations_count ?? 0));
+        $event->setAttribute('registrations_sum_total_participants', $totals->registrations_sum_total_participants ?? null);
+        $event->syncOriginalAttributes(['registrations_count', 'registrations_sum_total_participants']);
     }
 
     protected function capacityRegistrationScope(): \Closure

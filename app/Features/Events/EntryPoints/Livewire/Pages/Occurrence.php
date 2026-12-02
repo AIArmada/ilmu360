@@ -78,8 +78,7 @@ class Occurrence extends Show
             // Event-level admission aggregates (mirrors Show::mount): without
             // them the shared ticket card reads missing counts as zero and
             // advertises places on a full event.
-            $event->loadCount(['registrations' => $this->capacityRegistrationScope()]);
-            $event->loadSum(['registrations' => $this->capacityRegistrationScope()], 'total_participants');
+            $this->loadCapacityRegistrationTotals($event);
             $event->loadMissing($this->occurrenceBaseRelations($event));
             $discovery->primeOccurrencePageVenueAddresses($event);
         });
