@@ -382,6 +382,7 @@ jobs:
             tests/Feature/ContributionPagesTest.php \
             tests/Feature/MembershipApplicationPagesTest.php \
             tests/Feature/ModerationQueueTest.php \
+            tests/Feature/ReportActionsTest.php \
             tests/Feature/DashboardPagesTest.php \
             tests/Feature/Engagement/GroupedCardOccurrenceQueryTest.php \
             tests/Feature/EventShowPageTest.php \

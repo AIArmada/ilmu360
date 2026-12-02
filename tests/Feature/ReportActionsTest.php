@@ -3,10 +3,14 @@
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Features\Reports\Actions\DeleteReportsAction;
 use App\Features\Reports\Actions\ResolveReportCategoryOptionsAction;
 use App\Features\Reports\Actions\ResolveReportEntityMetadataAction;
 use App\Features\Reports\Actions\ResolveReportFormContextAction;
 use App\Features\Reports\Api\ReportSubjectResolver;
+use App\Features\Reports\Models\Report;
+use Illuminate\Support\Facades\Event as EventFacade;
+use Illuminate\Support\Str;
 
 it('resolves shared report category options for public and admin report surfaces', function () {
     $categoryOptionsAction = app(ResolveReportCategoryOptionsAction::class);
@@ -69,4 +73,20 @@ it('resolves report subjects through the shared contract', function () {
         ->and($subject?->publicUrl)->toBe(route('events.show', $event))
         ->and($subject?->slug)->toBe($event->slug)
         ->and(app(ReportSubjectResolver::class)->exists('event', (string) $event->getKey()))->toBeTrue();
+});
+
+it('deletes selected reports once through model lifecycle events while ignoring missing ids', function (): void {
+    $reports = Report::factory()->count(3)->create();
+    $ids = $reports->modelKeys();
+    $deleted = [];
+
+    EventFacade::listen('eloquent.deleted: '.Report::class, function (Report $report) use (&$deleted): void {
+        $deleted[] = (string) $report->getKey();
+    });
+
+    app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), $ids[1], $ids[0]]);
+
+    expect($deleted)->toBe([$ids[0], $ids[1]])
+        ->and(Report::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
+        ->and(Report::query()->whereKey($ids[2])->exists())->toBeTrue();
 });

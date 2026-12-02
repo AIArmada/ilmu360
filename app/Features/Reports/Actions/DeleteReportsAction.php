@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\Actions;
 
-use App\Features\Reports\Api\ReportCommands;
+use App\Features\Reports\Contracts\ReportLifecycle;
+use App\Features\Reports\Models\Report;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class DeleteReportsAction
@@ -12,7 +13,7 @@ final readonly class DeleteReportsAction
     use AsAction;
 
     public function __construct(
-        private ReportCommands $commands,
+        private ReportLifecycle $lifecycle,
     ) {}
 
     /**
@@ -20,8 +21,18 @@ final readonly class DeleteReportsAction
      */
     public function handle(array $reportIds): void
     {
-        foreach ($reportIds as $reportId) {
-            $this->commands->delete((string) $reportId);
+        $ids = array_values(array_unique(array_map(strval(...), $reportIds)));
+
+        foreach (array_chunk($ids, 100) as $batch) {
+            $reports = Report::query()->whereKey($batch)->get()->keyBy('id');
+
+            foreach ($batch as $id) {
+                $report = $reports->get($id);
+
+                if ($report instanceof Report) {
+                    $this->lifecycle->delete($report);
+                }
+            }
         }
     }
 }

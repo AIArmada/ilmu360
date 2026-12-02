@@ -92,12 +92,14 @@ class InspirationsTable
                         ->icon('heroicon-o-arrow-path')
                         ->color('warning')
                         ->action(function (Collection $records): void {
-                            $records->each(function ($record): void {
+                            $toggle = app(ToggleInspirationStatusAction::class);
+
+                            $records->each(function ($record) use ($toggle): void {
                                 if (! $record instanceof Inspiration) {
                                     return;
                                 }
 
-                                app(ToggleInspirationStatusAction::class)->handle($record);
+                                $toggle->handle($record);
                             });
                         })
                         ->deselectRecordsAfterCompletion(),

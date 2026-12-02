@@ -113,6 +113,11 @@ class ModerationQueue extends Page implements HasTable
     public function getTabs(): array
     {
         $counts = Event::query()
+            ->where(fn (Builder $query): Builder => $query
+                ->whereIn('status', [Pending::$name, NeedsChanges::$name])
+                ->orWhere(fn (Builder $rejected): Builder => $rejected
+                    ->where('status', Rejected::$name)
+                    ->where('updated_at', '>=', now()->subDays(7))))
             ->toBase()
             ->selectRaw('sum(case when status = ? then 1 else 0 end) as pending', [Pending::$name])
             ->selectRaw('sum(case when status = ? then 1 else 0 end) as needs_changes', [NeedsChanges::$name])
