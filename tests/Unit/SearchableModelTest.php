@@ -267,7 +267,6 @@ it('only marks search indexes dirty when searchable fields change', function () 
     });
 });
 
-
 it('preloads the canonical directory relations for queued and bulk Scout indexing', function (): void {
     withGlobalOwnerContext(function (): void {
         $person = Person::factory()->create(['status' => 'verified'])->fresh();

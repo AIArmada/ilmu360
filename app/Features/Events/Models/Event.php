@@ -1277,10 +1277,10 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, self>  $models
-     * @return \Illuminate\Support\Collection<int, self>
+     * @param  Collection<int, self>  $models
+     * @return Collection<int, self>
      */
-    public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
+    public function makeSearchableUsing(Collection $models): Collection
     {
         if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
             $models->loadMissing($this->makeAllSearchableUsing($this->newQuery())->getEagerLoads());
