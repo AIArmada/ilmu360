@@ -115,9 +115,9 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
     }
 
     /**
-     * @param array<string, string|null> $memo
-     * @param list<string> $ids
-     * @param callable(list<string>): array<string, string> $resolve
+     * @param  array<string, string|null>  $memo
+     * @param  list<string>  $ids
+     * @param  callable(list<string>): array<string, string>  $resolve
      */
     private function primeNames(array &$memo, array $ids, callable $resolve): void
     {
