@@ -515,7 +515,7 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
             return (string) $value;
         }
 
-        if (is_object($value) && property_exists($value, 'value') && is_string($value->value)) {
+        if ($value instanceof BackedEnum && is_string($value->value)) {
             return $value->value;
         }
 
