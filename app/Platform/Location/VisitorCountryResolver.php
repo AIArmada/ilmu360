@@ -44,7 +44,6 @@ final class VisitorCountryResolver implements VisitorCountryResolving
         private readonly AddressCountryResolver $countryResolver,
     ) {}
 
-
     /**
      * The country UUID to scope address filters to, or null when no country
      * could be resolved.
