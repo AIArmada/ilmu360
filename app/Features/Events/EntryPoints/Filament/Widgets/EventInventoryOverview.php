@@ -6,7 +6,6 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Database\Eloquent\Builder;
 
 class EventInventoryOverview extends StatsOverviewWidget
 {
@@ -40,7 +39,7 @@ class EventInventoryOverview extends StatsOverviewWidget
 
         $featuredOccurrences = EventOccurrence::query()
             ->where('is_featured', true)
-            ->whereHas('event', fn (Builder $query): Builder => $query->active())
+            ->whereIn('event_id', Event::query()->active()->select('events.id'))
             ->count();
 
         return [

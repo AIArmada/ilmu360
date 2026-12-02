@@ -27,7 +27,7 @@ class MembershipApplicationsTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->afterQuery(function (EloquentCollection $records): EloquentCollection {
-                app(MembershipApplicationAdminPresenter::class)->preload($records);
+                app(MembershipApplicationAdminPresenter::class)->preload($records->filter(static fn ($record): bool => $record instanceof MembershipApplication)->all());
 
                 return $records;
             }))

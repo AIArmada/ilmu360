@@ -517,13 +517,13 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
             ->where('subject_type', $this->getMorphClass());
     }
 
-    /** @return MorphMany<Model, $this> */
+    /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {
         return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
     }
 
-    /** @return MorphMany<Model, $this> */
+    /** @return MorphMany<\App\Features\Membership\Models\MembershipApplication, $this> */
     public function membershipApplications(): MorphMany
     {
         return $this->morphMany(MorphModelResolver::resolve('membership_application'), 'subject');

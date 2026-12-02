@@ -917,7 +917,7 @@ final readonly class EventHomepageAndCollectionQueries
                     ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
             })
             ->select('events.id')
-            ->addSelect(DB::raw(PrimaryOccurrenceSql::forPlannerStartsAt()->getValue(Event::query()->getQuery()->getGrammar()).' as planner_starts_at'))
+            ->addSelect(PrimaryOccurrenceSql::forPlannerStartsAtSelect())
             ->orderByRaw('planner_starts_at asc nulls last')
             ->orderBy('events.id')
             ->paginate($perPage, ['events.id'], 'majlis_page', $page);

@@ -126,7 +126,7 @@ final class MembershipApplicationAdminPresenter
 
     public static function subjectTitle(MembershipApplication $application): string
     {
-        return self::subject($application)?->label ?? (string) $application->subject_id;
+        return self::subject($application)->label ?? (string) $application->subject_id;
     }
 
     public static function subjectPublicUrl(MembershipApplication $application): ?string

@@ -90,8 +90,8 @@ final readonly class MemberContributionWorkflowService
 
         return [
             'data' => [
-                'my_requests' => $mine->take($perPage)->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->values()->all(),
-                'pending_approvals' => $pending->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->values()->all(),
+                'my_requests' => array_values($mine->take($perPage)->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all()),
+                'pending_approvals' => array_values($pending->map(fn (ContributionRequest $request): array => $this->requestData($request, $actor))->all()),
             ],
             'meta' => [
                 'page' => $page,

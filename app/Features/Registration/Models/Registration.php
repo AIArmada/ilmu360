@@ -332,7 +332,7 @@ class Registration extends PackageEventRegistration implements AuditableContract
             if ($participant->relationLoaded('contactMethods')) {
                 $contacts = $participant->contactMethods->where('type', $key);
 
-                return $contacts->firstWhere('is_primary', true)?->value ?? $contacts->first()?->value;
+                return $contacts->firstWhere('is_primary', true)->value ?? $contacts->first()?->value;
             }
 
             return $participant->contactMethodsOfType($key)->where('is_primary', true)->value('value')

@@ -28,7 +28,7 @@ class ReportsTable
     {
         return $table
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->afterQuery(function (EloquentCollection $records): EloquentCollection {
-                app(ReportPresenter::class)->preload($records);
+                app(ReportPresenter::class)->preload($records->filter(static fn ($record): bool => $record instanceof Report)->all());
 
                 return $records;
             }))

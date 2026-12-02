@@ -131,7 +131,7 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
 
             if ($dimensions === false || $dimensions[0] <= 0 || $dimensions[1] <= 0
                 || $dimensions[0] > intdiv($maxPixels, $dimensions[1])
-                || ($dimensions['mime'] ?? null) !== $source->mimeType) {
+                || $dimensions['mime'] !== $source->mimeType) {
                 throw new RuntimeException('AI media extraction source has invalid or oversized image dimensions.');
             }
         } elseif (! str_starts_with($source->content, '%PDF-')) {

@@ -29,6 +29,11 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return new self(self::expression('starts_at', $eventsTable, planner: true));
     }
 
+    public static function forPlannerStartsAtSelect(?string $eventsTable = null): self
+    {
+        return new self(self::expression('starts_at', $eventsTable, planner: true).' as planner_starts_at');
+    }
+
     public static function forEndInstant(?string $eventsTable = null): self
     {
         return new self(self::endInstant($eventsTable));
