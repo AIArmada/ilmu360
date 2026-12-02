@@ -160,8 +160,8 @@ it('does not silently replace explicitly configured invalid passport keys with d
             ->and(config('passport.private_key'))->toBe('invalid-key')
             ->and(File::get(Passport::keyPath('oauth-private.key')))->toBe((string) $key);
 
-        config()->set('passport.private_key', null);
-        config()->set('passport.public_key', null);
+        config()->set('passport.private_key');
+        config()->set('passport.public_key');
 
         PassportKeyProvisioner::ensure();
 
