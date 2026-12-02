@@ -314,7 +314,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
+      ILMU360_TEST_REDIS: '1'
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
       ILMU360_TEST_POSTGRES: '1'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
@@ -333,7 +346,7 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd, redis
 
       - name: Install Share Cards renderer runtime
         run: |
@@ -397,7 +410,8 @@ jobs:
             tests/Unit/Platform/ResourceDefinitionRegistryCollisionTest.php \
             tests/Feature/SetFilamentTimezoneMiddlewareTest.php \
             tests/Feature/ShareTrackingTest.php \
-            tests/Unit/SearchableModelTest.php
+            tests/Unit/SearchableModelTest.php \
+            tests/Feature/Wave2InfrastructureTest.php
 
       - name: Verify production-only Composer installation
         run: |

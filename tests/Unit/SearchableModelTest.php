@@ -237,7 +237,7 @@ it('scopes make all searchable queries to the intended scout-ready records', fun
             ->not->toContain((string) $hiddenEvent->id)
             ->and(array_keys(Event::makeAllSearchableQuery()->getEagerLoads()))
             ->toContain('institution')
-            ->toContain('references');
+            ->toContain('activeSearchReferences');
     });
 });
 

@@ -5,7 +5,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use Illuminate\Support\Facades\Queue;
-use Laravel\Scout\Jobs\MakeSearchable;
+use App\Platform\Search\ReconcileSearchIndexJob;
 
 beforeEach(function () {
     Queue::fake();
@@ -24,9 +24,7 @@ it('queues institution reindex when an addressable is created for an institution
         'country_code' => 'MY',
     ]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Institution && $model->is($institution)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($institution));
 });
 
 it('queues institution and related event reindex when an addressable is created', function () {
@@ -43,9 +41,7 @@ it('queues institution and related event reindex when an addressable is created'
         'country_code' => 'MY',
     ]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Institution && $model->is($institution)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($institution));
 });
 
 it('queues person reindex when an addressable is created for a person', function () {
@@ -57,9 +53,7 @@ it('queues person reindex when an addressable is created for a person', function
         'country_code' => 'MY',
     ]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Person && $model->is($person)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($person));
 });
 
 it('queues event reindex when an addressable is created for a venue with events', function () {
@@ -77,7 +71,5 @@ it('queues event reindex when an addressable is created for a venue with events'
         'country_code' => 'MY',
     ]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Event && $model->is($event)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($event));
 });

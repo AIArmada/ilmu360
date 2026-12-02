@@ -8,12 +8,16 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use App\Features\ShareTracking\Models\ShareCohortProjection;
 use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
+use Throwable;
 
 /**
  * THE committed-share Signals producer: the one named producer of
@@ -57,6 +61,60 @@ final readonly class CommittedShareSignalProducer
         }
 
         return 'committed-share:'.$touchpointId;
+    }
+
+    /** @return array{recovered: int, failed: int} */
+    public function recoverMissing(int $limit = 25): array
+    {
+        $limit = max(1, min($limit, 100));
+        $property = TrackedProperty::query()->globalOnly()
+            ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
+            ->first();
+
+        if (! $property instanceof TrackedProperty) {
+            throw new RuntimeException('No tracked property is configured for committed-share signals.');
+        }
+
+        $touchpoints = (new AffiliateTouchpoint)->getTable();
+        $signals = (new SignalEvent)->getTable();
+        $projections = (new ShareCohortProjection)->getTable();
+        $grammar = DB::connection()->getQueryGrammar();
+        $touchpointId = $grammar->wrap($touchpoints.'.id');
+        $signalKey = $grammar->wrap($signals.'.idempotency_key');
+        $projectionKey = $grammar->wrap($projections.'.business_key');
+
+        $missing = AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
+            ->where($touchpoints.'.touchpoint_type', self::TOUCHPOINT_TYPE)
+            ->whereNotExists(function ($query) use ($signals, $signalKey, $touchpointId, $property): void {
+                $query->selectRaw('1')->from($signals)
+                    ->where($signals.'.tracked_property_id', $property->getKey())
+                    ->where($signals.'.event_name', self::EVENT_NAME)
+                    ->where($signals.'.ingestion_source', SignalEvent::INGESTION_SOURCE_TRUSTED)
+                    ->whereRaw("{$signalKey} = ? || CAST({$touchpointId} AS TEXT)", ['committed-share:']);
+            })
+            ->whereNotExists(function ($query) use ($projections, $projectionKey, $touchpointId): void {
+                $query->selectRaw('1')->from($projections)
+                    ->whereRaw("{$projectionKey} = ? || CAST({$touchpointId} AS TEXT)", ['committed-share:']);
+            })
+            ->orderBy($touchpoints.'.touched_at')
+            ->orderBy($touchpoints.'.id')
+            ->limit($limit)
+            ->get();
+
+        $recovered = 0;
+        $failed = 0;
+
+        foreach ($missing as $touchpoint) {
+            try {
+                $this->produce($touchpoint);
+                $recovered++;
+            } catch (Throwable $exception) {
+                report($exception);
+                $failed++;
+            }
+        }
+
+        return ['recovered' => $recovered, 'failed' => $failed];
     }
 
     public function produce(AffiliateTouchpoint|string $touchpoint): IngestedSignalEvent

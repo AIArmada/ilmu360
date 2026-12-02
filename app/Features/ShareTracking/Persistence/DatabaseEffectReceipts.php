@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Persistence and lease boundary for share effect receipts.
@@ -101,7 +102,9 @@ final class DatabaseEffectReceipts implements EffectReceipts
                 $query->where('status', ShareEffectStatus::Pending->value)
                     ->orWhere(function ($expired): void {
                         $expired->where('status', ShareEffectStatus::Leased->value)
-                            ->where('lease_expires_at', '<=', now());
+                            ->where(function ($lease): void {
+                                $lease->whereNull('lease_expires_at')->orWhere('lease_expires_at', '<=', now());
+                            });
                     });
             })
             ->orderBy('created_at')
@@ -120,6 +123,10 @@ final class DatabaseEffectReceipts implements EffectReceipts
         string $workerId,
         string $leaseToken,
     ): ?EffectReceiptSnapshot {
+        if (! Str::isUuid($leaseToken)) {
+            return null;
+        }
+
         return DB::transaction(function () use ($receiptId, $ownedEffectTypes, $workerId, $leaseToken): ?EffectReceiptSnapshot {
             $now = now();
             $affected = ShareTrackingModel::query('share_effect_receipt')
@@ -129,7 +136,9 @@ final class DatabaseEffectReceipts implements EffectReceipts
                     $query->where('status', ShareEffectStatus::Pending->value)
                         ->orWhere(function ($expired) use ($now): void {
                             $expired->where('status', ShareEffectStatus::Leased->value)
-                                ->where('lease_expires_at', '<=', $now);
+                                ->where(function ($lease) use ($now): void {
+                                    $lease->whereNull('lease_expires_at')->orWhere('lease_expires_at', '<=', $now);
+                                });
                         });
                 })
                 ->update([

@@ -20,6 +20,7 @@ use App\Features\ShareTracking\Api\PendingShareEffects;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\Enums\ShareEffectStatus;
+use App\Features\ShareTracking\EntryPoints\Jobs\ProduceCommittedShareSignalJob;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
 use App\Features\ShareTracking\Models\ShareEffectReceipt;
 use App\Features\ShareTracking\Models\ShareSignalReaderCursor;
@@ -31,6 +32,7 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -352,4 +354,24 @@ it('keeps the generic dispatcher away from committed-share work, both directions
         ->and(app(PendingShareEffects::class)->dispatch(50))->toBe(1)
         ->and(ShareEffectReceipt::query()->where('effect_type', 'projection')->where('status', ShareEffectStatus::Succeeded)->count())->toBe(1)
         ->and($foreign->refresh()->status)->toBe(ShareEffectStatus::Pending);
+});
+
+it('recovers committed outbound shares whose after-commit dispatch was lost', function (): void {
+    Queue::fake([ProduceCommittedShareSignalJob::class]);
+
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+    $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
+
+    expect(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
+
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
+
+    expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1)
+        ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1)
+        ->and(app(CommittedShareSignalProducer::class)->recoverMissing())->toBe(['recovered' => 0, 'failed' => 0]);
+
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
+
+    expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1)
+        ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1);
 });

@@ -212,7 +212,7 @@ it('leases pending effects for five minutes and fences other workers', function 
         ->and($settled->lease_expires_at)->toBeNull()
         ->and($settled->succeeded_at)->not->toBeNull()
         ->and($receipts->claimableBatch(['projection'], 10))->toBeEmpty()
-        ->and($receipts->claim($projection->id, ['projection'], 'worker-c', 'lease-c'))->toBeNull();
+        ->and($receipts->claim($projection->id, ['projection'], 'worker-c', '00000000-0000-7000-8000-0000000000c3'))->toBeNull();
 });
 
 it('writes failed, cancelled and pending releases through the lease fence', function (): void {
