@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Actions;
 
-use App\Features\Contributions\Models\ContributionRequest;
-use App\Features\Membership\Models\MembershipApplication;
+use App\Features\Contributions\Api\ContributionRequestReader;
+use App\Features\Membership\Api\MembershipApplications;
 use App\Features\Persons\Api\PruneOrphanedPersons;
 use App\Features\Persons\Models\Person;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,12 +54,8 @@ final readonly class PruneOrphanedPersonsAction implements PruneOrphanedPersons
     {
         $model = new Person;
         $key = $model->getQualifiedKeyName();
-        $contributions = ContributionRequest::query()
-            ->where('entity_type', $model->getMorphClass())
-            ->whereColumn('entity_id', $key);
-        $applications = MembershipApplication::query()
-            ->where('subject_type', $model->getMorphClass())
-            ->whereColumn('subject_id', $key);
+        $contributions = app(ContributionRequestReader::class)->entityReferences($model->getMorphClass(), $key);
+        $applications = app(MembershipApplications::class)->subjectReferences($model->getMorphClass(), $key);
 
         return Person::query()
             ->where('status', 'pending')
@@ -71,7 +67,7 @@ final readonly class PruneOrphanedPersonsAction implements PruneOrphanedPersons
             ->whereDoesntHave('follows')
             ->whereDoesntHave('media')
             ->whereDoesntHave('institutions')
-            ->whereNotExists($contributions->toBase()->selectRaw('1'))
-            ->whereNotExists($applications->toBase()->selectRaw('1'));
+            ->whereNotExists($contributions)
+            ->whereNotExists($applications);
     }
 }

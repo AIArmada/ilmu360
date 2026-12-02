@@ -20,6 +20,7 @@ use App\Platform\Media\StagedUploadFactory;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
@@ -78,6 +79,16 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
                 'has_more' => $applications->count() > $perPage,
             ];
         });
+    }
+
+    public function subjectReferences(string $subjectType, string $qualifiedSubjectKey): QueryBuilder
+    {
+        $query = $this->query();
+
+        return $query->where('subject_type', $subjectType)
+            ->whereColumn($query->getModel()->qualifyColumn('subject_id'), $qualifiedSubjectKey)
+            ->selectRaw('1')
+            ->toBase();
     }
 
     public function find(string $applicationId): ?MembershipApplicationDetail

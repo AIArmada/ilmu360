@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Institutions\Actions\PruneOrphanedInstitutionsAction;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Models\MembershipApplication;
 use App\Features\Persons\Actions\PruneOrphanedPersonsAction;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Actions\PruneOrphanedVenuesAction;
@@ -16,6 +17,7 @@ it('only prunes old pending unassociated records and retains contribution subjec
         $old = now()->subHours(72);
         $orphan = $model::factory()->create(['status' => 'pending', 'created_at' => $old]);
         $protected = $model::factory()->create(['status' => 'pending', 'created_at' => $old]);
+        $applicationSubject = $model::factory()->create(['status' => 'pending', 'created_at' => $old]);
         $recent = $model::factory()->create(['status' => 'pending']);
         $verified = $model::factory()->create(['status' => 'verified', 'created_at' => $old]);
 
@@ -25,6 +27,11 @@ it('only prunes old pending unassociated records and retains contribution subjec
             'entity_id' => $protected->getKey(),
         ]);
 
+        MembershipApplication::factory()->rejected()->create([
+            'subject_type' => $subjectType,
+            'subject_id' => $applicationSubject->getKey(),
+        ]);
+
         $prune = app($action);
 
         expect($prune(48, true))->toBe(['found' => 1, 'pruned' => 0])
@@ -32,6 +39,7 @@ it('only prunes old pending unassociated records and retains contribution subjec
             ->and($prune(48))->toBe(['found' => 1, 'pruned' => 1])
             ->and($model::query()->whereKey($orphan->getKey())->exists())->toBeFalse()
             ->and($model::query()->whereKey($protected->getKey())->exists())->toBeTrue()
+            ->and($model::query()->whereKey($applicationSubject->getKey())->exists())->toBeTrue()
             ->and($model::query()->whereKey($recent->getKey())->exists())->toBeTrue()
             ->and($model::query()->whereKey($verified->getKey())->exists())->toBeTrue()
             ->and($prune(48))->toBe(['found' => 0, 'pruned' => 0]);
