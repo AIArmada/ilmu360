@@ -69,6 +69,31 @@ final readonly class EloquentMembershipSubjectCatalog implements MembershipSubje
         };
     }
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, MembershipSubject>
+     */
+    public function applicationSubjects(MemberSubjectType $subjectType, array $ids): array
+    {
+        $summaries = match ($subjectType) {
+            MemberSubjectType::Institution => $this->institutions->summariesByIds($ids),
+            MemberSubjectType::Person => $this->persons->summariesByIds($ids),
+            default => [],
+        };
+
+        $subjects = [];
+
+        foreach ($summaries as $id => $summary) {
+            $subject = $this->fromSummary($subjectType, $summary);
+
+            if ($subject instanceof MembershipSubject) {
+                $subjects[$id] = $subject;
+            }
+        }
+
+        return $subjects;
+    }
+
     public function exists(MemberSubjectType $subjectType, string $subjectId): bool
     {
         return $this->find($subjectType, $subjectId) instanceof MembershipSubject;

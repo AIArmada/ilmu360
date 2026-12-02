@@ -350,6 +350,26 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
             return null;
         }
 
+        return $this->summary($entity);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, InstitutionSummary>
+     */
+    public function summariesByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Institution::query()->whereKey($ids)->with(['names', 'media'])->get()
+            ->mapWithKeys(fn (Institution $entity): array => [(string) $entity->getKey() => $this->summary($entity)])
+            ->all();
+    }
+
+    private function summary(Institution $entity): InstitutionSummary
+    {
         $fallback = (string) $entity->getKey();
         $status = $entity->getAttribute('status');
         $status = $status instanceof BackedEnum ? (string) $status->value : (filled($status) ? (string) $status : null);

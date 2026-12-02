@@ -130,6 +130,12 @@ interface InstitutionLookup
 
     public function find(string $identifier): ?InstitutionSummary;
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, InstitutionSummary>
+     */
+    public function summariesByIds(array $ids): array;
+
     /** @return list<\App\Shared\Directory\DirectoryOption> */
     public function searchPrayerInstitutions(string $search, int $limit = 50): array;
 

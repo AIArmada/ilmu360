@@ -229,6 +229,26 @@ final readonly class EloquentPersonLookup implements PersonLookup
             return null;
         }
 
+        return $this->summary($entity);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, PersonSummary>
+     */
+    public function summariesByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Person::query()->whereKey($ids)->with(['titleAssignments.title.category', 'media'])->get()
+            ->mapWithKeys(fn (Person $entity): array => [(string) $entity->getKey() => $this->summary($entity)])
+            ->all();
+    }
+
+    private function summary(Person $entity): PersonSummary
+    {
         $fallback = (string) $entity->getKey();
         $status = $entity->getAttribute('status');
         $status = $status instanceof BackedEnum ? (string) $status->value : (filled($status) ? (string) $status : null);

@@ -27,6 +27,12 @@ interface MembershipSubjectCatalog
 
     public function find(MemberSubjectType $subjectType, string $subjectId): ?MembershipSubject;
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, MembershipSubject>
+     */
+    public function applicationSubjects(MemberSubjectType $subjectType, array $ids): array;
+
     /** Resolve UUID or public slug without loading membership presentation. */
     public function resolveIdentifier(MemberSubjectType $subjectType, string $identifier): ?string;
 

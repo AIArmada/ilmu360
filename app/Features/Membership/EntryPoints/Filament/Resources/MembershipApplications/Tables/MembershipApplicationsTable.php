@@ -15,6 +15,8 @@ use Filament\Actions\ViewAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Throwable;
@@ -24,6 +26,11 @@ class MembershipApplicationsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->afterQuery(function (EloquentCollection $records): EloquentCollection {
+                app(MembershipApplicationAdminPresenter::class)->preload($records);
+
+                return $records;
+            }))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('evidence')

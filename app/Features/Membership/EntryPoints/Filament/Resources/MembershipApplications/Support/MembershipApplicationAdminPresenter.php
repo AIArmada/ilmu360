@@ -7,6 +7,7 @@ namespace App\Features\Membership\EntryPoints\Filament\Resources\MembershipAppli
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Membership\Api\MembershipApplicationFormRules;
+use App\Features\Membership\Api\MembershipSubject;
 use App\Features\Membership\Api\MembershipSubjectCatalog;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Models\MembershipApplication;
@@ -17,8 +18,42 @@ use WeakMap;
 
 final class MembershipApplicationAdminPresenter
 {
-    /** @var WeakMap<MembershipApplication, array{subject_label: string, subject_title: string, redirect_url: string|null, admin_url: string|null}|null>|null */
-    private static ?WeakMap $resolvedSubjects = null;
+    /** @var WeakMap<MembershipApplication, MembershipSubject|null> */
+    private WeakMap $resolvedSubjects;
+
+    public function __construct()
+    {
+        $this->resolvedSubjects = new WeakMap;
+    }
+
+    /** @param iterable<MembershipApplication> $applications */
+    public function preload(iterable $applications): void
+    {
+        $groups = [];
+
+        foreach ($applications as $application) {
+            $type = $application->subjectType();
+
+            if (! in_array($type, [MemberSubjectType::Institution, MemberSubjectType::Person], true)) {
+                $this->resolvedSubjects[$application] = null;
+
+                continue;
+            }
+
+            $groups[$type->value][] = $application;
+        }
+
+        $catalog = app(MembershipSubjectCatalog::class);
+
+        foreach ($groups as $type => $records) {
+            $ids = array_values(array_unique(array_map(static fn (MembershipApplication $record): string => (string) $record->subject_id, $records)));
+            $subjects = $catalog->applicationSubjects(MemberSubjectType::from($type), $ids);
+
+            foreach ($records as $record) {
+                $this->resolvedSubjects[$record] = $subjects[(string) $record->subject_id] ?? null;
+            }
+        }
+    }
 
     public static function labelForSubject(MemberSubjectType|string|null $subjectType): string
     {
@@ -91,19 +126,17 @@ final class MembershipApplicationAdminPresenter
 
     public static function subjectTitle(MembershipApplication $application): string
     {
-        $presentation = self::subjectPresentation($application);
-
-        return $presentation['subject_title'] ?? (string) $application->subject_id;
+        return self::subject($application)?->label ?? (string) $application->subject_id;
     }
 
     public static function subjectPublicUrl(MembershipApplication $application): ?string
     {
-        return self::subjectPresentation($application)['redirect_url'] ?? null;
+        return self::subject($application)?->publicUrl;
     }
 
     public static function subjectAdminUrl(MembershipApplication $application): ?string
     {
-        return self::subjectPresentation($application)['admin_url'] ?? null;
+        return self::subject($application)?->adminUrl;
     }
 
     public static function evidenceLinks(MembershipApplication $application): HtmlString
@@ -166,45 +199,14 @@ final class MembershipApplicationAdminPresenter
         return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-6 w-6"><path d="M19.5 21a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3h-4.5a3 3 0 0 1-3-3V3.4a1.5 1.5 0 0 0-1.5-1.5H5.6A1.5 1.5 0 0 0 4 3.4v15.1a3 3 0 0 0 3 3h12.5Z" opacity=".3"/><path d="M19.5 21a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3h-4.5a3 3 0 0 1-3-3V3.4a1.5 1.5 0 0 0-1.5-1.5H5.6A1.5 1.5 0 0 0 4 3.4v15.1a3 3 0 0 0 3 3h12.5Z"/></svg>';
     }
 
-    /**
-     * @return array{subject_label: string, subject_title: string, redirect_url: string|null, admin_url: string|null}|null
-     */
-    private static function subjectPresentation(MembershipApplication $application): ?array
+    private static function subject(MembershipApplication $application): ?MembershipSubject
     {
-        self::$resolvedSubjects ??= new WeakMap;
+        $presenter = app(self::class);
 
-        if (self::$resolvedSubjects->offsetExists($application)) {
-            return self::$resolvedSubjects[$application];
+        if (! $presenter->resolvedSubjects->offsetExists($application)) {
+            $presenter->preload([$application]);
         }
 
-        return self::$resolvedSubjects[$application] = self::resolveSubjectPresentation($application);
-    }
-
-    /**
-     * @return array{subject_label: string, subject_title: string, redirect_url: string|null, admin_url: string|null}|null
-     */
-    private static function resolveSubjectPresentation(MembershipApplication $application): ?array
-    {
-        $subjectTypeValue = $application->subject_type instanceof \BackedEnum
-            ? $application->subject_type->value
-            : (string) $application->subject_type;
-        $subjectType = MemberSubjectType::tryFrom((string) $subjectTypeValue);
-
-        if (! $subjectType instanceof MemberSubjectType) {
-            return null;
-        }
-
-        $subject = app(MembershipSubjectCatalog::class)->find($subjectType, (string) $application->subject_id);
-
-        if ($subject === null || ! in_array($subjectType, [MemberSubjectType::Institution, MemberSubjectType::Person], true)) {
-            return null;
-        }
-
-        return [
-            'subject_label' => $subjectType->label(),
-            'subject_title' => $subject->label,
-            'redirect_url' => $subject->publicUrl,
-            'admin_url' => $subject->adminUrl,
-        ];
+        return $presenter->resolvedSubjects[$application];
     }
 }
