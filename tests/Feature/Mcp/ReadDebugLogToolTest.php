@@ -51,8 +51,8 @@ it('returns mcp.image_upload log lines for admins', function (): void {
             ->where('filter', 'mcp.image_upload')
             ->where('all', false)
             ->where('total_matched', 2)
-            ->where('lines.0', '[2026-05-02 12:00:00] local.DEBUG: mcp.image_upload: start {"event":"test-event"}')
-            ->where('lines.1', '[2026-05-02 12:00:02] local.DEBUG: mcp.image_upload: complete {"media_id":"abc-123"}')
+            ->where('lines.0', '[2026-05-02 12:00:00] local.DEBUG: mcp.image_upload: start')
+            ->where('lines.1', '[2026-05-02 12:00:02] local.DEBUG: mcp.image_upload: complete')
             ->etc());
 });
 
@@ -61,7 +61,7 @@ it('respects the lines limit', function (): void {
 
     $logPath = debugLogTestPath();
     $allLines = array_map(
-        fn (int $i): string => "[2026-05-02 12:00:{$i}] local.DEBUG: mcp.image_upload: entry {$i}",
+        fn (int $i): string => "[2026-05-02 12:00:0{$i}] local.DEBUG: mcp.image_upload: start {\"duration_ms\":{$i}}",
         range(0, 9),
     );
     file_put_contents($logPath, implode(PHP_EOL, $allLines).PHP_EOL);
@@ -82,7 +82,7 @@ it('returns all matching lines when all is true', function (): void {
 
     $logPath = debugLogTestPath();
     $allLines = array_map(
-        fn (int $i): string => "[2026-05-02 12:00:{$i}] local.DEBUG: mcp.image_upload: entry {$i}",
+        fn (int $i): string => "[2026-05-02 12:00:0{$i}] local.DEBUG: mcp.image_upload: start {\"duration_ms\":{$i}}",
         range(0, 9),
     );
     file_put_contents($logPath, implode(PHP_EOL, $allLines).PHP_EOL);
@@ -114,7 +114,7 @@ it('returns an empty result when no log file exists', function (): void {
             ->etc());
 });
 
-it('accepts a custom filter string', function (): void {
+it('does not return arbitrary application logs', function (): void {
     $admin = debugLogAdminUser();
 
     $logPath = debugLogTestPath();
@@ -129,7 +129,8 @@ it('accepts a custom filter string', function (): void {
         ->assertStructuredContent(fn ($json) => $json
             ->where('filter', 'custom.channel')
             ->where('all', false)
-            ->where('total_matched', 1)
+            ->where('total_matched', 0)
+            ->where('lines', [])
             ->etc());
 });
 
@@ -179,36 +180,60 @@ function debugLogAdminUser(): User
 it('caps all matching log lines and keeps the most recent matches', function (): void {
     $admin = debugLogAdminUser();
     file_put_contents(debugLogTestPath(), implode(PHP_EOL, array_map(
-        static fn (int $index): string => "bounded.entry {$index}",
-        range(1, 5010),
+        static fn (int $index): string => "[2026-05-02 12:00:00] local.DEBUG: mcp.tool_execution.complete {\"duration_ms\":{$index}}",
+        range(1, 1010),
     )).PHP_EOL);
 
     AdminServer::actingAs($admin)
-        ->tool(AdminReadDebugLogTool::class, ['filter' => 'bounded.entry', 'all' => true])
+        ->tool(AdminReadDebugLogTool::class, ['filter' => 'mcp.tool_execution.complete', 'all' => true])
         ->assertOk()
         ->assertStructuredContent(fn ($json) => $json
-            ->where('total_matched', 5010)
+            ->where('total_matched', 1010)
             ->where('all', false)
             ->where('scan_truncated', false)
             ->where('truncated', true)
-            ->where('lines.0', 'bounded.entry 11')
-            ->where('lines.4999', 'bounded.entry 5010')
-            ->count('lines', 5000)
+            ->where('lines.0', '[2026-05-02 12:00:00] local.DEBUG: mcp.tool_execution.complete {"duration_ms":11}')
+            ->where('lines.999', '[2026-05-02 12:00:00] local.DEBUG: mcp.tool_execution.complete {"duration_ms":1010}')
+            ->count('lines', 1000)
             ->etc());
 });
 
 it('limits scanning to the recent log window and skips a partial first line', function (): void {
     $admin = debugLogAdminUser();
-    file_put_contents(debugLogTestPath(), 'bounded.entry '.str_repeat('x', 8 * 1024 * 1024).PHP_EOL.'bounded.entry recent'.PHP_EOL);
+    file_put_contents(debugLogTestPath(), str_repeat('x', 8 * 1024 * 1024).PHP_EOL.'[2026-05-02 12:00:00] local.DEBUG: mcp.tool_execution.complete'.PHP_EOL);
 
     AdminServer::actingAs($admin)
-        ->tool(AdminReadDebugLogTool::class, ['filter' => 'bounded.entry', 'all' => true])
+        ->tool(AdminReadDebugLogTool::class, ['filter' => 'mcp.tool_execution.complete', 'all' => true])
         ->assertOk()
         ->assertStructuredContent(fn ($json) => $json
             ->where('total_matched', 1)
             ->where('all', false)
             ->where('scan_truncated', true)
             ->where('truncated', true)
-            ->where('lines', ['bounded.entry recent'])
+            ->where('lines', ['[2026-05-02 12:00:00] local.DEBUG: mcp.tool_execution.complete'])
+            ->etc());
+});
+
+it('only exposes allowlisted trace fields and never filters against secret payloads', function (): void {
+    $admin = debugLogAdminUser();
+    file_put_contents(debugLogTestPath(), implode(PHP_EOL, [
+        '[2026-05-02 12:00:00] local.DEBUG: mcp.tool_execution.failed {"message":"private-secret alice@example.com","request_id":"private-secret","duration_ms":42,"server":"admin"}',
+        '[2026-05-02 12:00:01] local.ERROR: private-secret',
+        '[2026-05-02 12:00:02] local.DEBUG: mcp.tool_execution.complete {"duration_ms":9}',
+    ]));
+
+    AdminServer::actingAs($admin)
+        ->tool(AdminReadDebugLogTool::class, ['filter' => 'private-secret'])
+        ->assertOk()
+        ->assertStructuredContent(fn ($json) => $json
+            ->where('total_matched', 0)
+            ->where('lines', [])
+            ->etc());
+
+    AdminServer::actingAs($admin)
+        ->tool(AdminReadDebugLogTool::class, ['filter' => 'mcp.tool_execution.failed'])
+        ->assertOk()
+        ->assertStructuredContent(fn ($json) => $json
+            ->where('lines', ['[2026-05-02 12:00:00] local.DEBUG: mcp.tool_execution.failed {"duration_ms":42,"server":"admin"}'])
             ->etc());
 });

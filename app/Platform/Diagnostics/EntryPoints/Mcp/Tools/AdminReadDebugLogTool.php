@@ -27,7 +27,7 @@ class AdminReadDebugLogTool extends AbstractAdminTool
     protected string $title = 'Read Debug Log';
 
     #[\Override]
-    protected string $description = 'Read recent filtered lines from the application debug log. Defaults to `mcp.tool_execution` so you can inspect MCP tool execution traces. Set `all=true` to request up to 5000 matches within the latest 8 MiB and 1 MiB response limit.';
+    protected string $description = 'Read recent sanitized MCP diagnostic events. Defaults to `mcp.tool_execution`. Set `all=true` to request up to 1000 matches within the latest 8 MiB and 256 KiB line-content limit.';
 
     public function handle(Request $request): ResponseFactory|Response
     {
@@ -37,7 +37,7 @@ class AdminReadDebugLogTool extends AbstractAdminTool
 
             $validated = $this->validateArguments($request, [
                 'filter' => ['nullable', 'string', 'max:256'],
-                'lines' => ['nullable', 'integer', 'min:1', 'max:5000'],
+                'lines' => ['nullable', 'integer', 'min:1', 'max:1000'],
                 'all' => ['nullable', 'boolean'],
             ]);
 
