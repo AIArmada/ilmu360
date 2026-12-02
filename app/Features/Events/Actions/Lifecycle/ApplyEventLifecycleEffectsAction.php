@@ -45,11 +45,6 @@ final readonly class ApplyEventLifecycleEffectsAction
 
     public function created(Event $event): void
     {
-        $this->publicListingsCache->bustHomepageStats();
-        $this->publicListingsCache->bustMajlisListing();
-        $this->institutionCacheVersion->bump();
-        $this->personCacheVersion->bump();
-
         if ($event->isPubliclyReachable()) {
             $this->shareCards->prewarmForEvent($event->getKey());
         }
@@ -57,14 +52,6 @@ final readonly class ApplyEventLifecycleEffectsAction
 
     public function updated(Event $event): void
     {
-        if ($this->affectsPublicListings($event)) {
-            $this->publicListingsCache->bustHomepageStats();
-            $this->publicListingsCache->bustMajlisListing();
-        }
-
-        $this->institutionCacheVersion->bump();
-        $this->personCacheVersion->bump();
-
         if ($event->wasChanged('slug')) {
             CanonicalSlug::syncChanged(
                 $event,
@@ -131,10 +118,24 @@ final readonly class ApplyEventLifecycleEffectsAction
     {
         $this->slugRedirectCommands->purge($event->getMorphClass(), (string) $event->getKey());
         $this->eventAuthoring->syncEventSlugsForTitle($event->title);
-        $this->publicListingsCache->bustHomepageStats();
-        $this->publicListingsCache->bustMajlisListing();
-        $this->institutionCacheVersion->bump();
-        $this->personCacheVersion->bump();
+    }
+
+    public function scheduleListingInvalidation(Event $event, bool $includePrevious = false): void
+    {
+        $affectsListings = $includePrevious
+            ? $this->affectsPublicListings($event)
+            : $this->isPublicListingState($event->status, $event->visibility, $event->published_at);
+
+        if (! $affectsListings) {
+            return;
+        }
+
+        $event->getConnection()->afterCommit(function (): void {
+            $this->publicListingsCache->bustHomepageStats();
+            $this->publicListingsCache->bustMajlisListing();
+            $this->institutionCacheVersion->bump();
+            $this->personCacheVersion->bump();
+        });
     }
 
     private function affectsPublicListings(Event $event): bool
