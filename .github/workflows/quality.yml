@@ -57,6 +57,7 @@ jobs:
               - 'app/Features/**/feature.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
+              - '.github/commerce-revision'
               - '!**/*.md'
               - '!docs/**'
               - '!.ai/**'
@@ -82,6 +83,7 @@ jobs:
               - 'app/Features/**/feature.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
+              - '.github/commerce-revision'
               - '!**/*.md'
               - '!docs/**'
               - '!.ai/**'
@@ -94,6 +96,7 @@ jobs:
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
+              - '.github/commerce-revision'
 
   workflow-lint:
     name: Validate workflow configuration
