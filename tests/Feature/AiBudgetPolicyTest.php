@@ -44,3 +44,8 @@ it('denies work that would exceed the monthly budget', function () {
     expect($decision->decision)->toBe('deny')
         ->and($decision->reasonCode)->toBe('monthly_budget_exceeded');
 });
+
+it('defers non-finite AI cost estimates', function (): void {
+    expect(app(AiBudget::class)->decide('agent_prompt', 'openai', 'test', INF)->decision)->toBe('defer')
+        ->and(app(AiBudget::class)->decide('agent_prompt', 'openai', 'test', NAN)->decision)->toBe('defer');
+});

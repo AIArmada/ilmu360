@@ -84,6 +84,17 @@ class AiCostResolver
                         'operation' => $matchedPricing->operation,
                         'tier' => $matchedPricing->tier,
                         'priority' => $matchedPricing->priority,
+                        'updated_at' => (string) $matchedPricing->updated_at,
+                        'rates' => [
+                            'input_per_million' => $matchedPricing->input_per_million,
+                            'output_per_million' => $matchedPricing->output_per_million,
+                            'cache_write_input_per_million' => $matchedPricing->cache_write_input_per_million,
+                            'cache_read_input_per_million' => $matchedPricing->cache_read_input_per_million,
+                            'reasoning_per_million' => $matchedPricing->reasoning_per_million,
+                            'per_request' => $matchedPricing->per_request,
+                            'per_image' => $matchedPricing->per_image,
+                            'per_audio_second' => $matchedPricing->per_audio_second,
+                        ],
                     ],
                 ];
             }
@@ -110,6 +121,7 @@ class AiCostResolver
                         'provider' => $provider,
                         'model' => $model,
                         'source' => 'config.ai.usage_tracking.pricing',
+                        'rates' => $fallbackPricing,
                     ],
                 ];
             }

@@ -116,3 +116,29 @@ it('sends livewire pdf uploads with the detected mime type', function () {
     expect($content[1]['type'] ?? null)->toBe('input_file')
         ->and($content[1]['file_data'] ?? '')->toStartWith('data:application/pdf;base64,');
 });
+
+it('rejects oversized extraction sources before invoking the provider', function (): void {
+    Http::fake();
+    config()->set('ai.features.event_media_extraction.max_bytes', 16);
+
+    expect(fn () => app(EventMediaExtractionService::class)->extract(
+        new EventMediaExtractionSource('%PDF-'.str_repeat('x', 100), 'application/pdf', 'large.pdf'),
+    ))->toThrow(RuntimeException::class, 'AI media extraction source exceeds the permitted size or is empty.');
+
+    Http::assertNothingSent();
+});
+
+it('reuses an extraction only for the same authenticated account and model', function (): void {
+    config()->set('ai.features.event_media_extraction.model', 'gpt-6.1-sol');
+    Http::fake(['api.openai.com/*' => Http::response(fakeOpenAiExtractionResponse())]);
+    $source = sourceForEventMediaExtraction(UploadedFile::fake()->image('poster.jpg', 120, 160));
+    $this->actingAs(\App\Models\User::factory()->create());
+
+    $service = app(EventMediaExtractionService::class);
+    expect($service->extract($source)->toArray())->toBe($service->extract($source)->toArray());
+    Http::assertSentCount(1);
+
+    $this->actingAs(\App\Models\User::factory()->create());
+    $service->extract($source);
+    Http::assertSentCount(2);
+});

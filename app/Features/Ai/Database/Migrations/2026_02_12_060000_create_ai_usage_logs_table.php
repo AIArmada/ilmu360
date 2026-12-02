@@ -14,7 +14,7 @@ return new class extends Migration
 
         Schema::create('ai_usage_logs', function (Blueprint $table): void {
             $table->uuid('id')->primary();
-            $table->string('invocation_id')->index();
+            $table->string('invocation_id')->unique();
             $table->string('operation')->index();
             $table->string('provider')->nullable()->index();
             $table->string('model')->nullable()->index();
@@ -30,6 +30,7 @@ return new class extends Migration
             $table->jsonb('meta')->nullable();
             $table->timestamps();
 
+            $table->index('created_at', 'ai_usage_logs_created_at_index');
             $table->index(['provider', 'model'], 'ai_usage_logs_provider_model_index');
             $table->index(['operation', 'created_at'], 'ai_usage_logs_operation_created_at_index');
         });

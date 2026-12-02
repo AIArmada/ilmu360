@@ -22,11 +22,15 @@ final readonly class AiBudgetPolicy implements AiBudget
             return new AiBudgetDecision('deny', 'usage_tracking_disabled');
         }
 
-        if ($estimatedCostUsd === null || $estimatedCostUsd < 0) {
+        if ($estimatedCostUsd === null || ! is_finite($estimatedCostUsd) || $estimatedCostUsd < 0) {
             return new AiBudgetDecision('defer', 'cost_estimate_unavailable');
         }
 
         $periodLimit = (float) config('ai.budget.monthly_limit_usd', 100.0);
+        if (! is_finite($periodLimit) || $periodLimit < 0) {
+            return new AiBudgetDecision('deny', 'invalid_monthly_budget');
+        }
+
         $periodUsage = $this->usageLedger->currentPeriodCostUsd();
 
         if ($periodUsage + $estimatedCostUsd > $periodLimit) {

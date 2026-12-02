@@ -398,6 +398,8 @@ jobs:
             tests/Feature/ReportAdminResourceTest.php \
             tests/Feature/MembershipApplicationAdminResourceTest.php \
             tests/Feature/AiUsageLoggingTest.php \
+            tests/Feature/EventMediaExtractionServiceTest.php \
+            tests/Feature/AiBudgetPolicyTest.php \
             tests/Feature/ScheduledMaintenanceMutexTest.php \
             tests/Feature/Api/RegistrationExportTest.php \
             tests/Feature/FilamentEventResourceTest.php \

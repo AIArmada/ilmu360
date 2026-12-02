@@ -90,6 +90,9 @@ return [
         'event_media_extraction' => [
             'provider' => env('AI_EVENT_MEDIA_EXTRACTION_PROVIDER', 'openai'),
             'model' => env('AI_EVENT_MEDIA_EXTRACTION_MODEL'),
+            'max_bytes' => 10 * 1024 * 1024,
+            'max_image_pixels' => 25_000_000,
+            'cache_ttl_seconds' => 900,
         ],
     ],
 
