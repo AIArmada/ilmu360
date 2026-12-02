@@ -160,7 +160,7 @@ class Show extends Component
             return [];
         }
 
-        return app(EventEngagement::class)->goingEventIds((string) $user->getKey());
+        return app(EventEngagement::class)->goingEventIdsFor((string) $user->getKey(), $this->otherRoleEventIds());
     }
 
     /**
@@ -175,7 +175,15 @@ class Show extends Component
             return [];
         }
 
-        return app(EventEngagement::class)->savedEventIds((string) $user->getKey());
+        return app(EventEngagement::class)->savedEventIdsFor((string) $user->getKey(), $this->otherRoleEventIds());
+    }
+
+    /** @return list<string> */
+    private function otherRoleEventIds(): array
+    {
+        return array_values($this->eventPageData()['other']
+            ->map(static fn (EventKeyPerson $participation): string => (string) $participation->event_id)
+            ->unique()->all());
     }
 
     public function loadMoreUpcoming(): void
@@ -311,8 +319,7 @@ class Show extends Component
             pastLimit: $this->pastPerPage,
             rangeFrom: $range['from'] ?? null,
             rangeTo: $range['to'] ?? null,
-            savedEventIds: $this->savedEventIds(),
-            goingEventIds: $this->goingEventIds(),
+            viewerId: auth()->id() !== null ? (string) auth()->id() : null,
         );
 
         $upcoming = collect($schedule['upcoming']);

@@ -4,7 +4,6 @@ namespace App\Features\References\EntryPoints\Livewire\Pages;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
-use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Engagement\Api\SubjectFollowCommands;
 use App\Features\Events\Api\Data\PublicScheduleRenderedCard;
@@ -125,36 +124,6 @@ class Show extends Component
         }
     }
 
-    /**
-     * @return list<string>
-     */
-    #[Computed]
-    public function goingEventIds(): array
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return [];
-        }
-
-        return app(EventEngagement::class)->goingEventIds((string) $user->getKey());
-    }
-
-    /**
-     * @return list<string>
-     */
-    #[Computed]
-    public function savedEventIds(): array
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return [];
-        }
-
-        return app(EventEngagement::class)->savedEventIds((string) $user->getKey());
-    }
-
     public function filterUpcomingEvents(): void
     {
         $this->schedulePageData = null;
@@ -264,8 +233,7 @@ class Show extends Component
             pastLimit: $this->pastPerPage,
             rangeFrom: $range['from'] ?? null,
             rangeTo: $range['to'] ?? null,
-            savedEventIds: $this->savedEventIds(),
-            goingEventIds: $this->goingEventIds(),
+            viewerId: auth()->id() !== null ? (string) auth()->id() : null,
         );
 
         return $this->schedulePageData = $data;

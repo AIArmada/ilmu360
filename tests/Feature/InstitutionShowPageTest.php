@@ -1034,3 +1034,36 @@ it('denies institution Livewire actions after public visibility is revoked', fun
 
     $component->call('loadMoreUpcoming')->assertStatus(404);
 });
+
+it('reads engagement only for the visible institution schedule cards', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $viewer = User::factory()->create();
+    $events = collect([2, 3])->map(fn (int $days): Event => Event::factory()->create([
+        'institution_id' => $institution->getKey(),
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays($days),
+    ]));
+    $visibleId = (string) $events->first()->getKey();
+
+    $this->mock(\App\Features\Engagement\Api\EventEngagement::class, function (\Mockery\MockInterface $mock) use ($viewer, $visibleId): void {
+        $mock->shouldReceive('savedEventIdsFor')->once()
+            ->with((string) $viewer->getKey(), [$visibleId])
+            ->andReturn([$visibleId]);
+        $mock->shouldReceive('goingEventIdsFor')->once()
+            ->with((string) $viewer->getKey(), [$visibleId])
+            ->andReturn([]);
+    });
+
+    $page = app(\App\Features\Events\Api\EventSchedulePageData::class)->forInstitution(
+        (string) $institution->getKey(),
+        1,
+        1,
+        viewerId: (string) $viewer->getKey(),
+    );
+
+    expect($page['upcoming_total'])->toBe(2)
+        ->and($page['upcoming'])->toHaveCount(1)
+        ->and($page['upcoming'][0]->eventId)->toBe($visibleId);
+});
