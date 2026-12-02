@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Community\Queries;
 
 use App\Features\Community\Models\CommunityRelease;
+use App\Features\Community\Persistence\CommunityReleaseCacheStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Cache;
 
 final class CommunityReleaseReader
 {
@@ -41,9 +41,8 @@ final class CommunityReleaseReader
             return $this->payload(null);
         }
 
-        return Cache::remember(
-            'community-release:public:'.$id,
-            now()->addDay(),
+        return app(CommunityReleaseCacheStore::class)->remember(
+            $id,
             fn (): array => $this->payload(CommunityRelease::query()->useWritePdo()->find($id)),
         );
     }

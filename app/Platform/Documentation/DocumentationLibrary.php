@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Platform\Documentation;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -365,9 +364,7 @@ class DocumentationLibrary
         }
 
         $key = 'documentation:search-body:'.hash('sha256', $release.'|'.$document['relative_path']);
-        $body = Cache::remember($key, 3600, $load);
-
-        return is_string($body) ? $body : null;
+        return app(DocumentationSearchCacheStore::class)->remember($key, $load);
     }
 
     /**

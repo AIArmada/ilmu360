@@ -2,6 +2,9 @@
   "schema": 1,
   "name": "Events",
   "owns": {
+    "store:event-media-extraction": [
+      "App\\Features\\Events\\Persistence\\EventMediaExtractionCacheStore"
+    ],
     "table:events": [
       "App\\Features\\Events\\Actions\\Authoring\\CreateEventShellAction",
       "App\\Features\\Events\\Actions\\Authoring\\PersistEventAuthoringAction",
