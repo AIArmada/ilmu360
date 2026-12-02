@@ -8,7 +8,13 @@ use Illuminate\Support\Facades\DB;
 it('keeps the stable event payload fields serialized at the API boundary', function () {
     $event = Event::factory()->featured()->create([
         'status' => 'approved',
+        'visibility' => 'public',
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHours(2),
+        'timing_mode' => 'absolute',
     ]);
+
+    expect($event->displayOccurrence?->is_featured)->toBeTrue();
 
     $payload = EventPayloadData::fromModel($event)->toArray();
 

@@ -49,12 +49,21 @@ it('updates event card engagement through the parent without nested components',
 
 it('removes the event from the saved-only listing immediately after unsaving', function (): void {
     $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    syncPrimaryAddressForTest($institution, [
+        'country_id' => testMalaysiaCountryId(),
+        'country_code' => 'MY',
+    ]);
     $event = Event::factory()->create([
+        'institution_id' => $institution->getKey(),
+        'delivery_mode' => 'physical',
+        'timing_mode' => 'absolute',
         'title' => 'Saved listing regression',
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(7),
+        'ends_at' => now()->addDays(7)->addHours(2),
     ]);
 
     Livewire::actingAs($user)->test('pages.events.index')
