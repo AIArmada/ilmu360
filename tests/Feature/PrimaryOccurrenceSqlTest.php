@@ -28,8 +28,6 @@ it('rejects nonpositive public status counts', function (int $count): void {
 it('uses the supplied event table for dashboard status ordering', function (): void {
     $query = Event::query()->orderBy(PrimaryOccurrenceSql::personDashboardStatusPriority('custom_events'));
 
-    expect($query->toSql())->toContain("CASE WHEN custom_events.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END asc");
-
-    expect(fn () => PrimaryOccurrenceSql::personDashboardStatusPriority('events; select 1'))
-        ->toThrow(InvalidArgumentException::class);
+    expect($query->toSql())->toContain("CASE WHEN custom_events.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END asc")
+        ->and(fn () => PrimaryOccurrenceSql::personDashboardStatusPriority('events; select 1'))->toThrow(InvalidArgumentException::class);
 });
