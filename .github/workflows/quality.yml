@@ -375,6 +375,14 @@ jobs:
             tests/Feature/ReferenceShowPageTest.php \
             tests/Feature/ReportAdminResourceTest.php
 
+      - name: Verify production-only Composer installation
+        run: |
+          composer validate --no-check-publish
+          composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scripts
+          php -r 'require "vendor/autoload.php"; exit(\Composer\InstalledVersions::isInstalled("itsgoingd/clockwork") || \Composer\InstalledVersions::isInstalled("aiarmada/tax") ? 1 : 0);'
+          php artisan package:discover --ansi
+          php artisan about --only=environment
+
   tests:
     needs: [changes, dependencies, phpstan]
     if: >-

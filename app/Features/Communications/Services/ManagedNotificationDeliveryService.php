@@ -18,6 +18,8 @@ use AIArmada\Communications\Features\Delivery\Actions\PersistDeliveryFencingActi
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use App\Features\Communications\Api\ManagedCommunicationSnapshot;
 use App\Features\Communications\Api\ManagedDeliveryResolutionSnapshot;
 use App\Features\Communications\Api\ManagedNotificationDelivery;
@@ -93,20 +95,22 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
                         $deliveryIdsByChannel[(string) $delivery->channel] = (string) $delivery->getKey();
                     }
 
+                    $owner = OwnerTupleParser::fromRow($locked['communication'], OwnerTupleColumns::forModelClass(Communication::class));
+
                     $notification->withCommunicationContext(
                         (string) $locked['communication']->getKey(),
                         $deliveryIdsByChannel,
-                        $locked['communication']->owner_type,
-                        $locked['communication']->owner_id,
+                        $owner->owner_type,
+                        $owner->owner_id === null ? null : (string) $owner->owner_id,
                     );
 
                     DispatchManagedNotificationJob::dispatch(
                         notifiable: $recipient,
                         notification: $notification,
                         channels: array_keys($deliveryIdsByChannel),
-                        ownerType: $locked['communication']->owner_type,
-                        ownerId: $locked['communication']->owner_id,
-                        ownerIsGlobal: $locked['communication']->owner_type === null && $locked['communication']->owner_id === null,
+                        ownerType: $owner->owner_type,
+                        ownerId: $owner->owner_id,
+                        ownerIsGlobal: $owner->isExplicitGlobal(),
                     )->afterCommit();
                 }
 

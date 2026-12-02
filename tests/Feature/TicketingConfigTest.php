@@ -68,9 +68,9 @@ it('resolves host event and attendance relations through Commerce model configur
 });
 
 it('keeps only active optional checkout packages in production dependencies', function (): void {
-    expect(class_exists(\AIArmada\Tax\TaxServiceProvider::class))->toBeFalse()
+    expect(\Composer\InstalledVersions::isInstalled('aiarmada/tax'))->toBeFalse()
         ->and(config('checkout.integrations.tax.enabled'))->toBeFalse()
-        ->and(class_exists(\AIArmada\Promotions\PromotionsServiceProvider::class))->toBeTrue()
+        ->and(\Composer\InstalledVersions::isInstalled('aiarmada/promotions'))->toBeTrue()
         ->and(config('checkout.integrations.promotions.enabled'))->toBeTrue()
         ->and(config('checkout.payment.gateway_priority'))->toContain('cashier-chip', 'cashier');
 });
