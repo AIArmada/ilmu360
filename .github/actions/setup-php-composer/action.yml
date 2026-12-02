@@ -40,7 +40,12 @@ runs:
       if: inputs.include-commerce == 'true'
       shell: bash
       run: |
-        git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
+        revision=$(cat .github/commerce-revision)
+        git init ../commerce
+        git -C ../commerce remote add origin https://github.com/AIArmada/commerce.git
+        git -C ../commerce fetch --depth 1 origin "$revision"
+        git -C ../commerce checkout --detach FETCH_HEAD
+        test "$(git -C ../commerce rev-parse HEAD)" = "$revision"
         test -f ../commerce/packages/commerce-support/composer.json
 
     - name: Setup PHP
