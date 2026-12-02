@@ -202,6 +202,23 @@ it('retains provider evidence for unknown costs until matching reconciliation', 
     expect(DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->not->toBeNull();
 });
 
+it('rejects paid calls inside an existing transaction before invoking the provider', function (): void {
+    DB::beginTransaction();
+
+    try {
+        expect(fn () => app(AiBudget::class)->execute(
+            'event_media_extraction',
+            'openai',
+            'test',
+            0.75,
+            static fn (): never => throw new LogicException('Provider must not be called.'),
+        ))->toThrow(RuntimeException::class, 'AI budget reservations require an independent committed transaction.')
+            ->and(DB::table('ai_budget_reservations')->count())->toBe(0);
+    } finally {
+        DB::rollBack();
+    }
+});
+
 it('serializes independent PostgreSQL budget reservations and duplicate settlements', function (): void {
     $database = RealDriverFixture::createWorkerDatabase('ai_budget');
     $connection = 'ai_budget_race_parent';

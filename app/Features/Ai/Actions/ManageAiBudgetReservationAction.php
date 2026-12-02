@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 final readonly class ManageAiBudgetReservationAction
 {
@@ -21,6 +22,10 @@ final readonly class ManageAiBudgetReservationAction
         ?float $estimatedCostUsd,
         Closure $decide,
     ): AiBudgetDecision {
+        if (DB::transactionLevel() !== 0) {
+            throw new RuntimeException('AI budget reservations require an independent committed transaction.');
+        }
+
         return DB::transaction(function () use ($operation, $provider, $model, $estimatedCostUsd, $decide): AiBudgetDecision {
             $this->lockBudget();
             $decision = $decide();

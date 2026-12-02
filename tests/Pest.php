@@ -51,6 +51,7 @@ use Filament\Forms\Components\Select;
 use Illuminate\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -135,8 +136,16 @@ function attachTestInstitutionAddress(Institution $institution, array $data): vo
 |
 */
 
+$committedDatabaseTests = [
+    __DIR__.'/Feature/AiBudgetPolicyTest.php',
+    __DIR__.'/Feature/EventMediaExtractionServiceTest.php',
+    __DIR__.'/Feature/SubmitEventAiExtractionTest.php',
+];
+
+pest()->use(DatabaseMigrations::class)->in(...$committedDatabaseTests);
+pest()->use(RefreshDatabase::class)->in('Browser', ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests)));
+
 pest()->extend(TestCase::class)
-    ->use(RefreshDatabase::class)
     ->beforeEach(function () {
         static $livewireOwnerContextListenersRegistered = false;
 
