@@ -48,7 +48,7 @@ final readonly class VenueDirectoryQuery
 
         if ($normalizedSearch === null) {
             $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $parsedBounds, $normalizedPolygon)
-                ->orderBy('venues.name');
+                ->orderBy('venues.name')->orderBy('venues.id');
 
             $paginator = $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
             $this->attachEventCounts($paginator->items());
@@ -148,7 +148,7 @@ final readonly class VenueDirectoryQuery
 
         $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
         $query = $this->searchService->applyPublicSearch($query, $search)
-            ->orderBy('venues.name');
+            ->orderBy('venues.name')->orderBy('venues.id');
 
         return $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
     }
@@ -467,7 +467,7 @@ final readonly class VenueDirectoryQuery
             ->whereIn('venues.id', $orderedIds);
 
         if ($useDirectoryOrder) {
-            $scopedQuery->orderBy('venues.name');
+            $scopedQuery->orderBy('venues.name')->orderBy('venues.id');
         }
 
         $scopedIds = $scopedQuery

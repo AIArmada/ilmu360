@@ -58,6 +58,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             ->select('venues.id')
             ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
             ->orderBy('venues.name')
+            ->orderBy('venues.id')
             ->pluck('venues.id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all()));
