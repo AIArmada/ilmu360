@@ -291,11 +291,7 @@ jobs:
   commerce-contract-tests:
     name: Commerce targeted integration contracts
     needs: [changes, dependencies, phpstan]
-    if: >-
-      needs.changes.outputs.tests == 'true'
-      && github.event_name == 'pull_request'
-      && github.event.pull_request.draft
-      && !contains(github.event.pull_request.labels.*.name, 'run-tests')
+    if: needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -363,7 +359,14 @@ jobs:
             fi
           done
 
+      - name: Verify real Redis cache and queue semantics
+        run: vendor/bin/pest --no-tia --compact tests/Feature/Wave2InfrastructureTest.php
+
       - name: Run focused Commerce integration tests
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.draft
+          && !contains(github.event.pull_request.labels.*.name, 'run-tests')
         run: |
           vendor/bin/pest --no-tia --compact \
             tests/Feature/TicketingConfigTest.php \
@@ -435,7 +438,6 @@ jobs:
             tests/Feature/SetFilamentTimezoneMiddlewareTest.php \
             tests/Feature/ShareTrackingTest.php \
             tests/Unit/SearchableModelTest.php \
-            tests/Feature/Wave2InfrastructureTest.php \
             tests/Unit/DatabaseFuzzyMatcherTest.php \
             tests/Feature/Discovery/PgTrgmMatchEquivalenceTest.php \
             tests/Feature/EventSearchTest.php \
