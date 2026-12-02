@@ -2,6 +2,7 @@
 
 namespace App\Features\Events\Models;
 
+use App\Shared\Contracts\PublicSearchIndexable;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAssignments;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
@@ -151,7 +152,7 @@ use Spatie\ModelStates\HasStates;
  * @property Carbon|null $updated_at
  * @property Carbon|null $created_at
  */
-class Event extends PackageEvent implements AuditableContract, Bookmarkable, OwnerScopeConfigurable, Respondable
+class Event extends PackageEvent implements AuditableContract, Bookmarkable, OwnerScopeConfigurable, Respondable, PublicSearchIndexable
 {
     #[\Override]
     protected $table = 'events';

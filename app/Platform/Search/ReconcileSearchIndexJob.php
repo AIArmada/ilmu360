@@ -5,10 +5,7 @@ declare(strict_types=1);
 namespace App\Platform\Search;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use App\Features\Events\Models\Event;
-use App\Features\Institutions\Models\Institution;
-use App\Features\Persons\Models\Person;
-use App\Features\References\Models\Reference;
+use App\Shared\Contracts\PublicSearchIndexable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,7 +19,7 @@ final class ReconcileSearchIndexJob implements ShouldQueue
     use ConfiguresJobOptions;
     use Queueable;
 
-    /** @var class-string<Event|Institution|Person|Reference> */
+    /** @var class-string<Model&PublicSearchIndexable> */
     private readonly string $modelClass;
 
     /** @var list<string> */
@@ -35,8 +32,7 @@ final class ReconcileSearchIndexJob implements ShouldQueue
     {
         $model = $models->first();
 
-        if (! $model instanceof Event && ! $model instanceof Institution
-            && ! $model instanceof Person && ! $model instanceof Reference) {
+        if (! $model instanceof Model || ! $model instanceof PublicSearchIndexable) {
             throw new InvalidArgumentException('Unsupported public search index model.');
         }
 
@@ -66,13 +62,13 @@ final class ReconcileSearchIndexJob implements ShouldQueue
                 Cache::lock($key, 300)->block(5, function () use ($prototype, $id): void {
                     $record = $prototype->newQueryForRestoration($id)->useWritePdo()->first();
 
-                    if ($record !== null && $record->shouldBeSearchable()) {
+                    if ($record instanceof PublicSearchIndexable && $record->shouldBeSearchable()) {
                         $record->searchableSync();
 
                         return;
                     }
 
-                    $tombstone = $prototype->newInstance();
+                    $tombstone = new $this->modelClass;
                     $tombstone->setConnection($this->connectionName);
                     $tombstone->forceFill([$tombstone->getScoutKeyName() => $id]);
                     $tombstone->unsearchableSync();

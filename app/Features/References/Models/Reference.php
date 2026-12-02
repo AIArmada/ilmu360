@@ -2,6 +2,7 @@
 
 namespace App\Features\References\Models;
 
+use App\Shared\Contracts\PublicSearchIndexable;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
@@ -68,7 +69,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, mixed>|null $metadata
  */
 #[RouteKey('slug')]
-class Reference extends PackageReference implements AuditableContract, Followable
+class Reference extends PackageReference implements AuditableContract, Followable, PublicSearchIndexable
 {
     use AuditsModelChanges, HasSocialProfiles, KeepsDeletedModels, Searchable;
 
