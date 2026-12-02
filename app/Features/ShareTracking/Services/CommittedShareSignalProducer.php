@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking\Services;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -73,9 +74,7 @@ final readonly class CommittedShareSignalProducer
         }
 
         $property = TrackedProperty::query()
-            ->withoutOwnerScope()
-            ->whereNull('owner_type')
-            ->whereNull('owner_id')
+            ->globalOnly()
             ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
             ->first();
 
@@ -98,13 +97,13 @@ final readonly class CommittedShareSignalProducer
             $properties['channel'] = $channel;
         }
 
-        return $this->ingestor->handle((string) $property->getKey(), [
+        return OwnerContext::withOwner(null, fn (): IngestedSignalEvent => $this->ingestor->handle((string) $property->getKey(), [
             'event_name' => self::EVENT_NAME,
             'event_category' => self::EVENT_CATEGORY,
             'source_event_id' => $key,
             'idempotency_key' => $key,
             'occurred_at' => $touched->toIso8601String(),
             'properties' => $properties,
-        ], true);
+        ], true));
     }
 }

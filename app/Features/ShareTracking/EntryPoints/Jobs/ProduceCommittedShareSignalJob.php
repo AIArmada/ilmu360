@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\EntryPoints\Jobs;
 
+use AIArmada\CommerceSupport\Contracts\OwnerScopedJob;
+use AIArmada\CommerceSupport\Data\OwnerJobContext;
+use AIArmada\CommerceSupport\Traits\OwnerContextJob;
 use App\Features\ShareTracking\Services\CommittedShareSignalProducer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -11,7 +14,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Queue\SerializesModels;
 
 /**
  * Produces the ONE trusted committed-share signal for a committed
@@ -22,15 +24,16 @@ use Illuminate\Queue\SerializesModels;
  * every retry apply once.
  */
 #[Tries(5)]
-final class ProduceCommittedShareSignalJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
+final class ProduceCommittedShareSignalJob implements OwnerScopedJob, ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Dispatchable;
     use InteractsWithQueue;
+    use OwnerContextJob;
     use Queueable;
-    use SerializesModels;
 
     public function __construct(
         public readonly string $touchpointId,
+        public readonly OwnerJobContext $context,
     ) {}
 
     public function uniqueId(): string
@@ -46,8 +49,13 @@ final class ProduceCommittedShareSignalJob implements ShouldBeUniqueUntilProcess
         return [30, 120, 300, 600];
     }
 
-    public function handle(CommittedShareSignalProducer $producer): void
+    public function ownerContext(): OwnerJobContext
     {
-        $producer->produce($this->touchpointId);
+        return $this->context;
+    }
+
+    protected function performJob(): void
+    {
+        app(CommittedShareSignalProducer::class)->produce($this->touchpointId);
     }
 }

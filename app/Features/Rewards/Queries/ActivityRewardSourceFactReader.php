@@ -540,7 +540,7 @@ final class ActivityRewardSourceFactReader implements RewardSourceFactReader
         }
 
         if ($value instanceof State) {
-            return (string) $value->getValue();
+            return $value->getValue();
         }
 
         return null;
