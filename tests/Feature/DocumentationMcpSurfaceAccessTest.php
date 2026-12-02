@@ -302,9 +302,9 @@ it('caches searchable documentation by immutable release without crossing audien
 
     $path = 'docs/ilmu360_mcp_admin_agent_guide.md';
     $firstKey = 'documentation:search-body:'.hash('sha256', 'documentation-search-test-one|'.$path);
-    expect(\Illuminate\Support\Facades\Cache::has($firstKey))->toBeTrue();
+    expect(Illuminate\Support\Facades\Cache::has($firstKey))->toBeTrue();
 
     config()->set('scramble.release_fingerprint', 'documentation-search-test-two');
     expect($library->searchForAudience(DocumentationLibrary::AUDIENCE_MCP_ADMIN, $query))->toBe($first)
-        ->and(\Illuminate\Support\Facades\Cache::has('documentation:search-body:'.hash('sha256', 'documentation-search-test-two|'.$path)))->toBeTrue();
+        ->and(Illuminate\Support\Facades\Cache::has('documentation:search-body:'.hash('sha256', 'documentation-search-test-two|'.$path)))->toBeTrue();
 });
