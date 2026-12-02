@@ -394,7 +394,8 @@ jobs:
             tests/Feature/EventOccurrenceObserverTest.php \
             tests/Feature/SearchIndexReconciliationTest.php \
             tests/Unit/Platform/NavigationBadgeMemoTest.php \
-            tests/Unit/Platform/ResourceDefinitionRegistryCollisionTest.php
+            tests/Unit/Platform/ResourceDefinitionRegistryCollisionTest.php \
+            tests/Feature/SetFilamentTimezoneMiddlewareTest.php
 
       - name: Verify production-only Composer installation
         run: |

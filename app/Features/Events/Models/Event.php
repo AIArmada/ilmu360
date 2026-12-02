@@ -1140,6 +1140,9 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'institution_id',
             'default_venue_id',
             'published_at',
+            'metadata',
+            'delivery_mode',
+            'timezone',
         ]);
     }
 

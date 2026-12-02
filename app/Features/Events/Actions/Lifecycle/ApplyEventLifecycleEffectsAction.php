@@ -92,28 +92,6 @@ final readonly class ApplyEventLifecycleEffectsAction
 
     }
 
-    public function saved(Event $event): void
-    {
-        if ($event->wasRecentlyCreated || ! $event->wasChanged([
-            'metadata',
-            'default_venue_id',
-            'delivery_mode',
-            'timezone',
-        ])) {
-            return;
-        }
-
-        if (! $event->shouldBeSearchable()) {
-            if ($event->wasSearchableBeforeUpdate()) {
-                $event->unsearchable();
-            }
-
-            return;
-        }
-
-        $event->searchable();
-    }
-
     public function deleted(Event $event): void
     {
         $this->slugRedirectCommands->purge($event->getMorphClass(), (string) $event->getKey());
