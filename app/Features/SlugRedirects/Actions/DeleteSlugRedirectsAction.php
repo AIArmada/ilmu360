@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\Actions;
 
+use App\Features\SlugRedirects\Models\SlugRedirect;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
@@ -21,15 +23,34 @@ final readonly class DeleteSlugRedirectsAction
         $deleted = 0;
         $exceptionReported = false;
 
-        foreach (array_values(array_unique($redirectIds)) as $redirectId) {
+        foreach (array_chunk(array_values(array_unique($redirectIds)), 100) as $batch) {
             try {
-                if ($this->deleteSlugRedirectAction->handle($redirectId)) {
-                    $deleted++;
-                }
+                $records = SlugRedirect::query()->whereKey($batch)->get()->keyBy('id');
             } catch (Throwable $exception) {
                 if (! $exceptionReported) {
                     report($exception);
                     $exceptionReported = true;
+                }
+
+                continue;
+            }
+
+            foreach ($batch as $redirectId) {
+                try {
+                    $record = $records->get($redirectId);
+
+                    if (! $record instanceof SlugRedirect) {
+                        throw (new ModelNotFoundException)->setModel(SlugRedirect::class, [$redirectId]);
+                    }
+
+                    if ($this->deleteSlugRedirectAction->deleteRecord($record)) {
+                        $deleted++;
+                    }
+                } catch (Throwable $exception) {
+                    if (! $exceptionReported) {
+                        report($exception);
+                        $exceptionReported = true;
+                    }
                 }
             }
         }

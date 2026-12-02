@@ -20,6 +20,7 @@ use App\Features\Places\EntryPoints\Filament\Forms\VenueFormSchema;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
+use App\Features\SlugRedirects\Api\SlugRedirectAdministration;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages\CreateSlugRedirect;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages\EditSlugRedirect;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages\ListSlugRedirects;
@@ -745,3 +746,31 @@ function createSlugRedirectEvent(string $id, string $title, string $slug, Carbon
         'status' => 'approved',
     ]);
 }
+
+it('deletes distinct existing redirects even when a requested redirect is missing', function (): void {
+    $institution = Institution::factory()->create();
+    $ids = [];
+
+    foreach (['old-one', 'old-two', 'untouched'] as $slug) {
+        $ids[] = (string) SlugRedirect::query()->create([
+            'redirectable_type' => $institution->getMorphClass(),
+            'redirectable_id' => (string) $institution->getKey(),
+            'source_slug' => $slug,
+            'source_path' => '/institusi/'.$slug,
+            'destination_slug' => $institution->slug,
+            'destination_path' => route('institutions.show', $institution, false),
+            'redirect_count' => 0,
+        ])->getKey();
+    }
+
+    $deleted = app(SlugRedirectAdministration::class)->deleteMany([
+        $ids[0],
+        (string) \Illuminate\Support\Str::uuid(),
+        $ids[1],
+        $ids[0],
+    ]);
+
+    expect($deleted)->toBe(2)
+        ->and(SlugRedirect::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
+        ->and(SlugRedirect::query()->whereKey($ids[2])->exists())->toBeTrue();
+});
