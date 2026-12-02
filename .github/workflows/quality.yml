@@ -222,7 +222,7 @@ jobs:
         run: |
           git grep -n -F -C 3 'OwnerContext::setForRequest(null)' -- app || test "$?" -eq 1
           git grep -n -F -C 3 'withoutGlobalScope(OwnerScope::class)' -- app || test "$?" -eq 1
-          git grep -n -F -e 'AIArmada\Promotions\' -e 'AIArmada\Tax\' -e 'AIArmada\Cashier\' -e 'Clockwork\' -e 'clockwork(' -- app bootstrap routes config tests || test "$?" -eq 1
+          git grep -n -F -e "AIArmada\\Promotions\\" -e "AIArmada\\Tax\\" -e "AIArmada\\Cashier\\" -e "Clockwork\\" -e 'clockwork(' -- app bootstrap routes config tests || test "$?" -eq 1
 
   phpstan:
     name: PHPStan

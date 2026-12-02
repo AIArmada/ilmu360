@@ -19,7 +19,12 @@ it('uses the canonical persisted recipient identity and user preferences', funct
 });
 
 it('reads optional attributes without invoking arbitrary recipient methods', function (): void {
-    $recipient = new class extends Model {};
+    $recipient = new class extends Model
+    {
+        public $incrementing = false;
+
+        protected $keyType = 'string';
+    };
     $recipient->forceFill(['id' => 'recipient-1', 'name' => 'Recipient']);
 
     $snapshot = app(RecipientSnapshotResolver::class)->resolve($recipient);
