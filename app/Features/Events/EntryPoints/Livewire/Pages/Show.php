@@ -1215,7 +1215,7 @@ class Show extends Component
             return false;
         }
 
-        $key = (string) $event->getKey().':'.(string) $user->getKey();
+        $key = $event->getKey().':'.$user->getKey();
 
         return $this->eventOwnership[$key] ??= EventSubmission::where('event_id', $event->id)
             ->where('submitter_type', $user->getMorphClass())
