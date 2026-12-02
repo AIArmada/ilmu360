@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-                            'public_pages' => [
+    'public_pages' => [
         'enabled' => env('AFFILIATES_PUBLIC_PAGES_ENABLED', true),
         'view_data_key' => env('AFFILIATES_PUBLIC_PAGES_VIEW_DATA_KEY', 'affiliateReferral'),
         'auto_register_middleware' => env('AFFILIATES_PUBLIC_PAGES_AUTO_MIDDLEWARE', true),
@@ -43,7 +43,7 @@ return [
         ],
     ],
 
-        'merchant' => [
+    'merchant' => [
         'network_url' => env('AFFILIATE_NETWORK_URL'),
         'prefix' => env('AFFILIATE_NETWORK_PREFIX', 'api/affiliate-network'),
         'site' => env('AFFILIATE_NETWORK_SITE'),
@@ -92,5 +92,4 @@ return [
         'enabled' => false,
         'max_depth' => env('AFFILIATES_UPLINE_MAX_DEPTH', 10),
     ],
-
-        ];
+];
