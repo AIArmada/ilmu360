@@ -765,7 +765,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         app(EventLocations::class)->sync((string) $this->getKey(), $venueId, $spaceIds);
     }
 
-    private function isGroupedSubmission(): bool
+    public function isGroupedSubmission(): bool
     {
         return is_array($this->metadata['public_submission_group'] ?? null)
             && is_string($this->metadata['public_submission_group']['key'] ?? null);

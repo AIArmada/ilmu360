@@ -37,6 +37,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Arr;
@@ -867,12 +868,33 @@ final readonly class EventHomepageAndCollectionQueries
             return [];
         }
 
-        return array_values(Event::query()
+        $events = Event::query()
             ->whereKey($eventIds)
             ->when($activeOnly, fn (EventBuilder $query): EventBuilder => $query->active())
             ->with(['media', 'institution', 'institution.media', 'venue'])
             ->orderBy('starts_at')
-            ->get()
+            ->orderBy('events.id')
+            ->get();
+
+        $managed = $events->filter(static fn (Event $event): bool => ! $event->isGroupedSubmission());
+        $managed->loadMissing('primaryOccurrence.media');
+
+        foreach ($managed as $event) {
+            if ($event->primaryOccurrence === null) {
+                $event->unsetRelation('primaryOccurrence');
+            }
+        }
+
+        $publicGroups = $events->filter(static fn (Event $event): bool => $event->isGroupedSubmission()
+            && (string) $event->status === 'approved'
+            && in_array($event->visibility instanceof BackedEnum ? $event->visibility->value : (string) $event->visibility, Event::PUBLIC_SCHEDULE_VISIBILITIES, true));
+
+        $publicGroups->loadMissing([
+            'displayOccurrence' => static fn (HasOne $relation) => $relation->withoutGlobalScopes(),
+            'displayOccurrence.media',
+        ]);
+
+        return array_values($events
             ->map(fn (Event $event): PlannerEventCard => $this->plannerCard($event))
             ->all());
     }

@@ -381,6 +381,7 @@ jobs:
             tests/Feature/MembershipApplicationPagesTest.php \
             tests/Feature/ModerationQueueTest.php \
             tests/Feature/DashboardPagesTest.php \
+            tests/Feature/Engagement/GroupedCardOccurrenceQueryTest.php \
             tests/Feature/EventShowPageTest.php \
             tests/Feature/EventOfflineAdmissionsTest.php \
             tests/Feature/EventParticipantsWorkspaceTest.php \
