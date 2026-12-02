@@ -74,11 +74,6 @@ final class OfflineAdmissions extends Component
     /** @var array<string, mixed>|null */
     public ?array $lastAdmission = null;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(Event $event): void
     {
         $this->authorizeAdmissions($event);
