@@ -87,7 +87,7 @@ final readonly class EventFilterQueryBuilder
             return EventDiscoveryPageProjector::fromPaginator($directMatches);
         }
 
-        return EventDiscoveryPageProjector::fromPaginator($this->fuzzySearchWithDatabase($filters, $query, $perPage));
+        return EventDiscoveryPageProjector::fromPaginator($this->fuzzySearchWithDatabase($filters, $query, $perPage, $criteria->page));
     }
 
     public function searchIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
@@ -101,7 +101,7 @@ final readonly class EventFilterQueryBuilder
             $queryBuilder = $this->buildDatabaseQuery(null, $filters);
             $this->applyDatabaseOrdering($queryBuilder, $sort, null);
 
-            return $this->hitIdsFromPaginator($queryBuilder->paginate($perPage, ['events.id']));
+            return $this->hitIdsFromPaginator($queryBuilder->paginate($perPage, ['events.id'], 'page', $criteria->page));
         }
 
         $directQuery = $this->buildDatabaseQuery(null, $filters);
@@ -114,13 +114,13 @@ final readonly class EventFilterQueryBuilder
         );
         $this->applyDatabaseOrdering($directQuery, $sort, $query);
 
-        $directMatches = $directQuery->paginate($perPage, ['events.id']);
+        $directMatches = $directQuery->paginate($perPage, ['events.id'], 'page', $criteria->page);
 
         if ($directMatches->total() > 0 || mb_strlen($query) < 3) {
             return $this->hitIdsFromPaginator($directMatches);
         }
 
-        return $this->fuzzySearchIdsWithDatabase($filters, $query, $perPage);
+        return $this->fuzzySearchIdsWithDatabase($filters, $query, $perPage, $criteria->page);
     }
 
     public function nearby(EventDiscoveryCriteria $criteria): EventDiscoveryPage
@@ -145,6 +145,7 @@ final readonly class EventFilterQueryBuilder
             (int) ($criteria->radiusKm ?? 0.0),
             $criteria->perPage,
             ["{$eventsTable}.id"],
+            $criteria->page,
         ));
     }
 
@@ -179,6 +180,7 @@ final readonly class EventFilterQueryBuilder
             (int) ($criteria->radiusKm ?? 0.0),
             $criteria->perPage,
             ["{$eventsTable}.id"],
+            $criteria->page,
         ));
     }
 
@@ -866,9 +868,9 @@ final readonly class EventFilterQueryBuilder
      * @param  array<string, mixed>  $filters
      * @return LengthAwarePaginator<int, Event>
      */
-    private function fuzzySearchWithDatabase(array $filters, string $search, int $perPage): LengthAwarePaginator
+    private function fuzzySearchWithDatabase(array $filters, string $search, int $perPage, int $currentPage): LengthAwarePaginator
     {
-        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage);
+        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage, $currentPage);
         $currentPage = $ranked['currentPage'];
         $paginationMeta = [
             'path' => request()->url(),
@@ -893,9 +895,9 @@ final readonly class EventFilterQueryBuilder
     /**
      * @param  array<string, mixed>  $filters
      */
-    private function fuzzySearchIdsWithDatabase(array $filters, string $search, int $perPage): EventSearchHitIds
+    private function fuzzySearchIdsWithDatabase(array $filters, string $search, int $perPage, int $currentPage): EventSearchHitIds
     {
-        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage);
+        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage, $currentPage);
 
         return new EventSearchHitIds(
             eventIds: $ranked['paginatedIds'],
@@ -908,15 +910,16 @@ final readonly class EventFilterQueryBuilder
      * @param  array<string, mixed>  $filters
      * @return array{paginatedIds: list<string>, total: int, currentPage: int}
      */
-    private function rankedFuzzySearchIds(array $filters, string $search, int $perPage): array
+    private function rankedFuzzySearchIds(array $filters, string $search, int $perPage, int $currentPage): array
     {
         $normalizedSearch = StringSimilarity::normalize($search);
-        $currentPage = max(1, (int) Paginator::resolveCurrentPage());
+        $currentPage = max(1, $currentPage);
 
         if ($normalizedSearch === '') {
             $paginator = $this->buildDatabaseQuery(null, $filters)
                 ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable()))
-                ->paginate($perPage, ['events.id']);
+                ->orderBy('events.id')
+                ->paginate($perPage, ['events.id'], 'page', $currentPage);
 
             return [
                 'paginatedIds' => array_values(array_map(static fn (Event $event): string => (string) $event->getKey(), $paginator->items())),
@@ -1032,7 +1035,7 @@ final readonly class EventFilterQueryBuilder
      * @param  list<string>|null  $columns
      * @return LengthAwarePaginator<int, Event>
      */
-    private function paginateNearby(EventBuilder $queryBuilder, float $lat, float $lng, int $radiusKm, int $perPage, ?array $columns = null): LengthAwarePaginator
+    private function paginateNearby(EventBuilder $queryBuilder, float $lat, float $lng, int $radiusKm, int $perPage, ?array $columns = null, ?int $page = null): LengthAwarePaginator
     {
         $eventsTable = (new Event)->getTable();
         [$effectiveVenue, $venueExists, $venueMorphType, $institutionMorphType] = $this->eventSpatialOwnerContext($eventsTable);
@@ -1053,7 +1056,7 @@ final readonly class EventFilterQueryBuilder
         return $queryBuilder
             ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable))
             ->orderBy("{$eventsTable}.id")
-            ->paginate($perPage);
+            ->paginate($perPage, page: $page);
     }
 
     /**

@@ -38,6 +38,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         return $this->toHitIdsFromScoutPaginator(
             $this->buildTextSearch($criteria->text, $criteria->filters, $criteria->sort),
             $criteria->perPage,
+            $criteria->page,
         );
     }
 
@@ -51,6 +52,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         return $this->toHitIdsFromScoutPaginator(
             $this->buildNearbySearch($criteria),
             $criteria->perPage,
+            $criteria->page,
         );
     }
 
@@ -77,6 +79,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
                 $criteria->filters,
             ),
             $criteria->perPage,
+            $criteria->page,
         );
     }
 
@@ -197,9 +200,9 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
      *
      * @param  ScoutBuilder<Event>  $search
      */
-    private function toHitIdsFromScoutPaginator(ScoutBuilder $search, int $perPage): EventSearchHitIds
+    private function toHitIdsFromScoutPaginator(ScoutBuilder $search, int $perPage, int $page): EventSearchHitIds
     {
-        $rawPaginator = $search->paginateRaw($perPage);
+        $rawPaginator = $search->paginateRaw($perPage, 'page', $page);
         $rawItems = $rawPaginator->items();
 
         if (isset($rawItems['hits']) && is_array($rawItems['hits'])) {
@@ -228,7 +231,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             }
 
             if ($candidateIds === []) {
-                return new EventSearchHitIds(eventIds: [], distances: [], total: $rawPaginator->total());
+                return new EventSearchHitIds(eventIds: [], distances: [], total: $rawPaginator->total(), candidateTotal: $rawPaginator->total());
             }
 
             $validIdSet = array_flip(
@@ -249,6 +252,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
                 eventIds: $eventIds,
                 distances: $distances,
                 total: max(0, $rawPaginator->total() - $droppedCount),
+                candidateTotal: $rawPaginator->total(),
             );
         }
 
@@ -283,6 +287,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             eventIds: $eventIds,
             distances: $distances,
             total: $total,
+            candidateTotal: $total,
         );
     }
 

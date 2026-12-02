@@ -9,12 +9,14 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
+use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
+use App\Features\Events\Api\EventScheduleFactSet;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Api\EventScheduleTimeFact;
 use App\Features\Events\Api\EventSearchCache;
@@ -95,14 +97,15 @@ final readonly class PublicScheduleDiscoveryService
             );
 
             if ($criteria->text !== null && ! $pageResult['has_matching_events']) {
-                $hitIds = $this->eventSearch->searchIds(
-                    query: $criteria->text,
-                    filters: $eventFilters,
-                    perPage: 1000,
-                    sort: $sort,
+                $factSet = $this->collectSearchFacts(
+                    fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchIds(
+                        query: $criteria->text,
+                        filters: $eventFilters,
+                        perPage: $batchSize,
+                        sort: $sort,
+                        page: $page,
+                    ),
                 );
-
-                $factSet = $this->scheduleFacts->scheduleFactsForEventIds($hitIds->eventIds, $hitIds->distances);
                 $leaves = $this->sortLeaves(
                     collect($factSet->leaves)
                         ->filter(fn (EventScheduleFact $fact): bool => $this->matchesFilters($fact, $criteria->filters))
@@ -128,16 +131,19 @@ final readonly class PublicScheduleDiscoveryService
         }
 
         if ($criteria->latitude !== null && $criteria->longitude !== null) {
-            $hitIds = $this->eventSearch->searchNearbyIds(
-                lat: $criteria->latitude,
-                lng: $criteria->longitude,
-                radiusKm: (int) ($criteria->radiusKm ?? 15),
-                filters: $eventFilters,
-                perPage: 1000,
-                query: $criteria->text,
+            $latitude = $criteria->latitude;
+            $longitude = $criteria->longitude;
+            $factSet = $this->collectSearchFacts(
+                fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchNearbyIds(
+                    lat: $latitude,
+                    lng: $longitude,
+                    radiusKm: (int) ($criteria->radiusKm ?? 15),
+                    filters: $eventFilters,
+                    perPage: $batchSize,
+                    query: $criteria->text,
+                    page: $page,
+                ),
             );
-
-            $factSet = $this->scheduleFacts->scheduleFactsForEventIds($hitIds->eventIds, $hitIds->distances);
         } else {
             $directFactSet = $hasExpressionFilters
                 ? $this->scheduleFacts->publicScheduleFactSetForWindow($criteria->text, $eventFilters, $criteria->filters)
@@ -146,14 +152,15 @@ final readonly class PublicScheduleDiscoveryService
             if ($criteria->text === null || $directFactSet->eventIds !== []) {
                 $factSet = $directFactSet;
             } else {
-                $hitIds = $this->eventSearch->searchIds(
-                    query: $criteria->text,
-                    filters: $eventFilters,
-                    perPage: 1000,
-                    sort: $sort,
+                $factSet = $this->collectSearchFacts(
+                    fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchIds(
+                        query: $criteria->text,
+                        filters: $eventFilters,
+                        perPage: $batchSize,
+                        sort: $sort,
+                        page: $page,
+                    ),
                 );
-
-                $factSet = $this->scheduleFacts->scheduleFactsForEventIds($hitIds->eventIds, $hitIds->distances);
             }
         }
 
@@ -166,6 +173,45 @@ final readonly class PublicScheduleDiscoveryService
         );
 
         return $this->paginateFacts($leaves, $perPage);
+    }
+
+    /** @param callable(int, int): EventSearchHitIds $fetch */
+    private function collectSearchFacts(callable $fetch): EventScheduleFactSet
+    {
+        $batchSize = 100;
+        $page = 1;
+        $seen = [];
+        $eventIds = [];
+        $leaves = [];
+
+        do {
+            $hits = $fetch($page, $batchSize);
+            $ids = [];
+
+            foreach ($hits->eventIds as $id) {
+                if (! isset($seen[$id])) {
+                    $seen[$id] = true;
+                    $ids[] = $id;
+                }
+            }
+
+            if ($ids !== []) {
+                $facts = $this->scheduleFacts->scheduleFactsForEventIds($ids, $hits->distances);
+
+                foreach ($facts->eventIds as $id) {
+                    $eventIds[] = $id;
+                }
+
+                foreach ($facts->leaves as $leaf) {
+                    $leaves[] = $leaf;
+                }
+            }
+
+            $hasMore = $page * $batchSize < ($hits->candidateTotal ?? $hits->total);
+            $page++;
+        } while ($hasMore);
+
+        return new EventScheduleFactSet($eventIds, $leaves);
     }
 
     /**

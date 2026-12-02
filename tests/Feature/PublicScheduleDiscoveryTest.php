@@ -666,3 +666,35 @@ it('revalidates public state between fact selection and final hydration', functi
 
     expect(app(PostgresEventDiscovery::class)->hydrateScheduleEvents($facts->eventIds))->toBeEmpty();
 });
+
+it('starts fallback candidate paging at page one and continues past stale search hits', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Complete Candidate Programme',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $id = (string) $event->getKey();
+
+    $this->mock(EventSearchService::class, function (MockInterface $mock) use ($id): void {
+        $mock->shouldReceive('searchIds')->once()
+            ->with('Different Fuzzy Candidate', ['time_scope' => 'all'], 100, 'time', 1)
+            ->andReturn(new EventSearchHitIds([], total: 0, candidateTotal: 101));
+        $mock->shouldReceive('searchIds')->once()
+            ->with('Different Fuzzy Candidate', ['time_scope' => 'all'], 100, 'time', 2)
+            ->andReturn(new EventSearchHitIds([$id], total: 101, candidateTotal: 101));
+    });
+
+    request()->query->set('page', 2);
+
+    $page = app(PublicScheduleDiscoveryService::class)->search(
+        query: 'Different Fuzzy Candidate',
+        filters: ['time_scope' => 'all'],
+        perPage: 1,
+    );
+
+    expect($page->total())->toBe(1)
+        ->and($page->currentPage())->toBe(2)
+        ->and($page->items())->toBeEmpty();
+});

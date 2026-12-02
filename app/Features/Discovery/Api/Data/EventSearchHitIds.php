@@ -14,5 +14,6 @@ final readonly class EventSearchHitIds
         public array $eventIds,
         public array $distances = [],
         public int $total = 0,
+        public ?int $candidateTotal = null,
     ) {}
 }
