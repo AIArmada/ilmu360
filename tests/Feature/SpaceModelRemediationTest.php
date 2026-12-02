@@ -337,10 +337,8 @@ it('batches institution space links and preserves existing capacity overrides an
 
     expect(DB::table('institution_space')->where('space_id', $spaceId)->count())->toBe(3)
         ->and(DB::table('institution_space')->where('space_id', $spaceId)->where('institution_id', $ids[0])->value('capacity'))->toBe(90)
-        ->and(DB::table('institution_space')->where('space_id', $spaceId)->where('institution_id', $ids[0])->value('created_at'))->toBe($createdAt);
-
-    expect(fn () => $attach->handleMany($spaceId, [(string) $ids[0] => 200, (string) Str::uuid() => 100]))
-        ->toThrow(ValidationException::class)
+        ->and(DB::table('institution_space')->where('space_id', $spaceId)->where('institution_id', $ids[0])->value('created_at'))->toBe($createdAt)
+        ->and(fn () => $attach->handleMany($spaceId, [(string) $ids[0] => 200, (string) Str::uuid() => 100]))->toThrow(ValidationException::class)
         ->and(DB::table('institution_space')->where('space_id', $spaceId)->where('institution_id', $ids[0])->value('capacity'))->toBe(90);
 
     DB::enableQueryLog();
