@@ -1596,7 +1596,7 @@ describe('Event Search Filters', function () {
                 'status' => 'approved',
                 'visibility' => 'public',
                 'published_at' => now(),
-                'starts_at' => now()->addMinutes($index),
+                'starts_at' => now()->addDay()->addMinutes($index),
             ]);
         }
 

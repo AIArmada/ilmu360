@@ -38,12 +38,10 @@ final readonly class EventScheduleOccurrencePaginator
      */
     public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet
     {
-        /** @var EloquentCollection<int, Event> $events */
-        $events = $this->filterQueryBuilder->buildPublicEventQuery($query, $filters)
-            ->with($this->scheduleHydrator->scheduleFactRelations())
-            ->get();
-
-        return $this->scheduleFactSet($events);
+        return $this->collectFactBatches(
+            $this->filterQueryBuilder->buildPublicEventQuery($query, $filters)
+                ->with($this->scheduleHydrator->scheduleFactRelations()),
+        );
     }
 
     /**
@@ -55,7 +53,6 @@ final readonly class EventScheduleOccurrencePaginator
         $occurrencesTable = (new EventOccurrence)->getTable();
         $publicScheduleScope = $this->scheduleHydrator->constrainPublicSchedule(...);
 
-        /** @var EloquentCollection<int, Event> $events */
         $events = $this->filterQueryBuilder->buildPublicEventQuery($query, $parentFilters)
             ->whereHas('occurrences', function (Builder $occurrences) use ($timeFilters, $occurrencesTable): void {
                 $occurrences
@@ -83,10 +80,30 @@ final readonly class EventScheduleOccurrencePaginator
                         ->orderBy('id');
                 },
                 'occurrences.sessions.timeExpressions',
-            ])
-            ->get();
+            ]);
 
-        return $this->scheduleFactSet($events);
+        return $this->collectFactBatches($events);
+    }
+
+    /** @param Builder<Event> $query */
+    private function collectFactBatches(Builder $query): EventScheduleFactSet
+    {
+        $eventIds = [];
+        $leaves = [];
+
+        $query->reorder()->chunkById(200, function (EloquentCollection $events) use (&$eventIds, &$leaves): void {
+            $facts = $this->scheduleFactSet($events);
+
+            foreach ($facts->eventIds as $id) {
+                $eventIds[] = $id;
+            }
+
+            foreach ($facts->leaves as $leaf) {
+                $leaves[] = $leaf;
+            }
+        }, 'events.id', 'id');
+
+        return new EventScheduleFactSet($eventIds, $leaves);
     }
 
     /**

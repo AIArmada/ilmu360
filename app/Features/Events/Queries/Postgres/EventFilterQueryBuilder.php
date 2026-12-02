@@ -842,7 +842,8 @@ final readonly class EventFilterQueryBuilder
                     $operator === 'ILIKE' ? 'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END' : 'CASE WHEN events.title LIKE ? THEN 1 ELSE 2 END',
                     ["%{$query}%"],
                 )
-                ->orderBy($startsAtColumn);
+                ->orderBy($startsAtColumn)
+                ->orderBy('events.id');
 
             return;
         }
@@ -851,12 +852,14 @@ final readonly class EventFilterQueryBuilder
             $queryBuilder
                 ->withCount('savedBy')
                 ->orderByDesc('saved_by_count')
-                ->orderBy($startsAtColumn);
+                ->orderBy($startsAtColumn)
+                ->orderBy('events.id');
 
             return;
         }
 
-        $queryBuilder->orderBy($startsAtColumn);
+        $queryBuilder->orderBy($startsAtColumn)
+                ->orderBy('events.id');
     }
 
     /**
@@ -1049,6 +1052,7 @@ final readonly class EventFilterQueryBuilder
 
         return $queryBuilder
             ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable))
+            ->orderBy("{$eventsTable}.id")
             ->paginate($perPage);
     }
 
