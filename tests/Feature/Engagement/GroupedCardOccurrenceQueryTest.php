@@ -113,3 +113,57 @@ it('batch loads the planner occurrence projections without per-event reads', fun
         DB::disableQueryLog();
     }
 });
+
+it('paginates grouped private events and excludes inactive saved-only events', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $public = groupedCardEvent($institution, 'Public planner page');
+    $private = Event::factory()->create([
+        'title' => 'Private planner page',
+        'institution_id' => $institution->getKey(),
+        'status' => 'approved',
+        'visibility' => EventVisibility::Private,
+        'starts_at' => null,
+        'ends_at' => null,
+        'delivery_mode' => EventFormat::Physical,
+        'metadata' => ['public_submission_group' => ['key' => 'private-'.Str::uuid()]],
+    ]);
+    $private->occurrences()->create([
+        'title' => 'Private date',
+        'slug' => 'private-date-'.Str::uuid(),
+        'timezone' => 'Asia/Kuala_Lumpur',
+        'status' => 'published',
+        'visibility' => EventVisibility::Private->value,
+        'delivery_mode' => EventFormat::Physical->value,
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHours(2),
+    ]);
+    $hidden = Event::factory()->create([
+        'status' => 'draft',
+        'visibility' => EventVisibility::Private,
+        'starts_at' => now()->addHours(2),
+    ]);
+    $undated = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => EventVisibility::Private,
+        'starts_at' => null,
+        'ends_at' => null,
+        'metadata' => ['public_submission_group' => ['key' => 'undated-'.Str::uuid()]],
+    ]);
+
+    $saved = [(string) $public->id, (string) $hidden->id, (string) $private->id];
+    $going = [(string) $private->id, (string) $undated->id];
+    $reader = app(EventScheduleReads::class);
+
+    $first = $reader->plannerMajlisPage($saved, $going, 1, 2);
+    $second = $reader->plannerMajlisPage($saved, $going, 2, 2);
+
+    expect($first['total'])->toBe(3)
+        ->and($second['total'])->toBe(3)
+        ->and($first['items'][0]['event']->id)->toBe((string) $private->id)
+        ->and($first['items'][0]['roles'])->toBe(['going'])
+        ->and($first['items'][0]['event']->startsAt?->getTimestamp())->toBe($private->fresh()?->starts_at?->getTimestamp())
+        ->and($first['items'][1]['event']->id)->toBe((string) $public->id)
+        ->and($first['items'][1]['roles'])->toBe(['saved'])
+        ->and($second['items'][0]['event']->id)->toBe((string) $undated->id)
+        ->and($second['items'][0]['event']->startsAt)->toBeNull();
+});

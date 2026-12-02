@@ -910,14 +910,12 @@ final readonly class EventHomepageAndCollectionQueries
             return ['items' => [], 'total' => 0];
         }
 
-        $eligibleSavedIds = Event::query()->active()->whereKey($savedIds)->pluck('events.id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        $savedLookup = array_fill_keys($eligibleSavedIds, true);
         $goingLookup = array_fill_keys($goingIds, true);
         $pageIds = Event::query()
-            ->whereKey(array_values(array_unique([...$eligibleSavedIds, ...$goingIds])))
+            ->where(function (EventBuilder $query) use ($savedIds, $goingIds): void {
+                $query->whereKey($goingIds)
+                    ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
+            })
             ->select('events.id')
             ->addSelect(DB::raw(PrimaryOccurrenceSql::forPlannerStartsAt()->getValue(Event::query()->getQuery()->getGrammar()).' as planner_starts_at'))
             ->orderByRaw('planner_starts_at asc nulls last')
@@ -925,6 +923,15 @@ final readonly class EventHomepageAndCollectionQueries
             ->paginate($perPage, ['events.id'], 'majlis_page', $page);
 
         $ids = array_map(static fn (Event $event): string => (string) $event->getKey(), $pageIds->items());
+        $savedPageIds = array_values(array_intersect($ids, $savedIds));
+        $eligibleSavedIds = $savedPageIds === [] ? [] : Event::query()
+            ->active()
+            ->whereKey($savedPageIds)
+            ->pluck('events.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+        $savedLookup = array_fill_keys($eligibleSavedIds, true);
+        $ids = array_values(array_filter($ids, static fn (string $id): bool => isset($savedLookup[$id]) || isset($goingLookup[$id])));
         $cards = collect($this->plannerEventCardsForIds($ids, false))->keyBy('id');
         $items = [];
 
