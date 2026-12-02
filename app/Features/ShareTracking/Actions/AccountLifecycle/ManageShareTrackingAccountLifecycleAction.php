@@ -10,7 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Support\ShareTrackingFinance;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
@@ -35,9 +35,10 @@ final readonly class ManageShareTrackingAccountLifecycleAction
             // Canonical owned share records only. An unmarked commercial
             // profile is never snapshotted, and financial rows are preserved
             // by non-deletion rather than snapshot replay.
+            $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
             $affiliate = Affiliate::query()
-                ->where('owner_type', $user->getMorphClass())
-                ->where('owner_id', $user->getKey())
+                ->where($config->ownerTypeColumn, $user->getMorphClass())
+                ->where($config->ownerIdColumn, $user->getKey())
                 ->get()
                 ->first(fn (Affiliate $candidate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
                     $candidate,
@@ -106,8 +107,10 @@ final readonly class ManageShareTrackingAccountLifecycleAction
      */
     private function snapshotAffiliateBelongsToRestoredUser(User $user, array $affiliateAttributes): bool
     {
-        if (($affiliateAttributes['owner_type'] ?? null) !== $user->getMorphClass()
-            || (string) ($affiliateAttributes['owner_id'] ?? '') !== (string) $user->getKey()) {
+        $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
+
+        if (($affiliateAttributes[$config->ownerTypeColumn] ?? null) !== $user->getMorphClass()
+            || (string) ($affiliateAttributes[$config->ownerIdColumn] ?? '') !== (string) $user->getKey()) {
             return false;
         }
 
@@ -146,7 +149,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
     private function restoreShareAffiliate(User $user, array $attributes): ?Affiliate
     {
         $primaryKey = (new Affiliate)->getKeyName();
-        $existing = Affiliate::query()->withoutGlobalScope(OwnerScope::class)->find($attributes[$primaryKey] ?? null);
+        $existing = Affiliate::query()->withoutOwnerScope()->find($attributes[$primaryKey] ?? null);
 
         if ($existing instanceof Affiliate) {
             // A retained live finance/profile row is never overwritten from
@@ -170,7 +173,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
 
         $restoredId = $this->snapshots->restoreProfile($attributes);
 
-        return Affiliate::query()->withoutGlobalScope(OwnerScope::class)->find($restoredId);
+        return Affiliate::query()->withoutOwnerScope()->find($restoredId);
     }
 
     /**
@@ -199,7 +202,12 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 continue;
             }
 
-            $existing = $modelClass::query()->withoutGlobalScope(OwnerScope::class)->find($id);
+            $existing = match ($modelClass) {
+                AffiliateLink::class => AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->find($id),
+                AffiliateAttribution::class => AffiliateAttribution::query()->withoutOwnerScope()->find($id),
+                AffiliateTouchpoint::class => AffiliateTouchpoint::query()->withoutOwnerScope()->find($id),
+                AffiliateConversion::class => AffiliateConversion::query()->withoutOwnerScope()->find($id),
+            };
 
             if ($existing instanceof Model) {
                 // Never overwrite retained current state from an old

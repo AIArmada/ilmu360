@@ -508,7 +508,7 @@ final readonly class AdminShareAnalyticsService
             ->all();
 
         $links = AffiliateLink::query()
-            ->withoutOwnerScope()
+            ->withoutGlobalScope('affiliate_owner')
             ->whereIn('affiliate_id', $affiliateIds)
             ->latest('updated_at')
             ->limit(500)
