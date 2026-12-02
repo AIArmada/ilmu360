@@ -8,11 +8,13 @@ use App\Http\Controllers\Controller;
 use App\Platform\ApiDocumentation\ApiDocumentationDocumentResolver;
 use App\Platform\ApiDocumentation\ApiDocumentationUrlResolver;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class DocsSectionController extends Controller
 {
     public function __invoke(
+        Request $request,
         string $sectionKey,
         ApiDocumentationDocumentResolver $documentResolver,
         ApiDocumentationUrlResolver $urlResolver,
@@ -21,7 +23,20 @@ class DocsSectionController extends Controller
 
         abort_unless(is_array($section), 404);
 
-        $document = $documentResolver->resolve();
+        $artifact = $documentResolver->resolveArtifact();
+        $response = new JsonResponse;
+        $response->setPublic();
+        $response->setMaxAge(300);
+        $response->setSharedMaxAge(3600);
+        $response->headers->addCacheControlDirective('stale-while-revalidate', '86400');
+        $response->headers->set('Vary', 'Accept, Host');
+        $response->setEtag(hash('sha256', serialize([$artifact['etag'], $sectionKey, $section, $urlResolver->docsJsonUrl()])), true);
+
+        if ($response->isNotModified($request)) {
+            return $response;
+        }
+
+        $document = $artifact['document'];
         $paths = [];
 
         foreach (($document['paths'] ?? []) as $path => $pathItem) {
@@ -41,13 +56,8 @@ class DocsSectionController extends Controller
         $sectionDocument['x-ilmu360-section'] = $sectionKey;
         $sectionDocument['x-ilmu360-complete-spec'] = $urlResolver->docsJsonUrl();
 
-        $response = response()->json($sectionDocument, options: JSON_PRETTY_PRINT);
-        $response->setPublic();
-        $response->setMaxAge(300);
-        $response->setSharedMaxAge(3600);
-        $response->headers->addCacheControlDirective('stale-while-revalidate', '86400');
-        $response->headers->set('Vary', 'Accept, Host');
-        $response->setEtag(sha1((string) json_encode($sectionDocument)));
+        $response->setEncodingOptions(JSON_PRETTY_PRINT);
+        $response->setData($sectionDocument);
 
         return $response;
     }

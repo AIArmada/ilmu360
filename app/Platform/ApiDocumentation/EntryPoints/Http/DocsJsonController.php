@@ -15,16 +15,20 @@ class DocsJsonController extends Controller
         Request $request,
         ApiDocumentationDocumentResolver $documentResolver,
     ): JsonResponse {
-        $document = $documentResolver->resolve();
-        $response = response()->json($document, options: JSON_PRETTY_PRINT);
+        $artifact = $documentResolver->resolveArtifact();
+        $response = new JsonResponse;
 
         $response->setPublic();
         $response->setMaxAge(300);
         $response->setSharedMaxAge(3600);
         $response->headers->addCacheControlDirective('stale-while-revalidate', '86400');
         $response->headers->set('Vary', 'Accept, Host');
-        $response->setEtag(sha1((string) json_encode($document)));
-        $response->isNotModified($request);
+        $response->setEtag($artifact['etag']);
+
+        if (! $response->isNotModified($request)) {
+            $response->setEncodingOptions(JSON_PRETTY_PRINT);
+            $response->setData($artifact['document']);
+        }
 
         return $response;
     }

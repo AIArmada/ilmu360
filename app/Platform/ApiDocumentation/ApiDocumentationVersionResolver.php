@@ -10,6 +10,12 @@ class ApiDocumentationVersionResolver
 {
     public function current(): string
     {
+        $release = config('scramble.release_fingerprint');
+
+        if (is_string($release) && $release !== '') {
+            return hash('sha1', $release."\n".$this->configFingerprint());
+        }
+
         $context = hash_init('sha1');
 
         hash_update($context, $this->configFingerprint());

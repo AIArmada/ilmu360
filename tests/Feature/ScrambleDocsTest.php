@@ -79,6 +79,16 @@ it('publishes the docs surface on the api host', function () {
         'Host' => 'api.ilmu360.test',
     ])->assertOk();
 
+    $this->getJson('https://api.ilmu360.test/docs/events.json', [
+        'Host' => 'api.ilmu360.test',
+        'If-None-Match' => (string) $focusedResponse->headers->get('ETag'),
+    ])->assertStatus(304);
+
+    $this->getJson('https://api.ilmu360.test/docs/index.json', [
+        'Host' => 'api.ilmu360.test',
+        'If-None-Match' => (string) $indexResponse->headers->get('ETag'),
+    ])->assertStatus(304);
+
     $focusedPaths = $focusedResponse->json('paths');
 
     expect($focusedResponse->json('openapi'))->toBe('3.1.2')
@@ -124,7 +134,7 @@ it('caches docs json generation between requests', function () {
 
     mock(ApiDocumentationVersionResolver::class, function (MockInterface $mock): void {
         $mock->shouldReceive('current')
-            ->twice()
+            ->times(3)
             ->andReturn('release-a');
     });
 
@@ -148,6 +158,11 @@ it('caches docs json generation between requests', function () {
         ])->assertOk();
 
         expect($firstResponse->json())->toBe($secondResponse->json());
+
+        $this->getJson('https://api.ilmu360.test/docs.json', [
+            'Host' => 'api.ilmu360.test',
+            'If-None-Match' => (string) $firstResponse->headers->get('ETag'),
+        ])->assertStatus(304);
     } finally {
         forgetDocsJsonCacheKeys('release-a');
     }
@@ -168,10 +183,14 @@ it('serves stale docs json when lock acquisition times out', function () {
     $previousCacheKey = docsJsonCacheKey('lock-timeout-previous');
     $latestCacheKeyPointer = docsJsonLatestKeyPointer();
 
-    Cache::forever($previousCacheKey, [
+    $staleDocument = [
         'openapi' => '3.1.0',
         'info' => ['title' => 'ilmu360° API Stale'],
         'servers' => [['url' => 'https://api.ilmu360.test/api/v1']],
+    ];
+    Cache::forever($previousCacheKey, [
+        'document' => $staleDocument,
+        'etag' => hash('sha256', json_encode($staleDocument, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)),
     ]);
     Cache::forever($latestCacheKeyPointer, $previousCacheKey);
 
@@ -242,7 +261,7 @@ it('busts docs json cache automatically when the documentation fingerprint chang
             ->and($secondResponse->json('info.title'))->toBe('ilmu360° API Release B')
             ->and(Cache::get($releaseAKey))->toBeNull()
             ->and(Cache::get($releaseBKey))->toBeArray()
-            ->and(data_get(Cache::get($releaseBKey), 'info.title'))->toBe('ilmu360° API Release B')
+            ->and(data_get(Cache::get($releaseBKey), 'document.info.title'))->toBe('ilmu360° API Release B')
             ->and(Cache::get($latestCacheKeyPointer))->toBe($releaseBKey);
     } finally {
         forgetDocsJsonCacheKeys('release-a', 'release-b');
@@ -851,12 +870,12 @@ function docsJsonCacheScope(): string
 
 function docsJsonCacheKey(string $version): string
 {
-    return 'api-documentation:openapi-json:'.docsJsonCacheScope().':'.$version;
+    return 'api-documentation:openapi-artifact:'.docsJsonCacheScope().':'.$version;
 }
 
 function docsJsonLatestKeyPointer(): string
 {
-    return 'api-documentation:openapi-json:latest-key:'.docsJsonCacheScope();
+    return 'api-documentation:openapi-artifact:latest-key:'.docsJsonCacheScope();
 }
 
 function forgetDocsJsonCacheKeys(string ...$versions): void
@@ -867,3 +886,14 @@ function forgetDocsJsonCacheKeys(string ...$versions): void
 
     Cache::forget(docsJsonLatestKeyPointer());
 }
+
+it('uses the configured immutable release fingerprint while retaining config invalidation', function (): void {
+    config()->set('scramble.release_fingerprint', 'release-one');
+    $resolver = app(ApiDocumentationVersionResolver::class);
+    $first = $resolver->current();
+
+    expect($resolver->current())->toBe($first);
+
+    config()->set('scramble.release_fingerprint', 'release-two');
+    expect($resolver->current())->not->toBe($first);
+});
