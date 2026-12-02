@@ -316,7 +316,13 @@ class UserDashboard extends Component
         /** @var Collection<int, array{event: PlannerEventCard, roles: list<string>}> $sorted */
         $sorted = $cards
             ->values()
-            ->sortBy(fn (array $card): int => $card['event']->startsAt?->getTimestamp() ?? PHP_INT_MAX)
+            ->sort(static fn (array $left, array $right): int => [
+                $left['event']->startsAt?->getTimestamp() ?? PHP_INT_MAX,
+                $left['event']->id,
+            ] <=> [
+                $right['event']->startsAt?->getTimestamp() ?? PHP_INT_MAX,
+                $right['event']->id,
+            ])
             ->values();
 
         return $sorted;
@@ -328,7 +334,23 @@ class UserDashboard extends Component
     #[Computed]
     public function paginatedMajlisCards(): LengthAwarePaginator
     {
-        return $this->paginateCollection($this->majlisCards(), self::MAJLIS_CARD_PER_PAGE, 'majlis_page');
+        $accountId = (string) $this->user()->getKey();
+        $engagement = app(EventEngagement::class);
+        $page = $this->getPage('majlis_page');
+        $result = app(EventScheduleReads::class)->plannerMajlisPage(
+            $engagement->savedEventIds($accountId),
+            $engagement->goingEventIds($accountId),
+            $page,
+            self::MAJLIS_CARD_PER_PAGE,
+        );
+
+        return new Paginator(
+            $result['items'],
+            $result['total'],
+            self::MAJLIS_CARD_PER_PAGE,
+            $page,
+            ['path' => request()->url(), 'pageName' => 'majlis_page'],
+        )->appends(collect(request()->query())->except('majlis_page')->all());
     }
 
     /** @return Collection<int, RegistrationSnapshot> */

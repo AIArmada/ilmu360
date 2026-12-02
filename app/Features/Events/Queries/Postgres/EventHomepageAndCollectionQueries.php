@@ -899,6 +899,58 @@ final readonly class EventHomepageAndCollectionQueries
             ->all());
     }
 
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     * @return array{items: list<array{event: PlannerEventCard, roles: list<string>}>, total: int}
+     */
+    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage): array
+    {
+        if ($savedIds === [] && $goingIds === []) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        $eligibleSavedIds = Event::query()->active()->whereKey($savedIds)->pluck('events.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+
+        $savedLookup = array_fill_keys($eligibleSavedIds, true);
+        $goingLookup = array_fill_keys($goingIds, true);
+        $pageIds = Event::query()
+            ->whereKey(array_values(array_unique([...$eligibleSavedIds, ...$goingIds])))
+            ->select('events.id')
+            ->addSelect(DB::raw(PrimaryOccurrenceSql::forPlannerStartsAt()->getValue(Event::query()->getQuery()->getGrammar()).' as planner_starts_at'))
+            ->orderByRaw('planner_starts_at asc nulls last')
+            ->orderBy('events.id')
+            ->paginate($perPage, ['events.id'], 'majlis_page', $page);
+
+        $ids = array_map(static fn (Event $event): string => (string) $event->getKey(), $pageIds->items());
+        $cards = collect($this->plannerEventCardsForIds($ids, false))->keyBy('id');
+        $items = [];
+
+        foreach ($ids as $id) {
+            $card = $cards->get($id);
+
+            if (! $card instanceof PlannerEventCard) {
+                continue;
+            }
+
+            $roles = [];
+
+            if (isset($savedLookup[$id])) {
+                $roles[] = 'saved';
+            }
+
+            if (isset($goingLookup[$id])) {
+                $roles[] = 'going';
+            }
+
+            $items[] = ['event' => $card, 'roles' => $roles];
+        }
+
+        return ['items' => $items, 'total' => $pageIds->total()];
+    }
+
     /** @param list<string> $excludedEventIds */
     public function recommendedPlannerEventCard(array $excludedEventIds, string $fromUtc): ?PlannerEventCard
     {

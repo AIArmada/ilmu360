@@ -5,6 +5,7 @@ use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventVisibility;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -1305,4 +1306,25 @@ it('forbids selecting institutions the user does not belong to', function () {
     $this->actingAs($user)
         ->get(route('dashboard.institutions', ['institution' => $nonMemberInstitution->id]))
         ->assertForbidden();
+});
+
+it('paginates merged planner roles in chronological order without repeating events', function (): void {
+    $events = collect(range(1, 8))->map(static fn (int $index): Event => Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays($index),
+    ]));
+    $ids = $events->pluck('id')->all();
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->plannerMajlisPage(array_slice($ids, 0, 5), array_slice($ids, 3), 1, 6);
+    $second = $reader->plannerMajlisPage(array_slice($ids, 0, 5), array_slice($ids, 3), 2, 6);
+
+    expect($first['total'])->toBe(8)
+        ->and($second['total'])->toBe(8)
+        ->and(array_map(static fn (array $item): string => $item['event']->id, $first['items']))->toBe(array_slice($ids, 0, 6))
+        ->and(array_map(static fn (array $item): string => $item['event']->id, $second['items']))->toBe(array_slice($ids, 6))
+        ->and($first['items'][3]['roles'])->toBe(['saved', 'going'])
+        ->and($first['items'][4]['roles'])->toBe(['saved', 'going'])
+        ->and($second['items'][0]['roles'])->toBe(['going']);
 });
