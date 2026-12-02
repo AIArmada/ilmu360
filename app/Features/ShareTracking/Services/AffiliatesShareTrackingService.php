@@ -2600,7 +2600,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             content: $content,
             ipAddress: IpHasher::hash($request->ip()),
             visitKind: $kind,
-            touchedAt: $attribution instanceof LandingAttributionReceipt ? $attribution->acceptedAt : now()->toImmutable(),
             linkId: $linkId,
             visitorKey: $visitorKey,
             channel: $channel,
@@ -2609,6 +2608,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             subjectType: $subject['subject_type'],
             subjectKey: $subject['subject_key'],
             subjectId: $subject['subject_id'],
+            touchedAt: $attribution instanceof LandingAttributionReceipt ? $attribution->acceptedAt : now()->toImmutable(),
         ));
     }
 
