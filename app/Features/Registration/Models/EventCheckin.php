@@ -9,6 +9,7 @@ use Database\Factories\EventCheckinFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** @property-read Registration|null $registration */
 class EventCheckin extends EventAttendance
 {
     #[\Override]
@@ -49,13 +50,6 @@ class EventCheckin extends EventAttendance
         return array_merge(parent::casts(), [
             'checked_in_at' => 'immutable_datetime',
         ]);
-    }
-
-    #[\Override]
-    public function registration(): BelongsTo
-    {
-        /** @phpstan-ignore-next-line childReturnType (covariant override) */
-        return $this->belongsTo(Registration::class, 'event_registration_id');
     }
 
     /**

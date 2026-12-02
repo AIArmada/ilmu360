@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** @property-read Event|null $event */
 class EventChangeAnnouncement extends EventUpdate
 {
     #[\Override]
@@ -57,13 +58,6 @@ class EventChangeAnnouncement extends EventUpdate
             'update_type' => EventChangeType::class,
             'severity' => EventChangeSeverity::class,
         ]);
-    }
-
-    #[\Override]
-    public function event(): BelongsTo
-    {
-        /** @phpstan-ignore-next-line childReturnType (covariant override) */
-        return $this->belongsTo(Event::class);
     }
 
     /**

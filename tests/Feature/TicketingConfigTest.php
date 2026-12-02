@@ -61,3 +61,8 @@ it('inherits canonical Commerce defaults while preserving host policy', function
         ->and(config('signals.defaults.primary_outcome_event_name'))->not->toBeNull()
         ->and(config('rewards.payouts.methods'))->toBe(['bank_transfer']);
 });
+
+it('resolves host event and attendance relations through Commerce model configuration', function (): void {
+    expect((new \App\Features\Events\Models\EventChangeAnnouncement)->event()->getRelated())->toBeInstanceOf(Event::class)
+        ->and((new \App\Features\Registration\Models\EventCheckin)->registration()->getRelated())->toBeInstanceOf(\App\Features\Registration\Models\Registration::class);
+});

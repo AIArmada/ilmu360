@@ -275,6 +275,81 @@ jobs:
           php artisan optimize:clear
           test ! -f bootstrap/cache/platform.php
 
+  commerce-contract-tests:
+    name: Commerce targeted integration contracts
+    needs: [changes, dependencies, phpstan]
+    if: >-
+      needs.changes.outputs.tests == 'true'
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.draft
+      && !contains(github.event.pull_request.labels.*.name, 'run-tests')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=1g
+          --shm-size=256m
+          --health-cmd "pg_isready -U postgres -d test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      ILMU360_TEST_POSTGRES: '1'
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
+
+      - name: Install Share Cards renderer runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
+          command -v pango-view
+          php -r 'if (!extension_loaded("gd")) exit(1);'
+
+      - name: Inspect dependency requirements
+        run: |
+          composer why aiarmada/promotions
+          composer why aiarmada/tax
+          composer why aiarmada/cashier
+          composer why itsgoingd/clockwork
+          composer why spatie/laravel-activitylog
+
+      - name: Run focused Commerce integration tests
+        run: |
+          vendor/bin/pest --no-tia --compact \
+            tests/Feature/TicketingConfigTest.php \
+            tests/Feature/CommerceOwnerScopeConfigurationTest.php \
+            tests/Feature/CommerceOwnerJobContextTest.php \
+            tests/Feature/CommunicationsRecipientSnapshotTest.php \
+            tests/Feature/EventCheckoutTest.php \
+            tests/Feature/EventEscalationTest.php \
+            tests/Feature/ShareTracking/CommittedShareSignalsTest.php \
+            tests/Feature/Referrals/Host/ReferralQualificationTest.php \
+            tests/Feature/Rewards/Host/RewardDigestRaceTest.php
+
   tests:
     needs: [changes, dependencies, phpstan]
     if: >-
@@ -454,7 +529,7 @@ jobs:
 
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, tests, browser]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, browser]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
