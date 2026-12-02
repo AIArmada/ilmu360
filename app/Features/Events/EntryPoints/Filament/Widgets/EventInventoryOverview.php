@@ -31,10 +31,10 @@ class EventInventoryOverview extends StatsOverviewWidget
         $now = now();
         $activeEvents = Event::query()->active();
         $schedule = (clone $activeEvents)
-            ->selectRaw(PrimaryOccurrenceSql::column('starts_at', $activeEvents->getModel()->getTable()).' as primary_starts_at')
+            ->select(PrimaryOccurrenceSql::forStartsAtSelect($activeEvents->getModel()->getTable()))
             ->toBase();
 
-        $counts = $activeEvents->getConnection()->query()
+        $counts = $schedule->newQuery()
             ->fromSub($schedule, 'active_event_schedule')
             ->selectRaw('count(case when primary_starts_at >= ? then 1 end) as upcoming, count(case when primary_starts_at < ? then 1 end) as past', [$now, $now])
             ->first();
