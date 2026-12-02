@@ -8,7 +8,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Support\LocationLevelLabels;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
@@ -334,11 +333,6 @@ class Index extends Component implements HasForms
 
     /** @var LengthAwarePaginator<int, PublicScheduleLeaf>|null */
     private ?LengthAwarePaginator $scheduleItemsForRequest = null;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function mount(): void
     {

@@ -68,11 +68,6 @@ class Show extends Component
 {
     public Event $event;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public bool $isSaved = false;
 
     public bool $isGoing = false;
