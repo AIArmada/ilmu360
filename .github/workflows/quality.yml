@@ -388,6 +388,7 @@ jobs:
             tests/Feature/EventRegistrationQuestionsWorkspaceTest.php \
             tests/Feature/ReferenceShowPageTest.php \
             tests/Feature/ReportAdminResourceTest.php \
+            tests/Feature/Api/RegistrationExportTest.php \
             tests/Feature/FilamentEventResourceTest.php \
             tests/Feature/PersonAdminFollowersTableTest.php \
             tests/Feature/TicketAffiliateCommissionTest.php \

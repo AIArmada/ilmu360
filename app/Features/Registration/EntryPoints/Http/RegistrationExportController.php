@@ -58,9 +58,10 @@ class RegistrationExportController
             ->where('status', '!=', 'cancelled')
             ->with([
                 'registrant',
-                'primaryParticipant.contactMethods',
+                'participants.contactMethods',
             ])
-            ->orderBy('created_at');
+            ->orderBy('created_at')
+            ->orderBy('id');
         $this->applyFilters($registrationsQuery, $request);
 
         $actor = $request->user();
@@ -100,7 +101,7 @@ class RegistrationExportController
                 ],
                     escape: '\\');
 
-                foreach ($registrationsQuery->cursor() as $registration) {
+                foreach ($this->exportRows($registrationsQuery) as $registration) {
                     if (! $registration instanceof Model || ! $registration instanceof RegistrationExportRecord) {
                         continue;
                     }
@@ -123,6 +124,42 @@ class RegistrationExportController
         }, $filename, [
             'Content-Type' => 'text/csv',
         ]);
+    }
+
+    /**
+     * @param  Builder<Model&RegistrationExportRecord>  $query
+     * @return \Generator<int, Model&RegistrationExportRecord>
+     */
+    private function exportRows(Builder $query): \Generator
+    {
+        $batchSize = 200;
+        $lastCreatedAt = null;
+        $lastId = null;
+
+        do {
+            $batch = (clone $query)
+                ->whereNotNull('created_at')
+                ->when($lastCreatedAt !== null, function (Builder $builder) use ($lastCreatedAt, $lastId): void {
+                    $builder->where(function (Builder $boundary) use ($lastCreatedAt, $lastId): void {
+                        $boundary->where('created_at', '>', $lastCreatedAt)
+                            ->orWhere(fn (Builder $tie): Builder => $tie->where('created_at', $lastCreatedAt)->where('id', '>', $lastId));
+                    });
+                })
+                ->limit($batchSize)
+                ->get();
+
+            foreach ($batch as $registration) {
+                yield $registration;
+
+                $lastCreatedAt = $registration->getRawOriginal('created_at');
+                $lastId = $registration->getKey();
+            }
+        } while ($batch->count() === $batchSize);
+
+        yield from (clone $query)
+            ->whereNull('created_at')
+            ->reorder()
+            ->lazyById($batchSize);
     }
 
     private function safeCsvCell(?string $value): string
