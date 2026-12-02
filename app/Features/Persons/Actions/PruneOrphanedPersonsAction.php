@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Actions;
 
-use App\Features\Persons\Api\PruneOrphanedPersons;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Membership\Models\MembershipApplication;
+use App\Features\Persons\Api\PruneOrphanedPersons;
 use App\Features\Persons\Models\Person;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;

@@ -132,13 +132,13 @@ it('reuses an extraction only for the same authenticated account and model', fun
     config()->set('ai.features.event_media_extraction.model', 'gpt-6.1-sol');
     Http::fake(['api.openai.com/*' => Http::response(fakeOpenAiExtractionResponse())]);
     $source = sourceForEventMediaExtraction(UploadedFile::fake()->image('poster.jpg', 120, 160));
-    $this->actingAs(\App\Models\User::factory()->create());
+    $this->actingAs(App\Models\User::factory()->create());
 
     $service = app(EventMediaExtractionService::class);
     expect($service->extract($source)->toArray())->toBe($service->extract($source)->toArray());
     Http::assertSentCount(1);
 
-    $this->actingAs(\App\Models\User::factory()->create());
+    $this->actingAs(App\Models\User::factory()->create());
     $service->extract($source);
     Http::assertSentCount(2);
 });

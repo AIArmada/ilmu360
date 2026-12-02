@@ -56,9 +56,8 @@ it('retains uncertain reservations and prevents a second call from overspending'
 
     expect(fn () => $budget->execute('event_media_extraction', 'openai', 'test', 0.75, function (): never {
         throw new RuntimeException('provider connection interrupted');
-    }))->toThrow(RuntimeException::class, 'provider connection interrupted');
-
-    expect($budget->decide('event_media_extraction', 'openai', 'test', 0.5)->decision)->toBe('deny');
+    }))->toThrow(RuntimeException::class, 'provider connection interrupted')
+        ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.5)->decision)->toBe('deny');
 
     $this->travel(2)->months();
 
@@ -68,8 +67,8 @@ it('retains uncertain reservations and prevents a second call from overspending'
 it('settles a confirmed charge once and avoids counting the usage log twice', function (): void {
     config()->set('ai.budget.monthly_limit_usd', 1.0);
     $budget = app(AiBudget::class);
-    $context = app(\App\Features\Ai\Services\AiBudgetReservationContext::class);
-    $reservations = app(\App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
+    $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
+    $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
 
     $budget->execute('event_media_extraction', 'openai', 'test', 0.75, function () use ($context, $reservations): void {
         $id = $context->current();

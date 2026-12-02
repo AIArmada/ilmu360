@@ -6,8 +6,8 @@ namespace App\Features\Institutions\Actions;
 
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use App\Features\Contributions\Models\ContributionRequest;
-use App\Features\Membership\Models\MembershipApplication;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Models\MembershipApplication;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 

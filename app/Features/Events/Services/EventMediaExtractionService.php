@@ -22,8 +22,8 @@ use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Language\LanguageCatalog;
 use ArrayAccess;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Laravel\Ai\Files\Document;
 use Laravel\Ai\Files\Image;
@@ -441,7 +441,7 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
      */
     protected function resolveTagIds(array $terms, mixed $value, int $limit): array
     {
-        $wanted = array_fill_keys(array_values(array_filter((array) $value, 'is_string')), true);
+        $wanted = array_fill_keys(array_values(array_filter((array) $value, is_string(...))), true);
         $resolved = [];
 
         foreach ($terms as $term) {

@@ -18,6 +18,7 @@ final class AiBudgetReservationContext
 
     /**
      * @template TResult
+     *
      * @param  Closure(): TResult  $callback
      * @return TResult
      */

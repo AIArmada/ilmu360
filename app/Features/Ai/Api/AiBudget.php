@@ -15,8 +15,10 @@ interface AiBudget
         ?float $estimatedCostUsd,
         bool $actorIsPrivileged = false,
     ): AiBudgetDecision;
+
     /**
      * @template TResult
+     *
      * @param  Closure(): TResult  $callback
      * @return TResult
      */

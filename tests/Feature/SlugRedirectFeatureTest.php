@@ -765,7 +765,7 @@ it('deletes distinct existing redirects even when a requested redirect is missin
 
     $deleted = app(SlugRedirectAdministration::class)->deleteMany([
         $ids[0],
-        (string) \Illuminate\Support\Str::uuid(),
+        (string) Illuminate\Support\Str::uuid(),
         $ids[1],
         $ids[0],
     ]);

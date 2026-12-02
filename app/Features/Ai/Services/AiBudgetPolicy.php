@@ -52,8 +52,10 @@ final readonly class AiBudgetPolicy implements AiBudget
 
         return new AiBudgetDecision('allow', 'within_budget');
     }
+
     /**
      * @template TResult
+     *
      * @param  Closure(): TResult  $callback
      * @return TResult
      */

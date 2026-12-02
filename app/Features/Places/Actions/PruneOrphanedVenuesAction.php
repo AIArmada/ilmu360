@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Places\Actions;
 
-use App\Features\Places\Api\PruneOrphanedVenues;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Places\Actions\Venues\DeleteVenueAction;
+use App\Features\Places\Api\PruneOrphanedVenues;
 use App\Features\Places\Models\Venue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
