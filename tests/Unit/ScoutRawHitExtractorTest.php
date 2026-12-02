@@ -49,3 +49,45 @@ it('extracts normalized ids from typesense, meilisearch, algolia, and generic sc
         ->and($extractor->extractIds(null))->toBeEmpty()
         ->and($extractor->extractIds([]))->toBeEmpty();
 });
+
+it('collects every Typesense page in search order with a bounded page size', function (): void {
+    $calls = [];
+    $ids = (new ScoutRawHitExtractor)->collectTypesenseIds(2, static function (int $perPage, int $page) use (&$calls): array {
+        $calls[] = [$perPage, $page];
+        $documents = array_slice(['third', 'first', 'second', 'fifth', 'fourth'], ($page - 1) * $perPage, $perPage);
+
+        return [
+            'found' => 5,
+            'hits' => array_map(static fn (string $id): array => ['document' => ['id' => $id]], $documents),
+        ];
+    });
+
+    expect($ids)->toBe(['third', 'first', 'second', 'fifth', 'fourth'])
+        ->and($calls)->toBe([[2, 1], [2, 2], [2, 3]]);
+});
+
+it('rejects truncated Typesense pages rather than returning incomplete matches', function (): void {
+    expect(fn (): array => (new ScoutRawHitExtractor)->collectTypesenseIds(2, static fn (int $perPage, int $page): array => [
+        'found' => 4,
+        'hits' => $page === 1 ? [['document' => ['id' => 'a']], ['document' => ['id' => 'b']]] : [],
+    ]))->toThrow(RuntimeException::class, 'Incomplete Typesense search page.');
+});
+
+it('rejects duplicate Typesense hits across pages', function (): void {
+    expect(fn (): array => (new ScoutRawHitExtractor)->collectTypesenseIds(1, static fn (): array => [
+        'found' => 2,
+        'hits' => [['document' => ['id' => 'a']]],
+    ]))->toThrow(RuntimeException::class, 'Duplicate Typesense search result.');
+});
+
+it('returns an empty Typesense result without requesting another page', function (): void {
+    $calls = 0;
+    $ids = (new ScoutRawHitExtractor)->collectTypesenseIds(1000, static function (int $perPage) use (&$calls): array {
+        $calls++;
+        expect($perPage)->toBe(250);
+
+        return ['found' => 0, 'hits' => []];
+    });
+
+    expect($ids)->toBeEmpty()->and($calls)->toBe(1);
+});

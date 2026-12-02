@@ -390,7 +390,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
         if ($this->engineResolver->activeDriver() === 'database') {
             return array_values(Institution::search($search)
-                ->query(static fn (Builder $query): Builder => $query->limit($limit))
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
@@ -404,6 +403,16 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
                 ...$options,
             ]
             : ['per_page' => $limit, ...$options];
+
+        if ($this->engineResolver->usesTypesense()) {
+            return $this->hitExtractor->collectTypesenseIds(
+                $limit,
+                static fn (int $perPage, int $page): array => Institution::search($search)
+                    ->options($scoutOptions)
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+            );
+        }
 
         $rawResults = Institution::search($search)
             ->options($scoutOptions)

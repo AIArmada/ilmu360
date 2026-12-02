@@ -429,6 +429,7 @@ jobs:
             tests/Feature/InstitutionDirectoryQueryTest.php \
             tests/Feature/VenueSearchAndDirectoryTest.php \
             tests/Unit/SearchServiceFallbackTest.php \
+            tests/Unit/ScoutRawHitExtractorTest.php \
             tests/Feature/InstitutionShowPageTest.php \
             tests/Feature/PersonShowEventSaveTest.php
 

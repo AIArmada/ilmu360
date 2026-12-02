@@ -350,12 +350,12 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
 
         if ($this->engineResolver->activeDriver() === 'database') {
             return array_values(Person::search($search)
-                ->query(static function (Builder $query) use ($options, $limit): Builder {
+                ->query(static function (Builder $query) use ($options): Builder {
                     if (($options['filter_by'] ?? null) === 'status:=[verified,pending]') {
                         $query->whereIn('status', ['verified', 'pending']);
                     }
 
-                    return $query->limit($limit);
+                    return $query;
                 })
                 ->get()
                 ->pluck('id')
@@ -370,6 +370,16 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 ...$options,
             ]
             : ['per_page' => $limit, ...$options];
+
+        if ($this->engineResolver->usesTypesense()) {
+            return $this->hitExtractor->collectTypesenseIds(
+                $limit,
+                static fn (int $perPage, int $page): array => Person::search($search)
+                    ->options($scoutOptions)
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+            );
+        }
 
         $rawResults = Person::search($search)
             ->options($scoutOptions)

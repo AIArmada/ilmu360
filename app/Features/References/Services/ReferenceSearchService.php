@@ -500,7 +500,6 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
         if ($this->engineResolver->activeDriver() === 'database') {
             return array_values(Reference::search($search)
-                ->query(static fn (Builder $query): Builder => $query->limit($limit))
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
@@ -514,6 +513,16 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 ...$options,
             ]
             : ['per_page' => $limit, ...$options];
+
+        if ($this->engineResolver->usesTypesense()) {
+            return $this->hitExtractor->collectTypesenseIds(
+                $limit,
+                static fn (int $perPage, int $page): array => Reference::search($search)
+                    ->options($scoutOptions)
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+            );
+        }
 
         $rawResults = Reference::search($search)
             ->options($scoutOptions)
