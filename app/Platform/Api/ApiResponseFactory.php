@@ -19,13 +19,17 @@ final class ApiResponseFactory
 
     public static function requestId(Request $request): string
     {
-        $requestId = $request->header('X-Request-ID');
+        $resolved = $request->attributes->get('api.request_id');
 
-        if (is_string($requestId) && trim($requestId) !== '') {
-            return $requestId;
+        if (is_string($resolved) && $resolved !== '') {
+            return $resolved;
         }
 
-        return (string) Str::uuid();
+        $header = $request->header('X-Request-ID');
+        $requestId = is_string($header) && trim($header) !== '' ? $header : (string) Str::uuid();
+        $request->attributes->set('api.request_id', $requestId);
+
+        return $requestId;
     }
 
     public static function errorCodeForStatus(int $status): string

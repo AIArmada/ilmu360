@@ -175,3 +175,40 @@ function debugLogAdminUser(): User
 
     return $user;
 }
+
+it('caps all matching log lines and keeps the most recent matches', function (): void {
+    $admin = debugLogAdminUser();
+    file_put_contents(debugLogTestPath(), implode(PHP_EOL, array_map(
+        static fn (int $index): string => "bounded.entry {$index}",
+        range(1, 5010),
+    )).PHP_EOL);
+
+    AdminServer::actingAs($admin)
+        ->tool(AdminReadDebugLogTool::class, ['filter' => 'bounded.entry', 'all' => true])
+        ->assertOk()
+        ->assertStructuredContent(fn ($json) => $json
+            ->where('total_matched', 5010)
+            ->where('all', false)
+            ->where('scan_truncated', false)
+            ->where('truncated', true)
+            ->where('lines.0', 'bounded.entry 11')
+            ->where('lines.4999', 'bounded.entry 5010')
+            ->count('lines', 5000)
+            ->etc());
+});
+
+it('limits scanning to the recent log window and skips a partial first line', function (): void {
+    $admin = debugLogAdminUser();
+    file_put_contents(debugLogTestPath(), 'bounded.entry '.str_repeat('x', 8 * 1024 * 1024).PHP_EOL.'bounded.entry recent'.PHP_EOL);
+
+    AdminServer::actingAs($admin)
+        ->tool(AdminReadDebugLogTool::class, ['filter' => 'bounded.entry', 'all' => true])
+        ->assertOk()
+        ->assertStructuredContent(fn ($json) => $json
+            ->where('total_matched', 1)
+            ->where('all', false)
+            ->where('scan_truncated', true)
+            ->where('truncated', true)
+            ->where('lines', ['bounded.entry recent'])
+            ->etc());
+});

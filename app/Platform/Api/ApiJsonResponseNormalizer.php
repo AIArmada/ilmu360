@@ -26,10 +26,12 @@ final readonly class ApiJsonResponseNormalizer
             return $response;
         }
 
-        $payload = $this->normalizeErrorPayload($request, $payload, $response->getStatusCode());
-        $payload = $this->appendRequestId($payload, $request);
+        $normalized = $this->normalizeErrorPayload($request, $payload, $response->getStatusCode());
+        $normalized = $this->appendRequestId($normalized, $request);
 
-        $response->setData($payload);
+        if ($normalized !== $payload) {
+            $response->setData($normalized);
+        }
 
         return $response;
     }
@@ -87,9 +89,7 @@ final readonly class ApiJsonResponseNormalizer
     private function appendRequestId(array $payload, Request $request): array
     {
         $meta = $this->meta($payload);
-        $meta['request_id'] = is_string($meta['request_id'] ?? null) && trim($meta['request_id']) !== ''
-            ? $meta['request_id']
-            : ApiResponseFactory::requestId($request);
+        $meta['request_id'] = ApiResponseFactory::requestId($request);
 
         $payload['meta'] = $meta;
 
