@@ -162,7 +162,9 @@ class AiCostResolver
             }
 
             if (is_numeric($value)) {
-                return max((float) $value, 0.0);
+                $cost = (float) $value;
+
+                return is_finite($cost) && $cost >= 0 && $cost < 1_000_000 ? $cost : null;
             }
         }
 
@@ -195,10 +197,6 @@ class AiCostResolver
         array $tokenData,
         array $context = [],
     ): ?float {
-        $hasTokenValues = collect($tokenData)->contains(
-            fn (mixed $value): bool => is_int($value) && $value > 0
-        );
-
         $rateKeysByTokenType = [
             'input_tokens' => 'input_per_million',
             'output_tokens' => 'output_per_million',
@@ -227,6 +225,14 @@ class AiCostResolver
             $usedAnyRate = true;
         }
 
+        foreach (['per_request', 'per_image', 'per_audio_second'] as $rateKey) {
+            $rate = $rates[$rateKey] ?? null;
+
+            if ($rate !== null && (! is_numeric($rate) || ! is_finite((float) $rate) || (float) $rate < 0)) {
+                return null;
+            }
+        }
+
         if (is_numeric($rates['per_request'] ?? null)) {
             $cost += (float) $rates['per_request'];
             $usedAnyRate = true;
@@ -250,15 +256,7 @@ class AiCostResolver
             }
         }
 
-        if (! $usedAnyRate && ! $hasTokenValues) {
-            return null;
-        }
-
-        if (! $usedAnyRate && $hasTokenValues) {
-            return null;
-        }
-
-        return $cost;
+        return $usedAnyRate && is_finite($cost) && $cost >= 0 && $cost < 1_000_000 ? $cost : null;
     }
 
     protected function extractModelTier(?string $model): ?string
@@ -327,9 +325,11 @@ class AiCostResolver
         }
 
         $query = AiModelPricing::query()->activeAt(now())
+            ->where('currency', 'USD')
             ->whereIn('provider', array_filter([$normalizedProvider, '*']))
             ->whereIn('operation', [$operation, '*'])
-            ->orderBy('priority');
+            ->orderBy('priority')
+            ->orderBy('id');
 
         if ($tier !== null) {
             $query->where(fn ($nested) => $nested->whereIn('tier', [$tier, '*'])->orWhereNull('tier'));

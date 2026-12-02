@@ -339,3 +339,44 @@ it('does not settle a partial price when a consumed token bucket is unpriced', f
 
     expect($resolution['cost_usd'])->toBeNull();
 });
+
+it('does not interpret non-USD pricing as USD or settle invalid charges', function (): void {
+    $resolver = app(App\Features\Ai\Services\AiCostResolver::class);
+    $tokens = [
+        'input_tokens' => 100,
+        'output_tokens' => 100,
+        'cache_write_input_tokens' => null,
+        'cache_read_input_tokens' => null,
+        'reasoning_tokens' => null,
+    ];
+
+    AiModelPricing::query()->create([
+        'provider' => 'openai',
+        'model_pattern' => 'currency-price-test',
+        'operation' => 'agent_prompt',
+        'currency' => 'MYR',
+        'input_per_million' => 2.0,
+        'output_per_million' => 6.0,
+        'status' => 'active',
+    ]);
+
+    expect($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens)['cost_usd'])->toBeNull()
+        ->and($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens, ['cost' => -1])['cost_usd'])->toBeNull();
+
+    AiModelPricing::query()->create([
+        'provider' => 'openai',
+        'model_pattern' => 'currency-price-test',
+        'operation' => 'agent_prompt',
+        'currency' => 'USD',
+        'input_per_million' => 2.0,
+        'output_per_million' => 6.0,
+        'per_request' => -0.0001,
+        'status' => 'active',
+    ]);
+
+    expect($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens)['cost_usd'])->toBeNull();
+
+    AiModelPricing::query()->where('model_pattern', 'currency-price-test')->where('currency', 'USD')->update(['per_request' => 0]);
+
+    expect($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens)['cost_usd'])->toBe(0.0008);
+});
