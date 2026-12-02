@@ -285,7 +285,7 @@ it('loads dashboard follow identifiers for all subject types in one query', func
     $this->actingAs($user);
 
     $dashboard = new UserDashboard;
-    $table = (new \\AIArmada\\Engagement\\Features\\Interactions\\Models\\Follow)->getTable();
+    $table = (new Follow)->getTable();
     DB::enableQueryLog();
     DB::flushQueryLog();
 

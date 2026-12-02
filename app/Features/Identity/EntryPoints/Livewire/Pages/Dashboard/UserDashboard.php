@@ -395,34 +395,36 @@ class UserDashboard extends Component
     #[Computed]
     public function calendarEntries(): array
     {
-        /** @var array<string, array<string, mixed>> $entries */
-        $entries = [];
-        $savedEvents = $this->savedEvents();
-        $goingEvents = $this->goingEvents();
+        return once(function (): array {
+            /** @var array<string, array<string, mixed>> $entries */
+            $entries = [];
+            $savedEvents = $this->savedEvents();
+            $goingEvents = $this->goingEvents();
 
-        foreach ($savedEvents as $event) {
-            $this->mergeEventIntoCalendarEntries($entries, $event, 'saved');
-        }
+            foreach ($savedEvents as $event) {
+                $this->mergeEventIntoCalendarEntries($entries, $event, 'saved');
+            }
 
-        foreach ($goingEvents as $event) {
-            $this->mergeEventIntoCalendarEntries($entries, $event, 'going');
-        }
+            foreach ($goingEvents as $event) {
+                $this->mergeEventIntoCalendarEntries($entries, $event, 'going');
+            }
 
-        /** @var list<array<string, mixed>> $entryList */
-        $entryList = array_values($entries);
+            /** @var list<array<string, mixed>> $entryList */
+            $entryList = array_values($entries);
 
-        /** @var list<array<string, mixed>> $sorted */
-        $sorted = collect($entryList)
-            ->sortBy([
-                ['date_key', 'asc'],
-                ['role_order', 'asc'],
-                ['starts_at_ts', 'asc'],
-                ['title', 'asc'],
-            ])
-            ->values()
-            ->all();
+            /** @var list<array<string, mixed>> $sorted */
+            $sorted = collect($entryList)
+                ->sortBy([
+                    ['date_key', 'asc'],
+                    ['role_order', 'asc'],
+                    ['starts_at_ts', 'asc'],
+                    ['title', 'asc'],
+                ])
+                ->values()
+                ->all();
 
-        return $sorted;
+            return $sorted;
+        });
     }
 
     /**
