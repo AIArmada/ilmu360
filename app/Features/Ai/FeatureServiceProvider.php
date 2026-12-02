@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Ai;
 
-use App\Features\Ai\Actions\RecordAiUsageAction;
 use App\Features\Ai\Api\AiBudget;
 use App\Features\Ai\Contributors\AiAccountLifecycleContributor;
 use App\Features\Ai\EntryPoints\Api\Admin\AiModelPricingResourceDefinition;
@@ -60,7 +59,7 @@ class FeatureServiceProvider extends FeatureModule
         ]);
 
         if (! $this->app->bound('ai.usage.listeners.registered')) {
-            Event::listen(PromptingAgent::class, [RecordAiUsageAction::class, 'starting']);
+            Event::listen(PromptingAgent::class, [RecordAiUsage::class, 'starting']);
             Event::listen(AgentPrompted::class, [RecordAiUsage::class, 'handle']);
             Event::listen(AgentStreamed::class, [RecordAiUsage::class, 'handle']);
             Event::listen(ImageGenerated::class, [RecordAiUsage::class, 'handle']);
