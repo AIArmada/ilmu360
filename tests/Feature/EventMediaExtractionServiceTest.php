@@ -2,8 +2,10 @@
 
 use App\Features\Events\Api\EventMediaExtractionSource;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
+use App\Features\Events\Persistence\EventMediaExtractionCacheStore;
 use App\Features\Events\Services\EventMediaExtractionService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
@@ -166,4 +168,35 @@ it('reserves the configured maximum exposure rather than the expected cost', fun
     ))->toThrow(RuntimeException::class, 'monthly_budget_exceeded');
 
     Http::assertNothingSent();
+});
+
+it('prevents duplicate paid extractions while an identical cache fill is active', function (): void {
+    config()->set('cache.default', 'array');
+    $cache = app(EventMediaExtractionCacheStore::class);
+    $identity = 'concurrent-extraction';
+    $lock = Cache::lock('event-media-extraction:'.$identity.':fill', 600);
+    expect($lock->get())->toBeTrue();
+
+    try {
+        expect(fn () => $cache->remember($identity, fn (): never => throw new LogicException('Duplicate paid extraction')))
+            ->toThrow(RuntimeException::class, 'AI media extraction is already in progress.');
+    } finally {
+        $lock->release();
+    }
+
+    expect($cache->remember($identity, fn (): array => ['title' => 'Cached event']))
+        ->toBe(['title' => 'Cached event'])
+        ->and($cache->remember($identity, fn (): never => throw new LogicException('Unnecessary paid extraction')))
+        ->toBe(['title' => 'Cached event']);
+});
+
+it('releases the extraction fill lock when a provider call fails', function (): void {
+    config()->set('cache.default', 'array');
+    $cache = app(EventMediaExtractionCacheStore::class);
+    $identity = 'failed-extraction';
+
+    expect(fn () => $cache->remember($identity, fn (): never => throw new RuntimeException('Provider failed')))
+        ->toThrow(RuntimeException::class, 'Provider failed')
+        ->and($cache->remember($identity, fn (): array => ['title' => 'Recovered']))
+        ->toBe(['title' => 'Recovered']);
 });
