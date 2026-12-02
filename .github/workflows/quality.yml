@@ -392,7 +392,8 @@ jobs:
             tests/Feature/ShareTracking/EffectReceiptSeamsTest.php \
             tests/Unit/Platform/ManagedDiscoveryCacheTest.php \
             tests/Feature/EventOccurrenceObserverTest.php \
-            tests/Feature/SearchIndexReconciliationTest.php
+            tests/Feature/SearchIndexReconciliationTest.php \
+            tests/Unit/Platform/NavigationBadgeMemoTest.php
 
       - name: Verify production-only Composer installation
         run: |

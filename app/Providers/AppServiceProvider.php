@@ -45,6 +45,7 @@ use App\Platform\Telemetry\SignalSchemaRegistry;
 use App\Platform\Time\DefaultUserDateTimeFormatter;
 use App\Platform\Ui\ContentVersionedJs;
 use App\Platform\Ui\Forms\AddressFields;
+use App\Platform\Ui\NavigationBadgeMemo;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Cache\SelectionCatalogCache;
 use App\Shared\Captcha\CaptchaVerifier;
@@ -137,6 +138,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->alias(VisitorCountryResolver::class, VisitorCountryResolving::class);
         $this->app->scoped(LocationSlugResolver::class);
         $this->app->scoped(AddressFields::class);
+        $this->app->scoped(NavigationBadgeMemo::class);
         $this->app->bind(UserDateTimeFormatting::class, DefaultUserDateTimeFormatter::class);
         $this->app->bind(MediaCollectionSync::class, EloquentMediaCollectionSync::class);
         $this->app->bind(ApiErrorDetailsEnricher::class, AdminValidateOnlyRemediationEnricher::class);

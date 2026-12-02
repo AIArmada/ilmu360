@@ -2,6 +2,7 @@
 
 namespace App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications;
 
+use App\Platform\Ui\NavigationBadgeMemo;
 use AIArmada\CommerceSupport\Persistence\VersionedCache;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Pages\ListMembershipApplications;
@@ -23,10 +24,6 @@ use UnitEnum;
 
 class MembershipApplicationResource extends Resource
 {
-    private static ?string $navigationBadgeScope = null;
-
-    private static ?int $pendingNavigationCount = null;
-
     #[\Override]
     protected static ?string $model = MembershipApplication::class;
 
@@ -94,11 +91,9 @@ class MembershipApplicationResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $scope = app()->bound('request') ? spl_object_hash(request()) : 'console';
-
-        if (self::$navigationBadgeScope !== $scope) {
-            self::$navigationBadgeScope = $scope;
-            self::$pendingNavigationCount = app(VersionedCache::class)->rememberInt(
+        $count = app(NavigationBadgeMemo::class)->remember(
+            static::class,
+            static fn (): int => app(VersionedCache::class)->rememberInt(
                 MembershipApplication::PENDING_COUNT_VERSION_KEY,
                 'nav_badge:membership_applications:pending:count',
                 30,
@@ -106,10 +101,8 @@ class MembershipApplicationResource extends Resource
                     ->withoutOwnerScope()
                     ->where('status', ApplicationStatus::Pending->value)
                     ->count(),
-            );
-        }
-
-        $count = self::$pendingNavigationCount ?? 0;
+            ),
+        );
 
         return $count > 0 ? (string) $count : null;
     }
@@ -121,8 +114,7 @@ class MembershipApplicationResource extends Resource
 
     public static function flushNavigationBadgeCache(): void
     {
-        self::$navigationBadgeScope = null;
-        self::$pendingNavigationCount = null;
+        app(NavigationBadgeMemo::class)->forget(static::class);
     }
 
     #[\Override]
