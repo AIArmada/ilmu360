@@ -6,6 +6,7 @@ namespace App\Features\ShareTracking\Support;
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Models\User;
 
 /**
@@ -79,11 +80,12 @@ final readonly class ShareTrackingProfile
         }
 
         $metadata = $affiliate->metadata;
+        $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
 
         return is_array($metadata)
             && ($metadata[self::KIND_KEY] ?? null) === self::KIND_MEMBER
-            && $affiliate->owner_type === $ownerType
-            && (string) $affiliate->owner_id === $ownerId;
+            && $affiliate->getAttribute($config->ownerTypeColumn) === $ownerType
+            && (string) $affiliate->getAttribute($config->ownerIdColumn) === $ownerId;
     }
 
     public static function isMarkedGuest(?Affiliate $affiliate): bool
@@ -93,11 +95,12 @@ final readonly class ShareTrackingProfile
         }
 
         $metadata = $affiliate->metadata;
+        $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
 
         return is_array($metadata)
             && ($metadata[self::KIND_KEY] ?? null) === self::KIND_GUEST
-            && $affiliate->owner_type === null
-            && $affiliate->owner_id === null;
+            && $affiliate->getAttribute($config->ownerTypeColumn) === null
+            && $affiliate->getAttribute($config->ownerIdColumn) === null;
     }
 
     /**
@@ -118,7 +121,7 @@ final readonly class ShareTrackingProfile
         $metadata = $affiliate->metadata;
 
         if (($metadata[self::KIND_KEY] ?? null) === self::KIND_GUEST) {
-            return $affiliate->owner_type === null && $affiliate->owner_id === null;
+            return self::isMarkedGuest($affiliate);
         }
 
         return $affiliate->owner instanceof User;
