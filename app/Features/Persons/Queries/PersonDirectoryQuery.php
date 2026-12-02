@@ -320,7 +320,7 @@ final readonly class PersonDirectoryQuery
     private function applySort(Builder $query, ?string $sort): Builder
     {
         return match ($sort) {
-            'name' => $query->orderBy('persons.name'),
+            'name' => $query->orderBy('persons.name')->orderBy('persons.id'),
             default => $query->publicDirectoryOrder(),
         };
     }
@@ -347,7 +347,7 @@ final readonly class PersonDirectoryQuery
             $upcomingOnly,
             $followedOnly,
             $followingPersonIds,
-        )->with([
+        )->select(['persons.id', 'persons.name', 'persons.middle_name', 'persons.family_name', 'persons.gender', 'persons.slug', 'persons.status', 'persons.speaker_status', 'persons.is_featured', 'persons.order_column', 'persons.nationality_country_id', 'persons.published_at', 'persons.verified_at', 'persons.verified_by', 'persons.allow_public_event_submission', 'persons.public_submission_locked_at', 'persons.public_submission_locked_by'])->with([
             'media' => static function (MorphMany $relation): void {
                 $relation->where('collection_name', 'profile');
             },
@@ -415,7 +415,6 @@ final readonly class PersonDirectoryQuery
         bool $appendQuery = true,
     ): LengthAwarePaginator {
         $persons = (clone $query)
-            ->select('persons.*')
             ->selectRaw('count(*) over () as matching_total')
             ->forPage($page, $perPage)
             ->get();

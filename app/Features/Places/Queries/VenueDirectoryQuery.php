@@ -314,8 +314,10 @@ final readonly class VenueDirectoryQuery
     ): Builder {
         $morphType = (new Venue)->getMorphClass();
 
+        $columns = $withDistanceProjection ? ['venues.id', 'venues.parent_venue_id', 'venues.name', 'venues.slug', 'venues.venue_type', 'venues.status', 'venues.visibility', 'venues.verified_at', 'venues.verified_by'] : ['venues.id'];
+
         if ($withDistanceProjection) {
-            $query->select('venues.*');
+            $query->select($columns);
         }
 
         if ($bounds !== null) {
@@ -352,7 +354,7 @@ final readonly class VenueDirectoryQuery
                     $longitude,
                     $radiusKm,
                     'venue_spatial',
-                    $withDistanceProjection ? ['venues.*'] : ['venues.id'],
+                    $columns,
                 );
 
                 if (! $withDistanceProjection) {
@@ -367,7 +369,7 @@ final readonly class VenueDirectoryQuery
                     $latitude,
                     $longitude,
                     'venue_distance',
-                    ['venues.*'],
+                    $columns,
                 );
             }
         }
