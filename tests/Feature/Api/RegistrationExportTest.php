@@ -299,3 +299,30 @@ test('registration export preserves chronological order across batches with iden
 
     expect($ids)->toBe([(string) $earlier->getKey(), ...$registrations->pluck('id')->sort()->values()->all()]);
 });
+
+test('registration export rejects malformed search and UUID filters before recording an export', function (array $filters, string $field): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'starts_at' => now()->addDays(7),
+    ]);
+
+    Sanctum::actingAs($user);
+
+    Gate::shouldReceive('denies')
+        ->once()
+        ->with('exportRegistrations', Mockery::type(Event::class))
+        ->andReturnFalse();
+
+    $this->getJson(route('api.registrations.export', $event).'?'.http_build_query($filters))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+
+    expect(Audit::query()->where('event', 'export_registrations')->where('auditable_id', $event->getKey())->exists())->toBeFalse();
+})->with([
+    'search array' => [['q' => ['invalid']], 'q'],
+    'occurrence' => [['occurrence' => 'invalid'], 'occurrence'],
+    'session' => [['session' => 'invalid'], 'session'],
+    'ticket' => [['ticket' => 'invalid'], 'ticket'],
+]);

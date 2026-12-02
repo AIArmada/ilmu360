@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 #[Group('RegistrationExport', 'Authenticated CSV export endpoints for institution event registrations.')]
@@ -176,6 +178,7 @@ class RegistrationExportController
      */
     private function applyFilters(Builder $query, Request $request): void
     {
+        $request->validate(['q' => ['nullable', 'string']]);
         $term = trim((string) $request->input('q', ''));
 
         if ($term !== '') {
@@ -217,17 +220,17 @@ class RegistrationExportController
             $query->whereIn('payment_status', $paymentStatuses);
         }
 
-        $occurrenceId = $this->singleInputValue($request->input('occurrence'));
+        $occurrenceId = $this->uuidInputValue($request, 'occurrence');
         if ($occurrenceId !== null) {
             $query->where('event_occurrence_id', $occurrenceId);
         }
 
-        $sessionId = $this->singleInputValue($request->input('session'));
+        $sessionId = $this->uuidInputValue($request, 'session');
         if ($sessionId !== null) {
             $query->where('event_session_id', $sessionId);
         }
 
-        $ticketTypeId = $this->singleInputValue($request->input('ticket'));
+        $ticketTypeId = $this->uuidInputValue($request, 'ticket');
         if ($ticketTypeId !== null) {
             $query->whereHas('items', fn (Builder $itemQuery): Builder => $itemQuery->where('ticket_type_id', $ticketTypeId));
         }
@@ -353,6 +356,17 @@ class RegistrationExportController
             static fn (mixed $item): ?string => is_scalar($item) && trim((string) $item) !== '' ? trim((string) $item) : null,
             $values,
         )));
+    }
+
+    private function uuidInputValue(Request $request, string $field): ?string
+    {
+        $value = $this->singleInputValue($request->input($field));
+
+        if ($value !== null && ! Str::isUuid($value)) {
+            throw ValidationException::withMessages([$field => ['The filter must be a valid UUID.']]);
+        }
+
+        return $value;
     }
 
     private function singleInputValue(mixed $value): ?string
