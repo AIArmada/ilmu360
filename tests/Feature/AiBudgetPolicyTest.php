@@ -51,6 +51,37 @@ it('denies work that would exceed the monthly budget', function () {
         ->and($decision->reasonCode)->toBe('monthly_budget_exceeded');
 });
 
+it('rejects invalid monthly budget and approval threshold configuration before reserving', function (): void {
+    $budget = app(AiBudget::class);
+
+    foreach ([null, false, 'invalid', -1, INF, NAN, '1e999'] as $invalid) {
+        config()->set('ai.budget.monthly_limit_usd', $invalid);
+        config()->set('ai.budget.privileged_approval_threshold_usd', 10.0);
+
+        expect($budget->decide('agent_prompt', 'openai', 'test', 0.0)->reasonCode)->toBe('invalid_monthly_budget');
+
+        config()->set('ai.budget.monthly_limit_usd', 100.0);
+        config()->set('ai.budget.privileged_approval_threshold_usd', $invalid);
+
+        expect($budget->decide('agent_prompt', 'openai', 'test', 1.0, actorIsPrivileged: true)->reasonCode)
+            ->toBe('invalid_privileged_approval_threshold')
+            ->and(fn () => $budget->execute('agent_prompt', 'openai', 'test', 1.0, static fn (): never => throw new LogicException('Provider must not be called.')))
+            ->toThrow(RuntimeException::class, 'invalid_privileged_approval_threshold');
+    }
+
+    expect(DB::table('ai_budget_reservations')->count())->toBe(0);
+});
+
+it('accepts numeric environment values and checks the reserved exposure against the approval threshold', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', '100.00');
+    config()->set('ai.budget.privileged_approval_threshold_usd', '0.000000015');
+
+    $budget = app(AiBudget::class);
+
+    expect($budget->decide('agent_prompt', 'openai', 'test', 0.00000001)->decision)->toBe('allow')
+        ->and($budget->decide('agent_prompt', 'openai', 'test', 0.000000014)->decision)->toBe('privileged_approval');
+});
+
 it('defers non-finite AI cost estimates', function (): void {
     expect(app(AiBudget::class)->decide('agent_prompt', 'openai', 'test', INF)->decision)->toBe('defer')
         ->and(app(AiBudget::class)->decide('agent_prompt', 'openai', 'test', NAN)->decision)->toBe('defer');

@@ -37,20 +37,26 @@ final readonly class AiBudgetPolicy implements AiBudget
             return new AiBudgetDecision('defer', 'cost_estimate_unavailable');
         }
 
-        $periodLimit = (float) config('ai.budget.monthly_limit_usd', 100.0);
-        if (! is_finite($periodLimit) || $periodLimit < 0) {
+        $periodLimit = config('ai.budget.monthly_limit_usd', 100.0);
+
+        if (! is_numeric($periodLimit) || ! is_finite((float) $periodLimit) || (float) $periodLimit < 0) {
             return new AiBudgetDecision('deny', 'invalid_monthly_budget');
         }
 
-        $periodUsage = $this->usageLedger->currentPeriodCostUsd();
+        $approvalThreshold = config('ai.budget.privileged_approval_threshold_usd', 10.0);
 
-        if (round(round($periodUsage, 8) + ceil($estimatedCostUsd * 100_000_000) / 100_000_000, 8) > $periodLimit) {
+        if (! is_numeric($approvalThreshold) || ! is_finite((float) $approvalThreshold) || (float) $approvalThreshold < 0) {
+            return new AiBudgetDecision('deny', 'invalid_privileged_approval_threshold');
+        }
+
+        $periodUsage = $this->usageLedger->currentPeriodCostUsd();
+        $reservedCost = ceil($estimatedCostUsd * 100_000_000) / 100_000_000;
+
+        if (round(round($periodUsage, 8) + $reservedCost, 8) > (float) $periodLimit) {
             return new AiBudgetDecision('deny', 'monthly_budget_exceeded');
         }
 
-        $approvalThreshold = (float) config('ai.budget.privileged_approval_threshold_usd', 10.0);
-
-        if ($estimatedCostUsd > $approvalThreshold && ! $actorIsPrivileged) {
+        if ($reservedCost > (float) $approvalThreshold && ! $actorIsPrivileged) {
             return new AiBudgetDecision('privileged_approval', 'cost_requires_privileged_approval');
         }
 
