@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Data\EventRegistrationQuestionType;
 use AIArmada\Events\Features\Catalog\Models\Event;
@@ -52,11 +51,6 @@ final class RegistrationQuestions extends Component
         'options' => '',
         'is_required' => false,
     ];
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function mount(Event $event): void
     {
