@@ -603,7 +603,8 @@ it('merges overlapping planner relationships into one calendar entry', function 
             'saved',
             'going',
         ])
-        ->and($instance->upcomingAgenda)->toHaveCount(1);
+        ->and($instance->upcomingAgenda)->toHaveCount(1)
+        ->and($instance->summaryStats())->toBe(['going_count' => 1, 'saved_count' => 1]);
 
     $instance->savedEvents();
     $instance->goingEvents();

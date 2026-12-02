@@ -4,17 +4,11 @@ declare(strict_types=1);
 
 use App\Features\Events\Models\Event;
 use App\Shared\Cache\DiscoveryCache;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
-
-final class Wave2RedisProbeJob implements ShouldQueue
-{
-    use Queueable;
-}
+use Tests\Support\Wave2RedisProbeJob;
 
 it('coordinates real Redis fills and releases locks after contention', function (): void {
     if (getenv('ILMU360_TEST_REDIS') !== '1') {

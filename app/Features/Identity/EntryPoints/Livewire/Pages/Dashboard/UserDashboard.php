@@ -67,10 +67,27 @@ class UserDashboard extends Component
     #[Computed]
     public function summaryStats(): array
     {
-        return [
-            'going_count' => $this->countCalendarEntriesForRole('going', futureOnly: true),
-            'saved_count' => $this->countCalendarEntriesForRole('saved', futureOnly: true),
-        ];
+        $counts = ['going_count' => 0, 'saved_count' => 0];
+        $nowTimestamp = now(UserDateTimeFormatter::resolveTimezone())->getTimestamp();
+
+        foreach ($this->calendarEntries() as $entry) {
+            $startsAt = $entry['starts_at_ts'] ?? null;
+            $roles = $entry['roles'] ?? [];
+
+            if (! is_int($startsAt) || $startsAt < $nowTimestamp || ! is_array($roles)) {
+                continue;
+            }
+
+            if (in_array('going', $roles, true)) {
+                $counts['going_count']++;
+            }
+
+            if (in_array('saved', $roles, true)) {
+                $counts['saved_count']++;
+            }
+        }
+
+        return $counts;
     }
 
     /**
@@ -773,30 +790,6 @@ class UserDashboard extends Component
             'is_past' => $startsAt instanceof CarbonInterface && $startsAt->copy()->timezone(UserDateTimeFormatter::resolveTimezone())->isPast(),
             'is_checkin' => $isCheckin,
         ];
-    }
-
-    protected function countCalendarEntriesForRole(string $role, bool $futureOnly = false): int
-    {
-        $timezone = UserDateTimeFormatter::resolveTimezone();
-        $nowTimestamp = now($timezone)->getTimestamp();
-        /** @var list<array<string, mixed>> $entries */
-        $entries = $this->calendarEntries();
-
-        return collect($entries)
-            ->filter(function (array $entry) use ($role, $futureOnly, $nowTimestamp): bool {
-                $roles = $entry['roles'] ?? [];
-
-                if (! is_array($roles) || ! in_array($role, $roles, true)) {
-                    return false;
-                }
-
-                if (! $futureOnly) {
-                    return true;
-                }
-
-                return is_int($entry['starts_at_ts'] ?? null) && $entry['starts_at_ts'] >= $nowTimestamp;
-            })
-            ->count();
     }
 
     protected function dateKey(?CarbonInterface $date): ?string
