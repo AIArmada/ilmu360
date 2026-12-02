@@ -232,9 +232,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 ->whereIn('status', ['verified', 'pending'])
                 ->select(['id', 'name', 'middle_name', 'family_name', 'searchable_name'])
                 ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch))
-                ->limit($this->engineResolver->resultLimit())
-                ->get();
+                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
 
             return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
         });
@@ -259,41 +257,38 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 $model->qualifyColumn('searchable_name'),
             ])
             ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch))
-            ->limit($this->engineResolver->resultLimit())
-            ->get();
+            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
 
         return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
     }
 
     /**
-     * @param  EloquentCollection<int, Person>  $rows
+     * @param  Builder<Person>  $query
      * @return list<string>
      */
-    private function scoreFuzzyCandidates(EloquentCollection $rows, string $normalizedSearch): array
+    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
     {
-        return array_values($rows
-            ->map(function (Person $person) use ($normalizedSearch): array {
-                $candidate = $this->personCandidateSearchableName($person);
-
-                if ($candidate === '') {
-                    return ['id' => (string) $person->id, 'score' => 0.0];
-                }
-
-                return [
-                    'id' => (string) $person->id,
-                    'score' => $this->fuzzyMatcher->bestScore(
-                        $normalizedSearch,
-                        [$candidate],
-                        enforceShortQuerySubstringOnTokens: true,
-                    ),
-                ];
-            })
-            ->filter(static fn (array $candidate): bool => $candidate['score'] >= 0.70)
-            ->sortByDesc('score')
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+        return $this->fuzzyMatcher->rankCandidates(
+            $query,
+            min(200, $this->engineResolver->resultLimit()),
+            0.70,
+            fn (EloquentCollection $rows): iterable => $rows->map(function (Person $person) use ($normalizedSearch): array {
+                    $candidate = $this->personCandidateSearchableName($person);
+    
+                    if ($candidate === '') {
+                        return ['id' => (string) $person->id, 'score' => 0.0];
+                    }
+    
+                    return [
+                        'id' => (string) $person->id,
+                        'score' => $this->fuzzyMatcher->bestScore(
+                            $normalizedSearch,
+                            [$candidate],
+                            enforceShortQuerySubstringOnTokens: true,
+                        ),
+                    ];
+                }),
+        );
     }
 
     /**

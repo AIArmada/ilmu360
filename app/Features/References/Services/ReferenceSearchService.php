@@ -196,46 +196,46 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             ->active()
             ->select(['id', 'title', 'parent_id', 'publisher', 'edition_label', 'edition_number', 'isbn', 'language', 'year'])
             ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch))
-            ->limit($this->engineResolver->resultLimit())
-            ->get();
+            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
 
         return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
     }
 
     /**
-     * @param  EloquentCollection<int, Reference>  $rows
+     * @param  Builder<Reference>  $query
      * @return list<string>
      */
-    private function scoreFuzzyCandidates(EloquentCollection $rows, string $normalizedSearch): array
+    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
     {
-        $authorNames = $this->inheritedAuthorNamesByReferenceId($rows);
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return array_values($rows
-            ->map(function (Reference $reference) use ($normalizedSearch, $authorNames, $maximumDistance): array {
-                $candidates = [
-                    (string) $reference->title,
-                    $authorNames[(string) $reference->getKey()] ?? '',
-                    (string) ($reference->publisher ?? ''),
-                    (string) ($reference->edition_label ?? ''),
-                    (string) ($reference->edition_number ?? ''),
-                    (string) ($reference->isbn ?? ''),
-                    (string) ($reference->language ?? ''),
-                    (string) ($reference->year ?? ''),
-                ];
+        return $this->fuzzyMatcher->rankCandidates(
+            $query,
+            min(200, $this->engineResolver->resultLimit()),
+            $minimumScore,
+            function (EloquentCollection $rows) use ($normalizedSearch, $maximumDistance): iterable {
+                $authorNames = $this->inheritedAuthorNamesByReferenceId($rows);
 
-                return [
-                    'id' => (string) $reference->id,
-                    'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                ];
-            })
-            ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
-            ->sortByDesc('score')
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+                return $rows->map(function (Reference $reference) use ($normalizedSearch, $authorNames, $maximumDistance): array {
+                    $candidates = [
+                        (string) $reference->title,
+                        $authorNames[(string) $reference->getKey()] ?? '',
+                        (string) ($reference->publisher ?? ''),
+                        (string) ($reference->edition_label ?? ''),
+                        (string) ($reference->edition_number ?? ''),
+                        (string) ($reference->isbn ?? ''),
+                        (string) ($reference->language ?? ''),
+                        (string) ($reference->year ?? ''),
+                    ];
+    
+                    return [
+                        'id' => (string) $reference->id,
+                        'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
+                    ];
+                });
+            },
+        );
     }
 
     /**
@@ -260,9 +260,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 $model->qualifyColumn('year'),
             ])
             ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch))
-            ->limit($this->engineResolver->resultLimit())
-            ->get();
+            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
 
         return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
     }

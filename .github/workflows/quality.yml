@@ -428,6 +428,7 @@ jobs:
             tests/Feature/EventEngagementLivewireTest.php \
             tests/Feature/InstitutionDirectoryQueryTest.php \
             tests/Feature/VenueSearchAndDirectoryTest.php \
+            tests/Unit/SearchServiceFallbackTest.php \
             tests/Feature/InstitutionShowPageTest.php \
             tests/Feature/PersonShowEventSaveTest.php
 

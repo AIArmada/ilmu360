@@ -101,9 +101,7 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
                 ->where('status', 'verified')
                 ->select(['id', 'name', 'slug'])
                 ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch))
-                ->limit($this->engineResolver->resultLimit())
-                ->get();
+                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
 
             return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
         });
@@ -193,30 +191,29 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
     }
 
     /**
-     * @param  EloquentCollection<int, Venue>  $rows
+     * @param  Builder<Venue>  $query
      * @return list<string>
      */
-    private function scoreFuzzyCandidates(EloquentCollection $rows, string $normalizedSearch): array
+    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
     {
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return array_values($rows
-            ->map(function (Venue $venue) use ($normalizedSearch, $maximumDistance): array {
-                $candidates = [
-                    (string) $venue->name,
-                    str_replace('-', ' ', (string) $venue->slug),
-                ];
-
-                return [
-                    'id' => (string) $venue->id,
-                    'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                ];
-            })
-            ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
-            ->sortByDesc('score')
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+        return $this->fuzzyMatcher->rankCandidates(
+            $query,
+            min(200, $this->engineResolver->resultLimit()),
+            $minimumScore,
+            fn (EloquentCollection $rows): iterable => $rows->map(function (Venue $venue) use ($normalizedSearch, $maximumDistance): array {
+                    $candidates = [
+                        (string) $venue->name,
+                        str_replace('-', ' ', (string) $venue->slug),
+                    ];
+    
+                    return [
+                        'id' => (string) $venue->id,
+                        'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
+                    ];
+                }),
+        );
     }
 }

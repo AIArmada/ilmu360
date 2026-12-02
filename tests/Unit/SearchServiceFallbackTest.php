@@ -229,7 +229,7 @@ it('keeps transposed person typos reachable through fallback candidate filtering
     expect($service->publicFuzzySearchIds('Ahmda'))->toContain((string) $person->id);
 });
 
-it('keeps exact person fuzzy matches inside the capped fallback candidate set', function () {
+it('keeps exact person fuzzy matches ahead of lower-scoring fallback candidates', function () {
     $baseService = app(PersonSearchService::class);
 
     foreach (range(1, 5) as $index) {
@@ -315,7 +315,7 @@ it('keeps transposed institution typos reachable through fallback candidate filt
     expect($service->publicFuzzySearchIds('Ahmda'))->toContain((string) $institution->id);
 });
 
-it('keeps exact institution fuzzy matches inside the capped fallback candidate set', function () {
+it('keeps exact institution fuzzy matches ahead of lower-scoring fallback candidates', function () {
     foreach (range(1, 5) as $index) {
         Institution::factory()->create([
             'name' => "Samadx Alpha {$index}",

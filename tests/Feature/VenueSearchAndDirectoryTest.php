@@ -142,3 +142,17 @@ it('keeps same-name venues in stable order across directory and search pages', f
         expect($actual)->toBe($expected);
     }
 });
+
+it('retains fuzzy venue matches beyond the configured search batch size', function (): void {
+    config()->set('discovery.search.result_limit', 50);
+
+    $venues = collect(range(1, 51))->map(static fn (int $index): Venue => Venue::factory()->create([
+        'name' => 'Dewan Samadx',
+        'slug' => 'dewan-samadx-'.$index,
+        'status' => 'verified',
+    ]));
+
+    $ids = app(VenueSearchService::class)->publicFuzzySearchIds('Dewan Samadx');
+
+    expect($ids)->toBe($venues->pluck('id')->sort()->values()->all());
+});
