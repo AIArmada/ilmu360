@@ -39,8 +39,6 @@ final readonly class EventShareCardCacheStore implements EventShareCardCache
             return $bytes;
         }
 
-        $disk->delete($path);
-
         return null;
     }
 

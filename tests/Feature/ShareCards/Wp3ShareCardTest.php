@@ -66,7 +66,7 @@ function wp3scPngSize(string $bytes): array
     return [(int) $info[0], (int) $info[1], (string) $info['mime']];
 }
 
-it('publishes reads and removes invalid revision-pinned card files through the Events cache', function (): void {
+it('publishes and reads revision-pinned card files without deleting invalid cache entries', function (): void {
     $cache = app(EventShareCardCache::class);
     $revision = 'a1b2c3d4e5f60718';
     $path = 'share-cards/share-card-'.$revision.'.png';
@@ -80,16 +80,20 @@ it('publishes reads and removes invalid revision-pinned card files through the E
     Storage::disk('public')->put($path, 'invalid');
 
     expect($cache->read($revision))->toBeNull()
-        ->and(Storage::disk('public')->exists($path))->toBeFalse();
+        ->and(Storage::disk('public')->get($path))->toBe('invalid');
+
+    $cache->publish($revision, $bytes);
+
+    expect($cache->read($revision))->toBe($bytes);
 });
 
-it('removes a cached card when storage returns a null read', function (): void {
+it('does not delete a potentially replaced cached card when storage returns a null read', function (): void {
     $revision = 'a1b2c3d4e5f60718';
     $path = 'share-cards/share-card-'.$revision.'.png';
     $disk = Mockery::mock(FilesystemAdapter::class);
     $disk->shouldReceive('exists')->once()->with($path)->andReturnTrue();
     $disk->shouldReceive('get')->once()->with($path)->andReturnNull();
-    $disk->shouldReceive('delete')->once()->with($path)->andReturnTrue();
+    $disk->shouldNotReceive('delete');
 
     Storage::shouldReceive('disk')->once()->with('public')->andReturn($disk);
 
