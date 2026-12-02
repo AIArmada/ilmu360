@@ -14,6 +14,7 @@ use App\Features\Ai\Listeners\RecordAiUsage;
 use App\Features\Ai\Models\AiModelPricing;
 use App\Features\Ai\Policies\AiModelPricingPolicy;
 use App\Features\Ai\Services\AiBudgetPolicy;
+use App\Features\Ai\Services\AiBudgetReservationContext;
 use App\Platform\Admin\FilamentResourceRegistry;
 use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\FeatureModule;
@@ -34,6 +35,7 @@ class FeatureServiceProvider extends FeatureModule
     public function register(): void
     {
         $this->app->bind(AiBudget::class, AiBudgetPolicy::class);
+        $this->app->scoped(AiBudgetReservationContext::class);
         $this->app->tag([
             AiAccountLifecycleContributor::class,
         ], AccountLifecycleContributor::TAG);

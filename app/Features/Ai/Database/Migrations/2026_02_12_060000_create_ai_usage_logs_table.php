@@ -8,9 +8,22 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (Schema::hasTable('ai_usage_logs')) {
-            return;
-        }
+        Schema::create('ai_budget_mutex', function (Blueprint $table): void {
+            $table->unsignedTinyInteger('id')->primary();
+        });
+
+        Schema::create('ai_budget_reservations', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('operation');
+            $table->string('provider')->nullable();
+            $table->string('model')->nullable();
+            $table->decimal('estimated_cost_usd', 14, 8);
+            $table->decimal('actual_cost_usd', 14, 8)->nullable();
+            $table->string('invocation_id')->nullable()->unique();
+            $table->string('provider_request_id')->nullable();
+            $table->timestampTz('settled_at')->nullable()->index();
+            $table->timestampsTz();
+        });
 
         Schema::create('ai_usage_logs', function (Blueprint $table): void {
             $table->uuid('id')->primary();

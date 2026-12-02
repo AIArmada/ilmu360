@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Ai\Actions;
 
 use App\Features\Ai\Models\AiUsageLog;
+use App\Features\Ai\Services\AiBudgetReservationContext;
 use App\Features\Ai\Services\AiCostResolver;
 use Laravel\Ai\Events\AgentPrompted;
 use Laravel\Ai\Events\AgentStreamed;
@@ -20,7 +21,11 @@ class RecordAiUsageAction
 {
     use AsAction;
 
-    public function __construct(protected AiCostResolver $aiCostResolver) {}
+    public function __construct(
+        protected AiCostResolver $aiCostResolver,
+        private AiBudgetReservationContext $reservationContext,
+        private ManageAiBudgetReservationAction $reservations,
+    ) {}
 
     public function handle(
         AgentPrompted|AgentStreamed|ImageGenerated|TranscriptionGenerated|EmbeddingsGenerated|Reranked|AudioGenerated $event
@@ -43,10 +48,21 @@ class RecordAiUsageAction
             $payload = $this->payloadFromAudioGenerated($event);
         }
 
-        AiUsageLog::query()->firstOrCreate(
+        $log = AiUsageLog::query()->firstOrCreate(
             ['invocation_id' => $payload['invocation_id']],
             $payload,
         );
+
+        $reservationId = $this->reservationContext->current();
+
+        if ($reservationId !== null && $event instanceof AgentPrompted && ! $event instanceof AgentStreamed) {
+            $cost = $log->getAttribute('cost_usd');
+            $this->reservations->recordInvocation(
+                $reservationId,
+                $event->invocationId,
+                is_numeric($cost) ? (float) $cost : null,
+            );
+        }
     }
 
     /**

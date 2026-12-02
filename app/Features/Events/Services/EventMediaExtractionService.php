@@ -90,27 +90,20 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
                 }
             }
 
-            $budgetDecision = $this->aiBudget->decide(
+            $attachment = $this->resolveAttachment($source);
+
+            $response = $this->aiBudget->execute(
                 operation: 'event_media_extraction',
                 provider: $resolvedProvider,
                 model: $resolvedModel,
                 estimatedCostUsd: (float) config('ai.budget.estimates.event_media_extraction', 0.05),
-            );
-
-            if ($budgetDecision->decision !== 'allow') {
-                throw new RuntimeException('AI media extraction is unavailable: '.$budgetDecision->reasonCode.'.');
-            }
-
-            try {
-                $response = EventMediaExtractionAgent::make(context: $context)->prompt(
+                callback: fn () => EventMediaExtractionAgent::make(context: $context)->prompt(
                     prompt: 'Extract event details from this event poster/image/pdf into structured fields for a submission form.',
-                    attachments: [$this->resolveAttachment($source)],
+                    attachments: [$attachment],
                     provider: $resolvedProvider,
                     model: $resolvedModel,
-                );
-            } catch (Throwable $exception) {
-                throw new RuntimeException('Failed to extract event data from media.', (int) $exception->getCode(), previous: $exception);
-            }
+                ),
+            );
 
             return $this->extractResponsePayload($response);
         };
