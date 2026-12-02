@@ -204,16 +204,16 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             min(200, $this->engineResolver->resultLimit()),
             $minimumScore,
             fn (EloquentCollection $rows): iterable => $rows->map(function (Venue $venue) use ($normalizedSearch, $maximumDistance): array {
-                    $candidates = [
-                        (string) $venue->name,
-                        str_replace('-', ' ', (string) $venue->slug),
-                    ];
-    
-                    return [
-                        'id' => (string) $venue->id,
-                        'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                    ];
-                }),
+                $candidates = [
+                    (string) $venue->name,
+                    str_replace('-', ' ', (string) $venue->slug),
+                ];
+
+                return [
+                    'id' => (string) $venue->id,
+                    'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
+                ];
+            }),
         );
     }
 }

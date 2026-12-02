@@ -228,7 +228,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                         (string) ($reference->language ?? ''),
                         (string) ($reference->year ?? ''),
                     ];
-    
+
                     return [
                         'id' => (string) $reference->id,
                         'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),

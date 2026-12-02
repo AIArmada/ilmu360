@@ -15,6 +15,7 @@ final class DatabaseFuzzyMatcher
 {
     /**
      * @template TModel of Model
+     *
      * @param  Builder<TModel>  $query
      * @param  Closure(EloquentCollection<int, TModel>): iterable<array{id: string, score: float}>  $scoreBatch
      * @return list<string>

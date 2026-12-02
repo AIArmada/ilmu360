@@ -289,16 +289,16 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             min(200, $this->engineResolver->resultLimit()),
             $minimumScore,
             fn (EloquentCollection $rows): iterable => $rows->map(function (Institution $institution) use ($normalizedSearch, $maximumDistance): array {
-                    $candidates = [
-                        (string) $institution->name,
-                        ...$institution->names->map(static fn (InstitutionName $name): string => (string) $name->full_name)->all(),
-                    ];
-    
-                    return [
-                        'id' => (string) $institution->id,
-                        'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                    ];
-                }),
+                $candidates = [
+                    (string) $institution->name,
+                    ...$institution->names->map(static fn (InstitutionName $name): string => (string) $name->full_name)->all(),
+                ];
+
+                return [
+                    'id' => (string) $institution->id,
+                    'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
+                ];
+            }),
         );
     }
 

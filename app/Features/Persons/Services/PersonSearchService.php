@@ -273,21 +273,21 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             min(200, $this->engineResolver->resultLimit()),
             0.70,
             fn (EloquentCollection $rows): iterable => $rows->map(function (Person $person) use ($normalizedSearch): array {
-                    $candidate = $this->personCandidateSearchableName($person);
-    
-                    if ($candidate === '') {
-                        return ['id' => (string) $person->id, 'score' => 0.0];
-                    }
-    
-                    return [
-                        'id' => (string) $person->id,
-                        'score' => $this->fuzzyMatcher->bestScore(
-                            $normalizedSearch,
-                            [$candidate],
-                            enforceShortQuerySubstringOnTokens: true,
-                        ),
-                    ];
-                }),
+                $candidate = $this->personCandidateSearchableName($person);
+
+                if ($candidate === '') {
+                    return ['id' => (string) $person->id, 'score' => 0.0];
+                }
+
+                return [
+                    'id' => (string) $person->id,
+                    'score' => $this->fuzzyMatcher->bestScore(
+                        $normalizedSearch,
+                        [$candidate],
+                        enforceShortQuerySubstringOnTokens: true,
+                    ),
+                ];
+            }),
         );
     }
 
