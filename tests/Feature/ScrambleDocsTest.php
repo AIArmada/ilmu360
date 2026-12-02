@@ -114,7 +114,9 @@ it('publishes the docs surface on the api host', function () {
         ->and((string) $response->headers->get('Vary'))->toContain('Accept');
 
     $originalEnvironment = app()->environment();
+    $originalFingerprint = config('scramble.release_fingerprint');
     app()['env'] = 'production';
+    config()->set('scramble.release_fingerprint', 'production-docs-test');
 
     try {
         $this->get('https://api.ilmu360.test/docs', [
@@ -126,6 +128,7 @@ it('publishes the docs surface on the api host', function () {
         ])->assertOk();
     } finally {
         app()['env'] = $originalEnvironment;
+        config()->set('scramble.release_fingerprint', $originalFingerprint);
     }
 });
 
@@ -896,4 +899,28 @@ it('uses the configured immutable release fingerprint while retaining config inv
 
     config()->set('scramble.release_fingerprint', 'release-two');
     expect($resolver->current())->not->toBe($first);
+});
+
+it('requires an immutable documentation release fingerprint outside development and testing', function (): void {
+    $originalEnvironment = app()->environment();
+    $originalFingerprint = config('scramble.release_fingerprint');
+    $resolver = app(ApiDocumentationVersionResolver::class);
+
+    try {
+        foreach (['production', 'staging'] as $environment) {
+            app()['env'] = $environment;
+
+            foreach ([null, '', '   '] as $invalid) {
+                config()->set('scramble.release_fingerprint', $invalid);
+
+                expect(fn () => $resolver->current())->toThrow(RuntimeException::class, 'An immutable API documentation release fingerprint is required');
+            }
+
+            config()->set('scramble.release_fingerprint', 'immutable-release');
+            expect($resolver->current())->toBe($resolver->current());
+        }
+    } finally {
+        app()['env'] = $originalEnvironment;
+        config()->set('scramble.release_fingerprint', $originalFingerprint);
+    }
 });
