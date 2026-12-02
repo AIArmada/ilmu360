@@ -20,6 +20,7 @@ use App\Host\Pango\ShareCards\PangoShareCardRenderer;
 use App\Shared\Media\ShareCards\ShareCardRenderer;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\ShareCards\Wp3ScThrowingPresenter;
@@ -93,6 +94,24 @@ it('removes a cached card when storage returns a null read', function (): void {
     Storage::shouldReceive('disk')->once()->with('public')->andReturn($disk);
 
     expect(app(EventShareCardCache::class)->read($revision))->toBeNull();
+});
+
+it('falls back without rendering while another worker owns the revision lock', function (): void {
+    config()->set('share-cards.prewarm_on_save', false);
+    $event = wp3scEvent();
+    $occurrence = $this->cards->resolveOccurrence($event, null);
+    $timezone = $this->cards->resolveDisplayTimezone($event);
+    $revision = $this->cards->contentRevision($event, $occurrence, 'ms', $timezone);
+    $lock = Cache::lock("share-card:render:{$revision}", 300);
+
+    expect($lock->get())->toBeTrue();
+
+    try {
+        expect($this->cards->renderForRequest($event, $occurrence, 'ms', $timezone))
+            ->toBe(['bytes' => null, 'revision' => $revision, 'cached' => false]);
+    } finally {
+        $lock->release();
+    }
 });
 
 it('serves a reachable immutable 1200x630 card', function (): void {

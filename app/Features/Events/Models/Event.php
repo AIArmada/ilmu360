@@ -1248,9 +1248,9 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $query
             ->with([
                 'institution',
-                'institution.addresses',
+                'institution.addresses.areaAssignments.area',
                 'venue',
-                'venue.addresses',
+                'venue.addresses.areaAssignments.area',
                 'primaryLocation',
                 'primaryLocationVenue.addresses.areaAssignments.area',
                 'persons',
@@ -1263,6 +1263,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                 'timeExpressions',
                 'links',
                 'audiences',
+                'languages',
             ])
             ->whereNotNull('events.published_at')
             ->whereIn('events.status', self::PUBLIC_STATUSES)

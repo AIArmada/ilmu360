@@ -153,6 +153,7 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
+            ->with(['names', 'addresses'])
             ->whereIn('institutions.status', InstitutionStatus::publiclyVisibleValues());
     }
 

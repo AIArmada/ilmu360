@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
@@ -330,15 +331,28 @@ final readonly class ShareCardService implements EventShareCardPrewarm
                 return ['bytes' => $cached, 'revision' => $revision, 'cached' => true];
             }
 
-            $result = $this->render($event, $occurrence, $locale, $displayTimezone);
+            $lock = Cache::lock("share-card:render:{$revision}", 300);
+            $lock->block(2);
 
-            if (! $result->ok || ! is_string($result->pngBytes) || $result->pngBytes === '') {
-                return ['bytes' => null, 'revision' => $revision, 'cached' => false];
+            try {
+                $cached = $this->shareCardCache->read($revision);
+
+                if (is_string($cached)) {
+                    return ['bytes' => $cached, 'revision' => $revision, 'cached' => true];
+                }
+
+                $result = $this->render($event, $occurrence, $locale, $displayTimezone);
+
+                if (! $result->ok || ! is_string($result->pngBytes) || $result->pngBytes === '') {
+                    return ['bytes' => null, 'revision' => $revision, 'cached' => false];
+                }
+
+                $this->shareCardCache->publish($revision, $result->pngBytes);
+
+                return ['bytes' => $result->pngBytes, 'revision' => $revision, 'cached' => false];
+            } finally {
+                $lock->release();
             }
-
-            $this->shareCardCache->publish($revision, $result->pngBytes);
-
-            return ['bytes' => $result->pngBytes, 'revision' => $revision, 'cached' => false];
         } catch (Throwable) {
             // Bounded operational failure: cache, storage, presenter, and
             // render faults resolve to the honest cover fallback at the

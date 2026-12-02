@@ -8,6 +8,9 @@ use App\Features\Events\Api\EventShareCardCache;
 use App\Features\Events\Api\ShareCardCachePruneResult;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use League\Flysystem\Local\LocalFilesystemAdapter;
+use RuntimeException;
+use Illuminate\Support\Str;
 use Throwable;
 
 final readonly class EventShareCardCacheStore implements EventShareCardCache
@@ -48,11 +51,20 @@ final readonly class EventShareCardCacheStore implements EventShareCardCache
     {
         $disk = Storage::disk((string) config('share-cards.disk', 'public'));
         $path = $this->pathForRevision($revision);
-        $temporaryPath = $path.'.tmp-'.getmypid();
+        if (! $disk->getAdapter() instanceof LocalFilesystemAdapter) {
+            if (! $disk->put($path, $bytes)) {
+                throw new RuntimeException('Share-card upload failed.');
+            }
+
+            return;
+        }
+
+        $temporaryPath = $path.'.tmp-'.Str::uuid();
 
         try {
-            $disk->put($temporaryPath, $bytes);
-            $disk->move($temporaryPath, $path);
+            if (! $disk->put($temporaryPath, $bytes) || ! $disk->move($temporaryPath, $path)) {
+                throw new RuntimeException('Share-card publication failed.');
+            }
         } finally {
             try {
                 $disk->delete($temporaryPath);
