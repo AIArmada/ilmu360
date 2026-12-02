@@ -67,27 +67,14 @@ class UserDashboard extends Component
     #[Computed]
     public function summaryStats(): array
     {
-        $counts = ['going_count' => 0, 'saved_count' => 0];
         $nowTimestamp = now(UserDateTimeFormatter::resolveTimezone())->getTimestamp();
+        $isUpcoming = static fn (PlannerEventCard $event): bool => $event->startsAt !== null
+            && $event->startsAt->getTimestamp() >= $nowTimestamp;
 
-        foreach ($this->calendarEntries() as $entry) {
-            $startsAt = $entry['starts_at_ts'] ?? null;
-            $roles = $entry['roles'] ?? [];
-
-            if (! is_int($startsAt) || $startsAt < $nowTimestamp || ! is_array($roles)) {
-                continue;
-            }
-
-            if (in_array('going', $roles, true)) {
-                $counts['going_count']++;
-            }
-
-            if (in_array('saved', $roles, true)) {
-                $counts['saved_count']++;
-            }
-        }
-
-        return $counts;
+        return [
+            'going_count' => $this->goingEvents()->filter($isUpcoming)->count(),
+            'saved_count' => $this->savedEvents()->filter($isUpcoming)->count(),
+        ];
     }
 
     /**

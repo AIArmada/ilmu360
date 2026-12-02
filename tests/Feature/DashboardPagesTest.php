@@ -643,6 +643,7 @@ it('merges overlapping planner relationships into one calendar entry', function 
     try {
         expect($instance->savedEvents())->toHaveCount(1)
             ->and($instance->goingEvents())->toHaveCount(1)
+            ->and($instance->summaryStats())->toBe(['going_count' => 1, 'saved_count' => 1])
             ->and(DB::getQueryLog())->toBeEmpty();
     } finally {
         DB::disableQueryLog();
