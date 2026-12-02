@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Support\AddressingTableResolver;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
 use App\Features\Discovery\Services\EventSearchFilterRules;
 use App\Features\Discovery\Services\EventSearchService;
@@ -13,7 +14,6 @@ use App\Features\Places\Queries\VenueDirectoryQuery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
-use AIArmada\Addressing\Support\AddressingTableResolver;
 
 function spatialTestVenue(string $name, float $latitude, float $longitude): Venue
 {

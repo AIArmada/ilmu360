@@ -729,7 +729,7 @@ final readonly class PublicScheduleDiscoveryService
             array_values($eventIds),
             withOccurrenceReferences: $withOccurrenceReferences,
             distanceByEventId: $distanceByEventId->all(),
-            occurrenceIds: $facts->map(static fn (EventScheduleFact $fact): string => $fact->occurrenceId)->unique()->values()->all(),
+            occurrenceIds: array_values($facts->map(static fn (EventScheduleFact $fact): string => $fact->occurrenceId)->unique()->all()),
         );
         $this->primeVenueAddresses($events);
         $eventsById = $events->keyBy(static fn (Event $event): string => (string) $event->getKey());
