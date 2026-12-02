@@ -6,33 +6,56 @@ namespace App\Features\Community\Queries;
 
 use App\Features\Community\Models\CommunityRelease;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 
-/**
- * Public reader for community releases: latest release cells plus honest
- * insufficient-data/freshness states. Cells are coarse by construction;
- * no subject-level or precise recent drilldown exists on any public
- * read surface.
- */
 final class CommunityReleaseReader
 {
-    /**
-     * @return array<string, mixed>
-     */
+    /** @return array<string, mixed> */
     public function latest(): array
     {
-        // Latest PERIOD wins over latest publish: a later publication of an
-        // older month must never displace the current release on the public
-        // surface.
-        $release = CommunityRelease::query()
+        $query = CommunityRelease::query()
+            ->useWritePdo()
             ->orderByDesc('period_end')
             ->orderByDesc('published_at')
-            ->first();
+            ->orderByDesc('id');
 
+        $payload = $query->getConnection()->transactionLevel() > 0
+            ? $this->payload($query->first())
+            : $this->cachedPayload($query);
+
+        $payload['freshness']['read_at'] = CarbonImmutable::now('UTC')->toIso8601String();
+
+        return $payload;
+    }
+
+    /**
+     * @param  Builder<CommunityRelease>  $query
+     * @return array{status: string, freshness: array<string, string|null>, period?: array{start: string, end: string}, sharer_count?: int, participant_count?: int, cells?: array<string, mixed>, message?: string}
+     */
+    private function cachedPayload(Builder $query): array
+    {
+        $id = (clone $query)->value('id');
+
+        if (! is_string($id)) {
+            return $this->payload(null);
+        }
+
+        return Cache::remember(
+            'community-release:public:'.$id,
+            now()->addDay(),
+            fn (): array => $this->payload(CommunityRelease::query()->useWritePdo()->find($id)),
+        );
+    }
+
+    /** @return array{status: string, freshness: array<string, string|null>, period?: array{start: string, end: string}, sharer_count?: int, participant_count?: int, cells?: array<string, mixed>, message?: string} */
+    private function payload(?CommunityRelease $release): array
+    {
         if (! $release instanceof CommunityRelease) {
             return [
                 'status' => 'insufficient-data',
                 'message' => 'No community release has been published yet.',
-                'freshness' => ['read_at' => CarbonImmutable::now('UTC')->toIso8601String()],
+                'freshness' => [],
             ];
         }
 
@@ -42,10 +65,7 @@ final class CommunityReleaseReader
             'sharer_count' => (int) $release->sharer_count,
             'participant_count' => (int) $release->participant_count,
             'cells' => $release->cells,
-            'freshness' => [
-                'published_at' => $release->published_at?->toIso8601String(),
-                'read_at' => CarbonImmutable::now('UTC')->toIso8601String(),
-            ],
+            'freshness' => ['published_at' => $release->published_at?->toIso8601String()],
         ];
     }
 }

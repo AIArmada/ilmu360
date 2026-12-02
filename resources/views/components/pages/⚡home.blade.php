@@ -498,7 +498,7 @@ new
                         <div class="rounded-2xl border border-white/80 bg-white/95 p-3 shadow-lg shadow-[#759a81]/20 backdrop-blur-sm">
                             <div class="flex items-center gap-3">
                                 @if($featuredMapLocation['event']->card_image_url)
-                                    <img src="{{ $featuredMapLocation['event']->card_image_url }}" alt="" loading="lazy" class="h-14 w-14 shrink-0 rounded-xl object-cover">
+                                    <img src="{{ $featuredMapLocation['event']->card_image_url }}" alt="" loading="lazy" decoding="async" class="h-14 w-14 shrink-0 rounded-xl object-cover">
                                 @endif
                                 <div class="min-w-0 flex-1">
                                     <p class="line-clamp-2 text-xs font-bold text-[#19392f]">{{ $featuredMapLocation['event']->title }}</p>
@@ -558,7 +558,7 @@ new
                 @forelse($this->featuredPersons as $person)
                     @php($personFormattedName = $person->formatted_name)
                     <a href="{{ route('persons.show', $person) }}" wire:navigate wire:key="home-speaker-{{ $person->id }}" class="group relative aspect-[0.82] min-h-[10rem] overflow-hidden rounded-xl border border-white/35 bg-[#153d31]/55 shadow-lg shadow-black/15 sm:aspect-[0.58] sm:min-h-[10rem]">
-                        <img src="{{ $person->public_main_url }}" alt="{{ $personFormattedName }}" loading="lazy" class="absolute inset-0 h-full w-full object-cover object-top opacity-95 transition duration-500 group-hover:scale-[1.03]">
+                        <img src="{{ $person->public_main_url }}" alt="{{ $personFormattedName }}" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full object-cover object-top opacity-95 transition duration-500 group-hover:scale-[1.03]">
                         <div class="absolute inset-0 bg-gradient-to-t from-[#05251d]/95 via-[#05251d]/10 to-transparent"></div>
                         <span class="absolute inset-x-2.5 bottom-2.5 line-clamp-2 text-[0.66rem] font-bold leading-tight text-white sm:text-xs">{{ $personFormattedName }}</span>
                     </a>

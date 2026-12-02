@@ -5,9 +5,18 @@ use App\Features\Institutions\Api\InstitutionHomepageStats;
 use App\Features\References\Api\ReferenceHomepageStats;
 use App\Features\Events\Api\EventHomepageStats;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Lazy;
 use Livewire\Component;
 
-new class extends Component {
+new
+#[Lazy]
+class extends Component {
+    public function placeholder(): string
+    {
+        return '<div role="status" aria-label="'.e(__('Loading statistics')).'" class="mx-auto h-44 max-w-6xl animate-pulse rounded-[1.75rem] border border-[#e4e9e2] bg-white lg:h-[88px]"></div>';
+    }
+
+
     #[Computed]
     public function events(): int
     {

@@ -423,6 +423,7 @@ jobs:
             tests/Feature/PublicDirectoryPerformanceTest.php \
             tests/Feature/DirectoryCardFollowTest.php \
             tests/Feature/EventCardEngagementTest.php \
+            tests/Feature/Community/CommunityReleaseTest.php \
             tests/Feature/EventEngagementLivewireTest.php \
             tests/Feature/InstitutionDirectoryQueryTest.php \
             tests/Feature/VenueSearchAndDirectoryTest.php \
