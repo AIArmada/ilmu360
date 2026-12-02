@@ -64,12 +64,12 @@ it('batch reads saved and going state without changing the per-event counts', fu
     $queries = collect(DB::getQueryLog())->filter(static fn (array $entry): bool => str_contains((string) $entry['query'], 'account_matches'));
     DB::disableQueryLog();
 
-    expect($queries)->toHaveCount(2);
-    expect(array_keys($states))->toBe([
-        (string) $savedOnly->getKey(),
-        (string) $goingOnly->getKey(),
-        (string) $empty->getKey(),
-    ])
+    expect($queries)->toHaveCount(2)
+        ->and(array_keys($states))->toBe([
+            (string) $savedOnly->getKey(),
+            (string) $goingOnly->getKey(),
+            (string) $empty->getKey(),
+        ])
         ->and($states[(string) $savedOnly->getKey()]->isSaved)->toBeTrue()
         ->and($states[(string) $savedOnly->getKey()]->isGoing)->toBeFalse()
         ->and($states[(string) $savedOnly->getKey()]->savesCount)->toBe(2)
@@ -148,11 +148,11 @@ it('batch reads follow state with counts and without inactive rows', function ()
     $queries = collect(DB::getQueryLog())->filter(static fn (array $entry): bool => str_contains((string) $entry['query'], 'account_matches'));
     DB::disableQueryLog();
 
-    expect($queries)->toHaveCount(1);
-    expect(array_keys($states))->toBe([
-        (string) $followed->getKey(),
-        (string) $notFollowed->getKey(),
-    ])
+    expect($queries)->toHaveCount(1)
+        ->and(array_keys($states))->toBe([
+            (string) $followed->getKey(),
+            (string) $notFollowed->getKey(),
+        ])
         ->and($states[(string) $followed->getKey()]->isFollowing)->toBeTrue()
         ->and($states[(string) $followed->getKey()]->followersCount)->toBe(2)
         ->and($states[(string) $notFollowed->getKey()]->isFollowing)->toBeFalse()
