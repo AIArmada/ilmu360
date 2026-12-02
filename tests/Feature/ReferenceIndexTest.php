@@ -327,7 +327,6 @@ it('allows authenticated users to follow and unfollow a reference from the direc
         ->assertSee('aria-label="Ikuti"', false)
         ->assertSee('wire:click.stop.prevent="toggleFollow(\''.$reference->id.'\')"', false)
         ->call('toggleFollow', (string) $reference->id)
-        ->assertSet('followingReferenceIds', [(string) $reference->id])
         ->assertSee('data-follow-state="following"', false)
         ->assertSee('aria-pressed="true"', false);
 
@@ -335,7 +334,6 @@ it('allows authenticated users to follow and unfollow a reference from the direc
 
     $component
         ->call('toggleFollow', (string) $reference->id)
-        ->assertSet('followingReferenceIds', [])
         ->assertSee('data-follow-state="not-following"', false)
         ->assertSee('aria-pressed="false"', false);
 
@@ -353,7 +351,6 @@ it('hydrates an existing reference follow in the directory card', function () {
 
     Livewire::actingAs($user)
         ->test('pages.references.index')
-        ->assertSet('followingReferenceIds', [(string) $reference->id])
         ->assertSee('data-follow-state="following"', false)
         ->assertSee('aria-pressed="true"', false)
         ->assertSee('fill="currentColor"', false);

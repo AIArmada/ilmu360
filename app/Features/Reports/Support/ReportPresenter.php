@@ -11,7 +11,7 @@ use WeakMap;
 
 class ReportPresenter
 {
-    /** @var WeakMap<Report, ReportSubject|null> */
+    /** @var WeakMap<Report, array{?ReportSubject}> */
     private WeakMap $resolvedSubjects;
 
     public function __construct()
@@ -47,7 +47,7 @@ class ReportPresenter
             $subjects = $resolver->findMany($type, $ids);
 
             foreach ($records as $report) {
-                $this->resolvedSubjects[$report] = $subjects[(string) $report->entity_id] ?? null;
+                $this->resolvedSubjects[$report] = [$subjects[(string) $report->entity_id] ?? null];
             }
         }
     }
@@ -57,12 +57,11 @@ class ReportPresenter
         $presenter = app(self::class);
 
         if ($presenter->resolvedSubjects->offsetExists($report)) {
-            return $presenter->resolvedSubjects[$report];
+            return $presenter->resolvedSubjects[$report][0];
         }
 
-        return $presenter->resolvedSubjects[$report] = app(ReportSubjectResolver::class)->find(
-            (string) $report->entity_type,
-            (string) $report->entity_id,
-        );
+        $presenter->preload([$report]);
+
+        return $presenter->resolvedSubjects[$report][0];
     }
 }

@@ -260,7 +260,7 @@ it('loads the accounts for the AI usage log user column in one query', function 
         ]);
     }
 
-    $table = Livewire::actingAs($administrator)->test(ListAiUsageLogs::class);
+    $table = Livewire::actingAs($administrator)->test(ListAiUsageLogs::class)->call('loadTable');
     $columns = collect($table->get('tableColumns'))
         ->map(function (array $column): array {
             if ($column['label'] === 'User') {

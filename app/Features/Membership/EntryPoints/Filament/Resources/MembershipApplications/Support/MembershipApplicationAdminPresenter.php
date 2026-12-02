@@ -18,7 +18,7 @@ use WeakMap;
 
 final class MembershipApplicationAdminPresenter
 {
-    /** @var WeakMap<MembershipApplication, MembershipSubject|null> */
+    /** @var WeakMap<MembershipApplication, array{?MembershipSubject}> */
     private WeakMap $resolvedSubjects;
 
     public function __construct()
@@ -35,7 +35,7 @@ final class MembershipApplicationAdminPresenter
             $type = $application->subjectType();
 
             if (! in_array($type, [MemberSubjectType::Institution, MemberSubjectType::Person], true)) {
-                $this->resolvedSubjects[$application] = null;
+                $this->resolvedSubjects[$application] = [null];
 
                 continue;
             }
@@ -50,7 +50,7 @@ final class MembershipApplicationAdminPresenter
             $subjects = $catalog->applicationSubjects(MemberSubjectType::from($type), $ids);
 
             foreach ($records as $record) {
-                $this->resolvedSubjects[$record] = $subjects[(string) $record->subject_id] ?? null;
+                $this->resolvedSubjects[$record] = [$subjects[(string) $record->subject_id] ?? null];
             }
         }
     }
@@ -207,6 +207,6 @@ final class MembershipApplicationAdminPresenter
             $presenter->preload([$application]);
         }
 
-        return $presenter->resolvedSubjects[$application];
+        return $presenter->resolvedSubjects[$application][0];
     }
 }

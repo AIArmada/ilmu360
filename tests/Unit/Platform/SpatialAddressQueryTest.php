@@ -40,6 +40,10 @@ function makePostgresEloquentBuilder(string $modelClass): EloquentBuilder
         ),
     );
 
+    $mockConnection->shouldReceive('table')->andReturnUsing(
+        static fn (string $table): QueryBuilder => $mockConnection->query()->from($table),
+    );
+
     /** @var EloquentBuilder<TModel> $builder */
     $builder = new EloquentBuilder(
         new QueryBuilder(

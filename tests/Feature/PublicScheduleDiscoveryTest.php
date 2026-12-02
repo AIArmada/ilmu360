@@ -5,7 +5,7 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
-use App\Features\Discovery\Services\EventSearchService;
+use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
@@ -594,7 +594,7 @@ it('does not render stale search ids from the discovery fallback or nearby path'
         total: 1,
     );
 
-    $this->mock(EventSearchService::class, function (MockInterface $mock) use ($hitIds): void {
+    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($hitIds): void {
         $mock->shouldReceive('searchIds')->once()->andReturn($hitIds);
         $mock->shouldReceive('searchNearbyIds')->once()->andReturn($hitIds);
     });
@@ -679,7 +679,7 @@ it('starts fallback candidate paging at page one and continues past stale search
     ]);
     $id = (string) $event->getKey();
 
-    $this->mock(EventSearchService::class, function (MockInterface $mock) use ($id): void {
+    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($id): void {
         $mock->shouldReceive('searchIds')->once()
             ->with('Different Fuzzy Candidate', ['time_scope' => 'all'], 100, 'time', 1)
             ->andReturn(new EventSearchHitIds([], total: 0, candidateTotal: 101));
