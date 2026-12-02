@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Features\Events\Persistence;
 
 use Closure;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
@@ -28,10 +27,8 @@ final readonly class EventMediaExtractionCacheStore
 
         $lock = Cache::lock($key.':fill', 600);
 
-        try {
-            $lock->block(3);
-        } catch (LockTimeoutException $exception) {
-            throw new RuntimeException('AI media extraction is already in progress. Retry shortly.', previous: $exception);
+        if (! $lock->get()) {
+            throw new RuntimeException('AI media extraction is already in progress. Retry shortly.');
         }
 
         try {
