@@ -14,7 +14,6 @@ use Laravel\Ai\Events\EmbeddingsGenerated;
 use Laravel\Ai\Events\ImageGenerated;
 use Laravel\Ai\Events\Reranked;
 use Laravel\Ai\Events\TranscriptionGenerated;
-use Laravel\Ai\Responses\AgentResponse;
 use Laravel\Ai\Responses\Data\TextUsage;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -73,7 +72,7 @@ class RecordAiUsageAction
     {
         $response = $event->response;
 
-        if (! $response instanceof AgentResponse || $response->meta->provider !== 'openai' || $response->steps->count() !== 1) {
+        if ($response->meta->provider !== 'openai' || $response->steps->count() !== 1) {
             return null;
         }
 
