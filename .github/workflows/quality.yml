@@ -217,6 +217,13 @@ jobs:
       - name: Check Commerce namespace references
         run: php tools/commerce-contract-check.php ../commerce
 
+      - name: Inspect owner scope and dependency call sites
+        if: github.event_name == 'pull_request' && github.event.pull_request.draft
+        run: |
+          git grep -n -F -C 3 'OwnerContext::setForRequest(null)' -- app || test "$?" -eq 1
+          git grep -n -F -C 3 'withoutGlobalScope(OwnerScope::class)' -- app || test "$?" -eq 1
+          git grep -n -E 'AIArmada\\\\(Promotions|Tax|Cashier)\\\\|Clockwork\\\\|clockwork\(' -- app bootstrap routes config tests || test "$?" -eq 1
+
   phpstan:
     name: PHPStan
     needs: [changes, dependencies]
@@ -331,11 +338,11 @@ jobs:
 
       - name: Inspect dependency requirements
         run: |
-          composer why aiarmada/promotions
-          composer why aiarmada/tax
-          composer why aiarmada/cashier
-          composer why itsgoingd/clockwork
-          composer why spatie/laravel-activitylog
+          for package in aiarmada/promotions aiarmada/tax aiarmada/cashier itsgoingd/clockwork spatie/laravel-activitylog; do
+            if composer show "$package" --quiet; then
+              composer why "$package"
+            fi
+          done
 
       - name: Run focused Commerce integration tests
         run: |
