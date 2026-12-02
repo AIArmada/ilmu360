@@ -747,7 +747,7 @@
                                         $isGoing = in_array((string) $event->getKey(), $goingEventIds, true);
                                     @endphp
 
-                                    <x-events.card :isolated-engagement="true" :refresh-engagement-listing="(bool) ($saved_only || $going_only)"
+                                    <x-events.card
                                         :event="$event"
                                         :url="$eventUrl"
                                         :title="$scheduleTitle"

@@ -2,15 +2,13 @@
 
 use App\Features\Events\Api\Enums\EventFormat;
 
-use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use App\Features\Engagement\Api\EventEngagement;
+use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Events\Support\PublicScheduleLeaf;
-use App\Features\Engagement\EntryPoints\Livewire\Concerns\TogglesEventGoing;
 use App\Features\Events\Models\Event;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
-use App\Shared\Auth\IntendedRedirect;
 use App\Features\Events\Services\EventDetailPresenter;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
@@ -25,8 +23,6 @@ new
     #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu di Malaysia')]
     class extends Component
     {
-        use TogglesEventGoing;
-
         /** @return \Illuminate\Support\Collection<int, PublicScheduleLeaf> */
         #[Computed]
         public function featuredEvents(): \Illuminate\Support\Collection
@@ -36,40 +32,20 @@ new
 
         public function toggleSave(string $eventId): void
         {
-            $user = auth()->user();
+            $loginUrl = app(EventEngagementToggles::class)->toggleSave($eventId, route('home'));
 
-            if (! $user instanceof User) {
-                $this->redirect(IntendedRedirect::loginUrl(request()->fullUrl()), navigate: true);
-
-                return;
+            if ($loginUrl !== null) {
+                $this->redirect($loginUrl, navigate: true);
             }
-
-            $event = Event::query()
-                ->active()
-                ->whereKey($eventId)
-                ->first();
-
-            if (! $event instanceof Event || ! in_array((string) $event->status, Event::ENGAGEABLE_STATUSES, true)) {
-                return;
-            }
-
-            $isSaved = Bookmark::forBookmarker($user)
-                ->forBookmarkable($event)
-                ->active()
-                ->exists();
-
-            if ($isSaved) {
-                app(ManageInteractionsAction::class)->removeBookmark($user, $event);
-
-                return;
-            }
-
-            app(ManageInteractionsAction::class)->bookmark($user, $event);
         }
 
-        protected function eventGoingReturnUrl(): string
+        public function toggleGoing(string $eventId): void
         {
-            return route('home');
+            $loginUrl = app(EventEngagementToggles::class)->toggleGoing($eventId, route('home'));
+
+            if ($loginUrl !== null) {
+                $this->redirect($loginUrl, navigate: true);
+            }
         }
 
         /**
@@ -93,13 +69,8 @@ new
                 return [];
             }
 
-            return Bookmark::forBookmarker($user)
-                ->whereIn('bookmarkable_id', $eventIds)
-                ->active()
-                ->pluck('bookmarkable_id')
-                ->map(fn (mixed $eventId): string => (string) $eventId)
-                ->values()
-                ->all();
+            return app(EventEngagement::class)
+                ->savedEventIdsFor((string) $user->getKey(), array_values($eventIds));
         }
 
         /**
@@ -123,8 +94,8 @@ new
                 return [];
             }
 
-            return app(\App\Features\Engagement\Api\EventEngagement::class)
-                ->goingEventIdsFor((string) $user->getKey(), $eventIds);
+            return app(EventEngagement::class)
+                ->goingEventIdsFor((string) $user->getKey(), array_values($eventIds));
         }
 
         /**
@@ -477,7 +448,7 @@ new
                                 $isSaved = in_array((string) $event->getKey(), $this->savedEventIds, true);
                                 $isGoing = in_array((string) $event->getKey(), $this->goingEventIds, true);
                             @endphp
-                            <x-events.card :isolated-engagement="true"
+                            <x-events.card
                                 :event="$event"
                                 :url="$scheduleLeaf->url()"
                                 :title="$scheduleLeaf->title()"

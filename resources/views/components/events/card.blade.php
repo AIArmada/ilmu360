@@ -1,7 +1,5 @@
 @props([
     'event',
-    'isolatedEngagement' => false,
-    'refreshEngagementListing' => false,
     'url' => null,
     'title' => null,
     'startsAt' => null,
@@ -28,7 +26,6 @@
 ])
 
 @php
-    $cardReturnUrl = request()->isMethod('GET') ? request()->fullUrl() : url()->previous();
     $cardFormat = $event->delivery_mode instanceof \App\Features\Events\Api\Enums\EventFormat
         ? $event->delivery_mode
         : (\App\Features\Events\Api\Enums\EventFormat::tryFrom((string) $event->delivery_mode) ?? \App\Features\Events\Api\Enums\EventFormat::Physical);
@@ -240,22 +237,7 @@
         <span class="truncate text-sm font-semibold text-[#087f59]">{{ $eventTime }}</span>
     </p>
     <div class="flex shrink-0 items-center gap-2">
-        @if($isolatedEngagement)
-            <livewire:components.event-card-engagement
-                :event-id="(string) $event->getKey()"
-                :refresh-listing="$refreshEngagementListing"
-                :is-saved="$isSaved"
-                :is-going="$isGoing"
-                :card-going-available="$cardGoingAvailable"
-                :signal-component="$signalComponent"
-                :card-signal-entity-type="$cardSignalEntityType"
-                :card-signal-entity-id="(string) $cardSignalEntityId"
-                :return-url="$cardReturnUrl"
-                :key="'engagement-'.($wireKey ?? $cardSignalEntityType.'-'.$cardSignalEntityId).'-'.(int) $isSaved.'-'.(int) $isGoing.'-'.(int) $refreshEngagementListing.'-'.md5($cardReturnUrl)"
-            />
-        @else
-            @include('livewire.partials.event-card-engagement-buttons')
-        @endif
+        @include('livewire.partials.event-card-engagement-buttons')
     </div>
 </div>
 </article>
