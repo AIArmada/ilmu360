@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Ai\EntryPoints\Filament\Resources\AiModelPricings\Tables\AiModelPricingsTable;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Pages\ListAiUsageLogs;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Tables\AiUsageLogsTable;
 use App\Features\Ai\Models\AiModelPricing;
@@ -379,4 +380,31 @@ it('does not interpret non-USD pricing as USD or settle invalid charges', functi
     AiModelPricing::query()->where('model_pattern', 'currency-price-test')->where('currency', 'USD')->update(['per_request' => 0]);
 
     expect($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens)['cost_usd'])->toBe(0.0008);
+});
+
+it('memoizes each AI pricing filter independently within a request', function (): void {
+    foreach (['gpt-one', 'gpt-two'] as $model) {
+        AiModelPricing::query()->create([
+            'provider' => 'openai',
+            'model_pattern' => $model,
+            'operation' => 'agent_prompt',
+            'currency' => 'USD',
+            'status' => 'active',
+            'priority' => 10,
+        ]);
+    }
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        for ($iteration = 0; $iteration < 2; $iteration++) {
+            expect(AiModelPricingsTable::filterOptions('provider'))->toBe(['openai' => 'openai'])
+                ->and(AiModelPricingsTable::filterOptions('operation'))->toBe(['agent_prompt' => 'Agent Prompt']);
+        }
+
+        expect(DB::getQueryLog())->toHaveCount(2);
+    } finally {
+        DB::disableQueryLog();
+    }
 });
