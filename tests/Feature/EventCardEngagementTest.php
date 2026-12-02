@@ -2,12 +2,22 @@
 
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use App\Features\Events\Models\Event;
+use App\Features\Institutions\Models\Institution;
 use App\Models\User;
 use Livewire\Livewire;
 
 it('updates event card engagement through the parent without nested components', function (): void {
     $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $country = ensureTestMalaysiaCountry();
+    syncPrimaryAddressForTest($institution, [
+        'country_id' => (string) $country->getKey(),
+        'country_code' => 'MY',
+    ]);
     $event = Event::factory()->create([
+        'institution_id' => $institution->getKey(),
+        'delivery_mode' => 'physical',
+        'timing_mode' => 'absolute',
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
@@ -16,6 +26,7 @@ it('updates event card engagement through the parent without nested components',
     ]);
 
     $page = Livewire::actingAs($user)->test('pages.events.index')
+        ->assertSee($event->title)
         ->assertSee('data-save-state="unsaved"', false)
         ->assertDontSee('components.event-card-engagement', false);
 

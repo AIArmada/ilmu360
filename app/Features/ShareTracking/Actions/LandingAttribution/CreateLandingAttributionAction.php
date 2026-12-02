@@ -8,7 +8,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use App\Features\ShareTracking\Api\CreateLandingAttributionData;
 use App\Features\ShareTracking\Api\LandingAttributionReceipt;
 use App\Features\ShareTracking\Api\LandingAttributionWriter;
-use Carbon\CarbonInterface;
+use Carbon\CarbonImmutable;
 
 /**
  * Creates package-owned landing attribution rows without exposing the model.
@@ -18,6 +18,7 @@ final readonly class CreateLandingAttributionAction implements LandingAttributio
 {
     public function createLandingAttribution(CreateLandingAttributionData $data): LandingAttributionReceipt
     {
+        $acceptedAt = now()->toImmutable()->startOfSecond();
         $attribution = new AffiliateAttribution([
             'affiliate_id' => $data->affiliateId,
             'affiliate_code' => $data->affiliateCode,
@@ -32,10 +33,10 @@ final readonly class CreateLandingAttributionAction implements LandingAttributio
             'user_agent' => null,
             'ip_address' => $data->ipAddressHash,
             'user_id' => null,
-            'first_seen_at' => now(),
-            'last_seen_at' => now(),
-            'last_cookie_seen_at' => now(),
-            'expires_at' => $this->expiryTimestamp(),
+            'first_seen_at' => $acceptedAt,
+            'last_seen_at' => $acceptedAt,
+            'last_cookie_seen_at' => $acceptedAt,
+            'expires_at' => $this->expiryTimestamp($acceptedAt),
             'affiliate_link_id' => $data->affiliateLinkId,
             'attribution_type' => 'landing',
             'visitor_key' => $data->visitorKey,
@@ -64,13 +65,14 @@ final readonly class CreateLandingAttributionAction implements LandingAttributio
             visitorKey: $attribution->visitor_key,
             channel: $attribution->channel,
             origin: $attribution->origin,
+            acceptedAt: $acceptedAt,
         );
     }
 
-    private function expiryTimestamp(): ?CarbonInterface
+    private function expiryTimestamp(CarbonImmutable $acceptedAt): ?CarbonImmutable
     {
         $ttlDays = (int) config('share-tracking.ttl_days', 30);
 
-        return $ttlDays > 0 ? now()->addDays($ttlDays) : null;
+        return $ttlDays > 0 ? $acceptedAt->addDays($ttlDays) : null;
     }
 }

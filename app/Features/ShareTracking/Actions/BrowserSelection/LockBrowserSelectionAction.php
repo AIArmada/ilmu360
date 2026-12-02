@@ -6,6 +6,7 @@ namespace App\Features\ShareTracking\Actions\BrowserSelection;
 
 use App\Features\ShareTracking\Api\BrowserSelectionWriter;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -38,7 +39,7 @@ final readonly class LockBrowserSelectionAction implements BrowserSelectionWrite
         return is_string($attributionId) && $attributionId !== '' ? $attributionId : null;
     }
 
-    public function accept(string $selectionId, string $attributionId): void
+    public function accept(string $selectionId, string $attributionId, CarbonImmutable $acceptedAt): void
     {
         $selection = $this->selectionById($selectionId, lock: true);
 
@@ -48,7 +49,7 @@ final readonly class LockBrowserSelectionAction implements BrowserSelectionWrite
 
         ShareTrackingModel::query('share_browser_selection')->whereKey($selection->getKey())->update([
             'current_attribution_id' => $attributionId,
-            'accepted_at' => now(),
+            'accepted_at' => $acceptedAt,
         ]);
     }
 

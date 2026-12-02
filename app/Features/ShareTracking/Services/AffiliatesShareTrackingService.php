@@ -375,14 +375,14 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
                     $attribution = $this->createLandingAttribution($lockedLink, $httpRequest, $browserKey, $shareProvider);
 
-                    $this->browserSelections->accept($selectionId, $attribution->attributionId);
+                    $this->browserSelections->accept($selectionId, $attribution->attributionId, $attribution->acceptedAt);
 
                     return $this->encodeCookieState($browserKey, $attribution->cookieValue);
                 }
 
                 $attribution = $this->createLandingAttribution($lockedLink, $httpRequest, $browserKey, $shareProvider);
 
-                $this->browserSelections->accept($selectionId, $attribution->attributionId);
+                $this->browserSelections->accept($selectionId, $attribution->attributionId, $attribution->acceptedAt);
 
                 $this->recordVisitTouchpoint($attribution, $httpRequest, 'landing', $safeUrl);
 
@@ -2600,6 +2600,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             content: $content,
             ipAddress: IpHasher::hash($request->ip()),
             visitKind: $kind,
+            touchedAt: $attribution instanceof LandingAttributionReceipt ? $attribution->acceptedAt : now()->toImmutable(),
             linkId: $linkId,
             visitorKey: $visitorKey,
             channel: $channel,
