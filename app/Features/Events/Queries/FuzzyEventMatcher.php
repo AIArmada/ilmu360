@@ -21,8 +21,7 @@ final readonly class FuzzyEventMatcher
     public function applyFuzzyTitleCandidateFilter(Builder $queryBuilder, string $normalizedSearch): Builder
     {
         return $this->fuzzyMatcher
-            ->applyColumnsFilter($queryBuilder, ['events.title'], $normalizedSearch)
-            ->limit($this->fuzzyCandidateLimit());
+            ->applyColumnsFilter($queryBuilder, ['events.title'], $normalizedSearch);
     }
 
     /**
@@ -40,11 +39,6 @@ final readonly class FuzzyEventMatcher
             ->orderBy('events.title')
             ->orderBy('starts_at')
             ->orderBy('events.id');
-    }
-
-    public function fuzzyCandidateLimit(): int
-    {
-        return 250;
     }
 
     public function eventSimilarityScore(string $normalizedSearch, Event $event): float

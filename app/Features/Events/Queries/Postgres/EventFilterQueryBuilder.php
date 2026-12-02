@@ -798,19 +798,7 @@ final readonly class EventFilterQueryBuilder
             });
 
             if ($institutionIds !== []) {
-                $institutionIdExpression = 'events.institution_id';
-
-                $nestedQuery->orWhere(function (Builder $institutionQuery) use ($institutionIdExpression, $institutionIds): void {
-                    foreach ($institutionIds as $index => $institutionId) {
-                        if ($index === 0) {
-                            $institutionQuery->whereRaw("{$institutionIdExpression} = ?", [$institutionId]);
-
-                            continue;
-                        }
-
-                        $institutionQuery->orWhereRaw("{$institutionIdExpression} = ?", [$institutionId]);
-                    }
-                });
+                $nestedQuery->orWhereIn('events.institution_id', $institutionIds);
             }
 
             if ($includePersons) {
@@ -889,14 +877,11 @@ final readonly class EventFilterQueryBuilder
         }
 
         $paginatedIds = $ranked['paginatedIds'];
+        $positions = array_flip($paginatedIds);
         $events = $this->buildDatabaseQuery(null, $filters)
             ->whereIn('events.id', $paginatedIds)
             ->get()
-            ->sortBy(static function (Event $event) use ($paginatedIds): int {
-                $position = array_search($event->id, $paginatedIds, true);
-
-                return is_int($position) ? $position : PHP_INT_MAX;
-            })
+            ->sortBy(static fn (Event $event): int => $positions[(string) $event->getKey()] ?? PHP_INT_MAX)
             ->values();
 
         return new Paginator($events, $ranked['total'], $perPage, $currentPage, $paginationMeta);
@@ -943,12 +928,13 @@ final readonly class EventFilterQueryBuilder
             ->tap(fn (Builder $query): Builder => $this->fuzzyMatcher->applyFuzzyTitleCandidateOrdering($query, $normalizedSearch));
 
         $rankedCandidates = $candidateQuery
-            ->get()
+            ->cursor()
             ->map(fn (Event $event): array => [
                 'id' => (string) $event->id,
                 'score' => $this->fuzzyMatcher->eventSimilarityScore($normalizedSearch, $event),
             ])
             ->filter(static fn (array $candidate): bool => $candidate['score'] >= 0.70)
+            ->collect()
             ->sortByDesc('score')
             ->values();
 

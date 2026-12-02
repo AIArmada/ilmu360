@@ -1584,11 +1584,9 @@ describe('Event Search Filters', function () {
             ->not->toContain('Kuliah Aziz');
     });
 
-    it('keeps the best textual event title match inside the capped fuzzy candidate set', function () {
+    it('preserves all fuzzy title matches beyond the former candidate cap', function () {
         config()->set('scout.driver', 'collection');
 
-        // ponytail: fuzzyCandidateLimit() = 250, so 251 events is enough to test the cap.
-        // Ponytail: reuse one institution to avoid 251 extra factory creates.
         $institution = Institution::factory()->create();
 
         foreach (range(1, 251) as $index) {
@@ -1618,7 +1616,13 @@ describe('Event Search Filters', function () {
         );
 
         expect(collect($events->items())->pluck('title')->all())
-            ->toContain('Samadx');
+            ->toContain('Samadx')
+            ->and($events->total)->toBe(252);
+
+        $hits = app(EventSearchService::class)->searchIds('Samdax', [], 20);
+
+        expect($hits->total)->toBe(252)
+            ->and($hits->eventIds)->toHaveCount(20);
     });
 
     it('updates event results live when search changes', function () {

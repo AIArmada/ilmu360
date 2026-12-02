@@ -77,6 +77,6 @@ it('applies pg_trgm similarity predicates on pgsql connections', function (): vo
     $query = $matcher->applyColumnsFilter($baseQuery, ['institutions.name'], 'hidayh');
 
     expect($query->toSql())->toContain('% ?')
-        ->and($query->toSql())->toContain('word_similarity(?, lower(coalesce("institutions"."name", \'\'))) >= ?')
+        ->and($query->toSql())->toContain('word_similarity(?, lower("institutions"."name")) >= ?')
         ->and($query->getBindings())->toBe(['hidayh', 'hidayh', 0.31]);
 });
