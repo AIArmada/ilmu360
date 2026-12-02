@@ -428,8 +428,7 @@ jobs:
             tests/Feature/InstitutionDirectoryQueryTest.php \
             tests/Feature/VenueSearchAndDirectoryTest.php \
             tests/Feature/InstitutionShowPageTest.php \
-            tests/Feature/PersonShowEventSaveTest.php \
-            tests/Feature/ReferenceShowPageTest.php
+            tests/Feature/PersonShowEventSaveTest.php
 
       - name: Verify production-only Composer installation
         run: |

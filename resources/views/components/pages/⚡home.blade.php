@@ -583,6 +583,7 @@ new
                 src="{{ asset('images/home/community-lake-cta-v3.webp') }}"
                 alt=""
                 loading="lazy"
+                decoding="async"
                 class="absolute inset-0 h-full w-full object-cover object-bottom sm:object-[73%_bottom] md:object-bottom"
             >
         </picture>
