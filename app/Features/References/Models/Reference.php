@@ -2,7 +2,6 @@
 
 namespace App\Features\References\Models;
 
-use App\Shared\Contracts\PublicSearchIndexable;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
@@ -24,6 +23,7 @@ use App\Features\References\Support\ReferenceInputValues;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonImmutable;
 use Database\Factories\ReferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;

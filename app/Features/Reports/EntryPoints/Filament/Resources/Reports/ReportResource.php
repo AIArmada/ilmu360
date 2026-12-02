@@ -2,7 +2,6 @@
 
 namespace App\Features\Reports\EntryPoints\Filament\Resources\Reports;
 
-use App\Platform\Ui\NavigationBadgeMemo;
 use AIArmada\CommerceSupport\Persistence\VersionedCache;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Pages\CreateReport;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Pages\EditReport;
@@ -11,6 +10,7 @@ use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Schemas\ReportFo
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Tables\ReportsTable;
 use App\Features\Reports\Models\Report;
 use App\Platform\Auditing\AuditsRelationManager;
+use App\Platform\Ui\NavigationBadgeMemo;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;

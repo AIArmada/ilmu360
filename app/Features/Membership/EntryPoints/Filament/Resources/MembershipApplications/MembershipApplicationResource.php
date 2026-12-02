@@ -2,7 +2,6 @@
 
 namespace App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications;
 
-use App\Platform\Ui\NavigationBadgeMemo;
 use AIArmada\CommerceSupport\Persistence\VersionedCache;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Pages\ListMembershipApplications;
@@ -12,6 +11,7 @@ use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplication
 use App\Features\Membership\Models\MembershipApplication;
 use App\Models\User;
 use App\Platform\Auditing\AuditsRelationManager;
+use App\Platform\Ui\NavigationBadgeMemo;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;

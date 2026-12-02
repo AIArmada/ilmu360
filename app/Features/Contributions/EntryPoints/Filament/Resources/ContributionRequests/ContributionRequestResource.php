@@ -2,7 +2,6 @@
 
 namespace App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests;
 
-use App\Platform\Ui\NavigationBadgeMemo;
 use AIArmada\CommerceSupport\Persistence\VersionedCache;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Pages\ListContributionRequests;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Pages\ViewContributionRequest;
@@ -12,6 +11,7 @@ use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionReques
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Models\User;
 use App\Platform\Auditing\AuditsRelationManager;
+use App\Platform\Ui\NavigationBadgeMemo;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;

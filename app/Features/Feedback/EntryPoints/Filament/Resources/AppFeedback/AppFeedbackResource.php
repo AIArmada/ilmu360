@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Feedback\EntryPoints\Filament\Resources\AppFeedback;
 
-use App\Platform\Ui\NavigationBadgeMemo;
 use AIArmada\CommerceSupport\Persistence\VersionedCache;
 use App\Features\Feedback\EntryPoints\Filament\Resources\AppFeedback\Pages\ListAppFeedback;
 use App\Features\Feedback\EntryPoints\Filament\Resources\AppFeedback\Pages\ViewAppFeedback;
@@ -13,6 +12,7 @@ use App\Features\Feedback\EntryPoints\Filament\Resources\AppFeedback\Tables\AppF
 use App\Features\Feedback\Enums\AppFeedbackStatus;
 use App\Features\Feedback\Models\AppFeedback;
 use App\Platform\Admin\ExcludedFromAdminApi;
+use App\Platform\Ui\NavigationBadgeMemo;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;

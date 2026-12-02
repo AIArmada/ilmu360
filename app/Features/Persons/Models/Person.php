@@ -2,7 +2,6 @@
 
 namespace App\Features\Persons\Models;
 
-use App\Shared\Contracts\PublicSearchIndexable;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
@@ -33,6 +32,7 @@ use App\Shared\Auditing\RecordsCustomAuditDifferences;
 use App\Shared\Auditing\RecordsCustomAuditEvents;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\HasAddressRelatedEvents;
+use App\Shared\Contracts\PublicSearchIndexable;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -71,7 +71,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property Carbon|null $updated_at
  * @property SpeakerStatus $speaker_status
  */
-class Person extends \AIArmada\Persons\Models\Person implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, MembershipMutationGuard, RecordsCustomAuditDifferences, RecordsCustomAuditEvents, PublicSearchIndexable
+class Person extends \AIArmada\Persons\Models\Person implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, MembershipMutationGuard, PublicSearchIndexable, RecordsCustomAuditDifferences, RecordsCustomAuditEvents
 {
     public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_persons_directory_seed';
 

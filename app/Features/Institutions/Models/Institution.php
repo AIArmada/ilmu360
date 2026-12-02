@@ -2,7 +2,6 @@
 
 namespace App\Features\Institutions\Models;
 
-use App\Shared\Contracts\PublicSearchIndexable;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\CommerceSupport\Concerns\ParsesPostgresTimestamps;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
@@ -30,6 +29,7 @@ use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Contracts\HasAddressRelatedEvents;
+use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonInterface;
 use Database\Factories\InstitutionFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
