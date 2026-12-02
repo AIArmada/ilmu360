@@ -16,20 +16,7 @@ return [
         'lock_for_update' => (bool) env('CART_DB_LOCK_FOR_UPDATE', true),
     ],
 
-    'money' => [
-        'default_currency' => env('CART_DEFAULT_CURRENCY', 'MYR'),
-        'rounding_mode' => env('CART_ROUNDING_MODE', 'half_up'),
-    ],
-
-    'empty_cart_behavior' => env('CART_EMPTY_BEHAVIOR', 'destroy'),
-
     'events' => (bool) env('CART_EVENTS_ENABLED', true),
-
-    'owner' => [
-        'enabled' => env('CART_OWNER_ENABLED'),
-        'include_global' => env('CART_OWNER_INCLUDE_GLOBAL'),
-        'auto_assign_on_create' => env('CART_OWNER_AUTO_ASSIGN_ON_CREATE'),
-    ],
 
     'limits' => [
         'max_items' => (int) env('CART_MAX_ITEMS', 1000),
