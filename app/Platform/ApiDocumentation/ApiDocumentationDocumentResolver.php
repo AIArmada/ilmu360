@@ -117,15 +117,7 @@ class ApiDocumentationDocumentResolver
 
         $cachedArtifact = $this->cachedArtifact($cacheKey);
 
-        if ($cachedArtifact !== null) {
-            return $cachedArtifact;
-        }
-
-        if ($previousArtifact !== null) {
-            return $previousArtifact;
-        }
-
-        throw new ServiceUnavailableHttpException(5, 'API documentation generation is in progress.');
+        return ($cachedArtifact ?? $previousArtifact) ?? throw new ServiceUnavailableHttpException(5, 'API documentation generation is in progress.');
     }
 
     /** @return array{document: array<string, mixed>, etag: string} */
