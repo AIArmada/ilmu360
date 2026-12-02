@@ -957,3 +957,32 @@ it('returns conditional responses for an immutable published release without ret
         forgetDocsJsonCacheKeys($version);
     }
 });
+
+it('does not generate a cold OpenAPI artifact outside its distributed lock', function (): void {
+    $version = 'cold-lock-contention';
+    forgetDocsJsonCacheKeys($version);
+
+    mock(ApiDocumentationVersionResolver::class, function (MockInterface $mock) use ($version): void {
+        $mock->shouldReceive('current')->once()->andReturn($version);
+    });
+
+    mock(Generator::class, function (MockInterface $mock): void {
+        $mock->shouldNotReceive('__invoke');
+    });
+
+    $cacheKey = docsJsonCacheKey($version);
+    $lock = Cache::lock($cacheKey.':lock', 120);
+    expect($lock->get())->toBeTrue();
+
+    try {
+        $this->getJson('https://api.ilmu360.test/docs.json', [
+            'Host' => 'api.ilmu360.test',
+        ])->assertStatus(503)->assertHeader('Retry-After', '5');
+
+        expect(Cache::get($cacheKey))->toBeNull()
+            ->and(Cache::get(docsJsonLatestKeyPointer()))->toBeNull();
+    } finally {
+        $lock->release();
+        forgetDocsJsonCacheKeys($version);
+    }
+});

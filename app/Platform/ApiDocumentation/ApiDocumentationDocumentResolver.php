@@ -7,6 +7,7 @@ namespace App\Platform\ApiDocumentation;
 use Dedoc\Scramble\Generator;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class ApiDocumentationDocumentResolver
 {
@@ -103,12 +104,12 @@ class ApiDocumentationDocumentResolver
     /** @return array{document: array<string, mixed>, etag: string} */
     private function resolveUncachedArtifact(string $cacheKey, mixed $previousCacheKey): array
     {
-        $hasPreviousDocument = is_string($previousCacheKey)
-            && $previousCacheKey !== ''
-            && $this->cachedArtifact($previousCacheKey) !== null;
+        $previousArtifact = is_string($previousCacheKey) && $previousCacheKey !== '' && $previousCacheKey !== $cacheKey
+            ? $this->cachedArtifact($previousCacheKey)
+            : null;
 
         try {
-            $lockWaitSeconds = $hasPreviousDocument ? 0 : 10;
+            $lockWaitSeconds = $previousArtifact !== null ? 0 : 10;
 
             return Cache::lock($cacheKey.':lock', 120)->block($lockWaitSeconds, fn (): array => $this->cachedArtifact($cacheKey) ?? $this->generateArtifact($cacheKey));
         } catch (LockTimeoutException) {
@@ -120,15 +121,11 @@ class ApiDocumentationDocumentResolver
             return $cachedArtifact;
         }
 
-        if (is_string($previousCacheKey) && $previousCacheKey !== '') {
-            $previousArtifact = $this->cachedArtifact($previousCacheKey);
-
-            if ($previousArtifact !== null) {
-                return $previousArtifact;
-            }
+        if ($previousArtifact !== null) {
+            return $previousArtifact;
         }
 
-        return $this->generateArtifact($cacheKey);
+        throw new ServiceUnavailableHttpException(5, 'API documentation generation is in progress.');
     }
 
     /** @return array{document: array<string, mixed>, etag: string} */
