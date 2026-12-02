@@ -6,6 +6,7 @@ namespace App\Features\Events\Persistence;
 
 use App\Features\Events\Api\EventShareCardCache;
 use App\Features\Events\Api\ShareCardCachePruneResult;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -28,10 +29,6 @@ final readonly class EventShareCardCacheStore implements EventShareCardCache
     {
         $disk = Storage::disk((string) config('share-cards.disk', 'public'));
         $path = $this->pathForRevision($revision);
-
-        if (! $disk->exists($path)) {
-            return null;
-        }
 
         $bytes = $disk->get($path);
 
@@ -78,22 +75,29 @@ final readonly class EventShareCardCacheStore implements EventShareCardCache
         $files = [];
 
         foreach ($disk->files(self::DIRECTORY) as $file) {
-            $isCard = str_ends_with($file, self::PNG_EXTENSION);
-            $isStaleTemporaryFile = str_contains($file, '.tmp-');
-
-            if (! $isCard && ! $isStaleTemporaryFile) {
+            if (preg_match('/\Ashare-cards\/share-card-([a-f0-9]{16})\.png(?:\.tmp-[a-f0-9-]{36})?\z/', $file, $matches) !== 1) {
                 continue;
             }
 
-            if ($disk->lastModified($file) > $thresholdTimestamp) {
+            $lock = Cache::lock('share-card:render:'.$matches[1], 300);
+
+            if (! $lock->get()) {
                 continue;
             }
 
-            if (! $dryRun) {
-                $disk->delete($file);
-            }
+            try {
+                if ($disk->lastModified($file) > $thresholdTimestamp) {
+                    continue;
+                }
 
-            $files[] = $file;
+                if (! $dryRun && ! $disk->delete($file)) {
+                    throw new RuntimeException('Share-card pruning failed.');
+                }
+
+                $files[] = $file;
+            } finally {
+                $lock->release();
+            }
         }
 
         return new ShareCardCachePruneResult($files);
