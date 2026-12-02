@@ -314,3 +314,45 @@ it('blocks deletion of spaces referenced by event locations', function (): void 
 
     expect($policy->delete($user, $unreferenced))->toBeTrue();
 });
+
+it('batches institution space links and preserves existing capacity overrides and creation timestamps', function (): void {
+    $institutions = Institution::factory()->count(3)->create();
+    $space = Space::factory()->create(['venue_id' => null]);
+    $spaceId = (string) $space->getKey();
+    $ids = $institutions->modelKeys();
+    $attach = app(AttachInstitutionSpaceAction::class);
+    $attach->handle((string) $ids[0], $spaceId, 120);
+    $createdAt = DB::table('institution_space')->where('space_id', $spaceId)->value('created_at');
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $attach->handleMany($spaceId, [(string) $ids[0] => 90, (string) $ids[1] => 180, (string) $ids[2] => null]);
+
+        expect(DB::getQueryLog())->toHaveCount(3);
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect(DB::table('institution_space')->where('space_id', $spaceId)->count())->toBe(3)
+        ->and(DB::table('institution_space')->where('space_id', $spaceId)->where('institution_id', $ids[0])->value('capacity'))->toBe(90)
+        ->and(DB::table('institution_space')->where('space_id', $spaceId)->where('institution_id', $ids[0])->value('created_at'))->toBe($createdAt);
+
+    expect(fn () => $attach->handleMany($spaceId, [(string) $ids[0] => 200, (string) Str::uuid() => 100]))
+        ->toThrow(ValidationException::class)
+        ->and(DB::table('institution_space')->where('space_id', $spaceId)->where('institution_id', $ids[0])->value('capacity'))->toBe(90);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        app(DetachInstitutionSpaceAction::class)->handleMany($spaceId, [(string) $ids[0], (string) $ids[1]]);
+
+        expect(DB::getQueryLog())->toHaveCount(2);
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect(DB::table('institution_space')->where('space_id', $spaceId)->pluck('institution_id')->all())->toBe([(string) $ids[2]]);
+});

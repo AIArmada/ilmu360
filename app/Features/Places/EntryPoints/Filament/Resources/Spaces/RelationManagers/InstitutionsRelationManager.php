@@ -49,16 +49,17 @@ class InstitutionsRelationManager extends RelationManager
                             ? $data['recordId']
                             : [$data['recordId'] ?? null];
 
+                        $links = [];
+
                         foreach ($institutionIds as $institutionId) {
                             if (! is_scalar($institutionId) || (string) $institutionId === '') {
                                 continue;
                             }
 
-                            app(InstitutionSpaceLinks::class)->attach(
-                                (string) $institutionId,
-                                (string) $this->getOwnerRecord()->getKey(),
-                            );
+                            $links[(string) $institutionId] = null;
                         }
+
+                        app(InstitutionSpaceLinks::class)->attachMany((string) $this->getOwnerRecord()->getKey(), $links);
 
                         $action->success();
                     }),
@@ -80,16 +81,15 @@ class InstitutionsRelationManager extends RelationManager
                         ->action(function (DetachBulkAction $action, Collection $records): void {
                             $spaceId = (string) $this->getOwnerRecord()->getKey();
 
-                            foreach ($records as $record) {
-                                if (! $record instanceof Model) {
-                                    continue;
-                                }
+                            $institutionIds = [];
 
-                                app(InstitutionSpaceLinks::class)->detach(
-                                    (string) $record->getKey(),
-                                    $spaceId,
-                                );
+                            foreach ($records as $record) {
+                                if ($record instanceof Model) {
+                                    $institutionIds[] = (string) $record->getKey();
+                                }
                             }
+
+                            app(InstitutionSpaceLinks::class)->detachMany($spaceId, $institutionIds);
 
                             $action->success();
                         }),
