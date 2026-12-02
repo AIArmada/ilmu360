@@ -1259,7 +1259,8 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                 'primaryLocationVenue.addresses.areaAssignments.area',
                 'persons',
                 'keyPeople.person',
-                'references' => fn ($referenceQuery) => $referenceQuery->active(),
+                'personKeyPeople.person',
+                'activeSearchReferences',
                 'classifications',
                 'primaryOccurrence',
                 'occurrences',
@@ -1273,6 +1274,19 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->whereIn('events.status', self::PUBLIC_STATUSES)
             ->where('events.visibility', EventVisibility::Public)
             ->whereHas('occurrences');
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, self>  $models
+     * @return \Illuminate\Support\Collection<int, self>
+     */
+    public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
+    {
+        if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
+            $models->loadMissing($this->makeAllSearchableUsing($this->newQuery())->getEagerLoads());
+        }
+
+        return $models;
     }
 
     /**
@@ -1302,9 +1316,9 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'timeExpressions',
             'links',
             'audiences',
-        ]);
-        $this->load([
-            'references' => fn ($referenceQuery) => $referenceQuery->active(),
+            'languages',
+            'personKeyPeople.person',
+            'activeSearchReferences',
         ]);
         $locationAddress = $this->resolvedLocationAddress();
         $institution = $this->institution;
@@ -1513,7 +1527,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'issue_tag_ids' => $issueTagIds,
             'taxonomy_term_ids' => $taxonomyTermIds,
             'taxonomy_codes' => $taxonomyCodes,
-            'reference_ids' => $this->references->pluck('id')->values()->all(),
+            'reference_ids' => $this->activeSearchReferences->pluck('id')->values()->all(),
             'person_ids' => $this->personKeyPeople
                 ->pluck('involveable_id')
                 ->filter(fn (mixed $personId): bool => is_string($personId) && $personId !== '')
@@ -1858,6 +1872,15 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->withPivot(['id', 'sort_order', 'visibility', 'reference_type', 'title'])
             ->withTimestamps()
             ->orderByPivot('sort_order');
+    }
+
+    /** @return BelongsToMany<Reference, $this, EventReferencePivot, 'pivot'> */
+    public function activeSearchReferences(): BelongsToMany
+    {
+        $relation = $this->references();
+        $relation->getQuery()->active();
+
+        return $relation;
     }
 
     /**

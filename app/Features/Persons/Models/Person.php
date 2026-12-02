@@ -347,6 +347,19 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     }
 
     /**
+     * @param  \Illuminate\Support\Collection<int, self>  $models
+     * @return \Illuminate\Support\Collection<int, self>
+     */
+    public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
+    {
+        if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
+            $models->loadMissing($this->makeAllSearchableUsing($this->newQuery())->getEagerLoads());
+        }
+
+        return $models;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toSearchableArray(): array

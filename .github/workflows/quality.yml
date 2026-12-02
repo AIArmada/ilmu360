@@ -396,7 +396,8 @@ jobs:
             tests/Unit/Platform/NavigationBadgeMemoTest.php \
             tests/Unit/Platform/ResourceDefinitionRegistryCollisionTest.php \
             tests/Feature/SetFilamentTimezoneMiddlewareTest.php \
-            tests/Feature/ShareTrackingTest.php
+            tests/Feature/ShareTrackingTest.php \
+            tests/Unit/SearchableModelTest.php
 
       - name: Verify production-only Composer installation
         run: |
