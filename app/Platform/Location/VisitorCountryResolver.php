@@ -44,14 +44,6 @@ final class VisitorCountryResolver implements VisitorCountryResolving
         private readonly AddressCountryResolver $countryResolver,
     ) {}
 
-        $this->cacheScope = $scope;
-        $this->resolved = false;
-        $this->memoized = [
-            'country_id' => null,
-            'country_code' => null,
-            'source' => 'unresolved',
-        ];
-    }
 
     /**
      * The country UUID to scope address filters to, or null when no country

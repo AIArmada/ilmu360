@@ -497,10 +497,4 @@ final class LocationSlugResolver
 
         return $this->maps[$key] = $map;
     }
-
-
-        $this->cacheScope = $scope;
-        $this->maps = [];
-        $this->slotRoles = [];
-    }
 }
