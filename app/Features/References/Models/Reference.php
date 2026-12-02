@@ -850,6 +850,11 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('front_cover', 'back_cover', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('front_cover', 'back_cover')
             ->fit(Fit::Crop, 1080, 1440)

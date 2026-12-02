@@ -654,6 +654,11 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
 
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('avatar', 'profile', 'square', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('avatar')
             ->width(1080)

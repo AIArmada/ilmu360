@@ -400,6 +400,8 @@ jobs:
             tests/Feature/AiUsageLoggingTest.php \
             tests/Feature/EventMediaExtractionServiceTest.php \
             tests/Feature/AiBudgetPolicyTest.php \
+            tests/Feature/MediaConversionsTest.php \
+            tests/Feature/Mcp/EventImageGenerationToolTest.php \
             tests/Feature/Api/Member/MemberApiMcpParityTest.php \
             tests/Feature/ScheduledMaintenanceMutexTest.php \
             tests/Feature/Api/RegistrationExportTest.php \

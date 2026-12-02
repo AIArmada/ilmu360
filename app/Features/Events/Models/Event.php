@@ -2183,6 +2183,11 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('cover', 'poster', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('card')
             ->performOnCollections('cover')
             ->fit(Fit::Crop, 1280, 720)

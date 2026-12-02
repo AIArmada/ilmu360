@@ -194,6 +194,11 @@ class Venue extends PackageVenue implements AuditableContract, HasAddressRelated
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('main', 'cover', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('main')
             ->fit(Fit::Max, 1920, 1080)

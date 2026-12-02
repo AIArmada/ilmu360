@@ -560,6 +560,11 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('cover', 'logo', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('logo')
             ->fit(Fit::Max, 1080, 1080)
