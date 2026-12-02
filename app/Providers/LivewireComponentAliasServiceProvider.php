@@ -18,7 +18,6 @@ final class LivewireComponentAliasServiceProvider extends ServiceProvider
 {
     /** @var array<string, class-string> */
     private const array ALIASES = [
-        'components.directory-card-follow' => \App\Features\Engagement\EntryPoints\Livewire\Components\DirectoryCardFollow::class,
         'components.event-card-engagement' => \App\Features\Engagement\EntryPoints\Livewire\Components\EventCardEngagement::class,
         'pages.about.show' => \App\Platform\Ui\Pages\About\Show::class,
         'pages.contributions.index' => \App\Features\Contributions\EntryPoints\Livewire\Pages\Index::class,

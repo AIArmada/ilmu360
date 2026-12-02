@@ -11,7 +11,6 @@ use App\Shared\Auth\IntendedRedirect;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Livewire\Attributes\Computed;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -29,11 +28,6 @@ new
         #[Url]
         public ?bool $followed_only = null;
 
-        /**
-         * @var list<string>
-         */
-        public array $followingReferenceIds = [];
-
         public function mount(): void
         {
             $user = auth()->user();
@@ -44,10 +38,6 @@ new
                 return;
             }
 
-            $this->followingReferenceIds = app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds(
-                (string) $user->getKey(),
-                \App\Features\Engagement\Api\EngagementSubjectType::Reference,
-            );
         }
 
         #[Computed]
@@ -56,7 +46,7 @@ new
             return app(ReferenceDirectoryQuery::class)->paginate(
                 search: $this->search,
                 followedOnly: $this->followed_only === true && auth()->user() instanceof User,
-                followingReferenceIds: $this->followingReferenceIds,
+                followingReferenceIds: $this->followedOnlyIds(),
                 page: max(1, (int) $this->getPage()),
                 paginationMeta: $this->paginationMeta(),
             );
@@ -111,25 +101,41 @@ new
                 );
             }
 
-            $this->hydrate();
+            unset($this->references, $this->followingCardIds);
         }
 
-        public function hydrate(): void
+        /** @return list<string> */
+        private function followedOnlyIds(): array
         {
             $user = auth()->user();
-            $this->followingReferenceIds = $user instanceof User
-                ? OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), \App\Features\Engagement\Api\EngagementSubjectType::Reference))
+
+            return $this->followed_only === true && $user instanceof User
+                ? OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Reference))
                 : [];
         }
 
-        #[On('directory-follow-updated.reference')]
-        public function refreshFollowedListing(): void
+        /** @return array<string, bool> */
+        #[Computed]
+        public function followingCardIds(): array
         {
-            if (! $this->followed_only) {
-                $this->skipRender();
-            }
-        }
+            $user = auth()->user();
 
+            if (! $user instanceof User) {
+                return [];
+            }
+
+            $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->references->items()));
+            $states = OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Reference, $ids));
+            $following = [];
+
+            foreach ($states as $id => $state) {
+                if ($state->isFollowing) {
+                    $following[$id] = true;
+                }
+            }
+
+            return $following;
+        }
         /**
          * @return array{path: string, query: array<string, mixed>}
          */
@@ -332,7 +338,7 @@ new
                             $nextEventStartsAt = filled($reference->next_event_starts_at)
                                 ? CarbonImmutable::parse((string) $reference->next_event_starts_at, 'UTC')
                                 : null;
-                            $isFollowing = in_array((string) $reference->getKey(), $followingReferenceIds, true);
+                            $isFollowing = isset($this->followingCardIds[(string) $reference->getKey()]);
                         @endphp
 
                         <article
@@ -395,14 +401,7 @@ new
                                     <flux:icon.calendar class="size-3.5 text-emerald-500" />
                                     {{ $reference->upcoming_events_count }} {{ __('Upcoming Events') }}
                                 </span>
-                                <livewire:components.directory-card-follow
-                                    subject-type="reference"
-                                    :subject-id="(string) $reference->getKey()"
-                                    :is-following="$isFollowing"
-                                    :refresh-listing="(bool) $this->followed_only"
-                                    :return-url="route('references.index', absolute: false)"
-                                    :key="'directory-follow-reference-'.$reference->getKey().'-'.(int) $isFollowing.'-'.(int) $this->followed_only.'-'.md5(route('references.index', absolute: false))"
-                                />
+                                <x-directory-follow-button :subject-id="(string) $reference->getKey()" :is-following="$isFollowing" follow-icon="reference" />
                             </div>
                         </article>
                     @endforeach

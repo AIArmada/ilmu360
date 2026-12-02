@@ -44,8 +44,6 @@ class extends Component
             $this->followed_only = null;
         }
 
-        $this->refreshFollowingIds();
-
         if ($this->country === null) {
             $this->country = $this->defaultCountrySlug();
         }
@@ -85,11 +83,6 @@ class extends Component
     #[Url]
     public array $areas = [];
 
-    /**
-     * @var list<string>
-     */
-    public array $followingInstitutionIds = [];
-
     #[Computed]
     public function countries(): array
     {
@@ -103,7 +96,7 @@ class extends Component
             search: $this->normalizedSearch(),
             locationIds: $this->locationIds(),
             followedOnly: $this->followed_only === true,
-            followingInstitutionIds: $this->followingInstitutionIds,
+            followingInstitutionIds: $this->followedOnlyIds(),
             page: max(1, (int) $this->getPage()),
             paginationMeta: $this->paginationMeta(),
         );
@@ -618,27 +611,41 @@ class extends Component
                 );
         }
 
-        $this->refreshFollowingIds();
+        unset($this->institutions, $this->followingCardIds);
     }
 
-    public function refreshFollowingIds(): void
+    /** @return list<string> */
+    private function followedOnlyIds(): array
     {
         $user = auth()->user();
-        $this->followingInstitutionIds = $user instanceof User
-            ? OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), \App\Features\Engagement\Api\EngagementSubjectType::Institution))
+
+        return $this->followed_only === true && $user instanceof User
+            ? OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution))
             : [];
     }
 
-    #[On('directory-follow-updated.institution')]
-    public function refreshFollowedListing(): void
+    /** @return array<string, bool> */
+    #[Computed]
+    public function followingCardIds(): array
     {
-        $this->refreshFollowingIds();
+        $user = auth()->user();
 
-        if (! $this->followed_only) {
-            $this->skipRender();
+        if (! $user instanceof User) {
+            return [];
         }
-    }
 
+        $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->institutions->items()));
+        $states = OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Institution, $ids));
+        $following = [];
+
+        foreach ($states as $id => $state) {
+            if ($state->isFollowing) {
+                $following[$id] = true;
+            }
+        }
+
+        return $following;
+    }
     /**
      * Null out slugs that resolve to nothing so the dropdown selections stay
      * consistent with the applied scope. Runs on the
