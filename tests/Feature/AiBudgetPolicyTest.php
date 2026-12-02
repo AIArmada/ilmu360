@@ -74,20 +74,67 @@ it('settles a confirmed charge once and avoids counting the usage log twice', fu
         $id = $context->current();
         expect($id)->not->toBeNull();
 
-        AiUsageLog::query()->create([
-            'invocation_id' => 'budget-settlement-test',
-            'operation' => 'agent_prompt',
-            'provider' => 'openai',
-            'model' => 'test',
-            'cost_usd' => 0.25,
-            'currency' => 'USD',
-        ]);
+        $record = static function (): float {
+            AiUsageLog::query()->firstOrCreate(['invocation_id' => 'budget-settlement-test'], [
+                'operation' => 'agent_prompt',
+                'provider' => 'openai',
+                'model' => 'test',
+                'cost_usd' => 0.25,
+                'currency' => 'USD',
+            ]);
 
-        $reservations->recordInvocation((string) $id, 'budget-settlement-test', 0.25);
-        $reservations->recordInvocation((string) $id, 'budget-settlement-test', 0.25);
+            return 0.25;
+        };
+
+        $reservations->recordInvocation((string) $id, 'budget-settlement-test', $record);
+        $reservations->recordInvocation((string) $id, 'budget-settlement-test', $record);
     });
 
     expect($context->current())->toBeNull()
         ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.7)->decision)->toBe('allow')
         ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.8)->decision)->toBe('deny');
+});
+
+it('keeps usage and reservation settlement atomic when recording fails', function (): void {
+    $budget = app(AiBudget::class);
+    $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
+    $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
+
+    expect(fn () => $budget->execute('event_media_extraction', 'openai', 'test', 0.75, function () use ($context, $reservations): void {
+        $reservations->recordInvocation($context->current(), 'interrupted-usage', static function (): never {
+            AiUsageLog::query()->create([
+                'invocation_id' => 'interrupted-usage',
+                'operation' => 'agent_prompt',
+                'cost_usd' => 0.25,
+                'currency' => 'USD',
+            ]);
+            throw new RuntimeException('recording interrupted');
+        });
+    }))->toThrow(RuntimeException::class, 'recording interrupted');
+
+    expect(AiUsageLog::query()->where('invocation_id', 'interrupted-usage')->exists())->toBeFalse()
+        ->and(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->whereNull('settled_at')->count())->toBe(1);
+});
+
+it('reconciles only confirmed unique provider evidence and retains unresolved reservations', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 2.0);
+    $budget = app(AiBudget::class);
+    $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
+    $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
+    $actor = App\Models\User::factory()->create();
+    $first = $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
+    $second = $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
+
+    expect(fn () => $reservations->reconcile((string) $first, 'wrong-provider', 'receipt-1', 0.25, (string) $actor->getKey()))
+        ->toThrow(InvalidArgumentException::class);
+
+    $reservations->reconcile((string) $first, 'openai', 'receipt-1', 0.25, (string) $actor->getKey());
+    $reservations->reconcile((string) $first, 'openai', 'receipt-1', 0.25, (string) $actor->getKey());
+
+    expect(fn () => $reservations->reconcile((string) $second, 'openai', 'receipt-1', 0.0, (string) $actor->getKey()))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $reservations->reconcile((string) $first, 'openai', 'receipt-1', 0.0, (string) $actor->getKey()))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($budget->decide('event_media_extraction', 'openai', 'test', 1.0)->decision)->toBe('allow')
+        ->and($budget->decide('event_media_extraction', 'openai', 'test', 1.01)->decision)->toBe('deny');
 });

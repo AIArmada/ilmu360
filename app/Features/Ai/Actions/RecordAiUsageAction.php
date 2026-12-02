@@ -48,21 +48,20 @@ class RecordAiUsageAction
             $payload = $this->payloadFromAudioGenerated($event);
         }
 
-        $log = AiUsageLog::query()->firstOrCreate(
-            ['invocation_id' => $payload['invocation_id']],
-            $payload,
-        );
+        $reservationId = $event instanceof AgentPrompted && ! $event instanceof AgentStreamed
+            ? $this->reservationContext->current()
+            : null;
 
-        $reservationId = $this->reservationContext->current();
-
-        if ($reservationId !== null && $event instanceof AgentPrompted && ! $event instanceof AgentStreamed) {
-            $cost = $log->getAttribute('cost_usd');
-            $this->reservations->recordInvocation(
-                $reservationId,
-                $event->invocationId,
-                is_numeric($cost) ? (float) $cost : null,
+        $this->reservations->recordInvocation($reservationId, $event->invocationId, static function () use ($payload): ?float {
+            $log = AiUsageLog::query()->firstOrCreate(
+                ['invocation_id' => $payload['invocation_id']],
+                $payload,
             );
-        }
+
+            $cost = $log->getAttribute('cost_usd');
+
+            return $log->getAttribute('currency') === 'USD' && is_numeric($cost) ? (float) $cost : null;
+        });
     }
 
     /**

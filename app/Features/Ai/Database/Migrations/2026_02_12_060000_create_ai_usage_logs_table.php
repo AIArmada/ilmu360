@@ -20,7 +20,9 @@ return new class extends Migration
             $table->decimal('estimated_cost_usd', 14, 8);
             $table->decimal('actual_cost_usd', 14, 8)->nullable();
             $table->string('invocation_id')->nullable()->unique();
-            $table->string('provider_request_id')->nullable();
+            $table->string('provider_request_id', 191)->nullable();
+            $table->uuid('reconciled_by')->nullable();
+            $table->unique(['provider', 'provider_request_id']);
             $table->timestampTz('settled_at')->nullable()->index();
             $table->timestampsTz();
         });

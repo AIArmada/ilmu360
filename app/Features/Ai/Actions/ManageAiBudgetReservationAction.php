@@ -8,6 +8,7 @@ use App\Features\Ai\Api\AiBudgetDecision;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use LogicException;
 
 final readonly class ManageAiBudgetReservationAction
@@ -49,25 +50,30 @@ final readonly class ManageAiBudgetReservationAction
         }, 3);
     }
 
-    public function recordInvocation(string $id, string $invocationId, ?float $actualCostUsd): void
+    /** @param Closure(): ?float $recordUsage */
+    public function recordInvocation(?string $id, string $invocationId, Closure $recordUsage): void
     {
-        DB::transaction(function () use ($id, $invocationId, $actualCostUsd): void {
+        DB::transaction(function () use ($id, $invocationId, $recordUsage): void {
             $this->lockBudget();
+            $actualCostUsd = $recordUsage();
+
+            if ($id === null) {
+                return;
+            }
+
             $reservation = DB::table('ai_budget_reservations')->where('id', $id)->first();
 
             if ($reservation === null) {
                 throw new LogicException('AI budget reservation not found.');
             }
 
-            if ($reservation->invocation_id !== null && $reservation->invocation_id !== $invocationId) {
+            if ($reservation->settled_at !== null
+                || ($reservation->invocation_id !== null && $reservation->invocation_id !== $invocationId)
+                || DB::table('ai_budget_reservations')->where('invocation_id', $invocationId)->where('id', '!=', $id)->exists()) {
                 return;
             }
 
-            if ($reservation->settled_at !== null) {
-                return;
-            }
-
-            $knownCost = $actualCostUsd !== null && is_finite($actualCostUsd) && $actualCostUsd >= 0 && $actualCostUsd < 1_000_000;
+            $knownCost = $this->validCost($actualCostUsd);
             $now = now();
 
             DB::table('ai_budget_reservations')->where('id', $id)->update([
@@ -77,6 +83,51 @@ final readonly class ManageAiBudgetReservationAction
                 'updated_at' => $now,
             ]);
         }, 3);
+    }
+
+    public function reconcile(string $id, string $provider, string $providerRequestId, float $actualCostUsd, string $actorId): void
+    {
+        if (! $this->validCost($actualCostUsd) || $provider === '' || trim($providerRequestId) === '' || strlen($providerRequestId) > 191 || $actorId === '') {
+            throw new InvalidArgumentException('Valid provider evidence, cost and operator are required.');
+        }
+
+        DB::transaction(function () use ($id, $provider, $providerRequestId, $actualCostUsd, $actorId): void {
+            $this->lockBudget();
+            $reservation = DB::table('ai_budget_reservations')->where('id', $id)->first();
+
+            if ($reservation === null || $reservation->provider !== $provider) {
+                throw new InvalidArgumentException('Reservation not found for the reported provider.');
+            }
+
+            if ($reservation->provider_request_id === $providerRequestId
+                && $reservation->settled_at !== null
+                && (float) $reservation->actual_cost_usd === round($actualCostUsd, 8)) {
+                return;
+            }
+
+            if ($reservation->settled_at !== null || $reservation->provider_request_id !== null) {
+                throw new InvalidArgumentException('Reservation already settled or linked to different evidence.');
+            }
+
+            if (DB::table('ai_budget_reservations')->where('provider', $provider)->where('provider_request_id', $providerRequestId)->exists()) {
+                throw new InvalidArgumentException('Provider request evidence is already assigned to another reservation.');
+            }
+
+            $now = now();
+
+            DB::table('ai_budget_reservations')->where('id', $id)->update([
+                'provider_request_id' => $providerRequestId,
+                'actual_cost_usd' => round($actualCostUsd, 8),
+                'settled_at' => $now,
+                'reconciled_by' => $actorId,
+                'updated_at' => $now,
+            ]);
+        }, 3);
+    }
+
+    private function validCost(?float $cost): bool
+    {
+        return $cost !== null && is_finite($cost) && $cost >= 0 && $cost < 1_000_000;
     }
 
     private function lockBudget(): void

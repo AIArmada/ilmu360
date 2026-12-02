@@ -36,6 +36,7 @@ class FeatureServiceProvider extends FeatureModule
     {
         $this->app->bind(AiBudget::class, AiBudgetPolicy::class);
         $this->app->scoped(AiBudgetReservationContext::class);
+        $this->commands([EntryPoints\Console\Commands\ReconcileAiBudgetReservationCommand::class]);
         $this->app->tag([
             AiAccountLifecycleContributor::class,
         ], AccountLifecycleContributor::TAG);
