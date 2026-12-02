@@ -80,7 +80,13 @@ class AdminRegistryServiceProvider extends ServiceProvider
         $contracts->register(MobileTelemetryFormContractContributor::class);
 
         $this->app->booted(function (): void {
-            $this->registerAdminResourceDefinitions();
+            $this->app->make(AdminResourceHookRegistry::class)->register(
+                $this->app->make(UserAdminResourceHooks::class),
+            );
+
+            $this->app->make(ResourceDefinitionRegistry::class)->initializeAdminUsing(
+                fn () => $this->registerAdminResourceDefinitions(),
+            );
         });
     }
 
@@ -88,10 +94,6 @@ class AdminRegistryServiceProvider extends ServiceProvider
     {
         $registry = $this->app->make(ResourceDefinitionRegistry::class);
         $context = $this->app->make(ResourceDefinitionContext::class);
-
-        $this->app->make(AdminResourceHookRegistry::class)->register(
-            $this->app->make(UserAdminResourceHooks::class),
-        );
 
         // Platform/package-owned definitions that are not feature resources.
         $this->registerDefinition($registry, $this->app->make(AuditResourceDefinition::class));

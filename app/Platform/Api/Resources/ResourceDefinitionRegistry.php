@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Api\Resources;
 
+use Closure;
 use Filament\Resources\Resource;
 use RuntimeException;
 
@@ -33,6 +34,37 @@ final class ResourceDefinitionRegistry
 
     /** @var list<class-string> Resource classes in discovery order. */
     private array $order = [];
+
+    /** @var Closure(): void|null */
+    private ?Closure $adminInitializer = null;
+
+    private bool $initializingAdmin = false;
+
+    /** @param Closure(): void $initialize */
+    public function initializeAdminUsing(Closure $initialize): void
+    {
+        if ($this->adminInitializer !== null || $this->initializingAdmin) {
+            throw new RuntimeException('Admin resource initialization already configured.');
+        }
+
+        $this->adminInitializer = $initialize;
+    }
+
+    private function ensureInitialized(ResourceSurface $surface): void
+    {
+        if ($surface !== ResourceSurface::Admin || $this->adminInitializer === null || $this->initializingAdmin) {
+            return;
+        }
+
+        $this->initializingAdmin = true;
+
+        try {
+            ($this->adminInitializer)();
+            $this->adminInitializer = null;
+        } finally {
+            $this->initializingAdmin = false;
+        }
+    }
 
     /**
      * The application composition root declares exact, intentional duplicate
@@ -107,6 +139,8 @@ final class ResourceDefinitionRegistry
      */
     public function hasForClass(ResourceSurface $surface, string $resourceClass): bool
     {
+        $this->ensureInitialized($surface);
+
         return array_any($this->ordered, fn ($definition) => $definition->surface() === $surface
             && $definition instanceof FilamentBackedResourceDefinition
             && $definition->resourceClass() === $resourceClass);
@@ -125,6 +159,8 @@ final class ResourceDefinitionRegistry
 
     public function resolve(ResourceSurface $surface, string $key): ?ResourceDefinition
     {
+        $this->ensureInitialized($surface);
+
         return $this->definitions[$this->key($surface, $key)] ?? null;
     }
 
@@ -137,6 +173,8 @@ final class ResourceDefinitionRegistry
 
     public function writer(ResourceSurface $surface, string $key): ?ResourceWriter
     {
+        $this->ensureInitialized($surface);
+
         return $this->writers[$this->key($surface, $key)] ?? null;
     }
 
@@ -145,6 +183,8 @@ final class ResourceDefinitionRegistry
      */
     public function all(ResourceSurface $surface): array
     {
+        $this->ensureInitialized($surface);
+
         $definitions = array_values(array_filter(
             $this->ordered,
             static fn (ResourceDefinition $definition): bool => $definition->surface() === $surface,
@@ -184,6 +224,8 @@ final class ResourceDefinitionRegistry
      */
     public function writable(ResourceSurface $surface): array
     {
+        $this->ensureInitialized($surface);
+
         $writers = array_filter(
             $this->writers,
             static fn (ResourceWriter $writer): bool => $writer->surface() === $surface,
