@@ -518,7 +518,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return $this->hitExtractor->collectTypesenseIds(
                 $limit,
                 static fn (int $perPage, int $page): array => Reference::search($search)
-                    ->options($scoutOptions)
+                    ->options([...$scoutOptions, 'per_page' => $perPage, 'page' => $page])
                     ->paginateRaw($perPage, 'page', $page)
                     ->items(),
             );

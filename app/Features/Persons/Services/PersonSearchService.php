@@ -375,7 +375,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             return $this->hitExtractor->collectTypesenseIds(
                 $limit,
                 static fn (int $perPage, int $page): array => Person::search($search)
-                    ->options($scoutOptions)
+                    ->options([...$scoutOptions, 'per_page' => $perPage, 'page' => $page])
                     ->paginateRaw($perPage, 'page', $page)
                     ->items(),
             );

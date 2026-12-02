@@ -408,7 +408,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return $this->hitExtractor->collectTypesenseIds(
                 $limit,
                 static fn (int $perPage, int $page): array => Institution::search($search)
-                    ->options($scoutOptions)
+                    ->options([...$scoutOptions, 'per_page' => $perPage, 'page' => $page])
                     ->paginateRaw($perPage, 'page', $page)
                     ->items(),
             );
