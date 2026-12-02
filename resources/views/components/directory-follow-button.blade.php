@@ -4,7 +4,7 @@
     type="button"
     wire:click.stop.prevent="toggleFollow('{{ $subjectId }}')"
     wire:loading.attr="disabled"
-    wire:target="toggleFollow(\'{{ $subjectId }}\')"
+    wire:target="toggleFollow('{{ $subjectId }}')"
     data-follow-icon="{{ $followIcon }}"
     data-follow-state="{{ $isFollowing ? 'following' : 'not-following' }}"
     aria-label="{{ $isFollowing ? __('Nyahikut') : __('Ikuti') }}"

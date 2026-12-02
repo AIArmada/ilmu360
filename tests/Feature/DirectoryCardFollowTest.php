@@ -79,7 +79,7 @@ it('preserves a guest follow return destination', function (): void {
     $subject = directoryFollowSubject('person');
     $returnUrl = route('persons.index', ['search' => 'ustaz'], absolute: false);
 
-    Livewire::test('pages.persons.index', ['search' => 'ustaz'])
+    Livewire::withQueryParams(['search' => 'ustaz'])->test('pages.persons.index')
         ->call('toggleFollow', (string) $subject->id)
         ->assertRedirect(route('login', ['redirect' => $returnUrl]));
 });

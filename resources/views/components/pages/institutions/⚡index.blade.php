@@ -4,6 +4,7 @@ use App\Features\Engagement\Api\EngagementSubjectType;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Engagement\Api\SubjectFollowCommands;
+use App\Features\Engagement\Api\SubjectFollows;
 use App\Platform\Ui\Forms\AddressFields;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
@@ -600,7 +601,7 @@ class extends Component
             return;
         }
 
-        if (\AIArmada\CommerceSupport\Support\OwnerContext::withOwner(null, fn (): bool => app(\App\Features\Engagement\Api\SubjectFollows::class)->followStateFor((string) $user->getKey(), \App\Features\Engagement\Api\EngagementSubjectType::Institution, $subject->id)->isFollowing)) {
+        if (OwnerContext::withOwner(null, fn (): bool => app(SubjectFollows::class)->followStateFor((string) $user->getKey(), EngagementSubjectType::Institution, $subject->id)->isFollowing)) {
             app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
         } else {
             app(SubjectFollowCommands::class)->follow(
@@ -620,7 +621,7 @@ class extends Component
         $user = auth()->user();
 
         return $this->followed_only === true && $user instanceof User
-            ? OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution))
+            ? OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution))
             : [];
     }
 
@@ -635,7 +636,7 @@ class extends Component
         }
 
         $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->institutions->items()));
-        $states = OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Institution, $ids));
+        $states = OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Institution, $ids));
         $following = [];
 
         foreach ($states as $id => $state) {
@@ -646,6 +647,7 @@ class extends Component
 
         return $following;
     }
+
     /**
      * Null out slugs that resolve to nothing so the dropdown selections stay
      * consistent with the applied scope. Runs on the

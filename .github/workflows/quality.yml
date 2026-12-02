@@ -421,6 +421,7 @@ jobs:
             tests/Unit/Platform/SpatialAddressQueryTest.php \
             tests/Feature/Discovery/SpatialDiscoveryFiltersTest.php \
             tests/Feature/PublicDirectoryPerformanceTest.php \
+            tests/Feature/DirectoryCardFollowTest.php \
             tests/Feature/InstitutionDirectoryQueryTest.php \
             tests/Feature/VenueSearchAndDirectoryTest.php \
             tests/Feature/EventShowPageTest.php \

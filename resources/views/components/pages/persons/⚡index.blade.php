@@ -5,6 +5,7 @@ use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Persons\Enums\Gender;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollowCommands;
+use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Engagement\Services\DirectoryFollowSubjectResolver;
 use App\Features\Persons\Queries\PersonDirectoryQuery;
 use App\Models\User;
@@ -51,10 +52,7 @@ new
 
             if (! $user instanceof User) {
                 $this->followed_only = null;
-
-                return;
             }
-
         }
 
         #[Computed]
@@ -150,7 +148,7 @@ new
                 return;
             }
 
-            if (\AIArmada\CommerceSupport\Support\OwnerContext::withOwner(null, fn (): bool => app(\App\Features\Engagement\Api\SubjectFollows::class)->followStateFor((string) $user->getKey(), \App\Features\Engagement\Api\EngagementSubjectType::Person, $subject->id)->isFollowing)) {
+            if (OwnerContext::withOwner(null, fn (): bool => app(SubjectFollows::class)->followStateFor((string) $user->getKey(), EngagementSubjectType::Person, $subject->id)->isFollowing)) {
                 app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
             } else {
                 app(SubjectFollowCommands::class)->follow(
@@ -170,7 +168,7 @@ new
             $user = auth()->user();
 
             return $this->followed_only === true && $user instanceof User
-                ? OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Person))
+                ? OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Person))
                 : [];
         }
 
@@ -185,7 +183,7 @@ new
             }
 
             $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->persons->items()));
-            $states = OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Person, $ids));
+            $states = OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Person, $ids));
             $following = [];
 
             foreach ($states as $id => $state) {
