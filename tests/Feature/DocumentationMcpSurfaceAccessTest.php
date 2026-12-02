@@ -258,3 +258,34 @@ function documentationMcpMemberUser(string $role = 'admin'): User
 
     return $member;
 }
+
+it('applies separate authenticated MCP request limits per audience and account', function (): void {
+    config()->set('mcp.rate_limits.admin.requests', 1);
+    $admin = documentationMcpAdminUser();
+    $other = documentationMcpAdminUser();
+    $version = ProtocolVersion::LATEST->value;
+    $payload = [
+        'jsonrpc' => '2.0',
+        'id' => 1,
+        'method' => 'server/discover',
+        'params' => [
+            '_meta' => [
+                MetaKey::PROTOCOL_VERSION->value => $version,
+                MetaKey::CLIENT_CAPABILITIES->value => (object) [],
+            ],
+        ],
+    ];
+    $headers = [
+        'Mcp-Protocol-Version' => $version,
+        'Mcp-Method' => 'server/discover',
+    ];
+
+    $this->withToken($admin->createToken('rate-limit-admin', [McpTokenManager::ADMIN_ABILITY])->plainTextToken)
+        ->postJson('/mcp/admin', $payload, $headers)->assertOk();
+    $this->postJson('/mcp/admin', $payload, $headers)->assertStatus(429);
+
+    auth()->forgetGuards();
+
+    $this->withToken($other->createToken('rate-limit-other', [McpTokenManager::ADMIN_ABILITY])->plainTextToken)
+        ->postJson('/mcp/admin', $payload, $headers)->assertOk();
+});

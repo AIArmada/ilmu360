@@ -384,6 +384,8 @@ jobs:
             tests/Feature/ModerationQueueTest.php \
             tests/Feature/ReportActionsTest.php \
             tests/Feature/Mcp/ReadDebugLogToolTest.php \
+            tests/Feature/DocumentationMcpSurfaceAccessTest.php \
+            tests/Unit/McpFilePayloadNormalizerTest.php \
             tests/Feature/ApiRequestIdTest.php \
             tests/Feature/PruneOrphanedEntitiesTest.php \
             tests/Feature/DashboardPagesTest.php \
