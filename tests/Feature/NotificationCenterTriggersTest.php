@@ -145,6 +145,7 @@ it('sends 2-hour and check-in reminders', function () {
     $institution = Institution::factory()->create();
     $goingUser = User::factory()->create();
     $registeredUser = User::factory()->create();
+    $savedOnly = User::factory()->create();
 
     $event = Event::factory()->for($institution)->create([
         'title' => 'Reminder Event',
@@ -155,6 +156,8 @@ it('sends 2-hour and check-in reminders', function () {
     ]);
 
     $goingUser->respond($event, 'going');
+    app(ManageInteractionsAction::class)->bookmark($savedOnly, $event);
+    Registration::factory()->for($event)->forRegistrant($goingUser)->create(['status' => 'confirmed']);
     Registration::factory()->for($event)->forRegistrant($registeredUser)->create([
         'status' => 'confirmed',
     ]);
@@ -174,6 +177,9 @@ it('sends 2-hour and check-in reminders', function () {
         $this->assertDatabaseHas('notification_inboxes', [
             'recipient_id' => $registeredUser->id,
         ]);
+        expect(DB::table('notification_inboxes')->where('recipient_id', $savedOnly->id)->count())->toBe(0);
+        expect(DB::table('notification_inboxes')->where('recipient_id', $goingUser->id)->count())
+            ->toBe(DB::table('notification_inboxes')->where('recipient_id', $registeredUser->id)->count());
     } finally {
         Carbon::setTestNow();
         CarbonImmutable::setTestNow();

@@ -413,6 +413,8 @@ jobs:
             tests/Unit/Platform/ManagedDiscoveryCacheTest.php \
             tests/Feature/EventOccurrenceObserverTest.php \
             tests/Feature/SearchIndexReconciliationTest.php \
+            tests/Feature/EventChangeAnnouncementTest.php \
+            tests/Feature/NotificationCenterTriggersTest.php \
             tests/Unit/Platform/NavigationBadgeMemoTest.php \
             tests/Unit/Platform/ResourceDefinitionRegistryCollisionTest.php \
             tests/Feature/SetFilamentTimezoneMiddlewareTest.php \
