@@ -943,18 +943,18 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
                 $users = User::query()->whereKey($chunk)->get();
 
                 $this->dispatchForUsers($users, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
-                user: $user,
-                trigger: $trigger,
-                titleKey: $titleKey,
-                titleParams: ['title' => $event->title],
-                bodyKey: $bodyKey,
-                bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
-                actionUrl: route('events.show', $event),
-                entityType: Event::class,
-                entityId: $event->id,
-                priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
-                fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$event->starts_at?->timestamp,
-                bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
+                    user: $user,
+                    trigger: $trigger,
+                    titleKey: $titleKey,
+                    titleParams: ['title' => $event->title],
+                    bodyKey: $bodyKey,
+                    bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
+                    actionUrl: route('events.show', $event),
+                    entityType: Event::class,
+                    entityId: $event->id,
+                    priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
+                    fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$event->starts_at?->timestamp,
+                    bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
                 ));
             }
         }

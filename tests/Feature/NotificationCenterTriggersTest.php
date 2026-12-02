@@ -177,9 +177,8 @@ it('sends 2-hour and check-in reminders', function () {
         $this->assertDatabaseHas('notification_inboxes', [
             'recipient_id' => $registeredUser->id,
         ]);
-        expect(DB::table('notification_inboxes')->where('recipient_id', $savedOnly->id)->count())->toBe(0);
-        expect(DB::table('notification_inboxes')->where('recipient_id', $goingUser->id)->count())
-            ->toBe(DB::table('notification_inboxes')->where('recipient_id', $registeredUser->id)->count());
+        expect(DB::table('notification_inboxes')->where('recipient_id', $savedOnly->id)->count())->toBe(0)
+            ->and(DB::table('notification_inboxes')->where('recipient_id', $goingUser->id)->count())->toBe(DB::table('notification_inboxes')->where('recipient_id', $registeredUser->id)->count());
     } finally {
         Carbon::setTestNow();
         CarbonImmutable::setTestNow();
