@@ -59,11 +59,6 @@ final class PersonDashboard extends Component
 
     public string $editingRole = 'viewer';
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(Person $person): void
     {
         $user = $this->currentUser();

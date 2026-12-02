@@ -63,11 +63,6 @@ class Show extends Component
      */
     private ?array $eventPageData = null;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(Person $person): void
     {
         $user = auth()->user();

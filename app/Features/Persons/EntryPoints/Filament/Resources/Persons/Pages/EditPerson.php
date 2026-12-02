@@ -41,11 +41,6 @@ class EditPerson extends EditRecord
         return ContributionSubjectType::Person->publicRouteSegment();
     }
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     public function mount(int|string $record): void
     {
