@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Services;
 
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Communications\Contracts\DeliveryFencing;
 use AIArmada\Communications\Data\CommunicationContextData;
 use AIArmada\Communications\EntryPoints\Jobs\DispatchManagedNotificationJob;
@@ -18,8 +20,6 @@ use AIArmada\Communications\Features\Delivery\Actions\PersistDeliveryFencingActi
 use AIArmada\Communications\Features\Delivery\Models\CommunicationAttempt;
 use AIArmada\Communications\Features\Delivery\Models\CommunicationDelivery;
 use AIArmada\Communications\Models\Communication;
-use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
-use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use App\Features\Communications\Api\ManagedCommunicationSnapshot;
 use App\Features\Communications\Api\ManagedDeliveryResolutionSnapshot;
 use App\Features\Communications\Api\ManagedNotificationDelivery;
