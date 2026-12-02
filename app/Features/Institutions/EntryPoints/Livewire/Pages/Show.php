@@ -79,6 +79,7 @@ class Show extends Component
             404,
         );
     }
+
     protected function eventSaveReturnUrl(): string
     {
         return route('institutions.show', $this->institution, absolute: false);

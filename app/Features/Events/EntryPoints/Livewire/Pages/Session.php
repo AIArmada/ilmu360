@@ -44,7 +44,7 @@ class Session extends Occurrence
     {
         $session = $sessionId === null
             ? app(PublicScheduleDetailResolver::class)->session($this->occurrence, $sessionSlug)
-            : $this->occurrence->sessions()->whereKey($sessionId)->first();
+            : $this->occurrence->sessions->firstWhere('id', $sessionId);
 
         if (! $session instanceof EventSession || ! PublicSchedulePolicy::isMeaningfulSession($session)) {
             abort(404);

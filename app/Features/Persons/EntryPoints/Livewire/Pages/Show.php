@@ -90,6 +90,7 @@ class Show extends Component
             404
         );
     }
+
     public function toggleFollow(): void
     {
         $user = auth()->user();
