@@ -22,6 +22,7 @@ use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Carbon;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -45,6 +46,8 @@ function getDashboardStats(string $widgetClass): array
 it('renders the admin dashboard with moderation actions before event overview information', function () {
     $administrator = User::factory()->create();
     $administrator->assignRole('super_admin');
+
+    Livewire::withoutLazyLoading();
 
     $this->actingAs($administrator)
         ->get(AdminDashboard::getUrl(panel: 'admin'))

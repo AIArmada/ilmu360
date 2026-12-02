@@ -9,12 +9,27 @@ use AIArmada\Communications\Data\RecipientSnapshotData;
 use App\Models\User;
 use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\AnonymousNotifiable;
 use InvalidArgumentException;
 
 final readonly class AppRecipientSnapshotResolver implements RecipientSnapshotResolver
 {
     public function resolve(mixed $notifiable): RecipientSnapshotData
     {
+        if ($notifiable instanceof AnonymousNotifiable) {
+            $mail = $notifiable->routes['mail'] ?? null;
+            $email = is_string($mail) && filter_var($mail, FILTER_VALIDATE_EMAIL) !== false ? $mail : null;
+
+            if ($email === null) {
+                throw new InvalidArgumentException('Anonymous recipient snapshots require a valid mail address.');
+            }
+
+            return new RecipientSnapshotData(
+                identifier: hash('sha256', $email),
+                email: $email,
+            );
+        }
+
         if (! $notifiable instanceof Model) {
             throw new InvalidArgumentException('Recipient snapshots require an Eloquent model.');
         }

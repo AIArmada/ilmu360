@@ -19,7 +19,6 @@ use App\Features\References\Models\Reference;
 use App\Features\SlugRedirects\Api\SlugRedirectCommands;
 use App\Platform\Language\Models\Language;
 use App\Shared\Cache\DiscoveryCache;
-use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
 use Illuminate\Support\Facades\Cache;
@@ -29,7 +28,7 @@ beforeEach(function (): void {
     Cache::flush();
 });
 
-it('emits Cache-Control, weak ETag, and 304 Not Modified on public catalog endpoints', function (): void {
+it('never shares request-specific catalog response envelopes', function (): void {
     $country = ensureTestMalaysiaCountry();
     $state = State::query()->create([
         'country_id' => $country->getKey(),
@@ -60,28 +59,19 @@ it('emits Cache-Control, weak ETag, and 304 Not Modified on public catalog endpo
     ];
 
     foreach ($urls as $url) {
-        $first = $this->getJson($url)->assertOk();
-        $etag = $first->headers->get('ETag');
-        $cacheControl = (string) $first->headers->get('Cache-Control');
+        $first = $this->withHeader('X-Request-ID', 'catalog-first')->getJson($url)->assertOk();
+        $second = $this->withHeaders([
+            'X-Request-ID' => 'catalog-second',
+            'If-None-Match' => '*',
+        ])->getJson($url)->assertOk();
 
-        expect($etag)->toStartWith('W/"')
-            ->and($cacheControl)->toContain('public')
-            ->and($cacheControl)->toContain('max-age=300')
-            ->and($cacheControl)->toContain('stale-while-revalidate=600');
-
-        $this->withHeaders(['If-None-Match' => (string) $etag])
-            ->getJson($url)
-            ->assertStatus(304);
+        expect($first->headers->get('ETag'))->toBeNull()
+            ->and($second->headers->get('ETag'))->toBeNull()
+            ->and((string) $first->headers->get('Cache-Control'))->toContain('no-store', 'private')
+            ->and($first->json('meta.request_id'))->toBe('catalog-first')
+            ->and($second->json('meta.request_id'))->toBe('catalog-second')
+            ->and($second->json('data'))->toBe($first->json('data'));
     }
-
-    // Bumping geography version invalidates the ETag for geography endpoints
-    $countriesUrl = route('api.client.catalogs.countries');
-    $before = (string) $this->getJson($countriesUrl)->assertOk()->headers->get('ETag');
-    app(SelectionCatalog::class)->bustAddress();
-
-    $this->withHeaders(['If-None-Match' => $before])
-        ->getJson($countriesUrl)
-        ->assertOk();
 });
 
 it('emits meta.cache.version on ReferenceDirectoryController and bumps it on reference sync effects', function (): void {
@@ -189,7 +179,7 @@ it('skips public listing and homepage stats invalidation when updating a non-pub
     ]);
 
     $draftEvent->update(['description' => 'Draft description update']);
-    $action->updated($draftEvent);
+    $action->scheduleListingInvalidation($draftEvent, includePrevious: true);
 
     $publicInvalidator = Mockery::mock(PublicListingsCacheInvalidator::class);
     $publicInvalidator->shouldReceive('bustHomepageStats')->once();
@@ -212,5 +202,5 @@ it('skips public listing and homepage stats invalidation when updating a non-pub
     ]);
 
     $publicEvent->update(['description' => 'Public description update']);
-    $publicAction->updated($publicEvent);
+    $publicAction->scheduleListingInvalidation($publicEvent, includePrevious: true);
 });

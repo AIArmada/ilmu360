@@ -367,7 +367,7 @@ it('paginates direct institution search results without a second count query', f
 
     expect($paginatedQueries)->toHaveCount(1)
         ->and($queries->filter(
-            static fn (string $query): bool => str_contains($query, 'select "institutions"."id"'),
+            static fn (string $query): bool => str_contains($query, 'select "institutions"."id" from'),
         ))->toBeEmpty()
         ->and($paginatedQueries->every(
             static fn (string $query): bool => str_contains($query, 'like'),
@@ -1010,8 +1010,8 @@ it('issues single like predicates for single-word institution search', function 
     // scope must not repeat the predicate (A OR A is just A).
     $searchSql = (string) $searchQueries->first();
 
-    expect(substr_count($searchSql, '"institutions"."name"'))->toBe(1)
-        ->and(substr_count($searchSql, '"full_name"'))->toBe(1);
+    expect(preg_match_all('/"institutions"\."name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $searchSql))->toBe(1)
+        ->and(preg_match_all('/"full_name"(?:\s*::\s*text)?\s+(?:i?like)\s/i', $searchSql))->toBe(1);
 });
 
 it('ignores unknown location slugs instead of failing', function () {

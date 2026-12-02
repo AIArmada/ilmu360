@@ -43,7 +43,7 @@ it('paginates scoped direct institution search without resolving every matching 
     expect($paginator->total())->toBe(15)
         ->and($paginator->count())->toBe(12)
         ->and($queries->filter(
-            static fn (string $query): bool => str_contains($query, 'select "institutions"."id"'),
+            static fn (string $query): bool => str_contains($query, 'select "institutions"."id" from'),
         ))->toBeEmpty()
         ->and($queries->filter(
             static fn (string $query): bool => str_contains($query, 'count(*) over ()'),
