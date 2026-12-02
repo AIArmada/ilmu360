@@ -220,59 +220,40 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
 
         $eventMorphClass = $this->morphType('event');
 
-        $savedIds = Bookmark::query()
-            ->where('bookmarker_type', (new User)->getMorphClass())
-            ->where('bookmarker_id', $accountId)
+        $accountType = (new User)->getMorphClass();
+
+        $saved = Bookmark::query()
             ->where('bookmarkable_type', $eventMorphClass)
             ->whereIn('bookmarkable_id', $eventIds)
             ->where('status', 'active')
-            ->pluck('bookmarkable_id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        $goingIds = Response::query()
-            ->where('responder_type', (new User)->getMorphClass())
-            ->where('responder_id', $accountId)
-            ->where('respondable_type', $eventMorphClass)
-            ->whereIn('respondable_id', $eventIds)
-            ->where('response_type', 'going')
-            ->where('status', 'active')
-            ->pluck('respondable_id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        $savesCounts = Bookmark::query()
-            ->where('bookmarkable_type', $eventMorphClass)
-            ->whereIn('bookmarkable_id', $eventIds)
-            ->where('status', 'active')
-            ->selectRaw('bookmarkable_id, count(*) as aggregate')
+            ->selectRaw('bookmarkable_id, count(*) as aggregate, max(case when bookmarker_type = ? and bookmarker_id = ? then 1 else 0 end) as account_matches', [$accountType, $accountId])
             ->groupBy('bookmarkable_id')
-            ->pluck('aggregate', 'bookmarkable_id')
-            ->mapWithKeys(static fn (mixed $count, mixed $id): array => [(string) $id => (int) $count])
-            ->all();
+            ->toBase()
+            ->get()
+            ->keyBy('bookmarkable_id');
 
-        $goingCounts = Response::query()
+        $going = Response::query()
             ->where('respondable_type', $eventMorphClass)
             ->whereIn('respondable_id', $eventIds)
             ->where('response_type', 'going')
             ->where('status', 'active')
-            ->selectRaw('respondable_id, count(*) as aggregate')
+            ->selectRaw('respondable_id, count(*) as aggregate, max(case when responder_type = ? and responder_id = ? then 1 else 0 end) as account_matches', [$accountType, $accountId])
             ->groupBy('respondable_id')
-            ->pluck('aggregate', 'respondable_id')
-            ->mapWithKeys(static fn (mixed $count, mixed $id): array => [(string) $id => (int) $count])
-            ->all();
-
-        $savedLookup = array_fill_keys($savedIds, true);
-        $goingLookup = array_fill_keys($goingIds, true);
+            ->toBase()
+            ->get()
+            ->keyBy('respondable_id');
 
         $states = [];
 
         foreach ($eventIds as $eventId) {
+            $savedRow = $saved->get($eventId);
+            $goingRow = $going->get($eventId);
+
             $states[$eventId] = new EventEngagementState(
-                isSaved: isset($savedLookup[$eventId]),
-                isGoing: isset($goingLookup[$eventId]),
-                savesCount: $savesCounts[$eventId] ?? 0,
-                goingCount: $goingCounts[$eventId] ?? 0,
+                isSaved: (int) ($savedRow->account_matches ?? 0) === 1,
+                isGoing: (int) ($goingRow->account_matches ?? 0) === 1,
+                savesCount: (int) ($savedRow->aggregate ?? 0),
+                goingCount: (int) ($goingRow->aggregate ?? 0),
             );
         }
 
@@ -305,34 +286,24 @@ final readonly class EloquentEngagementReader implements EngagementActivityReade
 
         $subjectMorphClass = $this->subjectMorphClass($subjectType);
 
-        $followedIds = Follow::query()
-            ->where('follower_type', (new User)->getMorphClass())
-            ->where('follower_id', $accountId)
+        $follows = Follow::query()
             ->where('followable_type', $subjectMorphClass)
             ->whereIn('followable_id', $subjectIds)
             ->where('status', 'active')
-            ->pluck('followable_id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        $followerCounts = Follow::query()
-            ->where('followable_type', $subjectMorphClass)
-            ->whereIn('followable_id', $subjectIds)
-            ->where('status', 'active')
-            ->selectRaw('followable_id, count(*) as aggregate')
+            ->selectRaw('followable_id, count(*) as aggregate, max(case when follower_type = ? and follower_id = ? then 1 else 0 end) as account_matches', [(new User)->getMorphClass(), $accountId])
             ->groupBy('followable_id')
-            ->pluck('aggregate', 'followable_id')
-            ->mapWithKeys(static fn (mixed $count, mixed $id): array => [(string) $id => (int) $count])
-            ->all();
-
-        $followedLookup = array_fill_keys($followedIds, true);
+            ->toBase()
+            ->get()
+            ->keyBy('followable_id');
 
         $states = [];
 
         foreach ($subjectIds as $subjectId) {
+            $row = $follows->get($subjectId);
+
             $states[$subjectId] = new FollowState(
-                isFollowing: isset($followedLookup[$subjectId]),
-                followersCount: $followerCounts[$subjectId] ?? 0,
+                isFollowing: (int) ($row->account_matches ?? 0) === 1,
+                followersCount: (int) ($row->aggregate ?? 0),
             );
         }
 
