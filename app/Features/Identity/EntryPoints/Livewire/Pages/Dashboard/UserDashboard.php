@@ -68,7 +68,7 @@ class UserDashboard extends Component
     public function summaryStats(): array
     {
         $nowTimestamp = now(UserDateTimeFormatter::resolveTimezone())->getTimestamp();
-        $isUpcoming = static fn (PlannerEventCard $event): bool => $event->startsAt !== null
+        $isUpcoming = static fn (PlannerEventCard $event): bool => $event->startsAt instanceof \Carbon\CarbonImmutable
             && $event->startsAt->getTimestamp() >= $nowTimestamp;
 
         return [
