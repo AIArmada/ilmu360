@@ -10,6 +10,8 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use App\Features\Identity\Api\SignupAttributionSource;
 use App\Features\Identity\Api\SignupAttributionSourceResolver;
 use App\Features\Identity\Api\SignupAttributionSourceType;
@@ -145,7 +147,7 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
         }
 
         try {
-            $owner = OwnerContext::fromTypeAndIdOrFail($affiliate->owner_type, $affiliate->owner_id);
+            $owner = OwnerTupleParser::fromRow($affiliate, OwnerTupleColumns::forModelClass(Affiliate::class))->toOwnerModelOrFail();
         } catch (InvalidArgumentException|ModelNotFoundException) {
             return null;
         }
@@ -190,9 +192,17 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
         $affiliate = Affiliate::query()->withoutOwnerScope()
             ->whereKey($attribution->affiliate_id)->first();
 
-        if (! $affiliate instanceof Affiliate
-            || $attribution->owner_type !== $affiliate->owner_type
-            || (string) $attribution->owner_id !== (string) $affiliate->owner_id) {
+        if (! $affiliate instanceof Affiliate) {
+            return null;
+        }
+
+        $affiliateOwner = OwnerTupleParser::fromRow($affiliate, OwnerTupleColumns::forModelClass(Affiliate::class), allowMalformed: true);
+        $attributionOwner = OwnerTupleParser::fromRow($attribution, OwnerTupleColumns::forModelClass(AffiliateAttribution::class), allowMalformed: true);
+
+        if ($affiliateOwner->isUnresolved()
+            || $attributionOwner->isUnresolved()
+            || $affiliateOwner->owner_type !== $attributionOwner->owner_type
+            || (string) $affiliateOwner->owner_id !== (string) $attributionOwner->owner_id) {
             return null;
         }
 

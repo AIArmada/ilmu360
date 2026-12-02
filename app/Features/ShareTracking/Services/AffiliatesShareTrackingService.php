@@ -32,6 +32,8 @@ use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Links\Actions\UpdateLink;
 use AIArmada\Links\Models\Link;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
@@ -2431,6 +2433,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             throw new LogicException('A tracked share link must belong to an affiliate.');
         }
 
+        $owner = OwnerTupleParser::fromRow($affiliate, OwnerTupleColumns::forModelClass(Affiliate::class));
+
         return $this->landingAttributions->createLandingAttribution(new CreateLandingAttributionData(
             affiliateId: (string) $link->affiliate_id,
             affiliateCode: (string) $affiliate->code,
@@ -2447,8 +2451,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             origin: $this->shareOriginForLink($link),
             sharerUserId: $linkMetadata['sharer_user_id'] ?? null,
             campaignMetadata: $this->sanitizedCampaignMetadata($request),
-            ownerType: $affiliate->owner_type,
-            ownerId: $affiliate->owner_id,
+            ownerType: $owner->owner_type,
+            ownerId: $owner->owner_id === null ? null : (string) $owner->owner_id,
         ));
     }
 
