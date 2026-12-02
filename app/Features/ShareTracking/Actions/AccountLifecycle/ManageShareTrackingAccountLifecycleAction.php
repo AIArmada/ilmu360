@@ -207,6 +207,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 AffiliateAttribution::class => AffiliateAttribution::query()->withoutOwnerScope()->find($id),
                 AffiliateTouchpoint::class => AffiliateTouchpoint::query()->withoutOwnerScope()->find($id),
                 AffiliateConversion::class => AffiliateConversion::query()->withoutOwnerScope()->find($id),
+                default => throw new \LogicException('Unexpected affiliate snapshot model.'),
             };
 
             if ($existing instanceof Model) {
