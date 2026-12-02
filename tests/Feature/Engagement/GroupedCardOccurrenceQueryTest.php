@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
-use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventVisibility;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use Illuminate\Database\Events\QueryExecuted;
