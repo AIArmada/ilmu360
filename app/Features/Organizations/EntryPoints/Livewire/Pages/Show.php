@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\EntryPoints\Livewire\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\DonationChannels\Api\Data\DonationChannelSummary;
 use App\Features\DonationChannels\Api\DonationChannelDirectory;
@@ -25,11 +24,6 @@ use Livewire\Component;
 final class Show extends Component
 {
     public Organization $organization;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function mount(Organization $organization): void
     {
