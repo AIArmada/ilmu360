@@ -109,9 +109,7 @@ class ApiDocumentationDocumentResolver
             : null;
 
         try {
-            $lockWaitSeconds = $previousArtifact !== null ? 0 : 10;
-
-            return Cache::lock($cacheKey.':lock', 120)->block($lockWaitSeconds, fn (): array => $this->cachedArtifact($cacheKey) ?? $this->generateArtifact($cacheKey));
+            return Cache::lock($cacheKey.':lock', 120)->block(0, fn (): array => $this->cachedArtifact($cacheKey) ?? $this->generateArtifact($cacheKey));
         } catch (LockTimeoutException) {
         }
 
