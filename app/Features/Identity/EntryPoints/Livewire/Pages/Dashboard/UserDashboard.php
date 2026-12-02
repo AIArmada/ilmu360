@@ -160,14 +160,16 @@ class UserDashboard extends Component
     #[Computed]
     public function savedEvents(): Collection
     {
-        $ids = app(EventEngagement::class)->savedEventIds((string) $this->user()->getKey());
+        return once(function (): Collection {
+            $ids = app(EventEngagement::class)->savedEventIds((string) $this->user()->getKey());
 
-        /** @var Collection<int, PlannerEventCard> $events */
-        $events = $ids === []
-            ? new Collection
-            : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, true));
+            /** @var Collection<int, PlannerEventCard> $events */
+            $events = $ids === []
+                ? new Collection
+                : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, true));
 
-        return $this->sortEventsForPlanner($events);
+            return $this->sortEventsForPlanner($events);
+        });
     }
 
     /**
@@ -176,14 +178,16 @@ class UserDashboard extends Component
     #[Computed]
     public function goingEvents(): Collection
     {
-        $ids = app(EventEngagement::class)->goingEventIds((string) $this->user()->getKey());
+        return once(function (): Collection {
+            $ids = app(EventEngagement::class)->goingEventIds((string) $this->user()->getKey());
 
-        /** @var Collection<int, PlannerEventCard> $events */
-        $events = $ids === []
-            ? new Collection
-            : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, false));
+            /** @var Collection<int, PlannerEventCard> $events */
+            $events = $ids === []
+                ? new Collection
+                : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, false));
 
-        return $this->sortEventsForPlanner($events);
+            return $this->sortEventsForPlanner($events);
+        });
     }
 
     /**

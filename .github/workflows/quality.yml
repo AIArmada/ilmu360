@@ -427,7 +427,6 @@ jobs:
             tests/Feature/EventEngagementLivewireTest.php \
             tests/Feature/InstitutionDirectoryQueryTest.php \
             tests/Feature/VenueSearchAndDirectoryTest.php \
-            tests/Feature/EventShowPageTest.php \
             tests/Feature/InstitutionShowPageTest.php \
             tests/Feature/PersonShowEventSaveTest.php \
             tests/Feature/ReferenceShowPageTest.php

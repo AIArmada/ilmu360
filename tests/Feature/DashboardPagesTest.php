@@ -22,6 +22,7 @@ use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use Filament\Tables\Enums\PaginationMode;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -603,6 +604,20 @@ it('merges overlapping planner relationships into one calendar entry', function 
             'going',
         ])
         ->and($instance->upcomingAgenda)->toHaveCount(1);
+
+    $instance->savedEvents();
+    $instance->goingEvents();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($instance->savedEvents())->toHaveCount(1)
+            ->and($instance->goingEvents())->toHaveCount(1)
+            ->and(DB::getQueryLog())->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+    }
 });
 
 it('shows institution profile and events for members without a separate registrations section', function () {
