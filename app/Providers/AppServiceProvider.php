@@ -80,6 +80,8 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Mcp\Server\Http\Controllers\OAuthRegisterController as McpOAuthRegisterController;
 use Laravel\Passport\Passport;
+use Laravel\Scout\Scout;
+use App\Platform\Search\ReconcileSearchIndexJob;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use PhpParser\PrettyPrinter;
 use Spatie\MediaLibrary\HasMedia;
@@ -188,6 +190,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app->make(RequestExampleRegistry::class)->register(new MobileTelemetryRequestExampleContributor);
+
+        Scout::makeSearchableUsing(ReconcileSearchIndexJob::class);
+        Scout::removeFromSearchUsing(ReconcileSearchIndexJob::class);
 
         PassportKeyProvisioner::ensure();
 

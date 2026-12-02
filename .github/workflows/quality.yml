@@ -390,7 +390,9 @@ jobs:
             tests/Unit/Support/PassportKeyProvisionerTest.php \
             tests/Feature/ShareTracking/BrowserSelectionWriterTest.php \
             tests/Feature/ShareTracking/EffectReceiptSeamsTest.php \
-            tests/Unit/Platform/ManagedDiscoveryCacheTest.php
+            tests/Unit/Platform/ManagedDiscoveryCacheTest.php \
+            tests/Feature/EventOccurrenceObserverTest.php \
+            tests/Feature/SearchIndexReconciliationTest.php
 
       - name: Verify production-only Composer installation
         run: |
