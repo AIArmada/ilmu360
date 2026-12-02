@@ -68,7 +68,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
 
     - name: Restore Composer dependencies cache
@@ -76,7 +76,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
 
     - name: Install Composer dependencies
