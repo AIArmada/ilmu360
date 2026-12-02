@@ -12,7 +12,7 @@ it('preserves positive trigram threshold boundaries and match direction on Postg
         $this->markTestSkipped('Requires PostgreSQL pg_trgm.');
     }
 
-    $predicate = (new PgTrgmMatch('candidate'))->getValue($connection->getQueryGrammar());
+    $predicate = new PgTrgmMatch('candidate')->getValue($connection->getQueryGrammar());
 
     foreach ([
         ['hidayh', 'Masjid Al Hidayah'],
