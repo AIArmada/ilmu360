@@ -44,7 +44,7 @@ final readonly class AiBudgetPolicy implements AiBudget
 
         $periodUsage = $this->usageLedger->currentPeriodCostUsd();
 
-        if (round($periodUsage, 8) + ceil($estimatedCostUsd * 100_000_000) / 100_000_000 > $periodLimit) {
+        if (round(round($periodUsage, 8) + ceil($estimatedCostUsd * 100_000_000) / 100_000_000, 8) > $periodLimit) {
             return new AiBudgetDecision('deny', 'monthly_budget_exceeded');
         }
 

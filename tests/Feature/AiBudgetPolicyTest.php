@@ -331,3 +331,51 @@ it('retains the invocation identity before a paid request and settles late usage
         ->and(DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->not->toBeNull()
         ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.75)->decision)->toBe('allow');
 });
+
+it('retains the larger observed charge when conflicting evidence prevents settlement', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 1.0);
+    $budget = app(AiBudget::class);
+    $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
+    $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
+
+    $id = $budget->execute('event_media_extraction', 'openai', 'test', 0.25, function () use ($context, $reservations): string {
+        $id = (string) $context->current();
+        $reservations->attachInvocation($id, 'conflicting-usage');
+        $reservations->recordProviderReceipt('conflicting-usage', 'resp_expected');
+
+        return $id;
+    });
+
+    $reservations->recordInvocation(null, 'conflicting-usage', 'resp_conflict', static function (): float {
+        AiUsageLog::query()->create([
+            'invocation_id' => 'conflicting-usage',
+            'operation' => 'agent_prompt',
+            'provider' => 'openai',
+            'model' => 'test',
+            'currency' => 'USD',
+            'cost_usd' => 0.8,
+        ]);
+
+        return 0.8;
+    });
+
+    expect(DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->toBeNull()
+        ->and(DB::table('ai_budget_reservations')->where('id', $id)->value('provider_request_id'))->toBe('resp_expected')
+        ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.2)->decision)->toBe('allow')
+        ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.21)->decision)->toBe('deny');
+});
+
+it('permits a reservation at the exact decimal budget boundary', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 0.3);
+    AiUsageLog::query()->create([
+        'invocation_id' => 'decimal-budget-boundary',
+        'operation' => 'agent_prompt',
+        'provider' => 'openai',
+        'model' => 'test',
+        'currency' => 'USD',
+        'cost_usd' => 0.1,
+    ]);
+
+    expect(app(AiBudget::class)->decide('event_media_extraction', 'openai', 'test', 0.2)->decision)->toBe('allow')
+        ->and(app(AiBudget::class)->decide('event_media_extraction', 'openai', 'test', 0.20000001)->decision)->toBe('deny');
+});

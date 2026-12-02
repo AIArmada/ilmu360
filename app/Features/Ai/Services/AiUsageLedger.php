@@ -6,6 +6,7 @@ namespace App\Features\Ai\Services;
 
 use App\Features\Ai\Models\AiUsageLog;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 
 class AiUsageLedger
@@ -22,8 +23,13 @@ class AiUsageLedger
             ->sum('cost_usd');
 
         $reserved = DB::table('ai_budget_reservations')
-            ->where(fn (Builder $query): Builder => $query->whereNull('settled_at')->orWhere('settled_at', '>=', $start))
-            ->sum(DB::raw('coalesce(actual_cost_usd, estimated_cost_usd)'));
+            ->leftJoin('ai_usage_logs as usage', fn (JoinClause $join): JoinClause => $join
+                ->on('usage.invocation_id', '=', 'ai_budget_reservations.invocation_id')
+                ->where('usage.currency', 'USD'))
+            ->where(fn (Builder $query): Builder => $query
+                ->whereNull('ai_budget_reservations.settled_at')
+                ->orWhere('ai_budget_reservations.settled_at', '>=', $start))
+            ->sum(DB::raw('greatest(coalesce(ai_budget_reservations.actual_cost_usd, ai_budget_reservations.estimated_cost_usd), coalesce(usage.cost_usd, 0))'));
 
         return (float) $recorded + (float) $reserved;
     }
