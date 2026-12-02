@@ -14,7 +14,6 @@ parameters:
         - database
         - routes
         - tools
-        - vendor/aiarmada/affiliates/src
 
     tmpDir: storage/phpstan
     reportUnmatchedIgnoredErrors: true
