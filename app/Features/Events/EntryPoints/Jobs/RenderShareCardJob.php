@@ -36,7 +36,9 @@ final class RenderShareCardJob implements ShouldBeUnique, ShouldQueue
 
     public function __construct(
         public readonly string $eventId,
-    ) {}
+    ) {
+        $this->onQueue('media');
+    }
 
     public function uniqueId(): string
     {

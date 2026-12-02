@@ -28,45 +28,30 @@ use Illuminate\Database\Eloquent\Builder;
 
 class AddressFields
 {
-    private static ?string $cacheScope = null;
+    /** @var array<string, array<int|string, string>> */
+    private array $countryOptions = [];
 
     /** @var array<string, array<int|string, string>> */
-    private static array $countryOptions = [];
+    private array $stateOptions = [];
 
     /** @var array<string, array<int|string, string>> */
-    private static array $stateOptions = [];
+    private array $cityOptions = [];
 
     /** @var array<string, array<int|string, string>> */
-    private static array $cityOptions = [];
-
-    /** @var array<string, array<int|string, string>> */
-    private static array $areaOptions = [];
+    private array $areaOptions = [];
 
     /** @var array<string, array<int|string, string|null>> */
-    private static array $areaSlugs = [];
+    private array $areaSlugs = [];
 
     /** @var array<string, string|null> */
-    private static array $countryIdsByState = [];
+    private array $countryIdsByState = [];
 
     /** @var array<string, string|null> */
-    private static array $countryIdsByParent = [];
+    private array $countryIdsByParent = [];
 
-    private static function ensureCacheScope(): void
+    private static function memo(): self
     {
-        $scope = spl_object_hash(app()).':'.(app()->bound('request') ? spl_object_hash(request()) : 'console');
-
-        if (self::$cacheScope === $scope) {
-            return;
-        }
-
-        self::$cacheScope = $scope;
-        self::$countryOptions = [];
-        self::$stateOptions = [];
-        self::$cityOptions = [];
-        self::$areaOptions = [];
-        self::$areaSlugs = [];
-        self::$countryIdsByState = [];
-        self::$countryIdsByParent = [];
+        return app(self::class);
     }
 
     /**
@@ -436,7 +421,7 @@ class AddressFields
             return [];
         }
 
-        return self::$stateOptions[$countryId] ??= app(SelectionCatalog::class)
+        return self::memo()->stateOptions[$countryId] ??= app(SelectionCatalog::class)
             ->rememberAddressOptions("states:{$countryId}", static fn (): array => State::query()
                 ->where('country_id', $countryId)
                 ->orderBy('name')
@@ -461,8 +446,8 @@ class AddressFields
 
         $cacheKey = ($stateId ?? 'any').':'.($countryId ?? 'any');
 
-        if (array_key_exists($cacheKey, self::$cityOptions)) {
-            return self::$cityOptions[$cacheKey];
+        if (array_key_exists($cacheKey, self::memo()->cityOptions)) {
+            return self::memo()->cityOptions[$cacheKey];
         }
 
         $query = City::query();
@@ -475,7 +460,7 @@ class AddressFields
             $query->where('country_id', $countryId);
         }
 
-        return self::$cityOptions[$cacheKey] = app(SelectionCatalog::class)
+        return self::memo()->cityOptions[$cacheKey] = app(SelectionCatalog::class)
             ->rememberAddressOptions("cities:{$cacheKey}", static fn (): array => $query
                 ->orderBy('name')
                 ->pluck('name', 'id')
@@ -551,8 +536,8 @@ class AddressFields
         $parentId = AddressFormState::normalizeLocationId($parentId);
         $cacheKey = "{$countryId}:{$role}:".($parentId ?? 'root');
 
-        if (array_key_exists($cacheKey, self::$areaOptions)) {
-            return self::$areaOptions[$cacheKey];
+        if (array_key_exists($cacheKey, self::memo()->areaOptions)) {
+            return self::memo()->areaOptions[$cacheKey];
         }
 
         $query = self::areaQueryForRole($countryId, $role, $parentId);
@@ -561,7 +546,7 @@ class AddressFields
             return [];
         }
 
-        return self::$areaOptions[$cacheKey] = app(SelectionCatalog::class)
+        return self::memo()->areaOptions[$cacheKey] = app(SelectionCatalog::class)
             ->rememberAddressOptions("areas:{$cacheKey}", static fn (): array => $query
                 ->orderBy('name')
                 ->pluck('name', 'id')
@@ -594,8 +579,8 @@ class AddressFields
         $parentId = AddressFormState::normalizeLocationId($parentId);
         $cacheKey = "{$countryId}:{$role}:".($parentId ?? 'root');
 
-        if (array_key_exists($cacheKey, self::$areaSlugs)) {
-            return self::$areaSlugs[$cacheKey];
+        if (array_key_exists($cacheKey, self::memo()->areaSlugs)) {
+            return self::memo()->areaSlugs[$cacheKey];
         }
 
         $query = self::areaQueryForRole($countryId, $role, $parentId);
@@ -604,7 +589,7 @@ class AddressFields
             return [];
         }
 
-        return self::$areaSlugs[$cacheKey] = app(SelectionCatalog::class)
+        return self::memo()->areaSlugs[$cacheKey] = app(SelectionCatalog::class)
             ->rememberAddressOptions("area-slugs:{$cacheKey}", static fn (): array => $query
                 ->orderBy('name')
                 ->pluck('slug', 'id')
@@ -663,10 +648,8 @@ class AddressFields
             return null;
         }
 
-        self::ensureCacheScope();
-
-        if (array_key_exists($stateId, self::$countryIdsByState)) {
-            return self::$countryIdsByState[$stateId];
+        if (array_key_exists($stateId, self::memo()->countryIdsByState)) {
+            return self::memo()->countryIdsByState[$stateId];
         }
 
         $countryId = app(SelectionCatalog::class)->rememberAddressValue(
@@ -674,7 +657,7 @@ class AddressFields
             static fn (): ?string => State::query()->whereKey($stateId)->value('country_id'),
         );
 
-        return self::$countryIdsByState[$stateId] = is_string($countryId) ? $countryId : null;
+        return self::memo()->countryIdsByState[$stateId] = is_string($countryId) ? $countryId : null;
     }
 
     private static function resolveCountryIdForParent(int|string $parentId): ?string
@@ -685,10 +668,8 @@ class AddressFields
             return null;
         }
 
-        self::ensureCacheScope();
-
-        if (array_key_exists($parentKey, self::$countryIdsByParent)) {
-            return self::$countryIdsByParent[$parentKey];
+        if (array_key_exists($parentKey, self::memo()->countryIdsByParent)) {
+            return self::memo()->countryIdsByParent[$parentKey];
         }
 
         $countryId = app(SelectionCatalog::class)->rememberAddressValue(
@@ -697,10 +678,10 @@ class AddressFields
         );
 
         if (is_string($countryId) && $countryId !== '') {
-            return self::$countryIdsByParent[$parentKey] = $countryId;
+            return self::memo()->countryIdsByParent[$parentKey] = $countryId;
         }
 
-        return self::$countryIdsByParent[$parentKey] = self::countryIdForState($parentKey);
+        return self::memo()->countryIdsByParent[$parentKey] = self::countryIdForState($parentKey);
     }
 
     /**
@@ -821,9 +802,7 @@ class AddressFields
      */
     private static function countryOptions(): array
     {
-        self::ensureCacheScope();
-
-        return self::$countryOptions['all'] ??= app(SelectionCatalog::class)
+        return self::memo()->countryOptions['all'] ??= app(SelectionCatalog::class)
             ->rememberAddressOptions('countries', static fn (): array => AddressCountry::query()
                 ->orderBy('name')
                 ->pluck('name', 'id')

@@ -28,6 +28,7 @@ use App\Platform\Language\DatabaseLanguageCatalog;
 use App\Platform\Language\EloquentLanguageOptions;
 use App\Platform\Location\Api\AddressCatalog;
 use App\Platform\Location\EloquentAddressCatalog;
+use App\Platform\Location\LocationSlugResolver;
 use App\Platform\Location\VisitorCountryResolver;
 use App\Platform\Mcp\EntryPoints\Http\OAuthRegisterController;
 use App\Platform\Mcp\McpSurfaceRegistry;
@@ -42,6 +43,7 @@ use App\Platform\Telemetry\ProductSignalRecorder;
 use App\Platform\Telemetry\SignalSchemaRegistry;
 use App\Platform\Time\DefaultUserDateTimeFormatter;
 use App\Platform\Ui\ContentVersionedJs;
+use App\Platform\Ui\Forms\AddressFields;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Cache\SelectionCatalogCache;
 use App\Shared\Captcha\CaptchaVerifier;
@@ -129,7 +131,10 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(McpSurfaceRegistry::class);
 
         $this->app->bind(SignalRecorder::class, ProductSignalRecorder::class);
-        $this->app->bind(VisitorCountryResolving::class, VisitorCountryResolver::class);
+        $this->app->scoped(VisitorCountryResolver::class);
+        $this->app->alias(VisitorCountryResolver::class, VisitorCountryResolving::class);
+        $this->app->scoped(LocationSlugResolver::class);
+        $this->app->scoped(AddressFields::class);
         $this->app->bind(UserDateTimeFormatting::class, DefaultUserDateTimeFormatter::class);
         $this->app->bind(MediaCollectionSync::class, EloquentMediaCollectionSync::class);
         $this->app->bind(ApiErrorDetailsEnricher::class, AdminValidateOnlyRemediationEnricher::class);
@@ -154,7 +159,9 @@ class AppServiceProvider extends ServiceProvider
             },
         );
 
-        $this->registerPackageMigrations();
+        if ($this->app->runningInConsole()) {
+            $this->registerPackageMigrations();
+        }
     }
 
     /**

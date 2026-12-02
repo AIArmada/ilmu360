@@ -377,7 +377,13 @@ jobs:
             tests/Feature/TicketAffiliateCommissionTest.php \
             tests/Feature/SignupAttributionSourceResolverTest.php \
             tests/Feature/ShareTracking/Wp1TrustBoundaryTest.php \
-            tests/Feature/ShareTracking/PruneGuestShareProfilesTest.php
+            tests/Feature/ShareTracking/PruneGuestShareProfilesTest.php \
+            tests/Feature/Location/VisitorCountryResolverTest.php \
+            tests/Unit/LocationSlugResolverTest.php \
+            tests/Feature/OctaneCompatibilityTest.php \
+            tests/Feature/AuditedMediaObserverTest.php \
+            tests/Unit/SearchHealthCheckTest.php \
+            tests/Feature/ShareCards/Wp3ShareCardTest.php
 
       - name: Verify production-only Composer installation
         run: |
