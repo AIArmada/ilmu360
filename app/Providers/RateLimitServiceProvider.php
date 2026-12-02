@@ -80,12 +80,23 @@ class RateLimitServiceProvider extends ServiceProvider
         $groups = [];
 
         foreach ($calls as $call) {
-            if (! is_array($call) || ($call['method'] ?? null) !== 'tools/call') {
+            if (! is_array($call)) {
                 continue;
             }
 
             $params = $call['params'] ?? null;
             $name = is_array($params) && is_string($params['name'] ?? null) ? $params['name'] : '';
+            $method = $call['method'] ?? null;
+
+            if ($method === 'prompts/get' && str_ends_with($name, '-image-prompt')) {
+                $groups['expensive'] = true;
+
+                continue;
+            }
+
+            if ($method !== 'tools/call') {
+                continue;
+            }
             $operation = preg_replace('/^(admin|member)-/', '', $name) ?? '';
             $group = match (true) {
                 str_starts_with($operation, 'batch-'),
