@@ -118,7 +118,7 @@ it('keeps usage and reservation settlement atomic when recording fails', functio
         });
     }))->toThrow(RuntimeException::class, 'recording interrupted')
         ->and(AiUsageLog::query()->where('invocation_id', 'interrupted-usage')->exists())->toBeFalse()
-        ->and(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->whereNull('settled_at')->count())->toBe(1);
+        ->and(DB::table('ai_budget_reservations')->whereNull('settled_at')->count())->toBe(1);
 });
 
 it('reconciles only confirmed unique provider evidence and retains unresolved reservations', function (): void {
@@ -158,7 +158,7 @@ it('rejects nested reservations before creating another financial obligation', f
             ->toThrow(RuntimeException::class, 'Nested AI budget reservations are not supported.');
     });
 
-    expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->count())->toBe(1);
+    expect(DB::table('ai_budget_reservations')->count())->toBe(1);
 });
 
 it('links a late invocation to the same manually reconciled provider response without double charging', function (): void {
@@ -181,7 +181,7 @@ it('links a late invocation to the same manually reconciled provider response wi
         return 0.25;
     });
 
-    expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->where('id', $id)->value('invocation_id'))->toBe('late-usage')
+    expect(DB::table('ai_budget_reservations')->where('id', $id)->value('invocation_id'))->toBe('late-usage')
         ->and($budget->decide('event_media_extraction', 'openai', 'test', 0.75)->decision)->toBe('allow');
 });
 
@@ -194,12 +194,12 @@ it('retains provider evidence for unknown costs until matching reconciliation', 
 
     $reservations->recordInvocation($id, 'unknown-cost', 'resp_unknown', static fn (): ?float => null);
 
-    expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->where('id', $id)->value('provider_request_id'))->toBe('resp_unknown')
+    expect(DB::table('ai_budget_reservations')->where('id', $id)->value('provider_request_id'))->toBe('resp_unknown')
         ->and(fn () => $reservations->reconcile($id, 'openai', 'resp_wrong', 0.25, (string) $actor->getKey()))->toThrow(InvalidArgumentException::class);
 
     $reservations->reconcile($id, 'openai', 'resp_unknown', 0.25, (string) $actor->getKey());
 
-    expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->not->toBeNull();
+    expect(DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->not->toBeNull();
 });
 
 it('serializes independent PostgreSQL budget reservations and duplicate settlements', function (): void {
