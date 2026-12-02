@@ -414,7 +414,6 @@ class AddressFields
      */
     public static function stateOptionsForCountry(int|string|null $countryId): array
     {
-        self::ensureCacheScope();
         $countryId = AddressFormState::normalizeLocationId($countryId);
 
         if ($countryId === null) {
@@ -436,7 +435,6 @@ class AddressFields
      */
     public static function cityOptionsForState(int|string|null $stateId, int|string|null $countryId = null): array
     {
-        self::ensureCacheScope();
         $stateId = AddressFormState::normalizeLocationId($stateId);
         $countryId = AddressFormState::normalizeLocationId($countryId);
 
@@ -522,7 +520,6 @@ class AddressFields
         string $role,
         int|string|null $parentId = null,
     ): array {
-        self::ensureCacheScope();
         $countryId = AddressFormState::normalizeLocationId($countryId);
 
         if ($countryId === null && $parentId !== null) {
@@ -565,7 +562,6 @@ class AddressFields
         string $role,
         int|string|null $parentId = null,
     ): array {
-        self::ensureCacheScope();
         $countryId = AddressFormState::normalizeLocationId($countryId);
 
         if ($countryId === null && $parentId !== null) {

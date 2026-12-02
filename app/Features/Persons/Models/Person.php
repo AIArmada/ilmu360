@@ -339,6 +339,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
+            ->with(['names', 'titleAssignments.title', 'addresses'])
             ->whereIn('persons.status', ['verified', 'pending'])
             ->where('persons.speaker_status', SpeakerStatus::Active->value);
     }

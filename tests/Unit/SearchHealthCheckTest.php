@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
 use Illuminate\Support\Facades\Cache;
@@ -79,4 +80,30 @@ it('re-probes health after busting the cached health version', function (): void
     $healthCheck->bust();
 
     expect($healthCheck->isAvailable())->toBeFalse();
+});
+
+it('serves the last known health while another worker probes', function (): void {
+    config()->set('discovery.search.driver', 'typesense');
+    config()->set('scout.typesense.client-settings', ['api_key' => 'test', 'nodes' => []]);
+
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->once()->andReturn(true);
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    $health = app(SearchHealthCheck::class);
+    expect($health->isAvailable())->toBeTrue();
+
+    $version = app(DiscoveryCache::class)->version('discovery:v:search:health');
+    $key = 'search_health_check:'.$version;
+    Cache::forget($key);
+
+    $lock = Cache::lock($key.':probe', 15);
+    expect($lock->get())->toBeTrue();
+
+    try {
+        expect($health->isAvailable())->toBeTrue()
+            ->and(Cache::has($key))->toBeFalse();
+    } finally {
+        $lock->release();
+    }
 });
