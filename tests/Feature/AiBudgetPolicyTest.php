@@ -2,6 +2,12 @@
 
 use App\Features\Ai\Api\AiBudget;
 use App\Features\Ai\Models\AiUsageLog;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use Symfony\Component\Process\Process;
+use Tests\Support\RealDriverFixture;
 
 it('allows low-cost AI work within the monthly budget', function () {
     config()->set('ai.budget.monthly_limit_usd', 100.0);
@@ -195,3 +201,81 @@ it('retains provider evidence for unknown costs until matching reconciliation', 
 
     expect(Illuminate\Support\Facades\DB::table('ai_budget_reservations')->where('id', $id)->value('settled_at'))->not->toBeNull();
 });
+
+it('serializes independent PostgreSQL budget reservations and duplicate settlements', function (): void {
+    $database = RealDriverFixture::createWorkerDatabase('ai_budget');
+    $connection = 'ai_budget_race_parent';
+    $previous = RealDriverFixture::useWorkerDatabase($database, $connection);
+
+    try {
+        expect(Artisan::call('migrate', [
+            '--database' => $connection,
+            '--path' => ['app/Features/Ai/Database/Migrations/2026_02_12_060000_create_ai_usage_logs_table.php'],
+            '--force' => true,
+        ]))->toBe(0);
+
+        $results = runAiBudgetRace($database, 'reserve');
+        $winners = array_values(array_filter($results, static fn (array $result): bool => $result['allowed'] === true));
+
+        expect($winners)->toHaveCount(1)
+            ->and(DB::table('ai_budget_reservations')->count())->toBe(1)
+            ->and(DB::table('ai_budget_reservations')->whereNull('settled_at')->count())->toBe(1);
+
+        $reservation = (string) $winners[0]['reservation'];
+
+        expect(runAiBudgetRace($database, 'settle', $reservation))->toBe([['settled' => true], ['settled' => true]])
+            ->and(AiUsageLog::query()->count())->toBe(1)
+            ->and(DB::table('ai_budget_reservations')->whereNotNull('settled_at')->count())->toBe(1)
+            ->and(DB::table('ai_budget_reservations')->where('id', $reservation)->value('provider_request_id'))->toBe('resp_race')
+            ->and(app(App\Features\Ai\Services\AiUsageLedger::class)->currentPeriodCostUsd())->toBe(0.25);
+    } finally {
+        RealDriverFixture::restoreDatabase($previous, $connection);
+        RealDriverFixture::dropDatabase($database);
+    }
+})->group('real-driver');
+
+/**
+ * @return list<array<string, mixed>>
+ */
+function runAiBudgetRace(string $database, string $mode, string $reservation = ''): array
+{
+    $directory = sys_get_temp_dir().'/ai-budget-race-'.Str::uuid();
+    File::ensureDirectoryExists($directory);
+    $processes = [];
+
+    try {
+        foreach ([0, 1] as $slot) {
+            $process = new Process([
+                PHP_BINARY,
+                base_path('tests/Support/AiBudgetRaceWorker.php'),
+                '--database='.$database,
+                '--directory='.$directory,
+                '--slot='.$slot,
+                '--mode='.$mode,
+                '--reservation='.$reservation,
+            ], env: ['APP_ENV' => 'testing'], timeout: 90);
+            $processes[] = $process;
+            $process->start();
+        }
+
+        $results = [];
+
+        foreach ($processes as $process) {
+            $process->wait();
+            expect($process->getExitCode())->toBe(0, $process->getOutput().' '.$process->getErrorOutput());
+            $result = json_decode(trim($process->getOutput()), true, flags: JSON_THROW_ON_ERROR);
+            expect($result)->toBeArray();
+            $results[] = $result;
+        }
+
+        return $results;
+    } finally {
+        foreach ($processes as $process) {
+            if ($process->isRunning()) {
+                $process->stop(1);
+            }
+        }
+
+        File::deleteDirectory($directory);
+    }
+}
