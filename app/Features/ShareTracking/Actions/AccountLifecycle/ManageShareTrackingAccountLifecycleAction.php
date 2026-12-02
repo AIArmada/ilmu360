@@ -202,28 +202,17 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 continue;
             }
 
-            $existing = match ($modelClass) {
-                AffiliateLink::class => AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->find($id),
-                AffiliateAttribution::class => AffiliateAttribution::query()->withoutOwnerScope()->find($id),
-                AffiliateTouchpoint::class => AffiliateTouchpoint::query()->withoutOwnerScope()->find($id),
-                AffiliateConversion::class => AffiliateConversion::query()->withoutOwnerScope()->find($id),
+            [$kind, $existing] = match ($modelClass) {
+                AffiliateLink::class => ['link', AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->find($id)],
+                AffiliateAttribution::class => ['attribution', AffiliateAttribution::query()->withoutOwnerScope()->find($id)],
+                AffiliateTouchpoint::class => ['touchpoint', AffiliateTouchpoint::query()->withoutOwnerScope()->find($id)],
+                AffiliateConversion::class => ['conversion', AffiliateConversion::query()->withoutOwnerScope()->find($id)],
                 default => throw new \LogicException('Unexpected affiliate snapshot model.'),
             };
 
             if ($existing instanceof Model) {
-                // Never overwrite retained current state from an old
-                // snapshot, and never reassociate a foreign existing row:
-                // an existing id always wins over the snapshot copy.
                 continue;
             }
-
-            $kind = match ($modelClass) {
-                AffiliateLink::class => 'link',
-                AffiliateAttribution::class => 'attribution',
-                AffiliateTouchpoint::class => 'touchpoint',
-                AffiliateConversion::class => 'conversion',
-                default => throw new \LogicException('Unexpected affiliate snapshot model.'),
-            };
 
             $this->snapshots->restoreChild($kind, $this->sanitizeShareSnapshotAttributes($modelClass, $attributes));
         }
