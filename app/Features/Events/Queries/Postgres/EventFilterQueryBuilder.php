@@ -859,7 +859,7 @@ final readonly class EventFilterQueryBuilder
         }
 
         $queryBuilder->orderBy($startsAtColumn)
-                ->orderBy('events.id');
+            ->orderBy('events.id');
     }
 
     /**
