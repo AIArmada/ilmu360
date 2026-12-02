@@ -4,6 +4,7 @@ namespace App\Features\Events\EntryPoints\Filament\Widgets;
 
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
@@ -27,19 +28,23 @@ class EventInventoryOverview extends StatsOverviewWidget
     #[\Override]
     protected function getStats(): array
     {
-        $upcomingEvents = Event::query()
-            ->active()
-            ->where('starts_at', '>=', now())
-            ->count();
+        $now = now();
+        $activeEvents = Event::query()->active();
+        $schedule = (clone $activeEvents)
+            ->selectRaw(PrimaryOccurrenceSql::column('starts_at', $activeEvents->getModel()->getTable()).' as primary_starts_at')
+            ->toBase();
 
-        $pastEvents = Event::query()
-            ->active()
-            ->where('starts_at', '<', now())
-            ->count();
+        $counts = $activeEvents->getConnection()->query()
+            ->fromSub($schedule, 'active_event_schedule')
+            ->selectRaw('count(case when primary_starts_at >= ? then 1 end) as upcoming, count(case when primary_starts_at < ? then 1 end) as past', [$now, $now])
+            ->first();
+
+        $upcomingEvents = (int) ($counts->upcoming ?? 0);
+        $pastEvents = (int) ($counts->past ?? 0);
 
         $featuredOccurrences = EventOccurrence::query()
             ->where('is_featured', true)
-            ->whereIn('event_id', Event::query()->active()->select('events.id'))
+            ->whereIn('event_id', $activeEvents->select($activeEvents->getModel()->getQualifiedKeyName()))
             ->count();
 
         return [
