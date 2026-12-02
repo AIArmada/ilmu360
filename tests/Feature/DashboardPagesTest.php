@@ -274,6 +274,34 @@ it('shows followed-entity stats without the follow category cards on the dashboa
         ->assertSee('Institusi Diikuti');
 });
 
+it('loads dashboard follow identifiers for all subject types in one query', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $person = Person::factory()->create();
+    $reference = Reference::factory()->create();
+    $user->follow($institution);
+    $user->follow($person);
+    $user->follow($reference);
+    $this->actingAs($user);
+
+    $dashboard = new UserDashboard;
+    $table = (new \\AIArmada\\Engagement\\Features\\Interactions\\Models\\Follow)->getTable();
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($dashboard->followingInstitutions()->pluck('id')->all())->toBe([(string) $institution->getKey()])
+            ->and($dashboard->followingPersons()->pluck('id')->all())->toBe([(string) $person->getKey()])
+            ->and($dashboard->followingReferences()->pluck('id')->all())->toBe([(string) $reference->getKey()]);
+
+        $queries = collect(DB::getQueryLog())->filter(static fn (array $entry): bool => str_contains((string) $entry['query'], 'from "'.$table.'"') && str_contains((string) $entry['query'], '"follower_id"'));
+
+        expect($queries)->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+    }
+});
+
 it('does not render the follow category cards on the dashboard', function () {
     $user = User::factory()->create();
 

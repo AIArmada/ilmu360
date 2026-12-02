@@ -213,10 +213,8 @@ class UserDashboard extends Component
     #[Computed]
     public function followingInstitutions(): Collection
     {
-        $user = $this->user();
-        $ids = app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution);
+        $ids = $this->followedSubjectIds()[EngagementSubjectType::Institution->value] ?? [];
 
-        /** @var Collection<int, InstitutionDirectoryRecord> $institutions */
         /** @var Collection<int, InstitutionDirectoryRecord> $institutions */
         $institutions = $ids === []
             ? new Collection
@@ -231,10 +229,8 @@ class UserDashboard extends Component
     #[Computed]
     public function followingReferences(): Collection
     {
-        $user = $this->user();
-        $ids = app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Reference);
+        $ids = $this->followedSubjectIds()[EngagementSubjectType::Reference->value] ?? [];
 
-        /** @var Collection<int, ReferenceSummary> $references */
         /** @var Collection<int, ReferenceSummary> $references */
         $references = $ids === []
             ? new Collection
@@ -249,16 +245,23 @@ class UserDashboard extends Component
     #[Computed]
     public function followingPersons(): Collection
     {
-        $user = $this->user();
-        $ids = app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Person);
+        $ids = $this->followedSubjectIds()[EngagementSubjectType::Person->value] ?? [];
 
-        /** @var Collection<int, PersonDirectoryRecord> $persons */
         /** @var Collection<int, PersonDirectoryRecord> $persons */
         $persons = $ids === []
             ? new Collection
             : collect(app(PersonLookup::class)->followedPersons($ids));
 
         return $persons;
+    }
+
+    /** @return array<string, list<string>> */
+    private function followedSubjectIds(): array
+    {
+        return once(fn (): array => app(SubjectFollows::class)->followedSubjectIdsByTypes(
+            (string) $this->user()->getKey(),
+            [EngagementSubjectType::Institution, EngagementSubjectType::Reference, EngagementSubjectType::Person],
+        ));
     }
 
     /**
