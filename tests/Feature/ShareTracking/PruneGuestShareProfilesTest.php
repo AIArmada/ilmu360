@@ -231,3 +231,28 @@ it('does not let older converted profiles exhaust the pruning candidate limit', 
         ->and(Affiliate::query()->withoutOwnerScope()->whereKey($protected->id)->exists())->toBeTrue()
         ->and(Affiliate::query()->withoutOwnerScope()->whereKey($abandoned->id)->exists())->toBeFalse();
 });
+
+it('does not let older financial obligations exhaust the pruning candidate limit', function (): void {
+    ['affiliate' => $protected] = pgspGuestShare();
+    pgspBackdate($protected, 150);
+
+    OwnerContext::withOwner(null, fn (): AffiliateBalance => AffiliateBalance::query()->create([
+        'affiliate_id' => $protected->getKey(),
+        'currency' => 'MYR',
+        'holding_minor' => 100,
+        'available_minor' => 0,
+        'lifetime_earnings_minor' => 100,
+        'minimum_payout_minor' => 0,
+        'payout_sequence' => 1,
+    ]));
+
+    ['affiliate' => $abandoned] = pgspGuestShare();
+    pgspBackdate($abandoned, 120);
+
+    $result = app(GuestProfilePruner::class)->prune(retentionDays: 90, limit: 1);
+
+    expect($result)->toBe(['scanned' => 1, 'pruned' => 1, 'skipped' => 0])
+        ->and(Affiliate::query()->withoutOwnerScope()->whereKey($protected->id)->exists())->toBeTrue()
+        ->and(AffiliateBalance::query()->where('affiliate_id', $protected->id)->exists())->toBeTrue()
+        ->and(Affiliate::query()->withoutOwnerScope()->whereKey($abandoned->id)->exists())->toBeFalse();
+});
