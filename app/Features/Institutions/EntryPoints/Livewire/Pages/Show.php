@@ -54,11 +54,6 @@ class Show extends Component
      */
     private ?array $schedulePageData = null;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(Institution $institution): void
     {
         $user = auth()->user();

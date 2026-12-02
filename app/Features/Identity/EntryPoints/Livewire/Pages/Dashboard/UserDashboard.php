@@ -2,7 +2,6 @@
 
 namespace App\Features\Identity\EntryPoints\Livewire\Pages\Dashboard;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
@@ -56,11 +55,6 @@ class UserDashboard extends Component
     private const int SUBMITTED_PER_PAGE = 4;
 
     private const int CHECKINS_PER_PAGE = 6;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function mount(): void
     {
