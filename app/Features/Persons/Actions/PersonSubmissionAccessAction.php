@@ -12,15 +12,13 @@ use App\Features\Persons\Api\PersonSubmissionOptionsCache;
 use App\Features\Persons\Models\Person;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Owns the person public-submission flags and their eligibility rules.
- */
 final readonly class PersonSubmissionAccessAction implements PersonSubmissionAccess
 {
     private const array LOCK_ROLES = ['super_admin', 'admin', 'moderator'];
@@ -94,36 +92,27 @@ final readonly class PersonSubmissionAccessAction implements PersonSubmissionAcc
 
     public function syncForAccount(string $accountId): int
     {
-        $personIds = Person::query()
-            ->whereKey($this->memberships->subjectIdsFor($accountId, MemberSubjectType::Person))
-            ->where('allow_public_event_submission', false)
-            ->pluck('persons.id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
-
-        $reopened = 0;
-
-        foreach ($personIds as $personId) {
-            if ($this->reopenIfIneligible($personId)) {
-                $reopened++;
-            }
-        }
-
-        return $reopened;
+        return $this->sweepLocked(Person::query()
+            ->whereKey($this->memberships->subjectIdsFor($accountId, MemberSubjectType::Person)));
     }
 
     public function sweep(): int
     {
+        return $this->sweepLocked(Person::query());
+    }
+
+    /** @param Builder<Person> $query */
+    private function sweepLocked(Builder $query): int
+    {
         $reopened = 0;
 
-        Person::query()
-            ->where('allow_public_event_submission', false)
-            ->each(function (Model $person) use (&$reopened): void {
-                if ($this->reopenIfIneligible((string) $person->getKey())) {
+        $query->where('allow_public_event_submission', false)
+            ->with('members')
+            ->eachById(function (Person $person) use (&$reopened): void {
+                if (! $this->eligibilityFor($person)->eligible && $this->reopenIfIneligible((string) $person->getKey())) {
                     $reopened++;
                 }
-            });
+            }, 100);
 
         return $reopened;
     }

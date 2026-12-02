@@ -6,8 +6,10 @@ use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\Pages\EditInstitution;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\RelationManagers\MembersRelationManager as InstitutionMembersRelationManager;
+use App\Features\Institutions\Api\InstitutionSubmissionAccess;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\EntryPoints\Filament\Resources\Persons\Pages\EditPerson;
+use App\Features\Persons\Api\PersonSubmissionAccess;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
 use App\Shared\Submission\PublicSubmissionUiEvents;
@@ -410,3 +412,26 @@ it('refreshes person public submission toggle eligibility without remounting the
             ->assertFormFieldEnabled('allow_public_event_submission');
     });
 });
+
+it('sweeps locked submissions without reopening eligible subjects', function (string $model, string $contract): void {
+    $member = User::factory()->create([
+        'phone' => '+60112223344',
+        'phone_verified_at' => now(),
+    ]);
+    $eligible = $model::factory()->create(['allow_public_event_submission' => false]);
+    $eligible->members()->syncWithoutDetaching([$member->id]);
+    setMembershipRole($eligible, $member, 'owner');
+    $ineligible = $model::factory()->create(['allow_public_event_submission' => false]);
+    $public = $model::factory()->create(['allow_public_event_submission' => true]);
+
+    OwnerContext::withOwner(null, function () use ($contract, $eligible, $ineligible, $public): void {
+        expect(app($contract)->sweep())->toBe(1)
+            ->and($eligible->fresh()->allow_public_event_submission)->toBeFalse()
+            ->and($ineligible->fresh()->allow_public_event_submission)->toBeTrue()
+            ->and($public->fresh()->allow_public_event_submission)->toBeTrue()
+            ->and(app($contract)->sweep())->toBe(0);
+    });
+})->with([
+    'institutions' => [Institution::class, InstitutionSubmissionAccess::class],
+    'persons' => [Person::class, PersonSubmissionAccess::class],
+]);

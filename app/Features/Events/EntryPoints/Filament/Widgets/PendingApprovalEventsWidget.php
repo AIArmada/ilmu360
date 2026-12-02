@@ -44,7 +44,7 @@ class PendingApprovalEventsWidget extends TableWidget
     {
         return $table
             ->query($this->getPendingApprovalEventsQuery())
-            ->poll('30s')
+            ->poll('60s')
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('title')
@@ -129,7 +129,6 @@ class PendingApprovalEventsWidget extends TableWidget
             });
 
             $eventQuery->orWhere(function (Builder $institutionLinkedQuery) use ($institutionIds): void {
-                // Event location institution is stored on the events table.
                 $institutionLinkedQuery->whereIn('institution_id', $institutionIds);
             });
         });
