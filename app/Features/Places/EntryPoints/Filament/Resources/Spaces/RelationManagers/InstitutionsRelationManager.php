@@ -41,12 +41,9 @@ class InstitutionsRelationManager extends RelationManager
                 TextColumn::make('status')
                     ->badge()
                     ->sortable(),
-                TextColumn::make('status')
-                    ->badge(),
             ])
             ->headerActions([
                 AttachAction::make()
-                    ->preloadRecordSelect()
                     ->action(function (AttachAction $action, array $data): void {
                         $institutionIds = is_array($data['recordId'] ?? null)
                             ? $data['recordId']

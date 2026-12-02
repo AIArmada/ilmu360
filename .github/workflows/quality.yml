@@ -388,6 +388,8 @@ jobs:
             tests/Feature/EventRegistrationQuestionsWorkspaceTest.php \
             tests/Feature/ReferenceShowPageTest.php \
             tests/Feature/ReportAdminResourceTest.php \
+            tests/Feature/FilamentEventResourceTest.php \
+            tests/Feature/PersonAdminFollowersTableTest.php \
             tests/Feature/TicketAffiliateCommissionTest.php \
             tests/Feature/SignupAttributionSourceResolverTest.php \
             tests/Feature/ShareTracking/Wp1TrustBoundaryTest.php \
