@@ -27,6 +27,7 @@ use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\SavedSearches\EntryPoints\Livewire\Pages\SavedSearchesIndex;
+use App\Features\ShareTracking\Api\BrowserSelectionWriter;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
 use App\Features\ShareTracking\Api\Enums\ShareSubjectType;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
@@ -1946,4 +1947,26 @@ test('share redirect route records outbound provider clicks without visitor visi
         'channel' => 'whatsapp',
         'touchpoint_type' => 'outbound_share',
     ]);
+});
+
+test('deduplicated passive navigation does not acquire browser selection locks', function (): void {
+    $cookie = shareLandingCookie($this, $this->sharer, route('events.index'));
+    $request = Request::create(route('events.index', ['search' => 'duplicate-passive-visit']), 'GET');
+    $request->cookies->set((string) config('share-tracking.cookie.name'), $cookie);
+    $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
+    $context = ShareRequestContext::fromRequest($request);
+
+    $service = app(AffiliatesShareTrackingService::class);
+    $first = $service->captureRequest($context);
+    $visits = AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->count();
+
+    expect($first)->not->toBeNull()
+        ->and($visits)->toBe(2);
+
+    $browserSelections = Mockery::mock(BrowserSelectionWriter::class);
+    $browserSelections->shouldNotReceive('lockExisting');
+    $service = app()->make(AffiliatesShareTrackingService::class, ['browserSelections' => $browserSelections]);
+
+    expect($service->captureRequest($context))->toBe($first)
+        ->and(AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->count())->toBe($visits);
 });

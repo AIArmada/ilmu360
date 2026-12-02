@@ -395,6 +395,22 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return $cookieState['encoded'] ?? null;
         }
 
+        $committedWinner = $this->resolveActiveAffiliateAttribution($httpRequest);
+
+        if ($committedWinner instanceof AffiliateAttribution) {
+            $linkId = (string) $committedWinner->affiliate_link_id;
+            $safeUrl = $this->minimalPersistedUrl($httpRequest->fullUrl());
+
+            $alreadyVisited = $linkId !== '' && OwnerContext::withOwner(
+                $this->ownerForAffiliateAttribution($committedWinner),
+                fn (): bool => $this->dedupeVisitExists($navigationBrowserKey, $linkId, $safeUrl),
+            );
+
+            if ($alreadyVisited) {
+                return $this->encodeCookieState($navigationBrowserKey, (string) $committedWinner->cookie_value);
+            }
+        }
+
         return DB::transaction(function () use ($httpRequest, $navigationBrowserKey): string {
             $selectionId = $this->browserSelections->lockExisting($navigationBrowserKey);
 
@@ -2396,7 +2412,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function dedupeVisitExists(string $browserKey, string $linkId, string $safeUrl): bool
     {
-        return AffiliateTouchpoint::query()
+        return AffiliateTouchpoint::query()->useWritePdo()
             ->where('visitor_key', $browserKey)
             ->where('affiliate_link_id', $linkId)
             ->where('touchpoint_type', 'visit')
@@ -2483,13 +2499,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $selection = ShareBrowserSelection::query()->where('browser_key', $browserKey)->first();
+        $selection = ShareBrowserSelection::query()->useWritePdo()->where('browser_key', $browserKey)->first();
 
         if (! $selection instanceof ShareBrowserSelection || $selection->current_attribution_id === null) {
             return null;
         }
 
-        $attribution = AffiliateAttribution::query()->withoutOwnerScope()
+        $attribution = AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
             ->whereKey($selection->current_attribution_id)
             ->first();
 
@@ -2506,14 +2522,14 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         }
 
         $link = $attribution->affiliate_link_id !== null
-            ? AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->whereKey($attribution->affiliate_link_id)->first()
+            ? AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->useWritePdo()->whereKey($attribution->affiliate_link_id)->first()
             : null;
 
         if (! $link instanceof AffiliateLink) {
             return null;
         }
 
-        $affiliate = Affiliate::query()->withoutOwnerScope()->whereKey($link->affiliate_id)->first();
+        $affiliate = Affiliate::query()->withoutOwnerScope()->useWritePdo()->whereKey($link->affiliate_id)->first();
 
         if (! $affiliate instanceof Affiliate) {
             return null;
