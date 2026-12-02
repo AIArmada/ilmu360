@@ -373,6 +373,7 @@ jobs:
             tests/Feature/NotificationInboxPageTest.php \
             tests/Feature/EventCheckoutTest.php \
             tests/Feature/EventEscalationTest.php \
+            tests/Feature/PublicSubmissionLockActionsTest.php \
             tests/Feature/ShareTracking/CommittedShareSignalsTest.php \
             tests/Feature/Referrals/Host/ReferralQualificationTest.php \
             tests/Feature/Rewards/Host/RewardDigestRaceTest.php \

@@ -359,7 +359,7 @@ class ModerationQueue extends Page implements HasTable
                     ->url(fn (Event $record) => EventResource::getUrl('edit', ['record' => $record])),
             ])
             ->recordUrl(fn (Event $record): string => EventResource::getUrl('view', ['record' => $record]))
-            ->poll('60s');
+            ->poll('120s');
     }
 
     private function occurrenceSubmissionsTable(Table $table): Table
@@ -567,7 +567,7 @@ class ModerationQueue extends Page implements HasTable
                     ->url(fn (EventSubmission $record): string => EventResource::getUrl('view', ['record' => $record->event_id])),
             ])
             ->recordUrl(fn (EventSubmission $record): string => EventResource::getUrl('view', ['record' => $record->event_id]))
-            ->poll('60s');
+            ->poll('120s');
     }
 
     /**

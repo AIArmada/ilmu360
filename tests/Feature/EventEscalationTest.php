@@ -192,3 +192,23 @@ it('resolves unresolved escalations when a pending event is approved', function 
 
     expect($escalation->fresh()->resolved_at)->not->toBeNull();
 });
+
+it('does not escalate an old event to super admins when its moderator escalation was resolved', function (): void {
+    Carbon::setTestNow(Carbon::parse('2026-07-16 12:00:00'));
+    Notification::fake();
+
+    $event = pendingEventAt(now()->subHours(80));
+    $escalation = EventEscalation::create([
+        'event_id' => $event->id,
+        'type' => EventEscalationType::ModeratorSla,
+        'decision_key' => $event->id.':moderator_sla',
+        'resolved_at' => now()->subMinute(),
+    ]);
+    $escalation->forceFill(['created_at' => now()->subHours(30)])->saveQuietly();
+
+    app()->call([new EscalatePendingEvents, 'handle']);
+
+    expect($event->fresh()->escalations)->toHaveCount(1)
+        ->and($event->fresh()->escalations()->where('type', EventEscalationType::SuperAdminSla->value)->exists())->toBeFalse();
+    Notification::assertNothingSent();
+});

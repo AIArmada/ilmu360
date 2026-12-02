@@ -43,6 +43,16 @@ class EscalatePendingEvents implements OwnerScopedJob, ShouldQueue
             ->where(function (Builder $query) use ($now): void {
                 $query->whereNull('starts_at')->orWhere('starts_at', '>', $now);
             })
+            ->where(function (Builder $query) use ($now): void {
+                $query->where('created_at', '<=', $now->subHours(48))
+                    ->orWhere('starts_at', '<=', $now->addHours(24));
+            })
+            ->withExists([
+                'escalations as moderator_escalation_reached' => fn (Builder $query): Builder => $query
+                    ->where('type', EventEscalationType::ModeratorSla->value)
+                    ->whereNull('resolved_at')
+                    ->where('created_at', '<=', $now->subHours(24)),
+            ])
             ->chunkById(100, function (Collection $events) use ($now, &$moderators, &$superAdmins, $transport, $records): void {
                 foreach ($events as $event) {
                     $this->processEvent($event, $now, $moderators, $superAdmins, $transport, $records);
@@ -69,6 +79,7 @@ class EscalatePendingEvents implements OwnerScopedJob, ShouldQueue
 
         if (
             $event->created_at?->lte($now->subHours(72))
+            && (bool) $event->getAttribute('moderator_escalation_reached')
             && $this->moderatorEscalationReached($event, $now)
         ) {
             $superAdmins ??= $transport->forRole('super_admin');
