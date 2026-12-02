@@ -66,3 +66,11 @@ it('resolves host event and attendance relations through Commerce model configur
     expect((new App\Features\Events\Models\EventChangeAnnouncement)->event()->getRelated())->toBeInstanceOf(Event::class)
         ->and((new App\Features\Registration\Models\EventCheckin)->registration()->getRelated())->toBeInstanceOf(App\Features\Registration\Models\Registration::class);
 });
+
+it('keeps only active optional checkout packages in production dependencies', function (): void {
+    expect(class_exists(\AIArmada\Tax\TaxServiceProvider::class))->toBeFalse()
+        ->and(config('checkout.integrations.tax.enabled'))->toBeFalse()
+        ->and(class_exists(\AIArmada\Promotions\PromotionsServiceProvider::class))->toBeTrue()
+        ->and(config('checkout.integrations.promotions.enabled'))->toBeTrue()
+        ->and(config('checkout.payment.gateway_priority'))->toContain('cashier-chip', 'cashier');
+});

@@ -47,7 +47,6 @@ return [
             'calculate_pricing' => true,
             'apply_discounts' => true,
             'calculate_shipping' => true,
-            'calculate_tax' => true,
             'reserve_inventory' => true,
             'reserve_scoped_capacity' => true,
             'commit_scoped_capacity' => true,
@@ -64,7 +63,6 @@ return [
             'calculate_pricing',
             'apply_discounts',
             'calculate_shipping',
-            'calculate_tax',
             'reserve_inventory',
             'reserve_scoped_capacity',
             'process_payment',
@@ -100,8 +98,6 @@ return [
                 'auto_detect' => false,
             ],
         ],
-        // Tax is deliberately dormant in v1, but the package step and its
-        // configuration seam remain available for a future activation.
         'tax' => [
             'enabled' => false,
         ],
