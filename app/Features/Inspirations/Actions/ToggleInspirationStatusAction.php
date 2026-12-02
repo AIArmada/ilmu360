@@ -13,8 +13,16 @@ final readonly class ToggleInspirationStatusAction
 
     public function handle(Inspiration $inspiration): void
     {
-        $inspiration->update([
-            'status' => (string) $inspiration->status === 'active' ? 'inactive' : 'active',
-        ]);
+        $this->handleMany([$inspiration]);
+    }
+
+    /** @param iterable<Inspiration> $inspirations */
+    public function handleMany(iterable $inspirations): void
+    {
+        foreach ($inspirations as $inspiration) {
+            $inspiration->update([
+                'status' => (string) $inspiration->status === 'active' ? 'inactive' : 'active',
+            ]);
+        }
     }
 }
