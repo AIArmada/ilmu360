@@ -9,6 +9,8 @@ use Livewire\Livewire;
 
 beforeEach(function () {
     config()->set('ai.providers.openai.key', 'test-key');
+    config()->set('ai.features.event_media_extraction.model', 'gpt-6.1-sol');
+    config()->set('ai.features.event_media_extraction.maximum_cost_usd', 0.5);
 });
 
 function sourceForEventMediaExtraction(UploadedFile $file): EventMediaExtractionSource
@@ -81,7 +83,8 @@ it('sends livewire image uploads with the detected mime type', function () {
 
     $request = Http::recorded()[0][0] ?? null;
 
-    expect($request)->not->toBeNull();
+    expect($request)->not->toBeNull()
+        ->and($request->data()['max_output_tokens'])->toBe(4096);
 
     $content = $request->data()['input'][1]['content'] ?? [];
 
@@ -141,4 +144,26 @@ it('reuses an extraction only for the same authenticated account and model', fun
     $this->actingAs(App\Models\User::factory()->create());
     $service->extract($source);
     Http::assertSentCount(2);
+});
+
+it('does not call an AI provider without a configured maximum exposure', function (): void {
+    Http::fake();
+    config()->set('ai.features.event_media_extraction.maximum_cost_usd', null);
+
+    expect(fn () => app(EventMediaExtractionService::class)->extract(
+        sourceForEventMediaExtraction(UploadedFile::fake()->image('poster.jpg', 120, 160)),
+    ))->toThrow(RuntimeException::class, 'AI media extraction requires an explicit provider, model and verified maximum request cost.');
+
+    Http::assertNothingSent();
+});
+
+it('reserves the configured maximum exposure rather than the expected cost', function (): void {
+    Http::fake();
+    config()->set('ai.budget.monthly_limit_usd', 0.2);
+
+    expect(fn () => app(EventMediaExtractionService::class)->extract(
+        sourceForEventMediaExtraction(UploadedFile::fake()->image('poster.jpg', 120, 160)),
+    ))->toThrow(RuntimeException::class, 'monthly_budget_exceeded');
+
+    Http::assertNothingSent();
 });

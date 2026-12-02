@@ -29,7 +29,11 @@ final readonly class AiBudgetPolicy implements AiBudget
             return new AiBudgetDecision('deny', 'usage_tracking_disabled');
         }
 
-        if ($estimatedCostUsd === null || ! is_finite($estimatedCostUsd) || $estimatedCostUsd < 0) {
+        if (strtoupper((string) config('ai.usage_tracking.currency', 'USD')) !== 'USD') {
+            return new AiBudgetDecision('deny', 'unsupported_budget_currency');
+        }
+
+        if ($estimatedCostUsd === null || ! is_finite($estimatedCostUsd) || $estimatedCostUsd < 0 || $estimatedCostUsd >= 1_000_000) {
             return new AiBudgetDecision('defer', 'cost_estimate_unavailable');
         }
 
@@ -67,6 +71,10 @@ final readonly class AiBudgetPolicy implements AiBudget
         Closure $callback,
         bool $actorIsPrivileged = false,
     ): mixed {
+        if ($this->reservationContext->current() !== null) {
+            throw new RuntimeException('Nested AI budget reservations are not supported.');
+        }
+
         $decision = $this->reservations->reserve(
             $operation,
             $provider,

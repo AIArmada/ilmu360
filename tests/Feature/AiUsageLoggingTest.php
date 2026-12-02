@@ -312,3 +312,30 @@ it('memoizes each AI usage filter independently within a request', function (): 
         DB::disableQueryLog();
     }
 });
+
+it('does not settle a partial price when a consumed token bucket is unpriced', function (): void {
+    AiModelPricing::query()->create([
+        'provider' => 'openai',
+        'model_pattern' => 'partial-price-test',
+        'operation' => 'agent_prompt',
+        'currency' => 'USD',
+        'input_per_million' => 2.0,
+        'status' => 'active',
+        'priority' => 10,
+    ]);
+
+    $resolution = app(App\Features\Ai\Services\AiCostResolver::class)->resolve(
+        'agent_prompt',
+        'openai',
+        'partial-price-test',
+        [
+            'input_tokens' => 100,
+            'output_tokens' => 100,
+            'cache_write_input_tokens' => null,
+            'cache_read_input_tokens' => null,
+            'reasoning_tokens' => null,
+        ],
+    );
+
+    expect($resolution['cost_usd'])->toBeNull();
+});

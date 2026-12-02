@@ -285,6 +285,7 @@ class RecordAiUsageAction
 
         if (is_array($costResolution['pricing_snapshot'])) {
             $meta['pricing_snapshot'] = $costResolution['pricing_snapshot'];
+            $meta['pricing_version'] = hash('sha256', serialize($costResolution['pricing_snapshot']));
         }
 
         if (is_string($costResolution['pricing_id'])) {

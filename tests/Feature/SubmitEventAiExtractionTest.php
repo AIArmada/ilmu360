@@ -109,6 +109,8 @@ it('extracts uploaded jpeg posters through the real ai pipeline', function () {
     Storage::fake('public');
     config()->set('media-library.disk_name', 'public');
     config()->set('ai.providers.openai.key', 'test-key');
+    config()->set('ai.features.event_media_extraction.model', 'gpt-6.1-sol');
+    config()->set('ai.features.event_media_extraction.maximum_cost_usd', 0.5);
 
     $domainTag = submitEventTerm('domain');
 

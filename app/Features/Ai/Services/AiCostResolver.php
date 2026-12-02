@@ -219,8 +219,8 @@ class AiCostResolver
 
             $rate = $rates[$rateKey] ?? null;
 
-            if (! is_numeric($rate)) {
-                continue;
+            if (! is_numeric($rate) || ! is_finite((float) $rate) || (float) $rate < 0) {
+                return null;
             }
 
             $cost += ($tokens / 1_000_000) * (float) $rate;
@@ -332,7 +332,7 @@ class AiCostResolver
             ->orderBy('priority');
 
         if ($tier !== null) {
-            $query->whereIn('tier', [$tier, '*', null]);
+            $query->where(fn ($nested) => $nested->whereIn('tier', [$tier, '*'])->orWhereNull('tier'));
         } else {
             $query->where(fn ($nested) => $nested->whereNull('tier')->orWhere('tier', '*'));
         }

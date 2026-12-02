@@ -82,7 +82,14 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
         }
 
         $resolve = function () use ($source, $resolvedProvider, $resolvedModel, $context): array {
-            if ($resolvedProvider && $resolvedProvider !== 'ollama') {
+            $maximumCost = config('ai.features.event_media_extraction.maximum_cost_usd');
+
+            if ($resolvedProvider === null || $resolvedModel === null || ! is_numeric($maximumCost)
+                || ! is_finite((float) $maximumCost) || (float) $maximumCost <= 0) {
+                throw new RuntimeException('AI media extraction requires an explicit provider, model and verified maximum request cost.');
+            }
+
+            if ($resolvedProvider !== 'ollama') {
                 $providerKey = config("ai.providers.{$resolvedProvider}.key");
 
                 if (! is_string($providerKey) || blank($providerKey)) {
@@ -96,12 +103,13 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
                 operation: 'event_media_extraction',
                 provider: $resolvedProvider,
                 model: $resolvedModel,
-                estimatedCostUsd: (float) config('ai.budget.estimates.event_media_extraction', 0.05),
+                estimatedCostUsd: (float) $maximumCost,
                 callback: fn () => EventMediaExtractionAgent::make(context: $context)->prompt(
                     prompt: 'Extract event details from this event poster/image/pdf into structured fields for a submission form.',
                     attachments: [$attachment],
                     provider: $resolvedProvider,
                     model: $resolvedModel,
+                    timeout: max(1, min(120, (int) config('ai.features.event_media_extraction.timeout_seconds', 60))),
                 ),
             );
 
