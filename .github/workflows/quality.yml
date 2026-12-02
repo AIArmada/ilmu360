@@ -417,7 +417,9 @@ jobs:
             tests/Feature/EventSearchTest.php \
             tests/Feature/SearchFilterLabelsTest.php \
             tests/Feature/SavedSearchPageTest.php \
-            tests/Feature/PublicScheduleDiscoveryTest.php
+            tests/Feature/PublicScheduleDiscoveryTest.php \
+            tests/Unit/Platform/SpatialAddressQueryTest.php \
+            tests/Feature/Discovery/SpatialDiscoveryFiltersTest.php
 
       - name: Verify production-only Composer installation
         run: |

@@ -69,21 +69,6 @@ final readonly class SpatialAddressSql implements Expression
         return new self("case when ({$venueSql}) is null then institution_addresses.{$coordinate} when {$existsSql} then venue_addresses.{$coordinate} end");
     }
 
-    public static function eventPostgisWithin(Expression $venue, Expression $exists, Grammar $grammar): self
-    {
-        $venueSql = $venue->getValue($grammar);
-        $existsSql = $exists->getValue($grammar);
-
-        return new self("( (({$venueSql}) is null and institution_addresses.location is not null and ST_DWithin(institution_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)) or (({$venueSql}) is not null and {$existsSql} and venue_addresses.location is not null and ST_DWithin(venue_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)) )");
-    }
-
-    public static function eventPostgisDistance(Expression $venue, Expression $exists, Grammar $grammar): self
-    {
-        $location = self::eventCoordinate($venue, $exists, $grammar, 'location')->sql;
-
-        return new self("(ST_Distance({$location}, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0) as distance_km");
-    }
-
     public static function coordinateBounds(self $coordinate, ?string $driver): self
     {
         $cast = $driver === 'sqlite' ? 'real' : 'double precision';
