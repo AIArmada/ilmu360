@@ -9,7 +9,7 @@ use AIArmada\Affiliates\Features\Payouts\States\CancelledPayout;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration as PackageEventRegistration;
 use App\Features\Events\Api\TicketAffiliateReversals;
@@ -76,19 +76,13 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
             return null;
         }
 
-        $config = OwnerScopeConfigFactory::forModelClass(AffiliateConversion::class);
-        $ownerType = $conversion->getAttribute($config->ownerTypeColumn);
-        $ownerId = $conversion->getAttribute($config->ownerIdColumn);
+        $tuple = OwnerTupleParser::fromRow($conversion, OwnerTupleColumns::forModelClass(AffiliateConversion::class), allowMalformed: true);
 
-        if ($ownerType === null && $ownerId === null) {
-            return OwnerContext::withOwner(null, fn (): AffiliateConversion => $this->reverseAffiliateConversion->handle($conversion, $reason));
-        }
-
-        if (! is_string($ownerType) || ! is_string($ownerId)) {
+        if ($tuple->isUnresolved()) {
             return null;
         }
 
-        $owner = OwnerTupleParser::fromTypeAndId($ownerType, $ownerId)->toOwnerModel();
+        $owner = $tuple->toOwnerModel();
 
         /** @var AffiliateConversion $reversal */
         $reversal = OwnerContext::withOwner(

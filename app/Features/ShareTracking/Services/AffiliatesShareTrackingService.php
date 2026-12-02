@@ -2515,12 +2515,17 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
         $affiliate = Affiliate::query()->withoutOwnerScope()->whereKey($link->affiliate_id)->first();
 
-        $attributionConfig = OwnerScopeConfigFactory::forModelClass(AffiliateAttribution::class);
-        $affiliateConfig = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
+        if (! $affiliate instanceof Affiliate) {
+            return null;
+        }
 
-        if (! $affiliate instanceof Affiliate
-            || $attribution->getAttribute($attributionConfig->ownerTypeColumn) !== $affiliate->getAttribute($affiliateConfig->ownerTypeColumn)
-            || (string) $attribution->getAttribute($attributionConfig->ownerIdColumn) !== (string) $affiliate->getAttribute($affiliateConfig->ownerIdColumn)) {
+        $attributionOwner = OwnerTupleParser::fromRow($attribution, OwnerTupleColumns::forModelClass(AffiliateAttribution::class), allowMalformed: true);
+        $affiliateOwner = OwnerTupleParser::fromRow($affiliate, OwnerTupleColumns::forModelClass(Affiliate::class), allowMalformed: true);
+
+        if ($attributionOwner->isUnresolved()
+            || $affiliateOwner->isUnresolved()
+            || $attributionOwner->owner_type !== $affiliateOwner->owner_type
+            || (string) $attributionOwner->owner_id !== (string) $affiliateOwner->owner_id) {
             return null;
         }
 
