@@ -457,6 +457,7 @@ class EventPayloadData extends Data
     {
         if ($row->referenceable instanceof Reference) {
             $reference = $row->referenceable;
+
             return self::serializeReferencePayload($reference, $reference->toArray());
         }
 
