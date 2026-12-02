@@ -3,10 +3,6 @@
 @section('og_image_width', '1672')
 @section('og_image_height', '941')
 
-@include('partials.filament-assets', [
-    'scripts' => ['filament/support', 'filament/schemas', 'filament/forms'],
-])
-
 @php
     $isNotificationsTab = $tab === 'notifications';
     $headerTitle = $isNotificationsTab

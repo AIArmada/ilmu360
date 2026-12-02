@@ -15,10 +15,6 @@
 @section('og_image_width', $shareCardOg['url'] ? '1200' : '1024')
 @section('og_image_height', $shareCardOg['url'] ? '630' : '1024')
 
-@include('partials.filament-assets', [
-    'scripts' => ['filament/support', 'filament/notifications'],
-])
-
 @push('head')
     <x-event-json-ld :event="$this->event" />
     <link rel="canonical" href="{{ route('events.show', $event) }}">
