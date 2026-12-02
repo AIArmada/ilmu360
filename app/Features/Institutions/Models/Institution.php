@@ -28,6 +28,7 @@ use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Contracts\HasAddressRelatedEvents;
 use Carbon\CarbonInterface;
 use Database\Factories\InstitutionFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -57,7 +58,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, bool>|null $own_facilities
  * @property array<string, bool> $effective_facilities
  */
-class Institution extends Model implements AuditableContract, Followable, HasMedia
+class Institution extends Model implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia
 {
     public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_institutions_directory_seed';
 

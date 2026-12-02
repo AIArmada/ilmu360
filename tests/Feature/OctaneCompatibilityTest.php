@@ -4,8 +4,11 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageV
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
 use AIArmada\FilamentSignals\FilamentSignalsPlugin;
 use App\Platform\Media\AuditedMediaObserver;
+use App\Platform\Time\ResetPresentationTimeState;
 use App\Providers\Filament\AdminPanelProvider;
 use Filament\Panel;
+use Filament\Support\Facades\FilamentTimezone;
+use Illuminate\Support\Carbon;
 use Illuminate\Contracts\Console\Kernel;
 use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Octane\Listeners\CollectGarbage;
@@ -16,6 +19,7 @@ it('has octane reset listeners configured for long-lived workers', function () {
 
     expect($listeners)
         ->toBeArray()
+        ->toContain(ResetPresentationTimeState::class)
         ->toContain(DisconnectFromDatabases::class)
         ->toContain(CollectGarbage::class);
 });
@@ -55,4 +59,20 @@ it('stores audited media transient snapshots in weak maps', function () {
 
     expect($reflection->getProperty('pendingUpdateSnapshots')->getType()?->getName())->toBe(WeakMap::class)
         ->and($reflection->getProperty('pendingDeleteSnapshots')->getType()?->getName())->toBe(WeakMap::class);
+});
+
+it('resets mutable timezone and Carbon locale between worker operations', function (): void {
+    config()->set('app.locale', 'en');
+    FilamentTimezone::set('Asia/Tokyo');
+    Carbon::setLocale('ms');
+
+    try {
+        app(ResetPresentationTimeState::class)->handle();
+
+        expect(FilamentTimezone::get())->not->toBe('Asia/Tokyo')
+            ->and(Carbon::getLocale())->toBe('en');
+    } finally {
+        FilamentTimezone::set();
+        Carbon::setLocale((string) config('app.locale'));
+    }
 });

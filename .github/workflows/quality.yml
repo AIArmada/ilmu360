@@ -383,7 +383,10 @@ jobs:
             tests/Feature/OctaneCompatibilityTest.php \
             tests/Feature/AuditedMediaObserverTest.php \
             tests/Unit/SearchHealthCheckTest.php \
-            tests/Feature/ShareCards/Wp3ShareCardTest.php
+            tests/Feature/ShareCards/Wp3ShareCardTest.php \
+            tests/Feature/AddressableObserverTest.php \
+            tests/Feature/AddressSearchSyncTest.php \
+            tests/Unit/Institutions/SyncAddressChangeEffectsActionTest.php
 
       - name: Verify production-only Composer installation
         run: |

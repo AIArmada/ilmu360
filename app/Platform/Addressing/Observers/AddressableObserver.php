@@ -5,9 +5,9 @@ namespace App\Platform\Addressing\Observers;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use App\Shared\Contracts\AddressableChangeEffects;
+use App\Shared\Contracts\HasAddressRelatedEvents;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 
 class AddressableObserver implements ShouldHandleEventsAfterCommit
 {
@@ -69,13 +69,14 @@ class AddressableObserver implements ShouldHandleEventsAfterCommit
      */
     private function eventIds(Model $model): array
     {
-        $events = $model->getRelationValue('events');
-
-        if (! $events instanceof Collection) {
+        if (! $model instanceof HasAddressRelatedEvents) {
             return [];
         }
 
-        return array_values($events->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+        $relation = $model->events();
+
+        return array_values($relation->pluck($relation->getRelated()->getQualifiedKeyName())
+            ->map(static fn (mixed $id): string => (string) $id)->all());
     }
 
     private function bumpDirectoryVersionsForAddress(Address $address): void

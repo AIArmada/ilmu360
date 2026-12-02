@@ -16,6 +16,7 @@ use App\Features\Places\Api\Enums\VenueType;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Contracts\HasAddressRelatedEvents;
 use Carbon\CarbonImmutable;
 use Database\Factories\VenueFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -47,7 +48,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * @extends PackageVenue<Space>
  */
-class Venue extends PackageVenue implements AuditableContract
+class Venue extends PackageVenue implements AuditableContract, HasAddressRelatedEvents
 {
     /** @use HasFactory<VenueFactory> */
     use AuditsModelChanges, HasAddresses, HasContactMethods, HasFactory, HasSocialProfiles, KeepsDeletedModels;
