@@ -205,21 +205,20 @@ it('removes copied staged files when an outer approval transaction rolls back', 
 
     expect(function () use ($event, $request, $staged, &$copiedPath, &$copiedDisk): void {
         DB::transaction(function () use ($event, $request, $staged, &$copiedPath, &$copiedDisk): void {
-        app(EventMedia::class)->applyStagedMedia(
-            (string) $event->getKey(),
-            $request->getMorphClass(),
-            (string) $request->getKey(),
-            [(string) $staged->getKey()],
-        );
-        $copy = $event->refresh()->getFirstMedia('cover');
-        expect($copy)->not->toBeNull();
-        $copiedPath = $copy->getPathRelativeToRoot();
-        $copiedDisk = $copy->disk;
+            app(EventMedia::class)->applyStagedMedia(
+                (string) $event->getKey(),
+                $request->getMorphClass(),
+                (string) $request->getKey(),
+                [(string) $staged->getKey()],
+            );
+            $copy = $event->refresh()->getFirstMedia('cover');
+            expect($copy)->not->toBeNull();
+            $copiedPath = $copy->getPathRelativeToRoot();
+            $copiedDisk = $copy->disk;
             throw new RuntimeException('Rollback approval.');
         });
-    })->toThrow(RuntimeException::class, 'Rollback approval.');
-
-    expect($event->refresh()->getMedia('cover'))->toBeEmpty()
+    })->toThrow(RuntimeException::class, 'Rollback approval.')
+        ->and($event->refresh()->getMedia('cover'))->toBeEmpty()
         ->and($request->refresh()->getMedia('pending_media'))->toHaveCount(1)
         ->and(Storage::disk($staged->disk)->exists($staged->getPathRelativeToRoot()))->toBeTrue()
         ->and($copiedPath)->not->toBeNull()
