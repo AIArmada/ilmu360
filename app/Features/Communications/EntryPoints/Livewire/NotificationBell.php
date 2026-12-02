@@ -192,8 +192,8 @@ class NotificationBell extends Component
 
         foreach ($messages as $message) {
             $createdAt = CarbonImmutable::parse($message->createdAt ?? CarbonImmutable::now());
-            $localCreatedAt = $createdAt->setTimezone($timezone);
-            $localCreatedAt->locale(app()->getLocale());
+            $localCreatedAt = $createdAt->setTimezone($timezone)->locale(app()->getLocale());
+            assert($localCreatedAt instanceof CarbonImmutable);
 
             $notifications[] = [
                 'id' => $message->id,

@@ -1038,7 +1038,7 @@ final readonly class EventHomepageAndCollectionQueries
         }
 
         $paginator = $query
-            ->orderByRaw("CASE WHEN events.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END")
+            ->orderBy(PrimaryOccurrenceSql::personDashboardStatusPriority($eventsTable))
             ->orderByDesc("{$eventsTable}.starts_at")
             ->orderByDesc("{$eventsTable}.updated_at")
             ->paginate(

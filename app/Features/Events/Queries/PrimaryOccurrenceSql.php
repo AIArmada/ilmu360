@@ -60,6 +60,10 @@ final readonly class PrimaryOccurrenceSql implements Expression
 
     public static function institutionPublicCount(string $eventsTable, string $occurrencesTable, int $statusCount): self
     {
+        if ($statusCount < 1) {
+            throw new InvalidArgumentException('At least one public event status is required.');
+        }
+
         $eventsTable = self::tableIdentifier($eventsTable);
         $occurrencesTable = self::tableIdentifier($occurrencesTable);
         $placeholders = implode(', ', array_fill(0, $statusCount, '?'));
@@ -73,6 +77,13 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $occurrencesTable = self::tableIdentifier($occurrencesTable);
 
         return new self("sum(case when exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.starts_at is not null and {$occurrencesTable}.starts_at >= ? and {$occurrencesTable}.starts_at <= ?) then 1 else 0 end) as upcoming_count");
+    }
+
+    public static function personDashboardStatusPriority(string $eventsTable): self
+    {
+        $eventsTable = self::tableIdentifier($eventsTable);
+
+        return new self("CASE WHEN {$eventsTable}.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END");
     }
 
     public static function scheduleTotals(string $table): self
@@ -130,11 +141,6 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $primaryEffectiveEnd = "(select {$effectiveEnd} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
         $groupedEffectiveEnd = "(select max({$effectiveEnd}) from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.status in ({$upcomingStatuses}) and {$occurrencesTable}.visibility in ({$publicVisibilities}))";
 
-        // The events table has no own date columns: a managed event's date
-        // attributes project from its primary occurrence, so that projection is
-        // the fallback. Grouped parents are dateless, so they keep the null
-        // projection when no eligible occurrence exists instead of surfacing an
-        // ineligible (draft, private or terminal) occurrence date.
         return "(case when {$groupKeyExists} then {$groupedEffectiveEnd} else {$primaryEffectiveEnd} end)";
     }
 

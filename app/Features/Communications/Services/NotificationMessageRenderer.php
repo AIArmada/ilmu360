@@ -100,8 +100,9 @@ final class NotificationMessageRenderer implements NotificationMessageRendering
 
         $locale = app()->getLocale();
         $localizedStart = CarbonImmutable::parse($startsAt)
-            ->setTimezone($timezone ?: (string) config('app.timezone'));
-        $localizedStart->locale($locale);
+            ->setTimezone($timezone ?: (string) config('app.timezone'))
+            ->locale($locale);
+        assert($localizedStart instanceof CarbonImmutable);
 
         return $localizedStart->translatedFormat('D, j M Y').' • '.$localizedStart->format('h:i A');
     }

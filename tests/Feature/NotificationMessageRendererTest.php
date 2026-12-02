@@ -85,3 +85,18 @@ it('returns to_be_confirmed when timing token has no starts_at', function () {
 
     expect($result)->toBe(__('notifications.messages.timing.to_be_confirmed'));
 });
+
+it('formats event timing in Malay without changing the requested timezone', function () {
+    app()->setLocale('ms');
+
+    $renderer = app(NotificationMessageRendering::class);
+    $token = $renderer->eventTimingToken('2026-11-13T08:00:00+00:00', 'Asia/Kuala_Lumpur');
+
+    expect($renderer->resolveParameters(['timing' => $token])['timing'])
+        ->toBe('Jum, 13 Nov 2026 • 04:00 PM');
+
+    app()->setLocale('en');
+
+    expect($renderer->resolveParameters(['timing' => $token])['timing'])
+        ->toBe('Fri, 13 Nov 2026 • 04:00 PM');
+});

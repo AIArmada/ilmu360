@@ -26,7 +26,6 @@ class EventEscalationNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        // Laravel notifications table was cut over to package notification_inboxes.
         // Escalation alerts stay mail-only; submitter in-app alerts use Communications transport.
         return ['mail'];
     }
@@ -112,8 +111,8 @@ class EventEscalationNotification extends Notification implements ShouldQueue
         $locale = method_exists($notifiable, 'preferredLocale')
             ? (string) $notifiable->preferredLocale()
             : app()->getLocale();
-        $startsAt = $this->event->starts_at->copy()->timezone($timezone);
-        $startsAt->locale($locale);
+        $startsAt = $this->event->starts_at->copy()->timezone($timezone)->locale($locale);
+        assert($startsAt instanceof CarbonInterface);
 
         return $startsAt->translatedFormat('l, j F Y').', '.$startsAt->format('h:i A');
     }
