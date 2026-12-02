@@ -148,7 +148,7 @@ it('reuses an extraction only for the same authenticated account and model', fun
 
 it('does not call an AI provider without a configured maximum exposure', function (): void {
     Http::fake();
-    config()->set('ai.features.event_media_extraction.maximum_cost_usd', null);
+    config()->set('ai.features.event_media_extraction.maximum_cost_usd');
 
     expect(fn () => app(EventMediaExtractionService::class)->extract(
         sourceForEventMediaExtraction(UploadedFile::fake()->image('poster.jpg', 120, 160)),
