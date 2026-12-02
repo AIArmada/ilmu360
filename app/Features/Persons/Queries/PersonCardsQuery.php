@@ -22,7 +22,8 @@ final readonly class PersonCardsQuery implements PersonCards
         private SubjectFollows $follows,
     ) {}
 
-    public function forIds(array $personIds, ?string $accountId = null): array
+    /** @param list<string>|null $followingIds */
+    public function forIds(array $personIds, ?string $accountId = null, ?array $followingIds = null): array
     {
         $personIds = array_values(array_unique(array_filter(
             $personIds,
@@ -34,8 +35,9 @@ final readonly class PersonCardsQuery implements PersonCards
         }
 
         $followingIds = $accountId !== null
-            ? $this->follows->followedSubjectIds($accountId, EngagementSubjectType::Person)
+            ? ($followingIds ?? $this->follows->followedSubjectIds($accountId, EngagementSubjectType::Person))
             : [];
+        $followingLookup = array_fill_keys($followingIds, true);
 
         return Person::query()
             ->active()
@@ -46,7 +48,7 @@ final readonly class PersonCardsQuery implements PersonCards
             ->mapWithKeys(fn (Person $person): array => [
                 (string) $person->id => $this->toArray(
                     $person,
-                    in_array((string) $person->id, $followingIds, true),
+                    isset($followingLookup[(string) $person->id]),
                 ),
             ])
             ->all();

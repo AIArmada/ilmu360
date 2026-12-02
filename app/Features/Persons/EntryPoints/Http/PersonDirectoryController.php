@@ -116,7 +116,7 @@ final class PersonDirectoryController extends FrontendController
 
         if ($followingOnly) {
             $this->applyFollowingScope($baseQuery, $followingIds);
-        } elseif ($user instanceof User) {
+        } elseif ($followingIds !== []) {
             $followedPersonQuery = clone $baseQuery;
 
             $this->applyFollowingScope($followedPersonQuery, $followingIds);
@@ -137,6 +137,7 @@ final class PersonDirectoryController extends FrontendController
                 ->map(static fn (Person $person): string => (string) $person->id)
                 ->all()),
             $user instanceof User ? (string) $user->id : null,
+            followingIds: $followingIds,
         );
 
         return response()->json([
@@ -257,8 +258,7 @@ final class PersonDirectoryController extends FrontendController
                     ->where('events.visibility', EventVisibility::Public)
                     ->whereHas('occurrences')
                     ->where('events.starts_at', '>=', now());
-            }])
-            ->with(['media', 'addresses']);
+            }]);
     }
 
     /**
