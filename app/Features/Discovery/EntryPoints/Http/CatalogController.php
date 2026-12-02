@@ -248,5 +248,4 @@ class CatalogController extends FrontendController
             'data' => $this->catalogs->institutionRoleOptions(),
         ]);
     }
-
 }
