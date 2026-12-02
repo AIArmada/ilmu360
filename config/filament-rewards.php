@@ -23,6 +23,8 @@ return [
         ],
     ],
 
+    'platform_program_ability' => 'reward-platform',
+
     'staff_roles' => ['super_admin', 'admin'],
 
     'owners' => [
