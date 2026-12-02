@@ -7,8 +7,11 @@ namespace App\Platform\Media;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
+use Spatie\MediaLibrary\MediaCollections\MediaCollection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
 
@@ -163,44 +166,47 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
      */
     public function applyStagedMedia(HasMedia $model, iterable $stagedMedia, ?Closure $specialHandler = null): void
     {
-        $copies = [];
-
-        foreach ($stagedMedia as $media) {
-            if ($specialHandler instanceof Closure && $specialHandler($media) === true) {
-                continue;
-            }
-
-            $field = (string) $media->getCustomProperty('contribution_field', 'cover');
-
-            if (! $model->getMediaCollection($field) instanceof \Spatie\MediaLibrary\MediaCollections\MediaCollection) {
-                $this->deleteMedia($media);
-
-                continue;
-            }
-
-            $isSingle = (bool) $media->getCustomProperty('is_single', true);
-
-            $replacement = $model->addMediaFromDisk($media->getPathRelativeToRoot(), $media->disk)
-                ->preservingOriginal()
-                ->usingFileName($media->file_name)
-                ->toMediaCollection($field);
-
-            $copies[] = [$media, $field, $isSingle, $replacement];
+        if (! $model instanceof Model) {
+            throw new InvalidArgumentException('The media target must be a persisted model.');
         }
 
-        $cleanup = function () use ($model, $copies): void {
-            foreach ($copies as [$media, $field, $isSingle, $replacement]) {
-                if ($isSingle) {
-                    $model->getMedia($field)
-                        ->filter(fn (Media $existing): bool => $existing->getKey() !== $replacement->getKey())
-                        ->each->delete();
+        $model->getConnection()->transaction(function () use ($model, $stagedMedia, $specialHandler): void {
+            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            $model->unsetRelation('media');
+            $copies = [];
+
+            foreach ($stagedMedia as $media) {
+                if ($specialHandler instanceof Closure && $specialHandler($media) === true) {
+                    continue;
                 }
 
-                $media->delete();
-            }
-        };
+                $field = (string) $media->getCustomProperty('contribution_field', 'cover');
 
-        $cleanup();
+                if (! $model->getMediaCollection($field) instanceof MediaCollection) {
+                    throw ValidationException::withMessages([
+                        'pending_media' => __('A staged file targets an unsupported media collection.'),
+                    ]);
+                }
+
+                $isSingle = (bool) $media->getCustomProperty('is_single', true);
+
+                $replacement = $model->addMediaFromDisk($media->getPathRelativeToRoot(), $media->disk)
+                    ->preservingOriginal()
+                    ->usingFileName($media->file_name)
+                    ->toMediaCollection($field);
+
+                $this->removeFilesOnRollback($replacement);
+                $copies[] = [$media, $field, $isSingle, $replacement];
+            }
+
+            foreach ($copies as [$media, $field, $isSingle, $replacement]) {
+                if ($isSingle) {
+                    $model->clearMediaCollectionExcept($field, [$replacement]);
+                }
+
+                $this->deleteMedia($media);
+            }
+        });
     }
 
     /** @param array<string, mixed> $customProperties */

@@ -400,6 +400,7 @@ jobs:
             tests/Feature/AiUsageLoggingTest.php \
             tests/Feature/EventMediaExtractionServiceTest.php \
             tests/Feature/AiBudgetPolicyTest.php \
+            tests/Feature/Events/EventMediaSeamTest.php \
             tests/Unit/BatchEventIdentifierLookupTest.php \
             tests/Feature/MediaConversionsTest.php \
             tests/Feature/Mcp/EventImageGenerationToolTest.php \
