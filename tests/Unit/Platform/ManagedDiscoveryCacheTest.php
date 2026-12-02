@@ -127,3 +127,28 @@ it('does not memoize versions on ArrayStore so Cache::flush() never leaves stale
 
     expect($v2)->not->toBe($v1);
 });
+
+it('uses the configured cache store lock and never publishes a competing fill', function (): void {
+    config()->set('discovery.cache.store', 'file');
+    $store = Cache::store('file');
+    $cache = app(DiscoveryCache::class);
+    $versionKey = 'test:discovery:lock:'.Str::uuid();
+    $key = 'test:discovery:value:'.Str::uuid();
+    $version = $cache->version($versionKey);
+    $cacheKey = "{$key}:{$version}";
+    $lock = $store->lock($cacheKey.':fill', 60);
+
+    expect($lock->get())->toBeTrue();
+
+    try {
+        expect($cache->remember($versionKey, $key, 60, static fn (): string => 'uncached'))->toBe('uncached')
+            ->and($store->has($cacheKey))->toBeFalse();
+    } finally {
+        $lock->release();
+    }
+
+    expect($cache->remember($versionKey, $key, 60, static fn (): string => 'committed'))->toBe('committed')
+        ->and($cache->remember($versionKey, $key, 60, static fn (): string => 'unexpected'))->toBe('committed');
+    $store->forget($cacheKey);
+    $store->forget($versionKey);
+});

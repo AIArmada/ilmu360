@@ -9,6 +9,7 @@ use Closure;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -82,7 +83,30 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         $version = $this->version($versionKey);
         $store = $this->store();
 
-        return $store->remember("{$key}:{$version}", $ttlSeconds, $resolver);
+        $cacheKey = "{$key}:{$version}";
+        $cached = $store->get($cacheKey);
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
+            return $store->remember($cacheKey, $ttlSeconds, $resolver);
+        }
+
+        $lock = $store->getStore()->lock($cacheKey.':fill', 60);
+
+        try {
+            $lock->block(2);
+        } catch (LockTimeoutException) {
+            return $resolver();
+        }
+
+        try {
+            return $store->remember($cacheKey, $ttlSeconds, $resolver);
+        } finally {
+            $lock->release();
+        }
     }
 
     /** @param Closure(): bool $resolver */

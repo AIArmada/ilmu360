@@ -95,7 +95,7 @@ final class DatabaseEffectReceipts implements EffectReceipts
 
     public function claimableBatch(array $ownedEffectTypes, int $limit): array
     {
-        $receipts = DB::transaction(static fn (): Collection => ShareTrackingModel::query('share_effect_receipt')
+        $receipts = ShareTrackingModel::query('share_effect_receipt')
             ->whereIn('effect_type', $ownedEffectTypes)
             ->where(function ($query): void {
                 $query->where('status', ShareEffectStatus::Pending->value)
@@ -105,9 +105,9 @@ final class DatabaseEffectReceipts implements EffectReceipts
                     });
             })
             ->orderBy('created_at')
+            ->orderBy('id')
             ->limit($limit)
-            ->lockForUpdate()
-            ->get());
+            ->get();
 
         return array_values($receipts
             ->map(fn (Model $receipt): EffectReceiptSnapshot => $this->snapshot($receipt))
@@ -121,44 +121,32 @@ final class DatabaseEffectReceipts implements EffectReceipts
         string $leaseToken,
     ): ?EffectReceiptSnapshot {
         return DB::transaction(function () use ($receiptId, $ownedEffectTypes, $workerId, $leaseToken): ?EffectReceiptSnapshot {
-            $locked = ShareTrackingModel::query('share_effect_receipt')
+            $now = now();
+            $affected = ShareTrackingModel::query('share_effect_receipt')
                 ->whereKey($receiptId)
-                ->lockForUpdate()
-                ->first();
+                ->whereIn('effect_type', $ownedEffectTypes)
+                ->where(function ($query) use ($now): void {
+                    $query->where('status', ShareEffectStatus::Pending->value)
+                        ->orWhere(function ($expired) use ($now): void {
+                            $expired->where('status', ShareEffectStatus::Leased->value)
+                                ->where('lease_expires_at', '<=', $now);
+                        });
+                })
+                ->update([
+                    'status' => ShareEffectStatus::Leased->value,
+                    'lease_token' => $leaseToken,
+                    'leased_by' => mb_substr($workerId, 0, 64),
+                    'lease_expires_at' => $now->copy()->addMinutes(self::LEASE_MINUTES),
+                    'attempts' => DB::raw('attempts + 1'),
+                ]);
 
-            if (! $locked instanceof Model) {
+            if ($affected !== 1) {
                 return null;
             }
 
-            if (! in_array((string) $locked->getAttribute('effect_type'), $ownedEffectTypes, true)) {
-                return null;
-            }
-
-            $status = $this->status($locked);
-
-            $reclaimable = $status === ShareEffectStatus::Pending
-                || ($status === ShareEffectStatus::Leased && $this->isLeaseExpired($locked));
-
-            if (! $reclaimable || $this->isTerminal($status)) {
-                return null;
-            }
-
-            $attributes = [
-                'status' => ShareEffectStatus::Leased,
-                'lease_token' => $leaseToken,
-                'leased_by' => mb_substr($workerId, 0, 64),
-                'lease_expires_at' => now()->addMinutes(self::LEASE_MINUTES),
-                'attempts' => ((int) $locked->getAttribute('attempts')) + 1,
-            ];
-
-            $locked->forceFill($attributes);
-            $attributes['status'] = ShareEffectStatus::Leased->value;
-
-            ShareTrackingModel::query('share_effect_receipt')
-                ->whereKey($locked->getKey())
-                ->update($attributes);
-
-            return $this->snapshot($locked);
+            return $this->snapshot(ShareTrackingModel::query('share_effect_receipt')
+                ->whereKey($receiptId)
+                ->firstOrFail());
         });
     }
 
