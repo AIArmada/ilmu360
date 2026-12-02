@@ -25,6 +25,7 @@ use App\Features\Reports\Services\CompositeReportSubjectResolver;
 use App\Features\Reports\Services\ReportAdmin;
 use App\Features\Reports\Services\ReportCommands;
 use App\Features\Reports\Services\ReportTriage;
+use App\Features\Reports\Support\ReportPresenter;
 use App\Features\Reports\Support\Telemetry\ReportsSignalSchemaContributor;
 use App\Platform\Admin\FilamentResourceRegistry;
 use App\Platform\Api\Admin\RecordActionContributorRegistry;
@@ -42,6 +43,7 @@ class FeatureServiceProvider extends FeatureModule
     public function register(): void
     {
         $this->app->bind(ReportSubjectResolver::class, CompositeReportSubjectResolver::class);
+        $this->app->scoped(ReportPresenter::class);
         $this->app->bind(ReportLifecycle::class, ReportLifecycleImplementation::class);
         $this->app->bind(ReportCommandsContract::class, ReportCommands::class);
         $this->app->bind(ReportReader::class, DatabaseReportReader::class);

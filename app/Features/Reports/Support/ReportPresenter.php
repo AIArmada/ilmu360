@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Reports\Support;
 
 use App\Features\Reports\Api\ReportSubject;
@@ -9,8 +11,13 @@ use WeakMap;
 
 class ReportPresenter
 {
-    /** @var WeakMap<Report, ReportSubject|null>|null */
-    private static ?WeakMap $resolvedSubjects = null;
+    /** @var WeakMap<Report, ReportSubject|null> */
+    private WeakMap $resolvedSubjects;
+
+    public function __construct()
+    {
+        $this->resolvedSubjects = new WeakMap;
+    }
 
     public static function entityTitle(Report $report): string
     {
@@ -24,15 +31,36 @@ class ReportPresenter
         return self::resolve($report)?->adminUrl;
     }
 
-    private static function resolve(Report $report): ?ReportSubject
+    /** @param iterable<Report> $reports */
+    public function preload(iterable $reports): void
     {
-        self::$resolvedSubjects ??= new WeakMap;
+        $groups = [];
 
-        if (self::$resolvedSubjects->offsetExists($report)) {
-            return self::$resolvedSubjects[$report];
+        foreach ($reports as $report) {
+            $groups[(string) $report->entity_type][] = $report;
         }
 
-        return self::$resolvedSubjects[$report] = app(ReportSubjectResolver::class)->find(
+        $resolver = app(ReportSubjectResolver::class);
+
+        foreach ($groups as $type => $records) {
+            $ids = array_map(static fn (Report $report): string => (string) $report->entity_id, $records);
+            $subjects = $resolver->findMany($type, $ids);
+
+            foreach ($records as $report) {
+                $this->resolvedSubjects[$report] = $subjects[(string) $report->entity_id] ?? null;
+            }
+        }
+    }
+
+    private static function resolve(Report $report): ?ReportSubject
+    {
+        $presenter = app(self::class);
+
+        if ($presenter->resolvedSubjects->offsetExists($report)) {
+            return $presenter->resolvedSubjects[$report];
+        }
+
+        return $presenter->resolvedSubjects[$report] = app(ReportSubjectResolver::class)->find(
             (string) $report->entity_type,
             (string) $report->entity_id,
         );

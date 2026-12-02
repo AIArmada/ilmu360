@@ -448,6 +448,21 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
         return $entity instanceof Institution ? $this->reportSubject($entity) : null;
     }
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, ReportSubject>
+     */
+    public function findReportSubjects(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Institution::query()->whereKey($ids)->get()
+            ->mapWithKeys(fn (Institution $entity): array => [(string) $entity->getKey() => $this->reportSubject($entity)])
+            ->all();
+    }
+
     public function resolveReportSubject(string $identifier): ?ReportSubject
     {
         $entity = $this->entity($identifier);
