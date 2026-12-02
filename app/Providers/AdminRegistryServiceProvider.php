@@ -34,6 +34,7 @@ use App\Platform\Api\Resources\ResourceSurface;
 use App\Platform\Auditing\EntryPoints\Api\Admin\AuditResourceDefinition;
 use App\Platform\Auditing\EntryPoints\Filament\Resources\Audits\AuditResource;
 use Filament\Facades\Filament;
+use Filament\Tables\Table;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -75,6 +76,10 @@ class AdminRegistryServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Table::configureUsing(static fn (Table $table): Table => $table
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(25));
+
         $contracts = $this->app->make(FrontendFormContractRegistry::class);
 
         $contracts->register(MobileTelemetryFormContractContributor::class);

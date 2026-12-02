@@ -136,42 +136,43 @@ class AiUsageLogsTable
             ->filters([
                 SelectFilter::make('operation')
                     ->options(
-                        fn (): array => AiUsageLog::query()
-                            ->select('operation')
-                            ->whereNotNull('operation')
-                            ->distinct()
-                            ->orderBy('operation')
-                            ->pluck('operation', 'operation')
-                            ->map(
-                                fn (string $operation): string => str($operation)->replace('_', ' ')->headline()->toString()
-                            )
-                            ->all()
+                        fn (): array => self::filterOptions('operation')
                     ),
 
                 SelectFilter::make('provider')
                     ->options(
-                        fn (): array => AiUsageLog::query()
-                            ->select('provider')
-                            ->whereNotNull('provider')
-                            ->where('provider', '!=', '')
-                            ->distinct()
-                            ->orderBy('provider')
-                            ->pluck('provider', 'provider')
-                            ->all()
+                        fn (): array => self::filterOptions('provider')
                     ),
 
                 SelectFilter::make('model')
                     ->options(
-                        fn (): array => AiUsageLog::query()
-                            ->select('model')
-                            ->whereNotNull('model')
-                            ->where('model', '!=', '')
-                            ->distinct()
-                            ->orderBy('model')
-                            ->pluck('model', 'model')
-                            ->all()
+                        fn (): array => self::filterOptions('model')
                     ),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /** @return array<string, string> */
+    public static function filterOptions(string $column): array
+    {
+        if (! in_array($column, ['operation', 'provider', 'model'], true)) {
+            throw new \InvalidArgumentException('Unsupported AI usage filter.');
+        }
+
+        return once(static function () use ($column): array {
+            return AiUsageLog::query()
+                ->select($column)
+                ->whereNotNull($column)
+                ->when($column !== 'operation', fn (Builder $query): Builder => $query->where($column, '!=', ''))
+                ->distinct()
+                ->orderBy($column)
+                ->pluck($column, $column)
+                ->mapWithKeys(static fn (mixed $value, mixed $key): array => [
+                    (string) $key => $column === 'operation'
+                        ? str((string) $value)->replace('_', ' ')->headline()->toString()
+                        : (string) $value,
+                ])
+                ->all();
+        });
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Pages\ListAiUsageLogs;
+use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Tables\AiUsageLogsTable;
 use App\Features\Ai\Models\AiModelPricing;
 use App\Features\Ai\Models\AiUsageLog;
 use App\Models\User;
@@ -283,6 +284,30 @@ it('loads the accounts for the AI usage log user column in one query', function 
         );
 
         expect($accountQueries)->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+    }
+});
+
+it('memoizes each AI usage filter independently within a request', function (): void {
+    AiUsageLog::query()->create([
+        'invocation_id' => 'filter-usage',
+        'operation' => 'agent_prompt',
+        'provider' => 'openai',
+        'model' => 'gpt-test',
+    ]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        for ($iteration = 0; $iteration < 2; $iteration++) {
+            expect(AiUsageLogsTable::filterOptions('operation'))->toBe(['agent_prompt' => 'Agent Prompt'])
+                ->and(AiUsageLogsTable::filterOptions('provider'))->toBe(['openai' => 'openai'])
+                ->and(AiUsageLogsTable::filterOptions('model'))->toBe(['gpt-test' => 'gpt-test']);
+        }
+
+        expect(DB::getQueryLog())->toHaveCount(3);
     } finally {
         DB::disableQueryLog();
     }

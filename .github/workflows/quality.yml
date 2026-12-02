@@ -388,6 +388,7 @@ jobs:
             tests/Feature/EventRegistrationQuestionsWorkspaceTest.php \
             tests/Feature/ReferenceShowPageTest.php \
             tests/Feature/ReportAdminResourceTest.php \
+            tests/Feature/AiUsageLoggingTest.php \
             tests/Feature/ScheduledMaintenanceMutexTest.php \
             tests/Feature/Api/RegistrationExportTest.php \
             tests/Feature/FilamentEventResourceTest.php \
