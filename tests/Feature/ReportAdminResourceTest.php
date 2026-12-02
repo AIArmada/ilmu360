@@ -10,8 +10,8 @@ use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Pages\EditReport
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Pages\ListReports;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
 use App\Features\Reports\Models\Report;
-use App\Features\Reports\Support\ReportPresenter;
 use App\Features\Reports\Notifications\ReportResolvedNotification;
+use App\Features\Reports\Support\ReportPresenter;
 use App\Models\User;
 use App\Shared\Auth\AccountDirectory;
 use Database\Seeders\PermissionSeeder;
@@ -304,7 +304,7 @@ it('resolves report subjects in batches and reuses missing-subject results', fun
         'entity_id' => $institution->getKey(),
     ]));
     $missing = new Report;
-    $missing->forceFill(['entity_type' => 'institution', 'entity_id' => (string) \Illuminate\Support\Str::uuid()]);
+    $missing->forceFill(['entity_type' => 'institution', 'entity_id' => (string) Illuminate\Support\Str::uuid()]);
     $reports->push($missing);
 
     DB::enableQueryLog();

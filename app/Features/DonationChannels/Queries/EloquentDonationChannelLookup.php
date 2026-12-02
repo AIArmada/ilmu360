@@ -21,6 +21,7 @@ final readonly class EloquentDonationChannelLookup implements DonationChannelLoo
         if (! $channel instanceof DonationChannel) {
             return null;
         }
+
         return $this->reportSubject($channel);
     }
 
