@@ -386,7 +386,9 @@ jobs:
             tests/Feature/ShareCards/Wp3ShareCardTest.php \
             tests/Feature/AddressableObserverTest.php \
             tests/Feature/AddressSearchSyncTest.php \
-            tests/Unit/Institutions/SyncAddressChangeEffectsActionTest.php
+            tests/Unit/Institutions/SyncAddressChangeEffectsActionTest.php \
+            tests/Unit/Support/PassportKeyProvisionerTest.php \
+            tests/Feature/ShareTracking/BrowserSelectionWriterTest.php
 
       - name: Verify production-only Composer installation
         run: |

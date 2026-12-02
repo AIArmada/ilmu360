@@ -20,6 +20,9 @@ if [ ! -f artisan ]; then
     exit 1
 fi
 
+echo "==> Validating provisioned Passport keys and application boot"
+php artisan about --only=environment --ansi
+
 echo "==> Ensuring the pinned FrankenPHP binary"
 "$REPO_ROOT/scripts/install-frankenphp.sh"
 

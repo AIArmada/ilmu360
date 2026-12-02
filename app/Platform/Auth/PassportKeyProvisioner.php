@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\File;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\CryptKey;
 use phpseclib4\Crypt\RSA;
+use RuntimeException;
 use Throwable;
 
 final class PassportKeyProvisioner
@@ -29,6 +30,10 @@ final class PassportKeyProvisioner
             return;
         }
 
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('Passport requires a valid, provisioned RSA key pair before application boot.');
+        }
+
         self::generateKeyPair();
     }
 
@@ -42,7 +47,25 @@ final class PassportKeyProvisioner
             return false;
         }
 
-        return self::isValidRawKey($privateKey) && self::isValidRawKey($publicKey);
+        if (! self::isValidRawKey($privateKey) || ! self::isValidRawKey($publicKey)) {
+            return false;
+        }
+
+        $private = openssl_pkey_get_private($privateKey);
+        $public = openssl_pkey_get_public($publicKey);
+
+        if ($private === false || $public === false) {
+            return false;
+        }
+
+        $privateDetails = openssl_pkey_get_details($private);
+        $publicDetails = openssl_pkey_get_details($public);
+
+        return is_array($privateDetails)
+            && is_array($publicDetails)
+            && $privateDetails['type'] === OPENSSL_KEYTYPE_RSA
+            && $publicDetails['type'] === OPENSSL_KEYTYPE_RSA
+            && $privateDetails['key'] === $publicDetails['key'];
     }
 
     private static function loadKeyPairFromConfiguredPaths(mixed $privateKey, mixed $publicKey): bool
@@ -78,7 +101,7 @@ final class PassportKeyProvisioner
             return false;
         }
 
-        if (! self::isValidRawKey($privateKey) || ! self::isValidRawKey($publicKey)) {
+        if (! self::hasUsableRawKeyPair($privateKey, $publicKey)) {
             return false;
         }
 
