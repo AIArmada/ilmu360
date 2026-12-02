@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace App\Features\Places\Actions;
 
 use App\Features\Places\Api\PruneOrphanedVenues;
-use App\Features\Places\Api\VenueWorkflow;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
+use App\Features\Contributions\Models\ContributionRequest;
+use App\Features\Places\Actions\Venues\DeleteVenueAction;
 use App\Features\Places\Models\Venue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 final readonly class PruneOrphanedVenuesAction implements PruneOrphanedVenues
 {
-    public function __construct(private VenueWorkflow $venueWorkflow) {}
+    public function __construct(private DeleteVenueAction $deleteVenue) {}
 
     /**
      * @return array{found: int, pruned: int}
@@ -19,25 +22,53 @@ final readonly class PruneOrphanedVenuesAction implements PruneOrphanedVenues
     public function __invoke(int $hours, bool $dryRun = false): array
     {
         $threshold = Carbon::now()->subHours($hours);
+        $query = $this->candidates($threshold);
+        $found = 0;
+        $pruned = 0;
 
-        $query = Venue::query()
-            ->where('status', 'pending')
-            ->where('created_at', '<', $threshold)
-            ->whereDoesntHave('events');
-
-        $count = $query->count();
-
-        if ($count === 0 || $dryRun) {
-            return ['found' => $count, 'pruned' => 0];
+        if ($dryRun) {
+            return ['found' => $query->count(), 'pruned' => 0];
         }
 
-        /** @var list<string> $ids */
-        $ids = (clone $query)->pluck((new Venue)->getQualifiedKeyName())
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+        $query->select((new Venue)->getQualifiedKeyName())
+            ->eachById(function (Venue $candidate) use ($threshold, &$found, &$pruned): void {
+                $found++;
 
-        $this->venueWorkflow->delete($ids);
+                $pruned += $candidate->getConnection()->transaction(function () use ($candidate, $threshold): int {
+                    $record = Venue::query()->whereKey($candidate->getKey())->lockForUpdate()->first();
 
-        return ['found' => $count, 'pruned' => $count];
+                    if (! $record instanceof Venue || ! $this->candidates($threshold)->whereKey($record->getKey())->exists()) {
+                        return 0;
+                    }
+
+                    $this->deleteVenue->handle($record);
+
+                    return $record->exists ? 0 : 1;
+                });
+            }, 100);
+
+        return ['found' => $found, 'pruned' => $pruned];
+    }
+
+    /** @return Builder<Venue> */
+    private function candidates(Carbon $threshold): Builder
+    {
+        $model = new Venue;
+        $key = $model->getQualifiedKeyName();
+        $contributions = ContributionRequest::query()
+            ->where('entity_type', $model->getMorphClass())
+            ->whereColumn('entity_id', $key);
+        $locations = EventLocation::query()->whereColumn('venue_id', $key);
+
+        return Venue::query()
+            ->where('status', 'pending')
+            ->where('created_at', '<', $threshold)
+            ->whereDoesntHave('events')
+            ->whereDoesntHave('spaces')
+            ->whereDoesntHave('childVenues')
+            ->whereDoesntHave('institutions')
+            ->whereDoesntHave('media')
+            ->whereNotExists($contributions->toBase()->selectRaw('1'))
+            ->whereNotExists($locations->toBase()->selectRaw('1'));
     }
 }
