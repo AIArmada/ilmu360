@@ -410,3 +410,29 @@ it('permits a reservation at the exact decimal budget boundary', function (): vo
     expect(app(AiBudget::class)->decide('event_media_extraction', 'openai', 'test', 0.2)->decision)->toBe('allow')
         ->and(app(AiBudget::class)->decide('event_media_extraction', 'openai', 'test', 0.20000001)->decision)->toBe('deny');
 });
+
+it('reads the complete budget ledger in a single database statement', function (): void {
+    $budget = app(AiBudget::class);
+    $budget->execute('event_media_extraction', 'openai', 'test', 0.75, static fn () => null);
+
+    AiUsageLog::query()->create([
+        'invocation_id' => 'independent-ledger-usage',
+        'operation' => 'agent_prompt',
+        'provider' => 'openai',
+        'model' => 'test',
+        'currency' => 'USD',
+        'cost_usd' => 0.25,
+    ]);
+
+    $connection = DB::connection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        expect(app(App\Features\Ai\Services\AiUsageLedger::class)->currentPeriodCostUsd())->toBe(1.0)
+            ->and($connection->getQueryLog())->toHaveCount(1);
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+});
