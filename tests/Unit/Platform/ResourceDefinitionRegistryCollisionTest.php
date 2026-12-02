@@ -150,7 +150,7 @@ it('defers admin definitions until an admin consumer reads them', function (): v
     });
 
     expect($calls)->toBe(0)
-        ->and($registry->all(ResourceSurface::Member))->toBe([])
+        ->and($registry->all(ResourceSurface::Member))->toBeEmpty()
         ->and($calls)->toBe(0)
         ->and($registry->resolve(ResourceSurface::Admin, 'deferred-awards'))->toBe($definition)
         ->and($registry->all(ResourceSurface::Admin))->toBe([$definition])

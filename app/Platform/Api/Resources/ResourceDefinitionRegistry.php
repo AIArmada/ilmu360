@@ -43,7 +43,7 @@ final class ResourceDefinitionRegistry
     /** @param Closure(): void $initialize */
     public function initializeAdminUsing(Closure $initialize): void
     {
-        if ($this->adminInitializer !== null || $this->initializingAdmin) {
+        if ($this->adminInitializer instanceof Closure || $this->initializingAdmin) {
             throw new RuntimeException('Admin resource initialization already configured.');
         }
 
@@ -52,7 +52,7 @@ final class ResourceDefinitionRegistry
 
     private function ensureInitialized(ResourceSurface $surface): void
     {
-        if ($surface !== ResourceSurface::Admin || $this->adminInitializer === null || $this->initializingAdmin) {
+        if ($surface !== ResourceSurface::Admin || ! $this->adminInitializer instanceof Closure || $this->initializingAdmin) {
             return;
         }
 
