@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -147,6 +148,7 @@ final class Participants extends Component
     {
         $event = $this->selectedEvent();
         $this->authorizeManageAttendance();
+        $this->validateAttendanceScope($event);
 
         if (! $this->checkInEnabled($event)) {
             $this->errorToast(__('Live check-in is turned off for this event.'));
@@ -182,6 +184,7 @@ final class Participants extends Component
     ): void {
         $event = $this->selectedEvent();
         $this->authorizeManageAttendance();
+        $this->validateAttendanceScope($event);
         $attendanceStatus = EventAttendanceStatus::tryFrom($status);
 
         if (! $attendanceStatus instanceof EventAttendanceStatus) {
@@ -234,6 +237,7 @@ final class Participants extends Component
     {
         $event = $this->selectedEvent();
         $this->authorizeManageAttendance();
+        $this->validateAttendanceScope($event);
         $attendanceStatus = EventAttendanceStatus::tryFrom($status);
 
         if (! $attendanceStatus instanceof EventAttendanceStatus) {
@@ -242,10 +246,18 @@ final class Participants extends Component
             ]);
         }
 
-        $participantIds = array_values(array_filter(
-            $this->selectedParticipantIds,
-            is_string(...),
-        ));
+        if (count($this->selectedParticipantIds) > 100 || ! array_is_list($this->selectedParticipantIds)) {
+            throw ValidationException::withMessages(['selectedParticipantIds' => __('Select no more than 100 participants at a time.')]);
+        }
+
+        foreach ($this->selectedParticipantIds as $participantId) {
+            if (! is_string($participantId) || ! Str::isUuid($participantId)) {
+                throw ValidationException::withMessages(['selectedParticipantIds' => __('Select valid participants.')]);
+            }
+        }
+
+        $participantIds = array_values(array_unique($this->selectedParticipantIds));
+        sort($participantIds);
 
         if ($participantIds === []) {
             $this->errorToast(__('Select at least one participant first.'));
@@ -338,9 +350,9 @@ final class Participants extends Component
     #[Computed]
     public function sessionOptions(): array
     {
-        $occurrenceId = $this->selectedOccurrenceId($this->selectedEvent());
+        $occurrenceId = $this->occurrenceId;
 
-        if ($occurrenceId === null) {
+        if (! $this->occurrenceBelongsToEvent($this->selectedEvent(), $occurrenceId)) {
             return [];
         }
 
@@ -655,8 +667,18 @@ final class Participants extends Component
         return $attendance;
     }
 
+    private function validateAttendanceScope(Event $event): void
+    {
+        if (($this->scope === 'occurrence' && $this->selectedOccurrenceId($event) === null)
+            || ($this->scope === 'session' && $this->selectedSessionId($event) === null)) {
+            throw ValidationException::withMessages(['attendance' => __('Select a valid attendance scope.')]);
+        }
+    }
+
     private function participantForAction(Event $event, string $participantId): EventRegistrationParticipant
     {
+        abort_unless(Str::isUuid($participantId), 404);
+
         return EventRegistrationParticipant::query()
             ->whereKey($participantId)
             ->where('event_id', $event->getKey())
@@ -682,6 +704,10 @@ final class Participants extends Component
                 : null;
         }
 
+        if (! Str::isUuid($this->sessionId)) {
+            return null;
+        }
+
         $session = $event->sessions()->whereKey($this->sessionId)->first();
 
         return $session?->event_occurrence_id !== null ? (string) $session->event_occurrence_id : null;
@@ -689,7 +715,7 @@ final class Participants extends Component
 
     private function selectedSessionId(Event $event): ?string
     {
-        if ($this->scope !== 'session' || $this->sessionId === '') {
+        if ($this->scope !== 'session' || ! Str::isUuid($this->sessionId)) {
             return null;
         }
 
@@ -698,7 +724,7 @@ final class Participants extends Component
 
     private function occurrenceBelongsToEvent(Event $event, string $occurrenceId): bool
     {
-        return $occurrenceId !== '' && $event->occurrences()->whereKey($occurrenceId)->exists();
+        return Str::isUuid($occurrenceId) && $event->occurrences()->whereKey($occurrenceId)->exists();
     }
 
     private function normalizeScopeSelection(Event $event): void
@@ -720,7 +746,7 @@ final class Participants extends Component
             return;
         }
 
-        $sessionExists = $this->sessionId !== ''
+        $sessionExists = Str::isUuid($this->sessionId) && Str::isUuid($this->occurrenceId)
             && $event->sessions()->whereKey($this->sessionId)->where('event_occurrence_id', $this->occurrenceId)->exists();
 
         if (! $sessionExists) {

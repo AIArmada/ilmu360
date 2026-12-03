@@ -155,3 +155,29 @@ it('does not expose offline admissions to an unrelated user', function (): void 
         ->get(route('dashboard.events.offline-admissions', ['event' => $event]))
         ->assertForbidden();
 });
+
+it('rejects malformed offline admission identifiers', function (): void {
+    $organizer = User::factory()->create();
+    ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
+
+    Livewire::actingAs($organizer)
+        ->test(OfflineAdmissions::class, ['event' => $event])
+        ->set('ticketId', 'not-a-uuid')
+        ->call('startConfirmation', 'not-a-uuid')
+        ->assertHasErrors('confirmingOrderId');
+
+    $action = app(\App\Features\Registration\Actions\IssueOfflineAdmissionAction::class);
+    foreach ([
+        ['invalid', $ticket->getKey(), $organizer->getKey()],
+        [$event->getKey(), 'invalid', $organizer->getKey()],
+        [$event->getKey(), $ticket->getKey(), 'invalid'],
+    ] as [$eventId, $ticketId, $actorId]) {
+        expect(fn () => $action->issue($eventId, $ticketId, ['name' => 'Invalid'], $actorId))
+            ->toThrow(InvalidArgumentException::class);
+    }
+
+    expect(fn () => $action->issue($event->getKey(), $ticket->getKey(), [
+        'name' => 'Invalid', 'participant_id' => 'invalid',
+    ], $organizer->getKey()))->toThrow(InvalidArgumentException::class);
+    expect(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});

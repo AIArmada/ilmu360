@@ -386,3 +386,37 @@ it('renders an authenticated paid checkout result with participant data', functi
     $this->actingAs($other)->get(route('checkout.result', ['session' => $session]))->assertNotFound();
     $this->get(route('checkout.receipt', ['session' => $session]))->assertNotFound();
 });
+
+it('rejects malformed ticket identifiers and a registration that closes after mount', function (): void {
+    $event = checkoutEvent();
+    $buyer = User::factory()->create();
+
+    Livewire::actingAs($buyer)
+        ->test(Checkout::class, ['event' => $event, 'ticket' => 'not-a-uuid'])
+        ->assertStatus(404);
+
+    $component = Livewire::actingAs($buyer)
+        ->test(Checkout::class, ['event' => $event])
+        ->set('participants', [['name' => 'Buyer', 'email' => 'buyer@example.com', 'phone' => '', 'is_purchaser' => true]])
+        ->set('agreementAccepted', true);
+
+    $event->accessPolicy()->update(['closes_at' => now()->subMinute()]);
+    $component->call('submit')->assertHasErrors('checkout');
+
+    expect(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});
+
+it('guards malformed identifiers at admission and registration activity seams', function (): void {
+    $action = app(\App\Features\Registration\Api\AdmissionRegistration::class);
+    $valid = (string) str()->uuid();
+
+    expect($action->hasActiveForUser('invalid', $valid))->toBeFalse()
+        ->and($action->hasActiveForUser($valid, 'invalid'))->toBeFalse();
+    expect(fn () => $action->registerFree('invalid', [], null))->toThrow(InvalidArgumentException::class);
+    expect(fn () => $action->registerFree($valid, [], 'invalid'))->toThrow(InvalidArgumentException::class);
+
+    $lookup = app(\App\Features\Registration\Api\RegistrationLookup::class);
+    $type = (new User)->getMorphClass();
+    expect($lookup->hasEarlierRegistrationActivity('invalid', $type, now(), $valid))->toBeFalse()
+        ->and($lookup->hasEarlierCheckInActivity($valid, $type, now(), 'invalid'))->toBeFalse();
+});

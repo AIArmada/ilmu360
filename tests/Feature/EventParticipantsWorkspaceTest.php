@@ -317,3 +317,30 @@ it('does not record attendance corrections or logs when saving the attendance is
         ->and(EventCheckin::query()->findOrFail($id)->attendance_type)->toBe(EventAttendanceStatus::Attended->value)
         ->and(EventAttendanceLog::query()->where('event_attendance_id', $id)->count())->toBe(1);
 });
+
+it('guards malformed scope and participant UUIDs and bounds attendance selections', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create(['metadata' => ['registration' => ['check_in_enabled' => true]]]);
+    addTestMember($event, $staff, 'viewer');
+
+    Livewire::actingAs($staff)
+        ->withQueryParams(['scope' => 'occurrence', 'occurrence' => 'invalid'])
+        ->test(Participants::class, ['event' => $event])
+        ->assertStatus(200);
+
+    Livewire::actingAs($staff)
+        ->withQueryParams(['scope' => 'session', 'session' => 'invalid'])
+        ->test(Participants::class, ['event' => $event])
+        ->assertStatus(200);
+
+    Livewire::actingAs($staff)
+        ->test(Participants::class, ['event' => $event])
+        ->call('checkInParticipant', 'invalid')
+        ->assertStatus(404);
+
+    Livewire::actingAs($staff)
+        ->test(Participants::class, ['event' => $event])
+        ->set('selectedParticipantIds', array_fill(0, 101, (string) str()->uuid()))
+        ->call('markSelectedAttendance', EventAttendanceStatus::Attended->value)
+        ->assertHasErrors('selectedParticipantIds');
+});

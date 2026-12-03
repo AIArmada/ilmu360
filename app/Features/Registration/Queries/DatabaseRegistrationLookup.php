@@ -231,6 +231,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
         \DateTimeInterface $before,
         string $exceptId,
     ): bool {
+        if (! Str::isUuid($actorId) || ! Str::isUuid($exceptId)) {
+            return false;
+        }
+
         return Registration::query()
             ->where(function (Builder $query) use ($actorId, $actorType): void {
                 $query->where('registrant_type', $actorType)
@@ -247,6 +251,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
         \DateTimeInterface $before,
         string $exceptId,
     ): bool {
+        if (! Str::isUuid($actorId) || ! Str::isUuid($exceptId)) {
+            return false;
+        }
+
         return EventCheckin::query()
             ->where(function (Builder $query) use ($actorId, $actorType): void {
                 $query->where(function (Builder $attendee) use ($actorId, $actorType): void {

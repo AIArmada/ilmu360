@@ -13,6 +13,8 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -35,6 +37,10 @@ final readonly class RegisterFreeAdmissionAction implements AdmissionRegistratio
 
     public function hasActiveForUser(string $eventId, string $registrantId): bool
     {
+        if (! Str::isUuid($eventId) || ! Str::isUuid($registrantId)) {
+            return false;
+        }
+
         $registrationClass = MorphModelResolver::resolve('registration');
         $userClass = MorphModelResolver::resolve('user');
         $user = new $userClass;
@@ -62,6 +68,10 @@ final readonly class RegisterFreeAdmissionAction implements AdmissionRegistratio
         array $options = [],
         ?object $request = null,
     ): array {
+        if (! Str::isUuid($eventId) || ($registrantId !== null && ! Str::isUuid($registrantId))) {
+            throw new InvalidArgumentException('Invalid free admission identifier.');
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $registrationClass = MorphModelResolver::resolve('registration');
         $userClass = MorphModelResolver::resolve('user');
