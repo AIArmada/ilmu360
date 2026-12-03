@@ -78,7 +78,7 @@ class RegistrationExportController
             actorType: $actor::class,
             actorId: (string) $actor->getAttribute('id'),
             count: (clone $registrationsQuery)->count(),
-            url: $request->fullUrl(),
+            url: $request->url(),
             ipAddress: $request->ip(),
             userAgent: $request->userAgent(),
         );
@@ -262,10 +262,12 @@ class RegistrationExportController
 
         if ($agreement === 'accepted') {
             $query->whereHas('participants', fn (Builder $participantQuery): Builder => $participantQuery
-                ->whereLike('metadata', '%"accepted_at"%'));
+                ->whereNotNull('metadata->event_checkout->agreement->accepted_at')
+                ->where('metadata->event_checkout->agreement->accepted_at', '!=', ''));
         } elseif ($agreement === 'missing') {
             $query->whereDoesntHave('participants', fn (Builder $participantQuery): Builder => $participantQuery
-                ->whereLike('metadata', '%"accepted_at"%'));
+                ->whereNotNull('metadata->event_checkout->agreement->accepted_at')
+                ->where('metadata->event_checkout->agreement->accepted_at', '!=', ''));
         }
     }
 

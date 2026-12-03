@@ -331,3 +331,43 @@ test('registration export rejects malformed search and UUID filters before recor
 it('rejects malformed export identifiers without querying a UUID column', function (): void {
     expect(app(RegistrationExportAccess::class)->resolve('invalid'))->toBeNull();
 });
+
+it('filters only canonical nonempty agreement timestamps and excludes search terms from audit URLs', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create(['status' => 'approved', 'visibility' => 'public', 'starts_at' => now()->addDays(7)]);
+    $metadata = [
+        'Canonical' => ['event_checkout' => ['agreement' => ['accepted_at' => now()->toIso8601String()]]],
+        'Unrelated' => ['other' => ['accepted_at' => now()->toIso8601String()]],
+        'Null' => ['event_checkout' => ['agreement' => ['accepted_at' => null]]],
+        'Empty' => ['event_checkout' => ['agreement' => ['accepted_at' => '']]],
+        'Missing' => [],
+    ];
+
+    foreach ($metadata as $label => $value) {
+        $registration = Registration::factory()->withPrimaryParticipant('PrivateSearch '.$label)
+            ->create(['event_id' => $event->getKey(), 'status' => 'confirmed']);
+        $registration->participants()->firstOrFail()->forceFill(['metadata' => $value])->save();
+    }
+
+    Sanctum::actingAs($user);
+    Gate::shouldReceive('denies')->twice()->with('exportRegistrations', Mockery::type(Event::class))->andReturnFalse();
+
+    $url = route('api.registrations.export', $event);
+    $accepted = $this->get($url.'?q=PrivateSearch&agreement=accepted')->assertOk()->streamedContent();
+    $missing = $this->get($url.'?q=PrivateSearch&agreement=missing')->assertOk()->streamedContent();
+
+    expect($accepted)->toContain('PrivateSearch Canonical')
+        ->and($missing)->not->toContain('PrivateSearch Canonical');
+
+    foreach (['Unrelated', 'Null', 'Empty', 'Missing'] as $label) {
+        expect($accepted)->not->toContain('PrivateSearch '.$label)
+            ->and($missing)->toContain('PrivateSearch '.$label);
+    }
+
+    $audits = Audit::query()->where('event', 'export_registrations')->where('auditable_id', $event->getKey())->get();
+    expect($audits)->toHaveCount(2);
+    foreach ($audits as $audit) {
+        expect($audit->url)->toBe($url)
+            ->and(json_encode($audit->getAttributes()))->not->toContain('PrivateSearch');
+    }
+});

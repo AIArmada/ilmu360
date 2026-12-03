@@ -225,3 +225,34 @@ it('preflights wide registration trees with batched queries instead of per-regis
     expect($queries)->toBeLessThanOrEqual(5)
         ->and(Registration::query()->where('event_id', $event->getKey())->count())->toBe(41);
 });
+
+it('rolls back registration dependent cleanup when attendance deletion is vetoed', function (): void {
+    $event = Event::factory()->create();
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Participant')->create();
+    $participant = $registration->participants()->where('is_primary', true)->sole();
+    $answer = EventRegistrationAnswer::query()->create([
+        'event_registration_id' => $registration->id,
+        'event_registration_participant_id' => $participant->id,
+        'event_id' => $event->id,
+        'field_key' => 'diet',
+        'question' => 'Dietary requirement',
+        'answer' => 'Vegetarian',
+    ]);
+    $attendance = EventCheckin::factory()->for($event)->create([
+        'event_registration_id' => $registration->id,
+        'event_registration_participant_id' => $participant->id,
+    ]);
+    $other = Registration::factory()->for($event)->create();
+
+    EventFacade::listen('eloquent.deleting: '.EventCheckin::class, static fn (): bool => false);
+
+    expect(fn () => OwnerContext::withOwner($event, fn () => app(EventRegistrationDeletion::class)
+        ->deleteParticipantChildrenBeforeVendorCascade((string) $registration->getKey())))
+        ->toThrow(LogicException::class, 'A registration dependent could not be deleted.');
+
+    $this->assertModelExists($registration);
+    $this->assertModelExists($participant);
+    $this->assertModelExists($answer);
+    $this->assertModelExists($attendance);
+    $this->assertModelExists($other);
+});

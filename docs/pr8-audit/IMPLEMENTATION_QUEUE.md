@@ -30,7 +30,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-004 | 03 | High | Bind mobile Google credentials to the configured client | READY | [Specification](agents/03-findings.md#a03-004--bind-mobile-google-credentials-to-the-configured-client) |
 | A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | READY | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
 | A12-002 | 12 | High | Enforce the MCP-only bearer token boundary on HTTP API routes | IMPLEMENTED | [Specification](agents/12-findings.md#a12-002--enforce-the-mcp-only-bearer-token-boundary-on-http-api-routes) |
-| A04-003 | 04 | Medium | Roll back registration deletion when a dependent delete is vetoed | READY | [Specification](agents/04-findings.md#a04-003--roll-back-registration-deletion-when-a-dependent-delete-is-vetoed) |
+| A04-003 | 04 | Medium | Roll back registration deletion when a dependent delete is vetoed | IMPLEMENTED | [Specification](agents/04-findings.md#a04-003--roll-back-registration-deletion-when-a-dependent-delete-is-vetoed) |
 | A04-004 | 04 | Medium | Require persisted checkout metadata before returning success | READY | [Specification](agents/04-findings.md#a04-004--require-persisted-checkout-metadata-before-returning-success) |
 | A03-006 | 03 | Medium | Reject vetoed account persistence before reporting success | READY | [Specification](agents/03-findings.md#a03-006--reject-vetoed-account-persistence-before-reporting-success) |
 | A03-007 | 03 | Medium | Bound profile phone and prayer-institution inputs | READY | [Specification](agents/03-findings.md#a03-007--bound-profile-phone-and-prayer-institution-inputs) |
@@ -45,8 +45,8 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | IMPLEMENTED | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
 | A07-002 | 07 | Medium | Reject vetoed organization address mutations atomically | READY | [Specification](agents/07-findings.md#a07-002--reject-vetoed-organization-address-mutations-atomically) |
 | A08-004 | 08 | Medium | Reuse the prayer-day cache lookup within one preview | READY | [Specification](agents/08-findings.md#a08-004--reuse-the-prayer-day-cache-lookup-within-one-preview) |
-| A04-005 | 04 | Medium | Match the actual participation agreement in CSV filters | READY | [Specification](agents/04-findings.md#a04-005--match-the-actual-participation-agreement-in-csv-filters) |
-| A04-006 | 04 | Medium | Keep participant search terms out of the export audit URL | READY | [Specification](agents/04-findings.md#a04-006--keep-participant-search-terms-out-of-the-export-audit-url) |
+| A04-005 | 04 | Medium | Match the actual participation agreement in CSV filters | IMPLEMENTED | [Specification](agents/04-findings.md#a04-005--match-the-actual-participation-agreement-in-csv-filters) |
+| A04-006 | 04 | Medium | Keep participant search terms out of the export audit URL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-006--keep-participant-search-terms-out-of-the-export-audit-url) |
 | A04-007 | 04 | Medium | Page user registration history directly in SQL | READY | [Specification](agents/04-findings.md#a04-007--page-user-registration-history-directly-in-sql) |
 | A01-001 | 01 | High | Restore event ownership through the correct account lifecycle scope | READY | [Specification](agents/01-findings.md#a01-001--restore-event-ownership-through-the-correct-account-lifecycle-scope) |
 | A10-004 | 10 | Medium | Require persisted notification preferences before cleanup and success | IMPLEMENTED | [Specification](agents/10-findings.md#a10-004--require-persisted-notification-preferences-before-cleanup-and-success) |

@@ -68,11 +68,15 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
                 ->eachById(function (EventRegistrationParticipant $participant): void {
                     EventRegistrationAnswer::query()
                         ->where('event_registration_participant_id', $participant->getKey())
-                        ->eachById(fn (EventRegistrationAnswer $answer): bool => (bool) $answer->delete());
+                        ->eachById(function (EventRegistrationAnswer $answer): void {
+                            $this->deleteDependent($answer);
+                        });
                     EventCheckin::query()
                         ->where('event_registration_participant_id', $participant->getKey())
-                        ->eachById(fn (EventCheckin $attendance): bool => (bool) $attendance->delete());
-                    $participant->delete();
+                        ->eachById(function (EventCheckin $attendance): void {
+                            $this->deleteDependent($attendance);
+                        });
+                    $this->deleteDependent($participant);
                 });
         });
     }
@@ -103,10 +107,17 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
 
             $checkinClass::query()
                 ->where('event_id', $eventId)
-                ->eachById(static function (Model $checkin): void {
-                    $checkin->delete();
+                ->eachById(function (Model $checkin): void {
+                    $this->deleteDependent($checkin);
                 });
         });
+    }
+
+    private function deleteDependent(Model $model): void
+    {
+        if ($model->delete() !== true) {
+            throw new LogicException('A registration dependent could not be deleted.');
+        }
     }
 
     /**
