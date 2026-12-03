@@ -463,7 +463,7 @@ it('rejects malformed inspiration administration identifiers before database loo
 
 it('does not report successful inspiration mutations when model events veto them', function (): void {
     $inspiration = Inspiration::factory()->create(['title' => 'Original', 'status' => 'active']);
-    $original = $inspiration->getAttributes();
+    $original = $inspiration->fresh()->getAttributes();
 
     Illuminate\Support\Facades\Event::listen('eloquent.saving: '.Inspiration::class, static fn (): bool => false);
     Illuminate\Support\Facades\Event::listen('eloquent.deleting: '.Inspiration::class, static fn (): bool => false);

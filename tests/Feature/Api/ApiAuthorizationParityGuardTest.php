@@ -84,7 +84,8 @@ function allowedAbilityMiddlewareRouteIdentifiers(): array
  */
 function allowedTokenCanPaths(): array
 {
-    return [];
+    // Passport MCP scope is a transport credential constraint, not application authorization.
+    return ['app/Platform/Mcp/EntryPoints/Http/Middleware/EnsurePassportMcpScope.php'];
 }
 
 /**
