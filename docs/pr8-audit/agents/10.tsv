@@ -35,7 +35,7 @@ app/Features/Ai/Services/AiCostResolver.php	2926bc565f27443dfd3d6e4cfde6485479a2
 app/Features/Ai/Services/AiUsageLedger.php	333b832883714cb98050ee26be037cda6b925089	SOURCE	YES	PENDING		
 app/Features/Ai/Support/AiBudgetAmount.php	cb73c1155076e57dfa3db527ad4614d0a54a9f1d	SOURCE	NO	PENDING		
 app/Features/Communications/Actions/DeletePushDestinationAction.php	ce3b55ed61439b6d8b2b592c95e529a7e1e03240	SOURCE	YES	PENDING		
-app/Features/Communications/Actions/EnsureNotificationPreferencesAction.php	69b6818898c7f88d4103e78880c00185faf31474	SOURCE	NO	PENDING		
+app/Features/Communications/Actions/EnsureNotificationPreferencesAction.php	69b6818898c7f88d4103e78880c00185faf31474	SOURCE	NO	REVIEWED	69b6818898c7f88d4103e78880c00185faf31474	Account-locked defaults and bounded catalog insert plus email sync
 app/Features/Communications/Actions/FindPushDestinationByInstallationAction.php	556dc84477b93d5e6c69d0991888d43b75767c7a	SOURCE	YES	PENDING		
 app/Features/Communications/Actions/Inbox/MarkAllNotificationInboxMessagesReadAction.php	58f5273478283b34434e02c3dadb3afd72202f99	SOURCE	YES	PENDING		
 app/Features/Communications/Actions/Inbox/MarkNotificationInboxMessageReadAction.php	1fcb3d6a8c1bf5c642a9b36462328d47b1ad197e	SOURCE	YES	PENDING		
@@ -43,14 +43,14 @@ app/Features/Communications/Actions/Inbox/ResolveNotificationInboxRecipientActio
 app/Features/Communications/Actions/ManageCommunicationsAccountLifecycleAction.php	83d80c43c2a0ff761bebcfb3a3cab4fd5350fa8d	SOURCE	YES	PENDING		
 app/Features/Communications/Actions/RegisterPushDestinationAction.php	16d537703ca1748201055e45e1dd4425929d1a60	SOURCE	YES	PENDING		
 app/Features/Communications/Actions/RemovePushDestinationAction.php	83c954dec6b40883783f5b6798d35cbb345c7fab	SOURCE	YES	PENDING		
-app/Features/Communications/Actions/ResolveNotificationAccountAction.php	13ee6e8a519c1f2f0be54495187c643b08c27af8	SOURCE	YES	PENDING		
+app/Features/Communications/Actions/ResolveNotificationAccountAction.php	13ee6e8a519c1f2f0be54495187c643b08c27af8	SOURCE	YES	REVIEWED	13ee6e8a519c1f2f0be54495187c643b08c27af8	Typed recipient snapshot, malformed ID guard through account directory
 app/Features/Communications/Actions/ResolvePushDestinationsAction.php	bbdd2e7bb29ac76336bf50b9e756bfc8c5102dac	SOURCE	YES	PENDING		
-app/Features/Communications/Actions/SaveNotificationPreferencesAction.php	8195579b0a77a463ac0caeade45cfb9aa887d8d7	SOURCE	YES	PENDING		
-app/Features/Communications/Actions/SyncNotificationPreferenceAction.php	272fbfad68f79b14b71e1aab9c331abb4ff08e43	SOURCE	NO	PENDING		
-app/Features/Communications/Actions/SyncProfileNotificationSettingsAction.php	b764d8ae2d9cec102ca3094c11459c3625d033a4	SOURCE	YES	PENDING		
+app/Features/Communications/Actions/SaveNotificationPreferencesAction.php	8195579b0a77a463ac0caeade45cfb9aa887d8d7	SOURCE	YES	REVIEWED	8195579b0a77a463ac0caeade45cfb9aa887d8d7	A10-004; input validation, catalog coverage and preference persistence
+app/Features/Communications/Actions/SyncNotificationPreferenceAction.php	272fbfad68f79b14b71e1aab9c331abb4ff08e43	SOURCE	NO	REVIEWED	272fbfad68f79b14b71e1aab9c331abb4ff08e43	A10-004; match tuple and persisted row contract
+app/Features/Communications/Actions/SyncProfileNotificationSettingsAction.php	b764d8ae2d9cec102ca3094c11459c3625d033a4	SOURCE	YES	REVIEWED	b764d8ae2d9cec102ca3094c11459c3625d033a4	Profile-triggered default initialization and timezone synchronization
 app/Features/Communications/Actions/SyncPushDestinationDetailsAction.php	0f0cf9f1db5ec40ff3d3825876c8dd580bc08a3f	SOURCE	YES	PENDING		
-app/Features/Communications/Actions/SyncSystemEmailDestinationAction.php	58a2e35aca5a4a768944369265f701310d4e3ad6	SOURCE	YES	PENDING		
-app/Features/Communications/Actions/UpdateNotificationLocaleAction.php	802e2f0404936fbd32b13eab4ff098be4eceafce	SOURCE	YES	PENDING		
+app/Features/Communications/Actions/SyncSystemEmailDestinationAction.php	58a2e35aca5a4a768944369265f701310d4e3ad6	SOURCE	YES	REVIEWED	58a2e35aca5a4a768944369265f701310d4e3ad6	A10-004; exact account/channel tuple and verified destination handling
+app/Features/Communications/Actions/UpdateNotificationLocaleAction.php	802e2f0404936fbd32b13eab4ff098be4eceafce	SOURCE	YES	REVIEWED	802e2f0404936fbd32b13eab4ff098be4eceafce	UUID and recipient morph validation, account-scoped update
 app/Features/Communications/Actions/UpdatePushDestinationAction.php	dd12f2dfaef5f5e7973751f1cc06eef810702b13	SOURCE	YES	PENDING		
 app/Features/Communications/Api/AccountNotificationPreferences.php	58fe589a9135e3b89971a84091481950d82c4868	SOURCE	NO	PENDING		
 app/Features/Communications/Api/InAppNotificationMessage.php	7332bc5219ad37ac4ac4535dd20bdaab32575917	SOURCE	NO	PENDING		
@@ -104,7 +104,7 @@ app/Features/Communications/Services/ManagedNotificationDeliveryService.php	8d41
 app/Features/Communications/Services/NotificationDispatchService.php	eaa9e76171f105040a09cfe39a6e604a76e9868f	SOURCE	NO	PENDING		
 app/Features/Communications/Services/NotificationInboxManagementService.php	976cce0a9d470daa40c0aba50e1432dceadab6c7	SOURCE	NO	PENDING		
 app/Features/Communications/Services/NotificationMessageRenderer.php	898af824aa54ecd47a3f7f11c77dd8bdf53a24ed	SOURCE	NO	PENDING		
-app/Features/Communications/Services/NotificationSettingsService.php	fcbdf9e8e9df283dfbe74ebbb4535a47d07ced49	SOURCE	YES	PENDING		
+app/Features/Communications/Services/NotificationSettingsService.php	fcbdf9e8e9df283dfbe74ebbb4535a47d07ced49	SOURCE	YES	IN_PROGRESS	fcbdf9e8e9df283dfbe74ebbb4535a47d07ced49	A10-004; account locked transaction examined, policy and notification queues remain open
 app/Features/Communications/Services/PushDestinationService.php	fd7223874cc59a84530a99ae2368311533ef4332	SOURCE	NO	PENDING		
 app/Features/Communications/Support/Integration/AppConsentResolver.php	628fcd0bdeca106c6a70949bb204c06967f6a91c	SOURCE	NO	PENDING		
 app/Features/Communications/Support/Integration/AppPreferenceResolver.php	c45418431d5a8a3230ae955bc16a3da7305cd7fa	SOURCE	NO	PENDING		

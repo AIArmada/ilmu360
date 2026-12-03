@@ -1,130 +1,130 @@
 path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evidence
-app/Features/Identity/Actions/AssertSignupAttributionImmutabilityAction.php	ecd8f193f9fcd415866b38a83c8321a02d503262	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/AuthenticateApiUserAction.php	44c8a1fee6609229520ac2cc3c9637d91a63eeae	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/AuthenticateSocialiteApiUserAction.php	c9e9f63e422da5d3e354179eb5d2eeed9933ecd1	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/ConfirmSignupAttributionAction.php	0f21cd60b46513cd2bcbe3ca8d9f8de6671086ce	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/LinkGuestSignupAttributionsAction.php	a7e06713efb2db658f13761ad6f56f23c8080ed3	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/LinkSocialAccountAction.php	fdae04d5cfca65c5991bd10f1140913a89a1665b	SOURCE	YES	PENDING		
-app/Features/Identity/Actions/RecordNewAccountAttributionAction.php	9c3850c1f595f86f9fea5b62516a7e5070d30e05	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/RecordSignupAttributionAction.php	b4332f5746a02e8bdece011c71574e3b9ce0c804	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/RecordSuccessfulLoginAction.php	fbf4f8996c11c015277ec9b091041e5156e2b892	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/RegisterApiUserAction.php	193debf29fb5563a24119b0994d7551510cb7bb6	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/RegisterNewAccountAction.php	3ee08f4401c04dc8db0891458f0f9ab9022219cc	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/ResolveSocialiteUserAction.php	ce537b9d825c24fdb9cee4313b1aab245d04595e	SOURCE	YES	PENDING		
-app/Features/Identity/Actions/RevokeCurrentApiTokenAction.php	2a04783f27e16f1dfa88950424d5bc6bfe8787f7	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/SocialAccountLifecycleAction.php	52cc7cd17bb199874084b37d98d1862f5f6781e9	SOURCE	YES	PENDING		
-app/Features/Identity/Actions/SyncAccountVerificationEffectsAction.php	9f2b4c8f56f500a6cb0c9fc9ec19f0839b9295c4	SOURCE	NO	PENDING		
-app/Features/Identity/Actions/SyncPrayerInstitutionsAction.php	61f0c05a926897312b7abe469ee12f1d9eb108ad	SOURCE	YES	PENDING		
-app/Features/Identity/Api/AccountAccess.php	32d594a89a7bb48fcbb4ffc9d74c9d26e2858503	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountAdministration.php	d17423708613d2b461d407a4a1d74e06ed7679c0	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountLifecycle.php	1178861760062f6af7c94ef9a200885a11e4f8cb	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountPreferences.php	3c3f3b815f332a5e07fe0377a017aef5eac56e9d	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountPreferencesSnapshot.php	963ecca93ac85f8a90f527bb29b921f175223947	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountProfile.php	777b9719658105875fc3038454fdd8134c6f26d2	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountProfileUpdate.php	c59a2f8b4bf258af2dd7ca887c3f7bbbe04a49b6	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountRecord.php	2a9138a1c35607ead57c1ba89ee96448ce420174	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountSession.php	6f9bd7b920274b77baff06d7a7c06de6c4019e72	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountSettingsStore.php	5888fae017d563ffe9fb76e4e41f2e32535bd93f	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountSubmissionEligibility.php	40c9228b85cafebb29e665ff7a4efd49623a19c9	SOURCE	NO	PENDING		
-app/Features/Identity/Api/AccountToken.php	98456a827bfe5c4b08cc2e1ef15be3f925c84c1e	SOURCE	NO	PENDING		
-app/Features/Identity/Api/Frontend/AccountSettingsFormContractContributor.php	f9152deb27eda46fed408467c355be0dd58605f3	SOURCE	NO	PENDING		
-app/Features/Identity/Api/GuestSubmissionNotice.php	bed0284c82e0494b86939e5bd6c673cc87cb5130	SOURCE	NO	PENDING		
-app/Features/Identity/Api/NewAccountAttribution.php	f7b5cf02db09a9b10598277f61e96b0606b2c46d	SOURCE	NO	PENDING		
-app/Features/Identity/Api/PrayerType.php	1678a11da79287c219c3fee1a8677444cf19f73f	SOURCE	NO	PENDING		
-app/Features/Identity/Api/RecordSignupAttributionInput.php	76e537613eb3d369b5d66a2d0ff0ebe94aa33707	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionContext.php	4e84b057eb52804fe4bb9ad533f4a9144b5cda3d	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionContextResolver.php	800a21f1eab13519b8e1895a5c9f51779ac61231	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributions.php	49fdcd4b8649105598b5fdcabd5fb168a5af8969	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionSnapshot.php	a4e933abe90b7bb6b366053877346d93858ba221	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionSource.php	c5abcdb96ec95f547260d8433455cc1bf51350b9	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionSourceResolver.php	aaa9535d6fcca2a51383d36c25cfea2704ab7fb4	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionSourceType.php	4d1b681e0c0bee12644fbdeeb77278cb0ab24a97	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionStatus.php	a41a16407208b5f285d9e31e6f7d455c5f2ce415	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SignupAttributionWorkflow.php	40f3f5e39b0dda2078b48f20da9ce3201e382bee	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SocialAccounts.php	53715e06aca265649ad3aaac662221ae537babf5	SOURCE	NO	PENDING		
-app/Features/Identity/Api/SocialAccountSnapshot.php	283133cde6f8765958d2388b52a385e53fab17e0	SOURCE	NO	PENDING		
-app/Features/Identity/Contributors/IdentityAccountLifecycleContributor.php	201e70f5471b752a98792a8b69787d779dccbfa3	SOURCE	NO	PENDING		
-app/Features/Identity/Contributors/ReportsAccountLifecycleContributor.php	9fdddc34368cb772475ba5d352082c668cdf4bbf	SOURCE	NO	PENDING		
-app/Features/Identity/Contributors/SavedSearchesAccountLifecycleContributor.php	6b7236e062085205836cbc92764d09e331bb1ca6	SOURCE	YES	PENDING		
-app/Features/Identity/Contributors/VerificationAttributionContributor.php	3e1bc3595b6a2069368f42cf04d67006c6ceddb4	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Api/Admin/UserAdminResourceHooks.php	874bf5eae6a26a8031d7a60d4057a9210d587c02	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Api/Admin/UserResourceDefinition.php	8c90c5c5ac9cb01eee80102dd2fd5f4268855939	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/ApiDocumentation/IdentityRequestExampleContributor.php	39022d269a2fc19b75b8fbf2584cfeba1c140df1	SOURCE	NO	PENDING		
+app/Features/Identity/Actions/AssertSignupAttributionImmutabilityAction.php	ecd8f193f9fcd415866b38a83c8321a02d503262	SOURCE	NO	REVIEWED	ecd8f193f9fcd415866b38a83c8321a02d503262	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/AuthenticateApiUserAction.php	44c8a1fee6609229520ac2cc3c9637d91a63eeae	SOURCE	NO	REVIEWED	44c8a1fee6609229520ac2cc3c9637d91a63eeae	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/AuthenticateSocialiteApiUserAction.php	c9e9f63e422da5d3e354179eb5d2eeed9933ecd1	SOURCE	NO	REVIEWED	c9e9f63e422da5d3e354179eb5d2eeed9933ecd1	A03-004; A03-005
+app/Features/Identity/Actions/ConfirmSignupAttributionAction.php	0f21cd60b46513cd2bcbe3ca8d9f8de6671086ce	SOURCE	NO	REVIEWED	0f21cd60b46513cd2bcbe3ca8d9f8de6671086ce	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/LinkGuestSignupAttributionsAction.php	a7e06713efb2db658f13761ad6f56f23c8080ed3	SOURCE	NO	REVIEWED	a7e06713efb2db658f13761ad6f56f23c8080ed3	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/LinkSocialAccountAction.php	fdae04d5cfca65c5991bd10f1140913a89a1665b	SOURCE	YES	REVIEWED	fdae04d5cfca65c5991bd10f1140913a89a1665b	A03-005; A03-006
+app/Features/Identity/Actions/RecordNewAccountAttributionAction.php	9c3850c1f595f86f9fea5b62516a7e5070d30e05	SOURCE	NO	REVIEWED	9c3850c1f595f86f9fea5b62516a7e5070d30e05	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/RecordSignupAttributionAction.php	b4332f5746a02e8bdece011c71574e3b9ce0c804	SOURCE	NO	REVIEWED	b4332f5746a02e8bdece011c71574e3b9ce0c804	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/RecordSuccessfulLoginAction.php	fbf4f8996c11c015277ec9b091041e5156e2b892	SOURCE	NO	REVIEWED	fbf4f8996c11c015277ec9b091041e5156e2b892	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/RegisterApiUserAction.php	193debf29fb5563a24119b0994d7551510cb7bb6	SOURCE	NO	REVIEWED	193debf29fb5563a24119b0994d7551510cb7bb6	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/RegisterNewAccountAction.php	3ee08f4401c04dc8db0891458f0f9ab9022219cc	SOURCE	NO	REVIEWED	3ee08f4401c04dc8db0891458f0f9ab9022219cc	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/ResolveSocialiteUserAction.php	ce537b9d825c24fdb9cee4313b1aab245d04595e	SOURCE	YES	REVIEWED	ce537b9d825c24fdb9cee4313b1aab245d04595e	A03-005
+app/Features/Identity/Actions/RevokeCurrentApiTokenAction.php	2a04783f27e16f1dfa88950424d5bc6bfe8787f7	SOURCE	NO	REVIEWED	2a04783f27e16f1dfa88950424d5bc6bfe8787f7	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/SocialAccountLifecycleAction.php	52cc7cd17bb199874084b37d98d1862f5f6781e9	SOURCE	YES	REVIEWED	52cc7cd17bb199874084b37d98d1862f5f6781e9	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/SyncAccountVerificationEffectsAction.php	9f2b4c8f56f500a6cb0c9fc9ec19f0839b9295c4	SOURCE	NO	REVIEWED	9f2b4c8f56f500a6cb0c9fc9ec19f0839b9295c4	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Actions/SyncPrayerInstitutionsAction.php	61f0c05a926897312b7abe469ee12f1d9eb108ad	SOURCE	YES	REVIEWED	61f0c05a926897312b7abe469ee12f1d9eb108ad	Identity action contracts, validation, persistence and call ordering
+app/Features/Identity/Api/AccountAccess.php	32d594a89a7bb48fcbb4ffc9d74c9d26e2858503	SOURCE	NO	REVIEWED	32d594a89a7bb48fcbb4ffc9d74c9d26e2858503	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountAdministration.php	d17423708613d2b461d407a4a1d74e06ed7679c0	SOURCE	NO	REVIEWED	d17423708613d2b461d407a4a1d74e06ed7679c0	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountLifecycle.php	1178861760062f6af7c94ef9a200885a11e4f8cb	SOURCE	NO	REVIEWED	1178861760062f6af7c94ef9a200885a11e4f8cb	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountPreferences.php	3c3f3b815f332a5e07fe0377a017aef5eac56e9d	SOURCE	NO	REVIEWED	3c3f3b815f332a5e07fe0377a017aef5eac56e9d	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountPreferencesSnapshot.php	963ecca93ac85f8a90f527bb29b921f175223947	SOURCE	NO	REVIEWED	963ecca93ac85f8a90f527bb29b921f175223947	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountProfile.php	777b9719658105875fc3038454fdd8134c6f26d2	SOURCE	NO	REVIEWED	777b9719658105875fc3038454fdd8134c6f26d2	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountProfileUpdate.php	c59a2f8b4bf258af2dd7ca887c3f7bbbe04a49b6	SOURCE	NO	REVIEWED	c59a2f8b4bf258af2dd7ca887c3f7bbbe04a49b6	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountRecord.php	2a9138a1c35607ead57c1ba89ee96448ce420174	SOURCE	NO	REVIEWED	2a9138a1c35607ead57c1ba89ee96448ce420174	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountSession.php	6f9bd7b920274b77baff06d7a7c06de6c4019e72	SOURCE	NO	REVIEWED	6f9bd7b920274b77baff06d7a7c06de6c4019e72	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountSettingsStore.php	5888fae017d563ffe9fb76e4e41f2e32535bd93f	SOURCE	NO	REVIEWED	5888fae017d563ffe9fb76e4e41f2e32535bd93f	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountSubmissionEligibility.php	40c9228b85cafebb29e665ff7a4efd49623a19c9	SOURCE	NO	REVIEWED	40c9228b85cafebb29e665ff7a4efd49623a19c9	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/AccountToken.php	98456a827bfe5c4b08cc2e1ef15be3f925c84c1e	SOURCE	NO	REVIEWED	98456a827bfe5c4b08cc2e1ef15be3f925c84c1e	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/Frontend/AccountSettingsFormContractContributor.php	f9152deb27eda46fed408467c355be0dd58605f3	SOURCE	NO	REVIEWED	f9152deb27eda46fed408467c355be0dd58605f3	A03-007; public form metadata and principal requirements
+app/Features/Identity/Api/GuestSubmissionNotice.php	bed0284c82e0494b86939e5bd6c673cc87cb5130	SOURCE	NO	REVIEWED	bed0284c82e0494b86939e5bd6c673cc87cb5130	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/NewAccountAttribution.php	f7b5cf02db09a9b10598277f61e96b0606b2c46d	SOURCE	NO	REVIEWED	f7b5cf02db09a9b10598277f61e96b0606b2c46d	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/PrayerType.php	1678a11da79287c219c3fee1a8677444cf19f73f	SOURCE	NO	REVIEWED	1678a11da79287c219c3fee1a8677444cf19f73f	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/RecordSignupAttributionInput.php	76e537613eb3d369b5d66a2d0ff0ebe94aa33707	SOURCE	NO	REVIEWED	76e537613eb3d369b5d66a2d0ff0ebe94aa33707	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionContext.php	4e84b057eb52804fe4bb9ad533f4a9144b5cda3d	SOURCE	NO	REVIEWED	4e84b057eb52804fe4bb9ad533f4a9144b5cda3d	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionContextResolver.php	800a21f1eab13519b8e1895a5c9f51779ac61231	SOURCE	NO	REVIEWED	800a21f1eab13519b8e1895a5c9f51779ac61231	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributions.php	49fdcd4b8649105598b5fdcabd5fb168a5af8969	SOURCE	NO	REVIEWED	49fdcd4b8649105598b5fdcabd5fb168a5af8969	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionSnapshot.php	a4e933abe90b7bb6b366053877346d93858ba221	SOURCE	NO	REVIEWED	a4e933abe90b7bb6b366053877346d93858ba221	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionSource.php	c5abcdb96ec95f547260d8433455cc1bf51350b9	SOURCE	NO	REVIEWED	c5abcdb96ec95f547260d8433455cc1bf51350b9	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionSourceResolver.php	aaa9535d6fcca2a51383d36c25cfea2704ab7fb4	SOURCE	NO	REVIEWED	aaa9535d6fcca2a51383d36c25cfea2704ab7fb4	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionSourceType.php	4d1b681e0c0bee12644fbdeeb77278cb0ab24a97	SOURCE	NO	REVIEWED	4d1b681e0c0bee12644fbdeeb77278cb0ab24a97	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionStatus.php	a41a16407208b5f285d9e31e6f7d455c5f2ce415	SOURCE	NO	REVIEWED	a41a16407208b5f285d9e31e6f7d455c5f2ce415	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SignupAttributionWorkflow.php	40f3f5e39b0dda2078b48f20da9ce3201e382bee	SOURCE	NO	REVIEWED	40f3f5e39b0dda2078b48f20da9ce3201e382bee	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SocialAccounts.php	53715e06aca265649ad3aaac662221ae537babf5	SOURCE	NO	REVIEWED	53715e06aca265649ad3aaac662221ae537babf5	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Api/SocialAccountSnapshot.php	283133cde6f8765958d2388b52a385e53fab17e0	SOURCE	NO	REVIEWED	283133cde6f8765958d2388b52a385e53fab17e0	Identity API shapes, nullability, and call boundaries
+app/Features/Identity/Contributors/IdentityAccountLifecycleContributor.php	201e70f5471b752a98792a8b69787d779dccbfa3	SOURCE	NO	REVIEWED	201e70f5471b752a98792a8b69787d779dccbfa3	Identity lifecycle contributors, scope, snapshot and restoration delegation
+app/Features/Identity/Contributors/ReportsAccountLifecycleContributor.php	9fdddc34368cb772475ba5d352082c668cdf4bbf	SOURCE	NO	REVIEWED	9fdddc34368cb772475ba5d352082c668cdf4bbf	Identity lifecycle contributors, scope, snapshot and restoration delegation
+app/Features/Identity/Contributors/SavedSearchesAccountLifecycleContributor.php	6b7236e062085205836cbc92764d09e331bb1ca6	SOURCE	YES	REVIEWED	6b7236e062085205836cbc92764d09e331bb1ca6	Identity lifecycle contributors, scope, snapshot and restoration delegation
+app/Features/Identity/Contributors/VerificationAttributionContributor.php	3e1bc3595b6a2069368f42cf04d67006c6ceddb4	SOURCE	NO	REVIEWED	3e1bc3595b6a2069368f42cf04d67006c6ceddb4	Identity lifecycle contributors, scope, snapshot and restoration delegation
+app/Features/Identity/EntryPoints/Api/Admin/UserAdminResourceHooks.php	874bf5eae6a26a8031d7a60d4057a9210d587c02	SOURCE	NO	REVIEWED	874bf5eae6a26a8031d7a60d4057a9210d587c02	Explicit contact redaction; admin resource serialization follow-up
+app/Features/Identity/EntryPoints/Api/Admin/UserResourceDefinition.php	8c90c5c5ac9cb01eee80102dd2fd5f4268855939	SOURCE	NO	REVIEWED	8c90c5c5ac9cb01eee80102dd2fd5f4268855939	Filament model/resource binding and API registration
+app/Features/Identity/EntryPoints/ApiDocumentation/IdentityRequestExampleContributor.php	39022d269a2fc19b75b8fbf2584cfeba1c140df1	SOURCE	NO	REVIEWED	39022d269a2fc19b75b8fbf2584cfeba1c140df1	Published example fields; fixture credential check remains open
 app/Features/Identity/EntryPoints/ApiDocumentation/IdentitySchemasContributor.php	90bc4b5617734ca82a019d8a807fbf4b5f1ae4b1	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Filament/Pages/DeletedUsers.php	2e0a752a51d5e3668dec3af909d365432ea93f0f	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource.php	35d395171af67767f7ab96f041bad5375953f69f	SOURCE	NO	PENDING		
+app/Features/Identity/EntryPoints/Filament/Pages/DeletedUsers.php	2e0a752a51d5e3668dec3af909d365432ea93f0f	SOURCE	NO	IN_PROGRESS	2e0a752a51d5e3668dec3af909d365432ea93f0f	Wave 1 auth, checkout or restoration boundary examined; full path review open
+app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource.php	35d395171af67767f7ab96f041bad5375953f69f	SOURCE	NO	IN_PROGRESS	35d395171af67767f7ab96f041bad5375953f69f	Wave 1 auth, checkout or restoration boundary examined; full path review open
 app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/CreateUser.php	29593ee8b81a197c64130f94db99b0221c516bd3	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/EditUser.php	28772ad31aeb51150056137531479a106d90ff8b	SOURCE	NO	PENDING		
+app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/EditUser.php	28772ad31aeb51150056137531479a106d90ff8b	SOURCE	NO	IN_PROGRESS	28772ad31aeb51150056137531479a106d90ff8b	Wave 1 auth, checkout or restoration boundary examined; full path review open
 app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/ListUsers.php	edb769ba17aafab31cee3c2d5b3fbf501301d0d0	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/ViewUser.php	b836ec88c2232c04e20244737eae749ef52d41b4	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Fortify/CreateNewUser.php	98b805f81e0121a5f69a2accca6afb0fbf740847	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Fortify/RecordSuccessfulLogin.php	d6dca27d3f6ffc75a7ded3c5ab1b5d68c0eabf44	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Fortify/ResetUserPassword.php	14b026921c681025766fe51380858c4ac68ca649	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/AccountSettingsController.php	b8d42227106803ce6e5d37bbc7b5895b0dd5b925	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/AccountSettingsMcpTokenController.php	08e487c3c1e6038ce017e0a4d39c359e2ff09bf5	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/AuthController.php	893ac5ae139ed90e1f6ec99f55c5312e8c83fa70	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/CurrentUserController.php	522ba886163ca145d94bd1e47eac3dfc7235033d	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/Data/AccountProfileData.php	cffbc3648f105ffea6f64e0d91256862f0ffd75e	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/Data/AuthTokenData.php	87e9ff7e579986e2c1e1bc8cfb62b541f6a4d1b1	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/Data/AuthTokenResponseData.php	60d4aa85142208b6271d48e88780bf0170c86dd1	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/Data/AuthUserData.php	2030f8b25792188409811e64cb532ff502050d06	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/Data/CurrentUserData.php	b26aaf1c2a1cd3535aebc720bfa7be3a3e5a4573	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/Requests/LoginRequest.php	afaa476ba0f95908673127502c66ad5a3ae642e1	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/Requests/RegisterRequest.php	24349fd8dd53d70af41494d2796a88b0cb0a243d	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Http/SocialiteController.php	a1aa3ba58e6d85a4ee46319889fd694950960461	SOURCE	YES	PENDING		
+app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/ViewUser.php	b836ec88c2232c04e20244737eae749ef52d41b4	SOURCE	NO	IN_PROGRESS	b836ec88c2232c04e20244737eae749ef52d41b4	Wave 1 auth, checkout or restoration boundary examined; full path review open
+app/Features/Identity/EntryPoints/Fortify/CreateNewUser.php	98b805f81e0121a5f69a2accca6afb0fbf740847	SOURCE	NO	REVIEWED	98b805f81e0121a5f69a2accca6afb0fbf740847	Fortify adapters, registered pipeline and broker contract
+app/Features/Identity/EntryPoints/Fortify/RecordSuccessfulLogin.php	d6dca27d3f6ffc75a7ded3c5ab1b5d68c0eabf44	SOURCE	NO	REVIEWED	d6dca27d3f6ffc75a7ded3c5ab1b5d68c0eabf44	Fortify adapters, registered pipeline and broker contract
+app/Features/Identity/EntryPoints/Fortify/ResetUserPassword.php	14b026921c681025766fe51380858c4ac68ca649	SOURCE	NO	REVIEWED	14b026921c681025766fe51380858c4ac68ca649	Fortify adapters, registered pipeline and broker contract
+app/Features/Identity/EntryPoints/Http/AccountSettingsController.php	b8d42227106803ce6e5d37bbc7b5895b0dd5b925	SOURCE	NO	REVIEWED	b8d42227106803ce6e5d37bbc7b5895b0dd5b925	A03-007; authenticated actor and settings payload
+app/Features/Identity/EntryPoints/Http/AccountSettingsMcpTokenController.php	08e487c3c1e6038ce017e0a4d39c359e2ff09bf5	SOURCE	NO	REVIEWED	08e487c3c1e6038ce017e0a4d39c359e2ff09bf5	A12-002; scoped token creation and revocation
+app/Features/Identity/EntryPoints/Http/AuthController.php	893ac5ae139ed90e1f6ec99f55c5312e8c83fa70	SOURCE	NO	REVIEWED	893ac5ae139ed90e1f6ec99f55c5312e8c83fa70	A03-001 through A03-004; API validation and broker flow
+app/Features/Identity/EntryPoints/Http/CurrentUserController.php	522ba886163ca145d94bd1e47eac3dfc7235033d	SOURCE	NO	REVIEWED	522ba886163ca145d94bd1e47eac3dfc7235033d	A03-006; A12-002; current principal only
+app/Features/Identity/EntryPoints/Http/Data/AccountProfileData.php	cffbc3648f105ffea6f64e0d91256862f0ffd75e	SOURCE	NO	REVIEWED	cffbc3648f105ffea6f64e0d91256862f0ffd75e	Identity serialized response fields and nested contracts
+app/Features/Identity/EntryPoints/Http/Data/AuthTokenData.php	87e9ff7e579986e2c1e1bc8cfb62b541f6a4d1b1	SOURCE	NO	REVIEWED	87e9ff7e579986e2c1e1bc8cfb62b541f6a4d1b1	Identity serialized response fields and nested contracts
+app/Features/Identity/EntryPoints/Http/Data/AuthTokenResponseData.php	60d4aa85142208b6271d48e88780bf0170c86dd1	SOURCE	NO	REVIEWED	60d4aa85142208b6271d48e88780bf0170c86dd1	Identity serialized response fields and nested contracts
+app/Features/Identity/EntryPoints/Http/Data/AuthUserData.php	2030f8b25792188409811e64cb532ff502050d06	SOURCE	NO	REVIEWED	2030f8b25792188409811e64cb532ff502050d06	Identity serialized response fields and nested contracts
+app/Features/Identity/EntryPoints/Http/Data/CurrentUserData.php	b26aaf1c2a1cd3535aebc720bfa7be3a3e5a4573	SOURCE	NO	REVIEWED	b26aaf1c2a1cd3535aebc720bfa7be3a3e5a4573	Identity serialized response fields and nested contracts
+app/Features/Identity/EntryPoints/Http/Requests/LoginRequest.php	afaa476ba0f95908673127502c66ad5a3ae642e1	SOURCE	NO	REVIEWED	afaa476ba0f95908673127502c66ad5a3ae642e1	A03-008; no tracked callers in application, routes or tests
+app/Features/Identity/EntryPoints/Http/Requests/RegisterRequest.php	24349fd8dd53d70af41494d2796a88b0cb0a243d	SOURCE	NO	REVIEWED	24349fd8dd53d70af41494d2796a88b0cb0a243d	A03-008; no tracked callers in application, routes or tests
+app/Features/Identity/EntryPoints/Http/SocialiteController.php	a1aa3ba58e6d85a4ee46319889fd694950960461	SOURCE	YES	REVIEWED	a1aa3ba58e6d85a4ee46319889fd694950960461	A03-005; browser and bridge OAuth transaction checks
 app/Features/Identity/EntryPoints/Livewire/Actions/Logout.php	911395612591bef478d3c5884fa4f29579c0a048	SOURCE	NO	PENDING		
 app/Features/Identity/EntryPoints/Livewire/Pages/Dashboard/AccountSettings.php	4d70e9405576eeaf8dfff36ceeeb89117b4abeee	SOURCE	NO	PENDING		
-app/Features/Identity/EntryPoints/Livewire/Pages/Dashboard/UserDashboard.php	a9a00b2ab87ba6c1f963680cf4ab90d8a33a425c	SOURCE	NO	PENDING		
-app/Features/Identity/feature.json	c74ad6c3b055e9078ae4a111fd32cf4a3d958339	SOURCE	NO	PENDING		
-app/Features/Identity/FeatureServiceProvider.php	2429b31e867ae1b5b16322db6d98f06bda81abb2	SOURCE	NO	PENDING		
-app/Features/Identity/Integrations/Signup/SignupAttributionContextResolverAdapter.php	d042aa6e46c8190e9aa87b0a90b21f7d3abf0e61	SOURCE	NO	PENDING		
-app/Features/Identity/Listeners/ClaimGuestSubmissionsOnVerified.php	c0f59209f51934c9da427e692eba1b4a59c0207a	SOURCE	NO	PENDING		
-app/Features/Identity/Listeners/RecordVerifiedEmail.php	14d33c122c9d84f05375eab7f5192880d15c9853	SOURCE	NO	PENDING		
-app/Features/Identity/Listeners/SendRegisteredUserEmails.php	310fa998e9ed8ab16e027f7a73ec3c4285638d0a	SOURCE	NO	PENDING		
-app/Features/Identity/Models/SignupAttribution.php	8559c599e5ed56ac40a6bba1813ab5040f9a7549	SOURCE	NO	PENDING		
-app/Features/Identity/Models/SocialAccount.php	12a57b4926b7573b336675b2ac01b0c267ac567a	SOURCE	NO	PENDING		
-app/Features/Identity/Notifications/ResetPasswordNotification.php	5c7e806df986505eead96c849f64f862d93017c7	SOURCE	NO	PENDING		
-app/Features/Identity/Notifications/VerifyEmailNotification.php	1967bdfb1677aeb3a689c0d2f5da98a8c089ed20	SOURCE	NO	PENDING		
-app/Features/Identity/Notifications/WelcomeNotification.php	e281d6850c522afa0422dbf8bb27fab8006b9b9f	SOURCE	NO	PENDING		
+app/Features/Identity/EntryPoints/Livewire/Pages/Dashboard/UserDashboard.php	a9a00b2ab87ba6c1f963680cf4ab90d8a33a425c	SOURCE	NO	IN_PROGRESS	a9a00b2ab87ba6c1f963680cf4ab90d8a33a425c	Wave 1 auth, checkout or restoration boundary examined; full path review open
+app/Features/Identity/feature.json	c74ad6c3b055e9078ae4a111fd32cf4a3d958339	SOURCE	NO	REVIEWED	c74ad6c3b055e9078ae4a111fd32cf4a3d958339	Dune ownership declarations and architecture boundary check
+app/Features/Identity/FeatureServiceProvider.php	2429b31e867ae1b5b16322db6d98f06bda81abb2	SOURCE	NO	REVIEWED	2429b31e867ae1b5b16322db6d98f06bda81abb2	Bindings, dispatch setup and registered feature surfaces
+app/Features/Identity/Integrations/Signup/SignupAttributionContextResolverAdapter.php	d042aa6e46c8190e9aa87b0a90b21f7d3abf0e61	SOURCE	NO	REVIEWED	d042aa6e46c8190e9aa87b0a90b21f7d3abf0e61	Constrained invite token, configured lookup and session context
+app/Features/Identity/Listeners/ClaimGuestSubmissionsOnVerified.php	c0f59209f51934c9da427e692eba1b4a59c0207a	SOURCE	NO	REVIEWED	c0f59209f51934c9da427e692eba1b4a59c0207a	Identity notifications, event guards and after-commit dispatch
+app/Features/Identity/Listeners/RecordVerifiedEmail.php	14d33c122c9d84f05375eab7f5192880d15c9853	SOURCE	NO	REVIEWED	14d33c122c9d84f05375eab7f5192880d15c9853	Identity notifications, event guards and after-commit dispatch
+app/Features/Identity/Listeners/SendRegisteredUserEmails.php	310fa998e9ed8ab16e027f7a73ec3c4285638d0a	SOURCE	NO	REVIEWED	310fa998e9ed8ab16e027f7a73ec3c4285638d0a	Identity notifications, event guards and after-commit dispatch
+app/Features/Identity/Models/SignupAttribution.php	8559c599e5ed56ac40a6bba1813ab5040f9a7549	SOURCE	NO	REVIEWED	8559c599e5ed56ac40a6bba1813ab5040f9a7549	Identity model attributes, hooks, casts and schema identities
+app/Features/Identity/Models/SocialAccount.php	12a57b4926b7573b336675b2ac01b0c267ac567a	SOURCE	NO	REVIEWED	12a57b4926b7573b336675b2ac01b0c267ac567a	Identity model attributes, hooks, casts and schema identities
+app/Features/Identity/Notifications/ResetPasswordNotification.php	5c7e806df986505eead96c849f64f862d93017c7	SOURCE	NO	REVIEWED	5c7e806df986505eead96c849f64f862d93017c7	Identity queued mail payload, localization and queue routing
+app/Features/Identity/Notifications/VerifyEmailNotification.php	1967bdfb1677aeb3a689c0d2f5da98a8c089ed20	SOURCE	NO	REVIEWED	1967bdfb1677aeb3a689c0d2f5da98a8c089ed20	Identity queued mail payload, localization and queue routing
+app/Features/Identity/Notifications/WelcomeNotification.php	e281d6850c522afa0422dbf8bb27fab8006b9b9f	SOURCE	NO	REVIEWED	e281d6850c522afa0422dbf8bb27fab8006b9b9f	Identity queued mail payload, localization and queue routing
 app/Features/Identity/Observers/UserObserver.php	671f60b444ee9e114938a0a62acddcb9608762e3	SOURCE	NO	PENDING		
-app/Features/Identity/Persistence/EloquentAccountAccess.php	1858767dd9a4ca88a3135ce97bc89388f8008436	SOURCE	NO	PENDING		
-app/Features/Identity/Persistence/EloquentAccountDirectory.php	8b14be469f81458deac2837e0cef1334b6b5c6e0	SOURCE	YES	PENDING		
-app/Features/Identity/Persistence/EloquentAccountSettingsStore.php	5503d54b4b6cf854c2f214e6a3eac1444378554b	SOURCE	NO	PENDING		
+app/Features/Identity/Persistence/EloquentAccountAccess.php	1858767dd9a4ca88a3135ce97bc89388f8008436	SOURCE	NO	REVIEWED	1858767dd9a4ca88a3135ce97bc89388f8008436	A03-001; A03-006; credential and password broker boundary
+app/Features/Identity/Persistence/EloquentAccountDirectory.php	8b14be469f81458deac2837e0cef1334b6b5c6e0	SOURCE	YES	IN_PROGRESS	8b14be469f81458deac2837e0cef1334b6b5c6e0	Wave 1 auth, checkout or restoration boundary examined; full path review open
+app/Features/Identity/Persistence/EloquentAccountSettingsStore.php	5503d54b4b6cf854c2f214e6a3eac1444378554b	SOURCE	NO	REVIEWED	5503d54b4b6cf854c2f214e6a3eac1444378554b	A03-006; account-scoped token and settings writes
 app/Features/Identity/Persistence/EloquentUserMorphType.php	9e03101c7382b27b5572bf434b75cc8ebd443aa7	SOURCE	NO	PENDING		
-app/Features/Identity/Persistence/HasUserRestoration.php	2d5ca6073d56ef5bbe361fba1125e00f24464dda	SOURCE	YES	PENDING		
-app/Features/Identity/Persistence/OAuthTransactionStore.php	4d6b396cf9f3db50535214fb82d6236b7d67c9a2	SOURCE	YES	PENDING		
-app/Features/Identity/Queries/UserPrayerPreferences.php	058f4021728ae6db0328b6f50dcc8f33becb0a6e	SOURCE	NO	PENDING		
-app/Features/Identity/Routes/api.php	1f6f5d8c99af5de2913862c5c214174a5aa8b360	SOURCE	NO	PENDING		
-app/Features/Identity/Routes/web.php	d3f51a8c4d4ca53471cf001564115d5412b2a426	SOURCE	NO	PENDING		
-app/Features/Identity/Services/AccountAdministrationService.php	884f395e812303da8b15df3eafb3b22e2dee8c77	SOURCE	NO	PENDING		
-app/Features/Identity/Services/AccountLifecycleCoordinator.php	2fbdabde942b63f1279072899caee228db5ed7ef	SOURCE	NO	PENDING		
-app/Features/Identity/Services/AccountPreferencesService.php	5ac50302161316e5812b3a9808ee82b331fac740	SOURCE	NO	PENDING		
-app/Features/Identity/Services/AccountSettingsService.php	841de7704761fde02d21f257274d658c14d02675	SOURCE	NO	PENDING		
-app/Features/Identity/Services/AccountSubmissionEligibilityService.php	ded2b2161b056be47eb62e9cd8df73bea767a7a1	SOURCE	NO	PENDING		
-app/Features/Identity/Services/SignupAttributionSnapshots.php	a93d5b85a7878c5c5b09455e35e1150b8a15ad76	SOURCE	NO	PENDING		
-app/Features/Identity/Services/SignupAttributionsService.php	dd047f07e645eafe1da5f627ab63ab46382aec0a	SOURCE	NO	PENDING		
-app/Features/Identity/Services/SignupAttributionWorkflowService.php	61aed3c08a280295299992aedafa00cf0bd24b3a	SOURCE	NO	PENDING		
-app/Features/Identity/Services/SocialAccountsService.php	32cad410eb01306a5effcdf71c9f08f062ab8eed	SOURCE	YES	PENDING		
-app/Features/Identity/Support/GlobalRole.php	c395551312565de81f1ad87fc24d4de3d827c220	SOURCE	NO	PENDING		
-app/Features/Identity/Support/SocialiteProviderConfiguration.php	ed1d8875383b94406922f59f6fcd099b6005d8b7	SOURCE	NO	PENDING		
-app/Features/Identity/Support/Telemetry/IdentitySignalSchemaContributor.php	c8c0b2dbf2e628e7d6b6ab5562167ce94abf9628	SOURCE	NO	PENDING		
-app/Features/Membership/Actions/AcceptSubjectMemberInvitation.php	ac6ca8280ca0ccf764748880f941adc496939e19	SOURCE	NO	PENDING		
-app/Features/Membership/Actions/ApproveMembershipApplicationAction.php	2f60bc0eb1b7cbbead365d889376f957ddf1d9b9	SOURCE	YES	PENDING		
-app/Features/Membership/Actions/DetachSubjectMembersAction.php	5a2b4fab0d5b0883cc66d577af4479810753f9da	SOURCE	YES	PENDING		
-app/Features/Membership/Actions/DiscardMembershipApplicationAction.php	a9163c98b86e40ca7aef749ba2e83ecc6ae8fcc6	SOURCE	YES	PENDING		
-app/Features/Membership/Actions/InviteSubjectMember.php	2f3ccd39ad3601ca5596bedb0d19db2a91569bfe	SOURCE	YES	PENDING		
-app/Features/Membership/Actions/MembershipAccountStateAction.php	682f0f069d5c9f99808b7079e86ec2bf02aaeb7a	SOURCE	YES	PENDING		
-app/Features/Membership/Actions/RejectMembershipApplicationAction.php	0e1b98ad45d742e6321a65d72836c843fcbc7ccb	SOURCE	YES	PENDING		
-app/Features/Membership/Actions/SubmitMembershipApplicationAction.php	f10073aad53491bb9d706d0d8f46c8549d7949a6	SOURCE	YES	PENDING		
-app/Features/Membership/Actions/TransferPersonOwnershipAction.php	40dec387e13bb10c283fd9fa1b61ccc57b3f11ea	SOURCE	NO	PENDING		
+app/Features/Identity/Persistence/HasUserRestoration.php	2d5ca6073d56ef5bbe361fba1125e00f24464dda	SOURCE	YES	IN_PROGRESS	2d5ca6073d56ef5bbe361fba1125e00f24464dda	Wave 1 auth, checkout or restoration boundary examined; full path review open
+app/Features/Identity/Persistence/OAuthTransactionStore.php	4d6b396cf9f3db50535214fb82d6236b7d67c9a2	SOURCE	YES	REVIEWED	4d6b396cf9f3db50535214fb82d6236b7d67c9a2	OAuth state and handoff cache TTL, lock, verifier proof and consume-once semantics
+app/Features/Identity/Queries/UserPrayerPreferences.php	058f4021728ae6db0328b6f50dcc8f33becb0a6e	SOURCE	NO	REVIEWED	058f4021728ae6db0328b6f50dcc8f33becb0a6e	Owner and prayer-type scoped preference reads
+app/Features/Identity/Routes/api.php	1f6f5d8c99af5de2913862c5c214174a5aa8b360	SOURCE	NO	REVIEWED	1f6f5d8c99af5de2913862c5c214174a5aa8b360	A03-001 through A03-004; A12-002; middleware and endpoint parity
+app/Features/Identity/Routes/web.php	d3f51a8c4d4ca53471cf001564115d5412b2a426	SOURCE	NO	REVIEWED	d3f51a8c4d4ca53471cf001564115d5412b2a426	Browser OAuth provider restrictions and settings authentication
+app/Features/Identity/Services/AccountAdministrationService.php	884f395e812303da8b15df3eafb3b22e2dee8c77	SOURCE	NO	REVIEWED	884f395e812303da8b15df3eafb3b22e2dee8c77	Account administration delegation and token result contract
+app/Features/Identity/Services/AccountLifecycleCoordinator.php	2fbdabde942b63f1279072899caee228db5ed7ef	SOURCE	NO	REVIEWED	2fbdabde942b63f1279072899caee228db5ed7ef	Lifecycle contributor validation, deterministic ordering and snapshot dispatch
+app/Features/Identity/Services/AccountPreferencesService.php	5ac50302161316e5812b3a9808ee82b331fac740	SOURCE	NO	REVIEWED	5ac50302161316e5812b3a9808ee82b331fac740	Account-scoped prayer set query and writer delegation
+app/Features/Identity/Services/AccountSettingsService.php	841de7704761fde02d21f257274d658c14d02675	SOURCE	NO	REVIEWED	841de7704761fde02d21f257274d658c14d02675	Profile/prayer transactions and notification order; A03-006; A03-007
+app/Features/Identity/Services/AccountSubmissionEligibilityService.php	ded2b2161b056be47eb62e9cd8df73bea767a7a1	SOURCE	NO	REVIEWED	ded2b2161b056be47eb62e9cd8df73bea767a7a1	Feature-owned eligibility recomputation delegation
+app/Features/Identity/Services/SignupAttributionSnapshots.php	a93d5b85a7878c5c5b09455e35e1150b8a15ad76	SOURCE	NO	REVIEWED	a93d5b85a7878c5c5b09455e35e1150b8a15ad76	Signup receipt field, enum and timestamp mapping
+app/Features/Identity/Services/SignupAttributionsService.php	dd047f07e645eafe1da5f627ab63ab46382aec0a	SOURCE	NO	IN_PROGRESS	dd047f07e645eafe1da5f627ab63ab46382aec0a	Wave 1 auth, checkout or restoration boundary examined; full path review open
+app/Features/Identity/Services/SignupAttributionWorkflowService.php	61aed3c08a280295299992aedafa00cf0bd24b3a	SOURCE	NO	IN_PROGRESS	61aed3c08a280295299992aedafa00cf0bd24b3a	Wave 1 auth, checkout or restoration boundary examined; full path review open
+app/Features/Identity/Services/SocialAccountsService.php	32cad410eb01306a5effcdf71c9f08f062ab8eed	SOURCE	YES	REVIEWED	32cad410eb01306a5effcdf71c9f08f062ab8eed	Provider-subject resolution and exact existing link contract
+app/Features/Identity/Support/GlobalRole.php	c395551312565de81f1ad87fc24d4de3d827c220	SOURCE	NO	REVIEWED	c395551312565de81f1ad87fc24d4de3d827c220	Canonical global role vocabulary
+app/Features/Identity/Support/SocialiteProviderConfiguration.php	ed1d8875383b94406922f59f6fcd099b6005d8b7	SOURCE	NO	REVIEWED	ed1d8875383b94406922f59f6fcd099b6005d8b7	Provider readiness and cross-domain callback computation; A03-004
+app/Features/Identity/Support/Telemetry/IdentitySignalSchemaContributor.php	c8c0b2dbf2e628e7d6b6ab5562167ce94abf9628	SOURCE	NO	REVIEWED	c8c0b2dbf2e628e7d6b6ab5562167ce94abf9628	Auth signal field allowlist excludes credentials
+app/Features/Membership/Actions/AcceptSubjectMemberInvitation.php	ac6ca8280ca0ccf764748880f941adc496939e19	SOURCE	NO	REVIEWED	ac6ca8280ca0ccf764748880f941adc496939e19	Subject liveness, non-owner role restriction and canonical acceptance delegation
+app/Features/Membership/Actions/ApproveMembershipApplicationAction.php	2f60bc0eb1b7cbbead365d889376f957ddf1d9b9	SOURCE	YES	REVIEWED	2f60bc0eb1b7cbbead365d889376f957ddf1d9b9	Reviewer role/actor validation and canonical approval writer
+app/Features/Membership/Actions/DetachSubjectMembersAction.php	5a2b4fab0d5b0883cc66d577af4479810753f9da	SOURCE	YES	IN_PROGRESS	5a2b4fab0d5b0883cc66d577af4479810753f9da	Media rollback or Authz cleanup contract requires cross-feature review
+app/Features/Membership/Actions/DiscardMembershipApplicationAction.php	a9163c98b86e40ca7aef749ba2e83ecc6ae8fcc6	SOURCE	YES	REVIEWED	a9163c98b86e40ca7aef749ba2e83ecc6ae8fcc6	Pending-only, locked removal and configured after-commit media cleanup
+app/Features/Membership/Actions/InviteSubjectMember.php	2f3ccd39ad3601ca5596bedb0d19db2a91569bfe	SOURCE	YES	REVIEWED	2f3ccd39ad3601ca5596bedb0d19db2a91569bfe	Subject lock, duplicate guard, persistence and post-commit delivery
+app/Features/Membership/Actions/MembershipAccountStateAction.php	682f0f069d5c9f99808b7079e86ec2bf02aaeb7a	SOURCE	YES	REVIEWED	682f0f069d5c9f99808b7079e86ec2bf02aaeb7a	Account-scoped snapshot and bounded restoration writes
+app/Features/Membership/Actions/RejectMembershipApplicationAction.php	0e1b98ad45d742e6321a65d72836c843fcbc7ccb	SOURCE	YES	REVIEWED	0e1b98ad45d742e6321a65d72836c843fcbc7ccb	Reviewer identity, supported role, validation and canonical rejection delegation
+app/Features/Membership/Actions/SubmitMembershipApplicationAction.php	f10073aad53491bb9d706d0d8f46c8549d7949a6	SOURCE	YES	REVIEWED	f10073aad53491bb9d706d0d8f46c8549d7949a6	Applicant and subject UUIDs, subject lock and pending/invitation checks
+app/Features/Membership/Actions/TransferPersonOwnershipAction.php	40dec387e13bb10c283fd9fa1b61ccc57b3f11ea	SOURCE	NO	REVIEWED	40dec387e13bb10c283fd9fa1b61ccc57b3f11ea	Current owner recheck under row lock and atomic role sync
 app/Features/Membership/Api/AccountMembershipDirectory.php	3f6f274a9a0016429c20810225d7bab1d538e468	SOURCE	NO	PENDING		
 app/Features/Membership/Api/Frontend/MembershipApplicationFormContractContributor.php	d4149c783535a6fc2ee18fb83545d4c09abdf618	SOURCE	NO	PENDING		
 app/Features/Membership/Api/MemberInvitationAccess.php	a1ded8079bd29b542a9427b139239a45ecc14154	SOURCE	NO	PENDING		
 app/Features/Membership/Api/MemberPermissions.php	ff73b829fca77761bb22e8887d234fcba9f1686d	SOURCE	NO	PENDING		
-app/Features/Membership/Api/MembershipApplicationDetail.php	3ece95072703fcfc628f74ab036057fe718561d2	SOURCE	NO	PENDING		
-app/Features/Membership/Api/MembershipApplicationEvidence.php	567405543e3161d39fb6d899b093ccda35ddce74	SOURCE	NO	PENDING		
+app/Features/Membership/Api/MembershipApplicationDetail.php	3ece95072703fcfc628f74ab036057fe718561d2	SOURCE	NO	REVIEWED	3ece95072703fcfc628f74ab036057fe718561d2	A03-011; applicant payload and cancellation state
+app/Features/Membership/Api/MembershipApplicationEvidence.php	567405543e3161d39fb6d899b093ccda35ddce74	SOURCE	NO	REVIEWED	567405543e3161d39fb6d899b093ccda35ddce74	A03-011; evidence response fields
 app/Features/Membership/Api/MembershipApplicationFormRules.php	d21152205bd7680a074ab7235852b9d8d7ce568c	SOURCE	NO	PENDING		
-app/Features/Membership/Api/MembershipApplicationReviewer.php	4f11733b5cdf1fa272115c88734c172c09a24098	SOURCE	NO	PENDING		
+app/Features/Membership/Api/MembershipApplicationReviewer.php	4f11733b5cdf1fa272115c88734c172c09a24098	SOURCE	NO	REVIEWED	4f11733b5cdf1fa272115c88734c172c09a24098	Reviewer contract and contact field follow-up
 app/Features/Membership/Api/MembershipApplications.php	55fc80ae89e61876fa2fb13db4a035695a59b5e6	SOURCE	NO	PENDING		
 app/Features/Membership/Api/MembershipApplicationSubjectType.php	bbdba6faf9c5f3db4e93968d402bd80396588348	SOURCE	NO	PENDING		
 app/Features/Membership/Api/MembershipApplicationSummary.php	cb3f69c55736416f0449ca210913efe774726028	SOURCE	NO	PENDING		
@@ -158,11 +158,11 @@ app/Features/Membership/EntryPoints/Filament/Resources/MembershipApplications/Sc
 app/Features/Membership/EntryPoints/Filament/Resources/MembershipApplications/Support/MembershipApplicationAdminPresenter.php	2684f4a4b73d2760704a191f19cd7fbdf4175583	SOURCE	NO	PENDING		
 app/Features/Membership/EntryPoints/Filament/Resources/MembershipApplications/Support/MembershipApplicationModerationActions.php	e31f8ebb9e6a2aa428d9af29dafe0587629b28ff	SOURCE	NO	PENDING		
 app/Features/Membership/EntryPoints/Filament/Resources/MembershipApplications/Tables/MembershipApplicationsTable.php	9ed49c7db415995466c550d0d68eb5d21bfbcef9	SOURCE	NO	PENDING		
-app/Features/Membership/EntryPoints/Http/MembershipApplicationController.php	53aef820743f307c6b427039c19a7371949dcd8f	SOURCE	NO	PENDING		
+app/Features/Membership/EntryPoints/Http/MembershipApplicationController.php	53aef820743f307c6b427039c19a7371949dcd8f	SOURCE	NO	REVIEWED	53aef820743f307c6b427039c19a7371949dcd8f	A03-009; A03-011; submit, status and scoped cancel checks
 app/Features/Membership/EntryPoints/Http/MembershipApplicationReviewController.php	7cb2f210ef01ebd6da12b03057473e86497030b0	SOURCE	YES	PENDING		
 app/Features/Membership/EntryPoints/Livewire/Pages/MembershipApplications/Create.php	0222ed0dceac7c96ccd1bbf227a1268156b72ec1	SOURCE	NO	PENDING		
-app/Features/Membership/EntryPoints/Livewire/Pages/MembershipApplications/Index.php	5e5b4ab42f8a280a3a365eb8901613623e8ee304	SOURCE	NO	PENDING		
-app/Features/Membership/EntryPoints/Livewire/Pages/ShowInvitation.php	5df461d7bcd7a0c899677cda8d0ba7384d4e2696	SOURCE	NO	PENDING		
+app/Features/Membership/EntryPoints/Livewire/Pages/MembershipApplications/Index.php	5e5b4ab42f8a280a3a365eb8901613623e8ee304	SOURCE	NO	REVIEWED	5e5b4ab42f8a280a3a365eb8901613623e8ee304	A03-009; account identity and scoped cancellation
+app/Features/Membership/EntryPoints/Livewire/Pages/ShowInvitation.php	5df461d7bcd7a0c899677cda8d0ba7384d4e2696	SOURCE	NO	REVIEWED	5df461d7bcd7a0c899677cda8d0ba7384d4e2696	A03-010; API and browser token/recipient boundary
 app/Features/Membership/EntryPoints/Mcp/Tools/AdminGetMembershipApplicationReviewSchemaTool.php	12fb25c39458bf7fc1b6861f9750b104af553550	SOURCE	NO	PENDING		
 app/Features/Membership/EntryPoints/Mcp/Tools/AdminReviewMembershipApplicationTool.php	680835dc99cdc1e89cdb5e283e2a237199f2c4c8	SOURCE	NO	PENDING		
 app/Features/Membership/EntryPoints/Mcp/Tools/MemberCancelMembershipApplicationTool.php	9d49f581abfcf44c4042bc657eed8bf5a20ef619	SOURCE	NO	PENDING		
@@ -172,26 +172,26 @@ app/Features/Membership/feature.json	00bd61d30c00ddfdd24558caf47589fd47084925	SO
 app/Features/Membership/FeatureServiceProvider.php	eb8ca58179da0331fdfd10060df5474dece85e5f	SOURCE	NO	PENDING		
 app/Features/Membership/Integrations/AppMembershipHook.php	57b771e5d1ab04c2806ae0e70cb23c285b0004d0	SOURCE	NO	PENDING		
 app/Features/Membership/Models/MemberInvitation.php	2991180804bf5552a1ec07c6b9c2e49c3c7f0232	SOURCE	NO	PENDING		
-app/Features/Membership/Models/MembershipApplication.php	194fcae889199c0a9cf56a2f7b7afe4f41721990	SOURCE	NO	PENDING		
+app/Features/Membership/Models/MembershipApplication.php	194fcae889199c0a9cf56a2f7b7afe4f41721990	SOURCE	NO	REVIEWED	194fcae889199c0a9cf56a2f7b7afe4f41721990	A03-011; evidence storage, status casts and badge version
 app/Features/Membership/Notifications/AppMembershipApplicationNotifier.php	e21765a382b4d4dcc2cbe31a6d254a390150ad46	SOURCE	NO	PENDING		
 app/Features/Membership/Notifications/MemberInvitationNotification.php	a3d243e2fcc528be4f18f33723784a45aa88045d	SOURCE	YES	PENDING		
 app/Features/Membership/Persistence/EloquentScopedMembershipRoleStore.php	5cc48e06e2cf2706a1ad9efbb1d31958ba947252	SOURCE	YES	PENDING		
 app/Features/Membership/Policies/MembershipApplicationPolicy.php	1acf4bc59033d241d3ba5047c57e86e1dd9c58d5	SOURCE	NO	PENDING		
-app/Features/Membership/Queries/MemberDirectorySummary.php	70e943c9361dd90ee5162f9b53d3f791ff1126d2	SOURCE	NO	PENDING		
-app/Features/Membership/Routes/api.php	9c499ecb2e61559ca5329584702ef5091ed7e8ae	SOURCE	NO	PENDING		
-app/Features/Membership/Routes/web.php	80c447bcb4e061baa524e2acec6edb960a6615f1	SOURCE	NO	PENDING		
+app/Features/Membership/Queries/MemberDirectorySummary.php	70e943c9361dd90ee5162f9b53d3f791ff1126d2	SOURCE	NO	REVIEWED	70e943c9361dd90ee5162f9b53d3f791ff1126d2	A07-001; account member IDs and extension dispatch
+app/Features/Membership/Routes/api.php	9c499ecb2e61559ca5329584702ef5091ed7e8ae	SOURCE	NO	REVIEWED	9c499ecb2e61559ca5329584702ef5091ed7e8ae	Authenticated applicant and admin review route separation
+app/Features/Membership/Routes/web.php	80c447bcb4e061baa524e2acec6edb960a6615f1	SOURCE	NO	REVIEWED	80c447bcb4e061baa524e2acec6edb960a6615f1	Authenticated workspace and token-route registration
 app/Features/Membership/Services/EloquentMembershipSubjectCatalog.php	375f7f83cc0e96127f18a8f242e775f24adc839d	SOURCE	YES	PENDING		
 app/Features/Membership/Services/EloquentMembershipSubjectOptionsCatalog.php	d81742654f93756ea7f6aa6290cc1dc1b26c81d6	SOURCE	NO	PENDING		
 app/Features/Membership/Services/MemberInvitationGate.php	ab40539561edf6e687ddfceacdd4ce715f0e2f63	SOURCE	NO	PENDING		
 app/Features/Membership/Services/MemberPermissionGate.php	77ac7b275daf590259ac976533bb0b1c226df471	SOURCE	YES	PENDING		
 app/Features/Membership/Services/MemberRoleCatalog.php	1e9cbaaecd47d132c0f9b28eb78d262d9352c9e8	SOURCE	NO	PENDING		
-app/Features/Membership/Services/MembershipApplicationsService.php	35d1e74edccd48a6c8a8dbe7b39a901156e9ec9c	SOURCE	YES	PENDING		
+app/Features/Membership/Services/MembershipApplicationsService.php	35d1e74edccd48a6c8a8dbe7b39a901156e9ec9c	SOURCE	YES	REVIEWED	35d1e74edccd48a6c8a8dbe7b39a901156e9ec9c	A03-009; A03-011; bounded and unbounded query seams; evidence transactions
 app/Features/Membership/Services/MembershipAuthorizationService.php	acb09df4854ef476fa173e5954360e09f1a0d683	SOURCE	NO	PENDING		
 app/Features/Membership/Services/MembershipCommandsService.php	bdb63f9ab1f60a8ae8da20ed05edf44d9d197a13	SOURCE	YES	PENDING		
 app/Features/Membership/Services/MembershipDirectoryService.php	b60517769f5fca728725b5afc655dd41eb080dfd	SOURCE	YES	PENDING		
-app/Features/Membership/Services/MembershipInvitationsService.php	d80af7fbfb761fc2073cdf377d094cca09e1932c	SOURCE	YES	PENDING		
-app/Features/Membership/Services/MembershipValueMapper.php	fc06555fa14e3fc4d2096d18dbba036dabe7aa74	SOURCE	NO	PENDING		
+app/Features/Membership/Services/MembershipInvitationsService.php	d80af7fbfb761fc2073cdf377d094cca09e1932c	SOURCE	YES	REVIEWED	d80af7fbfb761fc2073cdf377d094cca09e1932c	A03-010; invitation resolution, scoping and package boundary
+app/Features/Membership/Services/MembershipValueMapper.php	fc06555fa14e3fc4d2096d18dbba036dabe7aa74	SOURCE	NO	REVIEWED	fc06555fa14e3fc4d2096d18dbba036dabe7aa74	A03-011; reviewer and attachment serialization
 app/Features/Membership/Services/MemberSubjectResolver.php	792478b8d19163b3077a40e0553a792428bb11b8	SOURCE	YES	PENDING		
 app/Features/Membership/Services/OrganizationEventAccess.php	2e80d2b289cddb87c2e08ca5c981c4570c8c9749	SOURCE	NO	PENDING		
 app/Features/Membership/Views/livewire/pages/membership-applications/create.blade.php	2541398c725b6ac733c316b1ca814f40f8f48c0c	SOURCE	NO	PENDING		
-app/Features/Membership/Views/livewire/pages/membership-applications/index.blade.php	41d832376b17f9f9e68302eb3da346e6715ecb52	SOURCE	NO	PENDING		
+app/Features/Membership/Views/livewire/pages/membership-applications/index.blade.php	41d832376b17f9f9e68302eb3da346e6715ecb52	SOURCE	NO	REVIEWED	41d832376b17f9f9e68302eb3da346e6715ecb52	A03-009; history rendering and escaped claim data

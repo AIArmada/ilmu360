@@ -28,3 +28,27 @@ Regression: extend the existing parameterized audience test with a marked sessio
 ### Checkpoint — MCP feature
 
 Inspected all 24 feature source/manifest files plus the relevant documentation library and existing surface test inventory. Fifteen local files marked REVIEWED, nine IN_PROGRESS pending transport registration/authorization/cache contract checks. One source-level advisory workflow issue documented. No production changes or tests executed.
+
+### A12-002 — Enforce the MCP-only bearer token boundary on HTTP API routes
+
+**High · Credential scope · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Platform/Mcp/McpTokenManager.php::issue` mints a credential with exactly one MCP audience ability. `routes/ai.php` applies audience checks in `EnsureAdminMcpAccess` and `EnsureMemberMcpAccess`. The authenticated HTTP API groups in `routes/api.php` and feature routes, including `app/Features/Identity/Routes/api.php`, rely on `auth:sanctum` alone for the credential boundary. Sanctum's installed guard authenticates a tokenable user without enforcing route abilities. This extends an MCP credential to authenticated API reads and mutations outside its intended audience.
+- Implementation. Enforce an API-surface requirement after Sanctum authentication using one shared middleware or equivalent guard boundary. Audit all HTTP groups and optional-auth routes that act on bearer identity. Reject MCP-only personal tokens on the HTTP API, including credential management and account lifecycle endpoints. Preserve supported first-party session and ordinary API bearer access, public anonymous behavior and Passport MCP access. Continue enforcing role/policy and explicit MCP audience on each MCP surface.
+- Regression. Use persisted, scoped tokens for positive MCP and negative HTTP API assertions across representative read, write and token-management endpoints. Verify API bearer tokens, browser sessions and Passport MCP flows retain their existing behavior. Reuse the MCP and account-settings feature suites. Coordinate with A03-001 at token issuance. Source-confirmed; runtime verification pending.
+
+### A12-003 — Check the Passport MCP scope before converting the principal
+
+**High · OAuth scope · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `routes/ai.php` accepts Passport via the API guard. The two audience middleware classes resolve `PassportUser` to a separate app `User` before enforcing capabilities. The original Passport access token and scopes are absent from the resolved user. `McpTokenManager::allowsServer` allows a qualifying user with no Sanctum personal token. The advertised Passport scope `mcp:use` is therefore not enforced at either MCP entrance.
+- Implementation. Check the original Passport principal's MCP scope before resolving it into the app account. Retain the user role, per-tool policy and explicit Sanctum audience enforcement. Use the same check on both HTTP audiences. Preserve supported browser/session behavior. Coordinate with the complementary HTTP API scope correction in A12-002.
+- Regression. For both audiences, cover a valid Passport token scoped for MCP and a valid Passport token lacking that scope. Assert rejection before server dispatch, and retain valid Sanctum-audience and role-denial coverage. Source-confirmed. Runtime verification pending.
+
+### A12-004 — Apply a write budget to OAuth client registration
+
+**Medium · Unauthenticated resource consumption · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. Laravel MCP 1.3.0 registers a public POST via `Mcp::oauthRoutes` in `routes/ai.php`; the registrar does not apply throttling. `app/Platform/Mcp/EntryPoints/Http/OAuthRegisterController.php::__invoke` allocates a persistent Passport client on each accepted request. Its existing body and URI limits constrain one client but do not bound client rows created over time.
+- Implementation. Attach a dedicated network-identity limiter to the canonical public registration route, before validation and database writes. Use the trusted proxy boundary and an atomic configured cache-backed limiter. Preserve discovery metadata, PKCE clients, Laravel's error format and legitimate first-time registration. Keep scope validation coordinated with A12-003.
+- Regression. Confirm allowed registrations complete, over-budget requests create no client and receive a retryable rate limit response, different client networks use independent budgets, and expiry restores valid registration. Retain current URI-list validation tests. Runtime verification pending. [Pinned registrar](https://github.com/laravel/mcp/blob/v1.3.0/src/Server/Registrar.php)

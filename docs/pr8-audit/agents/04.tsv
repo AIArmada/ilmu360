@@ -13,16 +13,16 @@ app/Features/Referrals/FeatureServiceProvider.php	9adcdc4092d6818fa55fa14512ad99
 app/Features/Referrals/Services/ReferralOutcomeService.php	37a67f2637a7a36101901b83547b2e9c5dc02da9	SOURCE	NO	REVIEWED	37a67f2637a7a36101901b83547b2e9c5dc02da9	Local source reviewed; no additional finding
 app/Features/Referrals/Support/Telemetry/ReferralsSignalSchemaContributor.php	f0c33478259e6f6e0c1b381d5cea44a09dedd30b	SOURCE	NO	REVIEWED	f0c33478259e6f6e0c1b381d5cea44a09dedd30b	Local source reviewed; no additional finding
 app/Features/Registration/Actions/ConfirmOfflineAdmissionAction.php	b6de22c842a7f0034e1378bcb0c94d4bea85ed33	SOURCE	YES	PENDING		
-app/Features/Registration/Actions/DeleteEventRegistrationsAction.php	c5fd6367bb5243859c7a0edeff2b7a96c00f51a5	SOURCE	YES	PENDING		
+app/Features/Registration/Actions/DeleteEventRegistrationsAction.php	c5fd6367bb5243859c7a0edeff2b7a96c00f51a5	SOURCE	YES	REVIEWED	c5fd6367bb5243859c7a0edeff2b7a96c00f51a5	A04-003; keyset cascade, parent/child graph and Commerce hook contract
 app/Features/Registration/Actions/IssueOfflineAdmissionAction.php	cd672a7ee74df6815e3aa33ee0f23b558fd52281	SOURCE	NO	PENDING		
 app/Features/Registration/Actions/ManageRegistrationAccountLinksAction.php	7d24444d260185c19106700feb3466e6aa3b396c	SOURCE	YES	PENDING		
-app/Features/Registration/Actions/PrepareAdmissionCheckoutAction.php	a595d194148f4826a7df645ef48b5af8da1e4d71	SOURCE	YES	PENDING		
-app/Features/Registration/Actions/ProcessAdmissionRefundAction.php	66d9e2089618dbd933460344dcb2d6553c854e2a	SOURCE	YES	PENDING		
+app/Features/Registration/Actions/PrepareAdmissionCheckoutAction.php	a595d194148f4826a7df645ef48b5af8da1e4d71	SOURCE	YES	REVIEWED	a595d194148f4826a7df645ef48b5af8da1e4d71	A04-004; prepared session metadata, participant and wallet intent checks
+app/Features/Registration/Actions/ProcessAdmissionRefundAction.php	66d9e2089618dbd933460344dcb2d6553c854e2a	SOURCE	YES	REVIEWED	66d9e2089618dbd933460344dcb2d6553c854e2a	UUID guards and authoritative package refund result mapping
 app/Features/Registration/Actions/RecordEventParticipantCheckInAction.php	11cc96b93bce7765ba1935e9004aacf9dcc4786f	SOURCE	YES	PENDING		
-app/Features/Registration/Actions/RecordFreeCheckoutMetadataAction.php	424103b8f5cd8804c9eb4f383b296f84ae72db90	SOURCE	YES	PENDING		
-app/Features/Registration/Actions/RecordRegistrationExportAuditAction.php	53e57cf680762999a0a06a4105d1081daba71c26	SOURCE	NO	PENDING		
+app/Features/Registration/Actions/RecordFreeCheckoutMetadataAction.php	424103b8f5cd8804c9eb4f383b296f84ae72db90	SOURCE	YES	REVIEWED	424103b8f5cd8804c9eb4f383b296f84ae72db90	A04-004; batch scope, nested metadata and rollback
+app/Features/Registration/Actions/RecordRegistrationExportAuditAction.php	53e57cf680762999a0a06a4105d1081daba71c26	SOURCE	NO	REVIEWED	53e57cf680762999a0a06a4105d1081daba71c26	A04-006; export event, actor and persisted URL consumption
 app/Features/Registration/Actions/RecordSelfCheckInAction.php	20dd7fd166ce1f0ba385c7fc93c0f28bfec094d4	SOURCE	YES	PENDING		
-app/Features/Registration/Actions/RegisterFreeAdmissionAction.php	523a679266c1aa40fe7f257cb55c795bbc793204	SOURCE	NO	PENDING		
+app/Features/Registration/Actions/RegisterFreeAdmissionAction.php	523a679266c1aa40fe7f257cb55c795bbc793204	SOURCE	NO	IN_PROGRESS	523a679266c1aa40fe7f257cb55c795bbc793204	Wave 1 auth, checkout or restoration boundary examined; full path review open
 app/Features/Registration/Actions/UpdateEventParticipantAttendanceAction.php	188f232768a20ba750550ce5944d8b3a5fc1e416	SOURCE	YES	PENDING		
 app/Features/Registration/Api/AdmissionCheckout.php	6fd7741b7b8e3b41260554753907142609c7a655	SOURCE	NO	PENDING		
 app/Features/Registration/Api/AdmissionFacts.php	f0f2b5f37f9a0670d36d77eb1fbb2818b95f5ad4	SOURCE	NO	PENDING		
@@ -49,20 +49,20 @@ app/Features/Registration/Api/RegistrationConfirmationFactsReader.php	6ecad84d60
 app/Features/Registration/Api/RegistrationExportRecord.php	32b5028dac5111b8ecfe963220c55475e2dfe010	SOURCE	NO	PENDING		
 app/Features/Registration/Api/RegistrationLookup.php	2cd32e3050759ed77f1994519c80c41bd610cbb1	SOURCE	NO	PENDING		
 app/Features/Registration/Api/RegistrationNotificationAudience.php	904df1b79960283e40ef2c73f11296f95687d2ea	SOURCE	NO	PENDING		
-app/Features/Registration/Contributors/RegistrationAccountLifecycleContributor.php	99086bc1533cf043c41573a875297fb01b6c98f7	SOURCE	YES	PENDING		
+app/Features/Registration/Contributors/RegistrationAccountLifecycleContributor.php	99086bc1533cf043c41573a875297fb01b6c98f7	SOURCE	YES	IN_PROGRESS	99086bc1533cf043c41573a875297fb01b6c98f7	A01-001; additional registration/check-in retention paths open
 app/Features/Registration/EntryPoints/Http/Data/EventCheckInData.php	e65a8f7fcfbc2c63b44b961c60a49191e9b77dfe	SOURCE	NO	PENDING		
 app/Features/Registration/EntryPoints/Http/Data/UserRegistrationEventData.php	9515584133f3302b2c7095aa7e8db90f084b9df1	SOURCE	NO	PENDING		
 app/Features/Registration/EntryPoints/Http/Data/UserRegistrationInstitutionData.php	6805c4880e790a5cfa6b027854d3dacf272bbc5a	SOURCE	NO	PENDING		
 app/Features/Registration/EntryPoints/Http/Data/UserRegistrationItemData.php	d95055ea49ca217c20d24d2160a56caf4db3cf41	SOURCE	NO	PENDING		
 app/Features/Registration/EntryPoints/Http/Data/UserRegistrationVenueData.php	4187698c4de2efda2d8109472e6bab94d99faad5	SOURCE	NO	PENDING		
-app/Features/Registration/EntryPoints/Http/EventCheckInController.php	0dd331e626c01fdf6a01d8d996b31497b928d5a0	SOURCE	NO	PENDING		
-app/Features/Registration/EntryPoints/Http/EventCheckoutResultController.php	5cd7e960364ee98d87d52f7ff461f960522dd97f	SOURCE	YES	PENDING		
-app/Features/Registration/EntryPoints/Http/EventPassController.php	279523a044f0f8c5a9ea18919a016eff32b34fca	SOURCE	YES	PENDING		
-app/Features/Registration/EntryPoints/Http/EventRegistrationController.php	7d6cc5d0aff14e3566eace4d02bc139bb5fda99d	SOURCE	NO	PENDING		
-app/Features/Registration/EntryPoints/Http/RegistrationExportController.php	24246d727cfa77fb4c5f9d2e237dbb550ca5cd02	SOURCE	NO	PENDING		
+app/Features/Registration/EntryPoints/Http/EventCheckInController.php	0dd331e626c01fdf6a01d8d996b31497b928d5a0	SOURCE	NO	REVIEWED	0dd331e626c01fdf6a01d8d996b31497b928d5a0	Authenticated actor and attendance state before write
+app/Features/Registration/EntryPoints/Http/EventCheckoutResultController.php	5cd7e960364ee98d87d52f7ff461f960522dd97f	SOURCE	YES	REVIEWED	5cd7e960364ee98d87d52f7ff461f960522dd97f	Checkout actor morph/ID and purchased/free batch separation
+app/Features/Registration/EntryPoints/Http/EventPassController.php	279523a044f0f8c5a9ea18919a016eff32b34fca	SOURCE	YES	REVIEWED	279523a044f0f8c5a9ea18919a016eff32b34fca	Pass scope, holder/purchaser checks, validity and QR presentation
+app/Features/Registration/EntryPoints/Http/EventRegistrationController.php	7d6cc5d0aff14e3566eace4d02bc139bb5fda99d	SOURCE	NO	REVIEWED	7d6cc5d0aff14e3566eace4d02bc139bb5fda99d	Self/guest registration routing and protected availability checks
+app/Features/Registration/EntryPoints/Http/RegistrationExportController.php	24246d727cfa77fb4c5f9d2e237dbb550ca5cd02	SOURCE	NO	REVIEWED	24246d727cfa77fb4c5f9d2e237dbb550ca5cd02	A04-005; A04-006; scoped stream, protected search and keyset continuation
 app/Features/Registration/EntryPoints/Http/Requests/RegisterEventRequest.php	c4c9301ea00ff520b37372a7344bebee86117f1f	SOURCE	NO	PENDING		
-app/Features/Registration/EntryPoints/Http/UserRegistrationController.php	a1ba04c27d2e983787bdcea2a746b9ec750eeb80	SOURCE	NO	PENDING		
-app/Features/Registration/EntryPoints/Livewire/Pages/Checkout.php	c3983e890aead93e7f3c6aa7bcf17b27c5824455	SOURCE	NO	PENDING		
+app/Features/Registration/EntryPoints/Http/UserRegistrationController.php	a1ba04c27d2e983787bdcea2a746b9ec750eeb80	SOURCE	NO	REVIEWED	a1ba04c27d2e983787bdcea2a746b9ec750eeb80	A04-007; current user and pagination query
+app/Features/Registration/EntryPoints/Livewire/Pages/Checkout.php	c3983e890aead93e7f3c6aa7bcf17b27c5824455	SOURCE	NO	IN_PROGRESS	c3983e890aead93e7f3c6aa7bcf17b27c5824455	Wave 1 auth, checkout or restoration boundary examined; full path review open
 app/Features/Registration/EntryPoints/Livewire/Pages/Dashboard/Events/OfflineAdmissions.php	07d49b3ecb04eeaef257ac6f5a8b23fdf9397148	SOURCE	NO	PENDING		
 app/Features/Registration/EntryPoints/Livewire/Pages/Dashboard/Events/Participants.php	b4d21870adf133c6b5bdee63bc7bd5b6437c4623	SOURCE	NO	PENDING		
 app/Features/Registration/EntryPoints/Livewire/Pages/Dashboard/Events/Refunds.php	d0fd92db7db997c154817e0cbd5a56ad618eaa64	SOURCE	NO	PENDING		
@@ -73,13 +73,13 @@ app/Features/Registration/FeatureServiceProvider.php	e50ae6cd0c2c76e0d1ded2151fd
 app/Features/Registration/Models/EventCheckin.php	fed553d1107b9b5751918eee3d48771391ea12a1	SOURCE	NO	PENDING		
 app/Features/Registration/Models/Registration.php	f824038b50d8370d9c990c3fa2447c57cc4c4c49	SOURCE	NO	PENDING		
 app/Features/Registration/Notifications/EventNotificationCheckInNotifier.php	c503af4c27520b29708cb5897d640ac6f70f48ce	SOURCE	NO	PENDING		
-app/Features/Registration/Persistence/RegistrationWriter.php	0f47bd0a4051450b20ee7b306340e1e331e5a49f	SOURCE	NO	PENDING		
+app/Features/Registration/Persistence/RegistrationWriter.php	0f47bd0a4051450b20ee7b306340e1e331e5a49f	SOURCE	NO	REVIEWED	0f47bd0a4051450b20ee7b306340e1e331e5a49f	A04-003; per-model delete transaction and status contract
 app/Features/Registration/Policies/RegistrationPolicy.php	6953966142ca5e8886614f5547aa8705913722b9	SOURCE	NO	PENDING		
 app/Features/Registration/Queries/DatabaseAdmissionFacts.php	12ddf7ba8bece456ce3dbc5e67dca92daa44a1ab	SOURCE	YES	PENDING		
 app/Features/Registration/Queries/DatabasePaidRegistrationFacts.php	6283cdb3fb7525880d18c32a0d22a4b5f101bc55	SOURCE	NO	PENDING		
 app/Features/Registration/Queries/DatabaseParticipationSourceIds.php	2cda1d30ebd8177433830d971c3edbbcf7b7bd54	SOURCE	YES	PENDING		
 app/Features/Registration/Queries/DatabaseRegistrationConfirmationFactsReader.php	64030a5d519ce7b7eee5ae96d732987ca2dbded0	SOURCE	NO	PENDING		
-app/Features/Registration/Queries/DatabaseRegistrationLookup.php	cb4fb0082cefba2a75eb3ad2c6ebf0733c87b199	SOURCE	YES	PENDING		
+app/Features/Registration/Queries/DatabaseRegistrationLookup.php	cb4fb0082cefba2a75eb3ad2c6ebf0733c87b199	SOURCE	YES	IN_PROGRESS	cb4fb0082cefba2a75eb3ad2c6ebf0733c87b199	A04-007; existing registration ID path inspected; remaining lookup shapes open
 app/Features/Registration/Queries/RegistrationSnapshotProjector.php	4337fb11c2aa3aab0b91a61a8ae76a2c1ee773b0	SOURCE	YES	PENDING		
 app/Features/Registration/Queries/ResolveAttendanceState.php	c21c144f5e56295d1b3d2f8bc716fb7007fdf852	SOURCE	YES	PENDING		
 app/Features/Registration/Routes/api.php	14bd60562e6d577f54a5f073fe766dbe4389998f	SOURCE	NO	PENDING		

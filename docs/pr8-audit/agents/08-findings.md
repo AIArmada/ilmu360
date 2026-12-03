@@ -42,3 +42,11 @@ Regression: exercise all supported locales, omitted locale, malformed and oversi
 ### Checkpoint — Inspirations
 
 Inspected all 25 feature source/manifest files, config/app.php supported locales, shared discovery cache, media collection sync and existing InspirationTest coverage. Thirteen local files marked REVIEWED; twelve remain IN_PROGRESS for mutation, visibility, shared media/renderer and admin resource boundary verification. Three findings documented. No production changes or tests executed.
+
+### A08-004 — Reuse the prayer-day cache lookup within one preview
+
+**Medium · Read performance · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Prayer/Actions/BuildPrayerPreviewAction.php::handle` calls `ResolvePrayerAnchorAction::handle` for each prayer label, including labels sharing a reference. The zoned resolver calls `PrayerTimesCache::getMonthly` on each anchor, and `getMonthPayload` reconstructs immutable DTOs and timestamps for every date in the month on each call. The coordinate path also repeats daily cache lookups. Existing live-provider memos do not cover these fresh-cache reads. Work grows with the number of labels even on a fresh hit.
+- Implementation. Resolve the relevant fresh/stale day rows once for the preview invocation and use them for all requested references. Add a grouped resolution path or a per-invocation memo passed through the existing resolver. Keep provider order, per-anchor missing values, stale semantics, canonical month settings, configured timezone conversions, refresh locking and hardcoded/Tarawih behavior. Avoid a cross-request static memo.
+- Regression. Extend `tests/Unit/Prayer/BuildPrayerPreviewActionTest.php` with a cache-read budget on warm zoned/monthly and coordinate/daily previews. Verify clocks, metadata, stale/fallback behavior, and no cross-request reuse under worker execution. Runtime verification pending.

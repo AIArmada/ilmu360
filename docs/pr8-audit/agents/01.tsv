@@ -1,7 +1,7 @@
 path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evidence
-app/Features/Events/Actions/Account/CaptureEventAccountOwnershipAction.php	b925080395eb92ef7934574cf50480994b416214	SOURCE	NO	PENDING		
-app/Features/Events/Actions/Account/DetachEventAccountOwnershipAction.php	7198d9ab9614715729b0e2c6c005bbeb812d818c	SOURCE	YES	PENDING		
-app/Features/Events/Actions/Account/RestoreEventAccountOwnershipAction.php	ea28d8041971eaa7a55b01423022ee038125941f	SOURCE	YES	PENDING		
+app/Features/Events/Actions/Account/CaptureEventAccountOwnershipAction.php	b925080395eb92ef7934574cf50480994b416214	SOURCE	NO	REVIEWED	b925080395eb92ef7934574cf50480994b416214	A01-001; owner tuple snapshot and request scope
+app/Features/Events/Actions/Account/DetachEventAccountOwnershipAction.php	7198d9ab9614715729b0e2c6c005bbeb812d818c	SOURCE	YES	REVIEWED	7198d9ab9614715729b0e2c6c005bbeb812d818c	A01-001; explicit owner context and bounded detach
+app/Features/Events/Actions/Account/RestoreEventAccountOwnershipAction.php	ea28d8041971eaa7a55b01423022ee038125941f	SOURCE	YES	REVIEWED	ea28d8041971eaa7a55b01423022ee038125941f	A01-001; ownerless restore scope, locks and captured IDs
 app/Features/Events/Actions/Authoring/ApplyChangeAnnouncementMutationsAction.php	b1aaa9d81240c4109f8ae6f41358eb8fd1cd6045	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Authoring/ApplyEventContributionAction.php	dd84d4b143179d51aab9d2a3a43ef93bd4905f62	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Authoring/AssignEventCreatorAction.php	9c5ebd3205effdff19dac491e64a3a1eda1bfc1a	SOURCE	NO	PENDING		
@@ -29,18 +29,18 @@ app/Features/Events/Actions/Authoring/SyncEventResourceRelationsAction.php	b3f23
 app/Features/Events/Actions/Authoring/SyncEventSeatMapsAction.php	d4f9fff433dcca4db77582c17ac8a7d03e30aa40	SOURCE	YES	PENDING		
 app/Features/Events/Actions/Authoring/SyncEventTermDomainMappingAction.php	d02647399564f998880442966da9fd30614b22c2	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Authoring/SyncPendingEventProjectionsAction.php	738b9a5a965d957824c36b10e4956fe123180f30	SOURCE	NO	PENDING		
-app/Features/Events/Actions/Changes/InitializeEventChangeAnnouncementAction.php	3cd210f7acef4ef78986c31387b6fd314fe3e8b4	SOURCE	NO	PENDING		
-app/Features/Events/Actions/Changes/PublishEventChangeAnnouncementAction.php	51f6d7de47fff5d5d006c75e508634773f04c093	SOURCE	YES	PENDING		
+app/Features/Events/Actions/Changes/InitializeEventChangeAnnouncementAction.php	3cd210f7acef4ef78986c31387b6fd314fe3e8b4	SOURCE	NO	REVIEWED	3cd210f7acef4ef78986c31387b6fd314fe3e8b4	Announcement lifecycle defaults and user-supplied data preservation
+app/Features/Events/Actions/Changes/PublishEventChangeAnnouncementAction.php	51f6d7de47fff5d5d006c75e508634773f04c093	SOURCE	YES	IN_PROGRESS	51f6d7de47fff5d5d006c75e508634773f04c093	Examined source and locked graph; cross-feature replacement visibility and dispatch remain open
 app/Features/Events/Actions/Commerce/RecordTicketAffiliateCommissionsAction.php	890b09c47accb06c5bd13e9153a8fba5c8c3637f	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Commerce/ReverseTicketAffiliateCommissionAction.php	6e28221a6a99f4a4a153ae5d6d2c67370d3de9eb	SOURCE	NO	PENDING		
-app/Features/Events/Actions/Delete/CleanupEventAction.php	b174c4445726a54c4e54ea6176414824f445c8da	SOURCE	YES	PENDING		
+app/Features/Events/Actions/Delete/CleanupEventAction.php	b174c4445726a54c4e54ea6176414824f445c8da	SOURCE	YES	REVIEWED	b174c4445726a54c4e54ea6176414824f445c8da	Cascade dependencies and namespace-scoped deletion; per-model veto follow-up
 app/Features/Events/Actions/Delete/DeleteEventAction.php	6a05337bc41e2ea78c9225d14fe841dc61cceea8	SOURCE	YES	PENDING		
 app/Features/Events/Actions/Delete/GuardEventOccurrenceDeletionAction.php	9b5046df588c682e805a342f3a1ae44141afcd4d	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Delete/RunEventDeletionLifecycleAction.php	6039838fe07ee362f068c323068418053f010c1f	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Discovery/RefreshOccurrenceDiscoveryAction.php	88b75fbf2e61598beb9686350f67dd565198aa80	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Discovery/SyncEventSearchIndexAction.php	fbee5f929e27d7a5ffa3b68f2a2d0c4dbd3f499c	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Escalations/RecordPendingEventEscalationAction.php	c57f205a53fdeeb905bfc8bec4a1bab89b7d135a	SOURCE	NO	PENDING		
-app/Features/Events/Actions/Lifecycle/ApplyEventLifecycleEffectsAction.php	26ce399917ecaf9081b89ae4d98103a1faf50db1	SOURCE	NO	PENDING		
+app/Features/Events/Actions/Lifecycle/ApplyEventLifecycleEffectsAction.php	26ce399917ecaf9081b89ae4d98103a1faf50db1	SOURCE	NO	REVIEWED	26ce399917ecaf9081b89ae4d98103a1faf50db1	Slug lifecycle, public reachability and post-commit listings invalidation
 app/Features/Events/Actions/Media/StoreEventImageAction.php	793ddc1f346215797ddd336ef77063cbebfe8735	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Projection/GuardFeaturedOccurrenceUpdateAction.php	57839490a40099112ea6b76ccf53717c0d2b1188	SOURCE	NO	PENDING		
 app/Features/Events/Actions/Projection/InvalidateEventKeyPersonCardsAction.php	7156282fea928493764e7a39c87bf316434ea51a	SOURCE	NO	PENDING		
@@ -93,9 +93,9 @@ app/Features/Events/Models/EventSubmission.php	8af461d2fe24e741a4b8882576e749165
 app/Features/Events/Models/MediaLink.php	85c8b5035a67c27976b3694efef02642335c4320	SOURCE	NO	PENDING		
 app/Features/Events/Models/Series.php	fd33346f57d3fba194e6364849ddc15645be28f3	SOURCE	NO	PENDING		
 app/Features/Events/Notifications/EloquentEventEscalationTransport.php	d5dad547579c3029a3c68e1ed5f150bad74a1e75	SOURCE	NO	PENDING		
-app/Features/Events/Notifications/EventChangeNoticeNotificationAdapter.php	363235ed16482e8b9057358ae717637ffba74ced	SOURCE	NO	PENDING		
+app/Features/Events/Notifications/EventChangeNoticeNotificationAdapter.php	363235ed16482e8b9057358ae717637ffba74ced	SOURCE	NO	REVIEWED	363235ed16482e8b9057358ae717637ffba74ced	Announcement and event lookup and notification dispatch boundary
 app/Features/Events/Notifications/EventEscalationNotification.php	a3f3d58f378c65ee320d591c8a01c61f6a931337	SOURCE	NO	PENDING		
-app/Features/Events/Notifications/EventNotificationService.php	08940435c75bc48a8a93dfef42cf4ff81368bd9a	SOURCE	NO	PENDING		
+app/Features/Events/Notifications/EventNotificationService.php	08940435c75bc48a8a93dfef42cf4ff81368bd9a	SOURCE	NO	IN_PROGRESS	08940435c75bc48a8a93dfef42cf4ff81368bd9a	Announcement dispatch and queue boundary examined; recipient visibility and remaining triggers open
 app/Features/Events/Notifications/EventOccurrenceReviewedNotification.php	88a2a6730c54e697570c0299241955a2d77f03c4	SOURCE	NO	PENDING		
 app/Features/Events/Notifications/EventOccurrenceReviewNotifier.php	e701c22c2b58bca7a6339ce9fb0eb5e328aa9ffd	SOURCE	NO	PENDING		
 app/Features/Events/Notifications/EventOccurrenceSubmittedNotification.php	7cb4caae5195f43e4c2e77470b423eb949ffee60	SOURCE	NO	PENDING		

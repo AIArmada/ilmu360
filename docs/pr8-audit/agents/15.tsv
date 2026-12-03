@@ -1,6 +1,6 @@
 path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evidence
-composer.json	8e3ee1f5813c93f1f50350338ffcbade421d1a97	RUNTIME_OR_CONFIG	NO	PENDING		
-composer.lock	2936f64cd93d5458def13ee48a26e740a6b223e7	RUNTIME_OR_CONFIG	NO	PENDING		
+composer.json	8e3ee1f5813c93f1f50350338ffcbade421d1a97	RUNTIME_OR_CONFIG	NO	REVIEWED	8e3ee1f5813c93f1f50350338ffcbade421d1a97	Dependency constraint, CI architecture tooling and exact installation contract reconciliation
+composer.lock	2936f64cd93d5458def13ee48a26e740a6b223e7	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	2936f64cd93d5458def13ee48a26e740a6b223e7	Runtime drift and pinned source references reconciled; eligibility and advisory audit open
 package-lock.json	2e18929e871f0a9dd478a7e565be6866115834e8	RUNTIME_OR_CONFIG	NO	PENDING		
 package.json	7e5dd866d36fd529ce1c4e0ce7d049c0fba3d6be	RUNTIME_OR_CONFIG	NO	PENDING		
 tests/.pest/shards.json	f7ffb1eb73e340ac3201cc17a53961828b8c96eb	TEST	NO	PENDING		
@@ -329,7 +329,7 @@ tests/Feature/PrayerTimeExpressionResolverTest.php	8ca742daad62ebd9ca50789407928
 tests/Feature/PrayerTimeFilterTarawihTest.php	fbf74de684cb5a6232f161036b0e41418ffcd1e9	TEST	NO	PENDING		
 tests/Feature/PrayerTimingTest.php	69dd3f5f8a339f1d4a24fe720c4e8460ca171fe3	TEST	NO	PENDING		
 tests/Feature/PrimaryOccurrenceSqlTest.php	2322a039b1ba6028e911bc1b46c079092aa5e2f2	TEST	NO	PENDING		
-tests/Feature/ProductionSeederTest.php	c31374f7642b67067b9da6fe260099226086b23c	TEST	NO	PENDING		
+tests/Feature/ProductionSeederTest.php	c31374f7642b67067b9da6fe260099226086b23c	TEST	NO	REVIEWED	c31374f7642b67067b9da6fe260099226086b23c	A14-001; existing production bootstrap coverage and unsafe seeder expectation
 tests/Feature/ProductionSpeakerSeederTest.php	98d4496a7278705c7acdbcf4dcb02e7fcba56776	TEST	NO	PENDING		
 tests/Feature/ProductSignalsTelemetryTest.php	348e4f89625c274ce15c8817c75c9cf489e78b2d	TEST	NO	PENDING		
 tests/Feature/PruneOrphanedEntitiesTest.php	88ed970729edef0ea9b0a729febb4feb1744483e	TEST	YES	PENDING		
@@ -548,7 +548,7 @@ tests/Feature/UiFeedbackExperienceTest.php	2a8fbf8d63962e6a62aa0152d951727b614f4
 tests/Feature/UniqueSlugIgnoreKeyTest.php	8c28d60203e0d0664d8b74d5aa305662de22979a	TEST	NO	PENDING		
 tests/Feature/UserRegistrationTest.php	f9045355fc04234551e81cd95a899341b4e4b6d8	TEST	NO	PENDING		
 tests/Feature/UserRestoreTest.php	26de3fe2d202efcbd0668d3be42580ef531e9e2c	TEST	YES	PENDING		
-tests/Feature/UserSeederTest.php	246f848af77180fd7c782c3ceeede4fe30cd572c	TEST	NO	PENDING		
+tests/Feature/UserSeederTest.php	246f848af77180fd7c782c3ceeede4fe30cd572c	TEST	NO	REVIEWED	246f848af77180fd7c782c3ceeede4fe30cd572c	A14-001; fixture role-seeding coverage and missing environment rejection
 tests/Feature/VenueDirectoryAddressQueriesTest.php	6855db007c21e28fb3b6a02136fcdbf74c283865	TEST	NO	PENDING		
 tests/Feature/VenueIndexTest.php	ae98f8f1329a640449be4860af494adcea391e59	TEST	NO	PENDING		
 tests/Feature/VenueLocationCascadeTest.php	07f15b783f4c8c337abb8d0feaee3e29c364d64e	TEST	NO	PENDING		

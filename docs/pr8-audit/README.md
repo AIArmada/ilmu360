@@ -85,7 +85,7 @@ Agent 15 owns the shared test inventory, but implementation agents review and mo
 
 - PENDING: no recorded complete review.
 - IN_PROGRESS: review underway.
-- REVIEWED: scope-appropriate review completed, no outstanding confirmed issue.
+- REVIEWED: scope-appropriate source review completed. Related findings can remain open in the implementation queue.
 - FIXED: confirmed issue remediated, with a finding ID and commit; required verification not yet complete.
 - VERIFIED: reviewed and applicable verification passed; cite evidence.
 - BLOCKED: record the exact obstacle, unresolved issue or dependency.
@@ -97,7 +97,9 @@ The inventory is the full tracked blob snapshot before tracker creation. New/del
 
 ## Completion gates
 
-- Every applicable path reviewed with evidence or an explicit justified disposition.
+Wave 1 closes when every applicable path has source evidence or a justified disposition, all 28 features and infrastructure boundaries are covered, cross-entry-point checks are complete, and the queue and outstanding uncertainties are reconciled. Use [the current checkpoint](WAVE_1.md) to resume.
+
+Later waves additionally require:
 - Every confirmed in-scope defect fixed, or explicit blocker recorded and escalated.
 - Every direct Commerce dependency contract checked.
 - All regression, architecture, PHPStan, Rector, Pint, dependency audit, integration, PostgreSQL/real-driver, full Pest and browser checks verified at final head.

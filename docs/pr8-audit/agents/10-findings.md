@@ -57,3 +57,11 @@ Record actual reviewed coverage, commits, commands/results, blockers and remaini
 ### Wave 1 checkpoint — GitHubIssues
 
 All 20 files in app/Features/GitHubIssues inspected at `52c4fccf12fc4ec6ae42b2e7d0ae294713452b99`; also examined actual HTTP/MCP routes, RateLimitServiceProvider, MCP provider and API regression fixtures. A10-002 and A10-003 confirmed. Follow up on external reporting privacy contract, MCP schema/validation parity, and generic MCP batch-rate limiting when reviewing their owning sections. No runtime tests executed.
+
+### A10-004 — Require persisted notification preferences before cleanup and success
+
+**Medium · Preference and delivery correctness · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `SaveNotificationPreferencesAction::handle` ignores the base preference save result. `SyncNotificationPreferenceAction::handle` ignores create/save and update outcomes. `SyncSystemEmailDestinationAction::handle` selects the kept destination ID then removes all other email destinations even if the primary row's save is vetoed. `NotificationSettingsService` already owns the account lock and transaction, but silent vetoes allow the transaction to commit partial preference updates or inconsistent destination state.
+- Implementation. Require success for each model write before continuing, throw on veto inside the existing account-locked transaction, and only prune destinations after the replacement is persisted. Keep account ID and morph predicates, inactive unverified destinations, current locale and channel normalization, and ordinary initial preference creation. Retain the catalog-bounded family and trigger passes.
+- Regression. Simulate a veto after the base preference is updated and a veto during both new and existing email destination writes. Assert aggregate rollback, retention of prior destination, no false success, and ordinary updates still work. Review together with A03-006 for the caller's settings/notification boundary. Runtime verification pending.

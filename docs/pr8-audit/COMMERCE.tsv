@@ -1,19 +1,19 @@
 package	declared_constraint	contract_status	installed_revision	evidence
-aiarmada/addressing	dev-main	PENDING		
-aiarmada/affiliates	dev-main	PENDING		
-aiarmada/authz	dev-main	PENDING		
-aiarmada/cart	dev-main	PENDING		
+aiarmada/addressing	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A07-002: geometry/owner attachment writes and address area assignment contract
+aiarmada/affiliates	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A04-004: checkout attribution conversion and profile snapshots
+aiarmada/authz	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	Organization and Identity role boundaries; scoped grants and package interaction still open
+aiarmada/cart	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A04-004: named event cart lifecycle and package rollback behavior
 aiarmada/cashier	dev-main	PENDING		
 aiarmada/cashier-chip	dev-main	PENDING		
-aiarmada/checkout	dev-main	PENDING		
-aiarmada/commerce-support	dev-main	PENDING		
+aiarmada/checkout	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A04-004: persisted session metadata, checkout replay and process boundary
+aiarmada/commerce-support	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	Explicit global request owner context and per-feature owner reset; remaining contracts open
 aiarmada/communications	dev-main	PENDING		
 aiarmada/contacting	dev-main	PENDING		
 aiarmada/engagement	dev-main	PENDING		
-aiarmada/events	dev-main	PENDING		
+aiarmada/events	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A04-003 through A04-007: dependent deletes, checkout metadata and registration exports
 aiarmada/filament-addressing	dev-main	PENDING		
 aiarmada/filament-affiliates	dev-main	PENDING		
-aiarmada/filament-authz	dev-main	PENDING		
+aiarmada/filament-authz	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A07-001: user editor membership rendering; role mutation policy requires more trace
 aiarmada/filament-commerce-support	dev-main	PENDING		
 aiarmada/filament-communications	dev-main	PENDING		
 aiarmada/filament-contacting	dev-main	PENDING		
@@ -31,16 +31,16 @@ aiarmada/filament-signals	dev-main	PENDING
 aiarmada/filament-ticketing	dev-main	PENDING		
 aiarmada/inventory	dev-main	PENDING		
 aiarmada/links	dev-main	PENDING		
-aiarmada/membership	dev-main	PENDING		
+aiarmada/membership	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A03-009 through A03-011: invitation, applicant history and evidence boundaries
 aiarmada/moderation	dev-main	PENDING		
-aiarmada/orders	dev-main	PENDING		
-aiarmada/organizations	dev-main	PENDING		
+aiarmada/orders	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A04-004: receipt/order association and downstream refund state
+aiarmada/organizations	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A07-001 and A07-002: status enum, current owner context and address write
 aiarmada/persons	dev-main	PENDING		
 aiarmada/promotions	dev-main	PENDING		
 aiarmada/references	dev-main	PENDING		
-aiarmada/referrals	dev-main	PENDING		
+aiarmada/referrals	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	Signup attribution resolves and checks live referral program; runtime contract pending
 aiarmada/rewards	dev-main	PENDING		
 aiarmada/seating	dev-main	PENDING		
 aiarmada/signals	dev-main	PENDING		
-aiarmada/ticketing	dev-main	PENDING		
+aiarmada/ticketing	dev-main	IN_PROGRESS	268721f7c90d090b9ff9e68dc6164db7d4d0b7c1	A04-004: scoped ticket state and checkout eligibility
 aiarmada/vouchers	dev-main	PENDING		

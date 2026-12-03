@@ -61,31 +61,31 @@ app/Features/DonationChannels/Services/DonationChannelCountryPolicyService.php	b
 app/Features/DonationChannels/Services/DonationChannelCountryProfileService.php	996b02d8ef004e9273118714740814508422deb5	SOURCE	NO	PENDING		
 app/Features/DonationChannels/Services/DonationChannelWorkflowService.php	ce59beac3c5dde3c8d52a45bc8cb0a7f56a03680	SOURCE	YES	PENDING		
 app/Features/DonationChannels/Services/DonationQrMediaService.php	95170436b82d45a5dd22c3aeef43ef3a9c2f0a62	SOURCE	NO	PENDING		
-app/Features/Organizations/Actions/CreateOrganizationEventAction.php	852e5d012a4b3a786d47b89479236d60b31c721a	SOURCE	NO	PENDING		
-app/Features/Organizations/Actions/SaveOrganizationAddressAction.php	792f6f3d6a3ab73b6debf1691b89c62789cc4437	SOURCE	YES	PENDING		
-app/Features/Organizations/Api/OrganizationAccess.php	43cddfe5961b7e5b83574d5d524da6aecd107279	SOURCE	NO	PENDING		
-app/Features/Organizations/Api/OrganizationCommands.php	4411c28a600b851d279ccf61f59fddf4cdd1a8ed	SOURCE	NO	PENDING		
-app/Features/Organizations/Api/OrganizationDetail.php	a06705b759dcd6c76657192d271b722935abd849	SOURCE	NO	PENDING		
-app/Features/Organizations/Api/OrganizationEventCreator.php	877307f797d2ce104edbd94714313cd2acd98eaa	SOURCE	NO	PENDING		
-app/Features/Organizations/Api/OrganizationMember.php	434e30f3f490cad3dbcc675dabb93cc9af270ac4	SOURCE	NO	PENDING		
-app/Features/Organizations/Api/OrganizationSummary.php	243fb59ab495da9f6d05ea6d71fd396f5b0ce2d4	SOURCE	NO	PENDING		
-app/Features/Organizations/Api/OrganizationWorkspace.php	dfb79a1e0deee1a2cc7bacfb0100021fa3d7dc42	SOURCE	NO	PENDING		
-app/Features/Organizations/EntryPoints/Http/OrganizationController.php	41fef98fdc085938d473344f1e9f15b44aff77b5	SOURCE	NO	PENDING		
+app/Features/Organizations/Actions/CreateOrganizationEventAction.php	852e5d012a4b3a786d47b89479236d60b31c721a	SOURCE	NO	REVIEWED	852e5d012a4b3a786d47b89479236d60b31c721a	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Actions/SaveOrganizationAddressAction.php	792f6f3d6a3ab73b6debf1691b89c62789cc4437	SOURCE	YES	REVIEWED	792f6f3d6a3ab73b6debf1691b89c62789cc4437	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Api/OrganizationAccess.php	43cddfe5961b7e5b83574d5d524da6aecd107279	SOURCE	NO	REVIEWED	43cddfe5961b7e5b83574d5d524da6aecd107279	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Api/OrganizationCommands.php	4411c28a600b851d279ccf61f59fddf4cdd1a8ed	SOURCE	NO	REVIEWED	4411c28a600b851d279ccf61f59fddf4cdd1a8ed	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Api/OrganizationDetail.php	a06705b759dcd6c76657192d271b722935abd849	SOURCE	NO	REVIEWED	a06705b759dcd6c76657192d271b722935abd849	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Api/OrganizationEventCreator.php	877307f797d2ce104edbd94714313cd2acd98eaa	SOURCE	NO	REVIEWED	877307f797d2ce104edbd94714313cd2acd98eaa	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Api/OrganizationMember.php	434e30f3f490cad3dbcc675dabb93cc9af270ac4	SOURCE	NO	REVIEWED	434e30f3f490cad3dbcc675dabb93cc9af270ac4	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Api/OrganizationSummary.php	243fb59ab495da9f6d05ea6d71fd396f5b0ce2d4	SOURCE	NO	REVIEWED	243fb59ab495da9f6d05ea6d71fd396f5b0ce2d4	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Api/OrganizationWorkspace.php	dfb79a1e0deee1a2cc7bacfb0100021fa3d7dc42	SOURCE	NO	REVIEWED	dfb79a1e0deee1a2cc7bacfb0100021fa3d7dc42	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/EntryPoints/Http/OrganizationController.php	41fef98fdc085938d473344f1e9f15b44aff77b5	SOURCE	NO	REVIEWED	41fef98fdc085938d473344f1e9f15b44aff77b5	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
 app/Features/Organizations/EntryPoints/Livewire/Pages/CreateEvent.php	11d2b26533c14279eb8283eebf98e52c1178db83	SOURCE	NO	PENDING		
 app/Features/Organizations/EntryPoints/Livewire/Pages/CreateOrganization.php	baaa7d1bed06172b26c29bb6a2e421bc5285d9a4	SOURCE	NO	PENDING		
 app/Features/Organizations/EntryPoints/Livewire/Pages/Index.php	5a4fda1131e2ca3fe8d1dc6fdf9a9ff2721dd374	SOURCE	NO	PENDING		
 app/Features/Organizations/EntryPoints/Livewire/Pages/Show.php	6ca139fc54f46a62b141f014123ca0521121d46c	SOURCE	NO	PENDING		
 app/Features/Organizations/EntryPoints/Livewire/Pages/Workspace.php	1b1cda57e25bfe5e58d5782e69e3e09d79f99f75	SOURCE	NO	PENDING		
-app/Features/Organizations/Extensions/OrganizationDonationOwnerCountry.php	eeaa87f051d27a6d11ac6148dca55ee1285937b0	SOURCE	NO	PENDING		
-app/Features/Organizations/Extensions/OrganizationMemberSubjectReader.php	166b0be8d0832113e056c535ab25b7993aab85b5	SOURCE	NO	PENDING		
-app/Features/Organizations/feature.json	c008f4d6382b8d06344dd81193d14891e017e315	SOURCE	NO	PENDING		
-app/Features/Organizations/FeatureServiceProvider.php	5281bca3035bf60a5f92cc974b55a2cab897450c	SOURCE	NO	PENDING		
-app/Features/Organizations/Routes/api.php	d3c12c76b99bbe5746d2c7261d471bc8ae6da025	SOURCE	NO	PENDING		
-app/Features/Organizations/Routes/web.php	3e7b9512310be338bc7462eb242d1dc77dac0bc2	SOURCE	NO	PENDING		
-app/Features/Organizations/Services/OrganizationAccessService.php	8cea9c49f14782c1b0fafa17e1980cb17b2852ab	SOURCE	YES	PENDING		
-app/Features/Organizations/Services/OrganizationCommandsService.php	0a20ae8b7411289ddfbec008ac00661326eaeabb	SOURCE	YES	PENDING		
-app/Features/Organizations/Services/OrganizationProfileService.php	73ba766ae103977ac697138798b795aa9d00056f	SOURCE	YES	PENDING		
-app/Features/Organizations/Services/OrganizationWorkspaceService.php	ad325ddd19d622fb2f1d7ac420f5d6c1209608ae	SOURCE	YES	PENDING		
+app/Features/Organizations/Extensions/OrganizationDonationOwnerCountry.php	eeaa87f051d27a6d11ac6148dca55ee1285937b0	SOURCE	NO	REVIEWED	eeaa87f051d27a6d11ac6148dca55ee1285937b0	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Extensions/OrganizationMemberSubjectReader.php	166b0be8d0832113e056c535ab25b7993aab85b5	SOURCE	NO	REVIEWED	166b0be8d0832113e056c535ab25b7993aab85b5	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/feature.json	c008f4d6382b8d06344dd81193d14891e017e315	SOURCE	NO	REVIEWED	c008f4d6382b8d06344dd81193d14891e017e315	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/FeatureServiceProvider.php	5281bca3035bf60a5f92cc974b55a2cab897450c	SOURCE	NO	REVIEWED	5281bca3035bf60a5f92cc974b55a2cab897450c	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Routes/api.php	d3c12c76b99bbe5746d2c7261d471bc8ae6da025	SOURCE	NO	REVIEWED	d3c12c76b99bbe5746d2c7261d471bc8ae6da025	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Routes/web.php	3e7b9512310be338bc7462eb242d1dc77dac0bc2	SOURCE	NO	REVIEWED	3e7b9512310be338bc7462eb242d1dc77dac0bc2	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Services/OrganizationAccessService.php	8cea9c49f14782c1b0fafa17e1980cb17b2852ab	SOURCE	YES	REVIEWED	8cea9c49f14782c1b0fafa17e1980cb17b2852ab	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Services/OrganizationCommandsService.php	0a20ae8b7411289ddfbec008ac00661326eaeabb	SOURCE	YES	REVIEWED	0a20ae8b7411289ddfbec008ac00661326eaeabb	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Services/OrganizationProfileService.php	73ba766ae103977ac697138798b795aa9d00056f	SOURCE	YES	REVIEWED	73ba766ae103977ac697138798b795aa9d00056f	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
+app/Features/Organizations/Services/OrganizationWorkspaceService.php	ad325ddd19d622fb2f1d7ac420f5d6c1209608ae	SOURCE	YES	REVIEWED	ad325ddd19d622fb2f1d7ac420f5d6c1209608ae	Organization canonical access, contract and package ownership; A07-001 and A07-002 where applicable
 app/Features/Places/Actions/DeleteSpaceInstitutionLinksAction.php	b2133f509b6568b8eb7249fc8b37a19836af8f51	SOURCE	NO	PENDING		
 app/Features/Places/Actions/DeleteVenueInstitutionLinksAction.php	951db9fdb8beefe77ce51613c67911b26b174220	SOURCE	NO	PENDING		
 app/Features/Places/Actions/Projection/SyncVenueDirectoryEffectsAction.php	4229e602c8c4022a842297200ed6deed0d5ce0de	SOURCE	NO	PENDING		

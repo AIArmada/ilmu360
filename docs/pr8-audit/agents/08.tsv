@@ -24,8 +24,8 @@ app/Features/Inspirations/Policies/InspirationPolicy.php	134c03c3dda7468c9250073
 app/Features/Inspirations/Queries/DatabaseInspirationReader.php	ec8ebbe4b73e150ce9c868d13fa0eedfc62d82d3	SOURCE	YES	IN_PROGRESS	ec8ebbe4b73e150ce9c868d13fa0eedfc62d82d3	Source inspected; A08-001/A08-002/A08-003 where applicable; cross-boundary checks pending
 app/Features/Inspirations/Routes/api.php	7b18281e77a15ff51a6d9a90c1f555a1d5912718	SOURCE	NO	IN_PROGRESS	7b18281e77a15ff51a6d9a90c1f555a1d5912718	Source inspected; A08-001/A08-002/A08-003 where applicable; cross-boundary checks pending
 app/Features/Inspirations/Services/InspirationAdmin.php	68ad9fa9d0ef95a1e04eddc15d0871c1ccca1a0b	SOURCE	YES	IN_PROGRESS	68ad9fa9d0ef95a1e04eddc15d0871c1ccca1a0b	Source inspected; A08-001/A08-002/A08-003 where applicable; cross-boundary checks pending
-app/Features/Prayer/Actions/BuildPrayerPreviewAction.php	e1a7dcc5e258721349d1048ffc152dc9814cc3bc	SOURCE	NO	PENDING		
-app/Features/Prayer/Actions/ResolvePrayerAnchorAction.php	daf09d1db3226328c28034d1e9fdc2276f900d3e	SOURCE	NO	PENDING		
+app/Features/Prayer/Actions/BuildPrayerPreviewAction.php	e1a7dcc5e258721349d1048ffc152dc9814cc3bc	SOURCE	NO	REVIEWED	e1a7dcc5e258721349d1048ffc152dc9814cc3bc	A08-004; provider resolution, input precedence and fallback clock labels
+app/Features/Prayer/Actions/ResolvePrayerAnchorAction.php	daf09d1db3226328c28034d1e9fdc2276f900d3e	SOURCE	NO	IN_PROGRESS	daf09d1db3226328c28034d1e9fdc2276f900d3e	A08-004; remaining provider fallback and scheduled refresh contracts
 app/Features/Prayer/Actions/ResolvePrayerStartClockAction.php	bf537c3d2b755e1bfb3fd252ce0c540e44f6ca85	SOURCE	NO	PENDING		
 app/Features/Prayer/Api/BuildPrayerPreviewAction.php	9c8497324a73176612793a415c7f26416bd263ce	SOURCE	NO	PENDING		
 app/Features/Prayer/Api/EventPrayerTime.php	74a53bf33d9c86b6b6e6aeea3a5b40d34c1b0ef0	SOURCE	NO	PENDING		
@@ -48,8 +48,8 @@ app/Features/Prayer/Api/ResolvePrayerAnchorAction.php	808f95ed83faa8b5a734386fa4
 app/Features/Prayer/Api/ResolvePrayerStartClockAction.php	14f637285e106eb069eae16cd6a67a1e932b870b	SOURCE	NO	PENDING		
 app/Features/Prayer/EntryPoints/Commands/PrayerStatsCommand.php	107adebf204903fdc2afa7a50730812360f688b0	SOURCE	NO	PENDING		
 app/Features/Prayer/EntryPoints/Commands/PrefetchPrayerTimes.php	470d95032b2dbaeea1affce48610abefa391fafb	SOURCE	NO	PENDING		
-app/Features/Prayer/EntryPoints/Http/PrayerPreviewController.php	0bb0fe3c24854931c94e01690bd885e841fc921e	SOURCE	NO	PENDING		
-app/Features/Prayer/EntryPoints/Http/PrayerPreviewRequest.php	f32b3c194ea3022a49c9b16da609b17b565c0467	SOURCE	NO	PENDING		
+app/Features/Prayer/EntryPoints/Http/PrayerPreviewController.php	0bb0fe3c24854931c94e01690bd885e841fc921e	SOURCE	NO	REVIEWED	0bb0fe3c24854931c94e01690bd885e841fc921e	Bounded input shape, zone error and preview response metadata
+app/Features/Prayer/EntryPoints/Http/PrayerPreviewRequest.php	f32b3c194ea3022a49c9b16da609b17b565c0467	SOURCE	NO	REVIEWED	f32b3c194ea3022a49c9b16da609b17b565c0467	Shared calendar validation
 app/Features/Prayer/EntryPoints/Jobs/RefreshPrayerTimes.php	c6b264fd9d12f7cfa990b16f7a29a943fa50f0e6	SOURCE	NO	PENDING		
 app/Features/Prayer/EntryPoints/Jobs/ResolveGpsZone.php	ed42c1fdfdc54b47779c3c057f820ec50bb19fe8	SOURCE	YES	PENDING		
 app/Features/Prayer/EntryPoints/Mcp/Tools/MemberPreviewEventPrayerTimeTool.php	ba3a7c050f2271edb06e85936991e35a9d579af2	SOURCE	NO	PENDING		
@@ -57,9 +57,9 @@ app/Features/Prayer/feature.json	f9a2e942d1116e8483b69e93923a9d527bbb5810	SOURCE
 app/Features/Prayer/FeatureServiceProvider.php	d56beb82ec7b35bb39cf3c4e6086c252581451be	SOURCE	NO	PENDING		
 app/Features/Prayer/Persistence/PrayerCircuitBreaker.php	0028d33be4ce16d24b28e3b208b2435daaa6d7b5	SOURCE	NO	PENDING		
 app/Features/Prayer/Persistence/PrayerMappingMetrics.php	62cca5956a6bab0d737d28702e614ddf37980ec0	SOURCE	NO	PENDING		
-app/Features/Prayer/Persistence/PrayerTimesCache.php	ad9038727e80d0fffa1e9f8b37bc36f329782872	SOURCE	NO	PENDING		
+app/Features/Prayer/Persistence/PrayerTimesCache.php	ad9038727e80d0fffa1e9f8b37bc36f329782872	SOURCE	NO	IN_PROGRESS	ad9038727e80d0fffa1e9f8b37bc36f329782872	A08-004; remaining cache invalidation and key pruning contracts
 app/Features/Prayer/Persistence/PrayerZoneMemo.php	882f8898af4869f7112c14ef67d7d12419401fbc	SOURCE	NO	PENDING		
-app/Features/Prayer/Routes/api.php	1dc6ce9180ffb368c72550d9891420b8b9696188	SOURCE	NO	PENDING		
+app/Features/Prayer/Routes/api.php	1dc6ce9180ffb368c72550d9891420b8b9696188	SOURCE	NO	REVIEWED	1dc6ce9180ffb368c72550d9891420b8b9696188	Public prayer preview throttle and route ownership
 app/Features/Prayer/Services/AladhanPrayerProvider.php	982577e06ad3675a4f9dfbc583e129a66af6a712	SOURCE	YES	PENDING		
 app/Features/Prayer/Services/DistrictZoneMatcher.php	7f705637db9f7f9cd2eafec36683b31ab84a5ab0	SOURCE	NO	PENDING		
 app/Features/Prayer/Services/JakimMirrorProvider.php	d0bccc7086d83b3ebe7a7860e76f08d29268f792	SOURCE	YES	PENDING		
@@ -74,7 +74,7 @@ app/Features/Prayer/Services/RamadanGate.php	f1fe7ba77f6027f1ebbb0c21097b3cf5b7c
 app/Features/Prayer/Services/UmmahPrayerProvider.php	760165fbf654906c07aabc2c7ea440bb9a921902	SOURCE	YES	PENDING		
 app/Features/Prayer/Support/PrayerAreaTypes.php	e4a62380d4c961e27747851442677e8f0b90478e	SOURCE	NO	PENDING		
 app/Features/Prayer/Support/PrayerLocation.php	0843dfd8cd6a2794da17171bfbb1cb69a2367451	SOURCE	NO	PENDING		
-app/Features/Prayer/Support/PrayerPreviewRules.php	76496b7d3e0eb57dde22d29275d1cde7889b7304	SOURCE	NO	PENDING		
+app/Features/Prayer/Support/PrayerPreviewRules.php	76496b7d3e0eb57dde22d29275d1cde7889b7304	SOURCE	NO	REVIEWED	76496b7d3e0eb57dde22d29275d1cde7889b7304	Date, position and zone input checks; range follow-up
 app/Features/References/Actions/ApplyReferenceContributionAction.php	ce50ffd3127aed3afd2fd1e350acbc1f0c87dfaf	SOURCE	NO	PENDING		
 app/Features/References/Actions/ChangeReferenceStatusAction.php	3e3b21abffc78e0beaad41180270a5cce9fcfa50	SOURCE	YES	PENDING		
 app/Features/References/Actions/CreateReferenceAction.php	77543531f85a3e397a35068fa5d689de75b60120	SOURCE	NO	PENDING		

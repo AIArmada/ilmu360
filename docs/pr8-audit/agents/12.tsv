@@ -117,20 +117,20 @@ app/Platform/ApiDocumentation/RequestExampleRegistry.php	e50d4fca87c5fa13005fb9d
 app/Platform/ApiDocumentation/SignalsDocsExtension.php	1994c2c334b7b4150ebf5cee38bf15be878055ed	SOURCE	NO	PENDING		
 app/Platform/ApiDocumentation/Support/OperationSchemaPatcher.php	c3f4ff7af94eb09cd31bfe9715df074e8f95b343	SOURCE	NO	PENDING		
 app/Platform/ApiDocumentation/Support/SharedSchemaFactory.php	0073254ff66bee49f9fe311f0dc2f77839c8c0f1	SOURCE	NO	PENDING		
-app/Platform/Auth/PassportKeyProvisioner.php	ba03199af9837011b8f7027bfe70d778283761f7	SOURCE	NO	PENDING		
+app/Platform/Auth/PassportKeyProvisioner.php	ba03199af9837011b8f7027bfe70d778283761f7	SOURCE	NO	REVIEWED	ba03199af9837011b8f7027bfe70d778283761f7	Local-only generation, RSA pair, lock and production failure
 app/Platform/Auth/PasswordValidationRules.php	0a82fd1922be5a2dfec65b4b93d31c38e0ec2835	SOURCE	NO	PENDING		
 app/Platform/Captcha/NullCaptchaVerifier.php	b42fce54f5d47ea82501f27ad9f2910fbed42e8d	SOURCE	NO	PENDING		
 app/Platform/Captcha/TurnstileVerifier.php	d91e1201ec81ce51b31e270fd92febae55412e55	SOURCE	YES	PENDING		
 app/Platform/Http/FrontendController.php	b2fd4cec2e9085e69f56a4415b0285426bceb1ca	SOURCE	NO	PENDING		
 app/Platform/Http/Middleware/EnsureAdminApiAccess.php	e16a123646055ae8c84b8371a664c52b8f45f0e1	SOURCE	NO	PENDING		
-app/Platform/Mcp/Commands/IssueMcpToken.php	aa4cd08f5469a978cfaa983fcf22efef993f559e	SOURCE	NO	PENDING		
-app/Platform/Mcp/EntryPoints/Http/Middleware/EnsureAdminMcpAccess.php	94507eada7163f2989ad3bf01f542e83a0c7185d	SOURCE	NO	PENDING		
-app/Platform/Mcp/EntryPoints/Http/Middleware/EnsureMemberMcpAccess.php	0800d5a3839ed7454b2e9b7e9e03c8b9364ab8ac	SOURCE	NO	PENDING		
-app/Platform/Mcp/EntryPoints/Http/OAuthRegisterController.php	29bf4f401f320981ca97a1461223a2acc80f91b9	SOURCE	YES	PENDING		
-app/Platform/Mcp/McpAuthenticatedUserResolver.php	665649d32a0c9cf13fd3f827378e2700291b9f19	SOURCE	YES	PENDING		
+app/Platform/Mcp/Commands/IssueMcpToken.php	aa4cd08f5469a978cfaa983fcf22efef993f559e	SOURCE	NO	REVIEWED	aa4cd08f5469a978cfaa983fcf22efef993f559e	Command credential issuance eligibility and bounded token metadata
+app/Platform/Mcp/EntryPoints/Http/Middleware/EnsureAdminMcpAccess.php	94507eada7163f2989ad3bf01f542e83a0c7185d	SOURCE	NO	REVIEWED	94507eada7163f2989ad3bf01f542e83a0c7185d	A12-002; real actor and admin audience checks
+app/Platform/Mcp/EntryPoints/Http/Middleware/EnsureMemberMcpAccess.php	0800d5a3839ed7454b2e9b7e9e03c8b9364ab8ac	SOURCE	NO	REVIEWED	0800d5a3839ed7454b2e9b7e9e03c8b9364ab8ac	A12-002; real actor and member audience checks
+app/Platform/Mcp/EntryPoints/Http/OAuthRegisterController.php	29bf4f401f320981ca97a1461223a2acc80f91b9	SOURCE	YES	REVIEWED	29bf4f401f320981ca97a1461223a2acc80f91b9	A12-004; metadata validation, canonical persisted client and missing throttle
+app/Platform/Mcp/McpAuthenticatedUserResolver.php	665649d32a0c9cf13fd3f827378e2700291b9f19	SOURCE	YES	REVIEWED	665649d32a0c9cf13fd3f827378e2700291b9f19	A12-003; request-scoped principal resolution and token propagation finding
 app/Platform/Mcp/McpFilePayloadNormalizer.php	6f9ed34912b075bd937ffe0f1a60450170cc1a07	SOURCE	YES	PENDING		
 app/Platform/Mcp/McpSurfaceRegistry.php	6dea390c0b97ac80b04f93b06bdba289d686c33b	SOURCE	NO	PENDING		
-app/Platform/Mcp/McpTokenManager.php	a5ac1f06a79d56533e0eb822305060401a68eee9	SOURCE	YES	PENDING		
+app/Platform/Mcp/McpTokenManager.php	a5ac1f06a79d56533e0eb822305060401a68eee9	SOURCE	YES	REVIEWED	a5ac1f06a79d56533e0eb822305060401a68eee9	A12-002; MCP role/audience tuple and principal-bound token operations
 app/Platform/Mcp/McpWriteSchemaFormatter.php	823064685633eb590ba317f1cec08ccd3105d4de	SOURCE	NO	PENDING		
 app/Platform/Mcp/Methods/Concerns/BuildsToolJsonRpcResponse.php	9b01e141aa7ca4bce1d7a70977f454393fa34e8c	SOURCE	NO	PENDING		
 app/Platform/Mcp/Methods/Concerns/LogsMcpToolExecution.php	abe1de7cdcea2c7c9b2bbf7fa1f972fd03199436	SOURCE	NO	PENDING		
@@ -152,7 +152,7 @@ app/Platform/Mcp/Tools/Admin/AdminListRelatedRecordsTool.php	7a20042e930d45787d2
 app/Platform/Mcp/Tools/Admin/AdminListResourcesTool.php	16aa384ef909bcb2bdda84de91b3cab0d06f00e5	SOURCE	NO	PENDING		
 app/Platform/Mcp/Tools/Admin/AdminUpdateRecordTool.php	1ff251c920b65ca70f3f96ea14049375877d7ffb	SOURCE	NO	PENDING		
 app/Platform/Mcp/Tools/Concerns/DefinesMcpFileDescriptorSchema.php	12afd7685b4d0dbb19f052e8446c9220027e26cf	SOURCE	NO	PENDING		
-app/Platform/Mcp/Tools/Concerns/ReadsDebugLog.php	c2360fcd86bc9ee67b0b6326a115883d9fc79bb4	SOURCE	NO	PENDING		
+app/Platform/Mcp/Tools/Concerns/ReadsDebugLog.php	c2360fcd86bc9ee67b0b6326a115883d9fc79bb4	SOURCE	NO	REVIEWED	c2360fcd86bc9ee67b0b6326a115883d9fc79bb4	Fixed log path, allowlisted fields, bounded scan and output
 app/Platform/Mcp/Tools/Member/AbstractMemberTool.php	411488db34cf90434bcec4b9a9139bba90ace497	SOURCE	NO	PENDING		
 app/Platform/Mcp/Tools/Member/AbstractMemberWriteTool.php	6ade9bf9a4a25e7e8b844183709f54f8a5fff3f1	SOURCE	NO	PENDING		
 app/Platform/Mcp/Tools/Member/MemberGetRecordActionsTool.php	b95ca6d2308cfa281dba623002e0a62a274317be	SOURCE	NO	PENDING		
@@ -167,8 +167,8 @@ app/Platform/Routing/EntryPoints/Http/SitemapController.php	53c87ab808c50dde600c
 app/Platform/Routing/PublicSlugRegistry.php	101b13924dfdd784c1947c9b4151f87631dede7a	SOURCE	NO	PENDING		
 app/Platform/Routing/PublicSlugResource.php	cb0e49948e046ce0f816dddd5110ecc709cf1a70	SOURCE	NO	PENDING		
 app/Platform/Routing/SitemapUrlProvider.php	5800a1971974a498fe5e3b38bb22026d14fc1f8f	SOURCE	NO	PENDING		
-app/Providers/FortifyServiceProvider.php	1055af24c84775d3e9c1da505debbf14d2d5d0c6	SOURCE	NO	PENDING		
-app/Providers/RateLimitServiceProvider.php	4b0358ceb18916a4e3199292255cdc20f753d010	SOURCE	YES	IN_PROGRESS	4b0358ceb18916a4e3199292255cdc20f753d010	A10-003: targeted transport-rate-limit review; full-file review pending
+app/Providers/FortifyServiceProvider.php	1055af24c84775d3e9c1da505debbf14d2d5d0c6	SOURCE	NO	REVIEWED	1055af24c84775d3e9c1da505debbf14d2d5d0c6	A03-001; A03-003; challenge, login pipeline and throttle keys
+app/Providers/RateLimitServiceProvider.php	4b0358ceb18916a4e3199292255cdc20f753d010	SOURCE	YES	IN_PROGRESS	4b0358ceb18916a4e3199292255cdc20f753d010	MCP category limit path reviewed; production locked transport and other asset-heavy budgets open
 app/Shared/Auth/AccountActor.php	aec05872c0a25537a4a5a6ace5d6174f4b3bac5b	SOURCE	NO	PENDING		
 app/Shared/Auth/AccountDirectory.php	2842a1480c4e05a82101715f0ea9b91738392c3a	SOURCE	NO	PENDING		
 app/Shared/Auth/AccountLifecycleContributor.php	ece7cd62badaee6f265494a3a484bb4bc8b068ae	SOURCE	NO	PENDING		

@@ -210,7 +210,7 @@ app/Features/Events/EntryPoints/Ui/SubmitterContactPresenter.php	6f0d8cbd4294fa0
 app/Features/Events/Queries/Data/EventListInstitutionData.php	7bb40372b1204477ac49fade74ff8db75eeab4aa	SOURCE	NO	PENDING		
 app/Features/Events/Queries/Data/EventListPersonData.php	5b0a455ca7b8c0cd1621884147756d81e00ff47d	SOURCE	NO	PENDING		
 app/Features/Events/Queries/Data/EventListVenueData.php	008793af6b468a527cb02854b4c8d341ba19ab9a	SOURCE	NO	PENDING		
-app/Features/Events/Queries/EloquentAccountEventFacts.php	cc197a14f7d762463b29c483e0d5d9991e2dbde8	SOURCE	YES	PENDING		
+app/Features/Events/Queries/EloquentAccountEventFacts.php	cc197a14f7d762463b29c483e0d5d9991e2dbde8	SOURCE	YES	IN_PROGRESS	cc197a14f7d762463b29c483e0d5d9991e2dbde8	A04-007; owner-registration ID delegation inspected; remaining fact projections open
 app/Features/Events/Queries/EventCardRelationshipProvider.php	c5e06da04f16d6ef728f6fcf608ef25abad597cc	SOURCE	NO	IN_PROGRESS	c5e06da04f16d6ef728f6fcf608ef25abad597cc	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Queries/EventCardsQuery.php	c8055daed8695336619bb740fff7b198ed6eae84	SOURCE	NO	IN_PROGRESS	c8055daed8695336619bb740fff7b198ed6eae84	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Queries/EventCategoryPresenter.php	2118214ba174e83bcf255c61e6fa4980fadf7e3f	SOURCE	NO	PENDING		

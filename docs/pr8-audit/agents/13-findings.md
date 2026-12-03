@@ -31,3 +31,15 @@ Implementation agent: record commit, commands/results and blockers here. Indepen
 ## Checkpoints
 
 Record actual reviewed coverage, commits, commands/results, blockers and remaining scope here. Keep file-level status in the TSV; do not mark all files reviewed based on a partial pass.
+
+### A13-002 — Capture media audit snapshots before the mutation
+
+**Medium · Audit integrity · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Platform/Media/AuditedMediaObserver.php` implements `ShouldHandleEventsAfterCommit` on the entire observer. Laravel's dispatcher defers each observer method for active transactions. Consequently, `deleting` queries the collection after the media row has been removed, and `updating` reads dirty/original state after the save completed. The intended before snapshots no longer describe the prior collection in transactional callers, so the resulting owner audit can omit the edit or deletion.
+- Implementation. Capture before-state synchronously in the pre-mutation events. Schedule audit differences, external notifications and irreversible removal only for a successful commit using the media connection. Freeze the data needed for each callback so subsequent edits cannot overwrite it. Preserve the existing cache invalidation and Spatie cleanup timing. Keep the rollback cleanup for new payload files in the canonical media helper. Coordinate with A08-002 and avoid a parallel media subsystem.
+- Regression. Verify a transactionally deleted item appears in the persisted owner audit's before state; verify file-name/order/collection edits and a move between owners; assert rollback leaves original files and audit unchanged; assert post-commit cleanup still runs exactly once. Runtime verification pending.
+
+### Media rollback cross-check
+
+The configured `AuditedMediaObserver` defers inherited Spatie deletion until after commit. This reduces the risk of irreversible removals on transaction rollback. A08-002 still applies to the inspiration action because its record save and explicit media clear can occur outside one owning transaction. Membership evidence deletion should keep the same after-commit guarantee.

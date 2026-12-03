@@ -42,3 +42,21 @@ Source snapshot: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`. These results refer
 | Final diff and security review | PENDING FINAL HEAD | |
 
 Skipped tests are not passes. Record final head and exact runs/commands; investigate failures without suppressing them.
+
+## Wave 1 local evidence at the matched PR head
+
+| Check | Result | Evidence |
+|---|---|---|
+| PR and source baseline | Pass | GitHub confirmed draft PR #8 at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Local source matches. Direct Git fetch is blocked by read-only Git metadata and DNS. |
+| Dune AST boundaries | Pass | `composer arch:check` completed its AST stage with 0 violations across 28 features. The following owned-write stage could not complete. |
+| Owned writes and PHPStan | Blocked | Parallel mode cannot open a loopback socket. Both serial `--debug` invocations reach Larastan bootstrap and fail on missing `Spatie\\Sluggable\\HasSlugWithUuids`. Local Sluggable is 4.0.6 and the lock specifies 6.0.1. |
+| PHP syntax screening | Pass | PHP-Parser parsed 3,132 non-Blade PHP files from app, bootstrap, config, database, routes, tests and tools with 0 parse failures. |
+| Rector | Pass for installed tooling | `vendor/bin/rector process --dry-run --debug --no-progress-bar` returned no changes and no errors. Installed dependency drift remains. |
+| Composer manifest | Pass | `composer validate --no-check-publish --no-interaction`. |
+| Composer dependency advisories | Blocked | `composer audit --locked` could not resolve the repository host. |
+| Locked dependency installation attempt | Blocked | Isolated offline install from the pinned sources could not obtain required package archives absent from the local cache. Workspace dependencies were preserved. |
+| Authentication / registration baseline tests | Blocked | One corrected filtered parallel Pest invocation targeting AuthApiTest, AuthSecurityHardeningTest and RegistrationDeletingCascadeTest failed on the same application bootstrap dependency. The browser plugin also reported loopback socket denial. |
+| HTTP route inspection | Blocked | `php artisan route:list --path=auth --no-interaction --json` hits the same bootstrap error. Route, vendor and middleware source contracts were inspected directly. |
+| Audit patch | Pass | `git diff --check` and inventory SHA/link validation. All audited changes are under `docs/pr8-audit/`. |
+
+Source-confirmed findings and pending behavioral regressions are documented in the implementation queue. These checks do not complete the independent Wave 3 verification.

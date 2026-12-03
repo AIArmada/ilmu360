@@ -606,7 +606,7 @@ path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evide
 .freebuff/project-id	01599353724baa017c72e1efb3954200b9e9394b	CONTEXT	NO	PENDING		
 .gemini/settings.json	16b855fecf53962cffbd81550b8d9337a6c8871c	CONTEXT	NO	PENDING		
 .gitattributes	e9f922488a63509191c4a36d3a866153ca65f483	RUNTIME_OR_CONFIG	NO	PENDING		
-.github/actions/setup-php-composer/action.yml	ff5725f83e731985f62802cd8ff8f8154378b5c2	RUNTIME_OR_CONFIG	NO	PENDING		
+.github/actions/setup-php-composer/action.yml	ff5725f83e731985f62802cd8ff8f8154378b5c2	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	ff5725f83e731985f62802cd8ff8f8154378b5c2	Commerce checkout pin, cache and Composer inputs reviewed; rest of CI chain open
 .github/commerce-revision	d1bebf7186a20e5aa41f0d2d7c1d115844b1f286	RUNTIME_OR_CONFIG	NO	PENDING		
 .github/copilot-instructions.md	81acec7be3712d9d23a0741404fa338154923bd5	RUNTIME_OR_CONFIG	NO	PENDING		
 .github/hooks/impeccable.json	0e9378094151f67672557d5ac467195228db8664	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -834,8 +834,8 @@ path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evide
 .github/skills/testing-best-practices/rules/security.md	3f50159aae6df6ef850ef69be6145ce3d6237db8	CONTEXT	NO	PENDING		
 .github/skills/testing-best-practices/rules/test-data.md	bbf15de4221d964dab3c53f34f52ab96fe628cd5	CONTEXT	NO	PENDING		
 .github/skills/testing-best-practices/SKILL.md	82597214f2194e0b8cf9dd792eff7b6947b0053c	CONTEXT	NO	PENDING		
-.github/workflows/fix-code-style.yml	5b9f7c9fc2a0246a00702d69fc3f07febd6a0ac4	RUNTIME_OR_CONFIG	NO	PENDING		
-.github/workflows/quality.yml	c5597b5e13e353a66207e9ac02c498da12c9e01f	RUNTIME_OR_CONFIG	NO	PENDING		
+.github/workflows/fix-code-style.yml	5b9f7c9fc2a0246a00702d69fc3f07febd6a0ac4	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	5b9f7c9fc2a0246a00702d69fc3f07febd6a0ac4	Draft trigger and write permission reviewed; external automation behavior open
+.github/workflows/quality.yml	c5597b5e13e353a66207e9ac02c498da12c9e01f	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	c5597b5e13e353a66207e9ac02c498da12c9e01f	Draft test filters, tooling and pinned Commerce setup reviewed; job privileges and final gates open
 .github/workflows/verify-final-regressions.yml	3decddc0a0058d10e51ac4c1c33a4ed51f603295	RUNTIME_OR_CONFIG	NO	PENDING		
 .github/workflows/verify-media-regressions.yml	9618a298119d5f68f4573fae4a4a9175ca08421b	RUNTIME_OR_CONFIG	NO	PENDING		
 .gitignore	47d94e769b4ec7f00eb6f2c95e36890e1b942e7b	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -971,7 +971,7 @@ AGENTS.md	0f7ee7d7286d6a6caaf50b67f64ae77c030fdf3c	CONTEXT	NO	PENDING
 artisan	c35e31d6a29f62921a8621944eb20ad162f5b2bb	RUNTIME_OR_CONFIG	NO	PENDING		
 bin/test-failures.sh	bb47bc9f4904979830169dfe079741d154568f08	RUNTIME_OR_CONFIG	NO	PENDING		
 boost.json	7c179ead78d40ee01f383d5a1b4a4899d939ada7	RUNTIME_OR_CONFIG	NO	PENDING		
-bootstrap/app.php	8891935078977fd3bce4a6a9d98e1489d5621ce0	RUNTIME_OR_CONFIG	NO	PENDING		
+bootstrap/app.php	8891935078977fd3bce4a6a9d98e1489d5621ce0	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	8891935078977fd3bce4a6a9d98e1489d5621ce0	Wave 1 auth, checkout or restoration boundary examined; full path review open
 bootstrap/cache/.gitignore	d6b7ef32c8478a48c3994dcadc86837f4371184d	RUNTIME_OR_CONFIG	NO	PENDING		
 bootstrap/providers.php	b4dac22e7993eba8c1efb328cb7c54ddf691c83c	RUNTIME_OR_CONFIG	NO	PENDING		
 CLAUDE.md	45b845ca55a887c678d041d0dfe1c4f1593a14ab	CONTEXT	NO	PENDING		
@@ -981,14 +981,14 @@ config/affiliates.php	a140e5212d41d7ee17a125ee887895107cf080ee	RUNTIME_OR_CONFIG
 config/ai.php	a1f2626f0e0b8231a99822add751eb7403103146	RUNTIME_OR_CONFIG	YES	PENDING		
 config/app.php	98e5be86397aee4e075d57dd109fc7dded517b81	RUNTIME_OR_CONFIG	NO	PENDING		
 config/audit.php	d669d5e37b2cbc51091409483ab61d28bd0cd9a9	RUNTIME_OR_CONFIG	NO	PENDING		
-config/auth.php	ca8807a7812d7757556467df4755293a66be9268	RUNTIME_OR_CONFIG	NO	PENDING		
+config/auth.php	ca8807a7812d7757556467df4755293a66be9268	RUNTIME_OR_CONFIG	NO	REVIEWED	ca8807a7812d7757556467df4755293a66be9268	Web and Passport provider roles and reset-token policy
 config/authz.php	348e3acf6e3d936d5af689ac6167f7967e632c43	RUNTIME_OR_CONFIG	NO	PENDING		
 config/blaze.php	ea6eee5743ddea4a3e1acb59034e328d6775fd9e	RUNTIME_OR_CONFIG	NO	PENDING		
 config/cache.php	8d7c4f06d0b5a42bad0cad3abf1514add58a1ab6	RUNTIME_OR_CONFIG	NO	PENDING		
 config/cart.php	8f41d84a632af53335485f90729b3bef5dbd81ee	RUNTIME_OR_CONFIG	NO	PENDING		
 config/checkout.php	1d2997cd0a575093f6847d3eea36d808d731ef42	RUNTIME_OR_CONFIG	NO	PENDING		
 config/communications.php	0ca3d2330edaba2aade128816aa2f87df2e0f035	RUNTIME_OR_CONFIG	NO	PENDING		
-config/cors.php	ec8d2d85e7d8409280fa11f643074b655c6d6d40	RUNTIME_OR_CONFIG	NO	PENDING		
+config/cors.php	ec8d2d85e7d8409280fa11f643074b655c6d6d40	RUNTIME_OR_CONFIG	NO	REVIEWED	ec8d2d85e7d8409280fa11f643074b655c6d6d40	Bearer API allowed origins and credential handling
 config/database.php	137e7056239552491827a1fd7dabb4e092a946e7	RUNTIME_OR_CONFIG	NO	PENDING		
 config/deleted-models.php	cfce96ccb399abc95a5c9ee5afb2f43ec28d6b6d	RUNTIME_OR_CONFIG	NO	PENDING		
 config/discovery.php	890ecc93a8f95405e01432ad219922efde8487fb	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1002,21 +1002,21 @@ config/filament-links.php	d867d94cf86fce26f2ec4d1b3eb2fd64e492a687	RUNTIME_OR_CO
 config/filament-panels.php	99b6ab3206a5b8b2eb7a5ce4a7729a1c5554a30e	RUNTIME_OR_CONFIG	NO	PENDING		
 config/filament-persons.php	541e01bd9d9f102eaea154d5cac0e68340ff5c38	RUNTIME_OR_CONFIG	NO	PENDING		
 config/filament-rewards.php	e0059a003388c9194f96ab448d79b3f70671e5ff	RUNTIME_OR_CONFIG	NO	PENDING		
-config/filesystems.php	ff7876701faa00a0ee4cbb3028dc440336796617	RUNTIME_OR_CONFIG	NO	PENDING		
-config/fortify.php	8a6ebb46ade1ec8717492deaf4385cea81aeda43	RUNTIME_OR_CONFIG	NO	PENDING		
+config/filesystems.php	ff7876701faa00a0ee4cbb3028dc440336796617	RUNTIME_OR_CONFIG	NO	REVIEWED	ff7876701faa00a0ee4cbb3028dc440336796617	A03-011; private app evidence and public media disk distinctions
+config/fortify.php	8a6ebb46ade1ec8717492deaf4385cea81aeda43	RUNTIME_OR_CONFIG	NO	REVIEWED	8a6ebb46ade1ec8717492deaf4385cea81aeda43	A03-001; configured confirmation, web login and verification features
 config/horizon.php	f274fb8cf31a061a45e45673c049ad095ce521b6	RUNTIME_OR_CONFIG	NO	PENDING		
 config/inventory.php	aaf3f0e448f13c3fa29e0f95ae2a55b27e7a606b	RUNTIME_OR_CONFIG	NO	PENDING		
 config/livewire.php	89e1eea8b394b3ed9f79b33ceb2b6b9a9855aa31	RUNTIME_OR_CONFIG	NO	PENDING		
 config/location.php	6f597121d5cf50218e397d3634ea9c988e98a859	RUNTIME_OR_CONFIG	NO	PENDING		
 config/logging.php	c37354b247e85ac64641e6f3a2e60e004b8aa435	RUNTIME_OR_CONFIG	NO	PENDING		
 config/mail.php	96e58c3c84d20738715f0d36faa058c13d840cdd	RUNTIME_OR_CONFIG	NO	PENDING		
-config/mcp.php	df2f81d0580b16ca1ebaae6cb2855c1b81f0ae6d	RUNTIME_OR_CONFIG	NO	PENDING		
-config/media-library.php	8385dc9e8f9e0cea1e76b04e4cdab179f72cfc90	RUNTIME_OR_CONFIG	NO	PENDING		
+config/mcp.php	df2f81d0580b16ca1ebaae6cb2855c1b81f0ae6d	RUNTIME_OR_CONFIG	NO	REVIEWED	df2f81d0580b16ca1ebaae6cb2855c1b81f0ae6d	A12-004; OAuth registration config and configured audience limits
+config/media-library.php	8385dc9e8f9e0cea1e76b04e4cdab179f72cfc90	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	8385dc9e8f9e0cea1e76b04e4cdab179f72cfc90	A03-011 and A13-002; disk and observer selected; conversion and queue integration open
 config/membership.php	cd98c036876f51a5a31439309eb91d5b1d85268d	RUNTIME_OR_CONFIG	NO	PENDING		
 config/model-states.php	5181aa5fe458a9b83a40e0a36297069f96497240	RUNTIME_OR_CONFIG	NO	PENDING		
 config/moderation.php	a27c32e46e657d30e68572786b370f5959a1cf35	RUNTIME_OR_CONFIG	NO	PENDING		
 config/notification-center.php	59a777a97f05421cb8e5519a6c464b38a631160c	RUNTIME_OR_CONFIG	NO	PENDING		
-config/octane.php	b9e653b836f6b7feac68cf96bf1c6f35938794d4	RUNTIME_OR_CONFIG	NO	PENDING		
+config/octane.php	b9e653b836f6b7feac68cf96bf1c6f35938794d4	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	b9e653b836f6b7feac68cf96bf1c6f35938794d4	Scoped resolver and cache state checked; worker runtime integration open
 config/permission.php	f5c1aefffc128b04dd68ace831623c951b6ef93d	RUNTIME_OR_CONFIG	NO	PENDING		
 config/persons.php	5c7c5b86115c3ccbc0aab53c797f6b85359800ba	RUNTIME_OR_CONFIG	NO	PENDING		
 config/prayer_zones.php	b1fb07953ba4fa9e54b4e0303a13c0f2b5cb4202	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1024,11 +1024,11 @@ config/prayer.php	d418eb321ccb49f9530589b69a5151b31de28229	RUNTIME_OR_CONFIG	NO	
 config/queue.php	030254c2a8bf7b06c411dddb6fcbab596bf62da1	RUNTIME_OR_CONFIG	NO	PENDING		
 config/referrals.php	e23dc1561d5f737d23f63eada1de15eab38924cb	RUNTIME_OR_CONFIG	NO	PENDING		
 config/rewards.php	12fb9b0e460ec7f33e27cb0efd1fbf8099257119	RUNTIME_OR_CONFIG	NO	PENDING		
-config/sanctum.php	f0079e4d0739071681dd3e0a0a4cbfee3ee7e984	RUNTIME_OR_CONFIG	NO	PENDING		
+config/sanctum.php	f0079e4d0739071681dd3e0a0a4cbfee3ee7e984	RUNTIME_OR_CONFIG	NO	REVIEWED	f0079e4d0739071681dd3e0a0a4cbfee3ee7e984	A12-002; token expiry and stateful guard configuration
 config/scout.php	18606e8d2ac553f26a3b4719488737fa2a1c5269	RUNTIME_OR_CONFIG	NO	PENDING		
 config/scramble.php	3eb0634f2e86bd39a390e24f52360d30d65a3e8a	RUNTIME_OR_CONFIG	NO	PENDING		
 config/services.php	c6a337dddb7f3ec8751f70b10c9fb8087b3d2ee7	RUNTIME_OR_CONFIG	NO	PENDING		
-config/session.php	589aab0cc150ae9a570f31332da29966ea75f93b	RUNTIME_OR_CONFIG	NO	PENDING		
+config/session.php	589aab0cc150ae9a570f31332da29966ea75f93b	RUNTIME_OR_CONFIG	NO	REVIEWED	589aab0cc150ae9a570f31332da29966ea75f93b	Session storage, encryption and cookie configuration
 config/share-cards.php	aaa5d0f998bb3752eca97f7dbb359b22a57f45a4	RUNTIME_OR_CONFIG	NO	PENDING		
 config/share-tracking.php	c900de157349506c7381ba8ecea98fda43ac36e3	RUNTIME_OR_CONFIG	NO	PENDING		
 config/signals.php	f9a5e4417187d5c6a7d0255bda0eb02130ac9213	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1065,7 +1065,7 @@ database/factories/SpaceFactory.php	28fa57aa2de65dc8600c3d3ba167813c9a74737e	RUN
 database/factories/UserFactory.php	679195de6f977d67edaf0ec58ead666f214ebde8	RUNTIME_OR_CONFIG	NO	PENDING		
 database/factories/VenueFactory.php	e4a8a16cb6fd6729b67ead758896588d238ea5d0	RUNTIME_OR_CONFIG	NO	PENDING		
 database/migrations/0001_01_00_000000_enable_postgresql_extensions.php	679a139d83e5ca95b6a1181275b620cb22704c1e	RUNTIME_OR_CONFIG	NO	PENDING		
-database/migrations/0001_01_01_000000_create_users_table.php	3f461db623c2c977bae24842aa94126dc7fc858d	RUNTIME_OR_CONFIG	NO	PENDING		
+database/migrations/0001_01_01_000000_create_users_table.php	3f461db623c2c977bae24842aa94126dc7fc858d	RUNTIME_OR_CONFIG	NO	REVIEWED	3f461db623c2c977bae24842aa94126dc7fc858d	A03-007; user fields, contact uniqueness and password reset token schema
 database/migrations/0001_01_01_000001_create_cache_table.php	06dc7a5ee782ac3a0f3f1c471b03120d87f2e655	RUNTIME_OR_CONFIG	NO	PENDING		
 database/migrations/0001_01_01_000002_create_jobs_table.php	87d3ed78f5bfe6677a6e09e6205aa898fc200cdf	RUNTIME_OR_CONFIG	NO	PENDING		
 database/migrations/2000_01_01_000080_create_currencies_table.php	e4e2351b0970f258901b55452a77a071598fab14	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1079,7 +1079,7 @@ database/migrations/2026_01_11_090449_create_media_table.php	1125d853e2a2cdabc8c
 database/migrations/2026_01_11_090456_create_audits_table.php	3392eaef04f31875241bf2c1e99bf8730a003e2a	RUNTIME_OR_CONFIG	NO	PENDING		
 database/migrations/2026_01_21_095013_create_activity_log_table.php	d9cf12d31cd7a459bda25e23fc9cac2fdfd6fd18	RUNTIME_OR_CONFIG	NO	PENDING		
 database/migrations/2026_01_23_074047_create_deleted_models_table.php	24b2fb5bcf14665c8396387dfc1aa068a1e7aec3	RUNTIME_OR_CONFIG	NO	PENDING		
-database/migrations/2026_01_25_175141_create_socialite_table.php	ab8e6c410a643f505492a97facaad8763da5e3fc	RUNTIME_OR_CONFIG	NO	PENDING		
+database/migrations/2026_01_25_175141_create_socialite_table.php	ab8e6c410a643f505492a97facaad8763da5e3fc	RUNTIME_OR_CONFIG	NO	REVIEWED	ab8e6c410a643f505492a97facaad8763da5e3fc	A03-005; uniqueness by provider subject and by account and provider
 database/migrations/2026_02_18_203551_create_inspirations_table.php	3a96bd608916f4f401123966132c9d9cc5cfbef4	RUNTIME_OR_CONFIG	NO	PENDING		
 database/migrations/2026_04_01_163339_create_slug_redirects_table.php	2513f8560a117f8a6e65b5eaf70764e9c4ce293f	RUNTIME_OR_CONFIG	NO	PENDING		
 database/migrations/2026_04_17_131610_create_oauth_auth_codes_table.php	8eefa44dbbba2032cd70428767317bcb83577dfb	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1117,7 +1117,7 @@ database/seeders/AIArmada/FoundationSeeder.php	8b17a765e2eb2c16886baa4c3f33dae19
 database/seeders/Concerns/SeedsEventLocations.php	bf1dc860b1716d6e813f498e6c3d4bc9dc877905	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/Concerns/SeedsPackageAddresses.php	e4a95683dfb82dcd296a62ce31b455adbda292a4	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/data/donation-bank-catalogs.json	18e945e46c34208296364f12b139eacf76a88d2a	RUNTIME_OR_CONFIG	NO	PENDING		
-database/seeders/DatabaseSeeder.php	55fe0c156e08b713ca9fd7e66ba8ec221115f55b	RUNTIME_OR_CONFIG	NO	PENDING		
+database/seeders/DatabaseSeeder.php	55fe0c156e08b713ca9fd7e66ba8ec221115f55b	RUNTIME_OR_CONFIG	NO	REVIEWED	55fe0c156e08b713ca9fd7e66ba8ec221115f55b	A14-001; environment switch and demo seeding call chain
 database/seeders/DonationBankCatalogSeeder.php	9610e62a99715565f168f145fecd745d5cbc0669	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/DonationChannelSeeder.php	010b6dfcf93bac245e709ab5f358a1289d0a1f97	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/EventSeeder.php	34f1aa3fa43900b75c2945bf83aa92001665f84d	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1130,7 +1130,7 @@ database/seeders/MediaLinkSeeder.php	379b2f87099739fc6ce3e7c1314c605dda050c79	RU
 database/seeders/ModerationReviewSeeder.php	083635be77cf6a5dec2567017f206a4044b5aac6	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/PermissionSeeder.php	f75bad09c7735e0112a177c9012111cb3c58d82d	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/PersonSeeder.php	65084f19831dfa0590c2098f6ae2cab7bb935192	RUNTIME_OR_CONFIG	NO	PENDING		
-database/seeders/ProductionSeeder.php	7855bec61ba5a78f85902d162baebb0a4df11f20	RUNTIME_OR_CONFIG	NO	PENDING		
+database/seeders/ProductionSeeder.php	7855bec61ba5a78f85902d162baebb0a4df11f20	RUNTIME_OR_CONFIG	NO	REVIEWED	7855bec61ba5a78f85902d162baebb0a4df11f20	A14-001; production seed dependencies
 database/seeders/ProductionSpeakerSeeder.php	7840108ce2b4ab2c8d2fde614d8f6b64ea646470	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/ReferenceSeeder.php	522871de8b7b0aa118533639ca08d1d33e452742	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/RegistrationSeeder.php	d70845aa940115f83e70927f3b7d81936e03dba2	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1145,54 +1145,54 @@ database/seeders/SpeakerEventSeeder.php	dfbc4d7ceb22c3fbacc43b1801f262b3b0e45aaf
 database/seeders/SpeakerSeeder.php	3f4cac79679f65781c7a300bb609aa462ca7ae6f	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/TitleCategorySeeder.php	f52ed6d84d1fc15459bfd63fb58d80dea686a5f3	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/TitleSeeder.php	ed73c4f3d7cf68b54c0ad2e5439e4053c74a81d7	RUNTIME_OR_CONFIG	NO	PENDING		
-database/seeders/UserSeeder.php	6386929ff9844e240f3938e226bb0a4d9a09797e	RUNTIME_OR_CONFIG	NO	PENDING		
+database/seeders/UserSeeder.php	6386929ff9844e240f3938e226bb0a4d9a09797e	RUNTIME_OR_CONFIG	NO	REVIEWED	6386929ff9844e240f3938e226bb0a4d9a09797e	A14-001; privileged fixture provisioning and repeated writes
 database/seeders/VenueSeeder.php	3695dcf8cc61b75f22baaccdca31c4acabc7c353	RUNTIME_OR_CONFIG	NO	PENDING		
 database/seeders/VenueSpaceTypeSeeder.php	f9c151c3d8ee66539300ccb83b2e084706912086	RUNTIME_OR_CONFIG	NO	PENDING		
 DESIGN.md	65e67d79734e4bbedbb1ce0661d3556d8f6e1d20	CONTEXT	NO	PENDING		
 docker-compose.yml	c8607e1f848c3cd18a8854115dd2bf7ff598b55f	RUNTIME_OR_CONFIG	NO	PENDING		
-docs/aiarmada-adoption/agent-work-queue.md	645583e8d5a24296869833a050ed006ef220ab95	CONTEXT	NO	PENDING		
+docs/aiarmada-adoption/agent-work-queue.md	645583e8d5a24296869833a050ed006ef220ab95	CONTEXT	NO	NOT_APPLICABLE	645583e8d5a24296869833a050ed006ef220ab95	Historical Markdown; no tracked runtime consumer or test reference
 docs/aiarmada-adoption/aiarmada-360-audit.html	8c522aa39ce1d135065bffe2e8f9ef1d32d2a25b	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/architecture-decisions.md	6cfcbe873453ace793ccb0be73b2f3d187b7efff	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/comprehensive-package-audit.md	ebcde9a0e9cd1803c6c40e2928aed7828533f6df	CONTEXT	NO	PENDING		
+docs/aiarmada-adoption/architecture-decisions.md	6cfcbe873453ace793ccb0be73b2f3d187b7efff	CONTEXT	NO	NOT_APPLICABLE	6cfcbe873453ace793ccb0be73b2f3d187b7efff	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/comprehensive-package-audit.md	ebcde9a0e9cd1803c6c40e2928aed7828533f6df	CONTEXT	NO	NOT_APPLICABLE	ebcde9a0e9cd1803c6c40e2928aed7828533f6df	Historical Markdown; no tracked runtime consumer or test reference
 docs/aiarmada-adoption/cutover-plan.html	9aa25d661b70da64905b55da4eeba24a2b7ca4e0	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/domain-mapping.md	809c81f14b052e98fefff061ac8c4c005f7d35a7	CONTEXT	NO	PENDING		
+docs/aiarmada-adoption/domain-mapping.md	809c81f14b052e98fefff061ac8c4c005f7d35a7	CONTEXT	NO	NOT_APPLICABLE	809c81f14b052e98fefff061ac8c4c005f7d35a7	Historical Markdown; no tracked runtime consumer or test reference
 docs/aiarmada-adoption/gap-closure-report.html	40c9ee46b4e1de9a178bb69926c2b8430aca150d	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/package-inventory.md	360fcfc1290435757e78c2d8ce34bf8eeece7200	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/paid-commerce-productization.md	78ebd3dc7119764f4e29d4f021eb2d880bd4b6cd	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-00-readiness.md	13c16862d25b94d3532ba99444eaeff82e124929	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-01-source-dependencies.md	09aa5ddb41e856c346d1f3396f099e86d683f279	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-02-package-readiness.md	c587bc633149dc4a243a25a0a894d2a7e8bf7027	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-03-foundation.md	5912bf3d43269d55b923e87c9509da121dde04ac	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-04-identity-geography-contacts-membership.md	9f10476b1feb31be132c6ae1e13f7875bdb3f268	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-05-core-domain.md	186564fd9c6748cbce2b77994615a15a1569fc15	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-06-communications.md	28494c5ba026ede27a9a068fc348bdb793413f15	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-07-commerce-capabilities.md	1790e4c2ab41a2e4735b7909f61e3d5e740e1c7d	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-07-commerce.md	d087c5177b3ee55fb73284a68a2267d0ced75105	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-08-cutover.md	a789479838a6efabcff8e22cda2bda20f741585c	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/phase-reconciliation.md	717a620a353e1326e1ded23ec06d1cd05efd8314	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/README.md	b85cdd021d184e07db2e2361ba0f740393b53e66	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/review-log.md	cd225e07e33edbe0d66c2cd910e7f59040c0bc59	CONTEXT	NO	PENDING		
-docs/aiarmada-adoption/status.md	62e11d8f427ab7501509ecbfa1ad2d723b9cc2db	CONTEXT	NO	PENDING		
+docs/aiarmada-adoption/package-inventory.md	360fcfc1290435757e78c2d8ce34bf8eeece7200	CONTEXT	NO	NOT_APPLICABLE	360fcfc1290435757e78c2d8ce34bf8eeece7200	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/paid-commerce-productization.md	78ebd3dc7119764f4e29d4f021eb2d880bd4b6cd	CONTEXT	NO	NOT_APPLICABLE	78ebd3dc7119764f4e29d4f021eb2d880bd4b6cd	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-00-readiness.md	13c16862d25b94d3532ba99444eaeff82e124929	CONTEXT	NO	NOT_APPLICABLE	13c16862d25b94d3532ba99444eaeff82e124929	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-01-source-dependencies.md	09aa5ddb41e856c346d1f3396f099e86d683f279	CONTEXT	NO	NOT_APPLICABLE	09aa5ddb41e856c346d1f3396f099e86d683f279	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-02-package-readiness.md	c587bc633149dc4a243a25a0a894d2a7e8bf7027	CONTEXT	NO	NOT_APPLICABLE	c587bc633149dc4a243a25a0a894d2a7e8bf7027	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-03-foundation.md	5912bf3d43269d55b923e87c9509da121dde04ac	CONTEXT	NO	NOT_APPLICABLE	5912bf3d43269d55b923e87c9509da121dde04ac	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-04-identity-geography-contacts-membership.md	9f10476b1feb31be132c6ae1e13f7875bdb3f268	CONTEXT	NO	NOT_APPLICABLE	9f10476b1feb31be132c6ae1e13f7875bdb3f268	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-05-core-domain.md	186564fd9c6748cbce2b77994615a15a1569fc15	CONTEXT	NO	NOT_APPLICABLE	186564fd9c6748cbce2b77994615a15a1569fc15	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-06-communications.md	28494c5ba026ede27a9a068fc348bdb793413f15	CONTEXT	NO	NOT_APPLICABLE	28494c5ba026ede27a9a068fc348bdb793413f15	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-07-commerce-capabilities.md	1790e4c2ab41a2e4735b7909f61e3d5e740e1c7d	CONTEXT	NO	NOT_APPLICABLE	1790e4c2ab41a2e4735b7909f61e3d5e740e1c7d	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-07-commerce.md	d087c5177b3ee55fb73284a68a2267d0ced75105	CONTEXT	NO	NOT_APPLICABLE	d087c5177b3ee55fb73284a68a2267d0ced75105	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-08-cutover.md	a789479838a6efabcff8e22cda2bda20f741585c	CONTEXT	NO	NOT_APPLICABLE	a789479838a6efabcff8e22cda2bda20f741585c	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/phase-reconciliation.md	717a620a353e1326e1ded23ec06d1cd05efd8314	CONTEXT	NO	NOT_APPLICABLE	717a620a353e1326e1ded23ec06d1cd05efd8314	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/README.md	b85cdd021d184e07db2e2361ba0f740393b53e66	CONTEXT	NO	NOT_APPLICABLE	b85cdd021d184e07db2e2361ba0f740393b53e66	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/review-log.md	cd225e07e33edbe0d66c2cd910e7f59040c0bc59	CONTEXT	NO	NOT_APPLICABLE	cd225e07e33edbe0d66c2cd910e7f59040c0bc59	Historical Markdown; no tracked runtime consumer or test reference
+docs/aiarmada-adoption/status.md	62e11d8f427ab7501509ecbfa1ad2d723b9cc2db	CONTEXT	NO	NOT_APPLICABLE	62e11d8f427ab7501509ecbfa1ad2d723b9cc2db	Historical Markdown; no tracked runtime consumer or test reference
 docs/analytic-plan.md	e431de67ad9cb44db194121a999fbde3355ade6e	CONTEXT	NO	PENDING		
 docs/application-route-audit.md	2e488e0586c835a9e409884f2bc207a31fe1b868	CONTEXT	NO	PENDING		
 docs/architecture-product-roadmap-adr.md	d007d94601c2e4654c14c25d88ffd4bd97e2fa36	CONTEXT	NO	PENDING		
 docs/bug-hunt-report-2026-09-17.md	86bd6f590158ca774c25c41424699bc779738d27	CONTEXT	NO	PENDING		
 docs/CHATGPT_FILE_PARAMS_INTEGRATION.md	c85d8cc00de39c2c38a0266c38243336e304fb42	CONTEXT	NO	PENDING		
 docs/ci-failure-report-45123524661.md	451c1754505db25ed70cd26a4ab30b5fd73b1375	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/00-progress-ledger.md	7a1784aa8b98d916a8b535e9f1409bcfe103abb6	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/01-executive-summary.md	30fc464374f4f697e157c3243724d80d4be8b256	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/02-package-inventory.md	860df57645ec301fa4f14c8626dad0e5e4799406	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/03-adoption-matrix.md	ff6839cfa3cf3af1ff7eaa3159f3cc9edae258e0	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/04-migration-gap-analysis.md	0203280d1a8802a3ed72963723bde1b12d9c0047	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/05-model-gap-analysis.md	d05b493f30d7ec94b95a52f7d85b326d6f26dc29	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/06-actions-services-flow-analysis.md	f297b006652cc8b2507bfac423021db700952d08	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/07-filament-admin-adoption-analysis.md	ebfdc69a5165d162624a562659a5a3556384f099	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/08-test-verification-plan.md	b49f5ef4623313127020b4d1a85662c3a8c8ff26	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/09-deletion-candidates.md	3e82290559224fe4d56b96e2b717903088794f57	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/10-remediation-backlog.md	0be3d8caad3886b0c153ab78843f9a0f1506f9d8	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/11-next-agent-brief.md	a247f356ea5825ecdcc43e58f81ea1964baee2a8	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/12-communications-cutover-plan.md	e13c882e0805d592539696f7a5211faa0b188485	CONTEXT	NO	PENDING		
-docs/commerce-aiarmada-adoption-assessment/13-thin-models-architecture-plan.md	0076c3bbd2f2069f200f71dc8e5318191a117d87	CONTEXT	NO	PENDING		
+docs/commerce-aiarmada-adoption-assessment/00-progress-ledger.md	7a1784aa8b98d916a8b535e9f1409bcfe103abb6	CONTEXT	NO	NOT_APPLICABLE	7a1784aa8b98d916a8b535e9f1409bcfe103abb6	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/01-executive-summary.md	30fc464374f4f697e157c3243724d80d4be8b256	CONTEXT	NO	NOT_APPLICABLE	30fc464374f4f697e157c3243724d80d4be8b256	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/02-package-inventory.md	860df57645ec301fa4f14c8626dad0e5e4799406	CONTEXT	NO	NOT_APPLICABLE	860df57645ec301fa4f14c8626dad0e5e4799406	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/03-adoption-matrix.md	ff6839cfa3cf3af1ff7eaa3159f3cc9edae258e0	CONTEXT	NO	NOT_APPLICABLE	ff6839cfa3cf3af1ff7eaa3159f3cc9edae258e0	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/04-migration-gap-analysis.md	0203280d1a8802a3ed72963723bde1b12d9c0047	CONTEXT	NO	NOT_APPLICABLE	0203280d1a8802a3ed72963723bde1b12d9c0047	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/05-model-gap-analysis.md	d05b493f30d7ec94b95a52f7d85b326d6f26dc29	CONTEXT	NO	NOT_APPLICABLE	d05b493f30d7ec94b95a52f7d85b326d6f26dc29	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/06-actions-services-flow-analysis.md	f297b006652cc8b2507bfac423021db700952d08	CONTEXT	NO	NOT_APPLICABLE	f297b006652cc8b2507bfac423021db700952d08	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/07-filament-admin-adoption-analysis.md	ebfdc69a5165d162624a562659a5a3556384f099	CONTEXT	NO	NOT_APPLICABLE	ebfdc69a5165d162624a562659a5a3556384f099	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/08-test-verification-plan.md	b49f5ef4623313127020b4d1a85662c3a8c8ff26	CONTEXT	NO	NOT_APPLICABLE	b49f5ef4623313127020b4d1a85662c3a8c8ff26	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/09-deletion-candidates.md	3e82290559224fe4d56b96e2b717903088794f57	CONTEXT	NO	NOT_APPLICABLE	3e82290559224fe4d56b96e2b717903088794f57	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/10-remediation-backlog.md	0be3d8caad3886b0c153ab78843f9a0f1506f9d8	CONTEXT	NO	NOT_APPLICABLE	0be3d8caad3886b0c153ab78843f9a0f1506f9d8	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/11-next-agent-brief.md	a247f356ea5825ecdcc43e58f81ea1964baee2a8	CONTEXT	NO	NOT_APPLICABLE	a247f356ea5825ecdcc43e58f81ea1964baee2a8	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/12-communications-cutover-plan.md	e13c882e0805d592539696f7a5211faa0b188485	CONTEXT	NO	NOT_APPLICABLE	e13c882e0805d592539696f7a5211faa0b188485	Historical Markdown; no tracked runtime consumer or test reference
+docs/commerce-aiarmada-adoption-assessment/13-thin-models-architecture-plan.md	0076c3bbd2f2069f200f71dc8e5318191a117d87	CONTEXT	NO	NOT_APPLICABLE	0076c3bbd2f2069f200f71dc8e5318191a117d87	Historical Markdown; no tracked runtime consumer or test reference
 docs/commerce-package-deep-functional-comparison.md	ed6f3ecab3ec7ed0a25a9dcf7a0a1441a8265c92	CONTEXT	NO	PENDING		
 docs/commerce-package-readiness-reassessment.md	67f3be3de680d88cfdf940537881ce713a03530b	CONTEXT	NO	PENDING		
 docs/commerce-package-refactor-perspective.md	b0b4e4c06fb25eb67c5b6044ab739b152925a53e	CONTEXT	NO	PENDING		
@@ -1229,17 +1229,17 @@ docs/MVP_CHECKLIST.md	a7c68588b8a68021f4e6f9bc7d0f21baed8885cf	CONTEXT	NO	PENDIN
 docs/operations/dakwah-operations.md	5e726fb49c72bffb31223be9c11acef6094023f9	CONTEXT	NO	PENDING		
 docs/parses-postgres-timestamps-report.md	39ac3ce98098ead33ce878673825fff03f7d1c67	CONTEXT	NO	PENDING		
 docs/private-organization-tenancy-feasibility-report.md	1f8f2f85928d4d3adc1d732dbde6b7da3589e844	CONTEXT	NO	PENDING		
-docs/repo-analysis/cultural-impact-scenarios.md	796cc8253fccef0ae4b430391dd23b155a96511b	CONTEXT	NO	PENDING		
+docs/repo-analysis/cultural-impact-scenarios.md	796cc8253fccef0ae4b430391dd23b155a96511b	CONTEXT	NO	NOT_APPLICABLE	796cc8253fccef0ae4b430391dd23b155a96511b	Historical Markdown; no tracked runtime consumer or test reference
 docs/repo-analysis/executive-1-page.md	5654ba5bc2bf856814cf0f1fc1e8c33d2de83b93	CONTEXT	NO	PENDING		
-docs/repo-analysis/executive-2-page.md	336d3e160fd8ba34ea8b7c80ad8afd20be11a330	CONTEXT	NO	PENDING		
+docs/repo-analysis/executive-2-page.md	336d3e160fd8ba34ea8b7c80ad8afd20be11a330	CONTEXT	NO	NOT_APPLICABLE	336d3e160fd8ba34ea8b7c80ad8afd20be11a330	Historical Markdown; no tracked runtime consumer or test reference
 docs/repo-analysis/founder-pitch-1-page-ms.md	b8ab761dd0c3aa18737e32f69f447e6eb5030393	CONTEXT	NO	PENDING		
 docs/repo-analysis/founder-pitch-1-page.md	e3cc35c769cfbbe38695160d2210e71e82d16f4d	CONTEXT	NO	PENDING		
-docs/repo-analysis/phase-01-to-03-foundation.md	5ee6bbbb160911ab2c8573539430a19001b937f4	CONTEXT	NO	PENDING		
-docs/repo-analysis/phase-04-to-07-problem-user-value.md	d5394a4741be1a1cb9a13661e246787df7e1afcc	CONTEXT	NO	PENDING		
-docs/repo-analysis/phase-08-to-12-dependency-ux-tech.md	634ff03c2d3a9e38ef5481da5ecc110ac18df8f0	CONTEXT	NO	PENDING		
-docs/repo-analysis/phase-13-to-18-business-strategy-verdict.md	46067dde6df45d9e79c1166db5df7e2ee5703c66	CONTEXT	NO	PENDING		
-docs/repo-analysis/README.md	56c73a2d8cbe2fc0a18de8de497194d806959eaf	CONTEXT	NO	PENDING		
-docs/repo-analysis/spoken-pitch-2min-ilmu360.md	30c5c03b2aaa132194de74eac183ca6eb27dd638	CONTEXT	NO	PENDING		
+docs/repo-analysis/phase-01-to-03-foundation.md	5ee6bbbb160911ab2c8573539430a19001b937f4	CONTEXT	NO	NOT_APPLICABLE	5ee6bbbb160911ab2c8573539430a19001b937f4	Historical Markdown; no tracked runtime consumer or test reference
+docs/repo-analysis/phase-04-to-07-problem-user-value.md	d5394a4741be1a1cb9a13661e246787df7e1afcc	CONTEXT	NO	NOT_APPLICABLE	d5394a4741be1a1cb9a13661e246787df7e1afcc	Historical Markdown; no tracked runtime consumer or test reference
+docs/repo-analysis/phase-08-to-12-dependency-ux-tech.md	634ff03c2d3a9e38ef5481da5ecc110ac18df8f0	CONTEXT	NO	NOT_APPLICABLE	634ff03c2d3a9e38ef5481da5ecc110ac18df8f0	Historical Markdown; no tracked runtime consumer or test reference
+docs/repo-analysis/phase-13-to-18-business-strategy-verdict.md	46067dde6df45d9e79c1166db5df7e2ee5703c66	CONTEXT	NO	NOT_APPLICABLE	46067dde6df45d9e79c1166db5df7e2ee5703c66	Historical Markdown; no tracked runtime consumer or test reference
+docs/repo-analysis/README.md	56c73a2d8cbe2fc0a18de8de497194d806959eaf	CONTEXT	NO	NOT_APPLICABLE	56c73a2d8cbe2fc0a18de8de497194d806959eaf	Historical Markdown; no tracked runtime consumer or test reference
+docs/repo-analysis/spoken-pitch-2min-ilmu360.md	30c5c03b2aaa132194de74eac183ca6eb27dd638	CONTEXT	NO	NOT_APPLICABLE	30c5c03b2aaa132194de74eac183ca6eb27dd638	Historical Markdown; no tracked runtime consumer or test reference
 docs/reverse-engineered-prd.md	7bf1cc77a19a7d42baf1039dcd55b22d9b54879b	CONTEXT	NO	PENDING		
 docs/share-rewards-gaps-and-closure.md	36def6c1ee23e9a7500d167c740129b807b63576	CONTEXT	NO	PENDING		
 docs/space-model-review-report.md	980ed19530cf5bf26460068dd953c6bc2cbeab70	CONTEXT	NO	PENDING		
@@ -1260,30 +1260,30 @@ docs/superpowers/specs/2026-07-25-person-package-cutover-design.md	80fe9096a67a5
 docs/superpowers/specs/2026-11-07-legal-heroes-design.md	a655e0f87a5b1a47f947a3356adc83821e24e61f	CONTEXT	NO	PENDING		
 docs/trash/ILMU360_API_MCP_FILAMENT_CRUD_COMPARISON.json	69feca0143c3453906a02580f6460f04a6b62f00	CONTEXT	NO	PENDING		
 docs/trash/ILMU360_API_MCP_FILAMENT_CRUD_COMPARISON.json 18-27-49-207.json	8d9ea168753bd5db06d9a767a3b42b181ec65568	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_API_MCP_FILAMENT_CRUD_COMPARISON.md	41def51480f239875970d532c98525cf8a834636	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_API_MCP_FILAMENT_CRUD_COMPARISON.md 18-27-49-207.md	dfa49c05abdf4b3fd8df129856df50bad10c36b4	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_EVENT_DOMAIN_UNDERSTANDING.md	8215b1f2f69349c4faf1d5ddbfa7266129cc51b1	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_EVENT_DOMAIN_UNDERSTANDING.md 18-27-49-207.md	8215b1f2f69349c4faf1d5ddbfa7266129cc51b1	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_ADMIN_AGENT_GUIDE.md	3b418f836bdd52d85369a0578acae3533604f4ca	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_ADMIN_AGENT_GUIDE.md 18-27-49-207.md	3b418f836bdd52d85369a0578acae3533604f4ca	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_EVENT_CSV_JSON_CREATION_GUIDE.md	e214c9f3630464802b64a55f0e7c57a7537a7268	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_EVENT_CSV_JSON_CREATION_GUIDE.md 18-27-49-207.md	e214c9f3630464802b64a55f0e7c57a7537a7268	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_GUIDE.md	5d0fdaad9cca44c99837ac41a1c104b94a788434	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_GUIDE.md 18-27-49-206.md	91f22818c80bc0a083853488868d4385a3af975e	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_MEMBER_AGENT_GUIDE.md	44f2403c3f2405056f640b2aa59e47c0939f819b	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_MEMBER_AGENT_GUIDE.md 18-27-49-207.md	44f2403c3f2405056f640b2aa59e47c0939f819b	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_TOOL_EXAMPLES.md	e6062f66894b60884fd3b63293fdb583c9a95441	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MCP_TOOL_EXAMPLES.md 18-27-49-207.md	e6062f66894b60884fd3b63293fdb583c9a95441	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MOBILE_API_REFERENCE.md	d46403b35a6903b072cf3657d569496ae7097517	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MOBILE_API_REFERENCE.md 18-27-49-206.md	14f3c0bfa05ca89aea176fdaeb4b2366925e8b90	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MVP_STATUS.md	555d1f4c6a0c36fcec0e9ee2b013db2d3d2b95e8	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_MVP_STATUS.md 18-27-49-207.md	555d1f4c6a0c36fcec0e9ee2b013db2d3d2b95e8	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_REVIEW_AND_ENHANCEMENT_PLAN.md	9eb92fbd7a995cb9cbff11a9243778f399c7f607	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_REVIEW_AND_ENHANCEMENT_PLAN.md 18-27-49-207.md	9eb92fbd7a995cb9cbff11a9243778f399c7f607	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_TECHNICAL_DOCUMENTATION.md	9c2ab012903eea490f8d788f982a3006bf8afa7a	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_TECHNICAL_DOCUMENTATION.md 18-27-49-207.md	9c2ab012903eea490f8d788f982a3006bf8afa7a	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_VISITOR_GUIDE.md	8a37f70e541bb95ae5a4fe6d513fb648d5cd36ae	CONTEXT	NO	PENDING		
-docs/trash/ILMU360_VISITOR_GUIDE.md 18-27-49-206.md	8a37f70e541bb95ae5a4fe6d513fb648d5cd36ae	CONTEXT	NO	PENDING		
+docs/trash/ILMU360_API_MCP_FILAMENT_CRUD_COMPARISON.md	41def51480f239875970d532c98525cf8a834636	CONTEXT	NO	NOT_APPLICABLE	41def51480f239875970d532c98525cf8a834636	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_API_MCP_FILAMENT_CRUD_COMPARISON.md 18-27-49-207.md	dfa49c05abdf4b3fd8df129856df50bad10c36b4	CONTEXT	NO	NOT_APPLICABLE	dfa49c05abdf4b3fd8df129856df50bad10c36b4	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_EVENT_DOMAIN_UNDERSTANDING.md	8215b1f2f69349c4faf1d5ddbfa7266129cc51b1	CONTEXT	NO	NOT_APPLICABLE	8215b1f2f69349c4faf1d5ddbfa7266129cc51b1	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_EVENT_DOMAIN_UNDERSTANDING.md 18-27-49-207.md	8215b1f2f69349c4faf1d5ddbfa7266129cc51b1	CONTEXT	NO	NOT_APPLICABLE	8215b1f2f69349c4faf1d5ddbfa7266129cc51b1	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_ADMIN_AGENT_GUIDE.md	3b418f836bdd52d85369a0578acae3533604f4ca	CONTEXT	NO	NOT_APPLICABLE	3b418f836bdd52d85369a0578acae3533604f4ca	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_ADMIN_AGENT_GUIDE.md 18-27-49-207.md	3b418f836bdd52d85369a0578acae3533604f4ca	CONTEXT	NO	NOT_APPLICABLE	3b418f836bdd52d85369a0578acae3533604f4ca	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_EVENT_CSV_JSON_CREATION_GUIDE.md	e214c9f3630464802b64a55f0e7c57a7537a7268	CONTEXT	NO	NOT_APPLICABLE	e214c9f3630464802b64a55f0e7c57a7537a7268	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_EVENT_CSV_JSON_CREATION_GUIDE.md 18-27-49-207.md	e214c9f3630464802b64a55f0e7c57a7537a7268	CONTEXT	NO	NOT_APPLICABLE	e214c9f3630464802b64a55f0e7c57a7537a7268	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_GUIDE.md	5d0fdaad9cca44c99837ac41a1c104b94a788434	CONTEXT	NO	NOT_APPLICABLE	5d0fdaad9cca44c99837ac41a1c104b94a788434	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_GUIDE.md 18-27-49-206.md	91f22818c80bc0a083853488868d4385a3af975e	CONTEXT	NO	NOT_APPLICABLE	91f22818c80bc0a083853488868d4385a3af975e	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_MEMBER_AGENT_GUIDE.md	44f2403c3f2405056f640b2aa59e47c0939f819b	CONTEXT	NO	NOT_APPLICABLE	44f2403c3f2405056f640b2aa59e47c0939f819b	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_MEMBER_AGENT_GUIDE.md 18-27-49-207.md	44f2403c3f2405056f640b2aa59e47c0939f819b	CONTEXT	NO	NOT_APPLICABLE	44f2403c3f2405056f640b2aa59e47c0939f819b	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_TOOL_EXAMPLES.md	e6062f66894b60884fd3b63293fdb583c9a95441	CONTEXT	NO	NOT_APPLICABLE	e6062f66894b60884fd3b63293fdb583c9a95441	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MCP_TOOL_EXAMPLES.md 18-27-49-207.md	e6062f66894b60884fd3b63293fdb583c9a95441	CONTEXT	NO	NOT_APPLICABLE	e6062f66894b60884fd3b63293fdb583c9a95441	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MOBILE_API_REFERENCE.md	d46403b35a6903b072cf3657d569496ae7097517	CONTEXT	NO	NOT_APPLICABLE	d46403b35a6903b072cf3657d569496ae7097517	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MOBILE_API_REFERENCE.md 18-27-49-206.md	14f3c0bfa05ca89aea176fdaeb4b2366925e8b90	CONTEXT	NO	NOT_APPLICABLE	14f3c0bfa05ca89aea176fdaeb4b2366925e8b90	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MVP_STATUS.md	555d1f4c6a0c36fcec0e9ee2b013db2d3d2b95e8	CONTEXT	NO	NOT_APPLICABLE	555d1f4c6a0c36fcec0e9ee2b013db2d3d2b95e8	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_MVP_STATUS.md 18-27-49-207.md	555d1f4c6a0c36fcec0e9ee2b013db2d3d2b95e8	CONTEXT	NO	NOT_APPLICABLE	555d1f4c6a0c36fcec0e9ee2b013db2d3d2b95e8	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_REVIEW_AND_ENHANCEMENT_PLAN.md	9eb92fbd7a995cb9cbff11a9243778f399c7f607	CONTEXT	NO	NOT_APPLICABLE	9eb92fbd7a995cb9cbff11a9243778f399c7f607	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_REVIEW_AND_ENHANCEMENT_PLAN.md 18-27-49-207.md	9eb92fbd7a995cb9cbff11a9243778f399c7f607	CONTEXT	NO	NOT_APPLICABLE	9eb92fbd7a995cb9cbff11a9243778f399c7f607	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_TECHNICAL_DOCUMENTATION.md	9c2ab012903eea490f8d788f982a3006bf8afa7a	CONTEXT	NO	NOT_APPLICABLE	9c2ab012903eea490f8d788f982a3006bf8afa7a	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_TECHNICAL_DOCUMENTATION.md 18-27-49-207.md	9c2ab012903eea490f8d788f982a3006bf8afa7a	CONTEXT	NO	NOT_APPLICABLE	9c2ab012903eea490f8d788f982a3006bf8afa7a	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_VISITOR_GUIDE.md	8a37f70e541bb95ae5a4fe6d513fb648d5cd36ae	CONTEXT	NO	NOT_APPLICABLE	8a37f70e541bb95ae5a4fe6d513fb648d5cd36ae	Historical Markdown; no tracked runtime consumer or test reference
+docs/trash/ILMU360_VISITOR_GUIDE.md 18-27-49-206.md	8a37f70e541bb95ae5a4fe6d513fb648d5cd36ae	CONTEXT	NO	NOT_APPLICABLE	8a37f70e541bb95ae5a4fe6d513fb648d5cd36ae	Historical Markdown; no tracked runtime consumer or test reference
 lang/en/auth.php	6598e2c0607332658ab9d429e86b2da1130f2326	RUNTIME_OR_CONFIG	NO	PENDING		
 lang/en/pagination.php	d48141187786931ec2cf8645e384be7878c7dc53	RUNTIME_OR_CONFIG	NO	PENDING		
 lang/en/passwords.php	fad3a7d72a0d5aca0a2906952356f95879ccfb2e	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1297,436 +1297,436 @@ PRODUCT.md	5635345dc8ca59781f0e912d1410bbef8a1c2af0	CONTEXT	NO	PENDING
 public/.htaccess	b574a597daf309b383dc2dc2bd1e5362630e2531	RUNTIME_OR_CONFIG	NO	PENDING		
 public/css/filament/filament/app.css	18a35ad1fb8772e2ad9333877f4c69faa985cc05	RUNTIME_OR_CONFIG	NO	PENDING		
 public/css/ysfkaya/filament-phone-input/filament-phone-input.css	79a2c8742164786854f8bb8325b4fde85e0b4ff3	RUNTIME_OR_CONFIG	NO	PENDING		
-public/favicon.ico	cd603c2acde56e60666b4edd3948dd2eb87ef2f8	ASSET	NO	PENDING		
+public/favicon.ico	cd603c2acde56e60666b4edd3948dd2eb87ef2f8	ASSET	NO	NOT_APPLICABLE	cd603c2acde56e60666b4edd3948dd2eb87ef2f8	Static image/font; binary signature or inert XML checked; no application logic
 public/favicon.png	61d0d75e3081274b47954981095ce7038e420efa	ASSET	NO	PENDING		
 public/fonts/filament/filament/inter/index.css	62736da24058d12e4c9435acfe59632acd21d6be	RUNTIME_OR_CONFIG	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-ASVAGXXE.woff2	0ba164bb6d523043af8acafd7a67d0a894861eba	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-IYF56FF6.woff2	de83a9c7418a1121c8a59bbc7002c69c43cbe76a	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-SP7Z6XGK.woff2	c33b4fb7d5be949318d367586607fbd96898280f	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-XKHXBTUO.woff2	a61a0be57fbc830196e18e6c35fdf7ae5f59274e	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-DR6K5BQD.woff2	d98981852ace846c1f571ba416cb6be56f079ad5	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-EWLSKVKN.woff2	83a6f10f229044962edd49683218d23f903ff32f	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-JEOLYBOO.woff2	d750914763177b95070fba3dc83c3d4466919c01	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-R5CMSONN.woff2	b655a438842b6890ff66d98ecfc76a04de64b15a	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-7GGTF7EK.woff2	cf56a71f10067991094d2fcee34746afb5819ef6	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-A2J6H3EX.woff2	f3ac9dd725147ea13dc5b69c62594e18ad41f525	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-EOVOK2B5.woff2	6e7141f886ce8859ab302717ef13cd06a4810809	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-ZEVLMORV.woff2	9117b5b040d55b60aa472c39d8f3630d109f6ed5	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-wght-normal-AXVTPQD5.woff2	eb38b38ea077b5d58f9c998955e33c8974eb527f	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-wght-normal-IRE366VL.woff2	024f0770326a416e2e8da7ea541959bc049c29d1	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-wght-normal-N43DBLU2.woff2	907b4a4d7a5e0f892208ad307f2fb002050915d8	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-greek-wght-normal-ZABHMKQG.woff2	0d96bfa954be3c70b30d62a82c2eb120d3fe7f4a	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-5SRY4DMZ.woff2	887153b8164dc5817d26d565eebe9034ba101f7d	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-GZCIV3NH.woff2	3df865d7f007da9783223387e875bfc1b6f48c0d	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-HA22NDSG.woff2	479d010d2902fa3a5b48e84a973db1978b2e9949	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-ZIT2UBIY.woff2	bef4cf5361c503ecf210e418df0a78ee0a419181	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-wght-normal-DIHYUR35.woff2	ceb9aba88693cb89b06e1fc05b681ca91eef4c98	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-wght-normal-NRMW37G5.woff2	d15208de03cd1ad7c5199f0a0ce915fe841e4722	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-wght-normal-O25CN4JL.woff2	798d6d9f6cabc933d82f43e47a58b43835e4b631	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-latin-wght-normal-OPIJAQLS.woff2	40255432a3c6104bf0a82574eaa1d754ec55ab67	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-vietnamese-wght-normal-CE5GGD3W.woff2	a40c4699cb23a398332b639e0cb2291499943e11	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-vietnamese-wght-normal-TWG5UU7E.woff2	ce21ca172eabc84c2ad452ae1e254ad6ba5c30c3	ASSET	NO	PENDING		
-public/fonts/filament/filament/inter/inter-vietnamese-wght-normal-VWEHJHBA.woff2	6974b16a7ece1f5b6de03d6b2fdbcaf97b32a081	ASSET	NO	PENDING		
+public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-ASVAGXXE.woff2	0ba164bb6d523043af8acafd7a67d0a894861eba	ASSET	NO	NOT_APPLICABLE	0ba164bb6d523043af8acafd7a67d0a894861eba	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-IYF56FF6.woff2	de83a9c7418a1121c8a59bbc7002c69c43cbe76a	ASSET	NO	NOT_APPLICABLE	de83a9c7418a1121c8a59bbc7002c69c43cbe76a	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-SP7Z6XGK.woff2	c33b4fb7d5be949318d367586607fbd96898280f	ASSET	NO	NOT_APPLICABLE	c33b4fb7d5be949318d367586607fbd96898280f	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-cyrillic-ext-wght-normal-XKHXBTUO.woff2	a61a0be57fbc830196e18e6c35fdf7ae5f59274e	ASSET	NO	NOT_APPLICABLE	a61a0be57fbc830196e18e6c35fdf7ae5f59274e	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-DR6K5BQD.woff2	d98981852ace846c1f571ba416cb6be56f079ad5	ASSET	NO	NOT_APPLICABLE	d98981852ace846c1f571ba416cb6be56f079ad5	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-EWLSKVKN.woff2	83a6f10f229044962edd49683218d23f903ff32f	ASSET	NO	NOT_APPLICABLE	83a6f10f229044962edd49683218d23f903ff32f	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-JEOLYBOO.woff2	d750914763177b95070fba3dc83c3d4466919c01	ASSET	NO	NOT_APPLICABLE	d750914763177b95070fba3dc83c3d4466919c01	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-cyrillic-wght-normal-R5CMSONN.woff2	b655a438842b6890ff66d98ecfc76a04de64b15a	ASSET	NO	NOT_APPLICABLE	b655a438842b6890ff66d98ecfc76a04de64b15a	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-7GGTF7EK.woff2	cf56a71f10067991094d2fcee34746afb5819ef6	ASSET	NO	NOT_APPLICABLE	cf56a71f10067991094d2fcee34746afb5819ef6	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-A2J6H3EX.woff2	f3ac9dd725147ea13dc5b69c62594e18ad41f525	ASSET	NO	NOT_APPLICABLE	f3ac9dd725147ea13dc5b69c62594e18ad41f525	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-EOVOK2B5.woff2	6e7141f886ce8859ab302717ef13cd06a4810809	ASSET	NO	NOT_APPLICABLE	6e7141f886ce8859ab302717ef13cd06a4810809	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-ext-wght-normal-ZEVLMORV.woff2	9117b5b040d55b60aa472c39d8f3630d109f6ed5	ASSET	NO	NOT_APPLICABLE	9117b5b040d55b60aa472c39d8f3630d109f6ed5	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-wght-normal-AXVTPQD5.woff2	eb38b38ea077b5d58f9c998955e33c8974eb527f	ASSET	NO	NOT_APPLICABLE	eb38b38ea077b5d58f9c998955e33c8974eb527f	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-wght-normal-IRE366VL.woff2	024f0770326a416e2e8da7ea541959bc049c29d1	ASSET	NO	NOT_APPLICABLE	024f0770326a416e2e8da7ea541959bc049c29d1	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-wght-normal-N43DBLU2.woff2	907b4a4d7a5e0f892208ad307f2fb002050915d8	ASSET	NO	NOT_APPLICABLE	907b4a4d7a5e0f892208ad307f2fb002050915d8	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-greek-wght-normal-ZABHMKQG.woff2	0d96bfa954be3c70b30d62a82c2eb120d3fe7f4a	ASSET	NO	NOT_APPLICABLE	0d96bfa954be3c70b30d62a82c2eb120d3fe7f4a	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-5SRY4DMZ.woff2	887153b8164dc5817d26d565eebe9034ba101f7d	ASSET	NO	NOT_APPLICABLE	887153b8164dc5817d26d565eebe9034ba101f7d	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-GZCIV3NH.woff2	3df865d7f007da9783223387e875bfc1b6f48c0d	ASSET	NO	NOT_APPLICABLE	3df865d7f007da9783223387e875bfc1b6f48c0d	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-HA22NDSG.woff2	479d010d2902fa3a5b48e84a973db1978b2e9949	ASSET	NO	NOT_APPLICABLE	479d010d2902fa3a5b48e84a973db1978b2e9949	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-ext-wght-normal-ZIT2UBIY.woff2	bef4cf5361c503ecf210e418df0a78ee0a419181	ASSET	NO	NOT_APPLICABLE	bef4cf5361c503ecf210e418df0a78ee0a419181	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-wght-normal-DIHYUR35.woff2	ceb9aba88693cb89b06e1fc05b681ca91eef4c98	ASSET	NO	NOT_APPLICABLE	ceb9aba88693cb89b06e1fc05b681ca91eef4c98	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-wght-normal-NRMW37G5.woff2	d15208de03cd1ad7c5199f0a0ce915fe841e4722	ASSET	NO	NOT_APPLICABLE	d15208de03cd1ad7c5199f0a0ce915fe841e4722	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-wght-normal-O25CN4JL.woff2	798d6d9f6cabc933d82f43e47a58b43835e4b631	ASSET	NO	NOT_APPLICABLE	798d6d9f6cabc933d82f43e47a58b43835e4b631	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-latin-wght-normal-OPIJAQLS.woff2	40255432a3c6104bf0a82574eaa1d754ec55ab67	ASSET	NO	NOT_APPLICABLE	40255432a3c6104bf0a82574eaa1d754ec55ab67	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-vietnamese-wght-normal-CE5GGD3W.woff2	a40c4699cb23a398332b639e0cb2291499943e11	ASSET	NO	NOT_APPLICABLE	a40c4699cb23a398332b639e0cb2291499943e11	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-vietnamese-wght-normal-TWG5UU7E.woff2	ce21ca172eabc84c2ad452ae1e254ad6ba5c30c3	ASSET	NO	NOT_APPLICABLE	ce21ca172eabc84c2ad452ae1e254ad6ba5c30c3	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/filament/filament/inter/inter-vietnamese-wght-normal-VWEHJHBA.woff2	6974b16a7ece1f5b6de03d6b2fdbcaf97b32a081	ASSET	NO	NOT_APPLICABLE	6974b16a7ece1f5b6de03d6b2fdbcaf97b32a081	Static image/font; binary signature or inert XML checked; no application logic
 public/fonts/share-cards/fonts.json	d2d887c2b3f8cd6203067ace8f735398d74a7fff	RUNTIME_OR_CONFIG	NO	PENDING		
-public/fonts/share-cards/NotoSans[wdth,wght].ttf	75575046c015ff623a848096a15779867ba71453	ASSET	NO	PENDING		
-public/fonts/share-cards/NotoSansArabic[wdth,wght].ttf	f1d01edce4ebaedcbe9a06fc75fec07b304ec3df	ASSET	NO	PENDING		
-public/fonts/share-cards/NotoSansJavanese[wght].ttf	b5cf0dfac5074f6b0af3dc975ff0b0dc4d26aefa	ASSET	NO	PENDING		
-public/fonts/share-cards/NotoSansSC[wght].ttf	fb0637bafbcd804fe32152370a1225990745b4bc	ASSET	NO	PENDING		
-public/fonts/share-cards/NotoSansTamil[wdth,wght].ttf	cb08d499b2d05ef6fd8e470c36c2be47ff368f0d	ASSET	NO	PENDING		
+public/fonts/share-cards/NotoSans[wdth,wght].ttf	75575046c015ff623a848096a15779867ba71453	ASSET	NO	NOT_APPLICABLE	75575046c015ff623a848096a15779867ba71453	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/share-cards/NotoSansArabic[wdth,wght].ttf	f1d01edce4ebaedcbe9a06fc75fec07b304ec3df	ASSET	NO	NOT_APPLICABLE	f1d01edce4ebaedcbe9a06fc75fec07b304ec3df	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/share-cards/NotoSansJavanese[wght].ttf	b5cf0dfac5074f6b0af3dc975ff0b0dc4d26aefa	ASSET	NO	NOT_APPLICABLE	b5cf0dfac5074f6b0af3dc975ff0b0dc4d26aefa	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/share-cards/NotoSansSC[wght].ttf	fb0637bafbcd804fe32152370a1225990745b4bc	ASSET	NO	NOT_APPLICABLE	fb0637bafbcd804fe32152370a1225990745b4bc	Static image/font; binary signature or inert XML checked; no application logic
+public/fonts/share-cards/NotoSansTamil[wdth,wght].ttf	cb08d499b2d05ef6fd8e470c36c2be47ff368f0d	ASSET	NO	NOT_APPLICABLE	cb08d499b2d05ef6fd8e470c36c2be47ff368f0d	Static image/font; binary signature or inert XML checked; no application logic
 public/fonts/share-cards/OFL-NotoSans.txt	7d7fbd8f759f04ce523b623abe68f2eee27b1d72	RUNTIME_OR_CONFIG	NO	PENDING		
 public/fonts/share-cards/OFL-NotoSansArabic.txt	55e28e01609c944c0242c7b32e8d5f34ddb8122d	RUNTIME_OR_CONFIG	NO	PENDING		
 public/fonts/share-cards/OFL-NotoSansJavanese.txt	8c95e87e663e19e01179a7bb020dc0f43f78a894	RUNTIME_OR_CONFIG	NO	PENDING		
 public/fonts/share-cards/OFL-NotoSansSC.txt	79a917be1f4b42e688a75c35f372b83a0f4ba11c	RUNTIME_OR_CONFIG	NO	PENDING		
 public/fonts/share-cards/OFL-NotoSansTamil.txt	3768d8a888888ada28b579026b14622ca07b52ea	RUNTIME_OR_CONFIG	NO	PENDING		
-public/images/about/hero_learning.png	fcb7bc05620ca953d6455fd4838359f02fa825e0	ASSET	NO	PENDING		
-public/images/about/islamic_geometry.png	30a9e92d5481ba5ae72e7361a904c2017723a90d	ASSET	NO	PENDING		
-public/images/about/majlis_gathering.png	300a9404f44ddac813edd37a4b8da331717cf977	ASSET	NO	PENDING		
-public/images/about/majlis-evening.png	4696bbad152b502e596a0762cbb82432601f3c46	ASSET	NO	PENDING		
-public/images/about/majlis-evening.webp	414161a1477ba42432e9fca1496d78f90d7c2c53	ASSET	NO	PENDING		
-public/images/about/reference/around-360-collage.webp	72f5b8ba5aaf044b26d050fb88b874192deff0ea	ASSET	NO	PENDING		
-public/images/about/reference/around-360-ribbons-mobile-v1.webp	27e929817f895e446ff564ccaca7803e69de5c02	ASSET	NO	PENDING		
-public/images/about/reference/around-360-ribbons.webp	38db6a44fc58169f403a368b004f84dd2ddbf7e9	ASSET	NO	PENDING		
-public/images/about/reference/bulletin-board.webp	05c24924feb4a9d2c1c75b67f710ad5f20e1dcc8	ASSET	NO	PENDING		
-public/images/about/reference/closing-continuous.webp	50f40886cc323ab1ab08d476f7557620e1d8cfc1	ASSET	NO	PENDING		
-public/images/about/reference/closing-mobile-v1.webp	b8f183c42386b1f21f6a9137675348a1fe3eee6b	ASSET	NO	PENDING		
-public/images/about/reference/closing.webp	ef507b3ef58abe762abeceeb379daf75b9d499b8	ASSET	NO	PENDING		
-public/images/about/reference/community-gathering.webp	e093106629f2d00d6f32ab7ec649b75c738b774e	ASSET	NO	PENDING		
-public/images/about/reference/digital-family-wide.webp	40bea458d5960b0e250dcbdf2df5defa977a9322	ASSET	NO	PENDING		
-public/images/about/reference/digital-family.webp	781a522022710d27c90127a49e43a711eb510906	ASSET	NO	PENDING		
-public/images/about/reference/digital-man.webp	74afe31d733e0d99357e400211edf07e450aaf98	ASSET	NO	PENDING		
-public/images/about/reference/family-learning.webp	53c1f2de035367e3591e7ba68a624b5455ec543f	ASSET	NO	PENDING		
-public/images/about/reference/journey-reflection.webp	d07d7056d9a90ded6b7bf5e2b9d3112dbc2c434a	ASSET	NO	PENDING		
-public/images/about/reference/mosque-institution.webp	3b6f8b45b923d4779f9c9cefeaaddf36b0910c7e	ASSET	NO	PENDING		
-public/images/about/reference/opportunities-background.webp	e762a35b8da32ee6154a884405655065f862fc6f	ASSET	NO	PENDING		
-public/images/about/reference/page-hero-mobile-v1.webp	d7efdbc42cf7edbbd630e92c4291239054d33025	ASSET	NO	PENDING		
-public/images/about/reference/page-hero-mobile-v2.webp	08e5326b7b27cb845684c6643d8e737c7a4447cd	ASSET	NO	PENDING		
-public/images/about/reference/page-hero.webp	67cdec07c1abcdd1dc926fc475fe5a4d13f132aa	ASSET	NO	PENDING		
-public/images/about/reference/speaker-lecture.webp	c50c8b6d03c24848267341715ccbed6e482f8620	ASSET	NO	PENDING		
-public/images/about/reference/story-arch-wide.webp	970f321a9feaf08ffe44da85abfcf0afd80bd817	ASSET	NO	PENDING		
-public/images/about/section_01.png	c539cf3a6585e292f25c8c3d2ccf9ee7f47a49a3	ASSET	NO	PENDING		
-public/images/about/section_02.png	a0dc84a4d66e5a0766ab16065f1dbfb525352145	ASSET	NO	PENDING		
-public/images/about/section_03.png	62395272d9f6169954259dab8bb4462bce1b0db3	ASSET	NO	PENDING		
-public/images/about/surau-congregation.png	ecf8b406f48d6156ce5aeea4d2368495f2814619	ASSET	NO	PENDING		
-public/images/about/surau-hall.png	ebf9b550a9c66e921df0864a1d7e6fc26e353431	ASSET	NO	PENDING		
-public/images/about/surau-hall.webp	febffce9be0b4eecd919ce475c88e0f39c4a42fb	ASSET	NO	PENDING		
-public/images/about/surau-window.png	96cbffac308deb259de75392397577fed3999efb	ASSET	NO	PENDING		
-public/images/about/surau-window.webp	842e7815725f5cbb871c20d9b41e89af974fea6b	ASSET	NO	PENDING		
-public/images/android-chrome-192x192.png	9c87e9610eaaf6dfbf48a96fb0619249661b5a1e	ASSET	NO	PENDING		
-public/images/android-chrome-512x512.png	c6b5090558767a809b1e8c00768d9246d36408a1	ASSET	NO	PENDING		
-public/images/app-feedback/hero-desktop-v2.png	db3f19f53d8a0cf5c0f969399111747ffdea8bdb	ASSET	NO	PENDING		
-public/images/app-feedback/hero-desktop-v2.webp	b298884697395000db7b78f233e536df5a5900a6	ASSET	NO	PENDING		
-public/images/app-feedback/hero-mobile-v3.png	34d3c114a94c8807c07a4bb4e2ac3bc5c4472f81	ASSET	NO	PENDING		
-public/images/app-feedback/hero-mobile-v3.webp	0419d1fe34289b54d7b3bf69bc034358c29d2bdf	ASSET	NO	PENDING		
-public/images/apple-touch-icon.png	c3e9bdc146953ccf3a1b9376dee67fd09dd8d443	ASSET	NO	PENDING		
-public/images/auth/login-background-v1.png	d3e72866a53d1741247170e878dca31c274ee768	ASSET	NO	PENDING		
-public/images/auth/login-background-v1.webp	c09a2680c9251819f2dba373c17d1bc03079db87	ASSET	NO	PENDING		
+public/images/about/hero_learning.png	fcb7bc05620ca953d6455fd4838359f02fa825e0	ASSET	NO	NOT_APPLICABLE	fcb7bc05620ca953d6455fd4838359f02fa825e0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/islamic_geometry.png	30a9e92d5481ba5ae72e7361a904c2017723a90d	ASSET	NO	NOT_APPLICABLE	30a9e92d5481ba5ae72e7361a904c2017723a90d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/majlis_gathering.png	300a9404f44ddac813edd37a4b8da331717cf977	ASSET	NO	NOT_APPLICABLE	300a9404f44ddac813edd37a4b8da331717cf977	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/majlis-evening.png	4696bbad152b502e596a0762cbb82432601f3c46	ASSET	NO	NOT_APPLICABLE	4696bbad152b502e596a0762cbb82432601f3c46	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/majlis-evening.webp	414161a1477ba42432e9fca1496d78f90d7c2c53	ASSET	NO	NOT_APPLICABLE	414161a1477ba42432e9fca1496d78f90d7c2c53	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/around-360-collage.webp	72f5b8ba5aaf044b26d050fb88b874192deff0ea	ASSET	NO	NOT_APPLICABLE	72f5b8ba5aaf044b26d050fb88b874192deff0ea	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/around-360-ribbons-mobile-v1.webp	27e929817f895e446ff564ccaca7803e69de5c02	ASSET	NO	NOT_APPLICABLE	27e929817f895e446ff564ccaca7803e69de5c02	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/around-360-ribbons.webp	38db6a44fc58169f403a368b004f84dd2ddbf7e9	ASSET	NO	NOT_APPLICABLE	38db6a44fc58169f403a368b004f84dd2ddbf7e9	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/bulletin-board.webp	05c24924feb4a9d2c1c75b67f710ad5f20e1dcc8	ASSET	NO	NOT_APPLICABLE	05c24924feb4a9d2c1c75b67f710ad5f20e1dcc8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/closing-continuous.webp	50f40886cc323ab1ab08d476f7557620e1d8cfc1	ASSET	NO	NOT_APPLICABLE	50f40886cc323ab1ab08d476f7557620e1d8cfc1	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/closing-mobile-v1.webp	b8f183c42386b1f21f6a9137675348a1fe3eee6b	ASSET	NO	NOT_APPLICABLE	b8f183c42386b1f21f6a9137675348a1fe3eee6b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/closing.webp	ef507b3ef58abe762abeceeb379daf75b9d499b8	ASSET	NO	NOT_APPLICABLE	ef507b3ef58abe762abeceeb379daf75b9d499b8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/community-gathering.webp	e093106629f2d00d6f32ab7ec649b75c738b774e	ASSET	NO	NOT_APPLICABLE	e093106629f2d00d6f32ab7ec649b75c738b774e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/digital-family-wide.webp	40bea458d5960b0e250dcbdf2df5defa977a9322	ASSET	NO	NOT_APPLICABLE	40bea458d5960b0e250dcbdf2df5defa977a9322	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/digital-family.webp	781a522022710d27c90127a49e43a711eb510906	ASSET	NO	NOT_APPLICABLE	781a522022710d27c90127a49e43a711eb510906	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/digital-man.webp	74afe31d733e0d99357e400211edf07e450aaf98	ASSET	NO	NOT_APPLICABLE	74afe31d733e0d99357e400211edf07e450aaf98	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/family-learning.webp	53c1f2de035367e3591e7ba68a624b5455ec543f	ASSET	NO	NOT_APPLICABLE	53c1f2de035367e3591e7ba68a624b5455ec543f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/journey-reflection.webp	d07d7056d9a90ded6b7bf5e2b9d3112dbc2c434a	ASSET	NO	NOT_APPLICABLE	d07d7056d9a90ded6b7bf5e2b9d3112dbc2c434a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/mosque-institution.webp	3b6f8b45b923d4779f9c9cefeaaddf36b0910c7e	ASSET	NO	NOT_APPLICABLE	3b6f8b45b923d4779f9c9cefeaaddf36b0910c7e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/opportunities-background.webp	e762a35b8da32ee6154a884405655065f862fc6f	ASSET	NO	NOT_APPLICABLE	e762a35b8da32ee6154a884405655065f862fc6f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/page-hero-mobile-v1.webp	d7efdbc42cf7edbbd630e92c4291239054d33025	ASSET	NO	NOT_APPLICABLE	d7efdbc42cf7edbbd630e92c4291239054d33025	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/page-hero-mobile-v2.webp	08e5326b7b27cb845684c6643d8e737c7a4447cd	ASSET	NO	NOT_APPLICABLE	08e5326b7b27cb845684c6643d8e737c7a4447cd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/page-hero.webp	67cdec07c1abcdd1dc926fc475fe5a4d13f132aa	ASSET	NO	NOT_APPLICABLE	67cdec07c1abcdd1dc926fc475fe5a4d13f132aa	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/speaker-lecture.webp	c50c8b6d03c24848267341715ccbed6e482f8620	ASSET	NO	NOT_APPLICABLE	c50c8b6d03c24848267341715ccbed6e482f8620	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/reference/story-arch-wide.webp	970f321a9feaf08ffe44da85abfcf0afd80bd817	ASSET	NO	NOT_APPLICABLE	970f321a9feaf08ffe44da85abfcf0afd80bd817	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/section_01.png	c539cf3a6585e292f25c8c3d2ccf9ee7f47a49a3	ASSET	NO	NOT_APPLICABLE	c539cf3a6585e292f25c8c3d2ccf9ee7f47a49a3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/section_02.png	a0dc84a4d66e5a0766ab16065f1dbfb525352145	ASSET	NO	NOT_APPLICABLE	a0dc84a4d66e5a0766ab16065f1dbfb525352145	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/section_03.png	62395272d9f6169954259dab8bb4462bce1b0db3	ASSET	NO	NOT_APPLICABLE	62395272d9f6169954259dab8bb4462bce1b0db3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/surau-congregation.png	ecf8b406f48d6156ce5aeea4d2368495f2814619	ASSET	NO	NOT_APPLICABLE	ecf8b406f48d6156ce5aeea4d2368495f2814619	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/surau-hall.png	ebf9b550a9c66e921df0864a1d7e6fc26e353431	ASSET	NO	NOT_APPLICABLE	ebf9b550a9c66e921df0864a1d7e6fc26e353431	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/surau-hall.webp	febffce9be0b4eecd919ce475c88e0f39c4a42fb	ASSET	NO	NOT_APPLICABLE	febffce9be0b4eecd919ce475c88e0f39c4a42fb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/surau-window.png	96cbffac308deb259de75392397577fed3999efb	ASSET	NO	NOT_APPLICABLE	96cbffac308deb259de75392397577fed3999efb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/about/surau-window.webp	842e7815725f5cbb871c20d9b41e89af974fea6b	ASSET	NO	NOT_APPLICABLE	842e7815725f5cbb871c20d9b41e89af974fea6b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/android-chrome-192x192.png	9c87e9610eaaf6dfbf48a96fb0619249661b5a1e	ASSET	NO	NOT_APPLICABLE	9c87e9610eaaf6dfbf48a96fb0619249661b5a1e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/android-chrome-512x512.png	c6b5090558767a809b1e8c00768d9246d36408a1	ASSET	NO	NOT_APPLICABLE	c6b5090558767a809b1e8c00768d9246d36408a1	Static image/font; binary signature or inert XML checked; no application logic
+public/images/app-feedback/hero-desktop-v2.png	db3f19f53d8a0cf5c0f969399111747ffdea8bdb	ASSET	NO	NOT_APPLICABLE	db3f19f53d8a0cf5c0f969399111747ffdea8bdb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/app-feedback/hero-desktop-v2.webp	b298884697395000db7b78f233e536df5a5900a6	ASSET	NO	NOT_APPLICABLE	b298884697395000db7b78f233e536df5a5900a6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/app-feedback/hero-mobile-v3.png	34d3c114a94c8807c07a4bb4e2ac3bc5c4472f81	ASSET	NO	NOT_APPLICABLE	34d3c114a94c8807c07a4bb4e2ac3bc5c4472f81	Static image/font; binary signature or inert XML checked; no application logic
+public/images/app-feedback/hero-mobile-v3.webp	0419d1fe34289b54d7b3bf69bc034358c29d2bdf	ASSET	NO	NOT_APPLICABLE	0419d1fe34289b54d7b3bf69bc034358c29d2bdf	Static image/font; binary signature or inert XML checked; no application logic
+public/images/apple-touch-icon.png	c3e9bdc146953ccf3a1b9376dee67fd09dd8d443	ASSET	NO	NOT_APPLICABLE	c3e9bdc146953ccf3a1b9376dee67fd09dd8d443	Static image/font; binary signature or inert XML checked; no application logic
+public/images/auth/login-background-v1.png	d3e72866a53d1741247170e878dca31c274ee768	ASSET	NO	NOT_APPLICABLE	d3e72866a53d1741247170e878dca31c274ee768	Static image/font; binary signature or inert XML checked; no application logic
+public/images/auth/login-background-v1.webp	c09a2680c9251819f2dba373c17d1bc03079db87	ASSET	NO	NOT_APPLICABLE	c09a2680c9251819f2dba373c17d1bc03079db87	Static image/font; binary signature or inert XML checked; no application logic
 public/images/avatar-female.png	aba9907572fe126c11d4db7bfc95ceda55342f6d	ASSET	NO	PENDING		
 public/images/default-mosque-hero-backup.png	d8d84cbd708de362b1f2a3f414daec74ca757117	ASSET	NO	PENDING		
-public/images/default-mosque-hero.png	713cf6d0c5434e6a87ee0696816f0e7aed1ef8ef	ASSET	NO	PENDING		
-public/images/events/hero-backgrounds/hero-backdrop-v3-01.jpg	f4efbdada6552fbcf24cccebbfbc91d15681aa14	ASSET	NO	PENDING		
-public/images/events/hero-backgrounds/hero-backdrop-v3-02.jpg	d1d6e34d6fac8a967c659034e6f0ed8dd49a5e55	ASSET	NO	PENDING		
-public/images/events/hero-backgrounds/hero-backdrop-v3-03.jpg	8381d36e58008381cd59ac29773f83d3cbf273f9	ASSET	NO	PENDING		
-public/images/events/hero-backgrounds/hero-backdrop-v3-04.jpg	d938aa53e3b7773930eee5b44a46cef6b06ec951	ASSET	NO	PENDING		
-public/images/events/majlis-hero-background-mobile-v1.webp	94159360f7859d2f359c5da061b901045d20045d	ASSET	NO	PENDING		
-public/images/events/majlis-hero-background-v1.png	b5811bb4aea1124a2b28c89f94b7ad2c26691a5a	ASSET	NO	PENDING		
-public/images/events/majlis-hero-background-v1.webp	03a11b7f16f6091d323de421ad2e26b7e3459393	ASSET	NO	PENDING		
-public/images/events/ramadan-closing-mobile-hero-v1.webp	c5ef7d70a0ec39f0f994390fb4b10be8e9913b39	ASSET	NO	PENDING		
-public/images/events/ramadan-closing-mobile-hero-v2.webp	49a009ecac37dfef62c9e7b83831180ea0b9bc29	ASSET	NO	PENDING		
-public/images/events/ramadan-closing-mobile-hero-v3.webp	757d134cfc3255b00220a9bb38cf70882eec3203	ASSET	NO	PENDING		
-public/images/favicon-16x16.png	4384ec30c03b53a0fc1e418973563668004ed89f	ASSET	NO	PENDING		
-public/images/favicon-32x32.png	7a1918a69fe186f8160d6a8bcc012b1735c53e54	ASSET	NO	PENDING		
-public/images/favicon-96x96.png	c8432d405c64b257a740f0f1d9fde87ffffbdc2c	ASSET	NO	PENDING		
-public/images/favicon.ico	ffca681628c84d3515b76d9d17fdc168abd8a262	ASSET	NO	PENDING		
+public/images/default-mosque-hero.png	713cf6d0c5434e6a87ee0696816f0e7aed1ef8ef	ASSET	NO	NOT_APPLICABLE	713cf6d0c5434e6a87ee0696816f0e7aed1ef8ef	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/hero-backgrounds/hero-backdrop-v3-01.jpg	f4efbdada6552fbcf24cccebbfbc91d15681aa14	ASSET	NO	NOT_APPLICABLE	f4efbdada6552fbcf24cccebbfbc91d15681aa14	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/hero-backgrounds/hero-backdrop-v3-02.jpg	d1d6e34d6fac8a967c659034e6f0ed8dd49a5e55	ASSET	NO	NOT_APPLICABLE	d1d6e34d6fac8a967c659034e6f0ed8dd49a5e55	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/hero-backgrounds/hero-backdrop-v3-03.jpg	8381d36e58008381cd59ac29773f83d3cbf273f9	ASSET	NO	NOT_APPLICABLE	8381d36e58008381cd59ac29773f83d3cbf273f9	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/hero-backgrounds/hero-backdrop-v3-04.jpg	d938aa53e3b7773930eee5b44a46cef6b06ec951	ASSET	NO	NOT_APPLICABLE	d938aa53e3b7773930eee5b44a46cef6b06ec951	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/majlis-hero-background-mobile-v1.webp	94159360f7859d2f359c5da061b901045d20045d	ASSET	NO	NOT_APPLICABLE	94159360f7859d2f359c5da061b901045d20045d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/majlis-hero-background-v1.png	b5811bb4aea1124a2b28c89f94b7ad2c26691a5a	ASSET	NO	NOT_APPLICABLE	b5811bb4aea1124a2b28c89f94b7ad2c26691a5a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/majlis-hero-background-v1.webp	03a11b7f16f6091d323de421ad2e26b7e3459393	ASSET	NO	NOT_APPLICABLE	03a11b7f16f6091d323de421ad2e26b7e3459393	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/ramadan-closing-mobile-hero-v1.webp	c5ef7d70a0ec39f0f994390fb4b10be8e9913b39	ASSET	NO	NOT_APPLICABLE	c5ef7d70a0ec39f0f994390fb4b10be8e9913b39	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/ramadan-closing-mobile-hero-v2.webp	49a009ecac37dfef62c9e7b83831180ea0b9bc29	ASSET	NO	NOT_APPLICABLE	49a009ecac37dfef62c9e7b83831180ea0b9bc29	Static image/font; binary signature or inert XML checked; no application logic
+public/images/events/ramadan-closing-mobile-hero-v3.webp	757d134cfc3255b00220a9bb38cf70882eec3203	ASSET	NO	NOT_APPLICABLE	757d134cfc3255b00220a9bb38cf70882eec3203	Static image/font; binary signature or inert XML checked; no application logic
+public/images/favicon-16x16.png	4384ec30c03b53a0fc1e418973563668004ed89f	ASSET	NO	NOT_APPLICABLE	4384ec30c03b53a0fc1e418973563668004ed89f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/favicon-32x32.png	7a1918a69fe186f8160d6a8bcc012b1735c53e54	ASSET	NO	NOT_APPLICABLE	7a1918a69fe186f8160d6a8bcc012b1735c53e54	Static image/font; binary signature or inert XML checked; no application logic
+public/images/favicon-96x96.png	c8432d405c64b257a740f0f1d9fde87ffffbdc2c	ASSET	NO	NOT_APPLICABLE	c8432d405c64b257a740f0f1d9fde87ffffbdc2c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/favicon.ico	ffca681628c84d3515b76d9d17fdc168abd8a262	ASSET	NO	NOT_APPLICABLE	ffca681628c84d3515b76d9d17fdc168abd8a262	Static image/font; binary signature or inert XML checked; no application logic
 public/images/favicon.svg	ed3e27d7105e77761bb592bee1bd737ac0abfe3e	ASSET	NO	PENDING		
-public/images/footer-courtyard-v10-desktop.jpg	f6c41094a6927a7b4a25259ee3e0650a83279344	ASSET	NO	PENDING		
-public/images/footer-courtyard-v10-mobile.jpg	8f5a1fefc335dd400aeec7cb2c7109e392d3903e	ASSET	NO	PENDING		
-public/images/footer-courtyard-v10-tablet.jpg	c116eab72e7a05e33583a89ae1d99c96424c8481	ASSET	NO	PENDING		
-public/images/footer-courtyard-v11-seamless.png	0c6686c76a30f64baaca38536db19753b1ed7844	ASSET	NO	PENDING		
-public/images/footer-courtyard-v12-seamless.png	1c0f7fd3f6aa7fedc73d6c07344f54280c730fbd	ASSET	NO	PENDING		
-public/images/footer-courtyard-v13-mobile.png	52ddfb7739e114267fdd72f95d5232f27926debe	ASSET	NO	PENDING		
-public/images/footer-courtyard-v13-tablet.png	3ed4034bf91c30a9b86dc2e2c856a17140af5eb5	ASSET	NO	PENDING		
-public/images/footer-courtyard-v14-desktop.png	bfd02ce06de436194b2f54f64a79df9e6f7efad3	ASSET	NO	PENDING		
-public/images/footer-courtyard-v14-desktop.webp	66cf4a25acd4b1f3a778b96d5bf6cbad6276c43a	ASSET	NO	PENDING		
-public/images/footer-courtyard-v14-mobile.png	44544bc938472110f3ce0175e721ac78ab2e254a	ASSET	NO	PENDING		
-public/images/footer-courtyard-v14-mobile.webp	b16622714e23028d3d0bb3b8bd30d7c4cbf0fbef	ASSET	NO	PENDING		
-public/images/footer-courtyard-v14-tablet.png	a80c2a93a1cc2850eace922b44ca300935cfe302	ASSET	NO	PENDING		
-public/images/footer-courtyard-v14-tablet.webp	0bffe86890451b4db2e87600c5786d06bb18d2e2	ASSET	NO	PENDING		
-public/images/footer-courtyard-v2.png	126eb8199b03a7f625d72ed595f05ab1123bfc44	ASSET	NO	PENDING		
-public/images/footer-courtyard-v3.png	bf52efaca74d21ebecd5c4b559a9947495201065	ASSET	NO	PENDING		
-public/images/footer-courtyard-v4.jpg	5f61950827ab65671a532b4089e319abbee5acd3	ASSET	NO	PENDING		
-public/images/footer-courtyard-v4.png	91ed318fab06125298aec9bd654a2ea95178657e	ASSET	NO	PENDING		
-public/images/footer-courtyard-v5.jpg	add105d8c74f6b0a2608e5493db4bc3a1ec67caf	ASSET	NO	PENDING		
-public/images/footer-courtyard-v5.png	6a619a04b2041de98f86e2ea1e1027b005c9ce48	ASSET	NO	PENDING		
-public/images/footer-courtyard-v6-mobile.jpg	612d4199ddeb24e55f0c71d37f1b50deb353a025	ASSET	NO	PENDING		
-public/images/footer-courtyard-v6-tablet.jpg	dc51c8239a3e8023eca9250719a4e559facbc001	ASSET	NO	PENDING		
-public/images/footer-courtyard-v6-wide.jpg	3b7f4960711d1538e561392d23b52d47b895d3fe	ASSET	NO	PENDING		
-public/images/footer-courtyard-v7-mobile.jpg	6cbb2d2a4c05cdfe4fc910f8fab7fc2980378dfe	ASSET	NO	PENDING		
-public/images/footer-courtyard-v7-tablet.jpg	df186a3bddb6760824d08c39471f10db27b44158	ASSET	NO	PENDING		
-public/images/footer-courtyard-v7-wide.jpg	d615f814f47bd654f05ccda9e146780babba31cf	ASSET	NO	PENDING		
-public/images/footer-courtyard-v8-desktop.jpg	0b5e3a7956c30bf87d4d5632675fa8829b4c5bdf	ASSET	NO	PENDING		
-public/images/footer-courtyard-v8-mobile.jpg	77313d4f316198f4310507dd52cb27afae281427	ASSET	NO	PENDING		
-public/images/footer-courtyard-v8-tablet.jpg	a30049bb4d3a05fe97e0c277e303df3f8b20c2e5	ASSET	NO	PENDING		
-public/images/footer-courtyard-v9-desktop.jpg	2f50bd9b2f6c1ad446bf6335ca542517a4ca1a39	ASSET	NO	PENDING		
-public/images/footer-courtyard-v9-mobile.jpg	11bc5b163ab2e6dd8b43a5f250f16c1b1a5ef371	ASSET	NO	PENDING		
-public/images/footer-courtyard-v9-tablet.jpg	e1561b74f8c3c5553ba278eb901cfe0435f7c4a6	ASSET	NO	PENDING		
-public/images/footer-courtyard.png	d25675ed30916513451251748434d019f843c6c4	ASSET	NO	PENDING		
-public/images/footer-mosque.png	e43ef0e0a15b5fb13183a3c1a4cc0232843d3f24	ASSET	NO	PENDING		
-public/images/google-maps.svg	b8fdc2d94bd476509bcfef5bdb128d721d53e98b	ASSET	NO	PENDING		
-public/images/hantar-majlis-top-background-v1.png	939f77f3733042587cd7e4a45271b51d8163ccbe	ASSET	NO	PENDING		
-public/images/hantar-majlis-top-background-v1.webp	806cbfdb4ac9eb6cb96e59b29d6c057f71a65205	ASSET	NO	PENDING		
+public/images/footer-courtyard-v10-desktop.jpg	f6c41094a6927a7b4a25259ee3e0650a83279344	ASSET	NO	NOT_APPLICABLE	f6c41094a6927a7b4a25259ee3e0650a83279344	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v10-mobile.jpg	8f5a1fefc335dd400aeec7cb2c7109e392d3903e	ASSET	NO	NOT_APPLICABLE	8f5a1fefc335dd400aeec7cb2c7109e392d3903e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v10-tablet.jpg	c116eab72e7a05e33583a89ae1d99c96424c8481	ASSET	NO	NOT_APPLICABLE	c116eab72e7a05e33583a89ae1d99c96424c8481	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v11-seamless.png	0c6686c76a30f64baaca38536db19753b1ed7844	ASSET	NO	NOT_APPLICABLE	0c6686c76a30f64baaca38536db19753b1ed7844	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v12-seamless.png	1c0f7fd3f6aa7fedc73d6c07344f54280c730fbd	ASSET	NO	NOT_APPLICABLE	1c0f7fd3f6aa7fedc73d6c07344f54280c730fbd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v13-mobile.png	52ddfb7739e114267fdd72f95d5232f27926debe	ASSET	NO	NOT_APPLICABLE	52ddfb7739e114267fdd72f95d5232f27926debe	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v13-tablet.png	3ed4034bf91c30a9b86dc2e2c856a17140af5eb5	ASSET	NO	NOT_APPLICABLE	3ed4034bf91c30a9b86dc2e2c856a17140af5eb5	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v14-desktop.png	bfd02ce06de436194b2f54f64a79df9e6f7efad3	ASSET	NO	NOT_APPLICABLE	bfd02ce06de436194b2f54f64a79df9e6f7efad3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v14-desktop.webp	66cf4a25acd4b1f3a778b96d5bf6cbad6276c43a	ASSET	NO	NOT_APPLICABLE	66cf4a25acd4b1f3a778b96d5bf6cbad6276c43a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v14-mobile.png	44544bc938472110f3ce0175e721ac78ab2e254a	ASSET	NO	NOT_APPLICABLE	44544bc938472110f3ce0175e721ac78ab2e254a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v14-mobile.webp	b16622714e23028d3d0bb3b8bd30d7c4cbf0fbef	ASSET	NO	NOT_APPLICABLE	b16622714e23028d3d0bb3b8bd30d7c4cbf0fbef	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v14-tablet.png	a80c2a93a1cc2850eace922b44ca300935cfe302	ASSET	NO	NOT_APPLICABLE	a80c2a93a1cc2850eace922b44ca300935cfe302	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v14-tablet.webp	0bffe86890451b4db2e87600c5786d06bb18d2e2	ASSET	NO	NOT_APPLICABLE	0bffe86890451b4db2e87600c5786d06bb18d2e2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v2.png	126eb8199b03a7f625d72ed595f05ab1123bfc44	ASSET	NO	NOT_APPLICABLE	126eb8199b03a7f625d72ed595f05ab1123bfc44	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v3.png	bf52efaca74d21ebecd5c4b559a9947495201065	ASSET	NO	NOT_APPLICABLE	bf52efaca74d21ebecd5c4b559a9947495201065	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v4.jpg	5f61950827ab65671a532b4089e319abbee5acd3	ASSET	NO	NOT_APPLICABLE	5f61950827ab65671a532b4089e319abbee5acd3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v4.png	91ed318fab06125298aec9bd654a2ea95178657e	ASSET	NO	NOT_APPLICABLE	91ed318fab06125298aec9bd654a2ea95178657e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v5.jpg	add105d8c74f6b0a2608e5493db4bc3a1ec67caf	ASSET	NO	NOT_APPLICABLE	add105d8c74f6b0a2608e5493db4bc3a1ec67caf	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v5.png	6a619a04b2041de98f86e2ea1e1027b005c9ce48	ASSET	NO	NOT_APPLICABLE	6a619a04b2041de98f86e2ea1e1027b005c9ce48	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v6-mobile.jpg	612d4199ddeb24e55f0c71d37f1b50deb353a025	ASSET	NO	NOT_APPLICABLE	612d4199ddeb24e55f0c71d37f1b50deb353a025	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v6-tablet.jpg	dc51c8239a3e8023eca9250719a4e559facbc001	ASSET	NO	NOT_APPLICABLE	dc51c8239a3e8023eca9250719a4e559facbc001	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v6-wide.jpg	3b7f4960711d1538e561392d23b52d47b895d3fe	ASSET	NO	NOT_APPLICABLE	3b7f4960711d1538e561392d23b52d47b895d3fe	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v7-mobile.jpg	6cbb2d2a4c05cdfe4fc910f8fab7fc2980378dfe	ASSET	NO	NOT_APPLICABLE	6cbb2d2a4c05cdfe4fc910f8fab7fc2980378dfe	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v7-tablet.jpg	df186a3bddb6760824d08c39471f10db27b44158	ASSET	NO	NOT_APPLICABLE	df186a3bddb6760824d08c39471f10db27b44158	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v7-wide.jpg	d615f814f47bd654f05ccda9e146780babba31cf	ASSET	NO	NOT_APPLICABLE	d615f814f47bd654f05ccda9e146780babba31cf	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v8-desktop.jpg	0b5e3a7956c30bf87d4d5632675fa8829b4c5bdf	ASSET	NO	NOT_APPLICABLE	0b5e3a7956c30bf87d4d5632675fa8829b4c5bdf	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v8-mobile.jpg	77313d4f316198f4310507dd52cb27afae281427	ASSET	NO	NOT_APPLICABLE	77313d4f316198f4310507dd52cb27afae281427	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v8-tablet.jpg	a30049bb4d3a05fe97e0c277e303df3f8b20c2e5	ASSET	NO	NOT_APPLICABLE	a30049bb4d3a05fe97e0c277e303df3f8b20c2e5	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v9-desktop.jpg	2f50bd9b2f6c1ad446bf6335ca542517a4ca1a39	ASSET	NO	NOT_APPLICABLE	2f50bd9b2f6c1ad446bf6335ca542517a4ca1a39	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v9-mobile.jpg	11bc5b163ab2e6dd8b43a5f250f16c1b1a5ef371	ASSET	NO	NOT_APPLICABLE	11bc5b163ab2e6dd8b43a5f250f16c1b1a5ef371	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard-v9-tablet.jpg	e1561b74f8c3c5553ba278eb901cfe0435f7c4a6	ASSET	NO	NOT_APPLICABLE	e1561b74f8c3c5553ba278eb901cfe0435f7c4a6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-courtyard.png	d25675ed30916513451251748434d019f843c6c4	ASSET	NO	NOT_APPLICABLE	d25675ed30916513451251748434d019f843c6c4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/footer-mosque.png	e43ef0e0a15b5fb13183a3c1a4cc0232843d3f24	ASSET	NO	NOT_APPLICABLE	e43ef0e0a15b5fb13183a3c1a4cc0232843d3f24	Static image/font; binary signature or inert XML checked; no application logic
+public/images/google-maps.svg	b8fdc2d94bd476509bcfef5bdb128d721d53e98b	ASSET	NO	NOT_APPLICABLE	b8fdc2d94bd476509bcfef5bdb128d721d53e98b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/hantar-majlis-top-background-v1.png	939f77f3733042587cd7e4a45271b51d8163ccbe	ASSET	NO	NOT_APPLICABLE	939f77f3733042587cd7e4a45271b51d8163ccbe	Static image/font; binary signature or inert XML checked; no application logic
+public/images/hantar-majlis-top-background-v1.webp	806cbfdb4ac9eb6cb96e59b29d6c057f71a65205	ASSET	NO	NOT_APPLICABLE	806cbfdb4ac9eb6cb96e59b29d6c057f71a65205	Static image/font; binary signature or inert XML checked; no application logic
 public/images/hero-bg.png	f40374971fe8bab546c08aa8fa574b00e8aadc6f	ASSET	NO	PENDING		
-public/images/home/community-lake-cta-mobile-v1.webp	d811bc489d4dd11e1dce46657763bf0c2f888539	ASSET	NO	PENDING		
-public/images/home/community-lake-cta-mobile-v2.webp	b41997708f911f23f60f78457ba8a4dfffca61f8	ASSET	NO	PENDING		
-public/images/home/community-lake-cta-mobile-v3.webp	10c92c00f7a01af84cfe7422545770d1581098ff	ASSET	NO	PENDING		
-public/images/home/community-lake-cta-v1.png	c87987566b77230437f0200e5eb2c48cb752043a	ASSET	NO	PENDING		
-public/images/home/community-lake-cta-v2.png	e876a8c61b765268b5ac335109496ce1aacba1d6	ASSET	NO	PENDING		
-public/images/home/community-lake-cta-v3.webp	f6d14cec41d63bed5027c2e32c11c420558c1b89	ASSET	NO	PENDING		
-public/images/home/hero-mosque-mobile-v1.webp	6df35e47bff65633a0f680ee12529cc0bfdd1300	ASSET	NO	PENDING		
-public/images/home/hero-mosque-v1.png	398d9ec44cf85be0bcb84fe903001cfd950c3a0a	ASSET	NO	PENDING		
-public/images/home/hero-mosque-v2.png	9c8cb076de83f497ea64fe75c7e75d8b6f5214c8	ASSET	NO	PENDING		
-public/images/home/hero-mosque-v3.png	5fccc89350d551b614041fe420f77b05957e741a	ASSET	NO	PENDING		
-public/images/home/hero-mosque-v4.png	e9647d6cff745224fab4b39c5c7392154de88cb6	ASSET	NO	PENDING		
-public/images/home/hero-mosque-v4.webp	190667632155b1c78705eec664ce9f737ede1dd8	ASSET	NO	PENDING		
-public/images/home/speaker-feature-mobile-v1.webp	63a360f4568764956a652d0bc665044d8f844186	ASSET	NO	PENDING		
-public/images/home/speaker-feature-v1.png	55cbdc4a8a2898524a2454061285d25c1c420c20	ASSET	NO	PENDING		
-public/images/home/speaker-feature-v1.webp	717153b9e50f0a6d3961ae313781f62c80df39a4	ASSET	NO	PENDING		
+public/images/home/community-lake-cta-mobile-v1.webp	d811bc489d4dd11e1dce46657763bf0c2f888539	ASSET	NO	NOT_APPLICABLE	d811bc489d4dd11e1dce46657763bf0c2f888539	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/community-lake-cta-mobile-v2.webp	b41997708f911f23f60f78457ba8a4dfffca61f8	ASSET	NO	NOT_APPLICABLE	b41997708f911f23f60f78457ba8a4dfffca61f8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/community-lake-cta-mobile-v3.webp	10c92c00f7a01af84cfe7422545770d1581098ff	ASSET	NO	NOT_APPLICABLE	10c92c00f7a01af84cfe7422545770d1581098ff	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/community-lake-cta-v1.png	c87987566b77230437f0200e5eb2c48cb752043a	ASSET	NO	NOT_APPLICABLE	c87987566b77230437f0200e5eb2c48cb752043a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/community-lake-cta-v2.png	e876a8c61b765268b5ac335109496ce1aacba1d6	ASSET	NO	NOT_APPLICABLE	e876a8c61b765268b5ac335109496ce1aacba1d6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/community-lake-cta-v3.webp	f6d14cec41d63bed5027c2e32c11c420558c1b89	ASSET	NO	NOT_APPLICABLE	f6d14cec41d63bed5027c2e32c11c420558c1b89	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/hero-mosque-mobile-v1.webp	6df35e47bff65633a0f680ee12529cc0bfdd1300	ASSET	NO	NOT_APPLICABLE	6df35e47bff65633a0f680ee12529cc0bfdd1300	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/hero-mosque-v1.png	398d9ec44cf85be0bcb84fe903001cfd950c3a0a	ASSET	NO	NOT_APPLICABLE	398d9ec44cf85be0bcb84fe903001cfd950c3a0a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/hero-mosque-v2.png	9c8cb076de83f497ea64fe75c7e75d8b6f5214c8	ASSET	NO	NOT_APPLICABLE	9c8cb076de83f497ea64fe75c7e75d8b6f5214c8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/hero-mosque-v3.png	5fccc89350d551b614041fe420f77b05957e741a	ASSET	NO	NOT_APPLICABLE	5fccc89350d551b614041fe420f77b05957e741a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/hero-mosque-v4.png	e9647d6cff745224fab4b39c5c7392154de88cb6	ASSET	NO	NOT_APPLICABLE	e9647d6cff745224fab4b39c5c7392154de88cb6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/hero-mosque-v4.webp	190667632155b1c78705eec664ce9f737ede1dd8	ASSET	NO	NOT_APPLICABLE	190667632155b1c78705eec664ce9f737ede1dd8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/speaker-feature-mobile-v1.webp	63a360f4568764956a652d0bc665044d8f844186	ASSET	NO	NOT_APPLICABLE	63a360f4568764956a652d0bc665044d8f844186	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/speaker-feature-v1.png	55cbdc4a8a2898524a2454061285d25c1c420c20	ASSET	NO	NOT_APPLICABLE	55cbdc4a8a2898524a2454061285d25c1c420c20	Static image/font; binary signature or inert XML checked; no application logic
+public/images/home/speaker-feature-v1.webp	717153b9e50f0a6d3961ae313781f62c80df39a4	ASSET	NO	NOT_APPLICABLE	717153b9e50f0a6d3961ae313781f62c80df39a4	Static image/font; binary signature or inert XML checked; no application logic
 public/images/icon.png	61d0d75e3081274b47954981095ce7038e420efa	ASSET	NO	PENDING		
 public/images/ilmu360_logo_exact_4k_embedded.svg	ba0bb500311073907a659835bc9a1ee908cc589c	ASSET	NO	PENDING		
-public/images/institutions/pusat-ilmu-hero-background-mobile-v1.webp	11dc6cd4206a59fcf74840084c3f8fa8eb776dd9	ASSET	NO	PENDING		
-public/images/institutions/pusat-ilmu-hero-background-v1.png	5bf59534ed5d10c811e80ce75db05e7f4b4be6b0	ASSET	NO	PENDING		
-public/images/institutions/pusat-ilmu-hero-background-v1.webp	96c01bb164830f62a8eaa124b318216c813c926e	ASSET	NO	PENDING		
-public/images/legal/contact-hero-desktop-v1.png	52fe444e2f62988de09dc9faab26550c431fb1fe	ASSET	NO	PENDING		
-public/images/legal/contact-hero-desktop-v1.webp	9a861f0e9e084cb1b54ba3d323a089c06d3719ae	ASSET	NO	PENDING		
-public/images/legal/contact-hero-mobile-v1.png	1413be7d452b1b78785273e43fdec927ac2fef69	ASSET	NO	PENDING		
-public/images/legal/contact-hero-mobile-v1.webp	bad95f0233ddc32735a91b7c0c8dee75efe2be8b	ASSET	NO	PENDING		
-public/images/legal/privacy-hero-desktop-v1.png	28798700a29ee0a81c374254f47b518c64539e73	ASSET	NO	PENDING		
-public/images/legal/privacy-hero-desktop-v1.webp	999688edb9e1ace4bab48a739fe5c04b766818c3	ASSET	NO	PENDING		
-public/images/legal/privacy-hero-mobile-v1.png	c2c55222247d551677ea41a0a02f93b49cc49eb2	ASSET	NO	PENDING		
-public/images/legal/privacy-hero-mobile-v1.webp	59c2797667496b2475cc0c9a54d98ad2d16ea040	ASSET	NO	PENDING		
-public/images/legal/terms-hero-desktop-v1.png	07f19051598bd0dc4ac157d4aa74aaffba48a2d4	ASSET	NO	PENDING		
-public/images/legal/terms-hero-desktop-v1.webp	75672ff60ac8b61e72fecf21d32d9e6098abdd61	ASSET	NO	PENDING		
-public/images/legal/terms-hero-mobile-v1.png	288dec121ebeb179a8c67f56b2dae46d16490b44	ASSET	NO	PENDING		
-public/images/legal/terms-hero-mobile-v1.webp	3a749129402889fd6cc4f287831a0a5a5b16ac1a	ASSET	NO	PENDING		
-public/images/logo_original.png	3b5c3591da4bd344283d81ceef7f5ca863b34b05	ASSET	NO	PENDING		
-public/images/logo-ilmu360-footer.png	6cffb2173371b00c58314646dc19a3783ecb7612	ASSET	NO	PENDING		
-public/images/logo-ilmu360-footer.webp	2d2a292d821fdc91e65ff801aa7460850a8ed82a	ASSET	NO	PENDING		
-public/images/logo-ilmu360.png	c0d6de7ce6d323212a146071856fde729e58c966	ASSET	NO	PENDING		
-public/images/logo-ilmu360.webp	e33e33b3060a65d42d1f6389a619495972e9b4ec	ASSET	NO	PENDING		
-public/images/logo.png	0850e18335e26c0cefabb1049f4da9c96e94af1e	ASSET	NO	PENDING		
-public/images/logo.webp	213dd79fc42537687bb6631fb9fade91a250a92d	ASSET	NO	PENDING		
-public/images/milogo.webp	0bc8b35f2b984b5eec03aa6e41776afd369ea08d	ASSET	NO	PENDING		
-public/images/noise.svg	17adf0909df0602ce1fffee95ed59c97548a602d	ASSET	NO	PENDING		
-public/images/pattern-bg.jpg	1df585f33b9614f3e4bd663cf9fd704a10a16348	ASSET	NO	PENDING		
+public/images/institutions/pusat-ilmu-hero-background-mobile-v1.webp	11dc6cd4206a59fcf74840084c3f8fa8eb776dd9	ASSET	NO	NOT_APPLICABLE	11dc6cd4206a59fcf74840084c3f8fa8eb776dd9	Static image/font; binary signature or inert XML checked; no application logic
+public/images/institutions/pusat-ilmu-hero-background-v1.png	5bf59534ed5d10c811e80ce75db05e7f4b4be6b0	ASSET	NO	NOT_APPLICABLE	5bf59534ed5d10c811e80ce75db05e7f4b4be6b0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/institutions/pusat-ilmu-hero-background-v1.webp	96c01bb164830f62a8eaa124b318216c813c926e	ASSET	NO	NOT_APPLICABLE	96c01bb164830f62a8eaa124b318216c813c926e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/contact-hero-desktop-v1.png	52fe444e2f62988de09dc9faab26550c431fb1fe	ASSET	NO	NOT_APPLICABLE	52fe444e2f62988de09dc9faab26550c431fb1fe	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/contact-hero-desktop-v1.webp	9a861f0e9e084cb1b54ba3d323a089c06d3719ae	ASSET	NO	NOT_APPLICABLE	9a861f0e9e084cb1b54ba3d323a089c06d3719ae	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/contact-hero-mobile-v1.png	1413be7d452b1b78785273e43fdec927ac2fef69	ASSET	NO	NOT_APPLICABLE	1413be7d452b1b78785273e43fdec927ac2fef69	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/contact-hero-mobile-v1.webp	bad95f0233ddc32735a91b7c0c8dee75efe2be8b	ASSET	NO	NOT_APPLICABLE	bad95f0233ddc32735a91b7c0c8dee75efe2be8b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/privacy-hero-desktop-v1.png	28798700a29ee0a81c374254f47b518c64539e73	ASSET	NO	NOT_APPLICABLE	28798700a29ee0a81c374254f47b518c64539e73	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/privacy-hero-desktop-v1.webp	999688edb9e1ace4bab48a739fe5c04b766818c3	ASSET	NO	NOT_APPLICABLE	999688edb9e1ace4bab48a739fe5c04b766818c3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/privacy-hero-mobile-v1.png	c2c55222247d551677ea41a0a02f93b49cc49eb2	ASSET	NO	NOT_APPLICABLE	c2c55222247d551677ea41a0a02f93b49cc49eb2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/privacy-hero-mobile-v1.webp	59c2797667496b2475cc0c9a54d98ad2d16ea040	ASSET	NO	NOT_APPLICABLE	59c2797667496b2475cc0c9a54d98ad2d16ea040	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/terms-hero-desktop-v1.png	07f19051598bd0dc4ac157d4aa74aaffba48a2d4	ASSET	NO	NOT_APPLICABLE	07f19051598bd0dc4ac157d4aa74aaffba48a2d4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/terms-hero-desktop-v1.webp	75672ff60ac8b61e72fecf21d32d9e6098abdd61	ASSET	NO	NOT_APPLICABLE	75672ff60ac8b61e72fecf21d32d9e6098abdd61	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/terms-hero-mobile-v1.png	288dec121ebeb179a8c67f56b2dae46d16490b44	ASSET	NO	NOT_APPLICABLE	288dec121ebeb179a8c67f56b2dae46d16490b44	Static image/font; binary signature or inert XML checked; no application logic
+public/images/legal/terms-hero-mobile-v1.webp	3a749129402889fd6cc4f287831a0a5a5b16ac1a	ASSET	NO	NOT_APPLICABLE	3a749129402889fd6cc4f287831a0a5a5b16ac1a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/logo_original.png	3b5c3591da4bd344283d81ceef7f5ca863b34b05	ASSET	NO	NOT_APPLICABLE	3b5c3591da4bd344283d81ceef7f5ca863b34b05	Static image/font; binary signature or inert XML checked; no application logic
+public/images/logo-ilmu360-footer.png	6cffb2173371b00c58314646dc19a3783ecb7612	ASSET	NO	NOT_APPLICABLE	6cffb2173371b00c58314646dc19a3783ecb7612	Static image/font; binary signature or inert XML checked; no application logic
+public/images/logo-ilmu360-footer.webp	2d2a292d821fdc91e65ff801aa7460850a8ed82a	ASSET	NO	NOT_APPLICABLE	2d2a292d821fdc91e65ff801aa7460850a8ed82a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/logo-ilmu360.png	c0d6de7ce6d323212a146071856fde729e58c966	ASSET	NO	NOT_APPLICABLE	c0d6de7ce6d323212a146071856fde729e58c966	Static image/font; binary signature or inert XML checked; no application logic
+public/images/logo-ilmu360.webp	e33e33b3060a65d42d1f6389a619495972e9b4ec	ASSET	NO	NOT_APPLICABLE	e33e33b3060a65d42d1f6389a619495972e9b4ec	Static image/font; binary signature or inert XML checked; no application logic
+public/images/logo.png	0850e18335e26c0cefabb1049f4da9c96e94af1e	ASSET	NO	NOT_APPLICABLE	0850e18335e26c0cefabb1049f4da9c96e94af1e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/logo.webp	213dd79fc42537687bb6631fb9fade91a250a92d	ASSET	NO	NOT_APPLICABLE	213dd79fc42537687bb6631fb9fade91a250a92d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/milogo.webp	0bc8b35f2b984b5eec03aa6e41776afd369ea08d	ASSET	NO	NOT_APPLICABLE	0bc8b35f2b984b5eec03aa6e41776afd369ea08d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/noise.svg	17adf0909df0602ce1fffee95ed59c97548a602d	ASSET	NO	NOT_APPLICABLE	17adf0909df0602ce1fffee95ed59c97548a602d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/pattern-bg.jpg	1df585f33b9614f3e4bd663cf9fd704a10a16348	ASSET	NO	NOT_APPLICABLE	1df585f33b9614f3e4bd663cf9fd704a10a16348	Static image/font; binary signature or inert XML checked; no application logic
 public/images/pattern-bg.png	39af1b3128529e1b7e80e5503152d5bb50d9f8fe	ASSET	NO	PENDING		
-public/images/placeholders/event-portrait-v1.png	2590f6e76b66080ec3e10edfb93a65be8aebd117	ASSET	NO	PENDING		
-public/images/placeholders/event-square-v1.jpg	1b3afc1f17d2ce08a4238e7310a35aa01ae6e0aa	ASSET	NO	PENDING		
-public/images/placeholders/event-square-v1.png	53301502e1c83a6c37de17b859a37d179a88977d	ASSET	NO	PENDING		
-public/images/placeholders/event-wide-v1.jpg	c3c7b6aece41afabedcd146dc947908f7d8062c5	ASSET	NO	PENDING		
-public/images/placeholders/event-wide-v1.png	32265408a48354c86258b89662c79a83dee90882	ASSET	NO	PENDING		
+public/images/placeholders/event-portrait-v1.png	2590f6e76b66080ec3e10edfb93a65be8aebd117	ASSET	NO	NOT_APPLICABLE	2590f6e76b66080ec3e10edfb93a65be8aebd117	Static image/font; binary signature or inert XML checked; no application logic
+public/images/placeholders/event-square-v1.jpg	1b3afc1f17d2ce08a4238e7310a35aa01ae6e0aa	ASSET	NO	NOT_APPLICABLE	1b3afc1f17d2ce08a4238e7310a35aa01ae6e0aa	Static image/font; binary signature or inert XML checked; no application logic
+public/images/placeholders/event-square-v1.png	53301502e1c83a6c37de17b859a37d179a88977d	ASSET	NO	NOT_APPLICABLE	53301502e1c83a6c37de17b859a37d179a88977d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/placeholders/event-wide-v1.jpg	c3c7b6aece41afabedcd146dc947908f7d8062c5	ASSET	NO	NOT_APPLICABLE	c3c7b6aece41afabedcd146dc947908f7d8062c5	Static image/font; binary signature or inert XML checked; no application logic
+public/images/placeholders/event-wide-v1.png	32265408a48354c86258b89662c79a83dee90882	ASSET	NO	NOT_APPLICABLE	32265408a48354c86258b89662c79a83dee90882	Static image/font; binary signature or inert XML checked; no application logic
 public/images/placeholders/event.png	85e7b69a5d50f211f8d4ffa246199cc204f9e913	ASSET	NO	PENDING		
-public/images/placeholders/institution-v2.png	13e73a974c979881aabf1bc04b2b97658f3bbf46	ASSET	NO	PENDING		
-public/images/placeholders/institution-v2.webp	b54c3a67c1d7b4e542b76740717339a051b0e789	ASSET	NO	PENDING		
+public/images/placeholders/institution-v2.png	13e73a974c979881aabf1bc04b2b97658f3bbf46	ASSET	NO	NOT_APPLICABLE	13e73a974c979881aabf1bc04b2b97658f3bbf46	Static image/font; binary signature or inert XML checked; no application logic
+public/images/placeholders/institution-v2.webp	b54c3a67c1d7b4e542b76740717339a051b0e789	ASSET	NO	NOT_APPLICABLE	b54c3a67c1d7b4e542b76740717339a051b0e789	Static image/font; binary signature or inert XML checked; no application logic
 public/images/placeholders/institution.png	0f403c20fe91953f801ac86891981c20c0eea9bc	ASSET	NO	PENDING		
-public/images/placeholders/person-female-portrait.webp	1bd8b0a24dfa93af64c60d7c18d68d763a153332	ASSET	NO	PENDING		
+public/images/placeholders/person-female-portrait.webp	1bd8b0a24dfa93af64c60d7c18d68d763a153332	ASSET	NO	NOT_APPLICABLE	1bd8b0a24dfa93af64c60d7c18d68d763a153332	Static image/font; binary signature or inert XML checked; no application logic
 public/images/placeholders/person-female.png	861c88319a8ebefc986d5388cddcf91edc1afe6f	ASSET	NO	PENDING		
-public/images/placeholders/person-male-portrait.webp	3899f7b0ae582065214c64d6b2112558bc53d9bd	ASSET	NO	PENDING		
+public/images/placeholders/person-male-portrait.webp	3899f7b0ae582065214c64d6b2112558bc53d9bd	ASSET	NO	NOT_APPLICABLE	3899f7b0ae582065214c64d6b2112558bc53d9bd	Static image/font; binary signature or inert XML checked; no application logic
 public/images/placeholders/person-male.png	f5727133234c293935b93eb374445d794d9165fe	ASSET	NO	PENDING		
 public/images/placeholders/person.png	f5727133234c293935b93eb374445d794d9165fe	ASSET	NO	PENDING		
-public/images/placeholders/reference-portrait-v1.webp	9d0c89f9e07ddf05481bace5732e50701101d72d	ASSET	NO	PENDING		
+public/images/placeholders/reference-portrait-v1.webp	9d0c89f9e07ddf05481bace5732e50701101d72d	ASSET	NO	NOT_APPLICABLE	9d0c89f9e07ddf05481bace5732e50701101d72d	Static image/font; binary signature or inert XML checked; no application logic
 public/images/placeholders/venue.png	ec9293c7819098f5dcec309751171c0c9198c277	ASSET	NO	PENDING		
-public/images/references/rujukan-hero-background-mobile-v1.webp	e81b0c292bd545132b81bad5080a5b53636384fc	ASSET	NO	PENDING		
-public/images/references/rujukan-hero-background-v1.png	19155fbf135f5998c09229e0be13a6058f28dbd4	ASSET	NO	PENDING		
-public/images/references/rujukan-hero-background-v1.webp	95d6008d86ca1b98045db9f106396b4911169389	ASSET	NO	PENDING		
-public/images/settings/account-settings-hero-desktop-v1.png	b73eb7fabe2dcbdaeb11fd1ad8d4afd0a9a67596	ASSET	NO	PENDING		
-public/images/settings/account-settings-hero-desktop-v1.webp	deeb949bb3e9a6f783620b97d52e3067231a48ed	ASSET	NO	PENDING		
-public/images/settings/account-settings-hero-mobile-v1.png	46885efe208e7de871c805e56e82599d6801278a	ASSET	NO	PENDING		
-public/images/settings/account-settings-hero-mobile-v1.webp	5f05c567c687a0c4caff63460333a0a041c3f9ba	ASSET	NO	PENDING		
+public/images/references/rujukan-hero-background-mobile-v1.webp	e81b0c292bd545132b81bad5080a5b53636384fc	ASSET	NO	NOT_APPLICABLE	e81b0c292bd545132b81bad5080a5b53636384fc	Static image/font; binary signature or inert XML checked; no application logic
+public/images/references/rujukan-hero-background-v1.png	19155fbf135f5998c09229e0be13a6058f28dbd4	ASSET	NO	NOT_APPLICABLE	19155fbf135f5998c09229e0be13a6058f28dbd4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/references/rujukan-hero-background-v1.webp	95d6008d86ca1b98045db9f106396b4911169389	ASSET	NO	NOT_APPLICABLE	95d6008d86ca1b98045db9f106396b4911169389	Static image/font; binary signature or inert XML checked; no application logic
+public/images/settings/account-settings-hero-desktop-v1.png	b73eb7fabe2dcbdaeb11fd1ad8d4afd0a9a67596	ASSET	NO	NOT_APPLICABLE	b73eb7fabe2dcbdaeb11fd1ad8d4afd0a9a67596	Static image/font; binary signature or inert XML checked; no application logic
+public/images/settings/account-settings-hero-desktop-v1.webp	deeb949bb3e9a6f783620b97d52e3067231a48ed	ASSET	NO	NOT_APPLICABLE	deeb949bb3e9a6f783620b97d52e3067231a48ed	Static image/font; binary signature or inert XML checked; no application logic
+public/images/settings/account-settings-hero-mobile-v1.png	46885efe208e7de871c805e56e82599d6801278a	ASSET	NO	NOT_APPLICABLE	46885efe208e7de871c805e56e82599d6801278a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/settings/account-settings-hero-mobile-v1.webp	5f05c567c687a0c4caff63460333a0a041c3f9ba	ASSET	NO	NOT_APPLICABLE	5f05c567c687a0c4caff63460333a0a041c3f9ba	Static image/font; binary signature or inert XML checked; no application logic
 public/images/site.webmanifest	45dc8a20658bd09ecb8ca1c88f94fe80cc4ca286	RUNTIME_OR_CONFIG	NO	PENDING		
-public/images/social-media-icons/99designs.svg	c92e24eb9b7c0294ddabeccdfae0eba2c850c89d	ASSET	NO	PENDING		
-public/images/social-media-icons/activity-pub.svg	2e3e987c5d328952b74e0fa95438cddbb5efec34	ASSET	NO	PENDING		
-public/images/social-media-icons/address.svg	81032df17b8138a116d45c73dabcdc05c111877c	ASSET	NO	PENDING		
-public/images/social-media-icons/amazon.svg	25c5a83a7df3539522ca1f6e027421f47f3924ff	ASSET	NO	PENDING		
-public/images/social-media-icons/amazonmusic.svg	bae66eabde47d0291ed163154e7dff690458ff94	ASSET	NO	PENDING		
-public/images/social-media-icons/anilist.svg	7e37127c1ef4199f83a4c6d8a940a47b6338b767	ASSET	NO	PENDING		
-public/images/social-media-icons/animeplanet.svg	dafa329414315634985b2f66de57fb517bb0f30d	ASSET	NO	PENDING		
-public/images/social-media-icons/ao3.svg	093eebc2ce022509119238946727c407887afba2	ASSET	NO	PENDING		
-public/images/social-media-icons/applemaps.svg	767aaec6d4dbfb8d5adc290a214d74bc4851af52	ASSET	NO	PENDING		
-public/images/social-media-icons/applemusic.svg	4cf93d477d1ca9376a5af193faabe1e299d7dd6a	ASSET	NO	PENDING		
-public/images/social-media-icons/archiveofourown.svg	093eebc2ce022509119238946727c407887afba2	ASSET	NO	PENDING		
-public/images/social-media-icons/artstation.svg	90c04f80fcd4bc23562c025242594520303954a8	ASSET	NO	PENDING		
-public/images/social-media-icons/baidu.svg	821030a0b9325659ff7ffe5e2230ec038a5e52c3	ASSET	NO	PENDING		
-public/images/social-media-icons/baidutieba.svg	a1596fbadebb8452806d7e8b20b8f3ba259c5163	ASSET	NO	PENDING		
-public/images/social-media-icons/behance.svg	a554d57d1a811022bac52b71a4f66b45e9ca8ef6	ASSET	NO	PENDING		
-public/images/social-media-icons/bigolive.svg	10c4aa29e45f290a528675206c05ec1ae6e1eeb3	ASSET	NO	PENDING		
-public/images/social-media-icons/blogger.svg	3b1456e3db55c259130359d9eac57069ace76c7f	ASSET	NO	PENDING		
-public/images/social-media-icons/bluesky.svg	3b23e663a7f9444feb585002846e9cffb8d4a97a	ASSET	NO	PENDING		
-public/images/social-media-icons/boosty.svg	d6a702f97f3219c96cbab941fbbdb1ea9c71c634	ASSET	NO	PENDING		
-public/images/social-media-icons/briar-project.svg	e1f9ab328042352f0f8152d4e68354e456af0b82	ASSET	NO	PENDING		
-public/images/social-media-icons/buymeacoffee.svg	ff8617a31a0c097ccb6c03a1f8176588222859ea	ASSET	NO	PENDING		
-public/images/social-media-icons/calendly.svg	bd191fc566852a5bc2a228ade8c4f8e7683f528e	ASSET	NO	PENDING		
-public/images/social-media-icons/call.svg	fd54d8e6d478207368597b8d9a7be86871d9eddd	ASSET	NO	PENDING		
-public/images/social-media-icons/clash.svg	eb1bc0aceb1e72ffc5d6d5558d07f028c488b732	ASSET	NO	PENDING		
-public/images/social-media-icons/clashapp.svg	eb1bc0aceb1e72ffc5d6d5558d07f028c488b732	ASSET	NO	PENDING		
-public/images/social-media-icons/clubhouse.svg	fde54083ab1c23158fe0ece5fb1d58e312378387	ASSET	NO	PENDING		
-public/images/social-media-icons/codeforces.svg	c043fd74817138987062f4737f107d5dfe83c9d8	ASSET	NO	PENDING		
-public/images/social-media-icons/comixology.svg	9630be9a227724c16db85dd18bd6e60277d116aa	ASSET	NO	PENDING		
-public/images/social-media-icons/composeemail.svg	ec7ddddb7f88915d6bafbc3517d277f76091266f	ASSET	NO	PENDING		
-public/images/social-media-icons/connectwithfacetime.svg	f4290302b9d048efc60f19a8dd1ce10798baeba0	ASSET	NO	PENDING		
-public/images/social-media-icons/connectwithwhatsapp.svg	5bf8bfb48460d67e2d0ed775cd90c481d4dd07e0	ASSET	NO	PENDING		
-public/images/social-media-icons/credly.png	8e222ad5be94bcb9d89670c442e3a03a765f5abf	ASSET	NO	PENDING		
-public/images/social-media-icons/crowdfire.svg	6446d9aa32ea100fed63809fe64c82cd607ecf75	ASSET	NO	PENDING		
-public/images/social-media-icons/crunchyroll.svg	18894fce505b991ac99f9ed4db287376af794cd2	ASSET	NO	PENDING		
-public/images/social-media-icons/dailymotion.svg	24b44ea6321953fb8277557edd076ac792d2769f	ASSET	NO	PENDING		
-public/images/social-media-icons/dcuniverse.svg	05d3f5299f2488abc2bd58287a6f4ce832ebcfa5	ASSET	NO	PENDING		
-public/images/social-media-icons/deezer.svg	c84f755b84250720442dc2b2ec794d5b2c87bc56	ASSET	NO	PENDING		
-public/images/social-media-icons/deviantart.svg	71ccd2ab71e63958ba7fd10eec11411c4800887b	ASSET	NO	PENDING		
-public/images/social-media-icons/discord.svg	1858dc05c4544a37f5589c78705e87bd9458761c	ASSET	NO	PENDING		
-public/images/social-media-icons/displaymessage.svg	d1c07e1050e0a353f7d4efbcca3cf0621519c3f4	ASSET	NO	PENDING		
-public/images/social-media-icons/douban.svg	402901b1d8afd4e5f90e243b4a39cbc736472e8a	ASSET	NO	PENDING		
-public/images/social-media-icons/douyin.svg	6b187182b282138073b5c0194b12043ffca57e4a	ASSET	NO	PENDING		
-public/images/social-media-icons/dreamwidth.svg	551ff8fc12844e24c7be9e0798ef6239bd1e4eea	ASSET	NO	PENDING		
-public/images/social-media-icons/dribbble.svg	bb569ffdae7a735c1eca59de0faf8faa6232e14d	ASSET	NO	PENDING		
-public/images/social-media-icons/dribble.svg	bb569ffdae7a735c1eca59de0faf8faa6232e14d	ASSET	NO	PENDING		
-public/images/social-media-icons/ebay.svg	dc4a30126156c86e59e4845921ed6c4f663dd1eb	ASSET	NO	PENDING		
-public/images/social-media-icons/email.svg	ec7ddddb7f88915d6bafbc3517d277f76091266f	ASSET	NO	PENDING		
-public/images/social-media-icons/facebook.png	6ba1089e2650075a10db457e60dad4418690ce4f	ASSET	NO	PENDING		
-public/images/social-media-icons/facebook.svg	5e79847d48351cd13f57120e4ef1aea0d24ede06	ASSET	NO	PENDING		
-public/images/social-media-icons/facebookmessenger.svg	fb47c0e18f5d8878ca728330a888a1ecd73fa6ae	ASSET	NO	PENDING		
-public/images/social-media-icons/facetime.svg	f4290302b9d048efc60f19a8dd1ce10798baeba0	ASSET	NO	PENDING		
-public/images/social-media-icons/fandom.svg	095b3e5e26990398fee921373a9007d5299f49fd	ASSET	NO	PENDING		
-public/images/social-media-icons/fanfiction.svg	396c16a5c86fbeee25bd77f335128de51a9b541e	ASSET	NO	PENDING		
-public/images/social-media-icons/favicon.png	5e94d43799c134b90510f14cd289d18af761ed62	ASSET	NO	PENDING		
-public/images/social-media-icons/fiverr.svg	aabb6f4732e0076246ff13d0043f777d942b1cef	ASSET	NO	PENDING		
-public/images/social-media-icons/flickr.svg	dda707d4b8c98c471c5ce252fd99c9c95c05e74f	ASSET	NO	PENDING		
-public/images/social-media-icons/foursquare.svg	3c6435f3845d881fd715930862ff1f355e0082e1	ASSET	NO	PENDING		
-public/images/social-media-icons/freelancer.svg	a45fa6074a93da07c1d5e1a6ed380ce19681d4f9	ASSET	NO	PENDING		
-public/images/social-media-icons/freenet.svg	62ab5e4ab30c5d74bef800822000655af1ebb112	ASSET	NO	PENDING		
-public/images/social-media-icons/friendica.svg	941854d4c7a0437fb6b866e71ad9319c6cb2ba84	ASSET	NO	PENDING		
-public/images/social-media-icons/funimation.svg	e2af39e0c4eb292ea96376b59d553b146eeabe5c	ASSET	NO	PENDING		
+public/images/social-media-icons/99designs.svg	c92e24eb9b7c0294ddabeccdfae0eba2c850c89d	ASSET	NO	NOT_APPLICABLE	c92e24eb9b7c0294ddabeccdfae0eba2c850c89d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/activity-pub.svg	2e3e987c5d328952b74e0fa95438cddbb5efec34	ASSET	NO	NOT_APPLICABLE	2e3e987c5d328952b74e0fa95438cddbb5efec34	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/address.svg	81032df17b8138a116d45c73dabcdc05c111877c	ASSET	NO	NOT_APPLICABLE	81032df17b8138a116d45c73dabcdc05c111877c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/amazon.svg	25c5a83a7df3539522ca1f6e027421f47f3924ff	ASSET	NO	NOT_APPLICABLE	25c5a83a7df3539522ca1f6e027421f47f3924ff	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/amazonmusic.svg	bae66eabde47d0291ed163154e7dff690458ff94	ASSET	NO	NOT_APPLICABLE	bae66eabde47d0291ed163154e7dff690458ff94	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/anilist.svg	7e37127c1ef4199f83a4c6d8a940a47b6338b767	ASSET	NO	NOT_APPLICABLE	7e37127c1ef4199f83a4c6d8a940a47b6338b767	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/animeplanet.svg	dafa329414315634985b2f66de57fb517bb0f30d	ASSET	NO	NOT_APPLICABLE	dafa329414315634985b2f66de57fb517bb0f30d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/ao3.svg	093eebc2ce022509119238946727c407887afba2	ASSET	NO	NOT_APPLICABLE	093eebc2ce022509119238946727c407887afba2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/applemaps.svg	767aaec6d4dbfb8d5adc290a214d74bc4851af52	ASSET	NO	NOT_APPLICABLE	767aaec6d4dbfb8d5adc290a214d74bc4851af52	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/applemusic.svg	4cf93d477d1ca9376a5af193faabe1e299d7dd6a	ASSET	NO	NOT_APPLICABLE	4cf93d477d1ca9376a5af193faabe1e299d7dd6a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/archiveofourown.svg	093eebc2ce022509119238946727c407887afba2	ASSET	NO	NOT_APPLICABLE	093eebc2ce022509119238946727c407887afba2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/artstation.svg	90c04f80fcd4bc23562c025242594520303954a8	ASSET	NO	NOT_APPLICABLE	90c04f80fcd4bc23562c025242594520303954a8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/baidu.svg	821030a0b9325659ff7ffe5e2230ec038a5e52c3	ASSET	NO	NOT_APPLICABLE	821030a0b9325659ff7ffe5e2230ec038a5e52c3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/baidutieba.svg	a1596fbadebb8452806d7e8b20b8f3ba259c5163	ASSET	NO	NOT_APPLICABLE	a1596fbadebb8452806d7e8b20b8f3ba259c5163	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/behance.svg	a554d57d1a811022bac52b71a4f66b45e9ca8ef6	ASSET	NO	NOT_APPLICABLE	a554d57d1a811022bac52b71a4f66b45e9ca8ef6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/bigolive.svg	10c4aa29e45f290a528675206c05ec1ae6e1eeb3	ASSET	NO	NOT_APPLICABLE	10c4aa29e45f290a528675206c05ec1ae6e1eeb3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/blogger.svg	3b1456e3db55c259130359d9eac57069ace76c7f	ASSET	NO	NOT_APPLICABLE	3b1456e3db55c259130359d9eac57069ace76c7f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/bluesky.svg	3b23e663a7f9444feb585002846e9cffb8d4a97a	ASSET	NO	NOT_APPLICABLE	3b23e663a7f9444feb585002846e9cffb8d4a97a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/boosty.svg	d6a702f97f3219c96cbab941fbbdb1ea9c71c634	ASSET	NO	NOT_APPLICABLE	d6a702f97f3219c96cbab941fbbdb1ea9c71c634	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/briar-project.svg	e1f9ab328042352f0f8152d4e68354e456af0b82	ASSET	NO	NOT_APPLICABLE	e1f9ab328042352f0f8152d4e68354e456af0b82	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/buymeacoffee.svg	ff8617a31a0c097ccb6c03a1f8176588222859ea	ASSET	NO	NOT_APPLICABLE	ff8617a31a0c097ccb6c03a1f8176588222859ea	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/calendly.svg	bd191fc566852a5bc2a228ade8c4f8e7683f528e	ASSET	NO	NOT_APPLICABLE	bd191fc566852a5bc2a228ade8c4f8e7683f528e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/call.svg	fd54d8e6d478207368597b8d9a7be86871d9eddd	ASSET	NO	NOT_APPLICABLE	fd54d8e6d478207368597b8d9a7be86871d9eddd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/clash.svg	eb1bc0aceb1e72ffc5d6d5558d07f028c488b732	ASSET	NO	NOT_APPLICABLE	eb1bc0aceb1e72ffc5d6d5558d07f028c488b732	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/clashapp.svg	eb1bc0aceb1e72ffc5d6d5558d07f028c488b732	ASSET	NO	NOT_APPLICABLE	eb1bc0aceb1e72ffc5d6d5558d07f028c488b732	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/clubhouse.svg	fde54083ab1c23158fe0ece5fb1d58e312378387	ASSET	NO	NOT_APPLICABLE	fde54083ab1c23158fe0ece5fb1d58e312378387	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/codeforces.svg	c043fd74817138987062f4737f107d5dfe83c9d8	ASSET	NO	NOT_APPLICABLE	c043fd74817138987062f4737f107d5dfe83c9d8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/comixology.svg	9630be9a227724c16db85dd18bd6e60277d116aa	ASSET	NO	NOT_APPLICABLE	9630be9a227724c16db85dd18bd6e60277d116aa	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/composeemail.svg	ec7ddddb7f88915d6bafbc3517d277f76091266f	ASSET	NO	NOT_APPLICABLE	ec7ddddb7f88915d6bafbc3517d277f76091266f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/connectwithfacetime.svg	f4290302b9d048efc60f19a8dd1ce10798baeba0	ASSET	NO	NOT_APPLICABLE	f4290302b9d048efc60f19a8dd1ce10798baeba0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/connectwithwhatsapp.svg	5bf8bfb48460d67e2d0ed775cd90c481d4dd07e0	ASSET	NO	NOT_APPLICABLE	5bf8bfb48460d67e2d0ed775cd90c481d4dd07e0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/credly.png	8e222ad5be94bcb9d89670c442e3a03a765f5abf	ASSET	NO	NOT_APPLICABLE	8e222ad5be94bcb9d89670c442e3a03a765f5abf	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/crowdfire.svg	6446d9aa32ea100fed63809fe64c82cd607ecf75	ASSET	NO	NOT_APPLICABLE	6446d9aa32ea100fed63809fe64c82cd607ecf75	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/crunchyroll.svg	18894fce505b991ac99f9ed4db287376af794cd2	ASSET	NO	NOT_APPLICABLE	18894fce505b991ac99f9ed4db287376af794cd2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/dailymotion.svg	24b44ea6321953fb8277557edd076ac792d2769f	ASSET	NO	NOT_APPLICABLE	24b44ea6321953fb8277557edd076ac792d2769f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/dcuniverse.svg	05d3f5299f2488abc2bd58287a6f4ce832ebcfa5	ASSET	NO	NOT_APPLICABLE	05d3f5299f2488abc2bd58287a6f4ce832ebcfa5	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/deezer.svg	c84f755b84250720442dc2b2ec794d5b2c87bc56	ASSET	NO	NOT_APPLICABLE	c84f755b84250720442dc2b2ec794d5b2c87bc56	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/deviantart.svg	71ccd2ab71e63958ba7fd10eec11411c4800887b	ASSET	NO	NOT_APPLICABLE	71ccd2ab71e63958ba7fd10eec11411c4800887b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/discord.svg	1858dc05c4544a37f5589c78705e87bd9458761c	ASSET	NO	NOT_APPLICABLE	1858dc05c4544a37f5589c78705e87bd9458761c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/displaymessage.svg	d1c07e1050e0a353f7d4efbcca3cf0621519c3f4	ASSET	NO	NOT_APPLICABLE	d1c07e1050e0a353f7d4efbcca3cf0621519c3f4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/douban.svg	402901b1d8afd4e5f90e243b4a39cbc736472e8a	ASSET	NO	NOT_APPLICABLE	402901b1d8afd4e5f90e243b4a39cbc736472e8a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/douyin.svg	6b187182b282138073b5c0194b12043ffca57e4a	ASSET	NO	NOT_APPLICABLE	6b187182b282138073b5c0194b12043ffca57e4a	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/dreamwidth.svg	551ff8fc12844e24c7be9e0798ef6239bd1e4eea	ASSET	NO	NOT_APPLICABLE	551ff8fc12844e24c7be9e0798ef6239bd1e4eea	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/dribbble.svg	bb569ffdae7a735c1eca59de0faf8faa6232e14d	ASSET	NO	NOT_APPLICABLE	bb569ffdae7a735c1eca59de0faf8faa6232e14d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/dribble.svg	bb569ffdae7a735c1eca59de0faf8faa6232e14d	ASSET	NO	NOT_APPLICABLE	bb569ffdae7a735c1eca59de0faf8faa6232e14d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/ebay.svg	dc4a30126156c86e59e4845921ed6c4f663dd1eb	ASSET	NO	NOT_APPLICABLE	dc4a30126156c86e59e4845921ed6c4f663dd1eb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/email.svg	ec7ddddb7f88915d6bafbc3517d277f76091266f	ASSET	NO	NOT_APPLICABLE	ec7ddddb7f88915d6bafbc3517d277f76091266f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/facebook.png	6ba1089e2650075a10db457e60dad4418690ce4f	ASSET	NO	NOT_APPLICABLE	6ba1089e2650075a10db457e60dad4418690ce4f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/facebook.svg	5e79847d48351cd13f57120e4ef1aea0d24ede06	ASSET	NO	NOT_APPLICABLE	5e79847d48351cd13f57120e4ef1aea0d24ede06	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/facebookmessenger.svg	fb47c0e18f5d8878ca728330a888a1ecd73fa6ae	ASSET	NO	NOT_APPLICABLE	fb47c0e18f5d8878ca728330a888a1ecd73fa6ae	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/facetime.svg	f4290302b9d048efc60f19a8dd1ce10798baeba0	ASSET	NO	NOT_APPLICABLE	f4290302b9d048efc60f19a8dd1ce10798baeba0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/fandom.svg	095b3e5e26990398fee921373a9007d5299f49fd	ASSET	NO	NOT_APPLICABLE	095b3e5e26990398fee921373a9007d5299f49fd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/fanfiction.svg	396c16a5c86fbeee25bd77f335128de51a9b541e	ASSET	NO	NOT_APPLICABLE	396c16a5c86fbeee25bd77f335128de51a9b541e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/favicon.png	5e94d43799c134b90510f14cd289d18af761ed62	ASSET	NO	NOT_APPLICABLE	5e94d43799c134b90510f14cd289d18af761ed62	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/fiverr.svg	aabb6f4732e0076246ff13d0043f777d942b1cef	ASSET	NO	NOT_APPLICABLE	aabb6f4732e0076246ff13d0043f777d942b1cef	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/flickr.svg	dda707d4b8c98c471c5ce252fd99c9c95c05e74f	ASSET	NO	NOT_APPLICABLE	dda707d4b8c98c471c5ce252fd99c9c95c05e74f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/foursquare.svg	3c6435f3845d881fd715930862ff1f355e0082e1	ASSET	NO	NOT_APPLICABLE	3c6435f3845d881fd715930862ff1f355e0082e1	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/freelancer.svg	a45fa6074a93da07c1d5e1a6ed380ce19681d4f9	ASSET	NO	NOT_APPLICABLE	a45fa6074a93da07c1d5e1a6ed380ce19681d4f9	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/freenet.svg	62ab5e4ab30c5d74bef800822000655af1ebb112	ASSET	NO	NOT_APPLICABLE	62ab5e4ab30c5d74bef800822000655af1ebb112	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/friendica.svg	941854d4c7a0437fb6b866e71ad9319c6cb2ba84	ASSET	NO	NOT_APPLICABLE	941854d4c7a0437fb6b866e71ad9319c6cb2ba84	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/funimation.svg	e2af39e0c4eb292ea96376b59d553b146eeabe5c	ASSET	NO	NOT_APPLICABLE	e2af39e0c4eb292ea96376b59d553b146eeabe5c	Static image/font; binary signature or inert XML checked; no application logic
 public/images/social-media-icons/ghost.svg	c2d2a3ccbb95b9e70ad0b2cede250a7c466f62bc	ASSET	NO	PENDING		
-public/images/social-media-icons/github.png	3fd1ec8edecb69aab42ccca8efd41dcf2c9d3231	ASSET	NO	PENDING		
-public/images/social-media-icons/github.svg	8dadd9bca237d66620667fbc99c6eaafff4598cb	ASSET	NO	PENDING		
-public/images/social-media-icons/gitlab.svg	22794e15e5b798acbcf7bb71f6e36d11390daaf0	ASSET	NO	PENDING		
-public/images/social-media-icons/gofundme.svg	356414298e2d5964b3903362d4a2cdd5fc64d034	ASSET	NO	PENDING		
-public/images/social-media-icons/goo.svg	8cc60a987880e169c13872538867ccbb461b8a13	ASSET	NO	PENDING		
-public/images/social-media-icons/goodreads.svg	2ba3954081b2d70b1cfcd0b47ae003d6b810356c	ASSET	NO	PENDING		
-public/images/social-media-icons/googlemaps.svg	e0c52154f95fc602268df55265f40124096f73a4	ASSET	NO	PENDING		
-public/images/social-media-icons/googlemeet.svg	b623ee569baa23769f8a511dfa64a422e69034e6	ASSET	NO	PENDING		
-public/images/social-media-icons/gree.svg	25ab72f3ce1bd870734ec445856e8f12fc963134	ASSET	NO	PENDING		
-public/images/social-media-icons/guru.svg	5a64f94c066dc7e28a315b42cae12962e2fa16b4	ASSET	NO	PENDING		
-public/images/social-media-icons/hackerrank.png	97568215c9b903abdd6d41af6698e6d7de9f7655	ASSET	NO	PENDING		
-public/images/social-media-icons/houseparty.svg	730da18fc22ba3e15b70ac47725fafad21db95c7	ASSET	NO	PENDING		
-public/images/social-media-icons/hubpages.svg	17fc91edb64a42424d078d3563661edcd4ae0bfd	ASSET	NO	PENDING		
-public/images/social-media-icons/i2p.svg	046e150d4dd31862334b3108b381cdcd28935592	ASSET	NO	PENDING		
-public/images/social-media-icons/imdb.svg	7774f5d59583e004ff4a30d0cc24559195ec519e	ASSET	NO	PENDING		
-public/images/social-media-icons/imessage.svg	ffc7b15c7f20490577d6678b20e731138067a179	ASSET	NO	PENDING		
-public/images/social-media-icons/indiegogo.svg	18ee35989086c43d321b104b1f0cf4ad4a4868a0	ASSET	NO	PENDING		
-public/images/social-media-icons/inkitt.svg	d8be669ce879be26bf34f3ed56bbb372e82d3882	ASSET	NO	PENDING		
-public/images/social-media-icons/instagram.png	ce2bb366aa4730be60bcea5da62026b2aa94ee94	ASSET	NO	PENDING		
-public/images/social-media-icons/instagram.svg	8102afd851a4fd48bdba6b71a88ed0053378889c	ASSET	NO	PENDING		
-public/images/social-media-icons/ipfs.svg	1a7a80eabc33c65fd2a496d01cba8e2fa4b35ca0	ASSET	NO	PENDING		
-public/images/social-media-icons/iqiyi.svg	17e91dae09ecaee81d80d771d0ee4ea00313271f	ASSET	NO	PENDING		
-public/images/social-media-icons/kaixin001.svg	dc905d0e5f56599fe5ec1ead51358b4a1b46b896	ASSET	NO	PENDING		
-public/images/social-media-icons/kakaotalk.svg	c6b4c34a5263cac32a89625954863f9c3ac5a29f	ASSET	NO	PENDING		
-public/images/social-media-icons/kickstarter.svg	6df5a1c24f1964efff7ada56fba157e51ffc3d91	ASSET	NO	PENDING		
-public/images/social-media-icons/kitsu.svg	63cfe9e654f7db5bf92d36bf7b647bac64cbaccc	ASSET	NO	PENDING		
-public/images/social-media-icons/ko-fi.svg	2f185c794d146942d602e33c236d15bd04004afd	ASSET	NO	PENDING		
-public/images/social-media-icons/kuaishou.svg	c0a34c5eac8257cf170a85335e593d496c25a051	ASSET	NO	PENDING		
-public/images/social-media-icons/lazada.svg	a2eb53097bde44e8f6142dfc79e52467f6607d22	ASSET	NO	PENDING		
-public/images/social-media-icons/lemon8.svg	eed4e304f92f4b38ca80b3e1eb8aa735ec6193ea	ASSET	NO	PENDING		
-public/images/social-media-icons/letterboxd.svg	0ab0281717d1c1af0ba88571685c34ca60b4f915	ASSET	NO	PENDING		
-public/images/social-media-icons/lezhin-comic.svg	a8fb1cabe8c04f46e25598b74956930ff4c7bd23	ASSET	NO	PENDING		
-public/images/social-media-icons/lezhincomics.svg	a8fb1cabe8c04f46e25598b74956930ff4c7bd23	ASSET	NO	PENDING		
-public/images/social-media-icons/likee.svg	c8c13d59248ad82c166d918639a6a327e650ca39	ASSET	NO	PENDING		
-public/images/social-media-icons/line.svg	ce38d064b61df54a032cd68ff8fffeae7e3d56a6	ASSET	NO	PENDING		
-public/images/social-media-icons/link.svg	7a3e2a5bdb63deac48524c1e8112cc68f647339d	ASSET	NO	PENDING		
-public/images/social-media-icons/linkedin.png	3fbdd623b4f8d2e8484bff13d4b21504b159f021	ASSET	NO	PENDING		
-public/images/social-media-icons/linkedin.svg	1bf4aa97d4a0a202735e882951451b4b75148b10	ASSET	NO	PENDING		
-public/images/social-media-icons/livejournal.svg	207833252b1853a4a37e189ecd095e1f110556ca	ASSET	NO	PENDING		
-public/images/social-media-icons/location.svg	f93a8670763e0aae0a7d9fb87752145d4dbb443f	ASSET	NO	PENDING		
-public/images/social-media-icons/logo.png	c5032a8fe9ed9476a20cfbfd6d6f019520a021ac	ASSET	NO	PENDING		
-public/images/social-media-icons/makecall.svg	fd54d8e6d478207368597b8d9a7be86871d9eddd	ASSET	NO	PENDING		
-public/images/social-media-icons/marvelunlimited.svg	39b8e9dc49a274a0f46ea99b60f9f950289e2d81	ASSET	NO	PENDING		
-public/images/social-media-icons/mastodon.svg	9031773f748c157e5ef32650dc0f61739cc01bfa	ASSET	NO	PENDING		
-public/images/social-media-icons/medium.svg	36c271151d08d007ea8f05f64fe2c2abafba1ad7	ASSET	NO	PENDING		
-public/images/social-media-icons/meetme.svg	fd783184af6b40a8a89510aa3c6a9f33ad399012	ASSET	NO	PENDING		
-public/images/social-media-icons/meetup.svg	1f117dc39c62aad76fd9f49e3a295e5a21a5dd83	ASSET	NO	PENDING		
-public/images/social-media-icons/message.svg	d1c07e1050e0a353f7d4efbcca3cf0621519c3f4	ASSET	NO	PENDING		
-public/images/social-media-icons/messenger.svg	50c984c62674eb86d663d2d6048c24dee8541465	ASSET	NO	PENDING		
-public/images/social-media-icons/metacritic.svg	8b477107968d4ce2d53e3b31fe3b48ed8e7ce52e	ASSET	NO	PENDING		
-public/images/social-media-icons/mewe.svg	e00022d4a4811b7ad380891ee8eb3c916f32f44d	ASSET	NO	PENDING		
-public/images/social-media-icons/microsoftteams.svg	a664c27a8ebb4b40e90fdbe54497ab143b0a12da	ASSET	NO	PENDING		
-public/images/social-media-icons/misskey.svg	d30a9985705cc9155858629b63e565a4ba672479	ASSET	NO	PENDING		
-public/images/social-media-icons/mix.svg	02ada13a2486b079963dab8e8583738004f0f908	ASSET	NO	PENDING		
-public/images/social-media-icons/mixi.svg	4756393643e637a3a89d9a7ab9c3e9921550c0da	ASSET	NO	PENDING		
-public/images/social-media-icons/moikrug.svg	bf9bac6cb75b9667b089766b25d5da35a984c629	ASSET	NO	PENDING		
-public/images/social-media-icons/myanimelist.svg	f4b416d605764341f755f77fcaace2fd7f64dc5c	ASSET	NO	PENDING		
-public/images/social-media-icons/myspace.svg	109fa0dc693459ae35298b891eaa26b83d18248f	ASSET	NO	PENDING		
-public/images/social-media-icons/nextdoor.svg	af9245555408e0895fe2ddf9791c25b3fee30f54	ASSET	NO	PENDING		
-public/images/social-media-icons/odnoklassniki.svg	96a202102b512abd66dbde4bd102653885ff9442	ASSET	NO	PENDING		
-public/images/social-media-icons/onlyfans.svg	4b5147e0efe9fe6692bb3eed7fff2c4c1f0cebeb	ASSET	NO	PENDING		
-public/images/social-media-icons/opensecureurl.svg	626441a04bf122e80590e106836b7f4123b38fcb	ASSET	NO	PENDING		
-public/images/social-media-icons/openurl.svg	7a3e2a5bdb63deac48524c1e8112cc68f647339d	ASSET	NO	PENDING		
-public/images/social-media-icons/openwebpage.svg	485728d111a2482240b5989ed2ae3d022bf6407b	ASSET	NO	PENDING		
-public/images/social-media-icons/pandora.svg	a04292bea1cd5814e1985501bb7932f177bbc351	ASSET	NO	PENDING		
-public/images/social-media-icons/parler.svg	a28468e2e74aeba4c98c4ed488747c155ce1b3dd	ASSET	NO	PENDING		
-public/images/social-media-icons/patreon.svg	aa152a1fe6505747f26e7342d3906a6de99ba70c	ASSET	NO	PENDING		
-public/images/social-media-icons/peach.svg	500dd306f35bd1ca8c971c485fe307fc77d53065	ASSET	NO	PENDING		
-public/images/social-media-icons/peertube.svg	314e824d8b46d87d5009153f43e2989ad6d74435	ASSET	NO	PENDING		
-public/images/social-media-icons/peopleperhour.svg	5e8317dca343f61b8913f5d72a512b3b7dfdc77b	ASSET	NO	PENDING		
-public/images/social-media-icons/periscope.svg	a2c55291181f6404e9152c504cd81b276c8b1429	ASSET	NO	PENDING		
-public/images/social-media-icons/picsart.svg	0f7c4a5950047b392eb5ddd4459212ee2e7cf5d0	ASSET	NO	PENDING		
-public/images/social-media-icons/pinkary.svg	a97c2a0b1ab29eaf590f63a0203f55e3f7b08a0f	ASSET	NO	PENDING		
-public/images/social-media-icons/pinterest.svg	db54405552366f28707a96a6d34b18181b816f9e	ASSET	NO	PENDING		
-public/images/social-media-icons/pixiv.svg	103fce11b57310efb68b1574f207b07bcae7c00a	ASSET	NO	PENDING		
+public/images/social-media-icons/github.png	3fd1ec8edecb69aab42ccca8efd41dcf2c9d3231	ASSET	NO	NOT_APPLICABLE	3fd1ec8edecb69aab42ccca8efd41dcf2c9d3231	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/github.svg	8dadd9bca237d66620667fbc99c6eaafff4598cb	ASSET	NO	NOT_APPLICABLE	8dadd9bca237d66620667fbc99c6eaafff4598cb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/gitlab.svg	22794e15e5b798acbcf7bb71f6e36d11390daaf0	ASSET	NO	NOT_APPLICABLE	22794e15e5b798acbcf7bb71f6e36d11390daaf0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/gofundme.svg	356414298e2d5964b3903362d4a2cdd5fc64d034	ASSET	NO	NOT_APPLICABLE	356414298e2d5964b3903362d4a2cdd5fc64d034	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/goo.svg	8cc60a987880e169c13872538867ccbb461b8a13	ASSET	NO	NOT_APPLICABLE	8cc60a987880e169c13872538867ccbb461b8a13	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/goodreads.svg	2ba3954081b2d70b1cfcd0b47ae003d6b810356c	ASSET	NO	NOT_APPLICABLE	2ba3954081b2d70b1cfcd0b47ae003d6b810356c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/googlemaps.svg	e0c52154f95fc602268df55265f40124096f73a4	ASSET	NO	NOT_APPLICABLE	e0c52154f95fc602268df55265f40124096f73a4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/googlemeet.svg	b623ee569baa23769f8a511dfa64a422e69034e6	ASSET	NO	NOT_APPLICABLE	b623ee569baa23769f8a511dfa64a422e69034e6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/gree.svg	25ab72f3ce1bd870734ec445856e8f12fc963134	ASSET	NO	NOT_APPLICABLE	25ab72f3ce1bd870734ec445856e8f12fc963134	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/guru.svg	5a64f94c066dc7e28a315b42cae12962e2fa16b4	ASSET	NO	NOT_APPLICABLE	5a64f94c066dc7e28a315b42cae12962e2fa16b4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/hackerrank.png	97568215c9b903abdd6d41af6698e6d7de9f7655	ASSET	NO	NOT_APPLICABLE	97568215c9b903abdd6d41af6698e6d7de9f7655	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/houseparty.svg	730da18fc22ba3e15b70ac47725fafad21db95c7	ASSET	NO	NOT_APPLICABLE	730da18fc22ba3e15b70ac47725fafad21db95c7	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/hubpages.svg	17fc91edb64a42424d078d3563661edcd4ae0bfd	ASSET	NO	NOT_APPLICABLE	17fc91edb64a42424d078d3563661edcd4ae0bfd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/i2p.svg	046e150d4dd31862334b3108b381cdcd28935592	ASSET	NO	NOT_APPLICABLE	046e150d4dd31862334b3108b381cdcd28935592	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/imdb.svg	7774f5d59583e004ff4a30d0cc24559195ec519e	ASSET	NO	NOT_APPLICABLE	7774f5d59583e004ff4a30d0cc24559195ec519e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/imessage.svg	ffc7b15c7f20490577d6678b20e731138067a179	ASSET	NO	NOT_APPLICABLE	ffc7b15c7f20490577d6678b20e731138067a179	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/indiegogo.svg	18ee35989086c43d321b104b1f0cf4ad4a4868a0	ASSET	NO	NOT_APPLICABLE	18ee35989086c43d321b104b1f0cf4ad4a4868a0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/inkitt.svg	d8be669ce879be26bf34f3ed56bbb372e82d3882	ASSET	NO	NOT_APPLICABLE	d8be669ce879be26bf34f3ed56bbb372e82d3882	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/instagram.png	ce2bb366aa4730be60bcea5da62026b2aa94ee94	ASSET	NO	NOT_APPLICABLE	ce2bb366aa4730be60bcea5da62026b2aa94ee94	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/instagram.svg	8102afd851a4fd48bdba6b71a88ed0053378889c	ASSET	NO	NOT_APPLICABLE	8102afd851a4fd48bdba6b71a88ed0053378889c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/ipfs.svg	1a7a80eabc33c65fd2a496d01cba8e2fa4b35ca0	ASSET	NO	NOT_APPLICABLE	1a7a80eabc33c65fd2a496d01cba8e2fa4b35ca0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/iqiyi.svg	17e91dae09ecaee81d80d771d0ee4ea00313271f	ASSET	NO	NOT_APPLICABLE	17e91dae09ecaee81d80d771d0ee4ea00313271f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/kaixin001.svg	dc905d0e5f56599fe5ec1ead51358b4a1b46b896	ASSET	NO	NOT_APPLICABLE	dc905d0e5f56599fe5ec1ead51358b4a1b46b896	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/kakaotalk.svg	c6b4c34a5263cac32a89625954863f9c3ac5a29f	ASSET	NO	NOT_APPLICABLE	c6b4c34a5263cac32a89625954863f9c3ac5a29f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/kickstarter.svg	6df5a1c24f1964efff7ada56fba157e51ffc3d91	ASSET	NO	NOT_APPLICABLE	6df5a1c24f1964efff7ada56fba157e51ffc3d91	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/kitsu.svg	63cfe9e654f7db5bf92d36bf7b647bac64cbaccc	ASSET	NO	NOT_APPLICABLE	63cfe9e654f7db5bf92d36bf7b647bac64cbaccc	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/ko-fi.svg	2f185c794d146942d602e33c236d15bd04004afd	ASSET	NO	NOT_APPLICABLE	2f185c794d146942d602e33c236d15bd04004afd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/kuaishou.svg	c0a34c5eac8257cf170a85335e593d496c25a051	ASSET	NO	NOT_APPLICABLE	c0a34c5eac8257cf170a85335e593d496c25a051	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/lazada.svg	a2eb53097bde44e8f6142dfc79e52467f6607d22	ASSET	NO	NOT_APPLICABLE	a2eb53097bde44e8f6142dfc79e52467f6607d22	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/lemon8.svg	eed4e304f92f4b38ca80b3e1eb8aa735ec6193ea	ASSET	NO	NOT_APPLICABLE	eed4e304f92f4b38ca80b3e1eb8aa735ec6193ea	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/letterboxd.svg	0ab0281717d1c1af0ba88571685c34ca60b4f915	ASSET	NO	NOT_APPLICABLE	0ab0281717d1c1af0ba88571685c34ca60b4f915	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/lezhin-comic.svg	a8fb1cabe8c04f46e25598b74956930ff4c7bd23	ASSET	NO	NOT_APPLICABLE	a8fb1cabe8c04f46e25598b74956930ff4c7bd23	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/lezhincomics.svg	a8fb1cabe8c04f46e25598b74956930ff4c7bd23	ASSET	NO	NOT_APPLICABLE	a8fb1cabe8c04f46e25598b74956930ff4c7bd23	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/likee.svg	c8c13d59248ad82c166d918639a6a327e650ca39	ASSET	NO	NOT_APPLICABLE	c8c13d59248ad82c166d918639a6a327e650ca39	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/line.svg	ce38d064b61df54a032cd68ff8fffeae7e3d56a6	ASSET	NO	NOT_APPLICABLE	ce38d064b61df54a032cd68ff8fffeae7e3d56a6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/link.svg	7a3e2a5bdb63deac48524c1e8112cc68f647339d	ASSET	NO	NOT_APPLICABLE	7a3e2a5bdb63deac48524c1e8112cc68f647339d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/linkedin.png	3fbdd623b4f8d2e8484bff13d4b21504b159f021	ASSET	NO	NOT_APPLICABLE	3fbdd623b4f8d2e8484bff13d4b21504b159f021	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/linkedin.svg	1bf4aa97d4a0a202735e882951451b4b75148b10	ASSET	NO	NOT_APPLICABLE	1bf4aa97d4a0a202735e882951451b4b75148b10	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/livejournal.svg	207833252b1853a4a37e189ecd095e1f110556ca	ASSET	NO	NOT_APPLICABLE	207833252b1853a4a37e189ecd095e1f110556ca	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/location.svg	f93a8670763e0aae0a7d9fb87752145d4dbb443f	ASSET	NO	NOT_APPLICABLE	f93a8670763e0aae0a7d9fb87752145d4dbb443f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/logo.png	c5032a8fe9ed9476a20cfbfd6d6f019520a021ac	ASSET	NO	NOT_APPLICABLE	c5032a8fe9ed9476a20cfbfd6d6f019520a021ac	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/makecall.svg	fd54d8e6d478207368597b8d9a7be86871d9eddd	ASSET	NO	NOT_APPLICABLE	fd54d8e6d478207368597b8d9a7be86871d9eddd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/marvelunlimited.svg	39b8e9dc49a274a0f46ea99b60f9f950289e2d81	ASSET	NO	NOT_APPLICABLE	39b8e9dc49a274a0f46ea99b60f9f950289e2d81	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/mastodon.svg	9031773f748c157e5ef32650dc0f61739cc01bfa	ASSET	NO	NOT_APPLICABLE	9031773f748c157e5ef32650dc0f61739cc01bfa	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/medium.svg	36c271151d08d007ea8f05f64fe2c2abafba1ad7	ASSET	NO	NOT_APPLICABLE	36c271151d08d007ea8f05f64fe2c2abafba1ad7	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/meetme.svg	fd783184af6b40a8a89510aa3c6a9f33ad399012	ASSET	NO	NOT_APPLICABLE	fd783184af6b40a8a89510aa3c6a9f33ad399012	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/meetup.svg	1f117dc39c62aad76fd9f49e3a295e5a21a5dd83	ASSET	NO	NOT_APPLICABLE	1f117dc39c62aad76fd9f49e3a295e5a21a5dd83	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/message.svg	d1c07e1050e0a353f7d4efbcca3cf0621519c3f4	ASSET	NO	NOT_APPLICABLE	d1c07e1050e0a353f7d4efbcca3cf0621519c3f4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/messenger.svg	50c984c62674eb86d663d2d6048c24dee8541465	ASSET	NO	NOT_APPLICABLE	50c984c62674eb86d663d2d6048c24dee8541465	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/metacritic.svg	8b477107968d4ce2d53e3b31fe3b48ed8e7ce52e	ASSET	NO	NOT_APPLICABLE	8b477107968d4ce2d53e3b31fe3b48ed8e7ce52e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/mewe.svg	e00022d4a4811b7ad380891ee8eb3c916f32f44d	ASSET	NO	NOT_APPLICABLE	e00022d4a4811b7ad380891ee8eb3c916f32f44d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/microsoftteams.svg	a664c27a8ebb4b40e90fdbe54497ab143b0a12da	ASSET	NO	NOT_APPLICABLE	a664c27a8ebb4b40e90fdbe54497ab143b0a12da	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/misskey.svg	d30a9985705cc9155858629b63e565a4ba672479	ASSET	NO	NOT_APPLICABLE	d30a9985705cc9155858629b63e565a4ba672479	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/mix.svg	02ada13a2486b079963dab8e8583738004f0f908	ASSET	NO	NOT_APPLICABLE	02ada13a2486b079963dab8e8583738004f0f908	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/mixi.svg	4756393643e637a3a89d9a7ab9c3e9921550c0da	ASSET	NO	NOT_APPLICABLE	4756393643e637a3a89d9a7ab9c3e9921550c0da	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/moikrug.svg	bf9bac6cb75b9667b089766b25d5da35a984c629	ASSET	NO	NOT_APPLICABLE	bf9bac6cb75b9667b089766b25d5da35a984c629	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/myanimelist.svg	f4b416d605764341f755f77fcaace2fd7f64dc5c	ASSET	NO	NOT_APPLICABLE	f4b416d605764341f755f77fcaace2fd7f64dc5c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/myspace.svg	109fa0dc693459ae35298b891eaa26b83d18248f	ASSET	NO	NOT_APPLICABLE	109fa0dc693459ae35298b891eaa26b83d18248f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/nextdoor.svg	af9245555408e0895fe2ddf9791c25b3fee30f54	ASSET	NO	NOT_APPLICABLE	af9245555408e0895fe2ddf9791c25b3fee30f54	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/odnoklassniki.svg	96a202102b512abd66dbde4bd102653885ff9442	ASSET	NO	NOT_APPLICABLE	96a202102b512abd66dbde4bd102653885ff9442	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/onlyfans.svg	4b5147e0efe9fe6692bb3eed7fff2c4c1f0cebeb	ASSET	NO	NOT_APPLICABLE	4b5147e0efe9fe6692bb3eed7fff2c4c1f0cebeb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/opensecureurl.svg	626441a04bf122e80590e106836b7f4123b38fcb	ASSET	NO	NOT_APPLICABLE	626441a04bf122e80590e106836b7f4123b38fcb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/openurl.svg	7a3e2a5bdb63deac48524c1e8112cc68f647339d	ASSET	NO	NOT_APPLICABLE	7a3e2a5bdb63deac48524c1e8112cc68f647339d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/openwebpage.svg	485728d111a2482240b5989ed2ae3d022bf6407b	ASSET	NO	NOT_APPLICABLE	485728d111a2482240b5989ed2ae3d022bf6407b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/pandora.svg	a04292bea1cd5814e1985501bb7932f177bbc351	ASSET	NO	NOT_APPLICABLE	a04292bea1cd5814e1985501bb7932f177bbc351	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/parler.svg	a28468e2e74aeba4c98c4ed488747c155ce1b3dd	ASSET	NO	NOT_APPLICABLE	a28468e2e74aeba4c98c4ed488747c155ce1b3dd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/patreon.svg	aa152a1fe6505747f26e7342d3906a6de99ba70c	ASSET	NO	NOT_APPLICABLE	aa152a1fe6505747f26e7342d3906a6de99ba70c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/peach.svg	500dd306f35bd1ca8c971c485fe307fc77d53065	ASSET	NO	NOT_APPLICABLE	500dd306f35bd1ca8c971c485fe307fc77d53065	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/peertube.svg	314e824d8b46d87d5009153f43e2989ad6d74435	ASSET	NO	NOT_APPLICABLE	314e824d8b46d87d5009153f43e2989ad6d74435	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/peopleperhour.svg	5e8317dca343f61b8913f5d72a512b3b7dfdc77b	ASSET	NO	NOT_APPLICABLE	5e8317dca343f61b8913f5d72a512b3b7dfdc77b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/periscope.svg	a2c55291181f6404e9152c504cd81b276c8b1429	ASSET	NO	NOT_APPLICABLE	a2c55291181f6404e9152c504cd81b276c8b1429	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/picsart.svg	0f7c4a5950047b392eb5ddd4459212ee2e7cf5d0	ASSET	NO	NOT_APPLICABLE	0f7c4a5950047b392eb5ddd4459212ee2e7cf5d0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/pinkary.svg	a97c2a0b1ab29eaf590f63a0203f55e3f7b08a0f	ASSET	NO	NOT_APPLICABLE	a97c2a0b1ab29eaf590f63a0203f55e3f7b08a0f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/pinterest.svg	db54405552366f28707a96a6d34b18181b816f9e	ASSET	NO	NOT_APPLICABLE	db54405552366f28707a96a6d34b18181b816f9e	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/pixiv.svg	103fce11b57310efb68b1574f207b07bcae7c00a	ASSET	NO	NOT_APPLICABLE	103fce11b57310efb68b1574f207b07bcae7c00a	Static image/font; binary signature or inert XML checked; no application logic
 public/images/social-media-icons/pumpio.svg	a8ddb21c53875f365446e5ac6da4f5e069077ab4	ASSET	NO	PENDING		
-public/images/social-media-icons/qq.svg	262902b128a596f004013f51680c05b830864e59	ASSET	NO	PENDING		
-public/images/social-media-icons/quora.svg	9d8912b436226b2391808f0eb0ff7d19e94e5927	ASSET	NO	PENDING		
-public/images/social-media-icons/qzone.svg	0728227093b845b56dfff9b2a37c841afeee2bc9	ASSET	NO	PENDING		
-public/images/social-media-icons/reddit.svg	d3b962548de2559955e971d9f6d42fd935bc6bab	ASSET	NO	PENDING		
-public/images/social-media-icons/renren.svg	097e5af1305b725cd306a8adcd840733b462771d	ASSET	NO	PENDING		
-public/images/social-media-icons/replit.png	365e491aa3b6db35b45b731fa393ff1e4e82f0b3	ASSET	NO	PENDING		
-public/images/social-media-icons/retroshare.svg	33ebb5ef4c7082c2308ef73b9d31cdd701bdd2b5	ASSET	NO	PENDING		
-public/images/social-media-icons/reverbnation.svg	9d295d91a05c6e111073e0cc91461f9e584d1958	ASSET	NO	PENDING		
-public/images/social-media-icons/rottentomatoes.svg	b72580f4f87ae2e5b44a343c698209fc6cd26aff	ASSET	NO	PENDING		
-public/images/social-media-icons/rumble.svg	00a691c13547b47068a6eac6922239b1d2a53819	ASSET	NO	PENDING		
-public/images/social-media-icons/scribd.svg	35fa9d49e478e2ec7f4cb45ef5a27aa1444f5cd4	ASSET	NO	PENDING		
-public/images/social-media-icons/secureurl.svg	626441a04bf122e80590e106836b7f4123b38fcb	ASSET	NO	PENDING		
-public/images/social-media-icons/shopee.svg	5edca339627c6a2784ba33dbda7221a890bf50c2	ASSET	NO	PENDING		
-public/images/social-media-icons/signal.svg	2e6a49a15372136b4007aaac750788027e051721	ASSET	NO	PENDING		
-public/images/social-media-icons/sinaweibo.svg	9d44195c43f1828eb9b2823b3bf1051b37d77d65	ASSET	NO	PENDING		
-public/images/social-media-icons/skype.svg	88de859dd946694d536732c7bea563b53c2f4e02	ASSET	NO	PENDING		
-public/images/social-media-icons/slack.svg	e0a056335b9ee04616083aeae78fef9cd88406ca	ASSET	NO	PENDING		
-public/images/social-media-icons/sms.svg	dba3c4844bdbde6903a9a8a10755b331eaa70528	ASSET	NO	PENDING		
-public/images/social-media-icons/snapchat.svg	80570a56d5ef92b9c7c93baff18a999b9b599a13	ASSET	NO	PENDING		
-public/images/social-media-icons/soundcloud.svg	d419235fe5f9b2230e4dab9d8927482db87a0df6	ASSET	NO	PENDING		
-public/images/social-media-icons/spotify.svg	6caaa8cae4603303ee2da92a6652de47936e0f3f	ASSET	NO	PENDING		
-public/images/social-media-icons/squarespace.svg	cfae4397272181eec6d940a4774fa3b4f4883afd	ASSET	NO	PENDING		
-public/images/social-media-icons/stumbleupon.svg	e712a60bd4b4409a7147920dfd5f1d40c7edbad0	ASSET	NO	PENDING		
-public/images/social-media-icons/substack.svg	f5a08a80ca9a279b712e08c1aed1e7527c3edcb4	ASSET	NO	PENDING		
-public/images/social-media-icons/tagged.svg	5a34c5e5ddbc2746e4c178217ddd2d4534a6eb44	ASSET	NO	PENDING		
-public/images/social-media-icons/tapas.svg	fea3a46746ae8e0d3249d1cd253070f68d159f24	ASSET	NO	PENDING		
-public/images/social-media-icons/tappytoon.svg	c04ce8c59a5f7fae980a5cc89e8c82abb0ecfb0b	ASSET	NO	PENDING		
-public/images/social-media-icons/taringa.svg	32f96d309afbd34143e59c07f15bb05313414f8f	ASSET	NO	PENDING		
-public/images/social-media-icons/taskrabbit.svg	9114738d424894fbdd94b7f252c51f230af8372d	ASSET	NO	PENDING		
-public/images/social-media-icons/teams.svg	1785ff3cbc5fd0ef56b984c2e68187d95c64a067	ASSET	NO	PENDING		
-public/images/social-media-icons/telegram.svg	743eabce42d9be92c2625dab14fa4d305a02a58b	ASSET	NO	PENDING		
-public/images/social-media-icons/tencentweibo.svg	2bb91d2a38353fb6c5b438de81c1783e6d1032ce	ASSET	NO	PENDING		
-public/images/social-media-icons/threads.svg	6e6791ca7aa6cc01c72900227164b6a7ffabe5fd	ASSET	NO	PENDING		
-public/images/social-media-icons/tidal.svg	13d23d02f204f95483e7e064d735bb6f123d1222	ASSET	NO	PENDING		
-public/images/social-media-icons/tiktok.svg	5c8c4d55182cdd4a2a916e7628f356dc7b6f7080	ASSET	NO	PENDING		
-public/images/social-media-icons/tinder.svg	0a2d8277d20e218d4d41a93ab2fd0e45691d0523	ASSET	NO	PENDING		
-public/images/social-media-icons/tollfree.svg	ef6830a927d5ea3fd04ff07e9c8cca9606298414	ASSET	NO	PENDING		
-public/images/social-media-icons/toptal.svg	c622c3972d4d32eb27772466811b7be3bf9a9d4f	ASSET	NO	PENDING		
-public/images/social-media-icons/tor.svg	1a87b3e0cf698980e092c4d47a43ae22e510f991	ASSET	NO	PENDING		
-public/images/social-media-icons/triller.svg	ac649391aacc174c214a226cbd985bce7265a6a2	ASSET	NO	PENDING		
-public/images/social-media-icons/truthsocial.svg	1e6fac65a8a6149f4241cbfaff5691ee159ccca4	ASSET	NO	PENDING		
-public/images/social-media-icons/tudou.svg	e689f5acbe265595ed080a057b585fbea5ec840b	ASSET	NO	PENDING		
-public/images/social-media-icons/tumblr.svg	508b53d3533f3ebfba66bf250e18972b30599ecb	ASSET	NO	PENDING		
-public/images/social-media-icons/twitch.svg	88a91a4a4c1611bc0e6b857663e784aa306e476b	ASSET	NO	PENDING		
-public/images/social-media-icons/uplive.svg	4879a11c6c73aeb5843b4bb2e1a73fb63e52e14f	ASSET	NO	PENDING		
-public/images/social-media-icons/upwork.svg	a0330b3ac832d34acf7cd788b0b94beffe7f1e2b	ASSET	NO	PENDING		
-public/images/social-media-icons/vero.svg	a1a37239dcdeae6e0cccf049c68885ef6377ee78	ASSET	NO	PENDING		
-public/images/social-media-icons/vevo.svg	147f5f848d89de0d8ce194b30f537e3c937ba644	ASSET	NO	PENDING		
-public/images/social-media-icons/viber.svg	14095a7419af7e5aa81a126583136b4cbf745538	ASSET	NO	PENDING		
-public/images/social-media-icons/viki.svg	2e157ebb5fadff7bc0a6b4cb78c1599f30e4f262	ASSET	NO	PENDING		
-public/images/social-media-icons/vimeo.svg	f58aed7c5a913d1cc9fe61bf3bd26d56bf665234	ASSET	NO	PENDING		
-public/images/social-media-icons/vk.svg	167e0b405c20ddcddf820a6a0d5d30261859af04	ASSET	NO	PENDING		
-public/images/social-media-icons/vkontakte.svg	1c8a2bc44c7bb0866c73782370ae6b40d3359bc9	ASSET	NO	PENDING		
-public/images/social-media-icons/vrv.svg	885da5bf55c624a97491a70cc5a73137ca0ea47c	ASSET	NO	PENDING		
-public/images/social-media-icons/wattpad.svg	3ac1a30e680c0930073e68a1b9c5b89aae57c759	ASSET	NO	PENDING		
-public/images/social-media-icons/waze.svg	66d3c5d39751a84b38614f24a7e62affb6966959	ASSET	NO	PENDING		
-public/images/social-media-icons/webcomics.svg	d7be8451c8fe90801ea26b6e2842af8c33d062d8	ASSET	NO	PENDING		
-public/images/social-media-icons/webtoon.svg	29fa92c361d1d1cdc9b8be688279c7dcfe4374b6	ASSET	NO	PENDING		
-public/images/social-media-icons/wechat.svg	85e46433ec9a9d3eb4d2e13e26d2d23b7b27ddc1	ASSET	NO	PENDING		
-public/images/social-media-icons/wechatwork.svg	dc93f63cdf47ccba199a1f581a62e79e264ff37c	ASSET	NO	PENDING		
-public/images/social-media-icons/weebly.svg	fa496a50520bc602c88d8311f6985699ea98a609	ASSET	NO	PENDING		
-public/images/social-media-icons/weibo.svg	9d44195c43f1828eb9b2823b3bf1051b37d77d65	ASSET	NO	PENDING		
-public/images/social-media-icons/whatsapp.svg	5bf8bfb48460d67e2d0ed775cd90c481d4dd07e0	ASSET	NO	PENDING		
-public/images/social-media-icons/whatsappbusiness.svg	1fae950a36238ef1ef10bdb4297a88d00ac259ad	ASSET	NO	PENDING		
-public/images/social-media-icons/wikipedia.svg	898435b466fbe1c6a6288064b0ec6c597c8f4201	ASSET	NO	PENDING		
-public/images/social-media-icons/wix.svg	2bff0672b63cbae2da89abad308e66b5f0955c0c	ASSET	NO	PENDING		
-public/images/social-media-icons/wordpress.svg	0f4de16d640cfa5cd445548c3b66ebf4486645c4	ASSET	NO	PENDING		
-public/images/social-media-icons/workplace.svg	f6747c3f8f47337aa1c33d56cc6a8461ceccecf1	ASSET	NO	PENDING		
-public/images/social-media-icons/workplacebyfacebook.svg	f6747c3f8f47337aa1c33d56cc6a8461ceccecf1	ASSET	NO	PENDING		
-public/images/social-media-icons/x.svg	0b0b3a00b8677b5492f9aaebdcaf82088b631339	ASSET	NO	PENDING		
-public/images/social-media-icons/xiaohongshu.svg	3f374007394ae7150ee3d2314249abcf7ff283f4	ASSET	NO	PENDING		
-public/images/social-media-icons/xing.svg	090ed74c2c5ecdb23255f5b9c809028fd461c31b	ASSET	NO	PENDING		
-public/images/social-media-icons/youku.svg	956eb817ff311d6ec9915ab7ece3ba9448f6d2e2	ASSET	NO	PENDING		
-public/images/social-media-icons/youtube.svg	3c672c19c1d89e22c8db2f71b24282b8218f7993	ASSET	NO	PENDING		
-public/images/social-media-icons/yubo.svg	795f08cec43891820ea359329aace30ce568bf4f	ASSET	NO	PENDING		
-public/images/social-media-icons/zalo.svg	e59a1af3b60518e6c4e86fc274207a50ec310191	ASSET	NO	PENDING		
-public/images/social-media-icons/zhihu.svg	b3fe672663bcccd1df2a10b4c545669cff7723a3	ASSET	NO	PENDING		
-public/images/social-media-icons/zoom.svg	cc7dad885f21592e5abcc7cb54f45a10e50198dd	ASSET	NO	PENDING		
-public/images/speakers/penceramah-hero-art.webp	380178c9be31a1f21f17ca8c82a96c1d025a7fbf	ASSET	NO	PENDING		
-public/images/speakers/penceramah-hero-background-mobile-v1.webp	47aeea31fde316d0f84504b7e9214c66c6aedab7	ASSET	NO	PENDING		
-public/images/speakers/penceramah-hero-background-v2.png	fdbee9a642dc6e8b9666b8d0df1dad275e741572	ASSET	NO	PENDING		
-public/images/speakers/penceramah-hero-background-v3.png	79c04f754c368115bed1424c4e8b8d00e2f2d2bd	ASSET	NO	PENDING		
-public/images/speakers/penceramah-hero-background-v3.webp	32e3a0de2ee625709bc017b1db03d270a9652b41	ASSET	NO	PENDING		
+public/images/social-media-icons/qq.svg	262902b128a596f004013f51680c05b830864e59	ASSET	NO	NOT_APPLICABLE	262902b128a596f004013f51680c05b830864e59	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/quora.svg	9d8912b436226b2391808f0eb0ff7d19e94e5927	ASSET	NO	NOT_APPLICABLE	9d8912b436226b2391808f0eb0ff7d19e94e5927	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/qzone.svg	0728227093b845b56dfff9b2a37c841afeee2bc9	ASSET	NO	NOT_APPLICABLE	0728227093b845b56dfff9b2a37c841afeee2bc9	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/reddit.svg	d3b962548de2559955e971d9f6d42fd935bc6bab	ASSET	NO	NOT_APPLICABLE	d3b962548de2559955e971d9f6d42fd935bc6bab	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/renren.svg	097e5af1305b725cd306a8adcd840733b462771d	ASSET	NO	NOT_APPLICABLE	097e5af1305b725cd306a8adcd840733b462771d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/replit.png	365e491aa3b6db35b45b731fa393ff1e4e82f0b3	ASSET	NO	NOT_APPLICABLE	365e491aa3b6db35b45b731fa393ff1e4e82f0b3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/retroshare.svg	33ebb5ef4c7082c2308ef73b9d31cdd701bdd2b5	ASSET	NO	NOT_APPLICABLE	33ebb5ef4c7082c2308ef73b9d31cdd701bdd2b5	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/reverbnation.svg	9d295d91a05c6e111073e0cc91461f9e584d1958	ASSET	NO	NOT_APPLICABLE	9d295d91a05c6e111073e0cc91461f9e584d1958	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/rottentomatoes.svg	b72580f4f87ae2e5b44a343c698209fc6cd26aff	ASSET	NO	NOT_APPLICABLE	b72580f4f87ae2e5b44a343c698209fc6cd26aff	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/rumble.svg	00a691c13547b47068a6eac6922239b1d2a53819	ASSET	NO	NOT_APPLICABLE	00a691c13547b47068a6eac6922239b1d2a53819	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/scribd.svg	35fa9d49e478e2ec7f4cb45ef5a27aa1444f5cd4	ASSET	NO	NOT_APPLICABLE	35fa9d49e478e2ec7f4cb45ef5a27aa1444f5cd4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/secureurl.svg	626441a04bf122e80590e106836b7f4123b38fcb	ASSET	NO	NOT_APPLICABLE	626441a04bf122e80590e106836b7f4123b38fcb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/shopee.svg	5edca339627c6a2784ba33dbda7221a890bf50c2	ASSET	NO	NOT_APPLICABLE	5edca339627c6a2784ba33dbda7221a890bf50c2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/signal.svg	2e6a49a15372136b4007aaac750788027e051721	ASSET	NO	NOT_APPLICABLE	2e6a49a15372136b4007aaac750788027e051721	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/sinaweibo.svg	9d44195c43f1828eb9b2823b3bf1051b37d77d65	ASSET	NO	NOT_APPLICABLE	9d44195c43f1828eb9b2823b3bf1051b37d77d65	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/skype.svg	88de859dd946694d536732c7bea563b53c2f4e02	ASSET	NO	NOT_APPLICABLE	88de859dd946694d536732c7bea563b53c2f4e02	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/slack.svg	e0a056335b9ee04616083aeae78fef9cd88406ca	ASSET	NO	NOT_APPLICABLE	e0a056335b9ee04616083aeae78fef9cd88406ca	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/sms.svg	dba3c4844bdbde6903a9a8a10755b331eaa70528	ASSET	NO	NOT_APPLICABLE	dba3c4844bdbde6903a9a8a10755b331eaa70528	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/snapchat.svg	80570a56d5ef92b9c7c93baff18a999b9b599a13	ASSET	NO	NOT_APPLICABLE	80570a56d5ef92b9c7c93baff18a999b9b599a13	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/soundcloud.svg	d419235fe5f9b2230e4dab9d8927482db87a0df6	ASSET	NO	NOT_APPLICABLE	d419235fe5f9b2230e4dab9d8927482db87a0df6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/spotify.svg	6caaa8cae4603303ee2da92a6652de47936e0f3f	ASSET	NO	NOT_APPLICABLE	6caaa8cae4603303ee2da92a6652de47936e0f3f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/squarespace.svg	cfae4397272181eec6d940a4774fa3b4f4883afd	ASSET	NO	NOT_APPLICABLE	cfae4397272181eec6d940a4774fa3b4f4883afd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/stumbleupon.svg	e712a60bd4b4409a7147920dfd5f1d40c7edbad0	ASSET	NO	NOT_APPLICABLE	e712a60bd4b4409a7147920dfd5f1d40c7edbad0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/substack.svg	f5a08a80ca9a279b712e08c1aed1e7527c3edcb4	ASSET	NO	NOT_APPLICABLE	f5a08a80ca9a279b712e08c1aed1e7527c3edcb4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tagged.svg	5a34c5e5ddbc2746e4c178217ddd2d4534a6eb44	ASSET	NO	NOT_APPLICABLE	5a34c5e5ddbc2746e4c178217ddd2d4534a6eb44	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tapas.svg	fea3a46746ae8e0d3249d1cd253070f68d159f24	ASSET	NO	NOT_APPLICABLE	fea3a46746ae8e0d3249d1cd253070f68d159f24	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tappytoon.svg	c04ce8c59a5f7fae980a5cc89e8c82abb0ecfb0b	ASSET	NO	NOT_APPLICABLE	c04ce8c59a5f7fae980a5cc89e8c82abb0ecfb0b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/taringa.svg	32f96d309afbd34143e59c07f15bb05313414f8f	ASSET	NO	NOT_APPLICABLE	32f96d309afbd34143e59c07f15bb05313414f8f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/taskrabbit.svg	9114738d424894fbdd94b7f252c51f230af8372d	ASSET	NO	NOT_APPLICABLE	9114738d424894fbdd94b7f252c51f230af8372d	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/teams.svg	1785ff3cbc5fd0ef56b984c2e68187d95c64a067	ASSET	NO	NOT_APPLICABLE	1785ff3cbc5fd0ef56b984c2e68187d95c64a067	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/telegram.svg	743eabce42d9be92c2625dab14fa4d305a02a58b	ASSET	NO	NOT_APPLICABLE	743eabce42d9be92c2625dab14fa4d305a02a58b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tencentweibo.svg	2bb91d2a38353fb6c5b438de81c1783e6d1032ce	ASSET	NO	NOT_APPLICABLE	2bb91d2a38353fb6c5b438de81c1783e6d1032ce	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/threads.svg	6e6791ca7aa6cc01c72900227164b6a7ffabe5fd	ASSET	NO	NOT_APPLICABLE	6e6791ca7aa6cc01c72900227164b6a7ffabe5fd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tidal.svg	13d23d02f204f95483e7e064d735bb6f123d1222	ASSET	NO	NOT_APPLICABLE	13d23d02f204f95483e7e064d735bb6f123d1222	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tiktok.svg	5c8c4d55182cdd4a2a916e7628f356dc7b6f7080	ASSET	NO	NOT_APPLICABLE	5c8c4d55182cdd4a2a916e7628f356dc7b6f7080	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tinder.svg	0a2d8277d20e218d4d41a93ab2fd0e45691d0523	ASSET	NO	NOT_APPLICABLE	0a2d8277d20e218d4d41a93ab2fd0e45691d0523	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tollfree.svg	ef6830a927d5ea3fd04ff07e9c8cca9606298414	ASSET	NO	NOT_APPLICABLE	ef6830a927d5ea3fd04ff07e9c8cca9606298414	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/toptal.svg	c622c3972d4d32eb27772466811b7be3bf9a9d4f	ASSET	NO	NOT_APPLICABLE	c622c3972d4d32eb27772466811b7be3bf9a9d4f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tor.svg	1a87b3e0cf698980e092c4d47a43ae22e510f991	ASSET	NO	NOT_APPLICABLE	1a87b3e0cf698980e092c4d47a43ae22e510f991	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/triller.svg	ac649391aacc174c214a226cbd985bce7265a6a2	ASSET	NO	NOT_APPLICABLE	ac649391aacc174c214a226cbd985bce7265a6a2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/truthsocial.svg	1e6fac65a8a6149f4241cbfaff5691ee159ccca4	ASSET	NO	NOT_APPLICABLE	1e6fac65a8a6149f4241cbfaff5691ee159ccca4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tudou.svg	e689f5acbe265595ed080a057b585fbea5ec840b	ASSET	NO	NOT_APPLICABLE	e689f5acbe265595ed080a057b585fbea5ec840b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/tumblr.svg	508b53d3533f3ebfba66bf250e18972b30599ecb	ASSET	NO	NOT_APPLICABLE	508b53d3533f3ebfba66bf250e18972b30599ecb	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/twitch.svg	88a91a4a4c1611bc0e6b857663e784aa306e476b	ASSET	NO	NOT_APPLICABLE	88a91a4a4c1611bc0e6b857663e784aa306e476b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/uplive.svg	4879a11c6c73aeb5843b4bb2e1a73fb63e52e14f	ASSET	NO	NOT_APPLICABLE	4879a11c6c73aeb5843b4bb2e1a73fb63e52e14f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/upwork.svg	a0330b3ac832d34acf7cd788b0b94beffe7f1e2b	ASSET	NO	NOT_APPLICABLE	a0330b3ac832d34acf7cd788b0b94beffe7f1e2b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/vero.svg	a1a37239dcdeae6e0cccf049c68885ef6377ee78	ASSET	NO	NOT_APPLICABLE	a1a37239dcdeae6e0cccf049c68885ef6377ee78	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/vevo.svg	147f5f848d89de0d8ce194b30f537e3c937ba644	ASSET	NO	NOT_APPLICABLE	147f5f848d89de0d8ce194b30f537e3c937ba644	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/viber.svg	14095a7419af7e5aa81a126583136b4cbf745538	ASSET	NO	NOT_APPLICABLE	14095a7419af7e5aa81a126583136b4cbf745538	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/viki.svg	2e157ebb5fadff7bc0a6b4cb78c1599f30e4f262	ASSET	NO	NOT_APPLICABLE	2e157ebb5fadff7bc0a6b4cb78c1599f30e4f262	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/vimeo.svg	f58aed7c5a913d1cc9fe61bf3bd26d56bf665234	ASSET	NO	NOT_APPLICABLE	f58aed7c5a913d1cc9fe61bf3bd26d56bf665234	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/vk.svg	167e0b405c20ddcddf820a6a0d5d30261859af04	ASSET	NO	NOT_APPLICABLE	167e0b405c20ddcddf820a6a0d5d30261859af04	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/vkontakte.svg	1c8a2bc44c7bb0866c73782370ae6b40d3359bc9	ASSET	NO	NOT_APPLICABLE	1c8a2bc44c7bb0866c73782370ae6b40d3359bc9	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/vrv.svg	885da5bf55c624a97491a70cc5a73137ca0ea47c	ASSET	NO	NOT_APPLICABLE	885da5bf55c624a97491a70cc5a73137ca0ea47c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/wattpad.svg	3ac1a30e680c0930073e68a1b9c5b89aae57c759	ASSET	NO	NOT_APPLICABLE	3ac1a30e680c0930073e68a1b9c5b89aae57c759	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/waze.svg	66d3c5d39751a84b38614f24a7e62affb6966959	ASSET	NO	NOT_APPLICABLE	66d3c5d39751a84b38614f24a7e62affb6966959	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/webcomics.svg	d7be8451c8fe90801ea26b6e2842af8c33d062d8	ASSET	NO	NOT_APPLICABLE	d7be8451c8fe90801ea26b6e2842af8c33d062d8	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/webtoon.svg	29fa92c361d1d1cdc9b8be688279c7dcfe4374b6	ASSET	NO	NOT_APPLICABLE	29fa92c361d1d1cdc9b8be688279c7dcfe4374b6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/wechat.svg	85e46433ec9a9d3eb4d2e13e26d2d23b7b27ddc1	ASSET	NO	NOT_APPLICABLE	85e46433ec9a9d3eb4d2e13e26d2d23b7b27ddc1	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/wechatwork.svg	dc93f63cdf47ccba199a1f581a62e79e264ff37c	ASSET	NO	NOT_APPLICABLE	dc93f63cdf47ccba199a1f581a62e79e264ff37c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/weebly.svg	fa496a50520bc602c88d8311f6985699ea98a609	ASSET	NO	NOT_APPLICABLE	fa496a50520bc602c88d8311f6985699ea98a609	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/weibo.svg	9d44195c43f1828eb9b2823b3bf1051b37d77d65	ASSET	NO	NOT_APPLICABLE	9d44195c43f1828eb9b2823b3bf1051b37d77d65	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/whatsapp.svg	5bf8bfb48460d67e2d0ed775cd90c481d4dd07e0	ASSET	NO	NOT_APPLICABLE	5bf8bfb48460d67e2d0ed775cd90c481d4dd07e0	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/whatsappbusiness.svg	1fae950a36238ef1ef10bdb4297a88d00ac259ad	ASSET	NO	NOT_APPLICABLE	1fae950a36238ef1ef10bdb4297a88d00ac259ad	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/wikipedia.svg	898435b466fbe1c6a6288064b0ec6c597c8f4201	ASSET	NO	NOT_APPLICABLE	898435b466fbe1c6a6288064b0ec6c597c8f4201	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/wix.svg	2bff0672b63cbae2da89abad308e66b5f0955c0c	ASSET	NO	NOT_APPLICABLE	2bff0672b63cbae2da89abad308e66b5f0955c0c	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/wordpress.svg	0f4de16d640cfa5cd445548c3b66ebf4486645c4	ASSET	NO	NOT_APPLICABLE	0f4de16d640cfa5cd445548c3b66ebf4486645c4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/workplace.svg	f6747c3f8f47337aa1c33d56cc6a8461ceccecf1	ASSET	NO	NOT_APPLICABLE	f6747c3f8f47337aa1c33d56cc6a8461ceccecf1	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/workplacebyfacebook.svg	f6747c3f8f47337aa1c33d56cc6a8461ceccecf1	ASSET	NO	NOT_APPLICABLE	f6747c3f8f47337aa1c33d56cc6a8461ceccecf1	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/x.svg	0b0b3a00b8677b5492f9aaebdcaf82088b631339	ASSET	NO	NOT_APPLICABLE	0b0b3a00b8677b5492f9aaebdcaf82088b631339	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/xiaohongshu.svg	3f374007394ae7150ee3d2314249abcf7ff283f4	ASSET	NO	NOT_APPLICABLE	3f374007394ae7150ee3d2314249abcf7ff283f4	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/xing.svg	090ed74c2c5ecdb23255f5b9c809028fd461c31b	ASSET	NO	NOT_APPLICABLE	090ed74c2c5ecdb23255f5b9c809028fd461c31b	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/youku.svg	956eb817ff311d6ec9915ab7ece3ba9448f6d2e2	ASSET	NO	NOT_APPLICABLE	956eb817ff311d6ec9915ab7ece3ba9448f6d2e2	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/youtube.svg	3c672c19c1d89e22c8db2f71b24282b8218f7993	ASSET	NO	NOT_APPLICABLE	3c672c19c1d89e22c8db2f71b24282b8218f7993	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/yubo.svg	795f08cec43891820ea359329aace30ce568bf4f	ASSET	NO	NOT_APPLICABLE	795f08cec43891820ea359329aace30ce568bf4f	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/zalo.svg	e59a1af3b60518e6c4e86fc274207a50ec310191	ASSET	NO	NOT_APPLICABLE	e59a1af3b60518e6c4e86fc274207a50ec310191	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/zhihu.svg	b3fe672663bcccd1df2a10b4c545669cff7723a3	ASSET	NO	NOT_APPLICABLE	b3fe672663bcccd1df2a10b4c545669cff7723a3	Static image/font; binary signature or inert XML checked; no application logic
+public/images/social-media-icons/zoom.svg	cc7dad885f21592e5abcc7cb54f45a10e50198dd	ASSET	NO	NOT_APPLICABLE	cc7dad885f21592e5abcc7cb54f45a10e50198dd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/speakers/penceramah-hero-art.webp	380178c9be31a1f21f17ca8c82a96c1d025a7fbf	ASSET	NO	NOT_APPLICABLE	380178c9be31a1f21f17ca8c82a96c1d025a7fbf	Static image/font; binary signature or inert XML checked; no application logic
+public/images/speakers/penceramah-hero-background-mobile-v1.webp	47aeea31fde316d0f84504b7e9214c66c6aedab7	ASSET	NO	NOT_APPLICABLE	47aeea31fde316d0f84504b7e9214c66c6aedab7	Static image/font; binary signature or inert XML checked; no application logic
+public/images/speakers/penceramah-hero-background-v2.png	fdbee9a642dc6e8b9666b8d0df1dad275e741572	ASSET	NO	NOT_APPLICABLE	fdbee9a642dc6e8b9666b8d0df1dad275e741572	Static image/font; binary signature or inert XML checked; no application logic
+public/images/speakers/penceramah-hero-background-v3.png	79c04f754c368115bed1424c4e8b8d00e2f2d2bd	ASSET	NO	NOT_APPLICABLE	79c04f754c368115bed1424c4e8b8d00e2f2d2bd	Static image/font; binary signature or inert XML checked; no application logic
+public/images/speakers/penceramah-hero-background-v3.webp	32e3a0de2ee625709bc017b1db03d270a9652b41	ASSET	NO	NOT_APPLICABLE	32e3a0de2ee625709bc017b1db03d270a9652b41	Static image/font; binary signature or inert XML checked; no application logic
 public/images/speakers/speaker_avatar.png	626b660ce3c7cbddc19410321938ac285c55edaa	ASSET	NO	PENDING		
-public/images/waze-app-icon-seeklogo.svg	ed657078a4757058def8d76ff9b8d1a68cbc1ce6	ASSET	NO	PENDING		
-public/images/web-app-manifest-192x192.png	ba6d7bb17d911a18ceb7be3512d94029050631b1	ASSET	NO	PENDING		
-public/images/web-app-manifest-512x512.png	8bd801787efd40fffacaf6354da61654c2fb3539	ASSET	NO	PENDING		
+public/images/waze-app-icon-seeklogo.svg	ed657078a4757058def8d76ff9b8d1a68cbc1ce6	ASSET	NO	NOT_APPLICABLE	ed657078a4757058def8d76ff9b8d1a68cbc1ce6	Static image/font; binary signature or inert XML checked; no application logic
+public/images/web-app-manifest-192x192.png	ba6d7bb17d911a18ceb7be3512d94029050631b1	ASSET	NO	NOT_APPLICABLE	ba6d7bb17d911a18ceb7be3512d94029050631b1	Static image/font; binary signature or inert XML checked; no application logic
+public/images/web-app-manifest-512x512.png	8bd801787efd40fffacaf6354da61654c2fb3539	ASSET	NO	NOT_APPLICABLE	8bd801787efd40fffacaf6354da61654c2fb3539	Static image/font; binary signature or inert XML checked; no application logic
 public/index.php	ee8f07e993802c29e166435e55e302ebfff1c12b	RUNTIME_OR_CONFIG	NO	PENDING		
 public/js/aiarmada/commerce-support/file-upload-tabs.js	6af0f20b5dc8b56b4198f27f59509c1c667eb2a8	RUNTIME_OR_CONFIG	NO	PENDING		
 public/js/app/close-on-select.js	5885df40506bc0178f9e0cbf053f3aa039002d4d	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1769,10 +1769,10 @@ public/js/filament/widgets/components/stats-overview/stat/chart.js	2ccb982206d90
 public/js/ysfkaya/filament-phone-input/components/filament-phone-input.js	19cb2c0415f0a5ff181547a5af25b360dcc556e2	RUNTIME_OR_CONFIG	NO	PENDING		
 public/robots.txt	7a02a40ceeeae5d5f216141055168971a830b65e	RUNTIME_OR_CONFIG	NO	PENDING		
 public/storage	6638dd505324886b35d9dd5d30c80883e66320f1	RUNTIME_OR_CONFIG	NO	PENDING		
-public/vendor/filament-phone-input/flags.webp	e3a5c3f182e8976ff129399a9f3fb8b0058ae3a5	ASSET	NO	PENDING		
-public/vendor/filament-phone-input/flags@2x.webp	a6f669d58c1029c4a3c151c6fc7a58471286246b	ASSET	NO	PENDING		
-public/vendor/filament-phone-input/globe.webp	d1f2b8528e7557cf708f0b23ab555d366186af3a	ASSET	NO	PENDING		
-public/vendor/filament-phone-input/globe@2x.webp	168bfa764ea337fac1ffd130213b7e76403d332c	ASSET	NO	PENDING		
+public/vendor/filament-phone-input/flags.webp	e3a5c3f182e8976ff129399a9f3fb8b0058ae3a5	ASSET	NO	NOT_APPLICABLE	e3a5c3f182e8976ff129399a9f3fb8b0058ae3a5	Static image/font; binary signature or inert XML checked; no application logic
+public/vendor/filament-phone-input/flags@2x.webp	a6f669d58c1029c4a3c151c6fc7a58471286246b	ASSET	NO	NOT_APPLICABLE	a6f669d58c1029c4a3c151c6fc7a58471286246b	Static image/font; binary signature or inert XML checked; no application logic
+public/vendor/filament-phone-input/globe.webp	d1f2b8528e7557cf708f0b23ab555d366186af3a	ASSET	NO	NOT_APPLICABLE	d1f2b8528e7557cf708f0b23ab555d366186af3a	Static image/font; binary signature or inert XML checked; no application logic
+public/vendor/filament-phone-input/globe@2x.webp	168bfa764ea337fac1ffd130213b7e76403d332c	ASSET	NO	NOT_APPLICABLE	168bfa764ea337fac1ffd130213b7e76403d332c	Static image/font; binary signature or inert XML checked; no application logic
 README.md	91a74e423de418a87f48999d00ef138143689cf3	CONTEXT	NO	PENDING		
 rector.php	064e9fcb9cd7c2c6d147c2e314d384b0589fc1c4	RUNTIME_OR_CONFIG	NO	PENDING		
 resources/css/app.css	4b7f70ee20caba2d24f542983f2137b0009871f7	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -1912,7 +1912,7 @@ resources/views/components/pages/series/_event-card.blade.php	035c41d779aff797a5
 resources/views/components/pages/series/⚡show.blade.php	845e92339713dfca027b6d3b3f46e1ef124fade1	RUNTIME_OR_CONFIG	NO	PENDING		
 resources/views/components/pages/submit-event/⚡success.blade.php	7566ade522639d0d98ddaa3ac83271c5c088b9e2	RUNTIME_OR_CONFIG	NO	PENDING		
 resources/views/components/pages/submit-event/create.blade.php	3a3980920eafc9a0aa16cf569aeae92c6c41b7ac	RUNTIME_OR_CONFIG	NO	PENDING		
-resources/views/components/pages/submit-event/partials/review-preview.blade.php	5bcdda55d5c0bd1d484fb36cc670b7ab8948e13e	RUNTIME_OR_CONFIG	NO	PENDING		
+resources/views/components/pages/submit-event/partials/review-preview.blade.php	5bcdda55d5c0bd1d484fb36cc670b7ab8948e13e	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	5bcdda55d5c0bd1d484fb36cc670b7ab8948e13e	Initial raw HTML path traced to sanitizer; remaining template rendering review open
 resources/views/components/pages/submit-event/partials/turnstile.blade.php	31a117eee09bbf4326604b5a21befbf45b790bed	RUNTIME_OR_CONFIG	NO	PENDING		
 resources/views/components/pages/venues/⚡index.blade.php	e7ddd54f274decf4e5dd4dfc4e0058efa0d668f9	RUNTIME_OR_CONFIG	NO	PENDING		
 resources/views/components/pages/venues/⚡results.blade.php	7f2e6b151d82af4a17f152ff3fd7e19cc5577558	RUNTIME_OR_CONFIG	NO	PENDING		
@@ -2026,10 +2026,10 @@ resources/views/vendor/livewire/directory-pagination.blade.php	17fd7e34700c18ee9
 resources/views/vendor/livewire/persons-pagination.blade.php	1f81e1fea2eda62ae1a23a97046fef39d0da0fa6	RUNTIME_OR_CONFIG	NO	PENDING		
 resources/views/vendor/livewire/simple-tailwind.blade.php	1cd1ced2ba7b57a2bb1096b8d5a6bacda2dd5017	RUNTIME_OR_CONFIG	NO	PENDING		
 resources/views/vendor/livewire/tailwind.blade.php	b79ecbee3a09321224e193ffca56d2d84eb39f6b	RUNTIME_OR_CONFIG	NO	PENDING		
-routes/ai.php	32404d8ca6bb6d290d464754ddfe80fd43eef9b5	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	32404d8ca6bb6d290d464754ddfe80fd43eef9b5	A10-003: targeted transport-rate-limit review; full-file review pending
-routes/api.php	e7088dda97ea0e1b313e8bb0edadc1fac0d379e2	RUNTIME_OR_CONFIG	NO	PENDING		
+routes/ai.php	32404d8ca6bb6d290d464754ddfe80fd43eef9b5	RUNTIME_OR_CONFIG	NO	REVIEWED	32404d8ca6bb6d290d464754ddfe80fd43eef9b5	A12-002; shared transport auth, role and audience enforcement
+routes/api.php	e7088dda97ea0e1b313e8bb0edadc1fac0d379e2	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	e7088dda97ea0e1b313e8bb0edadc1fac0d379e2	Wave 1 auth, checkout or restoration boundary examined; full path review open
 routes/console.php	dac98b8e8b7aa766ab8bd681218045fe8d3c0bef	RUNTIME_OR_CONFIG	NO	PENDING		
-routes/web.php	c05f7bda96a5bd6f2c87722eaf775fa6a6f4a7ca	RUNTIME_OR_CONFIG	NO	PENDING		
+routes/web.php	c05f7bda96a5bd6f2c87722eaf775fa6a6f4a7ca	RUNTIME_OR_CONFIG	NO	IN_PROGRESS	c05f7bda96a5bd6f2c87722eaf775fa6a6f4a7ca	Wave 1 auth, checkout or restoration boundary examined; full path review open
 scripts/deploy.sh	2195283f0dd97bc13a549ccc292d093a0176f2e6	RUNTIME_OR_CONFIG	NO	PENDING		
 scripts/dev-tunnel.sh	5e860da30288633f8ba754f10971c6b1995d1b4d	RUNTIME_OR_CONFIG	NO	PENDING		
 scripts/enforce_pest_duration_budget.php	b15886ee0e3d1d850064cb4690c5e028db4ef0de	RUNTIME_OR_CONFIG	NO	PENDING		

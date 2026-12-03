@@ -5,8 +5,8 @@ app/Host/Pango/ShareCards/ShareCardFonts.php	86bc8e5715db2c31b46a161be84d933459f
 app/Host/Pango/ShareCards/ShareCardGlyphCoverage.php	93c83973c2ed71b7e9a8aa945f7d9a7257f3d436	SOURCE	NO	PENDING		
 app/Host/Pango/ShareCards/ShareCardText.php	e9543b7e8a979cdd060c2460b19328e7eb8a5509	SOURCE	NO	PENDING		
 app/Host/Typesense/TypesenseHealthProbe.php	6f3c9cfff5206d367081fb34a01a65b41376efb2	SOURCE	NO	PENDING		
-app/Models/PassportUser.php	25b5434c640ae0b60e2ba947c199536556a822c6	SOURCE	NO	PENDING		
-app/Models/User.php	f3acc9df530a58b08a8dcafb34d6ca83c9132797	SOURCE	NO	PENDING		
+app/Models/PassportUser.php	25b5434c640ae0b60e2ba947c199536556a822c6	SOURCE	NO	REVIEWED	25b5434c640ae0b60e2ba947c199536556a822c6	Passport model/auth guard separation; A12-003
+app/Models/User.php	f3acc9df530a58b08a8dcafb34d6ca83c9132797	SOURCE	NO	IN_PROGRESS	f3acc9df530a58b08a8dcafb34d6ca83c9132797	Wave 1 auth, checkout or restoration boundary examined; full path review open
 app/Platform/Addressing/AddressAreaRoles.php	57407d33a9fce6b7306397d5adfcc07d9064c3f1	SOURCE	NO	PENDING		
 app/Platform/Addressing/Observers/AddressableObserver.php	946e58d55c9414e1758c6441522635b4c354f4a9	SOURCE	NO	PENDING		
 app/Platform/Addressing/Observers/AddressAreaObserver.php	b14a4fe143de6cd8c7104ae14b6729a1a3c009ee	SOURCE	NO	PENDING		
@@ -39,7 +39,7 @@ app/Platform/Auditing/AuditRecorder.php	b525f2e7cca4eb232b7b943ea55d756175a4587c
 app/Platform/Auditing/AuditsModelChanges.php	4aa290e005d0a3a36875f2d4e53ace5a8cee9199	SOURCE	NO	PENDING		
 app/Platform/Auditing/AuditsRelationManager.php	74083b5429dbc12b9bac5a383a1986b21d0b8389	SOURCE	NO	PENDING		
 app/Platform/Auditing/AuditValuePresenter.php	e323c09e399b7c4bf512cac7a92ded021335738f	SOURCE	NO	PENDING		
-app/Platform/Auditing/EloquentAuditRecorder.php	c1c6b8d6013ed795c9587f4fe86ee455dc3c981f	SOURCE	NO	PENDING		
+app/Platform/Auditing/EloquentAuditRecorder.php	c1c6b8d6013ed795c9587f4fe86ee455dc3c981f	SOURCE	NO	REVIEWED	c1c6b8d6013ed795c9587f4fe86ee455dc3c981f	A04-006; whitelist of persisted audit record properties and caller responsibility
 app/Platform/Auditing/EntryPoints/Api/Admin/AuditResourceDefinition.php	b8362679ba3b933487f768477d61dd27ddff0856	SOURCE	NO	PENDING		
 app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/AuditResource.php	bf56263c5f333c859abd93318bf7f4b591318257	SOURCE	NO	PENDING		
 app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/Pages/ListAudits.php	d5b65c13c7a8b2d72303e1023f2c98494c8c7410	SOURCE	NO	PENDING		
@@ -55,7 +55,7 @@ app/Platform/Console/CacheCommand.php	3a6b02a294ac6b53d567f8424f19be7a22270a80	S
 app/Platform/Console/ClearCommand.php	7f271b79ec86d95eae37677fc2c43d56e8ef4c61	SOURCE	NO	PENDING		
 app/Platform/Diagnostics/EntryPoints/Http/NetworkDiagnosticsController.php	3e2e0efd2c590db12e4c330093f08395a6f5cdfe	SOURCE	NO	PENDING		
 app/Platform/Diagnostics/EntryPoints/Http/Requests/NetworkDiagnosticsRequest.php	83cef20daa733187b2264f82763534d890c71cb9	SOURCE	NO	PENDING		
-app/Platform/Diagnostics/EntryPoints/Mcp/Tools/AdminReadDebugLogTool.php	5c9b93a8b910a35e2dbfc0afd6a75d98cff3a300	SOURCE	NO	PENDING		
+app/Platform/Diagnostics/EntryPoints/Mcp/Tools/AdminReadDebugLogTool.php	5c9b93a8b910a35e2dbfc0afd6a75d98cff3a300	SOURCE	NO	REVIEWED	5c9b93a8b910a35e2dbfc0afd6a75d98cff3a300	Admin and global-admin checks plus bounded input before sanitized log reads
 app/Platform/Diagnostics/NetworkDiagnosticsEnvironment.php	5e808eab75ffd855ae21d0ee52d8605e2e4a7ad7	SOURCE	NO	PENDING		
 app/Platform/Diagnostics/NetworkDiagnosticsService.php	9ef431d905b3ad938ba9e2985ba73ad14f8782bc	SOURCE	NO	PENDING		
 app/Platform/Directory/EntityRelationSync.php	fb929b241d2fe47aa4fb49dabedc27be43a6439c	SOURCE	YES	PENDING		
@@ -80,17 +80,17 @@ app/Platform/Location/SpatialAddressSql.php	1b38cb80a1e47f5f178298337e82568bb57e
 app/Platform/Location/Ui/Concerns/InteractsWithLocationPickerSelection.php	eebc94688b4afd3ecebdbf4637da5d0db7e8fe04	SOURCE	NO	PENDING		
 app/Platform/Location/Ui/Concerns/JoinsHierarchyAreaName.php	945aaa2194e7e596062af90b943de6edb1dade53	SOURCE	NO	PENDING		
 app/Platform/Location/VisitorCountryResolver.php	40aca90907d27dab2e9b7df1e682614606e0904f	SOURCE	NO	PENDING		
-app/Platform/Media/AuditedMediaObserver.php	3302b46bc2c41115948d66cddaafb6263bb889aa	SOURCE	NO	PENDING		
+app/Platform/Media/AuditedMediaObserver.php	3302b46bc2c41115948d66cddaafb6263bb889aa	SOURCE	NO	REVIEWED	3302b46bc2c41115948d66cddaafb6263bb889aa	A13-002; snapshots and external effects through after-commit observer
 app/Platform/Media/Commands/MigrateMediaToNewStructure.php	45bdd16a30cbe8171c3fc472a99831e7a8a88c52	SOURCE	NO	PENDING		
-app/Platform/Media/EloquentMediaCollectionSync.php	f44a672936ef0bbcd3f798a9c3536b4fdc107410	SOURCE	YES	PENDING		
+app/Platform/Media/EloquentMediaCollectionSync.php	f44a672936ef0bbcd3f798a9c3536b4fdc107410	SOURCE	YES	IN_PROGRESS	f44a672936ef0bbcd3f798a9c3536b4fdc107410	A08-002 and A13-002; rollback and observer boundaries cross-checked; remaining callers open
 app/Platform/Media/Jobs/GenerateResponsiveImagesJob.php	ffc3547260f016704f0a6b7ba540b1fc6398246d	SOURCE	NO	PENDING		
 app/Platform/Media/MediaChangeListener.php	ea98f55e03e834865080af19177a0e0692096419	SOURCE	NO	PENDING		
 app/Platform/Media/MediaCollectionAuditSnapshot.php	4899d52098af0f5d2e3c0015c36ef44af726ff4a	SOURCE	NO	PENDING		
-app/Platform/Media/MediaCollectionSync.php	7fc5b454a8710f9af1799d49cd084a72de0814cb	SOURCE	NO	PENDING		
+app/Platform/Media/MediaCollectionSync.php	7fc5b454a8710f9af1799d49cd084a72de0814cb	SOURCE	NO	REVIEWED	7fc5b454a8710f9af1799d49cd084a72de0814cb	Shared media mutation API and rollback boundary
 app/Platform/Media/MediaEvidence.php	df2b57f9f7986f57b5ca06728829a9448af41ab5	SOURCE	NO	PENDING		
 app/Platform/Media/MediaFileNamer.php	e0deb1175606f79d93be8611c39a863437caeaba	SOURCE	NO	PENDING		
 app/Platform/Media/MediaPathGenerator.php	ff06d0db97067576d3e817a49f855090b3e87a39	SOURCE	NO	PENDING		
-app/Platform/Media/MediaUrlGenerator.php	d922454d380152a0da7386314dbfbbed93dbf84c	SOURCE	NO	IN_PROGRESS	d922454d380152a0da7386314dbfbbed93dbf84c	A13-001: focused source review; full-file audit not signed off
+app/Platform/Media/MediaUrlGenerator.php	d922454d380152a0da7386314dbfbbed93dbf84c	SOURCE	NO	REVIEWED	d922454d380152a0da7386314dbfbbed93dbf84c	A13-001; temporary URL and cache lifetime reconciliation
 app/Platform/Media/SocialIcon.php	db3a34874831af9fa9cb6b607e4175598d95f8fb	SOURCE	NO	PENDING		
 app/Platform/Media/StagedUploadFactory.php	bdc7e2c48ffdf433feda621b59be9a82a970786e	SOURCE	NO	PENDING		
 app/Platform/Models/Concerns/HasLanguages.php	36a7f1e64474e8d9f59fb54c5aa6ec15b41e6922	SOURCE	NO	PENDING		
@@ -136,7 +136,7 @@ app/Platform/Ui/NavigationBadgeMemo.php	e618463e77b9ca19ee58f4cd2f72f0ef96a28c32
 app/Platform/Ui/Pages/About/Show.php	ff0ee3bb9503be7bbd898cf36a541046a16c28bd	SOURCE	NO	PENDING		
 app/Providers/AdminRegistryServiceProvider.php	dc54fa876a26a8491248824111505d46ec0e799d	SOURCE	NO	PENDING		
 app/Providers/ApiDocumentationServiceProvider.php	80d27238494f8db1ff52c9db9c5155d6d3f41bb8	SOURCE	NO	PENDING		
-app/Providers/AppServiceProvider.php	69c0fd301575ec08fdca09ab7715fc2d5df2de83	SOURCE	NO	PENDING		
+app/Providers/AppServiceProvider.php	69c0fd301575ec08fdca09ab7715fc2d5df2de83	SOURCE	NO	IN_PROGRESS	69c0fd301575ec08fdca09ab7715fc2d5df2de83	Wave 1 auth, checkout or restoration boundary examined; full path review open
 app/Providers/BlazeServiceProvider.php	b9cbdd6f649de3ea36fde9c9be03cac330bc72fb	SOURCE	NO	PENDING		
 app/Providers/Filament/AdminPanelProvider.php	7bc672bcbec28479124efa960eff2a546ef98038	SOURCE	NO	PENDING		
 app/Providers/Filament/AhliPanelProvider.php	def1ff6cac98b56caa0ff3c24193cfa1741d17a3	SOURCE	NO	PENDING		
