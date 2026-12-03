@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Actions\MakeOrganizationPublicAction;
@@ -409,4 +411,51 @@ it('renders verified donation channels on the public organization page', functio
         ->test(Workspace::class, ['organization' => $organization])
         ->assertSee(__('View public profile'))
         ->assertSee(route('organizations.show', $organization->slug), false);
+});
+
+it('rejects organization address geography outside the selected country and state', function (): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner, null);
+    $malaysia = ensureTestAddressCountry('MY', 'Malaysia');
+    $indonesia = ensureTestAddressCountry('ID', 'Indonesia');
+    $state = State::factory()->create(['country_id' => $malaysia->getKey()]);
+    $foreignState = State::factory()->create(['country_id' => $indonesia->getKey()]);
+    $city = City::factory()->create([
+        'country_id' => $malaysia->getKey(),
+        'state_id' => $state->getKey(),
+    ]);
+    $foreignCity = City::factory()->create([
+        'country_id' => $indonesia->getKey(),
+        'state_id' => $foreignState->getKey(),
+    ]);
+
+    $action = app(SaveOrganizationAddressAction::class);
+    $ownerId = (string) $owner->getKey();
+    $organizationId = (string) $organization->getKey();
+    $payload = [
+        'country_id' => $malaysia->getKey(),
+        'state_id' => $state->getKey(),
+        'city_id' => $city->getKey(),
+        'line1' => 'Original address',
+    ];
+
+    $action->handle($ownerId, $organizationId, $payload);
+
+    expect(fn () => $action->handle($ownerId, $organizationId, array_replace($payload, [
+        'state_id' => $foreignState->getKey(),
+        'city_id' => $foreignCity->getKey(),
+    ])))->toThrow(ValidationException::class)
+        ->and(fn () => $action->handle($ownerId, $organizationId, array_replace($payload, [
+            'city_id' => $foreignCity->getKey(),
+        ])))->toThrow(ValidationException::class)
+        ->and(fn () => $action->handle($ownerId, $organizationId, array_replace($payload, [
+            'state_id' => 'invalid',
+        ])))->toThrow(ValidationException::class);
+
+    $address = app(OrganizationProfileService::class)->addressStateFor($organizationId);
+
+    expect($address['country_id'])->toBe($malaysia->getKey())
+        ->and($address['state_id'])->toBe($state->getKey())
+        ->and($address['city_id'])->toBe($city->getKey())
+        ->and($address['line1'])->toBe('Original address');
 });

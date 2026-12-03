@@ -84,13 +84,25 @@ final readonly class SaveOrganizationAddressAction
         }
 
         $stateId = $this->uuid($payload['state_id'] ?? null);
-        $cityId = $this->uuid($payload['city_id'] ?? null);
-        $cityName = $cityId !== null
-            ? City::query()->whereKey($cityId)->where('state_id', $stateId)->value('name')
+        $stateName = $stateId !== null
+            ? State::query()->whereKey($stateId)->where('country_id', $countryId)->value('name')
             : null;
 
-        if ($cityId !== null && $cityName === null) {
-            $cityId = null;
+        if (filled($payload['state_id'] ?? null) && $stateName === null) {
+            throw ValidationException::withMessages([
+                'address.state_id' => __('The selected state is invalid.'),
+            ]);
+        }
+
+        $cityId = $this->uuid($payload['city_id'] ?? null);
+        $cityName = $cityId !== null
+            ? City::query()->whereKey($cityId)->where('country_id', $countryId)->where('state_id', $stateId)->value('name')
+            : null;
+
+        if (filled($payload['city_id'] ?? null) && $cityName === null) {
+            throw ValidationException::withMessages([
+                'address.city_id' => __('The selected city is invalid.'),
+            ]);
         }
 
         $attributes = [
@@ -102,7 +114,7 @@ final readonly class SaveOrganizationAddressAction
             'postcode' => $this->string($payload['postcode'] ?? null),
             'country' => $country->getAttribute('name'),
             'country_code' => $country->getAttribute('iso2'),
-            'state' => $stateId !== null ? State::query()->whereKey($stateId)->value('name') : null,
+            'state' => $stateName,
             'city' => $cityName,
         ];
 

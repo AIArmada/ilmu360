@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
+use App\Features\Communications\Actions\FindPushDestinationByInstallationAction;
 use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Api\PushDestinationManagement;
 use App\Features\Communications\Api\PushDestinationSnapshot;
@@ -133,4 +134,36 @@ it('does not remove another account push destination by id', function (): void {
 
     expect($removed)->toBeFalse();
     $this->assertModelExists($destination);
+});
+
+it('finds encrypted push installations across batches without matching another account', function (): void {
+    $account = User::factory()->create();
+    $otherAccount = User::factory()->create();
+
+    foreach (range(1, 101) as $index) {
+        createTestRecord(CommunicationDestination::class, [
+            'recipient_type' => $account->getMorphClass(),
+            'recipient_id' => $account->getKey(),
+            'channel' => 'push',
+            'address' => 'installation-'.$index,
+            'external_id' => 'token-'.$index,
+            'status' => 'active',
+        ]);
+    }
+
+    $foreign = createTestRecord(CommunicationDestination::class, [
+        'recipient_type' => $otherAccount->getMorphClass(),
+        'recipient_id' => $otherAccount->getKey(),
+        'channel' => 'push',
+        'address' => 'foreign-installation',
+        'external_id' => 'foreign-token',
+        'status' => 'active',
+    ]);
+
+    $lookup = app(FindPushDestinationByInstallationAction::class);
+    $accountId = (string) $account->getKey();
+
+    expect($lookup->handle($accountId, 'installation-101')?->external_id)->toBe('token-101')
+        ->and($lookup->handle($accountId, 'foreign-installation'))->toBeNull()
+        ->and($lookup->handle((string) $otherAccount->getKey(), 'foreign-installation')?->getKey())->toBe($foreign->getKey());
 });

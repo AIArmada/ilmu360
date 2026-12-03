@@ -23,7 +23,7 @@ final readonly class FindPushDestinationByInstallationAction
             ->where('recipient_type', $this->userMorphType->morphClass())
             ->where('recipient_id', $accountId)
             ->where('channel', NotificationChannel::Push->value)
-            ->get()
+            ->lazyById(100)
             ->first(static fn (CommunicationDestination $destination): bool => $destination->address === $installationId);
 
         return $destination instanceof CommunicationDestination ? $destination : null;
