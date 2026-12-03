@@ -741,3 +741,13 @@ it('preserves existing authors when a direct contributor synchronization payload
     $workflow->syncContributors((string) $reference->getKey(), null);
     expect($reference->fresh()->authorIdsValue())->toBeEmpty();
 });
+
+it('rejects vetoed reference edits before syncing contributors', function (): void {
+    $author = referenceAuthorPerson('Original contributor');
+    $reference = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Original reference']);
+    Reference::saving(static fn (): bool => false);
+
+    expect(fn () => app(\App\Features\References\Actions\SaveReferenceAction::class)->handle(['title' => 'Changed reference', 'author_ids' => []], $reference))->toThrow(RuntimeException::class, 'not saved')
+        ->and($reference->refresh()->title)->toBe('Original reference')
+        ->and($reference->authorIdsValue())->toBe([(string) $author->getKey()]);
+});

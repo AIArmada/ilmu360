@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 class SubmitAppFeedbackAction
@@ -101,7 +102,9 @@ class SubmitAppFeedbackAction
                 'status' => AppFeedbackStatus::New,
                 'last_state_change_at' => now(),
             ]);
-            $feedback->save();
+            if (! $feedback->save()) {
+                throw new RuntimeException('Feedback was not submitted.');
+            }
 
             try {
                 $this->mediaCollectionSync->syncMultiple($feedback, $input->evidence, MediaEvidence::COLLECTION);
@@ -115,8 +118,10 @@ class SubmitAppFeedbackAction
         });
 
         if ($created) {
-            $this->notify($feedback, $user);
-            $this->recordSignal($feedback);
+            $feedback->getConnection()->afterCommit(function () use ($feedback, $user): void {
+                $this->notify($feedback, $user);
+                $this->recordSignal($feedback);
+            });
         }
 
         return $feedback;

@@ -11,6 +11,8 @@ use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Actions\CreatePersonAction;
+use App\Features\Persons\Actions\SavePersonAction;
 use App\Features\Persons\Actions\SyncPersonAffiliationsAction;
 use App\Features\Persons\Actions\SyncPersonNamesAction;
 use App\Features\Persons\Actions\SyncPersonTitleAssignmentsAction;
@@ -210,4 +212,21 @@ it('deletes only selected affiliations while ignoring malformed identifiers', fu
     expect($action->deleteRecords($person, [...$ids, $id, $id, $foreign, 'invalid-uuid']))->toBe(1)
         ->and(Affiliation::query()->whereKey($id)->exists())->toBeFalse()
         ->and(Affiliation::query()->whereKey($foreign)->exists())->toBeTrue();
+});
+
+it('rolls back a newly created person when affiliations are invalid', function (): void {
+    expect(fn () => app(CreatePersonAction::class)->handle([
+        'name' => 'Atomic person',
+        'institutions' => 'invalid',
+    ]))->toThrow(ValidationException::class)
+        ->and(Person::query()->where('name', 'Atomic person')->exists())->toBeFalse();
+});
+
+it('rejects vetoed person edits', function (): void {
+    $actor = \App\Models\User::factory()->create();
+    $person = Person::factory()->create(['name' => 'Original person']);
+    Person::saving(static fn (): bool => false);
+
+    expect(fn () => SavePersonAction::run(['name' => 'Changed person'], $actor, $person))->toThrow(RuntimeException::class, 'not saved')
+        ->and($person->refresh()->name)->toBe('Original person');
 });

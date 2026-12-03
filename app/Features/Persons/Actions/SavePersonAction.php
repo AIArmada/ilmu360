@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Save a person through the admin/API form path.
@@ -96,7 +97,9 @@ final readonly class SavePersonAction
             $attributes['allow_public_event_submission'] = true;
 
             $person->fill($attributes);
-            $person->save();
+            if (! $person->save()) {
+                throw new RuntimeException('Person was not saved.');
+            }
 
             if ($assignOwner) {
                 $this->membershipCommands->assignOwner(
@@ -107,7 +110,9 @@ final readonly class SavePersonAction
             }
         } else {
             $person->fill($attributes);
-            $person->save();
+            if (! $person->save()) {
+                throw new RuntimeException('Person was not saved.');
+            }
         }
 
         $this->syncPersonRelations->handle($person, Arr::only($data, [

@@ -16,6 +16,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Create or update a reference from admin and quick-create forms.
@@ -91,7 +92,9 @@ final readonly class SaveReferenceAction
             $reference->published_at = now();
         }
 
-        $reference->save();
+        if (! $reference->save()) {
+            throw new RuntimeException('Reference was not saved.');
+        }
 
         $this->syncRelations->handle($reference, Arr::only($data, ['social_media', 'author_ids']));
         $this->syncMedia->handle($reference, $data);

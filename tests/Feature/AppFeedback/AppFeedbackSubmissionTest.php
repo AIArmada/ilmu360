@@ -585,3 +585,19 @@ it('returns not found for a malformed selected feedback id', function () {
         ->get('/maklum-balas?lihat=not-a-uuid')
         ->assertNotFound();
 });
+
+it('does not send notifications for a vetoed feedback submission', function (): void {
+    Notification::fake();
+    $user = User::factory()->create();
+    AppFeedback::saving(static fn (): bool => false);
+
+    expect(fn () => app(SubmitAppFeedbackAction::class)->handle($user, [
+        'submission_key' => (string) Str::uuid(),
+        'category' => AppFeedbackCategory::Other->value,
+        'title' => 'Vetoed feedback',
+        'description' => 'This feedback must not be persisted.',
+    ], request()))->toThrow(RuntimeException::class, 'not submitted')
+        ->and(AppFeedback::query()->count())->toBe(0);
+
+    Notification::assertNothingSent();
+});

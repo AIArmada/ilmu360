@@ -8,6 +8,7 @@ use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Models\Event as EventModel;
 use App\Features\Institutions\Actions\AddInstitutionVenueLinkAction;
+use App\Features\Institutions\Actions\CreateInstitutionAction;
 use App\Features\Institutions\Actions\DeleteInstitutionAction;
 use App\Features\Institutions\Actions\GenerateInstitutionSlugAction;
 use App\Features\Institutions\Actions\RemoveInstitutionVenueLinkAction;
@@ -671,3 +672,20 @@ it('rejects malformed institution names without deleting existing names', functi
     'invalid type' => [['full_name' => 'Name', 'name_type' => 'invalid']],
     'oversized language' => [['full_name' => 'Name', 'language_code' => 'language-code-too-long']],
 ]);
+
+it('rolls back a newly created institution when its names are invalid', function (): void {
+    expect(fn () => app(CreateInstitutionAction::class)->handle([
+        'name' => 'Atomic institution',
+        'names' => [['full_name' => ['invalid']]],
+    ]))->toThrow(ValidationException::class)
+        ->and(Institution::query()->where('name', 'Atomic institution')->exists())->toBeFalse();
+});
+
+it('rejects vetoed institution edits', function (): void {
+    $actor = User::factory()->create();
+    $institution = Institution::factory()->create(['name' => 'Original institution']);
+    Institution::saving(static fn (): bool => false);
+
+    expect(fn () => SaveInstitutionAction::run(['name' => 'Changed institution'], $actor, $institution))->toThrow(RuntimeException::class, 'not saved')
+        ->and($institution->refresh()->name)->toBe('Original institution');
+});

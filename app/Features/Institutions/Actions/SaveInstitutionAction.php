@@ -20,6 +20,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class SaveInstitutionAction
 {
@@ -90,7 +91,9 @@ final readonly class SaveInstitutionAction
             $attributes['allow_public_event_submission'] = true;
 
             $institution->fill($attributes);
-            $institution->save();
+            if (! $institution->save()) {
+                throw new RuntimeException('Institution was not saved.');
+            }
             $this->membershipCommands->assignOwner(
                 MemberSubjectType::Institution,
                 (string) $institution->getKey(),
@@ -105,7 +108,9 @@ final readonly class SaveInstitutionAction
             }
 
             $institution->fill($attributes);
-            $institution->save();
+            if (! $institution->save()) {
+                throw new RuntimeException('Institution was not saved.');
+            }
         }
 
         if (array_key_exists('names', $data) && is_array($data['names'])) {
