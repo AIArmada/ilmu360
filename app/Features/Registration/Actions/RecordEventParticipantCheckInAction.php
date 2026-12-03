@@ -11,6 +11,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
+use App\Features\Registration\Support\ParticipantAttendancePass;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -79,8 +80,22 @@ final readonly class RecordEventParticipantCheckInAction
         return DB::transaction(function () use ($registrationClass, $event, $participant, $staff, $occurrenceId, $sessionId): array {
             $passId = null;
 
-            if ($occurrenceId !== null || $sessionId !== null) {
-                $passId = $this->resolvePassId($participant, $occurrenceId ?? '', $sessionId);
+            if ($sessionId !== null) {
+                $sessionOccurrenceId = $event->sessions()->whereKey($sessionId)->value('event_occurrence_id');
+
+                if (! is_string($sessionOccurrenceId) || ! Str::isUuid($sessionOccurrenceId) || ($occurrenceId !== null && $occurrenceId !== $sessionOccurrenceId)) {
+                    throw new InvalidArgumentException('The selected session does not belong to this event occurrence.');
+                }
+
+                $occurrenceId = $sessionOccurrenceId;
+            }
+
+            if ($occurrenceId !== null) {
+                if (! $event->occurrences()->whereKey($occurrenceId)->exists()) {
+                    throw new InvalidArgumentException('The selected occurrence does not belong to this event.');
+                }
+
+                $passId = ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId);
 
                 if ($passId !== null) {
                     Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
@@ -143,16 +158,8 @@ final readonly class RecordEventParticipantCheckInAction
             return ['status' => 'created', 'checkin_id' => $checkinId];
         }
 
-        $occurrenceId ??= $sessionId !== null
-            ? (string) $event->sessions()->whereKey($sessionId)->value('event_occurrence_id')
-            : $this->resolveOccurrenceId($event, $registration, $participant);
-
         if ($occurrenceId === null || $occurrenceId === '') {
             throw new InvalidArgumentException('An event occurrence is required for check-in.');
-        }
-
-        if ($sessionId !== null && ! $event->sessions()->whereKey($sessionId)->where('event_occurrence_id', $occurrenceId)->exists()) {
-            throw new InvalidArgumentException('The selected session does not belong to this event occurrence.');
         }
 
         $existingAbsence = $this->findActiveAbsence($event, $participant, $occurrenceId, $sessionId);
@@ -201,7 +208,6 @@ final readonly class RecordEventParticipantCheckInAction
         $checkin = $checkinClass::query()->findOrFail($result->attendance->id);
 
         if ($result->created) {
-            $checkin->refresh();
 
             $this->attribution->recordStaffCheckIn(
                 checkinId: (string) $checkin->getKey(),
@@ -258,35 +264,5 @@ final readonly class RecordEventParticipantCheckInAction
             ->latest('created_at')
             ->orderByDesc('id')
             ->first();
-    }
-
-    private function resolveOccurrenceId(
-        PackageEvent $event,
-        EventRegistration $registration,
-        EventRegistrationParticipant $participant,
-    ): ?string {
-        $occurrenceId = $participant->event_occurrence_id
-            ?? $registration->event_occurrence_id
-            ?? $event->primaryOccurrence()->value('id');
-
-        return $occurrenceId !== null ? (string) $occurrenceId : null;
-    }
-
-    private function resolvePassId(
-        EventRegistrationParticipant $participant,
-        string $occurrenceId,
-        ?string $sessionId,
-    ): ?string {
-        $query = $participant->passes();
-
-        if ($sessionId !== null) {
-            $query->where('session_id', $sessionId);
-        } else {
-            $query->where('occurrence_id', $occurrenceId);
-        }
-
-        $pass = $query->first() ?? $participant->passes()->first();
-
-        return $pass?->getKey() !== null ? (string) $pass->getKey() : null;
     }
 }

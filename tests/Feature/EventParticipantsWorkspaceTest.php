@@ -2,6 +2,8 @@
 
 use AIArmada\Events\Contracts\EventRefundEligibility;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
@@ -247,4 +249,50 @@ it('returns the same staff check-in identity for repeated event-level writes', f
     expect($first['status'])->toBe('created')
         ->and($second)->toBe(['status' => 'duplicate', 'checkin_id' => $first['checkin_id']])
         ->and(EventAttendanceLog::query()->where('event_attendance_id', $first['checkin_id'])->count())->toBe(1);
+});
+
+it('does not attach an occurrence-specific pass to event-wide attendance', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Scoped Participant', 'scoped@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+    $occurrenceId = (string) $event->primaryOccurrence()->value('id');
+
+    $pass = Pass::factory()->forHost($event)->create([
+        'registration_type' => $registration->getMorphClass(),
+        'registration_id' => $registration->getKey(),
+        'occurrence_id' => $occurrenceId,
+    ]);
+    PassHolder::factory()->create([
+        'pass_id' => $pass->getKey(),
+        'holder_type' => $participant->getMorphClass(),
+        'holder_id' => $participant->getKey(),
+    ]);
+
+    $commands = app(AttendanceCommands::class);
+    $id = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value, (string) $staff->getKey());
+
+    expect(EventCheckin::query()->findOrFail($id)->pass_id)->toBeNull();
+
+    $scopedId = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value, (string) $staff->getKey(), $occurrenceId);
+
+    expect(EventCheckin::query()->findOrFail($scopedId)->pass_id)->toBe($pass->getKey());
+});
+
+it('rejects staff check-in for an occurrence belonging to another event', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    $other = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Scoped Participant', 'scoped@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+
+    expect(fn () => app(AttendanceCommands::class)->recordParticipantCheckIn(
+        (string) $event->getKey(),
+        (string) $participant->getKey(),
+        (string) $staff->getKey(),
+        (string) $other->primaryOccurrence()->value('id'),
+    ))->toThrow(InvalidArgumentException::class)
+        ->and(EventCheckin::query()->where('event_registration_participant_id', $participant->getKey())->exists())->toBeFalse();
 });

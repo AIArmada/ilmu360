@@ -108,3 +108,17 @@ it('resolves selected report subjects across bounded identifier batches', functi
 
     expect(array_keys($subjects))->toBe([$id]);
 });
+
+it('allows optional report descriptions and resolution notes to be cleared', function (): void {
+    $report = Report::factory()->create([
+        'message' => 'Original description',
+        'resolution' => 'Original resolution',
+    ]);
+
+    $report->fill(['description' => null, 'resolution_note' => null])->save();
+
+    expect($report->refresh()->description)->toBeNull()
+        ->and($report->resolution_note)->toBeNull()
+        ->and($report->getRawOriginal('message'))->toBeNull()
+        ->and($report->getRawOriginal('resolution'))->toBeNull();
+});

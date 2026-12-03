@@ -10,6 +10,7 @@ use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
+use App\Features\Registration\Support\ParticipantAttendancePass;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonImmutable;
@@ -105,7 +106,7 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'event_session_id' => $sessionId,
                     'event_registration_id' => (string) $registration->getKey(),
                     'event_registration_participant_id' => (string) $participant->getKey(),
-                    'pass_id' => $this->resolvePassId($participant, $occurrenceId, $sessionId),
+                    'pass_id' => ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId),
                     'attendance_type' => $attendanceStatus->value,
                     'checked_in_at' => $attendanceStatus === EventAttendanceStatus::Attended ? $now : null,
                     'check_in_source' => $source,
@@ -389,23 +390,5 @@ final readonly class UpdateEventParticipantAttendanceAction
         Arr::set($metadata, 'attendance.updated_by_id', (string) $actor->getKey());
 
         return $metadata;
-    }
-
-    private function resolvePassId(
-        EventRegistrationParticipant $participant,
-        ?string $occurrenceId,
-        ?string $sessionId,
-    ): ?string {
-        $query = $participant->passes();
-
-        if ($sessionId !== null) {
-            $query->where('session_id', $sessionId);
-        } elseif ($occurrenceId !== null) {
-            $query->where('occurrence_id', $occurrenceId);
-        }
-
-        $pass = $query->first();
-
-        return $pass?->getKey() !== null ? (string) $pass->getKey() : null;
     }
 }
