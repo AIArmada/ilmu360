@@ -6,6 +6,7 @@ namespace App\Features\SlugRedirects\Actions;
 
 use App\Features\SlugRedirects\Models\SlugRedirect;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
 
@@ -23,7 +24,9 @@ final readonly class DeleteSlugRedirectsAction
         $deleted = 0;
         $exceptionReported = false;
 
-        foreach (array_chunk(array_values(array_unique($redirectIds)), 100) as $batch) {
+        $redirectIds = array_values(array_unique(array_filter($redirectIds, static fn (string $id): bool => Str::isUuid($id))));
+
+        foreach (array_chunk($redirectIds, 100) as $batch) {
             try {
                 $records = SlugRedirect::query()->whereKey($batch)->get()->keyBy('id');
             } catch (Throwable $exception) {

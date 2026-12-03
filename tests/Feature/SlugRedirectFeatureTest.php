@@ -747,7 +747,7 @@ function createSlugRedirectEvent(string $id, string $title, string $slug, Carbon
     ]);
 }
 
-it('deletes distinct existing redirects even when a requested redirect is missing', function (): void {
+it('deletes distinct existing redirects even when requested redirects are missing or malformed', function (): void {
     $institution = Institution::factory()->create();
     $ids = [];
 
@@ -766,6 +766,7 @@ it('deletes distinct existing redirects even when a requested redirect is missin
     $deleted = app(SlugRedirectAdministration::class)->deleteMany([
         $ids[0],
         (string) Illuminate\Support\Str::uuid(),
+        'invalid-uuid',
         $ids[1],
         $ids[0],
     ]);

@@ -116,3 +116,15 @@ it('rejects a reply when the feedback was closed after it was loaded', function 
         ->toThrow(ValidationException::class)
         ->and($stale->messages()->count())->toBe(0);
 });
+
+it('rejects a reply when the reporter changed after the feedback was loaded', function (): void {
+    $formerReporter = User::factory()->create();
+    $currentReporter = User::factory()->create();
+    $stale = AppFeedback::factory()->create(['reporter_id' => $formerReporter->getKey()]);
+
+    AppFeedback::query()->whereKey($stale->getKey())->update(['reporter_id' => $currentReporter->getKey()]);
+
+    expect(fn () => app(PostAppFeedbackMessageAction::class)->handle($formerReporter, $stale, 'Balasan tanpa kebenaran.'))
+        ->toThrow(AuthorizationException::class)
+        ->and($stale->messages()->count())->toBe(0);
+});

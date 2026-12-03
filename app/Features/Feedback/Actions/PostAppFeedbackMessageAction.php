@@ -52,6 +52,8 @@ class PostAppFeedbackMessageAction
                 ->whereKey($feedback->getKey())
                 ->firstOrFail();
 
+            Gate::forUser($author)->authorize('reply', $lockedFeedback);
+
             if (! in_array($lockedFeedback->status, [AppFeedbackStatus::New, AppFeedbackStatus::Triaged], true)) {
                 throw ValidationException::withMessages([
                     'body' => __('app-feedback.validation.invalid_transition'),
