@@ -733,3 +733,39 @@ it('rejects unauthorized direct contribution reviews without mutating the reques
     })->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
         ->and($request->refresh()->status)->toBe(ContributionRequestStatus::Pending);
 })->with(['approve', 'reject']);
+
+it('restores staged media and suppresses review notifications when an outer contribution transaction rolls back', function (string $decision): void {
+    \Illuminate\Support\Facades\Storage::fake('public');
+    config()->set('media-library.disk_name', 'public');
+    $proposer = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $request = ContributionRequest::factory()->create([
+        'type' => ContributionRequestType::Update,
+        'subject_type' => ContributionSubjectType::Institution,
+        'entity_type' => $institution->getMorphClass(),
+        'entity_id' => $institution->getKey(),
+        'proposer_id' => $proposer->getKey(),
+        'status' => ContributionRequestStatus::Pending,
+    ]);
+    $media = $request->addMedia(fakeGeneratedImageUpload('pending.png', 800, 800))->toMediaCollection('pending_media', 'public');
+    $path = $media->getPathRelativeToRoot();
+    $notifier = Mockery::mock(\App\Features\Contributions\Support\ContributionRequestNotifier::class);
+    $notifier->shouldNotReceive('notifyRequestRejected');
+    $this->app->instance(\App\Features\Contributions\Support\ContributionRequestNotifier::class, $notifier);
+
+    expect(fn () => \Illuminate\Support\Facades\DB::transaction(function () use ($decision, $request, $proposer, $reviewer): void {
+        match ($decision) {
+            'cancel' => CancelContributionRequestAction::run($request, $proposer),
+            'reject' => RejectContributionRequestAction::run($request, $reviewer, 'incorrect_information'),
+        };
+
+        expect($request->fresh()->getPendingMedia())->toBeEmpty();
+
+        throw new RuntimeException('Rollback contribution decision.');
+    }))->toThrow(RuntimeException::class, 'Rollback contribution decision.')
+        ->and($request->refresh()->status)->toBe(ContributionRequestStatus::Pending)
+        ->and($request->getPendingMedia())->toHaveCount(1)
+        ->and(\Illuminate\Support\Facades\Storage::disk('public')->exists($path))->toBeTrue();
+})->with(['cancel', 'reject']);

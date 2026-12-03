@@ -301,3 +301,12 @@ it('keeps one system email destination synchronized with the current account add
         ->and($destinations->first()?->address)->toBe('new-address@example.test')
         ->and($destinations->first()?->status)->toBe('inactive');
 });
+
+it('fails closed for malformed notification preference account identifiers', function (): void {
+    $preferences = app(AccountNotificationPreferences::class);
+
+    expect($preferences->preferredLocale('invalid-account'))->toBe((string) config('app.locale'))
+        ->and($preferences->preferredTimezone('invalid-account', 'UTC'))->toBe('UTC');
+
+    app(\App\Features\Communications\Actions\UpdateNotificationLocaleAction::class)->handle('invalid-account', 'en');
+});

@@ -28,6 +28,7 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class NotificationSettingsService implements AccountNotificationPreferences
 {
@@ -277,6 +278,10 @@ final readonly class NotificationSettingsService implements AccountNotificationP
 
     private function basePreferenceForAccount(string $accountId): ?CommunicationPreference
     {
+        if (! Str::isUuid($accountId)) {
+            return null;
+        }
+
         return CommunicationPreference::query()
             ->where('recipient_type', $this->userMorphType->morphClass())
             ->where('recipient_id', $accountId)

@@ -48,7 +48,9 @@ final readonly class DiscardMembershipApplicationAction
             }
 
             $this->mediaSyncService->clearCollection($application, 'evidence');
-            $application->delete();
+            if ($application->delete() !== true) {
+                throw new RuntimeException('Membership application deletion failed.');
+            }
         }));
     }
 }

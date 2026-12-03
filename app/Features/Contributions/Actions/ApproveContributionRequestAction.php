@@ -183,14 +183,16 @@ class ApproveContributionRequestAction
 
         $freshRequest = $request->fresh(['entity', 'proposer', 'reviewer']) ?? $request;
 
-        try {
-            $this->contributionRequestNotifications->notifyRequestApproved($freshRequest);
-        } catch (Throwable $exception) {
-            Log::warning('Contribution approval notification failed after commit.', [
-                'contribution_request_id' => (string) $freshRequest->getKey(),
-                'exception' => $exception,
-            ]);
-        }
+        DB::afterCommit(function () use ($freshRequest): void {
+            try {
+                $this->contributionRequestNotifications->notifyRequestApproved($freshRequest);
+            } catch (Throwable $exception) {
+                Log::warning('Contribution approval notification failed after commit.', [
+                    'contribution_request_id' => (string) $freshRequest->getKey(),
+                    'exception' => $exception,
+                ]);
+            }
+        });
 
         return $freshRequest;
     }
@@ -391,14 +393,16 @@ class ApproveContributionRequestAction
     {
         $now = now();
 
-        $request->forceFill([
+        if (! $request->forceFill([
             'reviewer_id' => $reviewer->getKey(),
             'reviewer_note' => $reviewerNote,
             'status' => ContributionRequestStatus::Approved,
             'reviewed_at' => $now,
             'approved_at' => $now,
             'last_state_change_at' => $now,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Contribution request state could not be saved.');
+        }
     }
 
     /** @param \App\Features\Contributions\Models\ContributionRequest $request */
