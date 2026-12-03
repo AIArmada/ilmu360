@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Account;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class RestoreEventAccountOwnershipAction
 {
@@ -20,7 +21,7 @@ final class RestoreEventAccountOwnershipAction
      */
     public function handle(string $accountId, array $snapshot): void
     {
-        $user = EventModel::query('user')->find($accountId);
+        $user = Str::isUuid($accountId) ? EventModel::query('user')->find($accountId) : null;
 
         if (! $user instanceof Model) {
             return;
@@ -30,22 +31,25 @@ final class RestoreEventAccountOwnershipAction
         $eventIds = $this->stringIds($snapshot['owned_event_ids'] ?? []);
         $submissionIds = $this->stringIds($snapshot['event_submission_ids'] ?? []);
         $eventClass = EventModel::event();
+        $config = OwnerScopeConfigFactory::forModelClass($eventClass);
 
         if ($eventIds !== []) {
-            OwnerContext::withOwner($user, function () use ($eventClass, $eventIds, $user, $userType): void {
+            OwnerContext::withOwner(null, function () use ($eventClass, $eventIds, $user, $userType, $config): void {
                 foreach (array_chunk($eventIds, 500) as $batch) {
-                    DB::transaction(function () use ($eventClass, $batch, $user, $userType): void {
+                    (new $eventClass)->getConnection()->transaction(function () use ($eventClass, $batch, $user, $userType, $config): void {
                         $eventClass::query()
                             ->whereKey($batch)
-                            ->whereNull('owner_type')
-                            ->whereNull('owner_id')
+                            ->globalOnly()
                             ->orderBy('id')
                             ->lockForUpdate()
                             ->get()
-                            ->each(function (Model $event) use ($user, $userType): void {
-                                $event->owner_type = $userType;
-                                $event->owner_id = $user->getKey();
-                                $event->saveQuietly();
+                            ->each(function (Model $event) use ($user, $userType, $config): void {
+                                $event->setAttribute($config->ownerTypeColumn, $userType);
+                                $event->setAttribute($config->ownerIdColumn, $user->getKey());
+
+                                if (! $event->saveQuietly()) {
+                                    throw new RuntimeException('Event owner restoration was vetoed.');
+                                }
                             });
                     });
                 }

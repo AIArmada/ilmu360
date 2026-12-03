@@ -48,7 +48,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A04-005 | 04 | Medium | Match the actual participation agreement in CSV filters | IMPLEMENTED | [Specification](agents/04-findings.md#a04-005--match-the-actual-participation-agreement-in-csv-filters) |
 | A04-006 | 04 | Medium | Keep participant search terms out of the export audit URL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-006--keep-participant-search-terms-out-of-the-export-audit-url) |
 | A04-007 | 04 | Medium | Page user registration history directly in SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-007--page-user-registration-history-directly-in-sql) |
-| A01-001 | 01 | High | Restore event ownership through the correct account lifecycle scope | READY | [Specification](agents/01-findings.md#a01-001--restore-event-ownership-through-the-correct-account-lifecycle-scope) |
+| A01-001 | 01 | High | Restore event ownership through the correct account lifecycle scope | IMPLEMENTED | [Specification](agents/01-findings.md#a01-001--restore-event-ownership-through-the-correct-account-lifecycle-scope) |
 | A10-004 | 10 | Medium | Require persisted notification preferences before cleanup and success | IMPLEMENTED | [Specification](agents/10-findings.md#a10-004--require-persisted-notification-preferences-before-cleanup-and-success) |
 | A01-002 | 01 | Medium | Check Eloquent persistence outcomes across Events authoring, moderation, series, and escalation writers | READY | [Specification](agents/01-findings.md#a01-002--check-eloquent-persistence-outcomes-across-events-authoring-moderation-series-and-escalation-writers) |
 | A01-003 | 01 | Medium | Chunk recipient hydration, enforce morph scope, and bound saved-search fan-out in EventNotificationService | READY | [Specification](agents/01-findings.md#a01-003--chunk-recipient-hydration-enforce-morph-scope-and-bound-saved-search-fan-out-in-eventnotificationservice) |
@@ -144,3 +144,5 @@ A10-005: explicit 5s connection / 10s request limits, no redirects, successful r
 CI remediation for Quality 47178554496: accept the actual MorphPivot delete return contract while retaining veto protection, add attachment-delete veto coverage, use the base query builder and scalar payment status in the refund EXISTS predicate, and ensure the view-only token regression has a target visible under the package scope guard. No authorization policy weakened. Fresh verification required.
 
 A03-018: guard invalid membership UUIDs while retaining complete audit rosters. A08-005: reject vetoed reference status/contribution/delete operations and make contribution relations atomic. Regression additions pending CI and independent review.
+
+A01-001: explicit account capture and global-only restoration with configured columns and locked rows. Direct lifecycle-seam regression added; full lifecycle integration and CI pending.
