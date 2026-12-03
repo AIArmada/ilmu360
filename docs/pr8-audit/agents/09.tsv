@@ -2,14 +2,14 @@ path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evide
 app/Features/Discovery/Actions/InvalidateAddressCatalogsAction.php	8e8ff69824f7823d95f27fb0d2cd42eb7bf6a174	SOURCE	NO	PENDING		
 app/Features/Discovery/Api/Data/EventDiscoveryCriteria.php	e8039d85453a15bb9f4d94eadee86c03b570d518	SOURCE	NO	PENDING		
 app/Features/Discovery/Api/Data/EventListData.php	b726bcb1f8bbcd87d0660cdb998f2387cd515845	SOURCE	NO	PENDING		
-app/Features/Discovery/Api/Data/EventSearchHitIds.php	4ce193cf87e177fcb8d0837c0b451fd16ab31dbb	SOURCE	NO	PENDING		
+app/Features/Discovery/Api/Data/EventSearchHitIds.php	4ce193cf87e177fcb8d0837c0b451fd16ab31dbb	SOURCE	NO	IN_PROGRESS	4ce193cf87e177fcb8d0837c0b451fd16ab31dbb	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Discovery/Api/Data/EventSearchPage.php	b2c778201f064d9b3ea18b7780ade4f57df55c67	SOURCE	NO	PENDING		
 app/Features/Discovery/Api/EventDiscoveryCriteriaBuilder.php	858e89fa08b5a4ac64cca2cb738de09df258f413	SOURCE	NO	PENDING		
-app/Features/Discovery/Api/EventSearchReader.php	470fa6ac781fbc6ed0a9eb762a8e2849e0ee4597	SOURCE	NO	PENDING		
+app/Features/Discovery/Api/EventSearchReader.php	470fa6ac781fbc6ed0a9eb762a8e2849e0ee4597	SOURCE	NO	IN_PROGRESS	470fa6ac781fbc6ed0a9eb762a8e2849e0ee4597	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Discovery/Api/PublicListingsCacheInvalidator.php	6ecc21c0b6920ed3c5c2ca7d1ace31bf70d7bd8d	SOURCE	NO	PENDING		
 app/Features/Discovery/Api/PublicScheduleLeaf.php	15be4b629316db05636583c7731754f4a6715c1f	SOURCE	NO	PENDING		
 app/Features/Discovery/Api/SearchFilterCatalog.php	557980d450ca8f0569d05e1a64bf559d15c093a0	SOURCE	NO	PENDING		
-app/Features/Discovery/Api/SearchFilterKeys.php	7b2b3123e2665e6dd9b602a3b4462b8c09ccd063	SOURCE	NO	PENDING		
+app/Features/Discovery/Api/SearchFilterKeys.php	7b2b3123e2665e6dd9b602a3b4462b8c09ccd063	SOURCE	NO	IN_PROGRESS	7b2b3123e2665e6dd9b602a3b4462b8c09ccd063	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Discovery/Api/SearchFilterLabels.php	ff4264de1f8112a447640c931095deee8d54bcb1	SOURCE	NO	PENDING		
 app/Features/Discovery/Api/SearchFilterNormalizer.php	4b408374dd34e339328cc5bfb1113ab90e6d2c77	SOURCE	NO	PENDING		
 app/Features/Discovery/Api/SearchFilterRules.php	a47987ece8983b06695e35935db4bfcf054a9e29	SOURCE	NO	PENDING		
@@ -33,41 +33,41 @@ app/Features/Discovery/Services/CatalogDispatcher.php	4fa5f193b08e3a292984dbc08b
 app/Features/Discovery/Services/EventDiscoveryCriteriaFactory.php	6a2bb79609c7919a783f8e823fb51fd881c48966	SOURCE	YES	PENDING		
 app/Features/Discovery/Services/EventSearchFilterCatalog.php	f4f34c3de31a587fdc6d55ebd8289c8ee3e3702f	SOURCE	NO	PENDING		
 app/Features/Discovery/Services/EventSearchFilterNormalizer.php	b4a5ce176e70faba5d1627b34ae4ad060d2bc7ae	SOURCE	YES	PENDING		
-app/Features/Discovery/Services/EventSearchFilterRules.php	22e227b27d5a7837dfebc8b1e064ab6b8e6d7b81	SOURCE	NO	PENDING		
-app/Features/Discovery/Services/EventSearchService.php	b6a83a0eb1f765550ddc47a98933c07d140ab640	SOURCE	NO	PENDING		
+app/Features/Discovery/Services/EventSearchFilterRules.php	22e227b27d5a7837dfebc8b1e064ab6b8e6d7b81	SOURCE	NO	IN_PROGRESS	22e227b27d5a7837dfebc8b1e064ab6b8e6d7b81	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
+app/Features/Discovery/Services/EventSearchService.php	b6a83a0eb1f765550ddc47a98933c07d140ab640	SOURCE	NO	IN_PROGRESS	b6a83a0eb1f765550ddc47a98933c07d140ab640	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Discovery/Services/PublicListingsCache.php	484d5ff192911e70cdd0dfd22b9aa62523367bab	SOURCE	NO	PENDING		
 app/Features/Discovery/Support/Telemetry/DiscoverySignalSchemaContributor.php	f5339ebb44d6a55fd67a921c2a0d8dc321bad154	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Actions/AssignSavedSearchUserMorphTypeAction.php	d4b61329057fd750e4430d9dd7b2c058f92390be	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Actions/CreateSavedSearchAction.php	ad76022705a0bd941fb69cfbd0d7ce0bfe82952b	SOURCE	YES	IN_PROGRESS	ad76022705a0bd941fb69cfbd0d7ce0bfe82952b	A09-001: focused source review; full-file audit not signed off
-app/Features/SavedSearches/Actions/CreateSavedSearchWithAttributionAction.php	5677c08c5695d24e5c359eadcea38707c3f461fc	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Actions/DeleteOwnerSavedSearchesAction.php	90523ecc36c456bcd217bae92e55ea0defe06816	SOURCE	YES	PENDING		
-app/Features/SavedSearches/Actions/DeleteSavedSearchAction.php	4be916fd443a8b71d05d7422e94190263824cc38	SOURCE	YES	PENDING		
-app/Features/SavedSearches/Actions/DeleteSavedSearchWithAttributionReversalAction.php	0cf6860e70fd52a69f43c93506e581e3d29af1c6	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Actions/RestoreSavedSearchesAction.php	37db08e690221d9fa0c9ec5e20b57aad91534815	SOURCE	YES	PENDING		
-app/Features/SavedSearches/Actions/UpdateSavedSearchAction.php	344e2a7534973f9150673e147e8d317d89909bd8	SOURCE	YES	PENDING		
-app/Features/SavedSearches/Api/CreateSavedSearchWithAttribution.php	042fb29c4771698442ef54e0253e0bd484af2c44	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Api/DeleteSavedSearchWithAttributionReversal.php	147f1693a856088fc1d71b3e09617db99258b9fe	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Api/SavedSearchCommands.php	cc7d899581ca2937bd121ca83b487f7983b488ce	SOURCE	YES	PENDING		
-app/Features/SavedSearches/Api/SavedSearchExecutionResult.php	a4ddbf953c2beb4541fc1fa1b149ace165ad9bd2	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Api/SavedSearchExecutor.php	4e6c372c3b059b8de0a6bafcb050a8ec97baea78	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Api/SavedSearchReader.php	d017022167282722b2479d6c0baddd1c3d8c0195	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Api/SavedSearchSnapshot.php	bdd506bcafa28be70e4f04a9feb710f1e2d8625d	SOURCE	NO	PENDING		
-app/Features/SavedSearches/EntryPoints/ApiDocumentation/SavedSearchesRequestExampleContributor.php	0f272b8a84ceb83c59a9756ff64b3c51f830ab18	SOURCE	NO	PENDING		
-app/Features/SavedSearches/EntryPoints/ApiDocumentation/SavedSearchExecutionDocsExtension.php	4c3ac25736ce5cffe457bc0e4e7668c19d237613	SOURCE	NO	PENDING		
-app/Features/SavedSearches/EntryPoints/Http/SavedSearchController.php	693193e12cf9708224c89cc0e2b8ebf052e431ec	SOURCE	NO	PENDING		
-app/Features/SavedSearches/EntryPoints/Livewire/Pages/SavedSearchesIndex.php	eb465f941d039e8596388978dabad2dd4aadad9c	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Enums/NotificationFrequency.php	40f9480af5dd5a89b197db141e5ee75f193d94b8	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Exceptions/SavedSearchLimitReachedException.php	39b048f9721769811c730b636d82ffc60e1b83aa	SOURCE	NO	PENDING		
-app/Features/SavedSearches/feature.json	a33c1e5b93ae5c2f7ebde83477d7459a5996468f	SOURCE	NO	PENDING		
-app/Features/SavedSearches/FeatureServiceProvider.php	0e849de64637ab13139b961fb6290c78d4deceef	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Models/SavedSearch.php	1f852b4ab4632b6b2e87fb5d106792e68c550e6a	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Policies/SavedSearchPolicy.php	0862a9b7d2d47abd34dc3449c8924aa00f7ebd7e	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Queries/DatabaseSavedSearchReader.php	94fd9dc0bec3972ffb9d2f42bed03b47063cc5b7	SOURCE	YES	PENDING		
-app/Features/SavedSearches/Routes/api.php	31df3c035260898d4b03316b0f4126189f88bb51	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Routes/web.php	ee676f5630a5797394ffca59e1931285dd596a2e	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Services/EventSavedSearchExecutor.php	b25af449a03d7fc4b7852f3da8892aa2f5206d68	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Services/SavedSearchCommands.php	4f2be81406bd4df9065b039d5e739c0760e4f23f	SOURCE	YES	PENDING		
-app/Features/SavedSearches/Views/livewire/pages/saved-searches/index.blade.php	24cc79b75805c4729b1730bbf24ebf3a8e38db34	SOURCE	NO	PENDING		
+app/Features/SavedSearches/Actions/AssignSavedSearchUserMorphTypeAction.php	d4b61329057fd750e4430d9dd7b2c058f92390be	SOURCE	NO	REVIEWED	d4b61329057fd750e4430d9dd7b2c058f92390be	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Actions/CreateSavedSearchAction.php	ad76022705a0bd941fb69cfbd0d7ce0bfe82952b	SOURCE	YES	IN_PROGRESS	ad76022705a0bd941fb69cfbd0d7ce0bfe82952b	A09-001: persistence veto
+app/Features/SavedSearches/Actions/CreateSavedSearchWithAttributionAction.php	5677c08c5695d24e5c359eadcea38707c3f461fc	SOURCE	NO	IN_PROGRESS	5677c08c5695d24e5c359eadcea38707c3f461fc	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Actions/DeleteOwnerSavedSearchesAction.php	90523ecc36c456bcd217bae92e55ea0defe06816	SOURCE	YES	IN_PROGRESS	90523ecc36c456bcd217bae92e55ea0defe06816	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Actions/DeleteSavedSearchAction.php	4be916fd443a8b71d05d7422e94190263824cc38	SOURCE	YES	IN_PROGRESS	4be916fd443a8b71d05d7422e94190263824cc38	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Actions/DeleteSavedSearchWithAttributionReversalAction.php	0cf6860e70fd52a69f43c93506e581e3d29af1c6	SOURCE	NO	IN_PROGRESS	0cf6860e70fd52a69f43c93506e581e3d29af1c6	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Actions/RestoreSavedSearchesAction.php	37db08e690221d9fa0c9ec5e20b57aad91534815	SOURCE	YES	IN_PROGRESS	37db08e690221d9fa0c9ec5e20b57aad91534815	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Actions/UpdateSavedSearchAction.php	344e2a7534973f9150673e147e8d317d89909bd8	SOURCE	YES	IN_PROGRESS	344e2a7534973f9150673e147e8d317d89909bd8	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Api/CreateSavedSearchWithAttribution.php	042fb29c4771698442ef54e0253e0bd484af2c44	SOURCE	NO	REVIEWED	042fb29c4771698442ef54e0253e0bd484af2c44	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Api/DeleteSavedSearchWithAttributionReversal.php	147f1693a856088fc1d71b3e09617db99258b9fe	SOURCE	NO	REVIEWED	147f1693a856088fc1d71b3e09617db99258b9fe	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Api/SavedSearchCommands.php	cc7d899581ca2937bd121ca83b487f7983b488ce	SOURCE	YES	REVIEWED	cc7d899581ca2937bd121ca83b487f7983b488ce	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Api/SavedSearchExecutionResult.php	a4ddbf953c2beb4541fc1fa1b149ace165ad9bd2	SOURCE	NO	REVIEWED	a4ddbf953c2beb4541fc1fa1b149ace165ad9bd2	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Api/SavedSearchExecutor.php	4e6c372c3b059b8de0a6bafcb050a8ec97baea78	SOURCE	NO	REVIEWED	4e6c372c3b059b8de0a6bafcb050a8ec97baea78	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Api/SavedSearchReader.php	d017022167282722b2479d6c0baddd1c3d8c0195	SOURCE	NO	REVIEWED	d017022167282722b2479d6c0baddd1c3d8c0195	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Api/SavedSearchSnapshot.php	bdd506bcafa28be70e4f04a9feb710f1e2d8625d	SOURCE	NO	REVIEWED	bdd506bcafa28be70e4f04a9feb710f1e2d8625d	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/EntryPoints/ApiDocumentation/SavedSearchesRequestExampleContributor.php	0f272b8a84ceb83c59a9756ff64b3c51f830ab18	SOURCE	NO	REVIEWED	0f272b8a84ceb83c59a9756ff64b3c51f830ab18	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/EntryPoints/ApiDocumentation/SavedSearchExecutionDocsExtension.php	4c3ac25736ce5cffe457bc0e4e7668c19d237613	SOURCE	NO	REVIEWED	4c3ac25736ce5cffe457bc0e4e7668c19d237613	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/EntryPoints/Http/SavedSearchController.php	693193e12cf9708224c89cc0e2b8ebf052e431ec	SOURCE	NO	IN_PROGRESS	693193e12cf9708224c89cc0e2b8ebf052e431ec	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/EntryPoints/Livewire/Pages/SavedSearchesIndex.php	eb465f941d039e8596388978dabad2dd4aadad9c	SOURCE	NO	IN_PROGRESS	eb465f941d039e8596388978dabad2dd4aadad9c	A09-003, A09-004, A09-005: reversal, prefill, label context
+app/Features/SavedSearches/Enums/NotificationFrequency.php	40f9480af5dd5a89b197db141e5ee75f193d94b8	SOURCE	NO	REVIEWED	40f9480af5dd5a89b197db141e5ee75f193d94b8	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Exceptions/SavedSearchLimitReachedException.php	39b048f9721769811c730b636d82ffc60e1b83aa	SOURCE	NO	REVIEWED	39b048f9721769811c730b636d82ffc60e1b83aa	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/feature.json	a33c1e5b93ae5c2f7ebde83477d7459a5996468f	SOURCE	NO	REVIEWED	a33c1e5b93ae5c2f7ebde83477d7459a5996468f	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/FeatureServiceProvider.php	0e849de64637ab13139b961fb6290c78d4deceef	SOURCE	NO	IN_PROGRESS	0e849de64637ab13139b961fb6290c78d4deceef	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Models/SavedSearch.php	1f852b4ab4632b6b2e87fb5d106792e68c550e6a	SOURCE	NO	IN_PROGRESS	1f852b4ab4632b6b2e87fb5d106792e68c550e6a	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Policies/SavedSearchPolicy.php	0862a9b7d2d47abd34dc3449c8924aa00f7ebd7e	SOURCE	NO	REVIEWED	0862a9b7d2d47abd34dc3449c8924aa00f7ebd7e	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Queries/DatabaseSavedSearchReader.php	94fd9dc0bec3972ffb9d2f42bed03b47063cc5b7	SOURCE	YES	IN_PROGRESS	94fd9dc0bec3972ffb9d2f42bed03b47063cc5b7	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Routes/api.php	31df3c035260898d4b03316b0f4126189f88bb51	SOURCE	NO	REVIEWED	31df3c035260898d4b03316b0f4126189f88bb51	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Routes/web.php	ee676f5630a5797394ffca59e1931285dd596a2e	SOURCE	NO	REVIEWED	ee676f5630a5797394ffca59e1931285dd596a2e	Wave 1 local source review; integration verification pending
+app/Features/SavedSearches/Services/EventSavedSearchExecutor.php	b25af449a03d7fc4b7852f3da8892aa2f5206d68	SOURCE	NO	IN_PROGRESS	b25af449a03d7fc4b7852f3da8892aa2f5206d68	A09-006: redundant hydration; A02-001 public-state dependency
+app/Features/SavedSearches/Services/SavedSearchCommands.php	4f2be81406bd4df9065b039d5e739c0760e4f23f	SOURCE	YES	IN_PROGRESS	4f2be81406bd4df9065b039d5e739c0760e4f23f	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SavedSearches/Views/livewire/pages/saved-searches/index.blade.php	24cc79b75805c4729b1730bbf24ebf3a8e38db34	SOURCE	NO	IN_PROGRESS	24cc79b75805c4729b1730bbf24ebf3a8e38db34	Wave 1 source inspected; cross-boundary checks pending
 app/Features/SlugRedirects/Actions/CreateSlugRedirectAction.php	4bf8e705a41ef1a0684e6ba782b27fcf2755aefa	SOURCE	NO	IN_PROGRESS	4bf8e705a41ef1a0684e6ba782b27fcf2755aefa	A09-002: confirmed persistence veto; fix held until Wave 2
 app/Features/SlugRedirects/Actions/DeleteSlugRedirectAction.php	18bfbce18441f260085512a87da9941230fb52af	SOURCE	YES	REVIEWED	18bfbce18441f260085512a87da9941230fb52af	Wave 1 source review: no additional local finding; integration verification pending
 app/Features/SlugRedirects/Actions/DeleteSlugRedirectsAction.php	ed92d7a7baef0e290f6c134808b2803f9cd1adf2	SOURCE	YES	REVIEWED	ed92d7a7baef0e290f6c134808b2803f9cd1adf2	Wave 1 source review: no additional local finding; integration verification pending

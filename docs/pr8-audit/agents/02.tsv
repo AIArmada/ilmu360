@@ -35,7 +35,7 @@ app/Features/Events/Api/Enums/EventVisibility.php	cb1b072584b4a64b205153b1b60beb
 app/Features/Events/Api/Enums/TimingMode.php	66cb9eee0b23608ed162e8d521e4dea586398d22	SOURCE	NO	PENDING		
 app/Features/Events/Api/EventAccountOwnership.php	016e1341bfc677e4ef0149fdf20ab1d03eabe550	SOURCE	NO	PENDING		
 app/Features/Events/Api/EventAuthoring.php	51c061dc991d4b9d4f18f4e14c95c7270944f43a	SOURCE	NO	PENDING		
-app/Features/Events/Api/EventCards.php	22a7ff7de21d3b251ec45b1078c8b6de09b0d3ad	SOURCE	NO	PENDING		
+app/Features/Events/Api/EventCards.php	22a7ff7de21d3b251ec45b1078c8b6de09b0d3ad	SOURCE	NO	IN_PROGRESS	22a7ff7de21d3b251ec45b1078c8b6de09b0d3ad	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Api/EventCategoryCatalog.php	444daec6de574fb035f3933e30017c232d41fb4f	SOURCE	NO	PENDING		
 app/Features/Events/Api/EventCategoryPolicyResolver.php	b9852d46c155fdbe74fd051ff74138ec94cd093d	SOURCE	NO	PENDING		
 app/Features/Events/Api/EventChangePublisher.php	5b7804b0d0df2ac25572b6b4d4e41bdaa4cb124d	SOURCE	NO	PENDING		
@@ -211,21 +211,21 @@ app/Features/Events/Queries/Data/EventListInstitutionData.php	7bb40372b1204477ac
 app/Features/Events/Queries/Data/EventListPersonData.php	5b0a455ca7b8c0cd1621884147756d81e00ff47d	SOURCE	NO	PENDING		
 app/Features/Events/Queries/Data/EventListVenueData.php	008793af6b468a527cb02854b4c8d341ba19ab9a	SOURCE	NO	PENDING		
 app/Features/Events/Queries/EloquentAccountEventFacts.php	cc197a14f7d762463b29c483e0d5d9991e2dbde8	SOURCE	YES	PENDING		
-app/Features/Events/Queries/EventCardRelationshipProvider.php	c5e06da04f16d6ef728f6fcf608ef25abad597cc	SOURCE	NO	PENDING		
-app/Features/Events/Queries/EventCardsQuery.php	c8055daed8695336619bb740fff7b198ed6eae84	SOURCE	NO	PENDING		
+app/Features/Events/Queries/EventCardRelationshipProvider.php	c5e06da04f16d6ef728f6fcf608ef25abad597cc	SOURCE	NO	IN_PROGRESS	c5e06da04f16d6ef728f6fcf608ef25abad597cc	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
+app/Features/Events/Queries/EventCardsQuery.php	c8055daed8695336619bb740fff7b198ed6eae84	SOURCE	NO	IN_PROGRESS	c8055daed8695336619bb740fff7b198ed6eae84	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Queries/EventCategoryPresenter.php	2118214ba174e83bcf255c61e6fa4980fadf7e3f	SOURCE	NO	PENDING		
 app/Features/Events/Queries/EventContributionOptionsCountryQuery.php	11a6ff7bc71ceec318727b23751c26a683c75ac5	SOURCE	NO	PENDING		
 app/Features/Events/Queries/EventContributionProjection.php	3564dce4190f2e9e77ea594cfbe505a9aa459289	SOURCE	NO	PENDING		
 app/Features/Events/Queries/EventDiscoveryFilterSet.php	efc6fcd41d5cfba6800e596f4e3dae7a1a12957b	SOURCE	NO	PENDING		
-app/Features/Events/Queries/EventDiscoveryPageProjector.php	0ea4943c840d1c4a3a77c6609baef6436a6d29e7	SOURCE	NO	PENDING		
+app/Features/Events/Queries/EventDiscoveryPageProjector.php	0ea4943c840d1c4a3a77c6609baef6436a6d29e7	SOURCE	NO	IN_PROGRESS	0ea4943c840d1c4a3a77c6609baef6436a6d29e7	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Queries/EventDiscoveryReaderFactory.php	de40549853a59fe05673ad9a7cbe02211b59247b	SOURCE	NO	PENDING		
-app/Features/Events/Queries/EventListPayloadPresenter.php	db309f4b1c167b6b7e2c7c67b798b2b7a952e2c0	SOURCE	NO	PENDING		
+app/Features/Events/Queries/EventListPayloadPresenter.php	db309f4b1c167b6b7e2c7c67b798b2b7a952e2c0	SOURCE	NO	IN_PROGRESS	db309f4b1c167b6b7e2c7c67b798b2b7a952e2c0	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Queries/EventMemberInvitationEligibilityQuery.php	8c8c38adc92edec56ad7731e1b485acd20b3600b	SOURCE	NO	PENDING		
 app/Features/Events/Queries/EventSubmissionCardProjector.php	fea04a01812bc7a6aabc84584bcdb34484c55bd3	SOURCE	NO	PENDING		
 app/Features/Events/Queries/FuzzyEventMatcher.php	bc2d2c7d8b80e062a6c364a63e9a8cff9e7e8416	SOURCE	NO	PENDING		
-app/Features/Events/Queries/Postgres/EventFilterQueryBuilder.php	e79fea759388108709a8bea9f5f6482897855e59	SOURCE	NO	PENDING		
+app/Features/Events/Queries/Postgres/EventFilterQueryBuilder.php	e79fea759388108709a8bea9f5f6482897855e59	SOURCE	NO	IN_PROGRESS	e79fea759388108709a8bea9f5f6482897855e59	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Queries/Postgres/EventHomepageAndCollectionQueries.php	2216d52420a4938679b83147e43ca489c7753b48	SOURCE	NO	PENDING		
-app/Features/Events/Queries/Postgres/EventScheduleHydrator.php	4e4c0e24949396dc11a418ccff0189443a253e2e	SOURCE	NO	PENDING		
+app/Features/Events/Queries/Postgres/EventScheduleHydrator.php	4e4c0e24949396dc11a418ccff0189443a253e2e	SOURCE	NO	IN_PROGRESS	4e4c0e24949396dc11a418ccff0189443a253e2e	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Queries/Postgres/EventScheduleOccurrencePaginator.php	51f32826d64cb8d41407886c2015df9860f35db6	SOURCE	NO	PENDING		
 app/Features/Events/Queries/PostgresEventDiscovery.php	381d516102d5addb215953fd641e8bfc1365b3bd	SOURCE	NO	PENDING		
 app/Features/Events/Queries/PrimaryLocationSql.php	39f775c0704112af1698e16aa5d8021e76f944b8	SOURCE	NO	PENDING		
@@ -233,8 +233,8 @@ app/Features/Events/Queries/PrimaryOccurrenceSql.php	d8f530f12bb3533b723cc95ed4f
 app/Features/Events/Queries/PublicReferenceConstraint.php	35b542ded9bbc6b645fc4e936d58cd1f7c3f6e5e	SOURCE	NO	PENDING		
 app/Features/Events/Queries/PublicScheduleDetailResolver.php	d96dd3bf8b8fb4ad0bc33e5f9bd884e8e3d75772	SOURCE	NO	PENDING		
 app/Features/Events/Queries/PublicScheduleVisibilityQuery.php	99b229561fbbb9ff6883ee8ecb908a25ee45db8c	SOURCE	NO	PENDING		
-app/Features/Events/Queries/SearchResultRelations.php	b53c614525ed3db0cdc621b2ee29350c10dcfac6	SOURCE	NO	PENDING		
-app/Features/Events/Queries/TypesenseEventDiscovery.php	b5f43f291c6211159c69f9c582a68d43493b0cdd	SOURCE	NO	PENDING		
+app/Features/Events/Queries/SearchResultRelations.php	b53c614525ed3db0cdc621b2ee29350c10dcfac6	SOURCE	NO	IN_PROGRESS	b53c614525ed3db0cdc621b2ee29350c10dcfac6	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
+app/Features/Events/Queries/TypesenseEventDiscovery.php	b5f43f291c6211159c69f9c582a68d43493b0cdd	SOURCE	NO	IN_PROGRESS	b5f43f291c6211159c69f9c582a68d43493b0cdd	Wave 1 focused cross-boundary source inspection; A09-003/004/006 or A02-001; full-file sign-off pending
 app/Features/Events/Routes/console.php	9762d2e36444336cbca23463247c81aa63666bb6	SOURCE	NO	PENDING		
 app/Features/Events/Routes/web.php	f576ac998e0f04a535aa2749c87b3215487336c9	SOURCE	NO	PENDING		
 app/Features/Events/Services/AdminEventWriterService.php	9444302535de31d3fb9ce57db030444c0401af3c	SOURCE	NO	PENDING		

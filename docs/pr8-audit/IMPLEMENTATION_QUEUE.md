@@ -17,6 +17,12 @@ Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed 
 | A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
 | A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
 
+| A09-003 | 09 | Medium | Route web saved-search deletion through attribution reversal | READY | [Specification](agents/09-findings.md#a09-003) |
+| A09-004 | 09 | Medium | Validate web saved-search prefill and preserve canonical filter keys | READY | [Specification](agents/09-findings.md#a09-004) |
+| A09-005 | 09 | Low | Render saved-search filter labels using the saved search context | READY | [Specification](agents/09-findings.md#a09-005) |
+| A09-006 | 09 | Medium | Eliminate redundant event-card hydration during saved-search execution | READY | [Specification](agents/09-findings.md#a09-006) |
+| A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | READY | [Specification](agents/02-findings.md#a02-001) |
+
 ## Workflow
 
 READY → CLAIMED → IMPLEMENTED → REVIEWED → VERIFIED. BLOCKED or CHANGES_REQUESTED may occur at any stage. Only the lead auditor sets REVIEWED; final verification requires actual CI/test evidence at the integrated revision. Implementation agents report the exact commit, touched paths, commands, pass/fail results and deviations. The coordinator integrates without overwriting concurrent work. Keep scope limited to the ticket. No speculative refactors or backward compatibility.
