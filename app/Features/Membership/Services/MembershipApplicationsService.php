@@ -48,6 +48,10 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
 
     public function forApplicant(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return OwnerContext::withOwner(null, fn (): array => $this->query()
             ->where('applicant_id', $accountId)
             ->with(['reviewer', 'media'])
@@ -60,6 +64,13 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
 
     public function forApplicantPage(string $accountId, int $page, int $perPage): array
     {
+        if (! Str::isUuid($accountId)) {
+            return ['items' => [], 'has_more' => false];
+        }
+
+        $page = max(1, min($page, intdiv(PHP_INT_MAX, 100)));
+        $perPage = max(1, min(100, $perPage));
+
         return OwnerContext::withOwner(null, function () use ($accountId, $page, $perPage): array {
             $applications = $this->query()
                 ->where('applicant_id', $accountId)
@@ -143,7 +154,7 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
 
     public function cancelForApplicant(string $accountId, string $applicationId): ?MembershipApplicationDetail
     {
-        if (! Str::isUuid($applicationId)) {
+        if (! Str::isUuid($accountId) || ! Str::isUuid($applicationId)) {
             return null;
         }
 

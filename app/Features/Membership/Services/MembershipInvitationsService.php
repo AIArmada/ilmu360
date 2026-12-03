@@ -15,6 +15,7 @@ use App\Features\Membership\Api\MemberSubjectType;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -35,6 +36,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
 
     public function find(string $invitationId): ?MembershipInvitationDetail
     {
+        if (! Str::isUuid($invitationId)) {
+            return null;
+        }
+
         $invitation = $this->query()->find($invitationId);
 
         return $invitation instanceof Model
@@ -58,6 +63,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         MemberSubjectType $subjectType,
         string $subjectId,
     ): array {
+        if (! Str::isUuid($subjectId)) {
+            return [];
+        }
+
         return array_values($this->pendingQuery($subjectType, $subjectId)
             ->latest('created_at')
             ->get()
@@ -70,11 +79,16 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         string $subjectId,
         int $limit = 20,
     ): array {
+        if (! Str::isUuid($subjectId)) {
+            return [];
+        }
+
         return array_values($this->query()
             ->where('subject_type', $subjectType->value)
             ->where('subject_id', $subjectId)
             ->latest('created_at')
-            ->limit(max(0, $limit))
+            ->orderByDesc('id')
+            ->limit(max(0, min(100, $limit)))
             ->get()
             ->map(static fn (Model $invitation): MembershipInvitationDetail => MembershipValueMapper::invitation($invitation))
             ->all());
@@ -86,6 +100,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         string $channel,
         string $recipient,
     ): bool {
+        if (! Str::isUuid($subjectId)) {
+            return false;
+        }
+
         return $this->pendingQuery($subjectType, $subjectId)
             ->where('channel', $channel)
             ->where('recipient', $recipient)

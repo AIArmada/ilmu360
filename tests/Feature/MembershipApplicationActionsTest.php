@@ -8,6 +8,7 @@ use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipApplications;
+use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Api\SubmitMembershipApplicationInput;
 use App\Features\Membership\Models\MemberInvitation;
@@ -17,6 +18,8 @@ use App\Features\Persons\Models\Person;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
@@ -229,3 +232,38 @@ function submitMembershipApplicationClaim(
 
     return MembershipApplication::query()->findOrFail($detail->application->id);
 }
+
+it('enforces reviewer authorization at the membership application write boundary', function (): void {
+    $institution = Institution::factory()->create();
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $application = submitMembershipApplicationClaim($institution, $claimant, 'I manage this institution.');
+    $applications = app(MembershipApplications::class);
+    $id = (string) $application->getKey();
+    $reviewerId = (string) $reviewer->getKey();
+
+    expect(fn () => $applications->approve($id, $reviewerId, MemberRole::Editor->value))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => $applications->reject($id, $reviewerId))
+        ->toThrow(AuthorizationException::class)
+        ->and($application->refresh()->status)->toBe(ApplicationStatus::Pending);
+
+    $reviewer->assignRole('moderator');
+
+    expect(fn () => $applications->reject($id, $reviewerId, str_repeat('a', 2001)))
+        ->toThrow(ValidationException::class)
+        ->and($application->refresh()->status)->toBe(ApplicationStatus::Pending);
+});
+
+it('rejects malformed account and invitation identifiers before database lookups', function (): void {
+    $applications = app(MembershipApplications::class);
+    $invitations = app(MembershipInvitations::class);
+
+    expect($applications->forApplicant('invalid'))->toBe([])
+        ->and($applications->forApplicantPage('invalid', 1, 20))->toBe(['items' => [], 'has_more' => false])
+        ->and($applications->cancelForApplicant('invalid', (string) str()->uuid()))->toBeNull()
+        ->and($invitations->find('invalid'))->toBeNull()
+        ->and($invitations->pendingForSubject(MemberSubjectType::Institution, 'invalid'))->toBe([])
+        ->and($invitations->recentForSubject(MemberSubjectType::Institution, 'invalid'))->toBe([])
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, 'invalid', 'email', 'person@example.test'))->toBeFalse();
+});

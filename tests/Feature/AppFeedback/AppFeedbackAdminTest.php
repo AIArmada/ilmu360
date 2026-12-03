@@ -333,3 +333,13 @@ it('shows the follow-up author name alongside the role on the admin view', funct
     Livewire::test(ViewAppFeedback::class, ['record' => $feedback->getRouteKey()])
         ->assertSee('Penghantar (Nama Penghantar Unik)');
 });
+
+it('enforces the internal note size limit in the feedback action', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $feedback = AppFeedback::factory()->create(['internal_notes' => 'Original']);
+
+    expect(fn () => app(UpdateAppFeedbackInternalNotesAction::class)->handle($admin, $feedback, str_repeat('a', 5001)))
+        ->toThrow(ValidationException::class)
+        ->and($feedback->refresh()->internal_notes)->toBe('Original');
+});
