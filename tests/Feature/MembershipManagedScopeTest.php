@@ -69,19 +69,20 @@ it('restores only assignments with surviving managed scopes and definitions', fu
         $user->givePermissionTo($survivingPermission);
     }, $user);
 
-    Authz::withScope($survivingScope, function () use ($user, $survivingPermission, $removedPermission): void {
+    $administration = app(RoleAdministrationApi::class);
+    $role = $administration->ensureRole('restore-removed-role', 'web', $survivingScope->id, []);
+
+    Authz::withScope($survivingScope, function () use ($user, $survivingPermission, $removedPermission, $role): void {
         $user->givePermissionTo($survivingPermission, $removedPermission);
-        $user->assignRole(Role::findOrCreate('restore-removed-role', 'web'));
+        $user->assignRole(Role::query()->findOrFail($role->id));
     }, $user);
 
-    $removedRole = Role::query()->where($teamKey, $survivingScope->id)->where('name', 'restore-removed-role')->sole();
     $store = app(ScopedMembershipRoleStore::class);
     $snapshot = $store->snapshot((string) $user->getKey());
     $store->detach((string) $user->getKey());
 
-    $administration = app(RoleAdministrationApi::class);
     $administration->deleteScope($removedScope->id);
-    $administration->deleteRoleDefinition((string) $removedRole->getKey());
+    $administration->deleteRoleDefinition($role->id);
     $administration->deletePermissionDefinition((string) $removedPermission->getKey());
 
     $store->restore($snapshot);
