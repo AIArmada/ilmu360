@@ -312,6 +312,7 @@ it('logs in through google api token exchange and returns a bearer token', funct
             'email' => 'google-mobile@example.test',
             'avatar' => 'https://example.com/google-mobile.jpg',
             'email_verified' => true,
+            'hd' => 'example.com',
         ])
     );
 
@@ -350,6 +351,7 @@ it('links an existing user during google api token exchange', function () {
             'email' => 'existing-google@example.test',
             'avatar' => 'https://example.com/existing-google.jpg',
             'email_verified' => true,
+            'hd' => 'example.com',
         ])
     );
 

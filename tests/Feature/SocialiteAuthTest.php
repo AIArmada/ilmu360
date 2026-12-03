@@ -108,6 +108,7 @@ it('redirects to the intended page after google sign-in', function () {
         'email' => 'intended@example.com',
         'avatar' => 'https://example.com/intended.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -124,6 +125,7 @@ it('creates a user and social account on callback', function () {
         'email' => 'jane@example.com',
         'avatar' => 'https://example.com/avatar.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -163,6 +165,7 @@ it('links a social account to an existing user', function () {
         'email' => 'existing@example.com',
         'avatar' => 'https://example.com/existing.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -205,6 +208,7 @@ it('verifies an existing user when signing in through an existing google social 
         'email' => 'linked@example.com',
         'avatar' => 'https://example.com/new-avatar.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -279,6 +283,7 @@ it('does not verify a local email that differs from the verified email of the li
         'name' => 'Linked User',
         'email' => 'verified-provider@example.com',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))

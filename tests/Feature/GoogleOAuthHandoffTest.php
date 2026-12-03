@@ -74,6 +74,7 @@ it('keeps user data out of the handoff URL', function () {
         'email' => 'bridge@example.com',
         'avatar' => 'https://example.com/bridge.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -167,6 +168,7 @@ it('rejects a reused state value', function () {
         'email' => 'replay@example.com',
         'avatar' => 'https://example.com/replay.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
@@ -247,6 +249,7 @@ it('rejects a callback without the browser verifier cookie', function () {
         'email' => 'no-cookie@example.com',
         'avatar' => 'https://example.com/no-cookie.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     // No redirect call, so the browser never received a verifier cookie.
@@ -354,6 +357,7 @@ it('supports concurrent sign-in attempts in the same browser', function () {
         'name' => 'Tab A',
         'email' => 'tab-a@example.com',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $tokenA = handoffTokenFromCallback($stateA);
@@ -363,6 +367,7 @@ it('supports concurrent sign-in attempts in the same browser', function () {
         'name' => 'Tab B',
         'email' => 'tab-b@example.com',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $tokenB = handoffTokenFromCallback($stateB);

@@ -109,6 +109,7 @@ it('confirms the captured invitation when google creates a verified web account'
         'name' => 'Google Web Signup',
         'email' => 'google-web-signup@example.test',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
@@ -134,6 +135,7 @@ it('does not create signup credit when google links an existing web account', fu
         'name' => 'Existing Google Web',
         'email' => 'existing-google-web@example.test',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
@@ -151,6 +153,7 @@ it('confirms the invitation when google token exchange creates a verified api ac
         'name' => 'Google API Signup',
         'email' => 'google-api-signup@example.test',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $this->postJson(route('api.auth.social.google'), [
@@ -176,6 +179,7 @@ it('does not create signup credit when google token exchange links an existing a
         'name' => 'Existing Google API',
         'email' => 'existing-google-api@example.test',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $this->postJson(route('api.auth.social.google'), [
@@ -199,6 +203,7 @@ it('retains the origin invitation through an oauth bridge despite a different ca
         'name' => 'Google Bridge Signup',
         'email' => 'google-bridge-signup@example.test',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(config('services.google.redirect').'?'.http_build_query([
@@ -230,6 +235,7 @@ it('keeps a direct oauth origin direct when an invitation appears only at callba
         'name' => 'Google Bridge Direct',
         'email' => 'google-bridge-direct@example.test',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(config('services.google.redirect').'?'.http_build_query([

@@ -10,6 +10,7 @@ use App\Features\Identity\Api\SocialAccounts;
 use App\Features\Identity\Api\SocialAccountSnapshot;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\AbstractUser;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -29,7 +30,13 @@ final readonly class ResolveSocialiteUserAction
      */
     public function handle(string $provider, SocialiteUser $socialUser): array
     {
-        $providerEmailIsVerified = $this->providerEmailIsVerified($socialUser);
+        return DB::transaction(fn (): array => $this->resolve($provider, $socialUser));
+    }
+
+    /** @return array{profile: AccountProfile, created_account: bool} */
+    private function resolve(string $provider, SocialiteUser $socialUser): array
+    {
+        $providerEmailIsVerified = $this->providerEmailIsAuthoritative($provider, $socialUser);
         $account = $this->socialAccounts->findByProvider($provider, (string) $socialUser->getId());
 
         if ($account instanceof SocialAccountSnapshot) {
@@ -44,9 +51,25 @@ final readonly class ResolveSocialiteUserAction
                 ?? abort(404, 'The linked social account no longer exists.');
             $createdAccount = false;
         } else {
-            $profile = $providerEmailIsVerified && filled($socialUser->getEmail())
-                ? $this->accounts->findByEmail((string) $socialUser->getEmail())
+            $providerEmail = $socialUser->getEmail();
+            $profile = is_string($providerEmail) && $providerEmail !== ''
+                ? $this->accounts->findByEmail($providerEmail)
                 : null;
+
+            if ($profile instanceof AccountProfile && ! $providerEmailIsVerified) {
+                throw ValidationException::withMessages(['provider' => __('This email cannot be linked automatically. Sign in to your existing account and verify your email first.')]);
+            }
+
+            if ($profile instanceof AccountProfile) {
+                $this->directory->lockForUpdate($profile->id);
+                $profile = $this->directory->profile($profile->id)
+                    ?? abort(404, 'The account no longer exists.');
+
+                if ($profile->email !== $providerEmail) {
+                    throw ValidationException::withMessages(['provider' => __('The account email has changed. Please try again.')]);
+                }
+            }
+
             $createdAccount = false;
 
             if (! $profile instanceof AccountProfile) {
@@ -89,15 +112,23 @@ final readonly class ResolveSocialiteUserAction
         ];
     }
 
-    private function providerEmailIsVerified(SocialiteUser $socialUser): bool
+    private function providerEmailIsAuthoritative(string $provider, SocialiteUser $socialUser): bool
     {
-        if (! $socialUser instanceof AbstractUser) {
+        if ($provider !== 'google' || ! $socialUser instanceof AbstractUser) {
             return false;
         }
 
         $rawUser = $socialUser->getRaw();
 
-        return ($rawUser['email_verified'] ?? null) === true
+        $email = $socialUser->getEmail();
+        $verified = ($rawUser['email_verified'] ?? null) === true
             || ($rawUser['verified_email'] ?? null) === true;
+        $hostedDomain = $rawUser['hd'] ?? null;
+
+        return $verified
+            && is_string($email)
+            && filter_var($email, FILTER_VALIDATE_EMAIL) !== false
+            && (str_ends_with(strtolower($email), '@gmail.com')
+                || (is_string($hostedDomain) && trim($hostedDomain) !== ''));
     }
 }

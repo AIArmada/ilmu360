@@ -28,7 +28,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-002 | 03 | Medium | Bound verification-email resend requests | READY | [Specification](agents/03-findings.md#a03-002--bound-verification-email-resend-requests) |
 | A03-003 | 03 | Medium | Normalize limiter inputs before string operations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-003--normalize-limiter-inputs-before-string-operations) |
 | A03-004 | 03 | High | Bind mobile Google credentials to the configured client | READY | [Specification](agents/03-findings.md#a03-004--bind-mobile-google-credentials-to-the-configured-client) |
-| A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | READY | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
+| A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | IMPLEMENTED | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
 | A12-002 | 12 | High | Enforce the MCP-only bearer token boundary on HTTP API routes | IMPLEMENTED | [Specification](agents/12-findings.md#a12-002--enforce-the-mcp-only-bearer-token-boundary-on-http-api-routes) |
 | A04-003 | 04 | Medium | Roll back registration deletion when a dependent delete is vetoed | IMPLEMENTED | [Specification](agents/04-findings.md#a04-003--roll-back-registration-deletion-when-a-dependent-delete-is-vetoed) |
 | A04-004 | 04 | Medium | Require persisted checkout metadata before returning success | READY | [Specification](agents/04-findings.md#a04-004--require-persisted-checkout-metadata-before-returning-success) |
@@ -162,3 +162,5 @@ A02-001: centralize public parent and eligible-occurrence state in PublicEventQu
 A09-006: extract immutable page selection from the same default-cache/SQL/Typesense/geo pipeline; saved search consumes selection and hydrates full event arrays once. Card page distances and visible bounds follow rehydrated IDs while candidate total is retained. Regression spies on EventCards; broader cache, geo and later-page parity pending CI/independent review.
 
 - A03-013: global owner-context capture and deletion on the model connection, rollback on veto, unconditional snapshot cleanup; regression scenarios cover veto/retry, ambient ownership and enclosing rollback. CI pending.
+
+- A03-005: exact provider-subject login retained; automatic Google email linkage/verification restricted to verified Gmail or hosted-domain claims, non-authoritative matching accounts rejected, new untrusted addresses not persisted, creation/linking transactionally protected. Web conflict handled by sign-in error funnel; updated authoritative fixtures and resolver regressions. Runtime verification pending.

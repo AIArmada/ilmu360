@@ -19,6 +19,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider as OAuthTwoProvider;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -127,20 +128,24 @@ class SocialiteController extends Controller
         // The signup source and its attributed-or-unattributed receipt
         // freeze in one transaction: a failure after user creation must
         // never leave a receipt-less account open to late credit.
-        $result = DB::transaction(function () use ($resolveSocialiteUserAction, $provider, $socialUser, $transaction, $signupAttribution, $signupRecorder): array {
-            $resolved = $resolveSocialiteUserAction->handle($provider, $socialUser);
+        try {
+            $result = DB::transaction(function () use ($resolveSocialiteUserAction, $provider, $socialUser, $transaction, $signupAttribution, $signupRecorder): array {
+                $resolved = $resolveSocialiteUserAction->handle($provider, $socialUser);
 
-            if ($resolved['created_account']) {
-                $signupAttribution->recordForNewAccount(
-                    $resolved['profile']->id,
-                    $transaction['signup_attribution_context'],
-                    true,
-                );
-                $signupRecorder->recordSignup($resolved['profile']->id, ShareRequestContext::current());
-            }
+                if ($resolved['created_account']) {
+                    $signupAttribution->recordForNewAccount(
+                        $resolved['profile']->id,
+                        $transaction['signup_attribution_context'],
+                        true,
+                    );
+                    $signupRecorder->recordSignup($resolved['profile']->id, ShareRequestContext::current());
+                }
 
-            return $resolved;
-        });
+                return $resolved;
+            });
+        } catch (ValidationException) {
+            return $this->loginErrorRedirect($provider, 'failed', ['reason' => 'account_link_rejected']);
+        }
         $profile = $result['profile'];
         $createdAccount = $result['created_account'];
 

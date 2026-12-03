@@ -24,6 +24,7 @@ it('resolves an existing social account by provider id', function () {
         'email' => $user->email,
         'avatar' => 'https://example.com/avatar.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]);
 
     $result = app(ResolveSocialiteUserAction::class)->handle($provider, $socialUser);
@@ -40,6 +41,7 @@ it('creates a new user when no social account or user exists', function () {
         'email' => 'ali@example.com',
         'avatar' => null,
         'email_verified' => true,
+        'hd' => 'example.com',
     ]);
 
     $result = app(ResolveSocialiteUserAction::class)->handle('google', $socialUser);
@@ -62,6 +64,7 @@ it('links existing user by email when social account is new', function () {
         'email' => 'existing@example.com',
         'avatar' => null,
         'email_verified' => true,
+        'hd' => 'example.com',
     ]);
 
     $result = app(ResolveSocialiteUserAction::class)->handle('google', $socialUser);
@@ -73,27 +76,53 @@ it('links existing user by email when social account is new', function () {
             ->where('provider', 'google')->exists())->toBeTrue();
 });
 
-it('does not link an unverified provider email to an existing user', function () {
-    $victim = User::factory()->unverified()->create([
-        'email' => 'existing@example.com',
-    ]);
-
+it('rejects an existing email without authoritative Google proof', function (bool $verified): void {
+    $victim = User::factory()->unverified()->create(['email' => 'existing@example.com']);
     $socialUser = SocialiteUser::fake([
         'id' => 'google-unverified',
         'name' => 'Unverified Provider User',
         'email' => 'existing@example.com',
-        'email_verified' => false,
+        'email_verified' => $verified,
+    ]);
+    $count = User::query()->count();
+
+    expect(fn () => app(ResolveSocialiteUserAction::class)->handle('google', $socialUser))
+        ->toThrow(ValidationException::class)
+        ->and(User::query()->count())->toBe($count)
+        ->and($victim->fresh()?->hasVerifiedEmail())->toBeFalse()
+        ->and(SocialAccount::query()->where('provider_id', 'google-unverified')->exists())->toBeFalse();
+})->with([true, false]);
+
+it('accepts authoritative verified Gmail without a hosted domain', function (): void {
+    $user = User::factory()->unverified()->create(['email' => 'authoritative@gmail.com']);
+    $socialUser = SocialiteUser::fake([
+        'id' => 'gmail-authoritative',
+        'email' => $user->email,
+        'email_verified' => true,
     ]);
 
     $result = app(ResolveSocialiteUserAction::class)->handle('google', $socialUser);
 
-    expect($result['profile']->id)->not->toBe((string) $victim->getKey())
-        ->and($result['profile']->email)->toBeNull()
-        ->and($result['profile']->emailVerified)->toBeFalse()
-        ->and($result['created_account'])->toBeTrue()
-        ->and(SocialAccount::query()
-            ->where('user_id', $victim->id)
-            ->where('provider', 'google')->exists())->toBeFalse();
+    expect($result['profile']->id)->toBe((string) $user->getKey())
+        ->and($user->fresh()?->hasVerifiedEmail())->toBeTrue();
+});
+
+it('creates an unverified account without an asserted external address and retains exact subject login', function (): void {
+    $socialUser = SocialiteUser::fake([
+        'id' => 'external-subject',
+        'name' => 'External Account',
+        'email' => 'external@example.com',
+        'email_verified' => true,
+    ]);
+
+    $created = app(ResolveSocialiteUserAction::class)->handle('google', $socialUser);
+    $again = app(ResolveSocialiteUserAction::class)->handle('google', $socialUser);
+
+    expect($created['created_account'])->toBeTrue()
+        ->and($created['profile']->email)->toBeNull()
+        ->and($created['profile']->emailVerified)->toBeFalse()
+        ->and($again['created_account'])->toBeFalse()
+        ->and($again['profile']->id)->toBe($created['profile']->id);
 });
 
 it('accepts the Google provider verified_email claim', function () {
@@ -106,6 +135,7 @@ it('accepts the Google provider verified_email claim', function () {
         'name' => 'Verified Claim User',
         'email' => 'verified-claim@example.com',
         'verified_email' => true,
+        'hd' => 'example.com',
     ]);
 
     $result = app(ResolveSocialiteUserAction::class)->handle('google', $socialUser);
