@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Contributions\Actions;
 
 use App\Features\Contributions\Support\ContributionModel;
+use Illuminate\Support\Str;
 
 /**
  * Owns contribution proposer and reviewer attribution during account lifecycle.
@@ -33,14 +34,12 @@ final readonly class ManageContributionAccountAttributionAction
      */
     private function restoreLinks(string $accountId, string $column, array $ids): void
     {
-        if ($ids === []) {
-            return;
+        foreach (array_chunk(array_unique($ids), 500) as $batch) {
+            ContributionModel::query('contribution_request')
+                ->whereKey($batch)
+                ->whereNull($column)
+                ->update([$column => $accountId]);
         }
-
-        ContributionModel::query('contribution_request')
-            ->whereKey($ids)
-            ->whereNull($column)
-            ->update([$column => $accountId]);
     }
 
     /**
@@ -52,9 +51,6 @@ final readonly class ManageContributionAccountAttributionAction
             return [];
         }
 
-        return array_values(collect($ids)
-            ->filter(static fn (mixed $id): bool => is_string($id) || is_int($id))
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+        return array_values(array_filter($ids, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id)));
     }
 }

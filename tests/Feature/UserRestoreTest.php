@@ -22,6 +22,7 @@ use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Ai\Models\AiUsageLog;
+use App\Features\Contributions\Actions\ManageContributionAccountAttributionAction;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Models\Event;
@@ -30,6 +31,7 @@ use App\Features\Identity\EntryPoints\Filament\Pages\DeletedUsers;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Models\MembershipApplication;
+use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Moderation\Models\ModerationReview;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
@@ -1136,4 +1138,56 @@ it('rolls back the user restore when restoring a related snapshot fails', functi
         'key' => $user->id,
         'model' => $user->getMorphClass(),
     ]);
+});
+
+it('preserves moderation attribution for different actor types', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create();
+    $accountId = (string) $user->getKey();
+
+    OwnerContext::withOwner(null, function () use ($user, $event, $accountId): void {
+        $attributes = [
+            'actionable_type' => $event->getMorphClass(),
+            'actionable_id' => $event->getKey(),
+            'actioned_by_id' => $accountId,
+        ];
+        $own = ModerationReview::factory()->create([...$attributes, 'actioned_by_type' => $user->getMorphClass()]);
+        $other = ModerationReview::factory()->create([...$attributes, 'actioned_by_type' => $event->getMorphClass()]);
+        $history = app(ModerationActionHistory::class);
+
+        expect($history->idsForAccount($accountId))->toBe([(string) $own->getKey()]);
+        $history->detachAccount($accountId);
+
+        expect($own->fresh()->actioned_by_id)->toBeNull()
+            ->and($other->fresh()->actioned_by_id)->toBe($accountId);
+
+        $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey(), 'invalid-id']);
+
+        expect($own->fresh()->actioned_by_type)->toBe($user->getMorphClass())
+            ->and($own->fresh()->actioned_by_id)->toBe($accountId)
+            ->and($other->fresh()->actioned_by_type)->toBe($event->getMorphClass());
+    });
+});
+
+it('restores contribution attribution across batches without replacing existing attribution', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $requests = ContributionRequest::factory()->count(501)->createQuietly([
+        'proposer_id' => null,
+        'reviewer_id' => null,
+    ]);
+    $retained = ContributionRequest::factory()->create([
+        'proposer_id' => $other->getKey(),
+        'reviewer_id' => $other->getKey(),
+    ]);
+    $ids = $requests->modelKeys();
+
+    app(ManageContributionAccountAttributionAction::class)->restore((string) $user->getKey(), [
+        'proposer_ids' => [...$ids, $ids[0], $retained->getKey(), 'invalid-id'],
+        'reviewer_ids' => [...$ids, $retained->getKey(), []],
+    ]);
+
+    expect(ContributionRequest::query()->where('proposer_id', $user->getKey())->where('reviewer_id', $user->getKey())->count())->toBe(501)
+        ->and($retained->fresh()->proposer_id)->toBe($other->getKey())
+        ->and($retained->fresh()->reviewer_id)->toBe($other->getKey());
 });

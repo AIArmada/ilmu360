@@ -10,6 +10,7 @@ use App\Features\Moderation\Api\RecordedModerationAction;
 use App\Features\Moderation\Api\RecordModerationAction;
 use App\Features\Moderation\Models\ModerationReview;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 /**
  * Canonical persistence for recorded moderation actions.
@@ -34,6 +35,7 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
     public function idsForAccount(string $accountId): array
     {
         return array_values(ModerationReview::query()
+            ->where('actioned_by_type', (new User)->getMorphClass())
             ->where('actioned_by_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
@@ -43,6 +45,7 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
     public function detachAccount(string $accountId): void
     {
         ModerationReview::query()
+            ->where('actioned_by_type', (new User)->getMorphClass())
             ->where('actioned_by_id', $accountId)
             ->update([
                 'actioned_by_type' => null,
@@ -52,17 +55,16 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
 
     public function restoreAccount(string $accountId, array $actionIds): void
     {
-        if ($actionIds === []) {
-            return;
+        foreach (array_chunk(array_unique(array_filter($actionIds, Str::isUuid(...))), 500) as $batch) {
+            ModerationReview::query()
+                ->whereKey($batch)
+                ->whereNull('actioned_by_type')
+                ->whereNull('actioned_by_id')
+                ->update([
+                    'actioned_by_type' => (new User)->getMorphClass(),
+                    'actioned_by_id' => $accountId,
+                ]);
         }
-
-        ModerationReview::query()
-            ->whereKey($actionIds)
-            ->whereNull('actioned_by_id')
-            ->update([
-                'actioned_by_type' => (new User)->getMorphClass(),
-                'actioned_by_id' => $accountId,
-            ]);
     }
 
     public function deleteForActionable(string $actionableType, string $actionableId): void
