@@ -6,7 +6,9 @@ use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Api\PushDestinationDetails;
 use App\Features\Communications\Api\PushDestinationManagement;
 use App\Features\Communications\Api\PushDestinationSnapshot;
+use App\Features\Communications\EntryPoints\Channels\ChannelDeliveryException;
 use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
@@ -210,3 +212,77 @@ it('does not report vetoed push destination mutations as successful', function (
         ->and(fn () => $management->deleteByInstallation($accountId, 'installation'))->toThrow(RuntimeException::class, 'not deleted')
         ->and($management->forNotification($accountId))->toHaveCount(1);
 });
+
+it('isolates and sanitizes failed push destinations while continuing delivery', function (string $failure, bool $allFail): void {
+    $user = User::factory()->create();
+
+    foreach (['first', 'second'] as $index => $token) {
+        createTestRecord(CommunicationDestination::class, [
+            'recipient_type' => $user->getMorphClass(),
+            'recipient_id' => $user->getKey(),
+            'channel' => 'push',
+            'address' => 'installation-'.$token,
+            'external_id' => $token,
+            'status' => 'active',
+            'is_primary' => $index === 0,
+        ]);
+    }
+
+    config([
+        'notification-center.push.project_id' => 'test-project',
+        'notification-center.push.credentials' => 'private-credential',
+        'notification-center.push.endpoint' => 'https://push.test/v1/projects/{project}/messages:send',
+    ]);
+
+    Http::preventStrayRequests();
+    Http::fake(function (Request $request) use ($failure, $allFail) {
+        if (! $allFail && data_get($request->data(), 'message.token') === 'second') {
+            return Http::response(['name' => 'messages/second']);
+        }
+
+        if ($failure === 'connection') {
+            throw new ConnectionException('private-credential');
+        }
+
+        return Http::response(['error' => 'private-credential'], (int) $failure, ['Location' => 'https://redirect.test']);
+    });
+
+    $notification = new class extends Notification
+    {
+        public function toPush(object $notifiable): array
+        {
+            return ['title' => 'Update'];
+        }
+    };
+
+    $channel = NotificationFacade::channel(NotificationTransport::Push->value);
+    $expectedFailure = $failure === 'connection'
+        ? ['reason' => 'transport_failure']
+        : ['reason' => 'provider_failure', 'http_status' => (int) $failure];
+
+    if ($allFail) {
+        try {
+            $channel->send($user, $notification);
+            $this->fail('Expected delivery failure.');
+        } catch (ChannelDeliveryException $exception) {
+            expect(array_column($exception->results, 'status'))->toBe(['failed', 'failed'])
+                ->and($exception->getMessage())->not->toContain('private-credential')
+                ->and($exception->results[0]['meta'])->toBe($expectedFailure)
+                ->and($exception->results[1]['meta'])->toBe($expectedFailure);
+        }
+    } else {
+        $result = $channel->send($user, $notification);
+
+        expect(array_column($result['results'], 'status'))->toBe(['failed', 'delivered'])
+            ->and($result['results'][0]['meta'])->toBe($expectedFailure)
+            ->and($result['results'][1]['provider_message_id'])->toBe('messages/second');
+    }
+
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'redirect.test'));
+})->with([
+    'redirect' => ['302', false],
+    'provider failure' => ['500', false],
+    'connection failure' => ['connection', false],
+    'all fail' => ['connection', true],
+    'all redirect' => ['302', true],
+]);

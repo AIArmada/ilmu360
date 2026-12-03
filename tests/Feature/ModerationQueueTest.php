@@ -568,3 +568,49 @@ it('counts distinct reported events without retrieving the report identifiers an
         DB::disableQueryLog();
     }
 });
+
+it('requires the moderator role and denies self-review at the occurrence action boundary', function (): void {
+    $member = User::factory()->create();
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+
+    $submission = new \App\Features\Events\Models\EventSubmission;
+    $submission->submitter_type = $member->getMorphClass();
+    $submission->submitter_id = $member->getKey();
+
+    $queue = app(ModerationQueue::class);
+    $canReview = new ReflectionMethod($queue, 'canReviewOccurrence');
+
+    $this->actingAs($member);
+    expect($canReview->invoke($queue, $submission))->toBeFalse();
+
+    $this->actingAs($moderator);
+    expect($canReview->invoke($queue, $submission))->toBeTrue();
+
+    $submission->submitter_id = $moderator->getKey();
+    expect($canReview->invoke($queue, $submission))->toBeFalse();
+});
+
+it('uses the same platform-wide event scope for moderation badges tabs and records', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+
+    $event = Event::factory()->create(['status' => 'pending']);
+
+    config()->set([
+        'events.owner.enabled' => true,
+        'events.owner.include_global' => false,
+    ]);
+
+    $this->actingAs($moderator);
+    ModerationQueue::flushNavigationBadgeCache();
+
+    OwnerContext::withOwner($moderator, function () use ($event): void {
+        $queue = app(ModerationQueue::class);
+        $query = new ReflectionMethod($queue, 'getTableQuery');
+
+        expect($queue->getTabs()['pending']['count'])->toBe(1)
+            ->and(ModerationQueue::getNavigationBadge())->toBe('1')
+            ->and($query->invoke($queue)->pluck('id')->all())->toBe([$event->getKey()]);
+    });
+});

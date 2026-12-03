@@ -112,6 +112,7 @@ class ModerationQueue extends Page implements HasTable
     {
         $recentlyRejectedSince = now()->subDays(7);
         $counts = Event::query()
+            ->withoutOwnerScope()
             ->where(fn (Builder $query): Builder => $query
                 ->whereIn('status', [Pending::$name, NeedsChanges::$name])
                 ->orWhere(fn (Builder $rejected): Builder => $rejected
@@ -150,7 +151,7 @@ class ModerationQueue extends Page implements HasTable
             'reports' => [
                 'label' => 'Reports',
                 'icon' => 'heroicon-o-flag',
-                'count' => $this->withOpenReports(Event::query())->count(),
+                'count' => $this->withOpenReports(Event::query()->withoutOwnerScope())->count(),
                 'badgeColor' => 'danger',
             ],
             'recently_rejected' => [
@@ -370,7 +371,7 @@ class ModerationQueue extends Page implements HasTable
     {
         return $table
             ->query(fn (): Builder => $this->pendingOccurrenceSubmissionsQuery()
-                ->with(['event', 'occurrence', 'submitter']))
+                ->with(['event' => fn (Builder $query) => $query->withoutOwnerScope(), 'occurrence', 'submitter']))
             ->defaultSort('submitted_at', 'desc')
             ->columns([
                 TextColumn::make('submission_kind')
@@ -472,7 +473,7 @@ class ModerationQueue extends Page implements HasTable
                     ->action(function (EventSubmission $record, array $data, OccurrenceSubmissionReviews $reviews): void {
                         $moderator = auth()->user();
 
-                        abort_unless($moderator instanceof User, 403);
+                        abort_unless($moderator instanceof User && $this->canReviewOccurrence($record), 403);
 
                         try {
                             $reviews->approve(
@@ -532,7 +533,7 @@ class ModerationQueue extends Page implements HasTable
                     ->action(function (EventSubmission $record, array $data, OccurrenceSubmissionReviews $reviews): void {
                         $moderator = auth()->user();
 
-                        abort_unless($moderator instanceof User, 403);
+                        abort_unless($moderator instanceof User && $this->canReviewOccurrence($record), 403);
 
                         try {
                             $reviews->reject(
@@ -583,7 +584,7 @@ class ModerationQueue extends Page implements HasTable
             ->where('status', 'pending')
             ->whereNotNull('event_occurrence_id')
             ->whereNull('event_session_id')
-            ->whereHas('event', fn (Builder $query) => $query->whereState('status', Approved::class))
+            ->whereHas('event', fn (Builder $query) => $query->withoutOwnerScope()->whereState('status', Approved::class))
             ->where(fn (Builder $query) => $query
                 ->whereHas('occurrence', fn (Builder $occurrences) => $occurrences->where('status', 'draft'))
                 ->orWhereNotNull('submission_data->schedule_change'));
@@ -603,6 +604,7 @@ class ModerationQueue extends Page implements HasTable
     protected function getTableQuery(): Builder
     {
         $query = Event::query()
+            ->withoutOwnerScope()
             ->with(['institution', 'venue', 'persons', 'references', 'latestModerationReview', 'escalations'])
             ->withCount([
                 'reports as open_reports_count' => fn (Builder $reportQuery) => $reportQuery->where('status', 'open'),
@@ -629,7 +631,8 @@ class ModerationQueue extends Page implements HasTable
     {
         $reviewer = auth()->user();
 
-        return $reviewer instanceof User
+        return static::canAccess()
+            && $reviewer instanceof User
             && ($record->submitter_type !== $reviewer->getMorphClass()
                 || (string) $record->submitter_id !== (string) $reviewer->getKey());
     }

@@ -5,6 +5,8 @@ namespace App\Features\Communications\EntryPoints\Channels;
 use App\Features\Communications\Api\PushDestinationManagement;
 use App\Features\Communications\Api\PushDestinationSnapshot;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 
@@ -98,27 +100,41 @@ class PushChannel
                 continue;
             }
 
-            $response = Http::withToken($credentials)->post($endpoint, [
-                'message' => [
-                    'token' => $deviceToken,
-                    'notification' => [
-                        'title' => (string) data_get($payload, 'title', ''),
-                        'body' => (string) data_get($payload, 'body', ''),
-                    ],
-                    'data' => [
-                        'family' => (string) data_get($payload, 'family', ''),
-                        'trigger' => (string) data_get($payload, 'trigger', ''),
-                        'action_url' => (string) data_get($payload, 'action_url', ''),
-                        'notification_id' => (string) data_get($payload, 'notification_id', ''),
-                    ],
-                ],
-            ]);
-
-            if ($response->failed()) {
+            try {
+                $response = Http::withToken($credentials)
+                    ->connectTimeout(5)
+                    ->timeout(10)
+                    ->withoutRedirecting()
+                    ->post($endpoint, [
+                        'message' => [
+                            'token' => $deviceToken,
+                            'notification' => [
+                                'title' => (string) data_get($payload, 'title', ''),
+                                'body' => (string) data_get($payload, 'body', ''),
+                            ],
+                            'data' => [
+                                'family' => (string) data_get($payload, 'family', ''),
+                                'trigger' => (string) data_get($payload, 'trigger', ''),
+                                'action_url' => (string) data_get($payload, 'action_url', ''),
+                                'notification_id' => (string) data_get($payload, 'notification_id', ''),
+                            ],
+                        ],
+                    ]);
+            } catch (ConnectionException|RequestException) {
                 $results[] = [
                     'destination_id' => $destination->id,
                     'status' => 'failed',
-                    'meta' => ['response' => $response->json()],
+                    'meta' => ['reason' => 'transport_failure'],
+                ];
+
+                continue;
+            }
+
+            if (! $response->successful()) {
+                $results[] = [
+                    'destination_id' => $destination->id,
+                    'status' => 'failed',
+                    'meta' => ['reason' => 'provider_failure', 'http_status' => $response->status()],
                 ];
 
                 continue;
