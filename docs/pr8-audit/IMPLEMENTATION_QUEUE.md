@@ -9,19 +9,17 @@ Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed 
 | A09-001 | 09 | Medium | Reject vetoed saved-search creation before attribution | READY | [Specification](agents/09-findings.md#a09-001) |
 | A10-001 | 10 | Medium | Remove obsolete currency configuration branch from USD budget | READY | [Specification](agents/10-findings.md#a10-001) |
 | A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | READY | [Specification](agents/13-findings.md#a13-001) |
-
 | A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | READY | [Specification](agents/09-findings.md#a09-002) |
-
 | A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | READY | [Specification](agents/05-findings.md#a05-001) |
-
 | A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
 | A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
-
 | A09-003 | 09 | Medium | Route web saved-search deletion through attribution reversal | READY | [Specification](agents/09-findings.md#a09-003) |
 | A09-004 | 09 | Medium | Validate web saved-search prefill and preserve canonical filter keys | READY | [Specification](agents/09-findings.md#a09-004) |
 | A09-005 | 09 | Low | Render saved-search filter labels using the saved search context | READY | [Specification](agents/09-findings.md#a09-005) |
 | A09-006 | 09 | Medium | Eliminate redundant event-card hydration during saved-search execution | READY | [Specification](agents/09-findings.md#a09-006) |
 | A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | READY | [Specification](agents/02-findings.md#a02-001) |
+| A04-001 | 04 | Medium | Validate referral revocation identifiers before SQL | READY | [Specification](agents/04-findings.md#a04-001--validate-referral-revocation-ids-before-sql) |
+| A04-002 | 04 | Medium | Bound member referral history retrieval | READY | [Specification](agents/04-findings.md#a04-002--bound-member-referral-history-retrieval) |
 
 ## Workflow
 
@@ -29,7 +27,7 @@ READY → CLAIMED → IMPLEMENTED → REVIEWED → VERIFIED. BLOCKED or CHANGES_
 
 ## Audit checkpoint
 
-This batch is a targeted source-level review, not a complete review of the three files or their containing sections. No production edits or regression executions are included in this handoff. All other existing file statuses remain unchanged.
+Wave 1 remains open. File-level inventories and dated section checkpoints are the coverage record. All tickets are source-level specifications only; no production edits or regression execution in this wave.
 
 ## Implementation agent prompt
 
