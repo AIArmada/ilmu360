@@ -495,11 +495,11 @@ it('verifies signed Google ID token issuer, audience and expiry through Socialit
         'iat' => time() - 3600,
         'exp' => $case === 'expired' ? time() - 300 : time() + 300,
     ];
-    $jwt = \Firebase\JWT\JWT::encode($claims, $pem, 'RS256', 'test-key');
-    $client = new \GuzzleHttp\Client(['handler' => \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([
-        new \GuzzleHttp\Psr7\Response(200, [], json_encode(['keys' => [$key]], JSON_THROW_ON_ERROR)),
+    $jwt = Firebase\JWT\JWT::encode($claims, $pem, 'RS256', 'test-key');
+    $client = new GuzzleHttp\Client(['handler' => GuzzleHttp\HandlerStack::create(new GuzzleHttp\Handler\MockHandler([
+        new GuzzleHttp\Psr7\Response(200, [], json_encode(['keys' => [$key]], JSON_THROW_ON_ERROR)),
     ]))]);
-    $provider = new \Laravel\Socialite\Two\GoogleProvider(request(), 'google-client-id', 'test-secret', 'https://ilmu360.test/oauth/google/callback');
+    $provider = new Laravel\Socialite\Two\GoogleProvider(request(), 'google-client-id', 'test-secret', 'https://ilmu360.test/oauth/google/callback');
     $provider->setHttpClient($client);
     Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 

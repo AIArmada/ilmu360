@@ -12,13 +12,13 @@ use App\Features\Membership\Actions\InviteSubjectMember;
 use App\Features\Membership\Api\MembershipInvitationDetail;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
-use App\Platform\Models\MorphModelResolver;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Models\User;
-use Illuminate\Validation\ValidationException;
+use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
@@ -177,7 +177,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
     }
 
     /**
-     * @return Builder<\App\Features\Membership\Models\MemberInvitation>
+     * @return Builder<MemberInvitation>
      */
     private function pendingQuery(
         MemberSubjectType $subjectType,
@@ -193,7 +193,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
     }
 
     /**
-     * @return Builder<\App\Features\Membership\Models\MemberInvitation>
+     * @return Builder<MemberInvitation>
      */
     private function query(): Builder
     {

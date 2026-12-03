@@ -308,18 +308,18 @@ it('writes the invitation lifecycle through the invitation boundary', function (
     $invitations = app(MembershipInvitations::class);
     $institutionId = (string) $institution->getKey();
 
-    \Illuminate\Support\Str::createRandomStringsUsing(static fn (int $length): string => str_repeat('a', $length));
+    Illuminate\Support\Str::createRandomStringsUsing(static fn (int $length): string => str_repeat('a', $length));
     try {
         $invited = $invitations->invite(
-        MemberSubjectType::Institution,
-        $institutionId,
-        EmailInvitationChannel::CHANNEL,
-        'Boundary-Invitee@example.com',
-        'admin',
-        (string) $inviter->getKey(),
+            MemberSubjectType::Institution,
+            $institutionId,
+            EmailInvitationChannel::CHANNEL,
+            'Boundary-Invitee@example.com',
+            'admin',
+            (string) $inviter->getKey(),
         );
     } finally {
-        \Illuminate\Support\Str::createRandomStringsNormally();
+        Illuminate\Support\Str::createRandomStringsNormally();
     }
 
     expect($invited->recipient)->toBe('boundary-invitee@example.com')
