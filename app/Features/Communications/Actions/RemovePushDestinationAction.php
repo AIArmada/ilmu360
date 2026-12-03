@@ -24,7 +24,7 @@ final readonly class RemovePushDestinationAction
     public function handle(string $accountId, string $destinationId): bool
     {
 
-        if (! Str::isUuid($destinationId)) {
+        if (! Str::isUuid($accountId) || ! Str::isUuid($destinationId)) {
             return false;
         }
 
@@ -42,9 +42,7 @@ final readonly class RemovePushDestinationAction
                 return false;
             }
 
-            $destination->delete();
-
-            return true;
+            return $destination->delete() === true;
         });
     }
 }

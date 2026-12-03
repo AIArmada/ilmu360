@@ -6,6 +6,7 @@ namespace App\Features\Ai\Actions;
 
 use App\Features\Ai\Models\AiModelPricing;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 class DeleteAiModelPricingAction
 {
@@ -13,6 +14,8 @@ class DeleteAiModelPricingAction
 
     public function handle(AiModelPricing $pricing): void
     {
-        $pricing->delete();
+        if (! $pricing->delete()) {
+            throw new RuntimeException('AI model pricing was not deleted.');
+        }
     }
 }

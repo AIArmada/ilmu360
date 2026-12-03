@@ -8,6 +8,7 @@ use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestin
 use App\Features\Communications\Api\PushDestinationDetails;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class SyncPushDestinationDetailsAction
 {
@@ -17,7 +18,7 @@ final class SyncPushDestinationDetailsAction
     {
         $lastSeenAt = $details->lastSeenAt;
 
-        $destination->forceFill([
+        if (! $destination->forceFill([
             'external_id' => $details->fcmToken,
             'status' => 'active',
             'verified_at' => now(),
@@ -29,7 +30,9 @@ final class SyncPushDestinationDetailsAction
             'last_seen_at' => is_string($lastSeenAt) && $lastSeenAt !== ''
                 ? CarbonImmutable::parse($lastSeenAt)
                 : now()->toImmutable(),
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Push destination was not saved.');
+        }
 
         return $destination;
     }

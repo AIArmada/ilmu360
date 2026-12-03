@@ -6,6 +6,7 @@ namespace App\Features\Ai\Actions;
 
 use App\Features\Ai\Models\AiModelPricing;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 class CreateAiModelPricingAction
 {
@@ -16,6 +17,12 @@ class CreateAiModelPricingAction
      */
     public function handle(array $attributes): AiModelPricing
     {
-        return AiModelPricing::query()->create($attributes);
+        $pricing = AiModelPricing::query()->create($attributes);
+
+        if (! $pricing->exists) {
+            throw new RuntimeException('AI model pricing was not created.');
+        }
+
+        return $pricing;
     }
 }
