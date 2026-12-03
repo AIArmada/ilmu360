@@ -11,6 +11,7 @@ use App\Features\References\Models\Reference;
 use Database\Seeders\LanguageSeeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config()->set('scout.driver', 'null');
@@ -406,4 +407,29 @@ it('scopes edition detail and filters to its subtree while work includes every e
     $catalog = app(CatalogDispatcher::class)->references('Cetakan Ketiga');
     expect(collect($catalog)->keyBy('id')->get((string) $edition->id)['label'])
         ->toContain('Riyadhus Solihin', 'Cetakan Ketiga', 'Dar al-Kutub');
+});
+
+it('bounds large reference family selection queries without losing selected families', function (): void {
+    [$root, $partTwo, $partThree] = referenceFamilyFixtures();
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+    $ids[] = (string) $root->getKey();
+    $connection = DB::connection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $families = app(ReferenceQueries::class)->defaultEventReferenceIdsForMany($ids);
+        $queries = $connection->getQueryLog();
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    expect($families)->toHaveCount(502)
+        ->and($families[$ids[0]])->toBeEmpty()
+        ->and($families[(string) $root->getKey()])->toEqualCanonicalizing([(string) $root->id, (string) $partTwo->id, (string) $partThree->id]);
+
+    foreach ($queries as $query) {
+        expect(count($query['bindings']))->toBeLessThan(510);
+    }
 });

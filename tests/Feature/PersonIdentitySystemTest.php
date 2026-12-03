@@ -11,8 +11,10 @@ use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
+use Illuminate\Support\Str;
 
 it('formatted_name falls back to the bare name when no titles are assigned', function () {
     $person = Person::factory()->create([
@@ -132,4 +134,20 @@ it('tracks the formatted_name on the searchable payload', function () {
     ]);
 
     expect($person->toSearchableArray()['formatted_name'] ?? null)->toBe('Ahmad Fauzi');
+});
+
+it('verifies only selected pending people across ID batches and ignores malformed IDs', function (): void {
+    $pending = Person::factory()->create(['status' => 'pending']);
+    $second = Person::factory()->create(['status' => 'pending']);
+    $rejected = Person::factory()->create(['status' => 'rejected']);
+    $unselected = Person::factory()->create(['status' => 'pending']);
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+
+    app(VerifyPendingPersonsAction::class)->handle([...$ids, (string) $pending->id, (string) $second->id, (string) $pending->id, (string) $rejected->id, 'invalid-uuid']);
+
+    expect($pending->refresh()->status)->toBe('verified')
+        ->and($pending->verified_at)->not->toBeNull()
+        ->and($second->refresh()->status)->toBe('verified')
+        ->and($rejected->refresh()->status)->toBe('rejected')
+        ->and($unselected->refresh()->status)->toBe('pending');
 });

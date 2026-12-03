@@ -86,9 +86,7 @@ final class ReferenceFamily
             return [];
         }
 
-        $selected = self::activeQuery()
-            ->whereKey(array_keys($families))
-            ->get(['id', 'record_kind']);
+        $selected = self::readBatches(self::activeQuery(), 'id', array_keys($families), ['id', 'record_kind']);
         $frontierByFamily = [];
 
         foreach ($selected as $reference) {
@@ -109,9 +107,7 @@ final class ReferenceFamily
                 }
             }
 
-            $children = (clone self::activeQuery())
-                ->whereIn('parent_id', array_keys($familiesByParent))
-                ->get(['id', 'parent_id', 'record_kind']);
+            $children = self::readBatches(self::activeQuery(), 'parent_id', array_keys($familiesByParent), ['id', 'parent_id', 'record_kind']);
             $nextFrontierByFamily = [];
 
             foreach ($children as $child) {
@@ -166,14 +162,14 @@ final class ReferenceFamily
             return [];
         }
 
-        $selected = (clone $query)->whereKey($referenceIds)->get(['id', 'record_kind']);
+        $selected = self::readBatches($query, 'id', array_values(array_unique($referenceIds)), ['id', 'record_kind']);
         $ids = $selected->modelKeys();
         $parents = $selected
             ->reject(static fn (Model $reference): bool => ReferencePayload::isPart($reference))
             ->modelKeys();
 
         for ($depth = 0; $depth < 2 && $parents !== []; $depth++) {
-            $children = (clone $query)->whereIn('parent_id', $parents)->get(['id', 'record_kind']);
+            $children = self::readBatches($query, 'parent_id', $parents, ['id', 'record_kind']);
             $ids = [...$ids, ...$children->modelKeys()];
             $parents = $children
                 ->reject(static fn (Model $reference): bool => ReferencePayload::isPart($reference))
@@ -181,6 +177,23 @@ final class ReferenceFamily
         }
 
         return array_values(array_unique(array_map(strval(...), $ids)));
+    }
+
+    /**
+     * @param  \Illuminate\Database\Eloquent\Builder<Reference>  $query
+     * @param  list<string>  $ids
+     * @param  list<string>  $columns
+     * @return \Illuminate\Database\Eloquent\Collection<int, Reference>
+     */
+    private static function readBatches(\Illuminate\Database\Eloquent\Builder $query, string $column, array $ids, array $columns): \Illuminate\Database\Eloquent\Collection
+    {
+        $records = new \Illuminate\Database\Eloquent\Collection;
+
+        foreach (array_chunk($ids, 500) as $batch) {
+            $records = $records->merge((clone $query)->whereIn($column, $batch)->get($columns));
+        }
+
+        return $records;
     }
 
     /**
