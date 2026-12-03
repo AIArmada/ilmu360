@@ -99,3 +99,12 @@ it('rejects malformed report subject IDs before querying the database', function
             ->and($subjects->exists($type, 'invalid-uuid'))->toBeFalse();
     }
 });
+
+it('resolves selected report subjects across bounded identifier batches', function (): void {
+    $institution = Institution::factory()->create();
+    $id = (string) $institution->getKey();
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+    $subjects = app(ReportSubjectResolver::class)->findMany('institution', [...$ids, $id, $id, 'invalid-uuid']);
+
+    expect(array_keys($subjects))->toBe([$id]);
+});

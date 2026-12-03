@@ -16,6 +16,7 @@ use App\Platform\Models\SlugOrUuidResolver;
 use App\Shared\Directory\FollowableSubject;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 final readonly class EloquentPersonLookup implements PersonLookup
@@ -51,6 +52,10 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function contributionResponseById(string $personId): ?array
     {
+        if (! Str::isUuid($personId)) {
+            return null;
+        }
+
         $person = Person::query()->find($personId, ['id', 'slug', 'name', 'status']);
 
         if (! $person instanceof Person) {
@@ -69,6 +74,10 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function personsForMember(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(Person::query()
             ->whereHas('members', fn (Builder $query): Builder => $query->whereKey($accountId))
             ->with('titleAssignments.title.category')
@@ -173,6 +182,8 @@ final readonly class EloquentPersonLookup implements PersonLookup
      */
     public function authorLabels(array $personIds): array
     {
+        $personIds = array_values(array_unique(array_filter($personIds, Str::isUuid(...))));
+
         $personIds = array_values(array_filter($personIds, static fn (string $id): bool => $id !== ''));
 
         if ($personIds === []) {
@@ -238,6 +249,18 @@ final readonly class EloquentPersonLookup implements PersonLookup
      */
     public function summariesByIds(array $ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if (count($ids) > 500) {
+            $results = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $results += $this->summariesByIds($batch);
+            }
+
+            return $results;
+        }
+
         if ($ids === []) {
             return [];
         }
@@ -268,7 +291,7 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function findReportSubject(string $id): ?ReportSubject
     {
-        if (trim($id) === '') {
+        if (! Str::isUuid($id)) {
             return null;
         }
         $entity = Person::query()->find($id);
@@ -282,6 +305,18 @@ final readonly class EloquentPersonLookup implements PersonLookup
      */
     public function findReportSubjects(array $ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if (count($ids) > 500) {
+            $results = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $results += $this->findReportSubjects($batch);
+            }
+
+            return $results;
+        }
+
         if ($ids === []) {
             return [];
         }
@@ -331,7 +366,7 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function exists(string $personId): bool
     {
-        return Person::query()->whereKey($personId)->exists();
+        return Str::isUuid($personId) && Person::query()->whereKey($personId)->exists();
     }
 
     public function assertExists(string $personId): void
@@ -377,6 +412,18 @@ final readonly class EloquentPersonLookup implements PersonLookup
      */
     public function directoryLabels(array $personIds): array
     {
+        $personIds = array_values(array_unique(array_filter($personIds, Str::isUuid(...))));
+
+        if (count($personIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($personIds, 500) as $batch) {
+                $results += $this->directoryLabels($batch);
+            }
+
+            return $results;
+        }
+
         if ($personIds === []) {
             return [];
         }
@@ -491,6 +538,8 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function followedPersons(array $personIds): array
     {
+        $personIds = array_values(array_unique(array_filter($personIds, Str::isUuid(...))));
+
         return array_values(Person::query()
             ->whereKey($personIds)
             ->with('titleAssignments.title.category')
@@ -502,6 +551,8 @@ final readonly class EloquentPersonLookup implements PersonLookup
 
     public function personsByIds(array $personIds): array
     {
+        $personIds = array_values(array_unique(array_filter($personIds, Str::isUuid(...))));
+
         return array_values(Person::query()
             ->whereKey($personIds)
             ->with('titleAssignments.title.category')
@@ -536,6 +587,18 @@ final readonly class EloquentPersonLookup implements PersonLookup
      */
     public function namesByIds(array $personIds): array
     {
+        $personIds = array_values(array_unique(array_filter($personIds, Str::isUuid(...))));
+
+        if (count($personIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($personIds, 500) as $batch) {
+                $results += $this->namesByIds($batch);
+            }
+
+            return $results;
+        }
+
         if ($personIds === []) {
             return [];
         }

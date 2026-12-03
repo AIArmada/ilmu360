@@ -18,3 +18,14 @@ it('exposes institution directory records without returning Eloquent models', fu
             ->and($records[0]->name)->toBe('A Community Institution');
     }
 });
+
+it('ignores malformed institution identifiers without losing valid selections', function (): void {
+    $institution = Institution::factory()->create(['name' => 'Valid Institution']);
+    $id = (string) $institution->getKey();
+    $lookup = app(InstitutionLookup::class);
+
+    expect($lookup->exists('invalid-uuid'))->toBeFalse()
+        ->and($lookup->contributionResponseById('invalid-uuid'))->toBeNull()
+        ->and($lookup->namesByIds(['invalid-uuid', $id, $id]))->toBe([$id => 'Valid Institution'])
+        ->and($lookup->institutionsByIds(['invalid-uuid', $id]))->toHaveCount(1);
+});

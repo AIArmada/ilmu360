@@ -73,10 +73,20 @@ final readonly class CompositeReportSubjectResolver implements ReportSubjectReso
      */
     public function findMany(string $typeKey, array $ids): array
     {
-        $ids = array_values(array_unique(array_filter($ids, static fn (string $id): bool => Str::isUuid($id))));
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
 
         if ($ids === []) {
             return [];
+        }
+
+        if (count($ids) > 500) {
+            $subjects = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $subjects += $this->findMany($typeKey, $batch);
+            }
+
+            return $subjects;
         }
 
         return match (ReportSubjectType::tryFrom($typeKey)) {

@@ -6,6 +6,7 @@ namespace App\Platform\Mcp;
 
 use App\Models\PassportUser;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 final class McpAuthenticatedUserResolver
 {
@@ -23,6 +24,10 @@ final class McpAuthenticatedUserResolver
         }
 
         $identifier = (string) $actor->getAuthIdentifier();
+
+        if (! Str::isUuid($identifier)) {
+            return null;
+        }
 
         if (isset($this->resolved[$identifier])) {
             return $this->resolved[$identifier];

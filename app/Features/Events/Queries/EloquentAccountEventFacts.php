@@ -10,6 +10,7 @@ use App\Features\Events\Models\EventSubmission;
 use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Registration\Api\RegistrationLookup;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 /**
  * Root account-scoped Events fact reader used by account and reward projections.
@@ -27,6 +28,10 @@ final readonly class EloquentAccountEventFacts implements AccountEventFacts
 
     public function ownedEventIds(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(Event::query()
             ->where('owner_type', (new User)->getMorphClass())
             ->where('owner_id', $accountId)
@@ -37,18 +42,26 @@ final readonly class EloquentAccountEventFacts implements AccountEventFacts
 
     public function submittedEventIds(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
+            ->whereNotNull('event_id')
+            ->distinct()
             ->pluck('event_id')
-            ->filter()
             ->map(static fn (mixed $id): string => (string) $id)
-            ->unique()
             ->all());
     }
 
     public function eventSubmissionIds(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
@@ -74,6 +87,10 @@ final readonly class EloquentAccountEventFacts implements AccountEventFacts
 
     public function moderationReviewIds(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return $this->moderationActions->idsForAccount($accountId);
     }
 }
