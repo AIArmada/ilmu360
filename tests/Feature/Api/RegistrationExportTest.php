@@ -3,6 +3,7 @@
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use App\Features\Events\Api\RegistrationExportAccess;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
@@ -326,3 +327,7 @@ test('registration export rejects malformed search and UUID filters before recor
     'session' => [['session' => 'invalid'], 'session'],
     'ticket' => [['ticket' => 'invalid'], 'ticket'],
 ]);
+
+it('rejects malformed export identifiers without querying a UUID column', function (): void {
+    expect(app(RegistrationExportAccess::class)->resolve('invalid'))->toBeNull();
+});

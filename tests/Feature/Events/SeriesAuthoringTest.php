@@ -182,7 +182,8 @@ it('deletes one series and its item and rule rows through the authoring boundary
 
     expect(app(SeriesAuthoring::class)->delete((string) $selected->getKey()))->toBeTrue()
         ->and(app(SeriesAuthoring::class)->delete((string) $selected->getKey()))->toBeFalse()
-        ->and(app(SeriesAuthoring::class)->delete((string) Str::uuid()))->toBeFalse();
+        ->and(app(SeriesAuthoring::class)->delete((string) Str::uuid()))->toBeFalse()
+        ->and(app(SeriesAuthoring::class)->delete('invalid'))->toBeFalse();
 
     $this->assertModelMissing($selected);
     $this->assertModelExists($survivor);

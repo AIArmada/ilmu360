@@ -2,6 +2,7 @@
 
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\EventCheckin;
+use App\Features\Registration\Api\AttendanceState;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Livewire\Livewire;
@@ -172,4 +173,21 @@ it('prevents duplicate check-ins for the same event and user', function () {
         ->where('event_id', $event->id)
         ->where('attendee_id', $user->id)
         ->count())->toBe(1);
+});
+
+it('does not offer registered check-in using a non-active registration', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addHour(),
+    ]);
+    $event->accessPolicy()->updateOrCreate([], ['registration_required' => true]);
+    Registration::factory()->forRegistrant($user)->create([
+        'event_id' => $event->getKey(),
+        'status' => 'pending',
+    ]);
+
+    expect(app(AttendanceState::class)->forUser((string) $event->getKey(), (string) $user->getKey())['available'])->toBeFalse();
 });

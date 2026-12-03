@@ -10,6 +10,9 @@ use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Owns event-level event_locations rows behind Event::syncLocation and the
@@ -21,6 +24,27 @@ final readonly class SyncEventLocationsAction implements EventLocations
      * @param  list<string>  $spaceIds
      */
     public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
+    {
+        if ($venueId !== null && ! Str::isUuid($venueId)) {
+            throw ValidationException::withMessages(['venue_id' => 'Select a valid venue.']);
+        }
+
+        foreach ($spaceIds as $spaceId) {
+            if (! is_string($spaceId) || ! Str::isUuid($spaceId)) {
+                throw ValidationException::withMessages(['space_ids' => 'Select valid spaces.']);
+            }
+        }
+
+        $spaceIds = array_values(array_unique($spaceIds));
+
+        DB::transaction(function () use ($eventId, $venueId, $spaceIds): void {
+            EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $this->replaceLocations($eventId, $venueId, $spaceIds);
+        });
+    }
+
+    /** @param list<string> $spaceIds */
+    private function replaceLocations(string $eventId, ?string $venueId, array $spaceIds): void
     {
         $existingSnapshots = EventLocation::query()
             ->where('event_id', $eventId)
@@ -34,6 +58,14 @@ final readonly class SyncEventLocationsAction implements EventLocations
             ->whereKey($spaceIds)
             ->get(['id', 'name', 'space_type'])
             ->keyBy(fn (Model $space): string => (string) $space->getKey());
+
+        if ($spaces->count() !== count($spaceIds)) {
+            throw ValidationException::withMessages(['space_ids' => 'One or more selected spaces are unavailable.']);
+        }
+
+        if ($venueId !== null && ! EventModel::query('venue')->whereKey($venueId)->exists()) {
+            throw ValidationException::withMessages(['venue_id' => 'The selected venue is unavailable.']);
+        }
 
         $spaceTypeIds = VenueSpaceType::query()
             ->whereIn('code', $spaces->pluck('space_type')->filter()->unique()->values())
@@ -50,11 +82,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
             $first = true;
 
             foreach ($spaceIds as $i => $spaceId) {
-                if (! is_string($spaceId) || $spaceId === '') {
-                    continue;
-                }
-
-                $location = EventLocation::query()->create([
+                 $location = EventLocation::query()->create([
                     'event_id' => $eventId,
                     'event_occurrence_id' => null,
                     'event_session_id' => null,
@@ -113,7 +141,16 @@ final readonly class SyncEventLocationsAction implements EventLocations
         string $eventId,
         bool $venueChanged,
     ): bool {
-        $event = EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        return DB::transaction(function () use ($eventId): bool {
+            $event = EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+
+            return $this->syncLockedPrimaryFromSelection($event);
+        });
+    }
+
+    private function syncLockedPrimaryFromSelection(Model $event): bool
+    {
+        $eventId = (string) $event->getKey();
 
         $venueId = $event->getAttribute('default_venue_id');
         $venueId = is_string($venueId) && $venueId !== '' ? $venueId : null;

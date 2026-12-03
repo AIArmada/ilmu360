@@ -19,6 +19,7 @@ use Database\Seeders\LanguageSeeder;
 use Filament\Forms\Components\Select;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -186,4 +187,19 @@ it('requires at least one language', function () {
     )
         ->call('submit')
         ->assertHasErrors(['data.languages']);
+});
+
+it('preserves existing event languages when replacement identities are invalid', function (): void {
+    $event = Event::factory()->create();
+    $event->syncLanguages([languageId('ms')]);
+
+    expect(fn () => $event->syncLanguages(['invalid']))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $event->syncLanguages([(string) Str::uuid()]))
+        ->toThrow(ValidationException::class)
+        ->and($event->languages()->pluck('language_code')->all())->toBe(['ms']);
+
+    $event->syncLanguages([languageId('ar'), languageId('ms'), languageId('ar')]);
+
+    expect($event->languages()->orderBy('sort_order')->pluck('language_code')->all())->toBe(['ar', 'ms']);
 });

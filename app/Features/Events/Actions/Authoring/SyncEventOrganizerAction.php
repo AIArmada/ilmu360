@@ -7,7 +7,9 @@ namespace App\Features\Events\Actions\Authoring;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Catalog\Models\EventRole;
 use App\Features\Events\Support\EventModel;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Owns the primary organizer involvement row behind Event::setPrimaryOrganizer.
@@ -16,8 +18,19 @@ final readonly class SyncEventOrganizerAction
 {
     public function handle(string $eventId, ?string $organizerType, ?string $organizerId): void
     {
-        EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        if (($organizerType === null) !== ($organizerId === null)
+            || ($organizerId !== null && ! Str::isUuid($organizerId))) {
+            throw ValidationException::withMessages(['organizer' => 'Select a valid organizer.']);
+        }
 
+        DB::transaction(function () use ($eventId, $organizerType, $organizerId): void {
+            EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $this->syncLocked($eventId, $organizerType, $organizerId);
+        });
+    }
+
+    private function syncLocked(string $eventId, ?string $organizerType, ?string $organizerId): void
+    {
         $involvement = EventInvolvement::query()
             ->where('event_id', $eventId)
             ->whereNull('event_occurrence_id')

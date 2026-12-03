@@ -5,6 +5,8 @@ declare(strict_types=1);
 use AIArmada\Seating\Features\Maps\Models\SeatMap;
 use App\Features\Events\Actions\Authoring\SyncEventSeatMapsAction;
 use App\Features\Events\Models\Event;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 it('reassigns selected seat maps and deletes unselected maps', function (): void {
     $event = Event::factory()->create();
@@ -55,3 +57,15 @@ it('deletes every seat map when the selection is empty', function (): void {
     expect(SeatMap::query()->whereKey([$first->id, $second->id])->exists())->toBeFalse()
         ->and($event->seatMaps()->count())->toBe(0);
 });
+
+it('preserves selected maps when a replacement contains an invalid or unavailable identity', function (string $invalidId): void {
+    $event = Event::factory()->create();
+    $map = SeatMap::factory()->create([
+        'seatable_type' => $event->getMorphClass(),
+        'seatable_id' => $event->getKey(),
+    ]);
+
+    expect(fn () => app(SyncEventSeatMapsAction::class)->handle($event, [$invalidId]))
+        ->toThrow(ValidationException::class)
+        ->and($event->seatMaps()->whereKey($map->getKey())->exists())->toBeTrue();
+})->with(['invalid', fn (): string => (string) Str::uuid()]);

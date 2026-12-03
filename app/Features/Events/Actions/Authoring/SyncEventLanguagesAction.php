@@ -10,6 +10,9 @@ use App\Features\Events\Support\EventModel;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Owns the event-level event_languages rows while Language/languageables stay
@@ -23,46 +26,54 @@ final readonly class SyncEventLanguagesAction
      */
     public function handle(string $eventId, array|string $languages): array
     {
-        $event = EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        $languageIds = is_array($languages) ? $languages : [$languages];
 
-        $languageIds = collect(is_array($languages) ? $languages : [$languages])
-            ->filter(fn (mixed $languageId): bool => filled($languageId))
-            ->map(fn (mixed $languageId): string => (string) $languageId)
-            ->values();
-
-        $before = $this->languageDiff($eventId);
-
-        $languageClass = MorphModelResolver::resolve('language');
-        $languageCodes = collect($languageClass::codesForIds(array_values($languageIds->all())));
-
-        OwnerContext::withOwner($event->getRelationValue('owner'), function () use ($eventId, $languageCodes): void {
-            $query = EventLanguage::query()
-                ->where('event_id', $eventId)
-                ->whereNull('event_occurrence_id')
-                ->whereNull('event_session_id');
-
-            $query->delete();
-
-            foreach ($languageCodes as $index => $languageCode) {
-                EventLanguage::query()->create([
-                    'event_id' => $eventId,
-                    'event_occurrence_id' => null,
-                    'event_session_id' => null,
-                    'language_code' => $languageCode,
-                    'usage_type' => 'primary',
-                    'is_primary' => $index === 0,
-                    'sort_order' => $index,
-                    'metadata' => [
-                        'source' => 'commerce_languages',
-                    ],
-                ]);
+        foreach ($languageIds as $languageId) {
+            if (! is_string($languageId) || ! Str::isUuid($languageId)) {
+                throw ValidationException::withMessages(['languages' => 'Select valid languages.']);
             }
-        });
+        }
 
-        return [
-            'before' => $before,
-            'after' => $this->languageDiff($eventId),
-        ];
+        $languageIds = array_values(array_unique($languageIds));
+
+        return DB::transaction(function () use ($eventId, $languageIds): array {
+            $event = EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $languageCodes = EventModel::languageCodesForIds($languageIds);
+
+            if (count($languageCodes) !== count($languageIds)) {
+                throw ValidationException::withMessages(['languages' => 'One or more selected languages are unavailable.']);
+            }
+
+            $before = $this->languageDiff($eventId);
+
+            OwnerContext::withOwner($event->getRelationValue('owner'), function () use ($eventId, $languageCodes): void {
+                EventLanguage::query()
+                    ->where('event_id', $eventId)
+                    ->whereNull('event_occurrence_id')
+                    ->whereNull('event_session_id')
+                    ->delete();
+
+                foreach ($languageCodes as $index => $languageCode) {
+                    EventLanguage::query()->create([
+                        'event_id' => $eventId,
+                        'event_occurrence_id' => null,
+                        'event_session_id' => null,
+                        'language_code' => $languageCode,
+                        'usage_type' => 'primary',
+                        'is_primary' => $index === 0,
+                        'sort_order' => $index,
+                        'metadata' => [
+                            'source' => 'commerce_languages',
+                        ],
+                    ]);
+                }
+            });
+
+            return [
+                'before' => $before,
+                'after' => $this->languageDiff($eventId),
+            ];
+        });
     }
 
     /**
@@ -89,6 +100,8 @@ final readonly class SyncEventLanguagesAction
             ->where('event_id', $eventId)
             ->whereNull('event_occurrence_id')
             ->whereNull('event_session_id')
+            ->orderBy('sort_order')
+            ->orderBy('id')
             ->pluck('language_code')
             ->filter(fn (mixed $languageCode): bool => is_string($languageCode) && $languageCode !== '')
             ->values());
