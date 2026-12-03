@@ -48,7 +48,9 @@ final readonly class CreateLandingAttributionAction implements LandingAttributio
 
         $attribution->owner_type = $data->ownerType;
         $attribution->owner_id = $data->ownerId;
-        $attribution->save();
+        if (! $attribution->save()) {
+            throw new \RuntimeException('Persistence was vetoed.');
+        }
 
         return new LandingAttributionReceipt(
             attributionId: (string) $attribution->getKey(),

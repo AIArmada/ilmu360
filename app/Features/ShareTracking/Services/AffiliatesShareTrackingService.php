@@ -1169,18 +1169,16 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     {
         $user = $this->resolveActorUser($user);
 
-        OwnerContext::withOwner($user, function () use ($user): void {
+        OwnerContext::withOwner($user, fn () => DB::transaction(function () use ($user): void {
             // Claimant-scoped revocation runs first and unconditionally:
             // claims detach and their source identities disarm even when
             // the member profile is already gone. Serialized on the user
             // row — the same first lock the claim action takes — so a
             // racing claim either commits before (and is revoked here) or
             // observes the deletion honestly.
-            DB::transaction(function () use ($user): void {
-                User::query()->whereKey($user->getKey())->lockForUpdate()->first();
-                $this->revokeGuestClaimsForClaimant($user);
-                $this->disarmClaimedGuestSources($user);
-            });
+            User::query()->whereKey($user->getKey())->lockForUpdate()->first();
+            $this->revokeGuestClaimsForClaimant($user);
+            $this->disarmClaimedGuestSources($user);
 
             $affiliate = $this->findAffiliateForUser($user);
 
@@ -1213,7 +1211,11 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             AffiliateAttribution::query()
                 ->where('affiliate_id', $affiliate->getKey())
                 ->when($referencedAttributionIds !== [], fn ($query) => $query->whereNotIn('id', $referencedAttributionIds))
-                ->each(fn (AffiliateAttribution $attribution): bool => (bool) $attribution->delete());
+                ->each(function (AffiliateAttribution $attribution): void {
+                    if (! $attribution->delete()) {
+                        throw new \RuntimeException('Attribution deletion was vetoed.');
+                    }
+                });
 
             $this->deleteUnreferencedTouchpoints($affiliate, $referencedLinkIds, $referencedAttributionIds);
 
@@ -1226,10 +1228,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             AffiliateLink::query()
                 ->where('affiliate_id', $affiliate->getKey())
                 ->when($referencedLinkIds !== [], fn ($query) => $query->whereNotIn('id', $referencedLinkIds))
-                ->each(function (AffiliateLink $link): ?bool {
+                ->each(function (AffiliateLink $link): void {
                     $this->trackedShareLinkDetacher->detachTrackedShareLink((string) $link->getKey());
 
-                    return $link->delete();
+                    if (! $link->delete()) {
+                        throw new \RuntimeException('Share link deletion was vetoed.');
+                    }
                 });
 
             // Money and payout operations are never deleted by tracking
@@ -1247,8 +1251,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
             AffiliateCredential::query()->where('affiliate_id', $affiliate->id)->delete();
             AffiliateOwnershipCapability::query()->where('affiliate_id', $affiliate->id)->delete();
-            $affiliate->delete();
-        });
+            if (! $affiliate->delete()) {
+                throw new \RuntimeException('Affiliate deletion was vetoed.');
+            }
+        }));
     }
 
     public function findAffiliateForUser(User $user): ?Affiliate
@@ -1513,7 +1519,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ->get();
 
         foreach ($credentials as $credential) {
-            $credential->forceFill(['status' => 'revoked', 'revoked_at' => now()])->save();
+            if (! $credential->forceFill(['status' => 'revoked', 'revoked_at' => now()])->save()) {
+                throw new \RuntimeException('Credential revocation was vetoed.');
+            }
         }
     }
 
@@ -1671,9 +1679,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ]);
 
             if ($link->isDirty()) {
-                $link->save();
+                if (! $link->save()) {
+            throw new \RuntimeException('Persistence was vetoed.');
+        }
             } else {
-                $link->touch();
+                if (! $link->touch()) {
+            throw new \RuntimeException('Persistence was vetoed.');
+        }
             }
 
             $this->syncTrackedDestination($link);

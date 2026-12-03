@@ -88,21 +88,25 @@ final readonly class ManageEngagementAccountLifecycleAction
 
     public function detach(string $accountId): void
     {
-        $this->venueFollows($accountId)->delete();
-        $this->eventBookmarks($accountId)->delete();
+        \Illuminate\Support\Facades\DB::transaction(function () use ($accountId): void {
+            $this->venueFollows($accountId)->delete();
+            $this->eventBookmarks($accountId)->delete();
 
-        Response::query()
-            ->where('responder_type', $this->modelMorphClass('user'))
-            ->where('responder_id', $accountId)
-            ->where('response_type', 'going')
-            ->eachById(static function (Response $response): void {
-                $response->delete();
-            });
+            Response::query()
+                ->where('responder_type', $this->modelMorphClass('user'))
+                ->where('responder_id', $accountId)
+                ->where('response_type', 'going')
+                ->eachById(static function (Response $response): void {
+                    if (! $response->delete()) {
+                        throw new \RuntimeException('Response deletion was vetoed.');
+                    }
+                });
 
-        Follow::query()
-            ->where('follower_type', $this->modelMorphClass('user'))
-            ->where('follower_id', $accountId)
-            ->delete();
+            Follow::query()
+                ->where('follower_type', $this->modelMorphClass('user'))
+                ->where('follower_id', $accountId)
+                ->delete();
+        });
     }
 
     /** @param array<string, mixed> $snapshot */

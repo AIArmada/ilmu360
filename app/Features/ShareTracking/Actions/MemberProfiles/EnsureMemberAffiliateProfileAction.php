@@ -99,7 +99,9 @@ final readonly class EnsureMemberAffiliateProfileAction implements MemberAffilia
             'metadata' => $metadata,
             'purpose' => ShareTrackingProfile::PURPOSE_SHARE_MEMBER,
         ]);
-        $affiliate->save();
+        if (! $affiliate->save()) {
+            throw new \RuntimeException('Persistence was vetoed.');
+        }
     }
 
     private function createCanonicalAffiliateForOwner(Model $owner, string $ownerType, string $ownerId, string $name, ?string $email): MemberAffiliateProfileResult
@@ -124,7 +126,9 @@ final readonly class EnsureMemberAffiliateProfileAction implements MemberAffilia
                 ]);
 
                 $affiliate->assignOwner($owner);
-                $affiliate->save();
+                if (! $affiliate->save()) {
+            throw new \RuntimeException('Persistence was vetoed.');
+        }
 
                 return new MemberAffiliateProfileResult((string) $affiliate->getKey(), true);
             }, 1);

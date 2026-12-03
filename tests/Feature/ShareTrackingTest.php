@@ -1996,3 +1996,14 @@ test('committed visit hints cannot suppress missing or expired database visits',
     $visit->delete();
     expect($lookup->exists($browserKey, $linkId, $url))->toBeFalse();
 });
+
+
+it('rolls back account tracking cleanup when a link deletion is vetoed', function (): void {
+    $service = app(AffiliatesShareTrackingService::class);
+    $data = $service->createOrReuseLink($this->sharer, route('events.index'));
+    $affiliate = $service->findAffiliateForUser($this->sharer);
+    expect($affiliate)->not->toBeNull();
+    AffiliateLink::deleting(fn (AffiliateLink $link): bool => false);
+    expect(fn () => $service->deleteUserTracking($this->sharer))->toThrow(\RuntimeException::class);
+    expect(AffiliateLink::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeTrue();
+});
