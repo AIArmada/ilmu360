@@ -8,6 +8,7 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use App\Features\Persons\Models\Person;
 use App\Platform\Directory\EntityRelationSync;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Synchronize all person-owned and person-related relations from a
@@ -75,7 +76,11 @@ final readonly class SyncPersonRelationsAction
             return null;
         }
 
-        return is_array($payload['address']) ? $payload['address'] : [];
+        if ($payload['address'] !== null && ! is_array($payload['address'])) {
+            throw ValidationException::withMessages(['address' => __('The address must be an array.')]);
+        }
+
+        return $payload['address'] ?? [];
     }
 
     /**

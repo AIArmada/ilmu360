@@ -10,8 +10,10 @@ use App\Platform\Models\MorphModelResolver;
 use BackedEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Create or update a venue through the owning Directory feature.
@@ -32,69 +34,78 @@ final readonly class SaveVenueAction
      */
     public function handle(array $data, ?Venue $venue = null): Venue
     {
-        $creating = ! $venue instanceof Venue;
-        $venue ??= new Venue;
+        return DB::transaction(function () use ($data, $venue): Venue {
+            $creating = ! $venue instanceof Venue;
+            $venue ??= new Venue;
 
-        if (! $creating) {
-            MorphModelResolver::assert($venue, 'venue');
-        }
-
-        $address = is_array($data['address'] ?? null) ? $data['address'] : [];
-
-        $venue->fill([
-            'name' => $this->normalizeRequiredString($data['name'] ?? $venue->getAttribute('name'), 'Venue'),
-            'venue_type' => array_key_exists('type', $data)
-                ? $this->normalizeVenueType($data['type'] ?? null)
-                : $this->normalizeVenueType($venue->getAttribute('venue_type')),
-            'description' => array_key_exists('description', $data) ? $data['description'] : $venue->getAttribute('description'),
-            'status' => array_key_exists('status', $data) ? (string) $data['status'] : ($creating ? 'verified' : (string) $venue->getAttribute('status')),
-            'visibility' => array_key_exists('visibility', $data) ? (string) $data['visibility'] : ($creating ? 'public' : (string) ($venue->getAttribute('visibility') ?? 'public')),
-        ]);
-
-        $venueClass = Venue::class;
-
-        if ($creating) {
-            if (! $venue->getKey()) {
-                $venue->setAttribute($venue->getKeyName(), (string) Str::uuid());
+            if (! $creating) {
+                MorphModelResolver::assert($venue, 'venue');
+                $venue = $venue->newQuery()->whereKey($venue->getKey())->lockForUpdate()->firstOrFail();
             }
 
-            $venue->setAttribute('slug', $this->generateVenueSlugAction->handle((string) $venue->getAttribute('name'), $address));
-            $venueClass::withoutEvents(fn () => $venue->save());
-        } else {
-            $venue->save();
-        }
+            $address = is_array($data['address'] ?? null) ? $data['address'] : [];
 
-        $relationPayload = Arr::only($data, ['address', 'contactMethods', 'social_media']);
+            $venue->fill([
+                'name' => $this->normalizeRequiredString($data['name'] ?? $venue->getAttribute('name'), 'Venue'),
+                'venue_type' => array_key_exists('type', $data)
+                    ? $this->normalizeVenueType($data['type'] ?? null)
+                    : $this->normalizeVenueType($venue->getAttribute('venue_type')),
+                'description' => array_key_exists('description', $data) ? $data['description'] : $venue->getAttribute('description'),
+                'status' => array_key_exists('status', $data) ? (string) $data['status'] : ($creating ? 'verified' : (string) $venue->getAttribute('status')),
+                'visibility' => array_key_exists('visibility', $data) ? (string) $data['visibility'] : ($creating ? 'public' : (string) ($venue->getAttribute('visibility') ?? 'public')),
+            ]);
 
-        if (array_key_exists('socialMedia', $data) && ! array_key_exists('social_media', $relationPayload)) {
-            $relationPayload['social_media'] = $data['socialMedia'];
-        }
+            $venueClass = Venue::class;
 
-        if (array_key_exists('socialProfiles', $data) && ! array_key_exists('social_media', $relationPayload)) {
-            $relationPayload['social_media'] = $data['socialProfiles'];
-        }
+            if ($creating) {
+                if (! $venue->getKey()) {
+                    $venue->setAttribute($venue->getKeyName(), (string) Str::uuid());
+                }
 
-        $this->syncVenueRelations->handle($venue, $relationPayload);
-        $this->syncVenueFacilities($venue, $data);
+                $venue->setAttribute('slug', $this->generateVenueSlugAction->handle((string) $venue->getAttribute('name'), $address));
+                $saved = $venueClass::withoutEvents(fn () => $venue->save());
+            } else {
+                $saved = $venue->save();
+            }
 
-        if ($this->containsMediaPayload($data)) {
-            $this->syncVenueMedia->handle($venue, $data);
-        }
+            if (! $saved) {
+                throw new RuntimeException('Venue was not saved.');
+            }
 
-        // Slug was calculated before the address was linked; re-sync now that
-        // the address exists.
-        if ($creating) {
-            $venue = $venue->fresh(['addresses']) ?? $venue;
-            $venue->setAttribute('slug', $this->generateVenueSlugAction->forVenue($venue));
-            $venueClass::withoutEvents(fn () => $venue->saveQuietly());
-        }
+            $relationPayload = Arr::only($data, ['address', 'contactMethods', 'social_media']);
 
-        return $venue->fresh([
-            'addresses',
-            'contactMethods',
-            'socialProfiles',
-            'media',
-        ]) ?? $venue;
+            if (array_key_exists('socialMedia', $data) && ! array_key_exists('social_media', $relationPayload)) {
+                $relationPayload['social_media'] = $data['socialMedia'];
+            }
+
+            if (array_key_exists('socialProfiles', $data) && ! array_key_exists('social_media', $relationPayload)) {
+                $relationPayload['social_media'] = $data['socialProfiles'];
+            }
+
+            $this->syncVenueRelations->handle($venue, $relationPayload);
+            $this->syncVenueFacilities($venue, $data);
+
+            if ($this->containsMediaPayload($data)) {
+                $this->syncVenueMedia->handle($venue, $data);
+            }
+
+            // Slug was calculated before the address was linked; re-sync now that
+            // the address exists.
+            if ($creating) {
+                $venue = $venue->fresh(['addresses']) ?? $venue;
+                $venue->setAttribute('slug', $this->generateVenueSlugAction->forVenue($venue));
+                if (! $venueClass::withoutEvents(fn () => $venue->saveQuietly())) {
+                    throw new RuntimeException('Venue slug was not saved.');
+                }
+            }
+
+            return $venue->fresh([
+                'addresses',
+                'contactMethods',
+                'socialProfiles',
+                'media',
+            ]) ?? $venue;
+        });
     }
 
     /**

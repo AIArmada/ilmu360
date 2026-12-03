@@ -18,6 +18,7 @@ use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
@@ -41,100 +42,104 @@ final readonly class SaveInstitutionAction
      */
     public function handle(array $data, Model&AccountActor $actor, ?Institution $institution = null, string $validationErrorKey = 'allow_public_event_submission'): Institution
     {
-        $creating = ! $institution instanceof Institution;
-        $institution ??= new Institution;
+        return DB::transaction(function () use ($data, $actor, $institution, $validationErrorKey): Institution {
+            $creating = ! $institution instanceof Institution;
+            $institution = $institution instanceof Institution
+                ? $institution->newQuery()->whereKey($institution->getKey())->lockForUpdate()->firstOrFail()
+                : new Institution;
 
-        $previousFacilities = $creating ? null : $this->facilitiesValue($institution->getAttribute('own_facilities'));
+            $previousFacilities = $creating ? null : $this->facilitiesValue($institution->getAttribute('own_facilities'));
 
-        $address = is_array($data['address'] ?? null) ? $data['address'] : [];
-        $addressProvided = array_key_exists('address', $data) && is_array($data['address'] ?? null);
+            $address = is_array($data['address'] ?? null) ? $data['address'] : [];
+            $addressProvided = array_key_exists('address', $data) && is_array($data['address'] ?? null);
 
-        if ($addressProvided) {
-            $countryProvided = AddressFormState::countrySelectionProvided($address);
-            $address = AddressFormState::prepareAddressPersistenceData($address);
+            if ($addressProvided) {
+                $countryProvided = AddressFormState::countrySelectionProvided($address);
+                $address = AddressFormState::prepareAddressPersistenceData($address);
 
-            if (! $countryProvided) {
-                throw ValidationException::withMessages([
-                    'address.country_id' => __('The address country is required.'),
-                ]);
+                if (! $countryProvided) {
+                    throw ValidationException::withMessages([
+                        'address.country_id' => __('The address country is required.'),
+                    ]);
+                }
+
+                if (! is_string($address['country_id'] ?? null)) {
+                    throw ValidationException::withMessages([
+                        'address.country_id' => __('The selected country is invalid.'),
+                    ]);
+                }
+
+                $data['address'] = $address;
             }
 
-            if (! is_string($address['country_id'] ?? null)) {
-                throw ValidationException::withMessages([
-                    'address.country_id' => __('The selected country is invalid.'),
-                ]);
+            $currentPublicSubmission = $creating ? true : (bool) $institution->getAttribute('allow_public_event_submission');
+            $requestedPublicSubmission = $creating
+                ? true
+                : (array_key_exists('allow_public_event_submission', $data) ? (bool) $data['allow_public_event_submission'] : $currentPublicSubmission);
+
+            $attributes = [
+                'type' => $this->institutionTypeValue($data['type'] ?? null) ?: $this->institutionTypeValue($institution),
+                'name' => $this->normalizeRequiredString($data['name'] ?? $institution->getAttribute('name'), 'Institution'),
+                'description' => $data['description'] ?? $institution->getAttribute('description'),
+                'status' => $this->normalizeStatus($data['status'] ?? null, $institution, $creating),
+            ];
+
+            if (array_key_exists('facilities', $data)) {
+                $attributes['facilities'] = $this->normalizeFacilities($data['facilities']);
             }
 
-            $data['address'] = $address;
-        }
+            $explicitSlug = null;
 
-        $currentPublicSubmission = $creating ? true : (bool) $institution->getAttribute('allow_public_event_submission');
-        $requestedPublicSubmission = $creating
-            ? true
-            : (array_key_exists('allow_public_event_submission', $data) ? (bool) $data['allow_public_event_submission'] : $currentPublicSubmission);
+            if ($creating) {
+                $attributes['slug'] = $this->generateInstitutionSlugAction->handle($attributes['name'], $address);
+                $attributes['allow_public_event_submission'] = true;
 
-        $attributes = [
-            'type' => $this->institutionTypeValue($data['type'] ?? null) ?: $this->institutionTypeValue($institution),
-            'name' => $this->normalizeRequiredString($data['name'] ?? $institution->getAttribute('name'), 'Institution'),
-            'description' => $data['description'] ?? $institution->getAttribute('description'),
-            'status' => $this->normalizeStatus($data['status'] ?? null, $institution, $creating),
-        ];
+                $institution->fill($attributes);
+                if (! $institution->save()) {
+                    throw new RuntimeException('Institution was not saved.');
+                }
+                $this->membershipCommands->assignOwner(
+                    MemberSubjectType::Institution,
+                    (string) $institution->getKey(),
+                    (string) $actor->getKey(),
+                );
+            } else {
+                $explicitSlug = array_key_exists('slug', $data) ? $this->normalizeOptionalString($data['slug']) : null;
 
-        if (array_key_exists('facilities', $data)) {
-            $attributes['facilities'] = $this->normalizeFacilities($data['facilities']);
-        }
+                if ($explicitSlug !== null && $explicitSlug !== (string) $institution->getAttribute('slug')) {
+                    $this->assertSlugAvailable($explicitSlug, $institution);
+                    $attributes['slug'] = $explicitSlug;
+                }
 
-        $explicitSlug = null;
-
-        if ($creating) {
-            $attributes['slug'] = $this->generateInstitutionSlugAction->handle($attributes['name'], $address);
-            $attributes['allow_public_event_submission'] = true;
-
-            $institution->fill($attributes);
-            if (! $institution->save()) {
-                throw new RuntimeException('Institution was not saved.');
-            }
-            $this->membershipCommands->assignOwner(
-                MemberSubjectType::Institution,
-                (string) $institution->getKey(),
-                (string) $actor->getKey(),
-            );
-        } else {
-            $explicitSlug = array_key_exists('slug', $data) ? $this->normalizeOptionalString($data['slug']) : null;
-
-            if ($explicitSlug !== null && $explicitSlug !== (string) $institution->getAttribute('slug')) {
-                $this->assertSlugAvailable($explicitSlug, $institution);
-                $attributes['slug'] = $explicitSlug;
+                $institution->fill($attributes);
+                if (! $institution->save()) {
+                    throw new RuntimeException('Institution was not saved.');
+                }
             }
 
-            $institution->fill($attributes);
-            if (! $institution->save()) {
-                throw new RuntimeException('Institution was not saved.');
+            if (array_key_exists('names', $data) && is_array($data['names'])) {
+                $this->syncInstitutionNames->handle($institution, $data['names']);
             }
-        }
 
-        if (array_key_exists('names', $data) && is_array($data['names'])) {
-            $this->syncInstitutionNames->handle($institution, $data['names']);
-        }
+            $this->syncInstitutionRelations->handle($institution, Arr::only($data, ['address', 'contactMethods', 'social_media', 'donation_channels']));
+            $this->syncMedia($institution, $data);
 
-        $this->syncInstitutionRelations->handle($institution, Arr::only($data, ['address', 'contactMethods', 'social_media', 'donation_channels']));
-        $this->syncMedia($institution, $data);
+            if (! $creating) {
+                $this->syncPublicSubmissionToggle($institution, $actor, $currentPublicSubmission, $requestedPublicSubmission, $validationErrorKey);
+                $this->preserveExplicitSlug($institution, $explicitSlug);
+            }
 
-        if (! $creating) {
-            $this->syncPublicSubmissionToggle($institution, $actor, $currentPublicSubmission, $requestedPublicSubmission, $validationErrorKey);
-            $this->preserveExplicitSlug($institution, $explicitSlug);
-        }
+            if (array_key_exists('facilities', $data)) {
+                $this->recordFacilitiesUpdatedAfterCommit($institution, $previousFacilities, $actor);
+            }
 
-        if (array_key_exists('facilities', $data)) {
-            $this->recordFacilitiesUpdatedAfterCommit($institution, $previousFacilities, $actor);
-        }
-
-        return $institution->fresh([
-            'addresses',
-            'contactMethods',
-            'socialProfiles',
-            'media',
-        ]) ?? $institution;
+            return $institution->fresh([
+                'addresses',
+                'contactMethods',
+                'socialProfiles',
+                'media',
+            ]) ?? $institution;
+        });
     }
 
     private function syncPublicSubmissionToggle(

@@ -33,7 +33,25 @@ final readonly class EntityRelationSync
             return;
         }
 
-        $payload = is_array($addressPayload) ? $addressPayload : [];
+        if ($addressPayload !== null && ! is_array($addressPayload)) {
+            throw ValidationException::withMessages(['address' => __('The address must be an array.')]);
+        }
+
+        $model->getConnection()->transaction(function () use ($model, $addressPayload, $allowCountryOnly): void {
+            $locked = $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            $this->syncLockedAddress($locked, $addressPayload ?? [], $allowCountryOnly);
+        });
+
+        $model->unsetRelation('addresses');
+    }
+
+    /** @param array<array-key, mixed> $payload */
+    private function syncLockedAddress(Model $model, array $payload, bool $allowCountryOnly): void
+    {
+        if (! method_exists($model, 'primaryAddress') || ! method_exists($model, 'attachAddress')) {
+            return;
+        }
+
         $hasContent = collect([
             $payload['line1'] ?? null,
             $payload['line2'] ?? null,
@@ -199,7 +217,11 @@ final readonly class EntityRelationSync
             return;
         }
 
-        $contacts = collect(is_array($contactPayload) ? $contactPayload : [])
+        if ($contactPayload !== null && ! is_array($contactPayload)) {
+            throw ValidationException::withMessages(['contactMethods' => __('The contact methods must be an array.')]);
+        }
+
+        $contacts = collect($contactPayload ?? [])
             ->values()
             ->map(function (mixed $contact, int $index): ?array {
                 if (! is_array($contact)) {
@@ -251,7 +273,11 @@ final readonly class EntityRelationSync
             return;
         }
 
-        $entries = collect(is_array($socialMediaPayload) ? $socialMediaPayload : [])
+        if ($socialMediaPayload !== null && ! is_array($socialMediaPayload)) {
+            throw ValidationException::withMessages(['social_media' => __('The social profiles must be an array.')]);
+        }
+
+        $entries = collect($socialMediaPayload ?? [])
             ->values()
             ->map(function (mixed $entry, int $index): ?array {
                 if (! is_array($entry)) {
