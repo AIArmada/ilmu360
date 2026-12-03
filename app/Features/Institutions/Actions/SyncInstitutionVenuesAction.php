@@ -159,7 +159,7 @@ final class SyncInstitutionVenuesAction
                 $existingIds = $venueModel::query()->whereKey($batch)->pluck('id')->all();
 
                 if (count($existingIds) !== count($batch)) {
-                throw ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'venues.0.venue_id' => __('The selected venue is invalid.'),
                     ]);
                 }
