@@ -726,3 +726,18 @@ it('covers new author strings in the en, ms, ms_MY, and id catalogs', function (
         }
     }
 });
+
+it('preserves existing authors when a direct contributor synchronization payload is malformed', function (): void {
+    $author = referenceAuthorPerson('Preserved Author');
+    $reference = Reference::factory()->withAuthors([(string) $author->getKey()])->create();
+    $workflow = app(ReferenceWorkflow::class);
+
+    foreach (['invalid', false, [123], [['nested']], ['not-a-uuid']] as $payload) {
+        expect(fn () => $workflow->syncContributors((string) $reference->getKey(), $payload))
+            ->toThrow(ValidationException::class)
+            ->and($reference->fresh()->authorIdsValue())->toBe([(string) $author->getKey()]);
+    }
+
+    $workflow->syncContributors((string) $reference->getKey(), null);
+    expect($reference->fresh()->authorIdsValue())->toBeEmpty();
+});

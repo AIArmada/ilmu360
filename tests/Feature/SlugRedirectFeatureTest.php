@@ -774,3 +774,33 @@ it('deletes distinct existing redirects even when a requested redirect is missin
         ->and(SlugRedirect::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
         ->and(SlugRedirect::query()->whereKey($ids[2])->exists())->toBeTrue();
 });
+
+it('records redirect usage through one atomic update without loading the model', function (): void {
+    $reference = Reference::factory()->create();
+    $redirect = SlugRedirect::query()->create([
+        'redirectable_type' => $reference->getMorphClass(),
+        'redirectable_id' => $reference->getKey(),
+        'source_slug' => 'previous-reference',
+        'source_path' => '/references/previous-reference',
+        'destination_slug' => $reference->slug,
+        'destination_path' => route('references.show', $reference, false),
+        'redirect_count' => 7,
+    ]);
+
+    $connection = $redirect->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        app(\App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle((string) $redirect->getKey());
+        $queries = $connection->getQueryLog();
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    expect($queries)->toHaveCount(1)
+        ->and(strtolower($queries[0]['query']))->toStartWith('update')
+        ->and($redirect->fresh()->redirect_count)->toBe(8)
+        ->and($redirect->fresh()->last_redirected_at)->not->toBeNull();
+});

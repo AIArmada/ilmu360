@@ -13,15 +13,8 @@ final class MarkSlugRedirectUsedAction
 
     public function handle(string $redirectId): void
     {
-        $slugRedirect = SlugRedirect::query()->find($redirectId);
-
-        if (! $slugRedirect instanceof SlugRedirect) {
-            return;
-        }
-
-        $slugRedirect->forceFill([
+        SlugRedirect::query()->whereKey($redirectId)->increment('redirect_count', 1, [
             'last_redirected_at' => now(),
-            'redirect_count' => $slugRedirect->redirect_count + 1,
-        ])->saveQuietly();
+        ]);
     }
 }
