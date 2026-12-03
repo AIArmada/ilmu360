@@ -140,6 +140,10 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
             page: max($query->page, 1),
         );
 
+        foreach ($records->items() as $record) {
+            abort_unless($this->context->introspection->canActOnRecord('view', $this->resourceClass, $record, $user), 403);
+        }
+
         return [
             'data' => array_values(array_map(
                 fn (Model $record): array => $this->context->serializer->serializeRecord($this->resourceClass, $record, $user),
@@ -216,6 +220,12 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
             perPage: ApiPagination::normalizePerPage($query->perPage, default: 15, max: 100),
             page: max($query->page, 1),
         );
+
+        if ($relatedResourceClass !== null) {
+            foreach ($records->items() as $relatedRecord) {
+                abort_unless($this->context->introspection->canActOnRecord('view', $relatedResourceClass, $relatedRecord, $user), 403);
+            }
+        }
 
         return [
             'data' => array_values(array_map(

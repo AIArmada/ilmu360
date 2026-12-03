@@ -8,7 +8,6 @@ use App\Platform\Api\Member\Contracts\MemberResourceHooks;
 use App\Platform\Api\Resources\ResourceIntrospection;
 use Filament\Resources\Resource;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -108,7 +107,7 @@ final class MemberResourceMetadataBuilder
 
         $modelClass = $resourceClass::getModel();
         $model = new $modelClass;
-        $table = $model->getTable();
+        $columns = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
         $candidates = [
             $resourceClass::getRecordTitleAttribute(),
             $model->getRouteKeyName(),
@@ -132,7 +131,7 @@ final class MemberResourceMetadataBuilder
 
         return $this->searchableColumnsCache[$resourceClass] = array_values(array_filter(
             $normalizedCandidates,
-            static fn (string $column): bool => Schema::hasColumn($table, $column),
+            static fn (string $column): bool => in_array($column, $columns, true),
         ));
     }
 

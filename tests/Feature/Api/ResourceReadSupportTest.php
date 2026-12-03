@@ -38,3 +38,19 @@ it('uses a unique key to break default ordering ties', function (): void {
         expect($query->pluck('id')->all())->toBe($ids);
     }
 });
+
+it('resolves generic search columns with a single schema query', function (): void {
+    $query = User::query();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        ResourceReadSupport::applyGenericSearch($query, $query->getModel(), 'test', ['name', 'email', 'not_a_column', 'name']);
+
+        expect(DB::getQueryLog())->toHaveCount(1)
+            ->and($query->getBindings())->toBe(['%test%', '%test%']);
+    } finally {
+        DB::disableQueryLog();
+    }
+});

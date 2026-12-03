@@ -8,7 +8,6 @@ use App\Platform\Api\ApiPagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Read helpers shared by the admin and member resource services.
@@ -90,8 +89,8 @@ final class ResourceReadSupport
      */
     public static function applyGenericSearch(Builder $query, Model $model, string $search, array $candidates): void
     {
-        $table = $model->getTable();
-        $columns = array_values(array_filter(array_unique($candidates), static fn (string $column): bool => Schema::hasColumn($table, $column)));
+        $availableColumns = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
+        $columns = array_values(array_intersect(array_unique($candidates), $availableColumns));
 
         if ($columns === []) {
             return;
