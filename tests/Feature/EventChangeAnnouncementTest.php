@@ -881,8 +881,7 @@ it('does not notify recipients when an outer event change transaction rolls back
         );
 
         throw new RuntimeException('Rollback event change.');
-    }))->toThrow(RuntimeException::class, 'Rollback event change.');
-
-    expect((string) $event->fresh()->status)->toBe('approved')
+    }))->toThrow(RuntimeException::class, 'Rollback event change.')
+        ->and((string) $event->fresh()->status)->toBe('approved')
         ->and(EventChangeAnnouncement::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
 });

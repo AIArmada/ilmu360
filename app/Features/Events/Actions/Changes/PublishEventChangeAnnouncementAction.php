@@ -60,7 +60,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             ? $type
             : EventChangeType::from($type);
 
-        $announcementId = DB::transaction(function () use ($eventId, $actor, $type, $publicMessage, $internalNote, $replacementEventId, $changes, $severity, $notify): string {
+        return DB::transaction(function () use ($eventId, $actor, $type, $publicMessage, $internalNote, $replacementEventId, $changes, $severity, $notify): string {
             $ids = $replacementEventId === null ? [$eventId] : array_values(array_unique([$eventId, $replacementEventId]));
             $events = Event::query()->withoutOwnerScope()->whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $event = $events->get($eventId);
@@ -131,8 +131,6 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 
             return $announcementId;
         });
-
-        return $announcementId;
     }
 
     /**
