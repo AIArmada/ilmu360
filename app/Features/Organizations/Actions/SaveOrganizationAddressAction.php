@@ -37,18 +37,20 @@ final readonly class SaveOrganizationAddressAction
      */
     public function handle(string $actorId, string $organizationId, ?array $payload): void
     {
-        $organization = Organization::query()->findOrFail($organizationId);
+        if (! Str::isUuid($organizationId)) {
+            throw ValidationException::withMessages(['organization' => __('The selected organization is invalid.')]);
+        }
 
-        app(OrganizationAuthorization::class)->authorize(
-            $this->actor($actorId),
-            $organization,
-            'organization.update',
-        );
+        DB::transaction(function () use ($actorId, $organizationId, $payload): void {
+            $organization = Organization::query()->whereKey($organizationId)->lockForUpdate()->firstOrFail();
 
-        OwnerContext::withOwner(null, function () use ($organizationId, $payload): void {
-            DB::transaction(function () use ($organizationId, $payload): void {
-                $this->save($organizationId, $payload);
-            });
+            app(OrganizationAuthorization::class)->authorize(
+                $this->actor($actorId),
+                $organization,
+                'organization.update',
+            );
+
+            OwnerContext::withOwner(null, fn () => $this->save($organizationId, $payload));
         });
     }
 
@@ -61,6 +63,12 @@ final readonly class SaveOrganizationAddressAction
         $existing = $attachment?->address;
 
         if ($payload === null) {
+            app(DonationChannelCountryPolicy::class)->assertOwnerChannelsAllowedForCountryId(
+                $this->profiles->addressableType(),
+                $organizationId,
+                null,
+            );
+
             if ($attachment instanceof Addressable) {
                 $attachment->delete();
             }
@@ -169,7 +177,7 @@ final readonly class SaveOrganizationAddressAction
     private function actor(string $actorId): Model
     {
         $modelClass = MorphModelResolver::resolve('user');
-        $actor = $modelClass::query()->find($actorId);
+        $actor = Str::isUuid($actorId) ? $modelClass::query()->find($actorId) : null;
 
         if (! $actor instanceof Model) {
             throw ValidationException::withMessages([

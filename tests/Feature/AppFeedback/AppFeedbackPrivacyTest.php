@@ -103,3 +103,21 @@ it('does not expose internal notes or diagnostics on the member page', function 
         ->assertDontSee('Sensitive browser agent')
         ->assertDontSee('/storage/');
 });
+
+it('bounds reporter feedback pagination and rejects malformed account identifiers', function (): void {
+    $reader = app(\App\Features\Feedback\Api\AppFeedbackReader::class);
+    $reporter = User::factory()->create();
+    $id = (string) $reporter->getKey();
+    $feedback = AppFeedback::factory()->create(['reporter_id' => $id]);
+
+    $page = $reader->pageForReporter($id, PHP_INT_MAX, PHP_INT_MAX);
+
+    expect($page->perPage)->toBe(100)
+        ->and($page->items)->toBeEmpty()
+        ->and($page->total)->toBe(1)
+        ->and($reader->recentForReporter($id, 0))->toBeEmpty()
+        ->and($reader->pageForReporter('invalid')->items)->toBeEmpty()
+        ->and($reader->recentForReporter('invalid'))->toBeEmpty()
+        ->and($reader->countsByStatusForReporter('invalid'))->toBeEmpty()
+        ->and($reader->findForReporter('invalid', (string) $feedback->getKey()))->toBeNull();
+});

@@ -7,6 +7,7 @@ namespace App\Features\Organizations\Services;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Support\Str;
 
 /**
  * Canonical organization profile reads over the addressing package.
@@ -40,6 +41,10 @@ final readonly class OrganizationProfileService
 
     public function primaryAttachmentFor(string $organizationId): ?Addressable
     {
+        if (! Str::isUuid($organizationId)) {
+            return null;
+        }
+
         $attachment = Addressable::query()
             ->where('addressable_type', $this->addressableType())
             ->where('addressable_id', $organizationId)

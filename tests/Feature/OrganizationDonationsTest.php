@@ -459,3 +459,29 @@ it('rejects organization address geography outside the selected country and stat
         ->and($address['city_id'])->toBe($city->getKey())
         ->and($address['line1'])->toBe('Original address');
 });
+
+it('refuses to clear an organization address while it has country-dependent donation channels', function (): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner);
+    $id = (string) $organization->getKey();
+    $channel = app(SaveDonationChannelAction::class)->handle([
+        'donatable_type' => 'organization',
+        'donatable_id' => $id,
+        'recipient' => 'Organization',
+        'method' => 'duitnow',
+        'duitnow_type' => 'mobile',
+        'duitnow_value' => '+60123456789',
+    ]);
+
+    $action = app(SaveOrganizationAddressAction::class);
+    $profiles = app(OrganizationProfileService::class);
+
+    expect(fn () => $action->handle((string) $owner->getKey(), $id, null))
+        ->toThrow(ValidationException::class)
+        ->and($profiles->primaryAddressFor($id))->not->toBeNull();
+
+    app(DonationChannelWorkflow::class)->delete([(string) $channel->getKey()]);
+    $action->handle((string) $owner->getKey(), $id, null);
+
+    expect($profiles->primaryAddressFor($id))->toBeNull();
+});
