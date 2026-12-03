@@ -58,10 +58,10 @@ class RateLimitServiceProvider extends ServiceProvider
 
         // Native mobile telemetry is batched and may be sent frequently by iOS/Android clients.
         RateLimiter::for('mobile-telemetry', function (Request $request) {
-            $identifier = $request->user()?->id
-                ?: trim((string) $request->input('anonymous_id'))
-                ?: trim((string) $request->input('session_identifier'))
-                ?: $request->ip();
+            $actor = $request->user('sanctum');
+            $identifier = $actor !== null
+                ? 'account:'.$actor->getAuthIdentifier()
+                : 'ip:'.$request->ip();
 
             return Limit::perMinute(120)->by($identifier);
         });

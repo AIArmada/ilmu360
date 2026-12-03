@@ -322,3 +322,23 @@ it('rejects oversized base64 inputs before decoding', function (): void {
         ],
     ))->toThrow(ValidationException::class, 'The MCP file descriptor exceeds the maximum upload size.');
 });
+
+it('rejects a remote response exceeding the upload limit even without content length', function (): void {
+    Http::fake([
+        'https://example.com/large.png' => Http::response(str_repeat('x', 1025), 200, [
+            'Content-Type' => 'image/png',
+        ]),
+    ]);
+
+    expect(fn () => app(McpFilePayloadNormalizer::class)->normalize(
+        payload: [
+            'avatar' => [
+                'filename' => 'large.png',
+                'content_url' => 'https://example.com/large.png',
+            ],
+        ],
+        mediaFieldContracts: [
+            'avatar' => ['type' => 'file', 'max_file_size_kb' => 1],
+        ],
+    ))->toThrow(ValidationException::class, 'The MCP file descriptor exceeds the maximum upload size.');
+});

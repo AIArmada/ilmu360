@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Platform\Mcp;
 
+use AIArmada\CommerceSupport\Drivers\Http\PinnedHttpClient;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
+use AIArmada\CommerceSupport\Support\ValidatedHttpTarget;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -263,32 +264,26 @@ final class McpFilePayloadNormalizer
             Log::debug('mcp.image_upload: fetching content_url', [
                 'field' => $field,
                 'filename' => $fileName,
-                'url_host' => $target['host'],
+                'url_host' => $target->host,
             ]);
 
-            $curlOptions = [
-                CURLOPT_MAXFILESIZE => $maxSizeBytes + 1,
-            ];
-
-            if (extension_loaded('curl') && defined('CURLOPT_RESOLVE')) {
-                $curlOptions[CURLOPT_RESOLVE] = [$target['curl_resolve']];
-            }
+            $client = app(PinnedHttpClient::class);
 
             try {
-                $response = Http::accept('*/*')
-                    ->connectTimeout(5)
-                    ->timeout(20)
-                    ->withOptions([
-                        'allow_redirects' => false,
-                        'stream' => true,
-                        'curl' => $curlOptions,
-                    ])
-                    ->get($target['url']);
+                $response = $client->downloadToLimit(
+                    app(PublicHttpUrlGuard::class),
+                    $target->url,
+                    $maxSizeBytes,
+                    headers: ['Accept' => '*/*'],
+                    maxRedirects: 0,
+                    connectTimeout: 5,
+                    timeout: 20,
+                );
             } catch (Throwable $exception) {
                 Log::debug('mcp.image_upload: content_url fetch threw exception', [
                     'field' => $field,
                     'filename' => $fileName,
-                    'error' => $exception->getMessage(),
+                    'exception_type' => $exception::class,
                 ]);
 
                 throw ValidationException::withMessages([
@@ -296,55 +291,34 @@ final class McpFilePayloadNormalizer
                 ]);
             }
 
-            $stream = $response->toPsrResponse()->getBody();
+            if ($response === null) {
+                throw ValidationException::withMessages([
+                    $field => ['The MCP file descriptor exceeds the maximum upload size.'],
+                ]);
+            }
 
             try {
                 if ($response->redirect()) {
-                    Log::debug('mcp.image_upload: content_url returned a redirect', [
-                        'field' => $field,
-                        'filename' => $fileName,
-                        'status' => $response->status(),
-                        'location' => $response->header('Location'),
-                    ]);
-
                     throw ValidationException::withMessages([
                         $field => ['The MCP file descriptor content_url must not redirect.'],
                     ]);
                 }
 
                 if (! $response->successful()) {
-                    Log::debug('mcp.image_upload: content_url returned non-2xx status', [
-                        'field' => $field,
-                        'filename' => $fileName,
-                        'status' => $response->status(),
-                    ]);
-
                     throw ValidationException::withMessages([
                         $field => ['The MCP file descriptor content_url did not return a successful response.'],
                     ]);
                 }
 
-                $contentLength = $response->header('Content-Length');
-
-                if (is_numeric($contentLength) && (int) $contentLength > $maxSizeBytes) {
-                    throw ValidationException::withMessages([
-                        $field => ['The MCP file descriptor exceeds the maximum upload size.'],
-                    ]);
-                }
-
-                $decoded = '';
-
-                while (! $stream->eof() && strlen($decoded) <= $maxSizeBytes) {
-                    $chunk = $stream->read(min(8192, ($maxSizeBytes + 1) - strlen($decoded)));
-
-                    if ($chunk === '') {
-                        break;
-                    }
-
-                    $decoded .= $chunk;
-                }
+                $decoded = $client->readBoundedBody($response, $maxSizeBytes);
             } finally {
-                $stream->close();
+                $response->toPsrResponse()->getBody()->close();
+            }
+
+            if ($decoded === null) {
+                throw ValidationException::withMessages([
+                    $field => ['The MCP file descriptor exceeds the maximum upload size.'],
+                ]);
             }
 
             if ($decoded === '') {
@@ -519,10 +493,7 @@ final class McpFilePayloadNormalizer
         }, $mimeTypes), static fn (mixed $mimeType): bool => is_string($mimeType) && $mimeType !== ''));
     }
 
-    /**
-     * @return array{url: string, host: string, port: int, ip: string, curl_resolve: string}
-     */
-    private function assertSafeContentUrl(string $field, string $contentUrl): array
+    private function assertSafeContentUrl(string $field, string $contentUrl): ValidatedHttpTarget
     {
         $parts = parse_url($contentUrl);
 
@@ -556,15 +527,7 @@ final class McpFilePayloadNormalizer
         }
 
         try {
-            $target = app(PublicHttpUrlGuard::class)->validate($contentUrl);
-
-            return [
-                'url' => $target->url,
-                'host' => $target->host,
-                'port' => $target->port,
-                'ip' => $target->selectedIp,
-                'curl_resolve' => $target->curlResolveEntry() ?? sprintf('%s:%d:%s', $target->host, $target->port, $target->selectedIp),
-            ];
+            return app(PublicHttpUrlGuard::class)->validate($contentUrl);
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages([
                 $field => ['The MCP file descriptor content_url host is not allowed.'],
