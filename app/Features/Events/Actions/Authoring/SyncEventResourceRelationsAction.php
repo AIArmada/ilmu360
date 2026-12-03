@@ -6,6 +6,8 @@ use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use App\Features\Registration\Api\AdmissionFacts;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 class SyncEventResourceRelationsAction
@@ -29,6 +31,26 @@ class SyncEventResourceRelationsAction
         bool $lockRegistrationMode = true,
         bool $syncKeyPeople = true,
     ): array {
+        Validator::make($state, [
+            'languages' => ['sometimes', 'array'],
+            'languages.*' => ['required', 'uuid'],
+            'registration_required' => ['sometimes', 'boolean'],
+        ])->validate();
+
+        return DB::transaction(function () use ($event, $state, $lockRegistrationMode, $syncKeyPeople): array {
+            $event = $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+
+            return $this->syncLocked($event, $state, $lockRegistrationMode, $syncKeyPeople);
+        });
+    }
+
+    /**
+     * @param \App\Features\Events\Models\Event $event
+     * @param array<string, mixed> $state
+     * @return array{registration_mode: string, registration_mode_locked: bool}
+     */
+    private function syncLocked(PackageEvent $event, array $state, bool $lockRegistrationMode, bool $syncKeyPeople): array
+    {
         $eventHasRegistrations = $this->admissionFacts->hasRegistrations((string) $event->getKey());
         $requestedRegistrationRequired = filter_var(
             $state['registration_required'] ?? false,
@@ -66,11 +88,7 @@ class SyncEventResourceRelationsAction
 
         $rawLanguageIds = is_array($state['languages'] ?? null) ? $state['languages'] : [];
 
-        $languageIds = collect($rawLanguageIds)
-            ->filter(fn (mixed $id): bool => filled($id))
-            ->map(fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+        $languageIds = array_values(array_filter($rawLanguageIds, is_string(...)));
 
         $event->syncLanguages($languageIds);
 

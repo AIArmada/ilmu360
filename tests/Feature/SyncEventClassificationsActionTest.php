@@ -25,3 +25,15 @@ it('writes package classifications from domain and discipline fields', function 
             ->and(EventClassification::query()->where('event_id', $event->getKey())->count())->toBe(2);
     });
 });
+
+it('preserves classifications from other taxonomies during partial writes', function (): void {
+    OwnerContext::withOwner(null, function (): void {
+        $event = Event::factory()->create();
+        $action = app(SyncEventClassificationsAction::class);
+        $action->handle($event, ['domain_tags' => ['Aqidah']]);
+        $action->handle($event, ['discipline_tags' => ['Tafsir']]);
+
+        expect(EventClassification::query()->where('event_id', $event->getKey())->pluck('term_code')->all())
+            ->toContain('aqidah', 'tafsir');
+    });
+});

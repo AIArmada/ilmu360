@@ -7,6 +7,7 @@ namespace App\Features\Registration\Actions;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use App\Features\Registration\Api\AttendanceCommands;
+use App\Features\Registration\Api\AttendanceState;
 use App\Features\Registration\Api\CheckInNotifier;
 use App\Features\Registration\Models\Registration;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
@@ -33,6 +34,7 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
 
     public function __construct(
         private EventCheckInService $checkIns,
+        private AttendanceState $attendanceState,
         private ParticipationAttribution $attribution,
         private CheckInNotifier $notifier,
         private RecordEventParticipantCheckInAction $participantCheckIns,
@@ -49,6 +51,10 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
         string $method,
         ?object $request = null,
     ): array {
+        if (! Str::isUuid($eventId) || ! Str::isUuid($userId)) {
+            throw ValidationException::withMessages(['check_in' => __('The selected event or account is invalid.')]);
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $userClass = MorphModelResolver::resolve('user');
         $checkinClass = MorphModelResolver::resolve('checkin');
@@ -60,6 +66,17 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
 
         /** @var array{status: 'created'|'duplicate', checkin_id: string} $resultData */
         $resultData = DB::transaction(function () use ($event, $user, $registrationId, $method, $request, $checkinClass): array {
+            $state = $this->attendanceState->forUser((string) $event->getKey(), (string) $user->getKey());
+
+            if (! $state['available']) {
+                throw ValidationException::withMessages(['check_in' => $state['reason'] ?? __('Check-in is not available.')]);
+            }
+
+            if (($state['registration_id'] !== null && $registrationId === null)
+                || $method !== ($registrationId === null ? 'self_reported' : 'registered_self_checkin')) {
+                throw ValidationException::withMessages(['check_in' => __('The selected check-in method is invalid.')]);
+            }
+
             if ($registrationId !== null && (! Str::isUuid($registrationId) || ! Registration::query()
                 ->whereKey($registrationId)
                 ->where('event_id', $event->getKey())

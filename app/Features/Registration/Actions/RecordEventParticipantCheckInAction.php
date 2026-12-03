@@ -9,6 +9,7 @@ use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
@@ -76,13 +77,29 @@ final readonly class RecordEventParticipantCheckInAction
         $registrationClass = MorphModelResolver::resolve('registration');
 
         return DB::transaction(function () use ($registrationClass, $event, $participant, $staff, $occurrenceId, $sessionId): array {
+            $passId = null;
+
+            if ($occurrenceId !== null || $sessionId !== null) {
+                $passId = $this->resolvePassId($participant, $occurrenceId ?? '', $sessionId);
+
+                if ($passId !== null) {
+                    Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
+                }
+
+                $participant = $participant->newQuery()->whereKey($participant->getKey())->lockForUpdate()->firstOrFail();
+
+                if ((string) $participant->event_id !== (string) $event->getKey()) {
+                    throw new InvalidArgumentException('The selected participant does not belong to this event.');
+                }
+            }
+
             $registration = $registrationClass::query()
                 ->whereKey($participant->event_registration_id)
                 ->where('event_id', $event->getKey())
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            return $this->recordLocked($event, $participant, $registration, $staff, $occurrenceId, $sessionId);
+            return $this->recordLocked($event, $participant, $registration, $staff, $occurrenceId, $sessionId, $passId);
         });
     }
 
@@ -96,6 +113,7 @@ final readonly class RecordEventParticipantCheckInAction
         Model&Authenticatable $staff,
         ?string $occurrenceId,
         ?string $sessionId,
+        ?string $passId,
     ): array {
         if ($sessionId === null && $occurrenceId === null) {
             $existingAttendance = $this->findActiveEventScopeAttendance($event, $participant);
@@ -163,7 +181,6 @@ final readonly class RecordEventParticipantCheckInAction
 
         /** @var class-string<EventAttendance> $checkinClass */
         $checkinClass = MorphModelResolver::resolve('checkin');
-        $passId = $this->resolvePassId($participant, $occurrenceId, $sessionId);
         $result = $this->checkIns->checkInWithResult([
             'event_id' => (string) $event->getKey(),
             'event_occurrence_id' => $occurrenceId,

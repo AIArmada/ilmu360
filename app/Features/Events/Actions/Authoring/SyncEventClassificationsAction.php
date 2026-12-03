@@ -12,6 +12,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -37,6 +38,18 @@ class SyncEventClassificationsAction
      * }  $validated
      */
     public function handle(PackageEvent|EventOccurrence|EventSession $scope, array $validated): int
+    {
+        return DB::transaction(function () use ($scope, $validated): int {
+            $scope = $scope->newQuery()->whereKey($scope->getKey())->lockForUpdate()->firstOrFail();
+
+            return $this->syncLocked($scope, $validated);
+        });
+    }
+
+    /**
+     * @param array{event_category_ids?: list<mixed>, domain_tags?: list<mixed>, source_tags?: list<mixed>, discipline_tags?: list<mixed>, issue_tags?: list<mixed>, taxonomy_term_ids?: list<mixed>} $validated
+     */
+    private function syncLocked(PackageEvent|EventOccurrence|EventSession $scope, array $validated): int
     {
         $types = [EventTaxonomyCode::Domain, EventTaxonomyCode::Source, EventTaxonomyCode::Discipline, EventTaxonomyCode::Issue];
         $existing = $this->existingClassifications($scope);

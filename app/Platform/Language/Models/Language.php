@@ -42,17 +42,19 @@ class Language extends CommerceLanguage
             return [];
         }
 
-        $codesById = static::query()
-            ->whereIn('languages.id', $normalized)
-            ->pluck('languages.code', 'languages.id');
-
         $codes = [];
 
-        foreach ($normalized as $id) {
-            $code = $codesById->get($id);
+        foreach (array_chunk($normalized, 500) as $chunk) {
+            $codesById = static::query()
+                ->whereIn('languages.id', $chunk)
+                ->pluck('languages.code', 'languages.id');
 
-            if (is_string($code) && $code !== '') {
-                $codes[] = $code;
+            foreach ($chunk as $id) {
+                $code = $codesById->get($id);
+
+                if (is_string($code) && $code !== '') {
+                    $codes[] = $code;
+                }
             }
         }
 

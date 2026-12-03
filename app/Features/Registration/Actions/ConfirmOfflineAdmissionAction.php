@@ -21,6 +21,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -59,6 +60,12 @@ final readonly class ConfirmOfflineAdmissionAction
         ?string $paymentReference = null,
         ?string $notes = null,
     ): array {
+        foreach ([$eventId, $orderId, $actorId] as $id) {
+            if (! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Invalid offline admission identifier.');
+            }
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $userClass = MorphModelResolver::resolve('user');
         $registrationClass = MorphModelResolver::resolve('registration');
@@ -97,15 +104,25 @@ final readonly class ConfirmOfflineAdmissionAction
                 throw new InvalidArgumentException('The selected order does not belong to this event.');
             }
 
+            $offline = $orderMetadata['offline_admission'] ?? null;
+
+            if (! is_array($offline) || ($offline['event_id'] ?? null) !== (string) $event->getKey()) {
+                throw new InvalidArgumentException('The selected order is not an offline admission.');
+            }
+
             if ($order->isPaid()) {
+                if (($offline['payment_state'] ?? null) !== 'confirmed') {
+                    throw new InvalidArgumentException('The offline payment has not been confirmed.');
+                }
+
                 return $this->existingResult($order, $registrationClass);
             }
 
-            if (! $order->status instanceof PendingPayment) {
+            if (($offline['payment_state'] ?? null) !== 'pending' || ! $order->status instanceof PendingPayment) {
                 throw new InvalidArgumentException('Only pending offline admissions can be confirmed.');
             }
 
-            $orderItem = $order->items()->first();
+            $orderItem = $order->items->first();
             $ticketType = $orderItem?->purchasable;
 
             if (! $ticketType instanceof TicketType) {
@@ -122,13 +139,14 @@ final readonly class ConfirmOfflineAdmissionAction
                 throw new InvalidArgumentException('The ticket is no longer active and cannot be confirmed.');
             }
 
-            $registrations = $registrationClass::query()
+            $registration = $registrationClass::query()
                 ->where('external_order_id', $order->getKey())
                 ->where('external_order_type', Order::class)
+                ->where('event_id', $event->getKey())
+                ->where('source', 'offline_admission')
+                ->orderBy('id')
                 ->lockForUpdate()
-                ->get();
-
-            $registration = $registrations->first();
+                ->first();
 
             if (! $registration instanceof $registrationClass) {
                 throw new InvalidArgumentException('The pending order has no event registration.');
@@ -210,6 +228,9 @@ final readonly class ConfirmOfflineAdmissionAction
         $registration = $registrationClass::query()
             ->where('external_order_id', $order->getKey())
             ->where('external_order_type', Order::class)
+            ->where('source', 'offline_admission')
+            ->where('event_id', data_get($order->metadata, 'offline_admission.event_id'))
+            ->orderBy('id')
             ->with(['participants', 'items', 'passes'])
             ->first();
 

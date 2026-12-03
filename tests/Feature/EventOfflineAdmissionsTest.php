@@ -10,6 +10,7 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
+use App\Features\Registration\Actions\ConfirmOfflineAdmissionAction;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
@@ -107,6 +108,18 @@ it('keeps an offline admission pending until the organizer confirms payment', fu
         ->and($registration->payment_status)->toBe('pending')
         ->and($registration->passes()->count())->toBe(0)
         ->and($ticket->fresh()->getTotalAvailable())->toBe(3);
+
+    $metadata = $order->metadata;
+    $order->forceFill(['metadata' => ['event_id' => (string) $event->getKey()]])->save();
+
+    expect(fn () => app(ConfirmOfflineAdmissionAction::class)->confirm(
+        (string) $event->getKey(),
+        (string) $order->getKey(),
+        (string) $organizer->getKey(),
+    ))->toThrow(InvalidArgumentException::class)
+        ->and($order->refresh()->isPaid())->toBeFalse();
+
+    $order->forceFill(['metadata' => $metadata])->save();
 
     $component
         ->call('startConfirmation', (string) $order->getKey())

@@ -199,3 +199,29 @@ it('does not offer registered check-in using an ineligible registration', functi
             'registered_self_checkin',
         ))->toThrow(ValidationException::class);
 });
+
+it('enforces self check-in availability and source at the command boundary', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addHour(),
+        'metadata' => ['registration' => ['check_in_enabled' => false]],
+    ]);
+    $event->accessPolicy()->delete();
+    $commands = app(AttendanceCommands::class);
+    $eventId = (string) $event->getKey();
+    $userId = (string) $user->getKey();
+
+    expect(fn () => $commands->recordSelfCheckIn($eventId, $userId, null, 'self_reported'))->toThrow(ValidationException::class);
+
+    $event->forceFill(['metadata' => ['registration' => ['check_in_enabled' => true]]])->save();
+
+    expect(fn () => $commands->recordSelfCheckIn($eventId, $userId, null, 'staff_manual'))->toThrow(ValidationException::class);
+
+    $event->accessPolicy()->create(['registration_required' => true]);
+
+    expect(fn () => $commands->recordSelfCheckIn($eventId, $userId, null, 'self_reported'))->toThrow(ValidationException::class)
+        ->and(EventCheckin::query()->where('event_id', $eventId)->exists())->toBeFalse();
+});

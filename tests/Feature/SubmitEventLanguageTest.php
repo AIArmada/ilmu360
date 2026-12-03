@@ -203,3 +203,16 @@ it('preserves existing event languages when replacement identities are invalid',
 
     expect($event->languages()->orderBy('sort_order')->pluck('language_code')->all())->toBe(['ar', 'ms']);
 });
+
+it('does not partially persist resource relations if a language is invalid', function (): void {
+    $event = Event::factory()->create();
+    $event->syncLanguages([languageId('ms')]);
+    $originalMode = $event->resolvedRegistrationMode();
+
+    expect(fn () => app(\App\Features\Events\Actions\Authoring\SyncEventResourceRelationsAction::class)->handle($event, [
+        'registration_required' => $originalMode->value === 'none',
+        'languages' => [(string) Str::uuid()],
+    ]))->toThrow(ValidationException::class)
+        ->and($event->refresh()->resolvedRegistrationMode())->toBe($originalMode)
+        ->and($event->languages()->pluck('language_code')->all())->toBe(['ms']);
+});
