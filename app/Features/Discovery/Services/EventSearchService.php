@@ -8,6 +8,7 @@ use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventListData;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Discovery\Api\Data\EventSearchPage;
+use App\Features\Discovery\Api\Data\EventSearchSelection;
 use App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
@@ -42,13 +43,42 @@ class EventSearchService implements EventSearchReader
         int $perPage = 20,
         string $sort = 'time'
     ): EventSearchPage {
-        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort);
+        return $this->toPage($this->selectPage($query, $filters, $perPage, $sort));
+    }
+
+    /** @param array<string, mixed> $filters */
+    public function selectPage(
+        ?string $query = null,
+        array $filters = [],
+        int $perPage = 20,
+        string $sort = 'time',
+        ?float $lat = null,
+        ?float $lng = null,
+        ?int $radiusKm = null,
+    ): EventSearchSelection {
+        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $lat, $lng, $radiusKm);
 
         if ($this->usesDefaultSearchCache($criteria)) {
             return $this->cachedDefaultSearch($criteria);
         }
 
-        return $this->toPage($this->performSearch($criteria));
+        if ($lat !== null && $lng !== null) {
+            $page = $this->normalizeSearchQuery($criteria->text) === null
+                ? $this->dispatchDiscoveryReader(
+                    $criteria,
+                    static fn (EventDiscoveryReader $reader): EventDiscoveryPage => $reader->nearby($criteria),
+                    'Typesense geo search failed',
+                )
+                : $this->dispatchDiscoveryReader(
+                    $criteria,
+                    static fn (EventDiscoveryReader $reader): EventDiscoveryPage => $reader->nearbyWithQuery($criteria),
+                    'Typesense geo query search failed',
+                );
+
+            return $this->selection($page);
+        }
+
+        return $this->selection($this->performSearch($criteria));
     }
 
     /**
@@ -106,7 +136,7 @@ class EventSearchService implements EventSearchReader
         return $filters === [];
     }
 
-    private function cachedDefaultSearch(EventDiscoveryCriteria $criteria): EventSearchPage
+    private function cachedDefaultSearch(EventDiscoveryCriteria $criteria): EventSearchSelection
     {
         $scopeKey = sprintf(
             'country:%s:per:%d',
@@ -128,7 +158,7 @@ class EventSearchService implements EventSearchReader
                 'error' => $exception->getMessage(),
             ]);
 
-            return $this->toPage($this->performSearch($criteria));
+            return $this->selection($this->performSearch($criteria));
         }
 
         return $this->cachedPage($payload->ids, $payload->total, $criteria->perPage);
@@ -137,37 +167,25 @@ class EventSearchService implements EventSearchReader
     /**
      * @param  list<string>  $eventIds
      */
-    private function cachedPage(array $eventIds, int $total, int $perPage): EventSearchPage
+    private function cachedPage(array $eventIds, int $total, int $perPage): EventSearchSelection
     {
-        $items = array_values(array_map(
-            EventListData::fromArray(...),
-            $this->eventCards->forIds($eventIds),
-        ));
         $lastPage = max(1, (int) ceil($total / max($perPage, 1)));
-        $hasItems = $items !== [];
 
-        return new EventSearchPage(
-            items: $items,
+        return new EventSearchSelection(
+            eventIds: $eventIds,
             distances: [],
             total: $total,
             perPage: $perPage,
             currentPage: 1,
             lastPage: $lastPage,
-            from: $hasItems ? 1 : null,
-            to: $hasItems ? count($items) : null,
+            from: $eventIds !== [] ? 1 : null,
+            to: $eventIds !== [] ? count($eventIds) : null,
             hasMorePages: $lastPage > 1,
         );
     }
 
-    private function toPage(EventDiscoveryPage $page): EventSearchPage
+    private function selection(EventDiscoveryPage $page): EventSearchSelection
     {
-        $items = array_map(
-            EventListData::fromArray(...),
-            $this->eventCards->forIds(array_map(
-                static fn (EventDiscoveryHit $hit): string => $hit->id,
-                $page->items,
-            )),
-        );
         $distances = [];
 
         foreach ($page->items as $hit) {
@@ -176,8 +194,8 @@ class EventSearchService implements EventSearchReader
             }
         }
 
-        return new EventSearchPage(
-            items: $items,
+        return new EventSearchSelection(
+            eventIds: array_map(static fn (EventDiscoveryHit $hit): string => $hit->id, $page->items),
             distances: $distances,
             total: $page->total,
             perPage: $page->perPage,
@@ -185,6 +203,28 @@ class EventSearchService implements EventSearchReader
             lastPage: $page->lastPage,
             from: $page->from,
             to: $page->to,
+            hasMorePages: $page->hasMorePages,
+        );
+    }
+
+    private function toPage(EventSearchSelection $page): EventSearchPage
+    {
+        $items = array_values(array_map(
+            EventListData::fromArray(...),
+            $this->eventCards->forIds($page->eventIds),
+        ));
+        $ids = array_map(static fn (EventListData $item): string => $item->id, $items);
+        $from = $items !== [] ? $page->from : null;
+
+        return new EventSearchPage(
+            items: $items,
+            distances: array_intersect_key($page->distances, array_flip($ids)),
+            total: $page->total,
+            perPage: $page->perPage,
+            currentPage: $page->currentPage,
+            lastPage: $page->lastPage,
+            from: $from,
+            to: $from !== null ? $from + count($items) - 1 : null,
             hasMorePages: $page->hasMorePages,
         );
     }
@@ -201,13 +241,7 @@ class EventSearchService implements EventSearchReader
         array $filters = [],
         int $perPage = 20
     ): EventSearchPage {
-        $criteria = $this->criteriaFactory->fromSearch(null, $filters, $perPage, 'distance', $lat, $lng, $radiusKm);
-
-        return $this->toPage($this->dispatchDiscoveryReader(
-            $criteria,
-            static fn (EventDiscoveryReader $reader): EventDiscoveryPage => $reader->nearby($criteria),
-            'Typesense geo search failed',
-        ));
+        return $this->toPage($this->selectPage(null, $filters, $perPage, 'distance', $lat, $lng, $radiusKm));
     }
 
     /**
@@ -255,18 +289,7 @@ class EventSearchService implements EventSearchReader
         array $filters = [],
         int $perPage = 20
     ): EventSearchPage {
-        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, 'distance', $lat, $lng, $radiusKm);
-        $normalizedQuery = $this->normalizeSearchQuery($criteria->text);
-
-        if ($normalizedQuery === null) {
-            return $this->searchNearby($criteria->latitude ?? $lat, $criteria->longitude ?? $lng, (int) ($criteria->radiusKm ?? $radiusKm), $criteria->filters, $criteria->perPage);
-        }
-
-        return $this->toPage($this->dispatchDiscoveryReader(
-            $criteria,
-            static fn (EventDiscoveryReader $reader): EventDiscoveryPage => $reader->nearbyWithQuery($criteria),
-            'Typesense geo query search failed',
-        ));
+        return $this->toPage($this->selectPage($query, $filters, $perPage, 'distance', $lat, $lng, $radiusKm));
     }
 
     /**

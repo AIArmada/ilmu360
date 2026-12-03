@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches\Services;
 
-use App\Features\Discovery\Api\Data\EventListData;
-use App\Features\Discovery\Api\Data\EventSearchPage;
+use App\Features\Discovery\Api\Data\EventSearchSelection;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Discovery\Api\SearchFilterKeys;
 use App\Features\Discovery\Api\SearchSignal;
@@ -33,28 +32,16 @@ final readonly class EventSavedSearchExecutor implements SavedSearchExecutor
         $rawQuery = is_string($savedSearch->query) ? trim($savedSearch->query) : '';
         $normalizedQuery = $rawQuery !== '' ? $rawQuery : null;
 
-        $events = ($savedSearch->lat !== null && $savedSearch->lng !== null && $savedSearch->radiusKm !== null)
-            ? ($normalizedQuery !== null
-                ? $this->searchService->searchNearbyWithQuery(
-                    query: $normalizedQuery,
-                    lat: $savedSearch->lat,
-                    lng: $savedSearch->lng,
-                    radiusKm: $savedSearch->radiusKm,
-                    filters: $filters,
-                    perPage: 20,
-                )
-                : $this->searchService->searchNearby(
-                    lat: $savedSearch->lat,
-                    lng: $savedSearch->lng,
-                    radiusKm: $savedSearch->radiusKm,
-                    filters: $filters,
-                    perPage: 20,
-                ))
-            : $this->searchService->search(
-                query: $normalizedQuery,
-                filters: $filters,
-                perPage: 20,
-            );
+        $nearby = $savedSearch->lat !== null && $savedSearch->lng !== null && $savedSearch->radiusKm !== null;
+        $events = $this->searchService->selectPage(
+            query: $normalizedQuery,
+            filters: $filters,
+            perPage: 20,
+            sort: $nearby ? 'distance' : 'time',
+            lat: $nearby ? $savedSearch->lat : null,
+            lng: $nearby ? $savedSearch->lng : null,
+            radiusKm: $nearby ? $savedSearch->radiusKm : null,
+        );
 
         $user = $this->request->user();
 
@@ -83,7 +70,7 @@ final readonly class EventSavedSearchExecutor implements SavedSearchExecutor
         return $this->result($events);
     }
 
-    private function result(EventSearchPage $events): SavedSearchExecutionResult
+    private function result(EventSearchSelection $events): SavedSearchExecutionResult
     {
         $items = array_map(
             function (array $item) use ($events): array {
@@ -95,7 +82,7 @@ final readonly class EventSavedSearchExecutor implements SavedSearchExecutor
 
                 return $item;
             },
-            $this->eventCards->fullArraysForIds($this->eventIds($events)),
+            $this->eventCards->fullArraysForIds($events->eventIds),
         );
 
         return new SavedSearchExecutionResult(
@@ -105,17 +92,6 @@ final readonly class EventSavedSearchExecutor implements SavedSearchExecutor
             total: $events->total,
             hasMore: $events->hasMorePages,
             nextPage: $events->hasMorePages ? $events->currentPage + 1 : null,
-        );
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function eventIds(EventSearchPage $page): array
-    {
-        return array_map(
-            static fn (EventListData $item): string => $item->id,
-            $page->items,
         );
     }
 
