@@ -122,3 +122,28 @@ it('allows optional report descriptions and resolution notes to be cleared', fun
         ->and($report->getRawOriginal('message'))->toBeNull()
         ->and($report->getRawOriginal('resolution'))->toBeNull();
 });
+
+it('rejects malformed report updates rather than silently clearing stored values', function (string $field, mixed $value): void {
+    $institution = Institution::factory()->create();
+    $report = Report::factory()->create([
+        'entity_type' => 'institution',
+        'entity_id' => $institution->getKey(),
+        'report_type' => 'wrong_info',
+        'message' => 'Preserve this description',
+        'resolution' => 'Preserve this resolution',
+        'status' => Report::STATUS_OPEN,
+    ]);
+
+    expect(fn () => app(\App\Features\Reports\Actions\SaveReportAction::class)->handle([$field => $value], $report))
+        ->toThrow(\Illuminate\Validation\ValidationException::class)
+        ->and($report->refresh()->description)->toBe('Preserve this description')
+        ->and($report->resolution_note)->toBe('Preserve this resolution');
+})->with([
+    ['description', ['invalid']],
+    ['resolution_note', true],
+    ['description', str_repeat('a', 2001)],
+    ['reporter_id', ['invalid']],
+    ['handled_by', false],
+    ['entity_id', null],
+    ['category', null],
+]);

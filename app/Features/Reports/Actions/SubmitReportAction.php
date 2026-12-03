@@ -145,6 +145,10 @@ class SubmitReportAction
 
     private function checkEscalationThreshold(ReportSubject $subject): void
     {
+        if ($subject->type !== ReportSubjectType::Event) {
+            return;
+        }
+
         $recentReportCount = Report::query()
             ->where('entity_type', $subject->type->value)
             ->where('entity_id', $subject->id)
@@ -153,7 +157,7 @@ class SubmitReportAction
             ->distinct()
             ->count('reporter_fingerprint');
 
-        if ($recentReportCount < 2 || $subject->type !== ReportSubjectType::Event) {
+        if ($recentReportCount < 2) {
             return;
         }
 

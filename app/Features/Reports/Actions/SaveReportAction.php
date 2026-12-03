@@ -46,7 +46,7 @@ final readonly class SaveReportAction
         $creating = ! $report instanceof Report;
         $report ??= new Report;
 
-        $previousStatus = $creating ? null : $this->normalizeOptionalString($report->status);
+        $previousStatus = $creating ? null : $this->normalizeOptionalString($report->status, 'status');
         $normalized = $this->normalize($data, $creating ? null : $report);
         $status = (string) $normalized['status'];
         $fillable = $normalized;
@@ -92,15 +92,15 @@ final readonly class SaveReportAction
         $creating = ! $report instanceof Report;
         $source = $report instanceof Report ? $report : new Report;
 
-        $entityType = $this->normalizeEntityType($data['entity_type'] ?? $source->entity_type ?? null);
-        $entityId = $this->normalizeEntityId($entityType, $data['entity_id'] ?? $source->entity_id ?? null);
+        $entityType = $this->normalizeEntityType(array_key_exists('entity_type', $data) ? $data['entity_type'] : $source->entity_type);
+        $entityId = $this->normalizeEntityId($entityType, array_key_exists('entity_id', $data) ? $data['entity_id'] : $source->entity_id);
 
         return [
             'entity_type' => $entityType,
             'entity_id' => $entityId,
-            'category' => $this->normalizeCategory($entityType, $data['category'] ?? $source->category ?? null),
+            'category' => $this->normalizeCategory($entityType, array_key_exists('category', $data) ? $data['category'] : $source->category),
             'description' => array_key_exists('description', $data)
-                ? $this->normalizeOptionalString($data['description'])
+                ? $this->normalizeOptionalString($data['description'], 'description', 2000)
                 : $source->description,
             'reporter_id' => array_key_exists('reporter_id', $data)
                 ? $this->normalizeOptionalUserKey($data['reporter_id'], 'reporter_id')
@@ -109,7 +109,7 @@ final readonly class SaveReportAction
                 ? $this->normalizeOptionalUserKey($data['handled_by'], 'handled_by')
                 : ($creating ? null : $source->handled_by),
             'resolution_note' => array_key_exists('resolution_note', $data)
-                ? $this->normalizeOptionalString($data['resolution_note'])
+                ? $this->normalizeOptionalString($data['resolution_note'], 'resolution_note', 2000)
                 : $source->resolution_note,
             'status' => array_key_exists('status', $data)
                 ? $this->normalizeStatus($data['status'])
@@ -176,7 +176,7 @@ final readonly class SaveReportAction
 
     private function normalizeOptionalUserKey(mixed $value, string $field): ?string
     {
-        $userKey = $this->normalizeOptionalString($value);
+        $userKey = $this->normalizeOptionalString($value, $field);
 
         if ($userKey === null) {
             return null;
@@ -193,7 +193,7 @@ final readonly class SaveReportAction
 
     private function normalizeRequiredString(mixed $value, string $field): string
     {
-        $normalized = $this->normalizeOptionalString($value);
+        $normalized = $this->normalizeOptionalString($value, $field);
 
         if ($normalized === null) {
             throw ValidationException::withMessages([
@@ -204,13 +204,21 @@ final readonly class SaveReportAction
         return $normalized;
     }
 
-    private function normalizeOptionalString(mixed $value): ?string
+    private function normalizeOptionalString(mixed $value, string $field, ?int $maxLength = null): ?string
     {
-        if (! is_scalar($value)) {
+        if ($value === null) {
             return null;
         }
 
-        $normalized = trim((string) $value);
+        if (! is_string($value)) {
+            throw ValidationException::withMessages([$field => __('This field must be a string.')]);
+        }
+
+        $normalized = trim($value);
+
+        if ($maxLength !== null && mb_strlen($normalized) > $maxLength) {
+            throw ValidationException::withMessages([$field => __('This field may not exceed :max characters.', ['max' => $maxLength])]);
+        }
 
         return $normalized !== '' ? $normalized : null;
     }

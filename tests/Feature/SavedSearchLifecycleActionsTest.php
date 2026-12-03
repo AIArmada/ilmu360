@@ -164,3 +164,13 @@ it('rejects noncanonical saved search owner types at creation', function (): voi
         ->toThrow(ValidationException::class)
         ->and(SavedSearch::query()->where('user_id', $owner->getKey())->exists())->toBeFalse();
 });
+
+it('rejects deletion of a saved search using a stale owner snapshot', function (): void {
+    $search = SavedSearch::factory()->create();
+    $newOwner = User::factory()->create();
+    SavedSearch::query()->whereKey($search->getKey())->update(['user_id' => $newOwner->getKey()]);
+
+    expect(fn () => app(\App\Features\SavedSearches\Actions\DeleteSavedSearchAction::class)->handle($search))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and($search->refresh()->user_id)->toBe($newOwner->getKey());
+});

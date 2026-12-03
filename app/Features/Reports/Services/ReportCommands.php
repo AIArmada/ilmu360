@@ -17,6 +17,8 @@ use App\Features\Reports\Api\SubmitReportInput;
 use App\Features\Reports\Api\TriageReportInput;
 use App\Features\Reports\Contracts\ReportLifecycle;
 use App\Features\Reports\Models\Report;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 final readonly class ReportCommands implements ReportCommandsContract
@@ -53,6 +55,10 @@ final readonly class ReportCommands implements ReportCommandsContract
 
     public function save(SaveReportInput $input): ReportSnapshot
     {
+        if ($input->reportId !== null && ! Str::isUuid($input->reportId)) {
+            throw (new ModelNotFoundException)->setModel(Report::class, [$input->reportId]);
+        }
+
         $report = $input->reportId !== null
             ? Report::query()->findOrFail($input->reportId)
             : null;
@@ -76,7 +82,7 @@ final readonly class ReportCommands implements ReportCommandsContract
 
     public function delete(string $reportId): void
     {
-        $report = Report::query()->find($reportId);
+        $report = Str::isUuid($reportId) ? Report::query()->find($reportId) : null;
 
         if ($report instanceof Report) {
             $this->lifecycle->delete($report);
