@@ -1401,7 +1401,7 @@ it('ignores malformed share profile and child snapshot identifiers', function ()
     $affiliate->assignOwner($user);
     $affiliate->save();
 
-    $action = app(\App\Features\ShareTracking\Contributors\ShareTrackingAccountLifecycleContributor::class);
+    $action = app(App\Features\ShareTracking\Contributors\ShareTrackingAccountLifecycleContributor::class);
     $snapshot = $action->snapshot((string) $user->getKey());
     $malformed = $snapshot;
     $malformed['affiliate']['id'] = 'invalid-uuid';
