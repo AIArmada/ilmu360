@@ -22,7 +22,6 @@ final readonly class SaveNotificationPreferencesAction
     public function __construct(
         private EnsureNotificationPreferencesAction $ensurePreferences,
         private SyncNotificationPreferenceAction $syncPreference,
-        private SyncSystemEmailDestinationAction $syncEmailDestination,
     ) {}
 
     /**
@@ -128,7 +127,5 @@ final readonly class SaveNotificationPreferencesAction
                 'metadata' => [],
             ]);
         }
-
-        $this->syncEmailDestination->handle($recipient);
     }
 }

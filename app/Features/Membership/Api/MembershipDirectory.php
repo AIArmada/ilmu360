@@ -34,6 +34,8 @@ interface MembershipDirectory
      */
     public function members(MemberSubjectType $subjectType, string $subjectId): array;
 
+    public function hasMembership(string $accountId, MemberSubjectType $subjectType, string $subjectId): bool;
+
     public function hasRole(
         string $accountId,
         MemberSubjectType $subjectType,

@@ -54,8 +54,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
      */
     public function stateFor(string $accountId): array
     {
-        $recipient = $this->resolveAccount->handle($accountId);
-        $this->ensurePreferences->handle($recipient);
+        $recipient = $this->ensureAccount($accountId);
 
         $setting = $this->basePreferenceQuery($recipient)->firstOrFail();
         $rules = $this->scopePreferencesFor($recipient)->get();
@@ -150,17 +149,26 @@ final readonly class NotificationSettingsService implements AccountNotificationP
 
     public function syncProfileSettings(string $accountId): void
     {
-        $this->syncProfileSettings->handle($this->resolveAccount->handle($accountId));
+        DB::transaction(function () use ($accountId): void {
+            $this->accounts->lockForUpdate($accountId);
+            $this->syncProfileSettings->handle($this->resolveAccount->handle($accountId));
+        });
     }
 
     public function syncSystemEmailDestination(string $accountId): void
     {
-        $this->syncEmailDestination->handle($this->resolveAccount->handle($accountId));
+        DB::transaction(function () use ($accountId): void {
+            $this->accounts->lockForUpdate($accountId);
+            $this->syncEmailDestination->handle($this->resolveAccount->handle($accountId));
+        });
     }
 
     public function updateLocale(string $accountId, string $locale): void
     {
-        $this->updateLocaleAction->handle($accountId, $locale);
+        DB::transaction(function () use ($accountId, $locale): void {
+            $this->accounts->lockForUpdate($accountId);
+            $this->updateLocaleAction->handle($accountId, $locale);
+        });
     }
 
     public function preferredLocale(string $accountId): string
@@ -187,8 +195,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
 
     public function resolvePolicy(string $accountId, NotificationTrigger $trigger): ResolvedNotificationPolicy
     {
-        $recipient = $this->resolveAccount->handle($accountId);
-        $this->ensurePreferences->handle($recipient);
+        $recipient = $this->ensureAccount($accountId);
 
         $setting = $this->basePreferenceQuery($recipient)->firstOrFail();
         $triggerDefinition = NotificationCatalog::triggerDefinition($trigger);
@@ -224,6 +231,17 @@ final readonly class NotificationSettingsService implements AccountNotificationP
             locale: (string) ($setting->locale ?: app()->getLocale()),
             timezone: NotificationPreferenceNormalizer::userTimezone($recipient->timezone),
         );
+    }
+
+    private function ensureAccount(string $accountId): NotificationRecipientSnapshot
+    {
+        return DB::transaction(function () use ($accountId): NotificationRecipientSnapshot {
+            $this->accounts->lockForUpdate($accountId);
+            $recipient = $this->resolveAccount->handle($accountId);
+            $this->ensurePreferences->handle($recipient);
+
+            return $recipient;
+        });
     }
 
     /**

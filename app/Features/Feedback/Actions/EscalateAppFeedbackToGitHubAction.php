@@ -43,11 +43,13 @@ class EscalateAppFeedbackToGitHubAction
             ]);
         }
 
-        $feedback = DB::transaction(function () use ($feedback): AppFeedback {
+        $feedback = DB::transaction(function () use ($actor, $feedback): AppFeedback {
             $feedback = AppFeedback::query()
                 ->lockForUpdate()
                 ->whereKey($feedback->getKey())
                 ->firstOrFail();
+
+            Gate::forUser($actor)->authorize('escalateToGitHub', $feedback);
 
             if ($feedback->github_escalation_status !== AppFeedbackGitHubStatus::NotRequested) {
                 throw ValidationException::withMessages([
@@ -89,7 +91,7 @@ class EscalateAppFeedbackToGitHubAction
 
             Log::warning('Unable to create a GitHub issue for app feedback.', [
                 'feedback_id' => (string) $feedback->getKey(),
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             throw ValidationException::withMessages([

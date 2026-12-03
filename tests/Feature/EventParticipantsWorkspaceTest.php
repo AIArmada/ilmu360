@@ -3,6 +3,7 @@
 use AIArmada\Events\Contracts\EventRefundEligibility;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use App\Features\Events\Models\Event;
+use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\Participants;
 use App\Features\Registration\Models\EventCheckin;
@@ -230,4 +231,20 @@ it('does not allow an unrelated user to open the participant workspace', functio
     $this->actingAs($user)
         ->get(route('dashboard.events.participants', $event))
         ->assertForbidden();
+});
+
+it('returns the same staff check-in identity for repeated event-level writes', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Repeat Staff', 'repeat-staff@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+    $commands = app(AttendanceCommands::class);
+
+    $first = $commands->recordParticipantCheckIn((string) $event->getKey(), (string) $participant->getKey(), (string) $staff->getKey());
+    $second = $commands->recordParticipantCheckIn((string) $event->getKey(), (string) $participant->getKey(), (string) $staff->getKey());
+
+    expect($first['status'])->toBe('created')
+        ->and($second)->toBe(['status' => 'duplicate', 'checkin_id' => $first['checkin_id']])
+        ->and(EventAttendanceLog::query()->where('event_attendance_id', $first['checkin_id'])->count())->toBe(1);
 });

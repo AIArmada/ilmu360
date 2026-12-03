@@ -15,6 +15,8 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -44,6 +46,10 @@ final readonly class SubmitMembershipApplicationAction
         string $justification,
         array $meta = [],
     ): Model {
+        if (! Str::isUuid($subjectId) || ! Str::isUuid($accountId)) {
+            throw ValidationException::withMessages(['application' => 'Invalid subject or applicant identifier.']);
+        }
+
         return OwnerContext::withOwner(null, fn (): Model => DB::transaction(function () use ($accountId, $justification, $meta, $subjectId, $subjectType): Model {
             $subject = $this->subject($subjectType, $subjectId);
             $account = $this->account($accountId);
@@ -73,12 +79,9 @@ final readonly class SubmitMembershipApplicationAction
         string $subjectId,
         string $accountId,
     ): void {
-        if ($subjectType === MemberSubjectType::Institution || $subjectType === MemberSubjectType::Person) {
-            foreach ($this->membershipDirectory->members($subjectType, $subjectId) as $member) {
-                if ($member->accountId === $accountId) {
-                    throw new RuntimeException('membership_application_already_member');
-                }
-            }
+        if (($subjectType === MemberSubjectType::Institution || $subjectType === MemberSubjectType::Person)
+            && $this->membershipDirectory->hasMembership($accountId, $subjectType, $subjectId)) {
+            throw new RuntimeException('membership_application_already_member');
         }
 
         $subjectMorphClass = (string) $subject->getMorphClass();

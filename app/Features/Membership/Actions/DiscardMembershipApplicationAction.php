@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Features\Membership\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Membership\Enums\ApplicationStatus;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
@@ -27,19 +31,24 @@ final readonly class DiscardMembershipApplicationAction
 
     public function handle(string $applicationId): void
     {
-        OwnerContext::withOwner(null, function () use ($applicationId): void {
+        if (! Str::isUuid($applicationId)) {
+            throw ValidationException::withMessages(['application' => 'Invalid application identifier.']);
+        }
+
+        OwnerContext::withOwner(null, fn () => DB::transaction(function () use ($applicationId): void {
             $applicationClass = MorphModelResolver::resolve('membership_application');
-            $application = $applicationClass::query()->findOrFail($applicationId);
+            $application = $applicationClass::query()->whereKey($applicationId)->lockForUpdate()->firstOrFail();
+
+            if ($application->getAttribute('status') !== ApplicationStatus::Pending) {
+                throw ValidationException::withMessages(['application' => 'Only pending applications can be discarded.']);
+            }
 
             if (! $application instanceof HasMedia) {
                 throw new RuntimeException('Membership applications must support evidence media.');
             }
 
-            try {
-                $this->mediaSyncService->clearCollection($application, 'evidence');
-            } finally {
-                $application->delete();
-            }
-        });
+            $this->mediaSyncService->clearCollection($application, 'evidence');
+            $application->delete();
+        }));
     }
 }

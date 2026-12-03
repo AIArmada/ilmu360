@@ -20,10 +20,10 @@ use App\Platform\Media\StagedUploadFactory;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
-use Throwable;
 
 /**
  * Membership application boundary: account-scoped reads plus submit, discard,
@@ -108,20 +108,16 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
 
     public function submit(SubmitMembershipApplicationInput $input): MembershipApplicationDetail
     {
-        $application = $this->submitApplication->handle(
-            $input->subjectType,
-            $input->subjectId,
-            $input->accountId,
-            $input->justification,
-            $input->meta,
-        );
+        return OwnerContext::withOwner(null, fn (): MembershipApplicationDetail => DB::transaction(function () use ($input): MembershipApplicationDetail {
+            $application = $this->submitApplication->handle(
+                $input->subjectType,
+                $input->subjectId,
+                $input->accountId,
+                $input->justification,
+                $input->meta,
+            );
 
-        try {
-            OwnerContext::withOwner(null, function () use ($application, $input): void {
-                if ($input->evidenceFiles === []) {
-                    return;
-                }
-
+            if ($input->evidenceFiles !== []) {
                 if (! $application instanceof HasMedia) {
                     throw new RuntimeException('Membership applications must support evidence media.');
                 }
@@ -131,20 +127,12 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
                     $input->evidenceFiles,
                 );
 
-                $this->mediaCollectionSync->syncMultiple($application, $files, 'evidence', replace: true);
-            });
-        } catch (Throwable $exception) {
-            try {
-                $this->discardApplication->handle((string) $application->getKey());
-            } catch (Throwable $cleanupException) {
-                report($cleanupException);
+                $this->mediaCollectionSync->syncMultiple($application, $files, 'evidence');
             }
 
-            throw $exception;
-        }
-
-        return $this->find((string) $application->getKey())
-            ?? throw new RuntimeException('Submitted membership application could not be reloaded.');
+            return $this->find((string) $application->getKey())
+                ?? throw new RuntimeException('Submitted membership application could not be reloaded.');
+        }));
     }
 
     public function discard(string $applicationId): void

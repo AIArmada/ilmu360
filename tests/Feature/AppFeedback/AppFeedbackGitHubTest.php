@@ -149,6 +149,11 @@ it('keeps local feedback when github escalation fails', function () {
     expect($feedback->github_escalation_status)->toBe(AppFeedbackGitHubStatus::Unknown)
         ->and($feedback->github_unknown_at)->not->toBeNull()
         ->and($feedback->exists)->toBeTrue();
+
+    Log::shouldHaveReceived('warning')->with('Unable to create a GitHub issue for app feedback.', [
+        'feedback_id' => (string) $feedback->getKey(),
+        'exception' => RuntimeException::class,
+    ])->once();
 });
 
 it('refuses github escalation when the integration is not configured', function () {

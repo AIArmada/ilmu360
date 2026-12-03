@@ -16,6 +16,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -46,6 +47,12 @@ final readonly class RecordEventParticipantCheckInAction
         ?string $occurrenceId = null,
         ?string $sessionId = null,
     ): array {
+        foreach ([$eventId, $participantId, $staffId, $occurrenceId, $sessionId] as $id) {
+            if ($id !== null && ! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Invalid attendance identifier.');
+            }
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $participantClass = MorphModelResolver::resolve('event_registration_participant');
         $userClass = MorphModelResolver::resolve('user');
@@ -68,14 +75,28 @@ final readonly class RecordEventParticipantCheckInAction
         /** @var class-string<EventRegistration> $registrationClass */
         $registrationClass = MorphModelResolver::resolve('registration');
 
-        $registration = $registrationClass::query()
-            ->whereKey($participant->event_registration_id)
-            ->where('event_id', $event->getKey())
-            ->firstOrFail();
+        return DB::transaction(function () use ($registrationClass, $event, $participant, $staff, $occurrenceId, $sessionId): array {
+            $registration = $registrationClass::query()
+                ->whereKey($participant->event_registration_id)
+                ->where('event_id', $event->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        // The package check-in service intentionally works at occurrence or
-        // session scope. An event-level staff action is the overall attendance
-        // record and must not be silently attached to the primary occurrence.
+            return $this->recordLocked($event, $participant, $registration, $staff, $occurrenceId, $sessionId);
+        });
+    }
+
+    /**
+     * @return array{status: 'created'|'duplicate', checkin_id: string}
+     */
+    private function recordLocked(
+        PackageEvent $event,
+        EventRegistrationParticipant $participant,
+        EventRegistration $registration,
+        Model&Authenticatable $staff,
+        ?string $occurrenceId,
+        ?string $sessionId,
+    ): array {
         if ($sessionId === null && $occurrenceId === null) {
             $existingAttendance = $this->findActiveEventScopeAttendance($event, $participant);
 
@@ -86,24 +107,20 @@ final readonly class RecordEventParticipantCheckInAction
                 return ['status' => 'duplicate', 'checkin_id' => (string) $existingAttendance->getKey()];
             }
 
-            $checkinId = DB::transaction(function () use ($event, $participant, $staff, $registration): string {
-                $checkinId = $this->updateAttendance->handle(
-                    eventId: (string) $event->getKey(),
-                    participantId: (string) $participant->getKey(),
-                    status: EventAttendanceStatus::Attended->value,
-                    actorId: (string) $staff->getKey(),
-                    source: 'staff_manual',
-                );
+            $checkinId = $this->updateAttendance->handle(
+                eventId: (string) $event->getKey(),
+                participantId: (string) $participant->getKey(),
+                status: EventAttendanceStatus::Attended->value,
+                actorId: (string) $staff->getKey(),
+                source: 'staff_manual',
+            );
 
-                $this->attribution->recordStaffCheckIn(
-                    checkinId: $checkinId,
-                    eventId: (string) $event->getKey(),
-                    staffId: (string) $staff->getKey(),
-                    registrationId: (string) $registration->getKey(),
-                );
-
-                return $checkinId;
-            });
+            $this->attribution->recordStaffCheckIn(
+                checkinId: $checkinId,
+                eventId: (string) $event->getKey(),
+                staffId: (string) $staff->getKey(),
+                registrationId: (string) $registration->getKey(),
+            );
 
             return ['status' => 'created', 'checkin_id' => $checkinId];
         }
@@ -123,70 +140,64 @@ final readonly class RecordEventParticipantCheckInAction
         $existingAbsence = $this->findActiveAbsence($event, $participant, $occurrenceId, $sessionId);
 
         if ($existingAbsence instanceof EventAttendance) {
-            $checkinId = DB::transaction(function () use ($event, $participant, $staff, $occurrenceId, $sessionId, $existingAbsence, $registration): string {
-                $checkinId = $this->updateAttendance->handle(
-                    eventId: (string) $event->getKey(),
-                    participantId: (string) $participant->getKey(),
-                    status: EventAttendanceStatus::Attended->value,
-                    actorId: (string) $staff->getKey(),
-                    occurrenceId: $occurrenceId,
-                    sessionId: $sessionId,
-                    note: $existingAbsence->notes,
-                    source: 'staff_manual',
-                );
+            $checkinId = $this->updateAttendance->handle(
+                eventId: (string) $event->getKey(),
+                participantId: (string) $participant->getKey(),
+                status: EventAttendanceStatus::Attended->value,
+                actorId: (string) $staff->getKey(),
+                occurrenceId: $occurrenceId,
+                sessionId: $sessionId,
+                note: $existingAbsence->notes,
+                source: 'staff_manual',
+            );
 
-                $this->attribution->recordStaffCheckIn(
-                    checkinId: $checkinId,
-                    eventId: (string) $event->getKey(),
-                    staffId: (string) $staff->getKey(),
-                    registrationId: (string) $registration->getKey(),
-                );
-
-                return $checkinId;
-            });
+            $this->attribution->recordStaffCheckIn(
+                checkinId: $checkinId,
+                eventId: (string) $event->getKey(),
+                staffId: (string) $staff->getKey(),
+                registrationId: (string) $registration->getKey(),
+            );
 
             return ['status' => 'created', 'checkin_id' => $checkinId];
         }
 
-        return DB::transaction(function () use ($event, $participant, $registration, $occurrenceId, $sessionId, $staff): array {
-            /** @var class-string<EventAttendance> $checkinClass */
-            $checkinClass = MorphModelResolver::resolve('checkin');
-            $passId = $this->resolvePassId($participant, $occurrenceId, $sessionId);
-            $result = $this->checkIns->checkInWithResult([
-                'event_id' => (string) $event->getKey(),
-                'event_occurrence_id' => $occurrenceId,
-                'event_session_id' => $sessionId,
-                'event_registration_id' => (string) $registration->getKey(),
-                'event_registration_participant_id' => (string) $participant->getKey(),
-                'pass_id' => $passId,
-                'attendance_type' => EventAttendanceStatus::Attended->value,
-                'check_in_source' => 'staff_manual',
-                'verified_by_user_id' => (string) $staff->getKey(),
-                'performed_by_type' => $staff->getMorphClass(),
-                'performed_by_id' => (string) $staff->getKey(),
-                'metadata' => [
-                    'staff_assisted' => true,
-                ],
-            ]);
+        /** @var class-string<EventAttendance> $checkinClass */
+        $checkinClass = MorphModelResolver::resolve('checkin');
+        $passId = $this->resolvePassId($participant, $occurrenceId, $sessionId);
+        $result = $this->checkIns->checkInWithResult([
+            'event_id' => (string) $event->getKey(),
+            'event_occurrence_id' => $occurrenceId,
+            'event_session_id' => $sessionId,
+            'event_registration_id' => (string) $registration->getKey(),
+            'event_registration_participant_id' => (string) $participant->getKey(),
+            'pass_id' => $passId,
+            'attendance_type' => EventAttendanceStatus::Attended->value,
+            'check_in_source' => 'staff_manual',
+            'verified_by_user_id' => (string) $staff->getKey(),
+            'performed_by_type' => $staff->getMorphClass(),
+            'performed_by_id' => (string) $staff->getKey(),
+            'metadata' => [
+                'staff_assisted' => true,
+            ],
+        ]);
 
-            $checkin = $checkinClass::query()->findOrFail($result->attendance->id);
+        $checkin = $checkinClass::query()->findOrFail($result->attendance->id);
 
-            if ($result->created) {
-                $checkin->refresh();
+        if ($result->created) {
+            $checkin->refresh();
 
-                $this->attribution->recordStaffCheckIn(
-                    checkinId: (string) $checkin->getKey(),
-                    eventId: (string) $event->getKey(),
-                    staffId: (string) $staff->getKey(),
-                    registrationId: (string) $registration->getKey(),
-                );
-            }
+            $this->attribution->recordStaffCheckIn(
+                checkinId: (string) $checkin->getKey(),
+                eventId: (string) $event->getKey(),
+                staffId: (string) $staff->getKey(),
+                registrationId: (string) $registration->getKey(),
+            );
+        }
 
-            return [
-                'status' => $result->created ? 'created' : 'duplicate',
-                'checkin_id' => (string) $checkin->getKey(),
-            ];
-        });
+        return [
+            'status' => $result->created ? 'created' : 'duplicate',
+            'checkin_id' => (string) $checkin->getKey(),
+        ];
     }
 
     private function findActiveEventScopeAttendance(
@@ -203,6 +214,7 @@ final readonly class RecordEventParticipantCheckInAction
             ->whereNull('event_session_id')
             ->whereNull('cancelled_at')
             ->latest('created_at')
+            ->orderByDesc('id')
             ->first();
     }
 
@@ -227,6 +239,7 @@ final readonly class RecordEventParticipantCheckInAction
                 fn ($query) => $query->where('event_session_id', $sessionId),
             )
             ->latest('created_at')
+            ->orderByDesc('id')
             ->first();
     }
 

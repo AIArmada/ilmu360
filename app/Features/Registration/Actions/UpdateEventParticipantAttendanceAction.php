@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -55,8 +56,12 @@ final readonly class UpdateEventParticipantAttendanceAction
 
         $this->assertParticipantBelongsToEvent($event, $participant);
 
+        if (($sessionId !== null && ! Str::isUuid($sessionId)) || ($occurrenceId !== null && ! Str::isUuid($occurrenceId))) {
+            throw new InvalidArgumentException('Invalid attendance scope identifier.');
+        }
+
         if ($sessionId !== null) {
-            $this->assertSessionBelongsToScope($event, $occurrenceId, $sessionId);
+            $occurrenceId = $this->resolveSessionOccurrence($event, $occurrenceId, $sessionId);
         } elseif ($occurrenceId !== null) {
             $this->assertOccurrenceBelongsToEvent($event, $occurrenceId);
         }
@@ -163,8 +168,12 @@ final readonly class UpdateEventParticipantAttendanceAction
 
         $this->assertParticipantBelongsToEvent($event, $participant);
 
+        if (($sessionId !== null && ! Str::isUuid($sessionId)) || ($occurrenceId !== null && ! Str::isUuid($occurrenceId))) {
+            throw new InvalidArgumentException('Invalid attendance scope identifier.');
+        }
+
         if ($sessionId !== null) {
-            $this->assertSessionBelongsToScope($event, $occurrenceId, $sessionId);
+            $occurrenceId = $this->resolveSessionOccurrence($event, $occurrenceId, $sessionId);
         } elseif ($occurrenceId !== null) {
             $this->assertOccurrenceBelongsToEvent($event, $occurrenceId);
         }
@@ -238,6 +247,12 @@ final readonly class UpdateEventParticipantAttendanceAction
         string $participantId,
         string $actorId,
     ): array {
+        foreach ([$eventId, $participantId, $actorId] as $id) {
+            if (! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Invalid attendance identifier.');
+            }
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $participantClass = MorphModelResolver::resolve('event_registration_participant');
         $userClass = MorphModelResolver::resolve('user');
@@ -285,15 +300,17 @@ final readonly class UpdateEventParticipantAttendanceAction
         }
     }
 
-    private function assertSessionBelongsToScope(PackageEvent $event, ?string $occurrenceId, string $sessionId): void
+    private function resolveSessionOccurrence(PackageEvent $event, ?string $occurrenceId, string $sessionId): string
     {
         $session = $event->sessions()
             ->whereKey($sessionId)
             ->first();
 
-        if ($session === null || ($occurrenceId !== null && (string) $session->event_occurrence_id !== $occurrenceId)) {
+        if ($session === null || ! Str::isUuid((string) $session->event_occurrence_id) || ($occurrenceId !== null && (string) $session->event_occurrence_id !== $occurrenceId)) {
             throw new InvalidArgumentException('The selected session does not belong to this event occurrence.');
         }
+
+        return (string) $session->event_occurrence_id;
     }
 
     private function lockRegistration(PackageEvent $event, EventRegistrationParticipant $participant): EventRegistration

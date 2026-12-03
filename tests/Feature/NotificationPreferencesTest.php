@@ -5,6 +5,7 @@ use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
+use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
@@ -279,3 +280,24 @@ it('rejects malformed nested notification preferences before persisting changes'
     'invalid flag' => [['families' => ['event_updates' => ['enabled' => 'false']]], 'families.event_updates.enabled'],
     'invalid cadence' => [['families' => ['event_updates' => ['cadence' => 'invalid']]], 'families.event_updates.cadence'],
 ]);
+
+it('keeps one system email destination synchronized with the current account address', function (): void {
+    $user = User::factory()->create(['email' => 'old-address@example.test']);
+    $settings = app(AccountNotificationPreferences::class);
+    $accountId = (string) $user->getKey();
+    $settings->stateFor($accountId);
+
+    $user->forceFill(['email' => 'new-address@example.test', 'email_verified_at' => null])->save();
+    $settings->syncProfileSettings($accountId);
+    $settings->syncSystemEmailDestination($accountId);
+
+    $destinations = CommunicationDestination::query()
+        ->where('recipient_type', $user->getMorphClass())
+        ->where('recipient_id', $accountId)
+        ->where('channel', 'email')
+        ->get();
+
+    expect($destinations)->toHaveCount(1)
+        ->and($destinations->first()?->address)->toBe('new-address@example.test')
+        ->and($destinations->first()?->status)->toBe('inactive');
+});

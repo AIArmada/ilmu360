@@ -114,6 +114,22 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
         return $records;
     }
 
+    public function hasMembership(string $accountId, MemberSubjectType $subjectType, string $subjectId): bool
+    {
+        if (! Str::isUuid($accountId) || ! Str::isUuid($subjectId)) {
+            return false;
+        }
+
+        [$table, $subjectKey] = $this->subjectTable($subjectType);
+
+        return DB::table($table)
+            ->where('user_id', $accountId)
+            ->where($subjectKey, $subjectId)
+            ->whereNotNull('role')
+            ->where('role', '!=', '')
+            ->exists();
+    }
+
     public function hasRole(
         string $accountId,
         MemberSubjectType $subjectType,

@@ -8,6 +8,7 @@ use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipApplications;
+use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Api\SubmitMembershipApplicationInput;
@@ -266,4 +267,29 @@ it('rejects malformed account and invitation identifiers before database lookups
         ->and($invitations->pendingForSubject(MemberSubjectType::Institution, 'invalid'))->toBeEmpty()
         ->and($invitations->recentForSubject(MemberSubjectType::Institution, 'invalid'))->toBeEmpty()
         ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, 'invalid', 'email', 'person@example.test'))->toBeFalse();
+});
+
+it('checks membership by account and subject without loading the full member directory', function (): void {
+    $institution = Institution::factory()->create();
+    $member = User::factory()->create();
+    $other = User::factory()->create();
+    addTestMember($institution, $member, 'editor');
+    $directory = app(MembershipDirectory::class);
+
+    expect($directory->hasMembership((string) $member->getKey(), MemberSubjectType::Institution, (string) $institution->getKey()))->toBeTrue()
+        ->and($directory->hasMembership((string) $other->getKey(), MemberSubjectType::Institution, (string) $institution->getKey()))->toBeFalse()
+        ->and($directory->hasMembership('invalid', MemberSubjectType::Institution, (string) $institution->getKey()))->toBeFalse();
+});
+
+it('does not discard an application after it has been reviewed', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('super_admin');
+    $claim = submitMembershipApplicationClaim($institution, $claimant, 'I help manage this institution.');
+    $applications = app(MembershipApplications::class);
+    $applications->reject((string) $claim->getKey(), (string) $reviewer->getKey());
+
+    expect(fn () => $applications->discard((string) $claim->getKey()))->toThrow(ValidationException::class)
+        ->and($claim->refresh()->status)->toBe(ApplicationStatus::Rejected);
 });
