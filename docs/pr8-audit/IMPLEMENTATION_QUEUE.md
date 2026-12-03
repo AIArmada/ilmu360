@@ -12,7 +12,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | IMPLEMENTED | [Specification](agents/09-findings.md#a09-002) |
 | A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | IMPLEMENTED | [Specification](agents/05-findings.md#a05-001) |
 | A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | IMPLEMENTED | [Specification](agents/10-findings.md#a10-002) |
-| A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
+| A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | IMPLEMENTED | [Specification](agents/10-findings.md#a10-003) |
 | A09-003 | 09 | Medium | Route web saved-search deletion through attribution reversal | IMPLEMENTED | [Specification](agents/09-findings.md#a09-003) |
 | A09-004 | 09 | Medium | Validate web saved-search prefill and preserve canonical filter keys | IMPLEMENTED | [Specification](agents/09-findings.md#a09-004) |
 | A09-005 | 09 | Low | Render saved-search filter labels using the saved search context | IMPLEMENTED | [Specification](agents/09-findings.md#a09-005) |
@@ -41,7 +41,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | IMPLEMENTED | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
 | A03-011 | 03 | High | Serve membership evidence through an authorized private path | READY | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
 | A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | IMPLEMENTED | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
-| A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | READY | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
+| A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | IMPLEMENTED | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
 | A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | IMPLEMENTED | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
 | A07-002 | 07 | Medium | Reject vetoed organization address mutations atomically | READY | [Specification](agents/07-findings.md#a07-002--reject-vetoed-organization-address-mutations-atomically) |
 | A08-004 | 08 | Medium | Reuse the prayer-day cache lookup within one preview | READY | [Specification](agents/08-findings.md#a08-004--reuse-the-prayer-day-cache-lookup-within-one-preview) |

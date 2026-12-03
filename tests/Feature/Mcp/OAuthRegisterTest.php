@@ -101,3 +101,27 @@ it('rejects invalid or oversized redirect URI registrations without persisting c
     'userinfo' => [['https://user@chatgpt.com/callback']],
     'non-list' => [['callback' => 'https://chatgpt.com/callback']],
 ]);
+
+it('limits OAuth registration attempts by network identity before allocating clients', function (): void {
+    config()->set('mcp.rate_limits.oauth_registration', 2);
+    config()->set('mcp.redirect_domains', ['https://chatgpt.com']);
+    $payload = ['client_name' => 'Connector', 'redirect_uris' => ['https://chatgpt.com/callback']];
+    $before = Client::query()->count();
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
+    $this->postJson('/oauth/mcp/register', $payload)->assertOk();
+    $this->postJson('/oauth/mcp/register', $payload)->assertOk();
+    $this->postJson('/oauth/mcp/register', $payload)
+        ->assertStatus(429)
+        ->assertHeader('Retry-After')
+        ->assertJsonPath('error', 'temporarily_unavailable');
+
+    expect(Client::query()->count())->toBe($before + 2);
+
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.11']);
+    $this->postJson('/oauth/mcp/register', $payload)->assertOk();
+    $this->travel(61)->seconds();
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
+    $this->postJson('/oauth/mcp/register', $payload)->assertOk();
+    expect(Client::query()->count())->toBe($before + 4);
+});

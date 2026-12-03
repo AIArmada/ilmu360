@@ -37,6 +37,7 @@ $customSchemes = array_values(array_unique($parseList(env('MCP_CUSTOM_SCHEMES'))
 return [
 
     'rate_limits' => [
+        'oauth_registration' => 10,
         'admin' => ['requests' => 120, 'write' => 30, 'expensive' => 10],
         'member' => ['requests' => 90, 'write' => 20, 'expensive' => 5],
     ],

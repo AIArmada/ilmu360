@@ -10,6 +10,5 @@ Route::middleware(['api', 'auth:sanctum'])
     ->name('api.client.')
     ->group(function (): void {
         Route::post('/github-issues', [GitHubIssueController::class, 'store'])
-            ->middleware('throttle:github-issues')
             ->name('github-issues.store');
     });

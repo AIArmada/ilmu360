@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Mcp\EntryPoints\Http;
 
+use App\Shared\Cache\WriteAttemptBudget;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,15 @@ class OAuthRegisterController extends BaseOAuthRegisterController
     #[\Override]
     public function __invoke(Request $request): JsonResponse
     {
+        $retryAfter = app(WriteAttemptBudget::class)->consume('mcp-oauth-register:'.hash('sha256', (string) $request->ip()), max(1, (int) config('mcp.rate_limits.oauth_registration', 10)), 60);
+
+        if ($retryAfter !== null) {
+            return response()->json([
+                'error' => 'temporarily_unavailable',
+                'error_description' => 'Too many client registration attempts.',
+            ], 429, ['Retry-After' => (string) $retryAfter]);
+        }
+
         $validator = Validator::make($request->all(), [
             'client_name' => ['nullable', 'string', 'min:1', 'max:255', 'required_without:name'],
             'name' => ['nullable', 'string', 'min:1', 'max:255', 'required_without:client_name'],

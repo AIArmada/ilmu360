@@ -33,7 +33,7 @@ class GitHubIssueController extends Controller
                 requestId: $requestId,
             );
         } catch (GitHubIssueReportingException $exception) {
-            return response()->json([
+            $response = response()->json([
                 'error' => [
                     'code' => $exception->errorCode,
                     'message' => $exception->getMessage(),
@@ -43,6 +43,12 @@ class GitHubIssueController extends Controller
                     'request_id' => $requestId,
                 ],
             ], $exception->status);
+
+            if ($exception->status === 429 && is_int($exception->details['retry_after'] ?? null)) {
+                $response->header('Retry-After', (string) $exception->details['retry_after']);
+            }
+
+            return $response;
         }
 
         return response()->json([
