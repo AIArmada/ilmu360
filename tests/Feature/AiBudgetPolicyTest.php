@@ -160,7 +160,7 @@ it('reconciles only confirmed unique provider evidence and retains unresolved re
     $budget = app(AiBudget::class);
     $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
     $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
-    $actor = App\Models\User::factory()->create();
+    $actor = User::factory()->create();
     $first = $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
     $second = $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
 
@@ -200,7 +200,7 @@ it('links a late invocation to the same manually reconciled provider response wi
     $budget = app(AiBudget::class);
     $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
     $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
-    $actor = App\Models\User::factory()->create();
+    $actor = User::factory()->create();
     $id = (string) $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
 
     $reservations->reconcile($id, 'openai', 'resp_late', 0.25, (string) $actor->getKey());
@@ -223,7 +223,7 @@ it('retains provider evidence for unknown costs until matching reconciliation', 
     $budget = app(AiBudget::class);
     $context = app(App\Features\Ai\Services\AiBudgetReservationContext::class);
     $reservations = app(App\Features\Ai\Actions\ManageAiBudgetReservationAction::class);
-    $actor = App\Models\User::factory()->create();
+    $actor = User::factory()->create();
     $id = (string) $budget->execute('event_media_extraction', 'openai', 'test', 0.75, fn () => $context->current());
 
     $reservations->recordInvocation($id, 'unknown-cost', 'resp_unknown', static fn (): ?float => null);
