@@ -337,12 +337,10 @@ class AiCostResolver
             $query->where(fn ($nested) => $nested->whereNull('tier')->orWhere('tier', '*'));
         }
 
-        $candidates = $query->get();
-
         $best = null;
         $bestScore = -INF;
 
-        foreach ($candidates as $candidate) {
+        foreach ($query->cursor() as $candidate) {
             $score = $this->scorePricingCandidate(
                 candidate: $candidate,
                 provider: $normalizedProvider,

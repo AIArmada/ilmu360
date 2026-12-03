@@ -85,6 +85,7 @@ it('records token usage and cost for prompted agents using pricing catalog', fun
         ->and($usageLog->cache_read_input_tokens)->toBe(50)
         ->and($usageLog->reasoning_tokens)->toBe(25)
         ->and($usageLog->total_tokens)->toBe(1675)
+        ->and($usageLog->currency)->toBe('USD')
         ->and($usageLog->cost_usd)->toBe('0.00520000')
         ->and($usageLog->meta)->toMatchArray([
             'event_class' => AgentPrompted::class,

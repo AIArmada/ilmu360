@@ -343,7 +343,7 @@ class RecordAiUsageAction
             'reasoning_tokens' => $normalizedTokenData['reasoning_tokens'],
             'total_tokens' => $totalTokens,
             'cost_usd' => $costResolution['cost_usd'],
-            'currency' => $this->currency(),
+            'currency' => 'USD',
             'user_id' => $this->resolveUserId(),
             'meta' => $meta,
         ];
@@ -430,17 +430,6 @@ class RecordAiUsageAction
         }
 
         return trim($model);
-    }
-
-    protected function currency(): string
-    {
-        $configuredCurrency = config('ai.usage_tracking.currency', 'USD');
-
-        if (! is_string($configuredCurrency) || $configuredCurrency === '') {
-            return 'USD';
-        }
-
-        return strtoupper(trim($configuredCurrency));
     }
 
     protected function resolveUserId(): ?string
