@@ -308,7 +308,7 @@ it('does not record attendance corrections or logs when saving the attendance is
     $participantId = (string) $participant->getKey();
     $staffId = (string) $staff->getKey();
     $id = $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::Attended->value, $staffId);
-    \Illuminate\Support\Facades\Event::listen('eloquent.saving: '.EventCheckin::class, static fn (EventCheckin $checkin): ?bool => $checkin->getKey() === $id ? false : null);
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.EventCheckin::class, static fn (EventCheckin $checkin): ?bool => $checkin->getKey() === $id ? false : null);
 
     expect(fn () => $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::DidNotAttend->value, $staffId))
         ->toThrow(RuntimeException::class, 'Attendance update failed.')

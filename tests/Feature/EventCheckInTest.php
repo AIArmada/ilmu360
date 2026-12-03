@@ -235,11 +235,11 @@ it('does not notify a self check-in that is rolled back by the enclosing transac
         'starts_at' => now()->addHour(),
     ]);
     $event->accessPolicy()->delete();
-    $notifier = Mockery::mock(\App\Features\Registration\Api\CheckInNotifier::class);
+    $notifier = Mockery::mock(App\Features\Registration\Api\CheckInNotifier::class);
     $notifier->shouldNotReceive('notifyConfirmed');
-    $this->app->instance(\App\Features\Registration\Api\CheckInNotifier::class, $notifier);
+    $this->app->instance(App\Features\Registration\Api\CheckInNotifier::class, $notifier);
 
-    expect(fn () => \Illuminate\Support\Facades\DB::transaction(function () use ($event, $user): void {
+    expect(fn () => Illuminate\Support\Facades\DB::transaction(function () use ($event, $user): void {
         app(AttendanceCommands::class)->recordSelfCheckIn((string) $event->getKey(), (string) $user->getKey(), null, 'self_reported');
 
         throw new RuntimeException('Rollback check-in.');
