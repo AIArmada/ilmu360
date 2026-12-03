@@ -1,0 +1,57 @@
+<?php
+
+use App\Features\DonationChannels\Actions\RestoreDonationChannelVerifierAction;
+use App\Features\DonationChannels\Models\DonationChannel;
+use App\Features\Institutions\Actions\RestoreInstitutionVerifierAction;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Actions\RestorePersonVerifierAction;
+use App\Features\Persons\Models\Person;
+use App\Features\Places\Actions\Venues\RestoreVenueVerifierAction;
+use App\Features\Places\Models\Venue;
+use App\Features\References\Actions\RestoreReferenceVerifierAction;
+use App\Features\References\Models\Reference;
+use App\Models\User;
+
+it('restores directory verifier IDs without accepting malformed IDs or replacing existing verifiers', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $institution = Institution::factory()->create(['verified_by' => null]);
+    $person = Person::factory()->create(['verified_by' => null]);
+    $venue = Venue::factory()->create(['verified_by' => null]);
+    $reference = Reference::factory()->create(['verified_by' => null]);
+    $reassigned = Person::factory()->create(['verified_by' => $other->id]);
+    $unselected = Person::factory()->create(['verified_by' => null]);
+
+    app(RestoreInstitutionVerifierAction::class)->handle((string) $user->id, [(string) $institution->id, 'invalid']);
+    app(RestorePersonVerifierAction::class)->handle((string) $user->id, [(string) $person->id, (string) $reassigned->id, (string) $person->id, 'invalid']);
+    app(RestoreVenueVerifierAction::class)->handle((string) $user->id, [(string) $venue->id, 'invalid']);
+    app(RestoreReferenceVerifierAction::class)->handle((string) $user->id, [(string) $reference->id, 'invalid']);
+
+    expect($institution->refresh()->verified_by)->toBe($user->id)
+        ->and($person->refresh()->verified_by)->toBe($user->id)
+        ->and($venue->refresh()->verified_by)->toBe($user->id)
+        ->and($reference->refresh()->verified_by)->toBe($user->id)
+        ->and($reassigned->refresh()->verified_by)->toBe($other->id)
+        ->and($unselected->refresh()->verified_by)->toBeNull();
+});
+
+it('restores donation channel verifier IDs across batches without changing unrelated or reassigned rows', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $attributes = [
+        'donatable_type' => $institution->getMorphClass(),
+        'donatable_id' => $institution->id,
+        'verified_by' => null,
+    ];
+    $channels = DonationChannel::factory()->bankAccount()->count(501)->createQuietly($attributes);
+    $unselected = DonationChannel::factory()->bankAccount()->createQuietly($attributes);
+    $reassigned = DonationChannel::factory()->bankAccount()->createQuietly(array_replace($attributes, ['verified_by' => $other->id]));
+    $ids = $channels->map(static fn (DonationChannel $channel): string => (string) $channel->getKey())->all();
+
+    app(RestoreDonationChannelVerifierAction::class)->handle((string) $user->id, [...$ids, $ids[0], (string) $reassigned->id, 'invalid']);
+
+    expect(DonationChannel::query()->whereKey($ids)->where('verified_by', $user->id)->count())->toBe(501)
+        ->and($unselected->refresh()->verified_by)->toBeNull()
+        ->and($reassigned->refresh()->verified_by)->toBe($other->id);
+});

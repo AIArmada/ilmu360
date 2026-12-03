@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Persons\Actions;
 
 use App\Features\Persons\Models\Person;
+use Illuminate\Support\Str;
 
 final readonly class RestorePersonVerifierAction
 {
@@ -13,13 +14,14 @@ final readonly class RestorePersonVerifierAction
      */
     public function handle(string $accountId, array $personIds): void
     {
-        if ($personIds === []) {
-            return;
-        }
+        $personIds = array_values(array_unique(array_filter($personIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        sort($personIds);
 
-        Person::query()
-            ->whereKey($personIds)
-            ->whereNull('verified_by')
-            ->update(['verified_by' => $accountId]);
+        foreach (array_chunk($personIds, 500) as $batch) {
+            Person::query()
+                ->whereKey($batch)
+                ->whereNull('verified_by')
+                ->update(['verified_by' => $accountId]);
+        }
     }
 }
