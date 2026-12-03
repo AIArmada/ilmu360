@@ -168,7 +168,7 @@ app/Platform/Routing/PublicSlugRegistry.php	101b13924dfdd784c1947c9b4151f87631de
 app/Platform/Routing/PublicSlugResource.php	cb0e49948e046ce0f816dddd5110ecc709cf1a70	SOURCE	NO	PENDING		
 app/Platform/Routing/SitemapUrlProvider.php	5800a1971974a498fe5e3b38bb22026d14fc1f8f	SOURCE	NO	PENDING		
 app/Providers/FortifyServiceProvider.php	1055af24c84775d3e9c1da505debbf14d2d5d0c6	SOURCE	NO	PENDING		
-app/Providers/RateLimitServiceProvider.php	4b0358ceb18916a4e3199292255cdc20f753d010	SOURCE	YES	PENDING		
+app/Providers/RateLimitServiceProvider.php	4b0358ceb18916a4e3199292255cdc20f753d010	SOURCE	YES	IN_PROGRESS	4b0358ceb18916a4e3199292255cdc20f753d010	A10-003: targeted transport-rate-limit review; full-file review pending
 app/Shared/Auth/AccountActor.php	aec05872c0a25537a4a5a6ace5d6174f4b3bac5b	SOURCE	NO	PENDING		
 app/Shared/Auth/AccountDirectory.php	2842a1480c4e05a82101715f0ea9b91738392c3a	SOURCE	NO	PENDING		
 app/Shared/Auth/AccountLifecycleContributor.php	ece7cd62badaee6f265494a3a484bb4bc8b068ae	SOURCE	NO	PENDING		

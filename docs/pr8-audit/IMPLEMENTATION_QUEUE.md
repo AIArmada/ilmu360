@@ -14,6 +14,9 @@ Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed 
 
 | A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | READY | [Specification](agents/05-findings.md#a05-001) |
 
+| A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
+| A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
+
 ## Workflow
 
 READY → CLAIMED → IMPLEMENTED → REVIEWED → VERIFIED. BLOCKED or CHANGES_REQUESTED may occur at any stage. Only the lead auditor sets REVIEWED; final verification requires actual CI/test evidence at the integrated revision. Implementation agents report the exact commit, touched paths, commands, pass/fail results and deviations. The coordinator integrates without overwriting concurrent work. Keep scope limited to the ticket. No speculative refactors or backward compatibility.

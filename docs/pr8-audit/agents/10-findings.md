@@ -23,6 +23,28 @@ Tests: preserve USD usage log assertions and existing tests proving non-USD ledg
 
 Implementation agent: record commit, commands/results and blockers here. Independent lead-auditor approval is pending.
 
+### A10-002
+
+**Reject malformed successful GitHub issue creation responses** — Medium; READY specification held until Wave 2. Evidence at `52c4fccf12fc4ec6ae42b2e7d0ae294713452b99`.
+
+`app/Features/GitHubIssues/Persistence/GitHubIssueReporter.php` — `createPlainIssue`, `createAdminIssue`, `normalizeIssueResponse`.
+
+Root cause: any 2xx is considered successful and normalization casts missing number/title/url/html_url to 0/empty strings (or coerces invalid values). A 204 or malformed 201 therefore produces a false successful local 201/MCP response, possibly prompting duplicate issue creation or emitting an unsafe link. The existing fixtures have proper 201 status and typed data; no current malformed-success test was observed.
+
+Implementation: require a valid created response (201, positive integer issue number, nonempty string title and valid absolute HTTPS API and browser issue URLs consistent with the configured repository/number and allowed GitHub API/web origins). Respect legitimate configured GitHub Enterprise origins if supported by the existing config; do not invent support. Reject unexpected successful status or malformed/unsafe body with a sanitized GitHubIssueReportingException (502; stable explicit response-invalid/creation-unconfirmed reason). No raw upstream body or credentials. No retry after malformed success, because the remote issue might exist. Preserve existing recognized 400/422 candidate-model fallback only and all connection-failure behavior.
+
+Regression: extend tests/Feature/Api/Frontend/GitHubIssueReportApiTest.php with 204, 201 empty/invalid shape, nonpositive/wrong-type number and unsafe/mismatched link examples; assert non-success response, sanitized error, exactly one upstream request. Cover both plain and Copilot-configured paths and at least one MCP mapping. Retain valid 201 and configured model fallback regressions. No runtime tests executed.
+
+### A10-003
+
+**Enforce shared issue submission budget across HTTP and MCP** — High (external write abuse/cost, not authentication bypass); READY specification held until Wave 2. Evidence at `52c4fccf12fc4ec6ae42b2e7d0ae294713452b99`.
+
+`app/Providers/RateLimitServiceProvider.php` defines a dedicated github-issues limit of 3 per hour per user/IP. `app/Features/GitHubIssues/Routes/api.php` applies it only to HTTP. `routes/ai.php` applies generic admin/member MCP limits, with create-github-issue classified merely as a write (default 30/minute). Both MCP tools directly call the same SubmitGitHubIssueReport action without the dedicated limiter. The same authenticated account can bypass the deliberately lower issue-specific ceiling using MCP; admin and member audience keys are also separate. Existing feedback-ban parity does not address this external side effect.
+
+Implementation: move the issue-specific limit to one canonical, atomic pre-submission boundary shared by the HTTP and both MCP entry points, using the authenticated actor's immutable account ID and one common key (not transport, audience, request ID or client IP for authenticated actors). Enforce existing 3 attempts/hour; do not count one issue multiple times when the internal reporter legitimately retries a rejected model. Count attempts before external I/O so ambiguous upstream outcomes still consume budget. Reject with stable sanitized rate-limit error and HTTP 429/retry metadata where supported; preserve general MCP rate limiting. Remove the duplicate HTTP-only issue limiter or otherwise ensure it is not double-charged; no compatibility aliases. Use a proven atomic limiter/lock strategy compatible with the configured production Redis/cache store; ensure races cannot exceed the budget. Coordinate shared RateLimitServiceProvider and route edits with coordinator and owners 12/14.
+
+Regression: same actor successfully submits via mixed API and member/admin MCP until combined allowance reached; fourth attempt rejected before HTTP client invocation; separate actor unaffected; after expiry allowance resets; ambiguous upstream failure consumes attempt; one logical admin issue with model rejection/fallback consumes one allowance; exercise concurrent attempts using a supported real-driver fixture. Preserve authentication and ban checks before attempts, no new external calls after rejection. No runtime tests executed.
+
 ## Cross-agent requests
 
 | Request | Owning agent | Paths / contract | Status |
@@ -31,3 +53,7 @@ Implementation agent: record commit, commands/results and blockers here. Indepen
 ## Checkpoints
 
 Record actual reviewed coverage, commits, commands/results, blockers and remaining scope here. Keep file-level status in the TSV; do not mark all files reviewed based on a partial pass.
+
+### Wave 1 checkpoint — GitHubIssues
+
+All 20 files in app/Features/GitHubIssues inspected at `52c4fccf12fc4ec6ae42b2e7d0ae294713452b99`; also examined actual HTTP/MCP routes, RateLimitServiceProvider, MCP provider and API regression fixtures. A10-002 and A10-003 confirmed. Follow up on external reporting privacy contract, MCP schema/validation parity, and generic MCP batch-rate limiting when reviewing their owning sections. No runtime tests executed.
