@@ -22,7 +22,7 @@ use Ysfkaya\FilamentPhoneInput\PhoneInputNumberType;
 
 beforeEach(function (): void {
     Storage::fake('public');
-    Storage::fake(\App\Platform\Media\MediaEvidence::PRIVATE_DISK);
+    Storage::fake(App\Platform\Media\MediaEvidence::PRIVATE_DISK);
     config()->set('media-library.disk_name', 'public');
 });
 

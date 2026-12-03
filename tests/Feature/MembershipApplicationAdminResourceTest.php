@@ -22,7 +22,7 @@ use Mockery\MockInterface;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 beforeEach(function (): void {
-    \Illuminate\Support\Facades\Storage::fake(\App\Platform\Media\MediaEvidence::PRIVATE_DISK);
+    Illuminate\Support\Facades\Storage::fake(App\Platform\Media\MediaEvidence::PRIVATE_DISK);
     $this->seed(RoleSeeder::class);
     $this->seed(PermissionSeeder::class);
 });
@@ -364,8 +364,8 @@ it('batches membership application subjects and reuses their presentation', func
 });
 
 it('serves membership evidence only to the applicant or authorized reviewer', function (): void {
-    $disk = \App\Platform\Media\MediaEvidence::PRIVATE_DISK;
-    \Illuminate\Support\Facades\Storage::fake('public');
+    $disk = App\Platform\Media\MediaEvidence::PRIVATE_DISK;
+    Illuminate\Support\Facades\Storage::fake('public');
     $applicant = User::factory()->create();
     $reviewer = User::factory()->create();
     $reviewer->assignRole('moderator');
@@ -376,8 +376,8 @@ it('serves membership evidence only to the applicant or authorized reviewer', fu
     $media = $claim->addMedia(UploadedFile::fake()->image('private.png'))->toMediaCollection('evidence');
 
     expect($media->disk)->toBe($disk)->and($media->conversions_disk)->toBe($disk);
-    \Illuminate\Support\Facades\Storage::disk($disk)->assertExists($media->getPathRelativeToRoot());
-    \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($media->getPathRelativeToRoot());
+    Illuminate\Support\Facades\Storage::disk($disk)->assertExists($media->getPathRelativeToRoot());
+    Illuminate\Support\Facades\Storage::disk('public')->assertMissing($media->getPathRelativeToRoot());
 
     $url = $media->getUrl();
     expect($url)->toContain('/bukti/')->not->toContain('/storage/');

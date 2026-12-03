@@ -16,7 +16,7 @@ class MediaUrlGenerator extends DefaultUrlGenerator
             return route('membership-applications.evidence.download', [
                 'applicationId' => $this->media->model_id,
                 'mediaId' => $this->media->getKey(),
-                'preview' => $this->conversion !== null ? 1 : 0,
+                'preview' => $this->conversion instanceof \Spatie\MediaLibrary\Conversions\Conversion ? 1 : 0,
             ]);
         }
 
