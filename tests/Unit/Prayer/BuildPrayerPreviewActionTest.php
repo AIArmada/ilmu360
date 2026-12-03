@@ -153,3 +153,27 @@ it('computes shared zone months from canonical inputs regardless of requester co
         expect(abs((float) $request['lat'] - 3.139))->toBeLessThan(0.0001);
     }
 });
+
+it('reuses warm daily cache reads only within one preview', function () {
+    Bus::fake();
+    Http::fake(['ummahapi.com/*' => Http::response(previewUmmahDayPayload())]);
+
+    $action = app(BuildPrayerPreviewAction::class);
+    $action->handle('ID', '2026-10-15', 'Asia/Jakarta', null, -6.2, 106.8);
+    $hits = [];
+    \Illuminate\Support\Facades\Event::listen(\Illuminate\Cache\Events\CacheHit::class, function ($event) use (&$hits): void {
+        $hits[] = $event->key;
+    });
+
+    $cache = app(PrayerTimesCache::class);
+    $methods = app(PrayerProviderRegistry::class)->methodsFor('ID');
+    $query = new PrayerQuery('ID', '2026-10-15', 'Asia/Jakarta', -6.2, 106.8, null, $methods['ummah'], $methods['madhab']);
+    $provider = collect(app(PrayerProviderRegistry::class)->orderedFor('ID'))->first(fn ($provider) => $provider->key() === 'ummah');
+    $key = $cache->dailyKey('ummah', $cache->dailyCell($query, $provider), $query->date);
+
+    $first = $action->handle('ID', '2026-10-15', 'Asia/Jakarta', null, -6.2, 106.8);
+    $second = $action->handle('ID', '2026-10-15', 'Asia/Jakarta', null, -6.2, 106.8);
+
+    expect($first)->toBe($second)
+        ->and(count(array_filter($hits, fn ($hit) => $hit === $key)))->toBe(2);
+});

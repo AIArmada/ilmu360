@@ -44,7 +44,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | IMPLEMENTED | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
 | A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | IMPLEMENTED | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
 | A07-002 | 07 | Medium | Reject vetoed organization address mutations atomically | IMPLEMENTED | [Specification](agents/07-findings.md#a07-002--reject-vetoed-organization-address-mutations-atomically) |
-| A08-004 | 08 | Medium | Reuse the prayer-day cache lookup within one preview | READY | [Specification](agents/08-findings.md#a08-004--reuse-the-prayer-day-cache-lookup-within-one-preview) |
+| A08-004 | 08 | Medium | Reuse the prayer-day cache lookup within one preview | IMPLEMENTED | [Specification](agents/08-findings.md#a08-004--reuse-the-prayer-day-cache-lookup-within-one-preview) |
 | A04-005 | 04 | Medium | Match the actual participation agreement in CSV filters | IMPLEMENTED | [Specification](agents/04-findings.md#a04-005--match-the-actual-participation-agreement-in-csv-filters) |
 | A04-006 | 04 | Medium | Keep participant search terms out of the export audit URL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-006--keep-participant-search-terms-out-of-the-export-audit-url) |
 | A04-007 | 04 | Medium | Page user registration history directly in SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-007--page-user-registration-history-directly-in-sql) |
@@ -176,3 +176,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A03-002: Fortify verification and API resend use the same named per-account limiter, with distinct signed verification-link budget; regression for combined requests, account isolation and expiry. CI pending.
 
 - A03-008: removed both unused Identity authentication requests after the Wave 1 reference audit and review of changed paths since that baseline (no new runtime references); retain Fortify and API action validation. CI pending.
+
+- A08-004: preview resolves unique references via a per-invocation cloned resolver and memoizes fresh/stale day and monthly reads, invalidating after provider writes; no cross-invocation memo. Warm daily cache regression added; CI pending.
