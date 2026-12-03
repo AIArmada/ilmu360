@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Authorized write of the organization's canonical primary address.
@@ -60,7 +61,9 @@ final readonly class SaveOrganizationAddressAction
     private function save(string $organizationId, ?array $payload): void
     {
         $attachment = $this->profiles->primaryAttachmentFor($organizationId);
-        $existing = $attachment?->address;
+        $existing = $attachment instanceof Addressable
+            ? Address::query()->whereKey($attachment->address_id)->lockForUpdate()->first()
+            : null;
 
         if ($payload === null) {
             app(DonationChannelCountryPolicy::class)->assertOwnerChannelsAllowedForCountryId(
@@ -69,12 +72,12 @@ final readonly class SaveOrganizationAddressAction
                 null,
             );
 
-            if ($attachment instanceof Addressable) {
-                $attachment->delete();
+            if ($attachment instanceof Addressable && $attachment->delete() !== true) {
+                throw new RuntimeException('Organization address attachment deletion was vetoed.');
             }
 
-            if ($existing instanceof Address) {
-                $existing->delete();
+            if ($existing instanceof Address && ! Addressable::query()->withoutOwnerScope()->where('address_id', $existing->getKey())->exists() && $existing->delete() !== true) {
+                throw new RuntimeException('Organization address deletion was vetoed.');
             }
 
             return;
@@ -133,10 +136,16 @@ final readonly class SaveOrganizationAddressAction
         );
 
         if ($existing instanceof Address) {
+            if (Addressable::query()->withoutOwnerScope()->where('address_id', $existing->getKey())->whereKeyNot($attachment?->getKey())->exists()) {
+                throw ValidationException::withMessages(['address' => __('A shared address cannot be edited.')]);
+            }
+
             $regionChanged = $existing->getAttribute('country_id') !== $countryId
                 || $existing->getAttribute('state_id') !== $stateId;
 
-            $existing->fill($attributes)->save();
+            if (! $existing->fill($attributes)->save()) {
+                throw new RuntimeException('Organization address update was vetoed.');
+            }
 
             if ($regionChanged) {
                 app(SyncAddressAreaAssignmentsAction::class)->execute((string) $existing->getKey(), [], $stateId, ['source' => 'ilmu360']);
@@ -147,9 +156,13 @@ final readonly class SaveOrganizationAddressAction
 
         $address = Address::query()->create($attributes);
 
+        if (! $address->exists) {
+            throw new RuntimeException('Organization address creation was vetoed.');
+        }
+
         $this->demotePrimaryAttachments($organizationId);
 
-        Addressable::query()->create([
+        $attachment = Addressable::query()->create([
             'id' => (string) Str::orderedUuid(),
             'address_id' => $address->getKey(),
             'addressable_type' => $this->profiles->addressableType(),
@@ -157,6 +170,10 @@ final readonly class SaveOrganizationAddressAction
             'type' => 'primary',
             'is_primary' => true,
         ]);
+
+        if (! $attachment->exists) {
+            throw new RuntimeException('Organization address attachment creation was vetoed.');
+        }
 
         app(SyncAddressAreaAssignmentsAction::class)->execute((string) $address->getKey(), [], $stateId, ['source' => 'ilmu360']);
     }

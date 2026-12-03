@@ -43,7 +43,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | IMPLEMENTED | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
 | A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | IMPLEMENTED | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
 | A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | IMPLEMENTED | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
-| A07-002 | 07 | Medium | Reject vetoed organization address mutations atomically | READY | [Specification](agents/07-findings.md#a07-002--reject-vetoed-organization-address-mutations-atomically) |
+| A07-002 | 07 | Medium | Reject vetoed organization address mutations atomically | IMPLEMENTED | [Specification](agents/07-findings.md#a07-002--reject-vetoed-organization-address-mutations-atomically) |
 | A08-004 | 08 | Medium | Reuse the prayer-day cache lookup within one preview | READY | [Specification](agents/08-findings.md#a08-004--reuse-the-prayer-day-cache-lookup-within-one-preview) |
 | A04-005 | 04 | Medium | Match the actual participation agreement in CSV filters | IMPLEMENTED | [Specification](agents/04-findings.md#a04-005--match-the-actual-participation-agreement-in-csv-filters) |
 | A04-006 | 04 | Medium | Keep participant search terms out of the export audit URL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-006--keep-participant-search-terms-out-of-the-export-audit-url) |

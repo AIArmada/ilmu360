@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Membership\Enums\MemberRole;
@@ -485,3 +487,29 @@ it('refuses to clear an organization address while it has country-dependent dona
 
     expect($profiles->primaryAddressFor($id))->toBeNull();
 });
+
+it('rolls back organization address changes when a model mutation is vetoed', function (string $mutation): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner, $mutation === 'attachment' ? null : 'MY');
+    $other = organizationDonationFixture(User::factory()->create());
+    $profiles = app(OrganizationProfileService::class);
+    $id = (string) $organization->getKey();
+    $original = $profiles->addressStateFor($id);
+    $otherOriginal = $profiles->addressStateFor((string) $other->getKey());
+    $addressCount = Address::query()->count();
+    $attachmentCount = Addressable::query()->count();
+
+    match ($mutation) {
+        'clear' => Address::deleting(fn (): bool => false),
+        'edit' => Address::saving(fn (): bool => false),
+        'attachment' => Addressable::creating(fn (): bool => false),
+    };
+
+    $payload = $mutation === 'clear' ? null : ['country_id' => testMalaysiaCountryId(), 'line1' => 'Changed address'];
+    expect(fn () => app(SaveOrganizationAddressAction::class)->handle((string) $owner->getKey(), $id, $payload))
+        ->toThrow(RuntimeException::class)
+        ->and($profiles->addressStateFor($id))->toBe($original)
+        ->and($profiles->addressStateFor((string) $other->getKey()))->toBe($otherOriginal)
+        ->and(Address::query()->count())->toBe($addressCount)
+        ->and(Addressable::query()->count())->toBe($attachmentCount);
+})->with(['clear', 'edit', 'attachment']);
