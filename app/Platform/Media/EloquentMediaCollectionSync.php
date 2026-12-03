@@ -56,7 +56,8 @@ final class EloquentMediaCollectionSync implements MediaCollectionSync
 
     /**
      * @template T
-     * @param Closure(): T $write
+     *
+     * @param  Closure(): T  $write
      * @return T
      */
     private function lockedWrite(HasMedia $model, Closure $write): mixed

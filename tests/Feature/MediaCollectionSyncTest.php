@@ -159,7 +159,6 @@ it('removes a directly stored single file when its transaction rolls back', func
         ->and($institution->fresh()->getMedia('logo'))->toBeEmpty();
 });
 
-
 it('cleans only the actual new media after a failed write and keeps committed files', function (): void {
     $institution = Institution::factory()->create();
     $existing = $institution->addMedia(fakeGeneratedImageUpload('old.png', 800, 800))->toMediaCollection('gallery');
