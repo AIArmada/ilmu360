@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final readonly class ShareTrackingUrlService
@@ -98,21 +99,43 @@ final readonly class ShareTrackingUrlService
     {
         $baseUrl = rtrim((string) config('app.url'), '/');
 
-        if (str_starts_with($url, 'http://') || str_starts_with($url, 'https://')) {
-            $host = parse_url($url, PHP_URL_HOST);
+        if (preg_match('/[\x00-\x20\x7F]/', $url) === 1) {
+            throw new \InvalidArgumentException('Only internal ilmu360° URLs can be shared.');
+        }
+
+        $parts = parse_url($url);
+
+        if (! is_array($parts)) {
+            throw new \InvalidArgumentException('Only internal ilmu360° URLs can be shared.');
+        }
+
+        $path = $parts['path'] ?? '/';
+        $decodedPath = rawurldecode($path);
+
+        if (str_starts_with($decodedPath, '//')
+            || str_contains($decodedPath, '\\')
+            || preg_match('/[\x00-\x1F\x7F]/', $decodedPath) === 1
+            || array_intersect(explode('/', $decodedPath), ['.', '..']) !== []) {
+            throw new \InvalidArgumentException('Only internal ilmu360° URLs can be shared.');
+        }
+
+        if (isset($parts['scheme']) || isset($parts['host'])) {
+            $host = $parts['host'] ?? null;
             $allowedHost = parse_url($baseUrl, PHP_URL_HOST);
             $currentHost = request()->getHost();
 
-            if ($host !== null && ! in_array($host, array_filter([$allowedHost, $currentHost]), true)) {
+            if (! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+                || ! is_string($host)
+                || isset($parts['user'])
+                || isset($parts['pass'])
+                || ! in_array($host, array_filter([$allowedHost, $currentHost]), true)) {
                 throw new \InvalidArgumentException('Only internal ilmu360° URLs can be shared.');
             }
 
             return $url;
         }
 
-        $path = str_starts_with($url, '/') ? $url : '/'.$url;
-
-        return $baseUrl.$path;
+        return $baseUrl.(str_starts_with($url, '/') ? $url : '/'.$url);
     }
 
     /**
@@ -310,17 +333,12 @@ final readonly class ShareTrackingUrlService
      */
     public function appendQueryParameters(string $url, array $params): string
     {
-        $parsed = parse_url($url) ?: [];
-        $query = [];
+        [$withoutFragment, $fragment] = array_pad(explode('#', $url, 2), 2, null);
+        [$base, $existingQuery] = array_pad(explode('?', $withoutFragment, 2), 2, null);
+        parse_str($existingQuery ?? '', $query);
+        $query = http_build_query(array_merge($query, $params));
 
-        if (isset($parsed['query'])) {
-            parse_str($parsed['query'], $query);
-        }
-
-        $query = array_merge($query, $params);
-        $base = strtok($url, '?') ?: $url;
-
-        return $base.'?'.http_build_query($query);
+        return $base.($query !== '' ? '?'.$query : '').($fragment !== null ? '#'.$fragment : '');
     }
 
     private function guardPublicShareTarget(string $url): void
@@ -544,7 +562,7 @@ final readonly class ShareTrackingUrlService
     {
         try {
             $route = Route::getRoutes()->match(Request::create($path.'?'.http_build_query($query), 'GET'));
-        } catch (NotFoundHttpException) {
+        } catch (NotFoundHttpException|MethodNotAllowedHttpException) {
             return null;
         }
 
