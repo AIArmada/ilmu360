@@ -10,6 +10,7 @@ use App\Features\SlugRedirects\Models\SlugRedirect;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class RecordSlugRedirectAction
@@ -25,7 +26,7 @@ final readonly class RecordSlugRedirectAction
         $resource = $this->publicSlugRegistry->resourceForType($redirectableType);
         $currentSlug = $this->normalizeSlug($currentSlug);
 
-        if (! $resource instanceof PublicSlugResource || $currentSlug === null) {
+        if (! $resource instanceof PublicSlugResource || ! Str::isUuid($redirectableId) || $currentSlug === null || mb_strlen($currentSlug) > 255) {
             return false;
         }
 
@@ -46,7 +47,7 @@ final readonly class RecordSlugRedirectAction
 
         $previousSlug = $this->normalizeSlug($previousSlug);
 
-        if ($previousSlug === null || $previousSlug === $currentSlug) {
+        if ($previousSlug === null || mb_strlen($previousSlug) > 255 || $previousSlug === $currentSlug) {
             return $didChange;
         }
 

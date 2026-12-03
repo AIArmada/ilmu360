@@ -360,3 +360,16 @@ it('fails closed for malformed identifiers at membership read and authorization 
         ->and($catalog->find($type, 'invalid-id'))->toBeNull()
         ->and($catalog->applicationSubjects($type, ['invalid-id']))->toBeEmpty();
 });
+
+it('rejects malformed membership mutation identifiers before querying UUID columns', function (): void {
+    $commands = app(MembershipCommands::class);
+    $person = Person::factory()->create();
+    $account = User::factory()->create();
+
+    expect(fn () => $commands->assignOwner(MemberSubjectType::Person, 'invalid', (string) $account->getKey()))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $commands->assignOwner(MemberSubjectType::Person, (string) $person->getKey(), 'invalid'))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $commands->removeAllMembers(MemberSubjectType::Person, 'invalid'))
+        ->toThrow(InvalidArgumentException::class);
+});

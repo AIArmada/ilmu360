@@ -14,6 +14,8 @@ use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 /**
  * Membership command adapter over the canonical package actions.
@@ -103,12 +105,20 @@ final readonly class MembershipCommandsService implements MembershipCommands
     {
         $modelClass = MorphModelResolver::resolve($subjectType->value);
 
+        if (! Str::isUuid($subjectId)) {
+            throw (new ModelNotFoundException)->setModel($modelClass, [$subjectId]);
+        }
+
         return $modelClass::query()->findOrFail($subjectId);
     }
 
     private function account(string $accountId): Model
     {
         $modelClass = MorphModelResolver::resolve('user');
+
+        if (! Str::isUuid($accountId)) {
+            throw (new ModelNotFoundException)->setModel($modelClass, [$accountId]);
+        }
 
         return $modelClass::query()->findOrFail($accountId);
     }

@@ -824,3 +824,16 @@ it('rejects malformed redirect subjects and overlong slugs at the administration
         ->and(SlugRedirectForm::redirectableOptionLabel('reference', 'not-a-uuid'))->toBeNull()
         ->and(SlugRedirectForm::redirectableOptionLabel('reference', [(string) $reference->getKey()]))->toBeNull();
 });
+
+it('rejects malformed single redirect mutation identifiers before database queries', function (): void {
+    $commands = app(SlugRedirectAdministration::class);
+
+    expect(fn () => $commands->delete('invalid'))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $commands->update('invalid', 'institution', null, 'old-slug'))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+    app(\App\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction::class)->handle('institution', 'invalid');
+
+    expect(app(\App\Features\SlugRedirects\Actions\RecordSlugRedirectAction::class)->handle('institution', 'invalid', 'new-slug', 'old-slug'))->toBeFalse();
+});
