@@ -68,8 +68,8 @@ it('rejects unsafe intended redirect paths even when the absolute host matches',
 
 it('buckets malformed authentication inputs before string normalization', function (): void {
     $identity = App\Shared\Auth\AuthenticationThrottleIdentity::class;
-    expect($identity::normalize(['invalid']))->toBe('')
-        ->and($identity::normalize(str_repeat('x', 1025)))->toBe('')
+    expect($identity::normalize(['invalid']))->toBeEmpty()
+        ->and($identity::normalize(str_repeat('x', 1025)))->toBeEmpty()
         ->and($identity::normalize('  USER@EXAMPLE.TEST  '))->toBe('user@example.test');
 
     $this->postJson(route('api.auth.login'), ['login' => ['invalid'], 'password' => 'password'])->assertUnprocessable();
