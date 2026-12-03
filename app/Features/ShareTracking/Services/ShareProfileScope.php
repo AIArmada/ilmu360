@@ -6,7 +6,7 @@ namespace App\Features\ShareTracking\Services;
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
-use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,18 +27,12 @@ final class ShareProfileScope
      */
     public static function guestClaims(): Builder
     {
-        $claimTable = (new AffiliateClaim)->getTable();
-
         return AffiliateClaim::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->whereNull($claimTable.'.owner_type')
-            ->whereNull($claimTable.'.owner_id')
+            ->globalOnly()
             ->whereHas('affiliate', static function (Builder $query): void {
                 $affiliateTable = $query->getModel()->getTable();
 
-                $query->withoutGlobalScope(OwnerScope::class)
-                    ->whereNull($affiliateTable.'.owner_type')
-                    ->whereNull($affiliateTable.'.owner_id')
+                $query->globalOnly()
                     ->whereJsonContains($affiliateTable.'.metadata->'.ShareTrackingProfile::MARKER_KEY, true)
                     ->where($affiliateTable.'.metadata->'.ShareTrackingProfile::KIND_KEY, ShareTrackingProfile::KIND_GUEST);
             });
@@ -77,10 +71,11 @@ final class ShareProfileScope
 
     public static function primaryAffiliateId(User $user): ?string
     {
+        $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
         $affiliate = Affiliate::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->where('owner_type', $user->getMorphClass())
-            ->where('owner_id', $user->getKey())
+            ->withoutOwnerScope()
+            ->where($config->ownerTypeColumn, $user->getMorphClass())
+            ->where($config->ownerIdColumn, $user->getKey())
             ->get()
             ->first(fn (Affiliate $candidate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
                 $candidate,

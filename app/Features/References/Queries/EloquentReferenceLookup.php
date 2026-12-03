@@ -130,6 +130,21 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
         return $entity instanceof Reference ? $this->reportSubject($entity) : null;
     }
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, ReportSubject>
+     */
+    public function findReportSubjects(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Reference::query()->whereKey($ids)->get()
+            ->mapWithKeys(fn (Reference $entity): array => [(string) $entity->getKey() => $this->reportSubject($entity)])
+            ->all();
+    }
+
     public function resolveReportSubject(string $identifier): ?ReportSubject
     {
         $entity = $this->entity($identifier);

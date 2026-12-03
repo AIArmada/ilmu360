@@ -7,7 +7,6 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Membership\Enums\MemberRole;
-use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Engagement\Api\SubjectFollowCommands;
 use App\Features\Events\Api\Data\PublicScheduleRenderedCard;
@@ -24,7 +23,6 @@ use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -54,25 +52,30 @@ class Show extends Component
      */
     private ?array $schedulePageData = null;
 
-    public function boot(): void
+    public function mount(Institution $institution): void
     {
-        OwnerContext::setForRequest(null);
+        $this->institution = $institution;
+        $this->authorizeInstitution();
+        $this->loadInstitutionRelations();
+        $user = auth()->user();
+        $this->isFollowing = $user instanceof User && $user->isFollowing($institution);
     }
 
-    public function mount(Institution $institution): void
+    public function hydrate(): void
+    {
+        $this->authorizeInstitution();
+        $this->institution->unsetRelations();
+    }
+
+    private function authorizeInstitution(): void
     {
         $user = auth()->user();
         $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
-            in_array($institution->status, InstitutionStatus::publiclyVisible(), true) || $canBypassVisibility,
+            in_array($this->institution->status, InstitutionStatus::publiclyVisible(), true) || $canBypassVisibility,
             404,
         );
-
-        $this->institution = $institution;
-        $this->loadInstitutionRelations();
-
-        $this->isFollowing = $user instanceof User && $user->isFollowing($institution);
     }
 
     protected function eventSaveReturnUrl(): string
@@ -130,36 +133,6 @@ class Show extends Component
         if ($loginUrl !== null) {
             $this->redirect($loginUrl, navigate: true);
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    #[Computed]
-    public function goingEventIds(): array
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return [];
-        }
-
-        return app(EventEngagement::class)->goingEventIds((string) $user->getKey());
-    }
-
-    /**
-     * @return list<string>
-     */
-    #[Computed]
-    public function savedEventIds(): array
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return [];
-        }
-
-        return app(EventEngagement::class)->savedEventIds((string) $user->getKey());
     }
 
     public function filterUpcomingEvents(): void
@@ -281,8 +254,7 @@ class Show extends Component
             $this->pastPerPage,
             $range['from'] ?? null,
             $range['to'] ?? null,
-            savedEventIds: $this->savedEventIds(),
-            goingEventIds: $this->goingEventIds(),
+            viewerId: auth()->id() !== null ? (string) auth()->id() : null,
         );
 
         return $this->schedulePageData = $data;

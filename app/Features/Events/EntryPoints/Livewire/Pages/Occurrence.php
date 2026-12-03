@@ -36,6 +36,18 @@ class Occurrence extends Show
 
     public function mount(Event $event, string $occurrenceSlug = ''): void
     {
+        $this->loadOccurrencePage($event, $occurrenceSlug);
+    }
+
+    public function hydrate(): void
+    {
+        $this->loadOccurrencePage($this->event, '', (string) $this->occurrence->getKey());
+    }
+
+    protected function loadOccurrencePage(Event $event, string $occurrenceSlug, ?string $occurrenceId = null): void
+    {
+        $this->authorizeEventView($event);
+        $event->unsetRelations();
         $discovery = app(PublicScheduleDiscoveryService::class);
 
         // Load the public schedule set first with counts attached, so the
@@ -54,20 +66,19 @@ class Occurrence extends Show
                 ->orderBy('id');
         }]);
 
-        $occurrence = app(PublicScheduleDetailResolver::class)->occurrence($event, $occurrenceSlug);
+        $occurrence = $occurrenceId === null
+            ? app(PublicScheduleDetailResolver::class)->occurrence($event, $occurrenceSlug)
+            : $event->occurrences->firstWhere('id', $occurrenceId);
 
         if (! $occurrence instanceof EventOccurrence || ! PublicSchedulePolicy::isPublicOccurrence($occurrence)) {
             abort(404);
         }
 
-        $this->authorizeEventView($event);
-
         OwnerContext::withOwner(null, function () use ($event, $discovery): void {
             // Event-level admission aggregates (mirrors Show::mount): without
             // them the shared ticket card reads missing counts as zero and
             // advertises places on a full event.
-            $event->loadCount(['registrations' => $this->capacityRegistrationScope()]);
-            $event->loadSum(['registrations' => $this->capacityRegistrationScope()], 'total_participants');
+            $this->loadCapacityRegistrationTotals($event);
             $event->loadMissing($this->occurrenceBaseRelations($event));
             $discovery->primeOccurrencePageVenueAddresses($event);
         });

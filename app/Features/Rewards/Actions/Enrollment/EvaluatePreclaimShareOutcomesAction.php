@@ -17,20 +17,6 @@ use App\Features\ShareTracking\Api\SourceReceiptReader;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
-/**
- * Evaluate eligible prior outcomes after enrollment or reacceptance.
- *
- * Reads the published version's `windows.preclaim_lookback_days` guard, walks
- * the committed share-outcome receipts inside the inclusive lookback in
- * `occurred_at,id` order, and dispatches one entitlement evaluation per
- * applicable role after commit. Attributed receipts also mirror the
- * actor-only `activity:` key. The receipt window comes from
- * `ShareTracking\Api\SourceReceiptReader` and every source fact comes from the
- * package reader boundary, so no root model, service or support type is used.
- *
- * The public `Api\MemberEnrollment` boundary is implemented by
- * `EnrollRewardProgramMemberAction`.
- */
 final readonly class EvaluatePreclaimShareOutcomesAction
 {
     public function __construct(
@@ -124,16 +110,19 @@ final readonly class EvaluatePreclaimShareOutcomesAction
 
     private function activityBusinessKeyFor(string $businessKey): ?string
     {
-        foreach (ShareOutcomeType::cases() as $outcome) {
-            try {
-                $parsed = ShareOutcomeBusinessKey::parse($businessKey, $outcome);
-            } catch (InvalidArgumentException) {
-                continue;
-            }
+        $parts = explode(':', trim($businessKey), 3);
+        $outcome = ShareOutcomeType::tryFrom($parts[1] ?? '');
 
-            return ActivityRewardBusinessKey::for($outcome, $parsed['source_transition_id']);
+        if ($outcome === null) {
+            return null;
         }
 
-        return null;
+        try {
+            $parsed = ShareOutcomeBusinessKey::parse($businessKey, $outcome);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+
+        return ActivityRewardBusinessKey::for($outcome, $parsed['source_transition_id']);
     }
 }

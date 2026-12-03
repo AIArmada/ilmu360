@@ -7,6 +7,7 @@ use App\Features\Events\Api\EventMedia;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\EventMediaService;
 use App\Features\Institutions\Models\Institution;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -160,4 +161,66 @@ it('rejects media staged by a different contribution request', function (): void
         [(string) $file->getKey()],
     ))->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(Media::query()->whereKey($file->getKey())->exists())->toBeTrue();
+});
+
+it('rolls back all staged media copies when a later collection is unsupported', function (): void {
+    $event = Event::factory()->create();
+    $original = $event->addMedia(fakeGeneratedImageUpload('original-cover.jpg'))->toMediaCollection('cover');
+    $request = ContributionRequest::factory()->create([
+        'status' => ContributionRequestStatus::Pending,
+        'subject_type' => ContributionSubjectType::Event,
+        'entity_type' => $event->getMorphClass(),
+        'entity_id' => $event->getKey(),
+        'proposed_data' => [],
+    ]);
+    $replacement = stageEventMedia($request, 'replacement-cover.jpg', ['contribution_field' => 'cover']);
+    $invalid = stageEventMedia($request, 'invalid-target.jpg', ['contribution_field' => 'unsupported_collection']);
+
+    expect(fn () => app(EventMedia::class)->applyStagedMedia(
+        (string) $event->getKey(),
+        $request->getMorphClass(),
+        (string) $request->getKey(),
+        [(string) $replacement->getKey(), (string) $invalid->getKey()],
+    ))->toThrow(ValidationException::class)
+        ->and($event->refresh()->getMedia('cover')->pluck('id')->all())->toBe([$original->getKey()])
+        ->and($request->refresh()->getMedia('pending_media'))->toHaveCount(2);
+
+    foreach ([$original, $replacement, $invalid] as $media) {
+        expect(Storage::disk($media->disk)->exists($media->getPathRelativeToRoot()))->toBeTrue();
+    }
+});
+
+it('removes copied staged files when an outer approval transaction rolls back', function (): void {
+    $event = Event::factory()->create();
+    $request = ContributionRequest::factory()->create([
+        'status' => ContributionRequestStatus::Pending,
+        'subject_type' => ContributionSubjectType::Event,
+        'entity_type' => $event->getMorphClass(),
+        'entity_id' => $event->getKey(),
+        'proposed_data' => [],
+    ]);
+    $staged = stageEventMedia($request, 'rollback-cover.jpg', ['contribution_field' => 'cover']);
+    $copiedPath = null;
+    $copiedDisk = null;
+
+    expect(function () use ($event, $request, $staged, &$copiedPath, &$copiedDisk): void {
+        DB::transaction(function () use ($event, $request, $staged, &$copiedPath, &$copiedDisk): void {
+            app(EventMedia::class)->applyStagedMedia(
+                (string) $event->getKey(),
+                $request->getMorphClass(),
+                (string) $request->getKey(),
+                [(string) $staged->getKey()],
+            );
+            $copy = $event->refresh()->getFirstMedia('cover');
+            expect($copy)->not->toBeNull();
+            $copiedPath = $copy->getPathRelativeToRoot();
+            $copiedDisk = $copy->disk;
+            throw new RuntimeException('Rollback approval.');
+        });
+    })->toThrow(RuntimeException::class, 'Rollback approval.')
+        ->and($event->refresh()->getMedia('cover'))->toBeEmpty()
+        ->and($request->refresh()->getMedia('pending_media'))->toHaveCount(1)
+        ->and(Storage::disk($staged->disk)->exists($staged->getPathRelativeToRoot()))->toBeTrue()
+        ->and($copiedPath)->not->toBeNull()
+        ->and(Storage::disk($copiedDisk)->exists($copiedPath))->toBeFalse();
 });

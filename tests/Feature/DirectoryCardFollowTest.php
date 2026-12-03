@@ -6,13 +6,9 @@ use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Engagement\Enums\FollowStatus;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
-use App\Features\Engagement\EntryPoints\Livewire\Components\DirectoryCardFollow;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Models\Person;
-use App\Features\Persons\Services\PersonSearchService;
 use App\Features\References\Models\Reference;
-use App\Features\References\Services\ReferenceSearchService;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\Models\ShareOutcomeCorrection;
@@ -57,103 +53,49 @@ function directoryFollowSubject(string $type): Institution|Person|Reference
     };
 }
 
-it('toggles an isolated follow without rebuilding directory searches', function (string $type) {
+it('toggles directory follows through the parent without nested Livewire cards', function (string $type, string $page): void {
     $user = User::factory()->create();
     $subject = directoryFollowSubject($type);
+    $component = Livewire::actingAs($user)->test($page)
+        ->assertSee('data-follow-state="not-following"', false)
+        ->assertDontSee('components.directory-card-follow', false);
 
-    foreach ([InstitutionSearchService::class, PersonSearchService::class, ReferenceSearchService::class] as $service) {
-        $this->app->bind($service, fn () => throw new LogicException('Following must not rebuild directory search.'));
-    }
-
-    $card = Livewire::actingAs($user)->test(DirectoryCardFollow::class, [
-        'subjectType' => $type, 'subjectId' => (string) $subject->id,
-        'returnUrl' => '/',
-    ]);
-    $card->call('toggleFollow', (string) $subject->id)
-        ->assertSet('isFollowing', true)
-        ->assertSee('data-follow-state="following"', false)
-        ->assertNotDispatched("directory-follow-updated.{$type}");
+    $component->call('toggleFollow', (string) $subject->id)
+        ->assertSee('data-follow-state="following"', false);
     expect($user->isFollowing($subject))->toBeTrue();
-    $card->call('toggleFollow', (string) $subject->id)
-        ->assertSet('isFollowing', false)
-        ->assertSee('data-follow-state="not-following"', false);
-    expect($user->isFollowing($subject))->toBeFalse();
-})->with(['institution', 'person', 'reference']);
 
-it('refreshes authoritative parent IDs after isolated clicks and updates followed-only results', function (string $type, string $page, string $idsProperty) {
-    $user = User::factory()->create();
-    $subject = directoryFollowSubject($type);
-    $parent = Livewire::actingAs($user)->test($page)->assertSet($idsProperty, []);
-
-    $card = Livewire::actingAs($user)->test(DirectoryCardFollow::class, [
-        'subjectType' => $type, 'subjectId' => (string) $subject->id,
-        'returnUrl' => '/', 'refreshListing' => true,
-    ])->call('toggleFollow', (string) $subject->id);
-
-    if ($type === 'institution') {
-        $parent->dispatch('directory-follow-updated.institution')->assertSet($idsProperty, [(string) $subject->id]);
-    } else {
-        $parent->call('$refresh')->assertSet($idsProperty, [(string) $subject->id]);
-    }
-
-    $parent->set('followed_only', true);
-
-    $parent->assertSee('data-follow-state="following"', false);
-    $card->call('toggleFollow', (string) $subject->id)
-        ->assertDispatched("directory-follow-updated.{$type}");
-    $parent->dispatch("directory-follow-updated.{$type}")
-        ->assertSet($idsProperty, [])
+    $component->set('followed_only', true)
+        ->assertSee('data-follow-state="following"', false)
+        ->call('toggleFollow', (string) $subject->id)
         ->assertDontSee('data-follow-icon=', false);
+    expect($user->isFollowing($subject))->toBeFalse();
 })->with([
-    ['institution', 'pages.institutions.index', 'followingInstitutionIds'],
-    ['person', 'pages.persons.index', 'followingPersonIds'],
-    ['reference', 'pages.references.index', 'followingReferenceIds'],
+    ['institution', 'pages.institutions.index'],
+    ['person', 'pages.persons.index'],
+    ['reference', 'pages.references.index'],
 ]);
 
-it('preserves a guest follow return destination', function () {
+it('preserves a guest follow return destination', function (): void {
     $subject = directoryFollowSubject('person');
     $returnUrl = route('persons.index', ['search' => 'ustaz'], absolute: false);
-    Livewire::test(DirectoryCardFollow::class, [
-        'subjectType' => 'person', 'subjectId' => (string) $subject->id,
-        'returnUrl' => $returnUrl,
-    ])->call('toggleFollow', (string) $subject->id)
+
+    Livewire::withQueryParams(['search' => 'ustaz'])->test('pages.persons.index')
+        ->call('toggleFollow', (string) $subject->id)
         ->assertRedirect(route('login', ['redirect' => $returnUrl]));
 });
 
-it('rejects following a different subject through a card', function () {
-    $subject = directoryFollowSubject('institution');
-    Livewire::actingAs(User::factory()->create())->test(DirectoryCardFollow::class, [
-        'subjectType' => 'institution', 'subjectId' => (string) $subject->id, 'returnUrl' => '/',
-    ])->call('toggleFollow', 'different-subject')->assertForbidden();
-});
-
-it('retains directory eligibility checks', function (string $type) {
+it('retains directory eligibility checks', function (string $type, string $page): void {
     $subject = directoryFollowSubject($type);
     $subject->update(['status' => 'rejected']);
     $user = User::factory()->create();
-    Livewire::actingAs($user)->test(DirectoryCardFollow::class, [
-        'subjectType' => $type, 'subjectId' => (string) $subject->id, 'returnUrl' => '/',
-    ])->call('toggleFollow', (string) $subject->id)->assertSet('isFollowing', false);
+
+    Livewire::actingAs($user)->test($page)->call('toggleFollow', (string) $subject->id);
     expect($user->isFollowing($subject))->toBeFalse();
-})->with(['institution', 'person', 'reference']);
-
-it('refreshes institution follow ids on the directory follow event, not on every request', function () {
-    $user = User::factory()->create();
-    $institution = Institution::factory()->create(['status' => 'verified']);
-    $user->follow($institution);
-
-    $component = Livewire::actingAs($user)
-        ->test('pages.institutions.index')
-        ->assertSet('followingInstitutionIds', [(string) $institution->id]);
-
-    $user->unfollow($institution);
-
-    $component->call('$refresh')
-        ->assertSet('followingInstitutionIds', [(string) $institution->id]);
-
-    $component->dispatch('directory-follow-updated.institution')
-        ->assertSet('followingInstitutionIds', []);
-});
+})->with([
+    ['institution', 'pages.institutions.index'],
+    ['person', 'pages.persons.index'],
+    ['reference', 'pages.references.index'],
+]);
 
 it('reverses a directory card follow outcome with the typed metadata shape', function (): void {
     $sharer = User::factory()->create();
@@ -165,14 +107,10 @@ it('reverses a directory card follow outcome with the typed metadata shape', fun
 
     $card = Livewire::withCookie($cookieName, $cookie)
         ->actingAs($visitor)
-        ->test(DirectoryCardFollow::class, [
-            'subjectType' => 'institution',
-            'subjectId' => (string) $institution->getKey(),
-            'returnUrl' => route('institutions.index'),
-        ]);
+        ->test('pages.institutions.index');
 
     $card->call('toggleFollow', (string) $institution->getKey())
-        ->assertSet('isFollowing', true);
+        ->assertSee('data-follow-state="following"', false);
 
     $conversion = AffiliateConversion::query()
         ->where('conversion_type', ShareOutcomeType::InstitutionFollow->value)
@@ -188,14 +126,14 @@ it('reverses a directory card follow outcome with the typed metadata shape', fun
     $businessKey = ShareOutcomeBusinessKey::follow(ShareOutcomeType::InstitutionFollow, (string) $follow->getKey());
 
     $card->call('toggleFollow', (string) $institution->getKey())
-        ->assertSet('isFollowing', false);
+        ->assertSee('data-follow-state="not-following"', false);
 
     expect(d4dCardConversionStatus($conversion->fresh()))->toBe('reversed')
         ->and(ShareOutcomeCorrection::query()->where('business_key', $businessKey)->count())->toBe(1)
         ->and(ShareOutcomeCorrection::query()->where('business_key', $businessKey)->value('reason'))->toBe('unfollowed');
 
     $card->call('toggleFollow', (string) $institution->getKey())
-        ->assertSet('isFollowing', true);
+        ->assertSee('data-follow-state="following"', false);
 
     expect(AffiliateConversion::query()
         ->where('conversion_type', ShareOutcomeType::InstitutionFollow->value)

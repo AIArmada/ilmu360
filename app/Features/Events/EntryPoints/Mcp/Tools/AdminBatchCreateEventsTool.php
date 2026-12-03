@@ -10,6 +10,7 @@ use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\RegistrationScope;
+use App\Features\Events\EntryPoints\Mcp\Support\BatchEventIdentifierLookup;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Places\Api\PlaceCatalog;
@@ -88,6 +89,13 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
             /** @var array<int, array<string, mixed>> $unresolvedResults */
             $unresolvedResults = [];
 
+            $lookup = new BatchEventIdentifierLookup(
+                $this->institutionLookup,
+                $this->personLookup,
+                $this->placeCatalog,
+                $this->referenceLookup,
+            );
+
             foreach ($rawItems as $index => $item) {
                 if (! is_array($item)) {
                     $item = [];
@@ -105,7 +113,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
                 }
 
                 try {
-                    $builtPayload = $this->buildEventPayload($itemPayload, $schemaResponse, $validateOnly && $applyDefaults);
+                    $builtPayload = $this->buildEventPayload($itemPayload, $schemaResponse, $validateOnly && $applyDefaults, $lookup);
 
                     $resolvedItem = ['payload' => $builtPayload];
 
@@ -128,11 +136,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
                     $unresolvedResults[$index] = $result;
                 }
             }
-
-            // Build service items list (only resolved items, preserving original indices for re-mapping)
             $serviceItems = array_values($resolvedItems);
-
-            // Map service row index (0-based position in $serviceItems) back to original index
             $serviceIndexToOriginalIndex = array_keys($resolvedItems);
 
             $batchResult = $this->resourceService->batchStoreRecords(
@@ -141,8 +145,6 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
                 actor: $actor,
                 validateOnly: $validateOnly,
             );
-
-            // Re-map service result row indices to original indices
             /** @var array<int, array<string, mixed>> $finalResults */
             $finalResults = [];
 
@@ -152,16 +154,12 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
                 $result['row'] = $originalIndex;
                 $finalResults[$originalIndex] = $result;
             }
-
-            // Merge unresolved-key failures at their original positions
             foreach ($unresolvedResults as $originalIndex => $unresolvedResult) {
                 $finalResults[$originalIndex] = $unresolvedResult;
             }
 
             ksort($finalResults);
             $batchResult['data']['results'] = array_values($finalResults);
-
-            // Recalculate summary with unresolved counts
             $unresolvedCount = count($unresolvedResults);
             $summary = $batchResult['data']['summary'] ?? [];
 
@@ -183,7 +181,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
      * @param  array<string, mixed>  $schemaResponse
      * @return array<string, mixed>
      */
-    private function buildEventPayload(array $item, array $schemaResponse, bool $applyDefaults): array
+    private function buildEventPayload(array $item, array $schemaResponse, bool $applyDefaults, BatchEventIdentifierLookup $lookup): array
     {
         $payload = $item;
 
@@ -204,8 +202,8 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
             $payload['primary_organizer_id'] = $this->resolvePrimaryOrganizerIdentifier(
                 field: 'primary_organizer_key',
                 key: $primaryOrganizerKey,
-                institutionLookup: $this->institutionLookup->resolveIdentifier(...),
-                personLookup: $this->personLookup->resolveIdentifier(...),
+                institutionLookup: $lookup->institution(...),
+                personLookup: $lookup->person(...),
             );
         }
 
@@ -214,7 +212,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
         if ($institutionKey !== null) {
             $payload['institution_id'] = $this->resolveRecordIdentifier(
                 field: 'institution_key',
-                lookup: $this->institutionLookup->resolveIdentifier(...),
+                lookup: $lookup->institution(...),
                 key: $institutionKey,
             );
         }
@@ -224,7 +222,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
         if ($venueKey !== null) {
             $payload['venue_id'] = $this->resolveRecordIdentifier(
                 field: 'venue_key',
-                lookup: $this->placeCatalog->resolveVenueIdentifier(...),
+                lookup: $lookup->venue(...),
                 key: $venueKey,
             );
         }
@@ -234,7 +232,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
         if ($spaceKey !== null) {
             $payload['space_id'] = $this->resolveRecordIdentifier(
                 field: 'space_key',
-                lookup: $this->placeCatalog->resolveSpaceIdentifier(...),
+                lookup: $lookup->space(...),
                 key: $spaceKey,
             );
         }
@@ -251,7 +249,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
             $payload['persons'] = array_values(array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'person_keys',
-                    lookup: $this->personLookup->resolveIdentifier(...),
+                    lookup: $lookup->person(...),
                     key: $key,
                 ),
                 $personKeys,
@@ -270,7 +268,7 @@ class AdminBatchCreateEventsTool extends AbstractAdminWriteTool
             $payload['references'] = array_values(array_map(
                 fn (string $key): string => $this->resolveRecordIdentifier(
                     field: 'reference_keys',
-                    lookup: $this->referenceLookup->resolveIdentifier(...),
+                    lookup: $lookup->reference(...),
                     key: $key,
                 ),
                 $referenceKeys,

@@ -60,11 +60,6 @@ final class Checkout extends Component
 
     public bool $processing = false;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(Event $event, EventTicketing $ticketing, ?string $ticket = null): void
     {
         $this->event = $event;

@@ -9,7 +9,6 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use App\Features\Events\Api\TicketAffiliateReversals;
 use App\Features\ShareTracking\Api\EffectReceipts;
@@ -158,7 +157,7 @@ final readonly class DispatchShareEffectReceiptsAction implements PendingShareEf
         $this->reverseTicketAffiliateCommission->reverse((string) $registration->getKey(), $reason);
 
         $conversion = is_string($conversionId) && $conversionId !== ''
-            ? AffiliateConversion::query()->withoutGlobalScope(OwnerScope::class)->whereKey($conversionId)->lockForUpdate()->first()
+            ? AffiliateConversion::query()->withoutOwnerScope()->whereKey($conversionId)->lockForUpdate()->first()
             : null;
 
         if ($conversion instanceof AffiliateConversion

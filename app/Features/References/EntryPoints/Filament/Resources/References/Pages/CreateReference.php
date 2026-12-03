@@ -18,11 +18,6 @@ class CreateReference extends CreateRecord
     #[\Override]
     protected static string $resource = ReferenceResource::class;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     public function mount(): void
     {

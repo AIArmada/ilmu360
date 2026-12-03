@@ -5,7 +5,6 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\RemoveMemberAction;
-use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
@@ -443,16 +442,8 @@ it('lets speaker admins invite, change, and remove non-owner members', function 
     $member = User::factory()->create(['email' => 'speaker-member@example.test']);
     $person = Person::factory()->create(['name' => 'Speaker Member Management']);
 
-    $roleSync = app(SyncMembershipRolesAction::class);
-
-    foreach (MemberRole::cases() as $role) {
-        $roleSync->ensureExists($role, (string) $person->getKey(), $person::class, 'web');
-    }
-
-    $person->members()->syncWithoutDetaching([
-        $admin->id => ['role' => MemberRole::Admin->value],
-        $member->id => ['role' => MemberRole::Viewer->value],
-    ]);
+    addTestMember($person, $admin, MemberRole::Admin);
+    addTestMember($person, $member, MemberRole::Viewer);
 
     Livewire::actingAs($admin)
         ->test(PersonDashboard::class, ['person' => $person])

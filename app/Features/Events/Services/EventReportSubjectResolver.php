@@ -58,6 +58,23 @@ final readonly class EventReportSubjectResolver implements EventReportSubjectPro
         return $event instanceof Model ? $this->subject($event) : null;
     }
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, ReportSubject>
+     */
+    public function findMany(string $typeKey, array $ids): array
+    {
+        if ($this->typeOrNull($typeKey) !== ReportSubjectType::Event) {
+            return [];
+        }
+
+        $ids = array_values(array_filter($ids, static fn (string $id): bool => Str::isUuid($id)));
+
+        return EventModel::query('event')->whereKey($ids)->get()
+            ->mapWithKeys(fn (Model $event): array => [(string) $event->getKey() => $this->subject($event)])
+            ->all();
+    }
+
     public function resolve(string $typeKey, string $identifier): ?ReportSubject
     {
         if ($this->typeOrNull($typeKey) !== ReportSubjectType::Event || trim($identifier) === '') {

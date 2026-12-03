@@ -7,10 +7,11 @@ namespace App\Platform\ApiDocumentation\EntryPoints\Http;
 use App\Http\Controllers\Controller;
 use App\Platform\ApiDocumentation\ApiDocumentationUrlResolver;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DocsIndexController extends Controller
 {
-    public function __invoke(ApiDocumentationUrlResolver $urlResolver): JsonResponse
+    public function __invoke(Request $request, ApiDocumentationUrlResolver $urlResolver): JsonResponse
     {
         $sections = [];
 
@@ -38,7 +39,8 @@ class DocsIndexController extends Controller
         $response->setMaxAge(3600);
         $response->setSharedMaxAge(86400);
         $response->headers->set('Vary', 'Accept, Host');
-        $response->setEtag(sha1((string) json_encode($document)));
+        $response->setEtag(hash('sha256', (string) $response->getContent()));
+        $response->isNotModified($request);
 
         return $response;
     }

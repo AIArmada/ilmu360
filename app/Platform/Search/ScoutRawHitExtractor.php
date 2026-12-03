@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Platform\Search;
 
+use Closure;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 final class ScoutRawHitExtractor
 {
@@ -47,6 +49,49 @@ final class ScoutRawHitExtractor
         }
 
         return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param  Closure(int, int): mixed  $fetchPage
+     * @return list<string>
+     */
+    public function collectTypesenseIds(int $batchSize, Closure $fetchPage): array
+    {
+        $perPage = max(1, min(250, $batchSize));
+        $ids = [];
+        $expected = null;
+
+        for ($page = 1; ; $page++) {
+            $payload = $fetchPage($perPage, $page);
+
+            if (! is_array($payload) || ! is_int($payload['found'] ?? null) || ! is_array($payload['hits'] ?? null)) {
+                throw new RuntimeException('Invalid Typesense search page.');
+            }
+
+            $expected ??= $payload['found'];
+
+            if ($expected < 0 || $payload['found'] !== $expected) {
+                throw new RuntimeException('Typesense search results changed during pagination.');
+            }
+
+            $pageIds = $this->extractIds($payload);
+
+            if (count($pageIds) !== count($payload['hits']) || count($pageIds) !== min($perPage, $expected - count($ids))) {
+                throw new RuntimeException('Incomplete Typesense search page.');
+            }
+
+            foreach ($pageIds as $id) {
+                if (isset($ids[$id])) {
+                    throw new RuntimeException('Duplicate Typesense search result.');
+                }
+
+                $ids[$id] = $id;
+            }
+
+            if (count($ids) === $expected) {
+                return array_values($ids);
+            }
+        }
     }
 
     private function extractHitId(mixed $hit): ?string

@@ -116,18 +116,29 @@ it('memoises the resolution for the current request', function (): void {
 
     $resolver = app(VisitorCountryResolver::class);
 
-    expect($resolver->resolveCode(Request::create('/majlis')))->toBe('MY');
-
     $request = Request::create('/majlis');
+    expect($resolver->resolveCode($request))->toBe('MY');
+
     $request->headers->set('CF-IPCountry', 'SG');
     ensureTestAddressCountry('SG', 'Singapore');
 
-    // Same request scope, so the earlier resolution stands.
     expect($resolver->resolveCode($request))->toBe('MY');
 
     $resolver->forget();
 
     expect($resolver->resolveCode($request))->toBe('SG');
+});
+
+it('does not reuse a previous request country', function (): void {
+    ensureTestMalaysiaCountry();
+    ensureTestAddressCountry('SG', 'Singapore');
+
+    $resolver = app(VisitorCountryResolver::class);
+    $request = Request::create('/majlis');
+    $request->headers->set('CF-IPCountry', 'SG');
+
+    expect($resolver->resolveCode($request))->toBe('SG')
+        ->and($resolver->resolveCode(Request::create('/majlis')))->toBe('MY');
 });
 
 it('scopes the majlis directory to the visitor country from the edge header', function (): void {

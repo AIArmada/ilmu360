@@ -13,13 +13,6 @@ use DateTimeImmutable;
 use Generator;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Lazy ordered read over the source-attribution receipt table.
- *
- * The query starts only when the returned generator is iterated, so the
- * caller's decision window is evaluated against the rows visible at that
- * moment; the cursor keeps memory bounded for unbounded lookback windows.
- */
 final class DatabaseSourceReceiptReader implements SourceReceiptReader
 {
     /**
@@ -32,10 +25,12 @@ final class DatabaseSourceReceiptReader implements SourceReceiptReader
             ->whereBetween('occurred_at', [$from, $to])
             ->orderBy('occurred_at')
             ->orderBy('id')
+            ->toBase()
+            ->select('business_key')
             ->cursor();
 
         foreach ($receipts as $receipt) {
-            $businessKey = $receipt->getAttribute('business_key');
+            $businessKey = $receipt->business_key;
 
             if (! is_string($businessKey) || $businessKey === '') {
                 continue;

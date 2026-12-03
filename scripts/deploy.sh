@@ -20,6 +20,9 @@ if [ ! -f artisan ]; then
     exit 1
 fi
 
+echo "==> Validating provisioned Passport keys and application boot"
+php artisan about --only=environment --ansi
+
 echo "==> Ensuring the pinned FrankenPHP binary"
 "$REPO_ROOT/scripts/install-frankenphp.sh"
 
@@ -38,6 +41,10 @@ php artisan migrate --force --ansi
 
 echo "==> Publishing Filament assets for the installed packages"
 php artisan filament:assets --no-interaction --ansi
+
+echo "==> Computing immutable API documentation release fingerprint"
+SCRAMBLE_RELEASE_FINGERPRINT=$(php -r '$paths = ["app", "routes", "docs"]; $files = ["config/scramble.php", "composer.lock"]; foreach ($paths as $path) { foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)) as $file) { if ($file->isFile() && in_array($file->getExtension(), ["php", "md"], true)) { $files[] = $file->getPathname(); } } } sort($files, SORT_STRING); $hash = hash_init("sha256"); foreach ($files as $file) { if (is_file($file)) { hash_update($hash, $file."\\0"); if (! hash_update_file($hash, $file)) { exit(1); } } } echo hash_final($hash);')
+export SCRAMBLE_RELEASE_FINGERPRINT
 
 echo "==> Rebuilding optimized caches (config, routes, events, views, Filament components)"
 php artisan optimize --ansi

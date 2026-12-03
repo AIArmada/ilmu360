@@ -206,7 +206,7 @@ final readonly class InstitutionDirectoryQuery
         $query = $this->scopedInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
 
         return $query
-            ->select('institutions.*')
+            ->select(['institutions.id', 'institutions.name', 'institutions.slug', 'institutions.type', 'institutions.status', 'institutions.verified_by', 'institutions.verified_at', 'institutions.allow_public_event_submission', 'institutions.public_submission_locked_at', 'institutions.public_submission_locked_by'])
             ->with([
                 'addresses.state',
                 'addresses.city',

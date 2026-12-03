@@ -305,3 +305,20 @@ it('returns a clear MCP-specific error when descriptor has neither base64 nor UR
             ->toContain('multipart/form-data');
     }
 });
+
+it('rejects oversized base64 inputs before decoding', function (): void {
+    $normalizer = app(McpFilePayloadNormalizer::class);
+
+    expect(fn () => $normalizer->normalize(
+        payload: [
+            'avatar' => [
+                'filename' => 'large.png',
+                'content_base64' => base64_encode(str_repeat('x', 4096)),
+                'mime_type' => 'image/png',
+            ],
+        ],
+        mediaFieldContracts: [
+            'avatar' => ['type' => 'file', 'max_file_size_kb' => 1],
+        ],
+    ))->toThrow(ValidationException::class, 'The MCP file descriptor exceeds the maximum upload size.');
+});

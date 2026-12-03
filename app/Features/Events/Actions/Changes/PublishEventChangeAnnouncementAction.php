@@ -3,6 +3,7 @@
 namespace App\Features\Events\Actions\Changes;
 
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
+use App\Features\Events\Actions\Discovery\SyncEventSearchIndexAction;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventChangePublisher;
@@ -113,11 +114,8 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
                 'visibility' => 'public',
             ]);
 
-            if ($event->shouldBeSearchable()) {
-                $event->searchable();
-            } else {
-                $event->unsearchable();
-            }
+            $eventId = (string) $event->getKey();
+            DB::afterCommit(static fn () => app(SyncEventSearchIndexAction::class)->handle($eventId));
 
             return $announcementId;
         });

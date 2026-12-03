@@ -79,11 +79,11 @@ class ReportForm
                         Select::make('reporter_id')
                             ->relationship('reporter', 'email')
                             ->searchable()
-                            ->preload(),
+                            ->optionsLimit(50),
                         Select::make('handled_by')
                             ->relationship('handler', 'email')
                             ->searchable()
-                            ->preload(),
+                            ->optionsLimit(50),
                         Textarea::make('resolution_note')
                             ->columnSpanFull()
                             ->maxLength(2000),

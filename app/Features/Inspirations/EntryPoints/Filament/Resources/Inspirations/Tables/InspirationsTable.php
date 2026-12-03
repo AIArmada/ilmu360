@@ -16,6 +16,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\LazyCollection;
 
 class InspirationsTable
 {
@@ -91,14 +92,12 @@ class InspirationsTable
                         ->label('Toggle Status')
                         ->icon('heroicon-o-arrow-path')
                         ->color('warning')
-                        ->action(function (Collection $records): void {
-                            $records->each(function ($record): void {
-                                if (! $record instanceof Inspiration) {
-                                    return;
-                                }
-
-                                app(ToggleInspirationStatusAction::class)->handle($record);
-                            });
+                        ->authorizeIndividualRecords('update')
+                        ->chunkSelectedRecords(100)
+                        ->action(function (Collection|LazyCollection $records): void {
+                            app(ToggleInspirationStatusAction::class)->handleMany(
+                                $records->filter(static fn ($record): bool => $record instanceof Inspiration),
+                            );
                         })
                         ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make()

@@ -18,5 +18,6 @@ interface EventDiscoveryCriteriaBuilder
         ?float $latitude = null,
         ?float $longitude = null,
         ?float $radiusKm = null,
+        ?int $page = null,
     ): EventDiscoveryCriteria;
 }

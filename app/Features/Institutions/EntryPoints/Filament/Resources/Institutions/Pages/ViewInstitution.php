@@ -18,11 +18,6 @@ class ViewInstitution extends ViewRecord
     #[\Override]
     protected Width|string|null $maxContentWidth = Width::Full;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     public function mount(int|string $record): void
     {

@@ -47,11 +47,12 @@ it('registers media conversions for Event model', function () {
 
     $coverConversions = $coverMedia->getMediaConversionNames();
     expect($coverConversions)
+        ->toContain('ai_reference')
         ->toContain('card')
         ->toContain('banner')
         ->toContain('thumb');
     $conversions = $media->getMediaConversionNames();
-    expect($conversions)->toContain('poster_thumb');
+    expect($conversions)->toContain('poster_thumb', 'ai_reference');
 });
 
 it('detects portrait poster orientation', function () {

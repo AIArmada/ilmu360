@@ -483,15 +483,11 @@ class EventSeeder extends Seeder
 
             OwnerContext::withOwner(null, fn () => $event->setPrimaryOrganizer($person ?? $institution));
 
-            // Attach default language (Malay) if exists
-            if (class_exists(Language::class)) {
-                $malay = Language::where('code', 'ms')->first();
-                if ($malay) {
-                    $event->languages()->firstOrCreate([
-                        'language_code' => 'ms',
-                        'usage_type' => 'presentation',
-                    ]);
-                }
+            if (Language::where('code', 'ms')->exists()) {
+                $event->languages()->firstOrCreate([
+                    'language_code' => 'ms',
+                    'usage_type' => 'presentation',
+                ]);
             }
 
             app(EventAuthoring::class)->syncEventKeyPeople(

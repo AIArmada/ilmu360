@@ -180,7 +180,7 @@ it('excludes unpublished references from public event search payloads', function
             $unpublishedReference->getKey(),
         ]);
 
-        $payload = $event->toSearchableArray();
+        $payload = $event->fresh()->toSearchableArray();
 
         expect($payload['reference_ids'])
             ->toContain((string) $publishedPendingReference->getKey())
@@ -237,7 +237,7 @@ it('scopes make all searchable queries to the intended scout-ready records', fun
             ->not->toContain((string) $hiddenEvent->id)
             ->and(array_keys(Event::makeAllSearchableQuery()->getEagerLoads()))
             ->toContain('institution')
-            ->toContain('references');
+            ->toContain('activeSearchReferences');
     });
 });
 
@@ -264,5 +264,21 @@ it('only marks search indexes dirty when searchable fields change', function () 
         $event->update(['title' => 'Majlis Ilmu Perdana']);
 
         expect($event->searchIndexShouldBeUpdated())->toBeTrue();
+    });
+});
+
+it('preloads the canonical directory relations for queued and bulk Scout indexing', function (): void {
+    withGlobalOwnerContext(function (): void {
+        $person = Person::factory()->create(['status' => 'verified'])->fresh();
+        $institution = Institution::factory()->create(['status' => 'verified'])->fresh();
+
+        $person->makeSearchableUsing($person->newCollection([$person]));
+        $institution->makeSearchableUsing($institution->newCollection([$institution]));
+
+        expect($person->relationLoaded('names'))->toBeTrue()
+            ->and($person->relationLoaded('titleAssignments'))->toBeTrue()
+            ->and($person->relationLoaded('addresses'))->toBeTrue()
+            ->and($institution->relationLoaded('names'))->toBeTrue()
+            ->and($institution->relationLoaded('addresses'))->toBeTrue();
     });
 });

@@ -18,17 +18,38 @@ new class extends Component
 
     public function mount(Venue $venue): void
     {
+        $this->venue = $venue;
+        $this->authorizeVenue();
+        $this->loadVenueRelations();
+    }
+
+    public function hydrate(): void
+    {
+        $this->authorizeVenue();
+        $this->venue->unsetRelations();
+        $this->loadVenueRelations();
+    }
+
+    private function authorizeVenue(): void
+    {
         $canBypassVisibility = auth()->user()?->hasAnyRole(['super_admin', 'moderator']) ?? false;
 
-        if (($venue->status !== 'verified' || (string) $venue->visibility !== 'public') && ! $canBypassVisibility) {
+        if (($this->venue->status !== 'verified' || (string) $this->venue->visibility !== 'public') && ! $canBypassVisibility) {
             abort(404);
         }
+    }
 
-        $this->venue = $venue->load([
+    private function loadVenueRelations(): void
+    {
+        $this->venue->loadMissing([
             'media',
             'addresses.country',
+            'addresses.state',
+            'addresses.city',
+            'addresses.areaAssignments.area',
             'contactMethods',
             'socialProfiles',
+            'facilities.facilityType',
         ]);
     }
 
@@ -147,7 +168,6 @@ new class extends Component
         })
         ->filter()
         ->values();
-    $venue->loadMissing('facilities.facilityType');
     $facilityLabels = $venue->facilities
         ->map(fn (\AIArmada\Events\Features\Venues\Models\VenueFacility $facility): ?string => $facility->facilityType?->name)
         ->filter(fn (?string $label): bool => filled($label))

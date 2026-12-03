@@ -8,98 +8,102 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Committed-share signal projection (durable cursor, idempotent)
 Schedule::command('signals:drain-committed-shares')
     ->everyFiveMinutes()
     ->timezone('UTC')
     ->name('committed-share-signals')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Gratitude digests (calm, delayed, idempotent)
 Schedule::command('rewards:dispatch-gratitude-digests')
     ->hourly()
     ->timezone('UTC')
     ->name('reward-gratitude-digests')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Referral invite expiry (package action; idempotent status transitions).
 Schedule::command('referrals:expire-invites')
     ->hourly()
     ->timezone('UTC')
     ->name('referrals-expire-invites')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Source corrections (explicit, idempotent, reported)
 Schedule::command('rewards:apply-source-corrections')
     ->dailyAt('02:15')
     ->timezone('UTC')
     ->name('reward-source-corrections')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Point-lot expiry (idempotent per scope)
 Schedule::command('rewards:expire-point-lots')
     ->dailyAt('03:05')
     ->timezone('UTC')
     ->name('reward-point-lot-expiry')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Prune orphaned entities (institutions, persons, venues) with no events after 48 hours
 Schedule::command('app:prune-orphaned-entities')
     ->daily()
     ->timezone('Asia/Kuala_Lumpur')
     ->name('prune-orphaned-entities')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Share-card file retention: revision-pinned files regenerate on demand,
-// so pruning is always safe.
 Schedule::command('app:prune-share-cards')
     ->dailyAt('03:30')
     ->timezone('Asia/Kuala_Lumpur')
     ->name('prune-share-cards')
+    ->onOneServer()
     ->withoutOverlapping();
 
 Schedule::command('media-library:clean --delete-orphaned --force')
     ->dailyAt('02:30')
     ->timezone('Asia/Kuala_Lumpur')
     ->name('media-library-clean')
+    ->createMutexNameUsing('framework/schedule-media-library-maintenance')
+    ->onOneServer()
     ->withoutOverlapping();
 
 Schedule::command('media-library:regenerate --only-missing --with-responsive-images --force')
     ->weeklyOn(0, '03:00')
     ->timezone('Asia/Kuala_Lumpur')
     ->name('media-library-regenerate-missing')
+    ->createMutexNameUsing('framework/schedule-media-library-maintenance')
+    ->onOneServer()
     ->withoutOverlapping();
 
 Schedule::command('horizon:snapshot')
     ->everyFiveMinutes()
     ->timezone('UTC')
     ->name('horizon-snapshot')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Share effects are durable receipts and the dispatcher is idempotent.
 Schedule::command('share:dispatch-pending-effects')
     ->everyFiveMinutes()
     ->timezone('UTC')
     ->name('share-pending-effects')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Abandoned anonymous share profiles: unclaimed profiles past retention are
-// pruned; claims, conversions, and published short links are preserved.
 Schedule::command('share:prune-guest-profiles')
     ->dailyAt('03:45')
     ->timezone('UTC')
     ->name('prune-guest-share-profiles')
+    ->onOneServer()
     ->withoutOverlapping();
 
-// Commission maturity and payout claiming are safe to repeat with MLM disabled.
 Schedule::command('affiliates:process-maturity')
     ->dailyAt('01:30')
     ->timezone('UTC')
     ->name('affiliate-commission-maturity')
+    ->onOneServer()
     ->withoutOverlapping();
 
 Schedule::command('affiliates:process-payouts')
     ->everyFifteenMinutes()
     ->timezone('UTC')
     ->name('affiliate-scheduled-payouts')
+    ->onOneServer()
     ->withoutOverlapping();

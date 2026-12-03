@@ -13,6 +13,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 it('binds the engagement read contracts to the root reader', function (): void {
     expect(app(EventEngagement::class))->toBeInstanceOf(EloquentEngagementReader::class)
@@ -50,6 +51,9 @@ it('batch reads saved and going state without changing the per-event counts', fu
     $other->bookmark($savedOnly);
     $other->respond($savedOnly, 'going');
 
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
     $states = app(EventEngagement::class)->statesFor((string) $user->getKey(), [
         (string) $savedOnly->getKey(),
         (string) $goingOnly->getKey(),
@@ -57,11 +61,15 @@ it('batch reads saved and going state without changing the per-event counts', fu
         '',
     ]);
 
-    expect(array_keys($states))->toBe([
-        (string) $savedOnly->getKey(),
-        (string) $goingOnly->getKey(),
-        (string) $empty->getKey(),
-    ])
+    $queries = collect(DB::getQueryLog())->filter(static fn (array $entry): bool => str_contains((string) $entry['query'], 'account_matches'));
+    DB::disableQueryLog();
+
+    expect($queries)->toHaveCount(2)
+        ->and(array_keys($states))->toBe([
+            (string) $savedOnly->getKey(),
+            (string) $goingOnly->getKey(),
+            (string) $empty->getKey(),
+        ])
         ->and($states[(string) $savedOnly->getKey()]->isSaved)->toBeTrue()
         ->and($states[(string) $savedOnly->getKey()]->isGoing)->toBeFalse()
         ->and($states[(string) $savedOnly->getKey()]->savesCount)->toBe(2)
@@ -128,16 +136,23 @@ it('batch reads follow state with counts and without inactive rows', function ()
 
     $reader = app(SubjectFollows::class);
 
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
     $states = $reader->followStatesFor((string) $user->getKey(), EngagementSubjectType::Institution, [
         (string) $followed->getKey(),
         (string) $notFollowed->getKey(),
         '',
     ]);
 
-    expect(array_keys($states))->toBe([
-        (string) $followed->getKey(),
-        (string) $notFollowed->getKey(),
-    ])
+    $queries = collect(DB::getQueryLog())->filter(static fn (array $entry): bool => str_contains((string) $entry['query'], 'account_matches'));
+    DB::disableQueryLog();
+
+    expect($queries)->toHaveCount(1)
+        ->and(array_keys($states))->toBe([
+            (string) $followed->getKey(),
+            (string) $notFollowed->getKey(),
+        ])
         ->and($states[(string) $followed->getKey()]->isFollowing)->toBeTrue()
         ->and($states[(string) $followed->getKey()]->followersCount)->toBe(2)
         ->and($states[(string) $notFollowed->getKey()]->isFollowing)->toBeFalse()

@@ -16,6 +16,7 @@ use App\Features\Places\Api\Enums\VenueType;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Contracts\HasAddressRelatedEvents;
 use Carbon\CarbonImmutable;
 use Database\Factories\VenueFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\Image\Enums\Fit;
@@ -47,7 +49,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * @extends PackageVenue<Space>
  */
-class Venue extends PackageVenue implements AuditableContract
+class Venue extends PackageVenue implements AuditableContract, HasAddressRelatedEvents
 {
     /** @use HasFactory<VenueFactory> */
     use AuditsModelChanges, HasAddresses, HasContactMethods, HasFactory, HasSocialProfiles, KeepsDeletedModels;
@@ -103,6 +105,12 @@ class Venue extends PackageVenue implements AuditableContract
             app(StampVenueStatusTransitionAction::class)->handle($venue);
         });
 
+    }
+
+    /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
+    public function contributionRequests(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
     }
 
     /**
@@ -193,6 +201,11 @@ class Venue extends PackageVenue implements AuditableContract
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('main', 'cover', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('main')
             ->fit(Fit::Max, 1920, 1080)

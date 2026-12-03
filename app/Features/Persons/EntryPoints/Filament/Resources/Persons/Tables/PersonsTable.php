@@ -2,6 +2,7 @@
 
 namespace App\Features\Persons\EntryPoints\Filament\Resources\Persons\Tables;
 
+use AIArmada\Engagement\Enums\FollowStatus;
 use AIArmada\FilamentPersons\Resources\PersonResource\Tables\PersonsTable as PackagePersonsTable;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Api\SpeakerStatus;
@@ -24,7 +25,9 @@ class PersonsTable
     public static function configure(Table $table): Table
     {
         $table = $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('media'))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->with('media')
+                ->withCount(['follows as followers_count' => fn (Builder $followQuery): Builder => $followQuery->where('status', FollowStatus::Active)]))
             ->columns([
                 SpatieMediaLibraryImageColumn::make('avatar')
                     ->label('Avatar')
@@ -38,9 +41,8 @@ class PersonsTable
                     ->sortable(),
                 TextColumn::make('followers_count')
                     ->label('Followers')
-                    ->state(fn (Person $record): int => $record->followersCount())
+                    ->state(fn (Person $record): int => (int) $record->getAttribute('followers_count'))
                     ->sortable(query: fn (Builder $query, string $direction): Builder => $query
-                        ->withCount(['follows as followers_count' => fn (Builder $followQuery): Builder => $followQuery->where('status', 'active')])
                         ->orderBy('followers_count', match ($direction) {
                             'asc' => 'asc',
                             'desc' => 'desc',

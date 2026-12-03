@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Api;
 
+use Carbon\CarbonImmutable;
+
 /**
  * Scalar visit facts prepared by the share-tracking orchestration boundary.
  */
@@ -28,5 +30,6 @@ final readonly class VisitTouchpointData
         public ?string $subjectType,
         public ?string $subjectKey,
         public ?string $subjectId,
+        public CarbonImmutable $touchedAt,
     ) {}
 }

@@ -90,6 +90,11 @@ return [
         'event_media_extraction' => [
             'provider' => env('AI_EVENT_MEDIA_EXTRACTION_PROVIDER', 'openai'),
             'model' => env('AI_EVENT_MEDIA_EXTRACTION_MODEL'),
+            'max_bytes' => 10 * 1024 * 1024,
+            'max_image_pixels' => 25_000_000,
+            'cache_ttl_seconds' => 900,
+            'maximum_cost_usd' => env('AI_EVENT_MEDIA_EXTRACTION_MAXIMUM_COST_USD'),
+            'timeout_seconds' => (int) env('AI_EVENT_MEDIA_EXTRACTION_TIMEOUT_SECONDS', 60),
         ],
     ],
 
@@ -118,11 +123,8 @@ return [
     ],
 
     'budget' => [
-        'monthly_limit_usd' => (float) env('AI_MONTHLY_BUDGET_USD', 100.0),
-        'privileged_approval_threshold_usd' => (float) env('AI_PRIVILEGED_APPROVAL_THRESHOLD_USD', 10.0),
-        'estimates' => [
-            'event_media_extraction' => 0.05,
-        ],
+        'monthly_limit_usd' => env('AI_MONTHLY_BUDGET_USD', 100.0),
+        'privileged_approval_threshold_usd' => env('AI_PRIVILEGED_APPROVAL_THRESHOLD_USD', 10.0),
     ],
 
 ];

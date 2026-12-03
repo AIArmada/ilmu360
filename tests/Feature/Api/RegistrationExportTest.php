@@ -263,3 +263,66 @@ test('registration export does not treat a corrected absence as attended', funct
 
     expect($csv)->not->toContain('Explicit Absence');
 });
+
+test('registration export preserves chronological order across batches with identical timestamps', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'starts_at' => now()->addDays(7),
+    ]);
+    $timestamp = now()->subDay()->startOfSecond();
+
+    $registrations = Registration::factory()->count(201)->create([
+        'event_id' => $event->getKey(),
+        'status' => 'confirmed',
+        'created_at' => $timestamp,
+    ]);
+    $earlier = Registration::factory()->create([
+        'event_id' => $event->getKey(),
+        'status' => 'confirmed',
+        'created_at' => $timestamp->copy()->subDay(),
+    ]);
+
+    Sanctum::actingAs($user);
+
+    Gate::shouldReceive('denies')
+        ->once()
+        ->with('exportRegistrations', Mockery::type(Event::class))
+        ->andReturnFalse();
+
+    $response = $this->get(route('api.registrations.export', $event));
+    $response->assertOk();
+
+    $lines = array_values(array_filter(explode("\n", trim($response->streamedContent()))));
+    $ids = array_map(static fn (string $line): string => (string) str_getcsv($line, escape: '\\')[0], array_slice($lines, 1));
+
+    expect($ids)->toBe([(string) $earlier->getKey(), ...$registrations->pluck('id')->sort()->values()->all()]);
+});
+
+test('registration export rejects malformed search and UUID filters before recording an export', function (array $filters, string $field): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'starts_at' => now()->addDays(7),
+    ]);
+
+    Sanctum::actingAs($user);
+
+    Gate::shouldReceive('denies')
+        ->once()
+        ->with('exportRegistrations', Mockery::type(Event::class))
+        ->andReturnFalse();
+
+    $this->getJson(route('api.registrations.export', $event).'?'.http_build_query($filters))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors($field);
+
+    expect(Audit::query()->where('event', 'export_registrations')->where('auditable_id', $event->getKey())->exists())->toBeFalse();
+})->with([
+    'search array' => [['q' => ['invalid']], 'q'],
+    'occurrence' => [['occurrence' => 'invalid'], 'occurrence'],
+    'session' => [['session' => 'invalid'], 'session'],
+    'ticket' => [['ticket' => 'invalid'], 'ticket'],
+]);

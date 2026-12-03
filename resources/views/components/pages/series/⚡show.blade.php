@@ -34,14 +34,24 @@ new
 
         public function mount(Series $series): void
         {
-            if ($series->visibility !== 'public' && (! auth()->user()?->hasAnyRole(['super_admin', 'moderator']))) {
+            $this->series = $series;
+            $this->authorizeSeries();
+            $this->series->loadMissing('media');
+            $this->isFollowing = Auth::user()?->isFollowing($series) ?? false;
+        }
+
+        public function hydrate(): void
+        {
+            $this->authorizeSeries();
+            $this->series->unsetRelations()->loadMissing('media');
+            $this->isFollowing = Auth::user()?->isFollowing($this->series) ?? false;
+        }
+
+        private function authorizeSeries(): void
+        {
+            if ($this->series->visibility !== 'public' && (! auth()->user()?->hasAnyRole(['super_admin', 'moderator']))) {
                 abort(404);
             }
-
-            $series->load(['media']);
-
-            $this->series = $series;
-            $this->isFollowing = Auth::user()?->isFollowing($series) ?? false;
         }
 
         /**

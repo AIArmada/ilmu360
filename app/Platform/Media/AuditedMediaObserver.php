@@ -62,12 +62,12 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
             $this->pendingUpdateSnapshots()[$media] = [
                 'source_owner' => $sourceOwner,
                 'source_field' => $sourceField,
-                'source_before' => $sourceOwner instanceof Model
+                'source_before' => $this->canAuditOwner($sourceOwner)
                     ? MediaCollectionAuditSnapshot::forOwner($sourceOwner, $sourceCollection)
                     : [],
                 'destination_owner' => $sameContext ? null : $destinationOwner,
                 'destination_field' => $sameContext ? null : $destinationField,
-                'destination_before' => $sameContext || ! $destinationOwner instanceof Model
+                'destination_before' => $sameContext || ! $this->canAuditOwner($destinationOwner)
                     ? null
                     : MediaCollectionAuditSnapshot::forOwner($destinationOwner, $destinationCollection),
             ];
@@ -142,7 +142,7 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     {
         $owner = $this->resolveCurrentOwner($media);
 
-        if (! $owner instanceof Model) {
+        if (! $this->canAuditOwner($owner)) {
             return;
         }
 

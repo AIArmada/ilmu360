@@ -8,6 +8,8 @@ use App\Shared\Cache\DiscoveryCache;
 use Closure;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Cache\LockProvider;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -81,7 +83,72 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         $version = $this->version($versionKey);
         $store = $this->store();
 
-        return $store->remember("{$key}:{$version}", $ttlSeconds, $resolver);
+        $cacheKey = "{$key}:{$version}";
+        $cached = $store->get($cacheKey);
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
+            return $store->remember($cacheKey, $ttlSeconds, $resolver);
+        }
+
+        $lock = $store->getStore()->lock($cacheKey.':fill', 60);
+
+        try {
+            $lock->block(2);
+        } catch (LockTimeoutException) {
+            return $resolver();
+        }
+
+        try {
+            return $store->remember($cacheKey, $ttlSeconds, $resolver);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** @param Closure(): bool $resolver */
+    public function rememberLastKnownBool(string $versionKey, string $key, int $ttl, Closure $resolver): bool
+    {
+        if (! (bool) config('discovery.cache.enabled', true)) {
+            return $resolver();
+        }
+
+        $store = $this->store();
+        $key .= ':'.$this->version($versionKey);
+        $cached = $store->get($key);
+
+        if (is_bool($cached)) {
+            return $cached;
+        }
+
+        if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
+            return false;
+        }
+
+        $lock = $store->getStore()->lock($key.':probe', 15);
+
+        if (! $lock->get()) {
+            return $store->get($key.':last') === true;
+        }
+
+        try {
+            $cached = $store->get($key);
+
+            if (is_bool($cached)) {
+                return $cached;
+            }
+
+            $healthy = $resolver();
+            $store->put($key.':last', $healthy, $ttl * 2);
+            $store->put($key, $healthy, $ttl);
+
+            return $healthy;
+        } finally {
+            $lock->release();
+        }
     }
 
     public function rememberInt(string $versionKey, string $key, int $ttlSeconds, Closure $resolver): int

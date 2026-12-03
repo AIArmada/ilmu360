@@ -41,7 +41,7 @@ final readonly class RecordVisitTouchpointAction implements VisitTouchpointWrite
             'subject_type' => $data->subjectType,
             'subject_key' => $data->subjectKey,
             'subject_id' => $data->subjectId,
-            'touched_at' => now(),
+            'touched_at' => $data->touchedAt,
         ]);
     }
 }

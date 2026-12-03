@@ -318,6 +318,9 @@ class EventFactory extends PackageEventFactory
             }
 
             $event->occurrences()->update(['is_featured' => true]);
+            $event->unsetRelation('occurrences');
+            $event->unsetRelation('primaryOccurrence');
+            $event->unsetRelation('displayOccurrence');
         });
     }
 

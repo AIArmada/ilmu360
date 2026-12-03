@@ -23,6 +23,7 @@ use App\Features\References\Support\ReferenceInputValues;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonImmutable;
 use Database\Factories\ReferenceFactory;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;
@@ -68,7 +69,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, mixed>|null $metadata
  */
 #[RouteKey('slug')]
-class Reference extends PackageReference implements AuditableContract, Followable
+class Reference extends PackageReference implements AuditableContract, Followable, PublicSearchIndexable
 {
     use AuditsModelChanges, HasSocialProfiles, KeepsDeletedModels, Searchable;
 
@@ -849,6 +850,11 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('front_cover', 'back_cover', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('front_cover', 'back_cover')
             ->fit(Fit::Crop, 1080, 1440)

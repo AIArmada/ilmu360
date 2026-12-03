@@ -2,7 +2,6 @@
 
 namespace App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\ContributionRequestResource;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Support\ContributionRequestModerationActions;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Support\ContributionRequestPresenter;
@@ -19,11 +18,6 @@ class ViewContributionRequest extends ViewRecord
 
     #[\Override]
     protected Width|string|null $maxContentWidth = Width::Full;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     #[\Override]
     protected function getHeaderActions(): array

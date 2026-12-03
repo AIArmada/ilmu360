@@ -266,16 +266,17 @@ class DocumentationLibrary
     public function searchForAudience(string $audience, string $query): array
     {
         $normalizedQuery = Str::lower(trim($query));
+        $tokens = array_values(array_filter(array_unique(preg_split('/\s+/', $normalizedQuery) ?: []), static fn (string $token): bool => mb_strlen($token) >= 2));
 
         $results = collect($this->forAudience($audience))
-            ->map(function (array $document) use ($normalizedQuery): ?array {
-                $contents = $this->readContents($document);
+            ->map(function (array $document) use ($normalizedQuery, $tokens): ?array {
+                $contents = $this->searchableContents($document);
 
                 if ($contents === null) {
                     return null;
                 }
 
-                $score = $this->score($normalizedQuery, $document, $contents);
+                $score = $this->score($normalizedQuery, $tokens, $document, $contents);
 
                 if ($score <= 0) {
                     return null;
@@ -348,10 +349,30 @@ class DocumentationLibrary
         return is_string($contents) ? $contents : null;
     }
 
+    /** @param DocumentationRecord $document */
+    private function searchableContents(array $document): ?string
+    {
+        $release = config('scramble.release_fingerprint');
+        $load = function () use ($document): ?string {
+            $contents = $this->readContents($document);
+
+            return $contents === null ? null : Str::lower($contents);
+        };
+
+        if (! is_string($release) || $release === '') {
+            return $load();
+        }
+
+        $key = 'documentation:search-body:'.hash('sha256', $release.'|'.$document['relative_path']);
+
+        return app(DocumentationSearchCacheStore::class)->remember($key, $load);
+    }
+
     /**
+     * @param  list<string>  $tokens
      * @param  DocumentationRecord  $document
      */
-    private function score(string $normalizedQuery, array $document, string $contents): int
+    private function score(string $normalizedQuery, array $tokens, array $document, string $contents): int
     {
         if ($normalizedQuery === '') {
             return 1;
@@ -361,7 +382,7 @@ class DocumentationLibrary
         $title = Str::lower($document['title']);
         $description = Str::lower($document['description']);
         $identifier = Str::lower($document['id']);
-        $body = Str::lower($contents);
+        $body = $contents;
 
         if (str_contains($title, $normalizedQuery)) {
             $score += 100;
@@ -379,12 +400,7 @@ class DocumentationLibrary
             $score += 20;
         }
 
-        $tokens = array_values(array_filter(array_unique(preg_split('/\s+/', $normalizedQuery) ?: [])));
-
         foreach ($tokens as $token) {
-            if (mb_strlen($token) < 2) {
-                continue;
-            }
 
             if (str_contains($title, $token)) {
                 $score += 25;

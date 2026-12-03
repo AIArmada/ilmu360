@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Filament\Resources\Events\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\FilamentEvents\Pages\EventPublicPreview;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Filament\Support\EventModerationActions;
@@ -17,11 +16,6 @@ final class ViewEvent extends ViewRecord
 {
     #[\Override]
     protected static string $resource = EventResource::class;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     protected function getHeaderActions(): array
     {

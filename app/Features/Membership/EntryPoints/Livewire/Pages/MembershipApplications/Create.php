@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\EntryPoints\Livewire\Pages\MembershipApplications;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Feedback\Api\FeedbackActor;
 use App\Features\Identity\Api\AccountAdministration;
@@ -49,11 +48,6 @@ class Create extends Component implements HasForms
     use InteractsWithToasts;
     use RestrictsFileUploadsToSchemaComponents;
     use WithFileUploads;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public string $subjectType;
 

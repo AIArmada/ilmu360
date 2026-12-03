@@ -168,6 +168,13 @@ interface EventScheduleReads
      */
     public function plannerEventCardsForIds(array $eventIds, bool $activeOnly): array;
 
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     * @return array{items: list<array{event: PlannerEventCard, roles: list<string>}>, total: int}
+     */
+    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage): array;
+
     /** @param list<string> $excludedEventIds */
     public function recommendedPlannerEventCard(array $excludedEventIds, string $fromUtc): ?PlannerEventCard;
 

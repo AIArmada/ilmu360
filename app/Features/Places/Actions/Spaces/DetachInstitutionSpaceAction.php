@@ -14,16 +14,28 @@ final readonly class DetachInstitutionSpaceAction
 {
     public function handle(string $institutionId, string $spaceId): void
     {
-        DB::transaction(function () use ($institutionId, $spaceId): void {
+        $this->handleMany($spaceId, [$institutionId]);
+    }
+
+    /** @param list<string> $institutionIds */
+    public function handleMany(string $spaceId, array $institutionIds): void
+    {
+        if ($institutionIds === []) {
+            return;
+        }
+
+        DB::transaction(function () use ($institutionIds, $spaceId): void {
             Space::query()
                 ->whereKey($spaceId)
                 ->lockForUpdate()
                 ->first();
 
-            DB::table('institution_space')
-                ->where('institution_id', $institutionId)
-                ->where('space_id', $spaceId)
-                ->delete();
+            foreach (array_chunk(array_values(array_unique($institutionIds)), 100) as $batch) {
+                DB::table('institution_space')
+                    ->whereIn('institution_id', $batch)
+                    ->where('space_id', $spaceId)
+                    ->delete();
+            }
         });
     }
 

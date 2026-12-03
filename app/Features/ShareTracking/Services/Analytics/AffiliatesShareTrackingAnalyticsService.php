@@ -9,7 +9,6 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use App\Features\ShareTracking\Api\Data\ShareTrackingLinkData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingVisitData;
@@ -215,7 +214,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return null;
         }
 
-        $link->setRelation('trackedLink', $link->trackedLink()->withoutGlobalScope(OwnerScope::class)->first());
+        $link->setRelation('trackedLink', $link->trackedLink()->withoutOwnerScope()->first());
 
         return $this->shareTrackingService->shortUrlForLink($link);
     }
@@ -715,7 +714,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function outboundSharesQuery(array $affiliateIds): Builder
     {
         $query = AffiliateTouchpoint::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereIn('affiliate_id', $affiliateIds)
             ->where('touchpoint_type', 'outbound_share');
 
@@ -735,7 +734,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function visitTouchpointsQuery(array $affiliateIds): Builder
     {
         $query = AffiliateTouchpoint::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereIn('affiliate_id', $affiliateIds)
             ->where('touchpoint_type', 'visit');
 
@@ -755,7 +754,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function conversionsQuery(array $affiliateIds): Builder
     {
         $query = AffiliateConversion::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereIn('affiliate_id', $affiliateIds);
 
         $query->where('occurred_at', '<=', now()->utc());
@@ -774,7 +773,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function landingAttributionsQuery(array $affiliateIds): Builder
     {
         $query = AffiliateAttribution::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereIn('affiliate_id', $affiliateIds)
             ->where('attribution_type', 'landing');
 
@@ -793,7 +792,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function outboundSharesQueryForLink(string $linkId): Builder
     {
         $query = AffiliateTouchpoint::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->where('touchpoint_type', 'outbound_share')
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()
@@ -816,7 +815,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function visitTouchpointsQueryForLink(string $linkId): Builder
     {
         $query = AffiliateTouchpoint::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->where('touchpoint_type', 'visit')
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()
@@ -839,7 +838,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function conversionsQueryForLink(string $linkId): Builder
     {
         $query = AffiliateConversion::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()
                 ->withoutGlobalScope('affiliate_owner')
@@ -861,7 +860,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function landingAttributionsQueryForLink(string $linkId): Builder
     {
         $query = AffiliateAttribution::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->where('attribution_type', 'landing')
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()

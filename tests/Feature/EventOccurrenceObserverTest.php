@@ -3,8 +3,8 @@
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Events\Models\Event;
+use App\Platform\Search\ReconcileSearchIndexJob;
 use Illuminate\Support\Facades\Queue;
-use Laravel\Scout\Jobs\MakeSearchable;
 
 function searchableEvent(): Event
 {
@@ -31,19 +31,17 @@ it('queues event reindex when an occurrence is created for a searchable event', 
 
     EventOccurrence::factory()->create(['event_id' => $event->id]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Event && $model->is($event)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($event));
 });
 
-it('does not queue event reindex when an occurrence is created for a non-searchable event', function () {
+it('queues event reconciliation when an occurrence is created for a non-searchable event', function () {
     $event = nonSearchableEvent();
     Queue::fake();
     config()->set('scout.queue', ['connection' => 'sync', 'queue' => 'scout']);
 
     EventOccurrence::factory()->create(['event_id' => $event->id]);
 
-    Queue::assertNotPushed(MakeSearchable::class);
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($event));
 });
 
 it('queues event reindex when a time expression is created for a searchable event', function () {
@@ -53,17 +51,15 @@ it('queues event reindex when a time expression is created for a searchable even
 
     EventTimeExpression::factory()->create(['event_id' => $event->id]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Event && $model->is($event)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($event));
 });
 
-it('does not queue event reindex when a time expression is created for a non-searchable event', function () {
+it('queues event reconciliation when a time expression is created for a non-searchable event', function () {
     $event = nonSearchableEvent();
     Queue::fake();
     config()->set('scout.queue', ['connection' => 'sync', 'queue' => 'scout']);
 
     EventTimeExpression::factory()->create(['event_id' => $event->id]);
 
-    Queue::assertNotPushed(MakeSearchable::class);
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($event));
 });

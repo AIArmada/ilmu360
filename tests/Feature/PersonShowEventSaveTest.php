@@ -71,3 +71,12 @@ it('redirects guests to login when saving from the person page majlis card', fun
         ->call('toggleSave', $event->getKey())
         ->assertRedirect(route('login', ['redirect' => route('persons.show', $person, false)]));
 });
+
+it('denies person Livewire actions after public visibility is revoked', function (): void {
+    $person = Person::factory()->create(['status' => 'verified']);
+    $component = Livewire::test('pages.persons.show', ['person' => $person])->assertStatus(200);
+
+    $person->updateQuietly(['status' => 'rejected']);
+
+    $component->call('loadMoreUpcoming')->assertStatus(404);
+});

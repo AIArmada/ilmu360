@@ -4,12 +4,23 @@ declare(strict_types=1);
 
 namespace App\Platform\ApiDocumentation;
 
+use RuntimeException;
 use Symfony\Component\Finder\Finder;
 
 class ApiDocumentationVersionResolver
 {
     public function current(): string
     {
+        $release = config('scramble.release_fingerprint');
+
+        if (is_string($release) && trim($release) !== '') {
+            return hash('sha1', $release."\n".$this->configFingerprint());
+        }
+
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('An immutable API documentation release fingerprint is required outside local and testing environments.');
+        }
+
         $context = hash_init('sha1');
 
         hash_update($context, $this->configFingerprint());

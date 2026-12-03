@@ -66,8 +66,6 @@ final class ShareAnalytics extends Page
 
         $this->measurementStatus = ShareTrackingMeasurement::status();
         $this->reportingStart = ShareTrackingMeasurement::reportingStart();
-        $this->signalsReportUrl = class_exists(PageViewsReport::class)
-            ? PageViewsReport::getUrl(panel: 'admin')
-            : null;
+        $this->signalsReportUrl = PageViewsReport::getUrl(panel: 'admin');
     }
 }

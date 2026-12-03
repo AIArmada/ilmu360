@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Services;
 
-use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
-use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Ai\Api\AiBudget;
 use App\Features\Events\Agents\EventMediaExtractionAgent;
 use App\Features\Events\Api\Enums\EventAgeGroup;
@@ -17,11 +16,14 @@ use App\Features\Events\Api\EventMediaExtraction;
 use App\Features\Events\Api\EventMediaExtractionResult;
 use App\Features\Events\Api\EventMediaExtractionSource;
 use App\Features\Events\Api\EventTaxonomyCode;
+use App\Features\Events\Persistence\EventMediaExtractionCacheStore;
 use App\Features\Prayer\Api\EventPrayerTime;
+use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Language\LanguageCatalog;
 use ArrayAccess;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Laravel\Ai\Files\Document;
 use Laravel\Ai\Files\Image;
@@ -33,49 +35,116 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
     public function __construct(
         private AiBudget $aiBudget,
         private LanguageCatalog $languageCatalog,
+        private SelectionCatalog $selectionCatalog,
+        private EventMediaExtractionCacheStore $cache,
     ) {}
 
     public function extract(EventMediaExtractionSource $source): EventMediaExtractionResult
     {
+        $this->validateSource($source);
+
         $provider = config('ai.features.event_media_extraction.provider');
         $model = config('ai.features.event_media_extraction.model');
 
         $resolvedProvider = is_string($provider) && filled($provider) ? $provider : null;
         $resolvedModel = is_string($model) && filled($model) ? $model : null;
 
-        $budgetDecision = $this->aiBudget->decide(
-            operation: 'event_media_extraction',
-            provider: $resolvedProvider,
-            model: $resolvedModel,
-            estimatedCostUsd: (float) config('ai.budget.estimates.event_media_extraction', 0.05),
-        );
+        $taxonomies = [];
 
-        if ($budgetDecision->decision !== 'allow') {
-            throw new RuntimeException('AI media extraction is unavailable: '.$budgetDecision->reasonCode.'.');
+        foreach (EventTaxonomyCode::cases() as $code) {
+            $taxonomies[$code->value] = $this->selectionCatalog->taxonomyTermRows($code->value);
         }
 
-        if ($resolvedProvider && $resolvedProvider !== 'ollama') {
-            $providerKey = config("ai.providers.{$resolvedProvider}.key");
+        $context = $this->buildContext($taxonomies);
+        $actorId = Auth::id();
+        $owner = OwnerContext::resolve();
+        $key = null;
 
-            if (! is_string($providerKey) || blank($providerKey)) {
-                throw new RuntimeException('AI provider key is missing for event media extraction.');
+        if ((is_string($actorId) || is_int($actorId)) && $resolvedModel !== null && $resolvedProvider !== null) {
+            $key = hash('sha256', serialize([
+                'actor' => (string) $actorId,
+                'owner_type' => $owner?->getMorphClass(),
+                'owner_id' => $owner?->getKey(),
+                'explicit_global' => OwnerContext::isExplicitGlobal(),
+                'content' => hash('sha256', $source->content),
+                'mime' => $source->mimeType,
+                'filename' => $source->fileName,
+                'provider' => $resolvedProvider,
+                'model' => $resolvedModel,
+                'prompt_schema' => hash_file('sha256', __DIR__.'/../Agents/EventMediaExtractionAgent.php'),
+                'normalizer' => hash_file('sha256', __FILE__),
+                'taxonomy_version' => $this->selectionCatalog->taxonomyTermsVersion(),
+                'language_version' => $this->selectionCatalog->languagesVersion(),
+                'context' => $context,
+                'taxonomies' => $taxonomies,
+                'locale' => app()->getLocale(),
+            ]));
+        }
+
+        $resolve = function () use ($source, $resolvedProvider, $resolvedModel, $context): array {
+            $maximumCost = config('ai.features.event_media_extraction.maximum_cost_usd');
+
+            if ($resolvedProvider === null || $resolvedModel === null || ! is_numeric($maximumCost)
+                || ! is_finite((float) $maximumCost) || (float) $maximumCost <= 0) {
+                throw new RuntimeException('AI media extraction requires an explicit provider, model and verified maximum request cost.');
             }
-        }
 
-        try {
-            $response = EventMediaExtractionAgent::make(context: $this->buildContext())->prompt(
-                prompt: 'Extract event details from this event poster/image/pdf into structured fields for a submission form.',
-                attachments: [$this->resolveAttachment($source)],
+            if ($resolvedProvider !== 'ollama') {
+                $providerKey = config("ai.providers.{$resolvedProvider}.key");
+
+                if (! is_string($providerKey) || blank($providerKey)) {
+                    throw new RuntimeException('AI provider key is missing for event media extraction.');
+                }
+            }
+
+            $attachment = $this->resolveAttachment($source);
+
+            $response = $this->aiBudget->execute(
+                operation: 'event_media_extraction',
                 provider: $resolvedProvider,
                 model: $resolvedModel,
+                estimatedCostUsd: (float) $maximumCost,
+                callback: fn () => EventMediaExtractionAgent::make(context: $context)->prompt(
+                    prompt: 'Extract event details from this event poster/image/pdf into structured fields for a submission form.',
+                    attachments: [$attachment],
+                    provider: $resolvedProvider,
+                    model: $resolvedModel,
+                    timeout: max(1, min(120, (int) config('ai.features.event_media_extraction.timeout_seconds', 60))),
+                ),
             );
-        } catch (Throwable $exception) {
-            throw new RuntimeException('Failed to extract event data from media.', $exception->getCode(), previous: $exception);
+
+            return $this->extractResponsePayload($response);
+        };
+
+        $payload = $key === null ? $resolve() : $this->cache->remember($key, $resolve);
+
+        return new EventMediaExtractionResult($this->normalizePayload($payload, $taxonomies));
+    }
+
+    private function validateSource(EventMediaExtractionSource $source): void
+    {
+        $maxBytes = max(1, (int) config('ai.features.event_media_extraction.max_bytes', 10 * 1024 * 1024));
+
+        if ($source->content === '' || strlen($source->content) > $maxBytes) {
+            throw new RuntimeException('AI media extraction source exceeds the permitted size or is empty.');
         }
 
-        return new EventMediaExtractionResult(
-            $this->normalizePayload($this->extractResponsePayload($response)),
-        );
+        if (! in_array($source->mimeType, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true)) {
+            throw new RuntimeException('AI media extraction source has an unsupported media type.');
+        }
+
+        if (str_starts_with($source->mimeType, 'image/')) {
+            $dimensions = @getimagesizefromstring($source->content);
+            $maxPixels = max(1, (int) config('ai.features.event_media_extraction.max_image_pixels', 25_000_000));
+
+            if ($dimensions === false || $dimensions[0] <= 0 || $dimensions[1] <= 0
+                || $dimensions[0] > intdiv($maxPixels, $dimensions[1])
+                || $dimensions['mime'] !== $source->mimeType) {
+                throw new RuntimeException('AI media extraction source has invalid or oversized image dimensions.');
+            }
+        } elseif (! str_starts_with($source->content, '%PDF-')) {
+            throw new RuntimeException('AI media extraction source is not a PDF.');
+        }
     }
 
     /**
@@ -128,9 +197,10 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
     }
 
     /**
+     * @param  array<string, list<array{id: string, name: string, code: string}>>  $taxonomies
      * @return array<string, mixed>
      */
-    protected function buildContext(): array
+    protected function buildContext(array $taxonomies): array
     {
         return [
             'event_category_options' => app(EventCategoryCatalog::class)->options(),
@@ -143,10 +213,10 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
             'gender_values' => array_column(EventGenderRestriction::cases(), 'value'),
             'age_group_values' => array_column(EventAgeGroup::cases(), 'value'),
             'language_codes' => $this->availableLanguageCodes(),
-            'domain_tag_options' => $this->tagOptions(EventTaxonomyCode::Domain)->all(),
-            'source_tag_options' => $this->tagOptions(EventTaxonomyCode::Source)->all(),
-            'discipline_tag_options' => $this->tagOptions(EventTaxonomyCode::Discipline)->all(),
-            'issue_tag_options' => $this->tagOptions(EventTaxonomyCode::Issue)->all(),
+            'domain_tag_options' => array_column($taxonomies[EventTaxonomyCode::Domain->value] ?? [], 'name', 'id'),
+            'source_tag_options' => array_column($taxonomies[EventTaxonomyCode::Source->value] ?? [], 'name', 'id'),
+            'discipline_tag_options' => array_column($taxonomies[EventTaxonomyCode::Discipline->value] ?? [], 'name', 'id'),
+            'issue_tag_options' => array_column($taxonomies[EventTaxonomyCode::Issue->value] ?? [], 'name', 'id'),
         ];
     }
 
@@ -163,9 +233,10 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
 
     /**
      * @param  array<string, mixed>  $payload
+     * @param  array<string, list<array{id: string, name: string, code: string}>>  $taxonomies
      * @return array<string, mixed>
      */
-    protected function normalizePayload(array $payload): array
+    protected function normalizePayload(array $payload, array $taxonomies): array
     {
         $eventCategoryIds = app(EventCategoryCatalog::class)->validateTermIds(array_values((array) ($payload['event_category_ids'] ?? [])));
         $prayerTime = $this->normalizeEnumValue($payload['prayer_time'] ?? null, EventPrayerTime::class);
@@ -192,41 +263,16 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
             'children_allowed' => $this->normalizeBoolean($payload['children_allowed'] ?? null),
             'is_muslim_only' => $this->normalizeBoolean($payload['is_muslim_only'] ?? null),
             'languages' => $this->mapLanguageCodesToIds($payload['language_codes'] ?? []),
-            'domain_tags' => $this->resolveTagIds(EventTaxonomyCode::Domain, $payload['domain_tag_ids'] ?? [], limit: 1)[0] ?? null,
-            'source_tags' => $this->resolveTagIds(EventTaxonomyCode::Source, $payload['source_tag_ids'] ?? [], limit: 5),
-            'discipline_tags' => $this->resolveTagValues(EventTaxonomyCode::Discipline, $payload['discipline_tags'] ?? [], limit: 5),
-            'issue_tags' => $this->resolveTagValues(EventTaxonomyCode::Issue, $payload['issue_tags'] ?? [], limit: 5),
+            'domain_tags' => $this->resolveTagIds($taxonomies[EventTaxonomyCode::Domain->value] ?? [], $payload['domain_tag_ids'] ?? [], limit: 1)[0] ?? null,
+            'source_tags' => $this->resolveTagIds($taxonomies[EventTaxonomyCode::Source->value] ?? [], $payload['source_tag_ids'] ?? [], limit: 5),
+            'discipline_tags' => $this->resolveTagValues($taxonomies[EventTaxonomyCode::Discipline->value] ?? [], $payload['discipline_tags'] ?? [], limit: 5),
+            'issue_tags' => $this->resolveTagValues($taxonomies[EventTaxonomyCode::Issue->value] ?? [], $payload['issue_tags'] ?? [], limit: 5),
         ];
 
         return array_filter(
             $normalized,
             fn (mixed $value): bool => ! (in_array($value, [null, [], ''], true))
         );
-    }
-
-    /**
-     * @return Collection<string, string>
-     */
-    protected function tagOptions(EventTaxonomyCode $tagType): Collection
-    {
-        $taxonomy = EventTaxonomy::query()
-            ->where('code', $tagType->value)
-            ->where('is_active', true)
-            ->first();
-
-        if ($taxonomy === null) {
-            return collect();
-        }
-
-        return EventTerm::query()
-            ->where('event_taxonomy_id', $taxonomy->getKey())
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get(['id', 'name'])
-            ->mapWithKeys(fn (EventTerm $term): array => [
-                (string) $term->getKey() => (string) $term->name,
-            ]);
     }
 
     protected function normalizeText(mixed $value, int $maxLength): ?string
@@ -398,110 +444,64 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
     }
 
     /**
-     * @return array<int, string>
+     * @param  list<array{id: string, name: string, code: string}>  $terms
+     * @return list<string>
      */
-    protected function resolveTagIds(EventTaxonomyCode $tagType, mixed $value, int $limit): array
+    protected function resolveTagIds(array $terms, mixed $value, int $limit): array
     {
-        if ($value instanceof Collection) {
-            $value = $value->all();
+        $wanted = array_fill_keys(array_values(array_filter((array) $value, is_string(...))), true);
+        $resolved = [];
+
+        foreach ($terms as $term) {
+            if (isset($wanted[$term['id']])) {
+                $resolved[] = $term['id'];
+            }
+
+            if (count($resolved) >= $limit) {
+                break;
+            }
         }
 
-        if (! is_array($value)) {
-            $value = [$value];
-        }
-
-        $taxonomy = EventTaxonomy::query()
-            ->where('code', $tagType->value)
-            ->where('is_active', true)
-            ->first();
-
-        if ($taxonomy === null) {
-            return [];
-        }
-
-        $existingTermIds = EventTerm::query()
-            ->where('event_taxonomy_id', $taxonomy->getKey())
-            ->where('is_active', true)
-            ->whereIn('id', collect($value)->filter(fn (mixed $id): bool => is_string($id))->values()->all())
-            ->pluck('id')
-            ->map(fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
-
-        return collect($existingTermIds)
-            ->unique()
-            ->take($limit)
-            ->values()
-            ->all();
+        return $resolved;
     }
 
     /**
-     * @return array<int, string>
+     * @param  list<array{id: string, name: string, code: string}>  $terms
+     * @return list<string>
      */
-    protected function resolveTagValues(EventTaxonomyCode $tagType, mixed $value, int $limit): array
+    protected function resolveTagValues(array $terms, mixed $value, int $limit): array
     {
-        if ($value instanceof Collection) {
-            $value = $value->all();
+        $ids = array_fill_keys(array_column($terms, 'id'), true);
+        $keywords = [];
+
+        foreach ($terms as $term) {
+            foreach ([$term['name'], $term['code']] as $keyword) {
+                $keywords[$this->normalizeKeyword($keyword)] ??= $term['id'];
+            }
         }
-
-        if (! is_array($value)) {
-            $value = [$value];
-        }
-
-        $taxonomy = EventTaxonomy::query()
-            ->where('code', $tagType->value)
-            ->where('is_active', true)
-            ->first();
-
-        $terms = $taxonomy === null
-            ? collect()
-            : EventTerm::query()
-                ->where('event_taxonomy_id', $taxonomy->getKey())
-                ->where('is_active', true)
-                ->get();
 
         $resolved = [];
 
-        foreach ($value as $candidate) {
-            if (! is_scalar($candidate)) {
+        foreach ((array) $value as $candidate) {
+            if (! is_scalar($candidate) || trim((string) $candidate) === '') {
                 continue;
             }
 
             $candidate = trim((string) $candidate);
+            $item = isset($ids[$candidate])
+                ? $candidate
+                : ($keywords[$this->normalizeKeyword($candidate)] ?? Str::limit($candidate, 120, ''));
 
-            if ($candidate === '') {
-                continue;
+            if (! in_array($item, $resolved, true)) {
+                $resolved[] = $item;
             }
 
-            if (Str::isUuid($candidate) && $terms->contains(fn (EventTerm $term): bool => (string) $term->getKey() === $candidate)) {
-                $resolved[] = $candidate;
-
-                continue;
+            if (count($resolved) >= $limit) {
+                break;
             }
-
-            $matchedTerm = $terms->first(function (EventTerm $term) use ($candidate): bool {
-                $normalizedCandidate = $this->normalizeKeyword($candidate);
-
-                return $this->normalizeKeyword((string) $term->name) === $normalizedCandidate
-                    || $this->normalizeKeyword((string) $term->code) === $normalizedCandidate;
-            });
-
-            if ($matchedTerm instanceof EventTerm) {
-                $resolved[] = (string) $matchedTerm->getKey();
-
-                continue;
-            }
-
-            // Free-text candidates become term names for SyncEventClassificationsAction.
-            $resolved[] = Str::limit($candidate, 120, '');
         }
 
-        return collect($resolved)
-            ->filter(fn (string $item): bool => $item !== '')
-            ->unique()
-            ->take($limit)
-            ->values()
-            ->all();
+        return $resolved;
     }
 
     protected function normalizeKeyword(string $value): string

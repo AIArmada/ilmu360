@@ -34,6 +34,7 @@ use App\Platform\Api\Resources\ResourceSurface;
 use App\Platform\Auditing\EntryPoints\Api\Admin\AuditResourceDefinition;
 use App\Platform\Auditing\EntryPoints\Filament\Resources\Audits\AuditResource;
 use Filament\Facades\Filament;
+use Filament\Tables\Table;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -75,12 +76,22 @@ class AdminRegistryServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Table::configureUsing(static fn (Table $table): Table => $table
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(25));
+
         $contracts = $this->app->make(FrontendFormContractRegistry::class);
 
         $contracts->register(MobileTelemetryFormContractContributor::class);
 
         $this->app->booted(function (): void {
-            $this->registerAdminResourceDefinitions();
+            $this->app->make(AdminResourceHookRegistry::class)->register(
+                $this->app->make(UserAdminResourceHooks::class),
+            );
+
+            $this->app->make(ResourceDefinitionRegistry::class)->initializeAdminUsing(
+                fn () => $this->registerAdminResourceDefinitions(),
+            );
         });
     }
 
@@ -88,10 +99,6 @@ class AdminRegistryServiceProvider extends ServiceProvider
     {
         $registry = $this->app->make(ResourceDefinitionRegistry::class);
         $context = $this->app->make(ResourceDefinitionContext::class);
-
-        $this->app->make(AdminResourceHookRegistry::class)->register(
-            $this->app->make(UserAdminResourceHooks::class),
-        );
 
         // Platform/package-owned definitions that are not feature resources.
         $this->registerDefinition($registry, $this->app->make(AuditResourceDefinition::class));

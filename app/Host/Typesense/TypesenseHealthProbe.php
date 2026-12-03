@@ -11,7 +11,10 @@ final readonly class TypesenseHealthProbe implements SearchHealthProbe
 {
     public function isHealthy(array $settings): bool
     {
-        $client = new Client($settings);
+        $client = new Client(array_replace($settings, [
+            'num_retries' => 0,
+            'connection_timeout_seconds' => 1,
+        ]));
         $client->health->retrieve();
 
         return true;

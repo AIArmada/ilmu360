@@ -2,7 +2,6 @@
 
 namespace App\Features\Events\EntryPoints\Filament\Widgets;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UrlSanitizer;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
@@ -28,11 +27,6 @@ class PendingApprovalEventsWidget extends TableWidget
     #[\Override]
     protected static bool $isLazy = false;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     protected static ?int $sort = 1;
 
@@ -50,7 +44,7 @@ class PendingApprovalEventsWidget extends TableWidget
     {
         return $table
             ->query($this->getPendingApprovalEventsQuery())
-            ->poll('30s')
+            ->poll('120s')
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('title')
@@ -100,7 +94,8 @@ class PendingApprovalEventsWidget extends TableWidget
             ->with([
                 'primaryOrganizerInvolvement.involveable',
                 'institution',
-                'submissions.submitter',
+                'latestSubmission.submitter',
+                'latestSubmission.contactMethods',
             ])
             ->where('status', 'pending')
             ->whereHas('submissions');
@@ -135,7 +130,6 @@ class PendingApprovalEventsWidget extends TableWidget
             });
 
             $eventQuery->orWhere(function (Builder $institutionLinkedQuery) use ($institutionIds): void {
-                // Event location institution is stored on the events table.
                 $institutionLinkedQuery->whereIn('institution_id', $institutionIds);
             });
         });
@@ -160,7 +154,7 @@ class PendingApprovalEventsWidget extends TableWidget
 
     private function getSubmissionRecordedAtLabel(Event $record): string
     {
-        $submission = $this->latestSubmission($record);
+        $submission = $record->latestSubmission;
 
         if (! $submission instanceof EventSubmission || ! $submission->created_at) {
             return '-';
@@ -171,15 +165,5 @@ class PendingApprovalEventsWidget extends TableWidget
         $time = UserDateTimeFormatter::format($createdAt, 'h:i A');
 
         return trim($date.', '.$time, ', ');
-    }
-
-    private function latestSubmission(Event $record): ?EventSubmission
-    {
-        /** @var EventSubmission|null $submission */
-        $submission = $record->submissions
-            ->sortByDesc(fn (EventSubmission $submission): int => $submission->created_at?->getTimestamp() ?? 0)
-            ->first();
-
-        return $submission;
     }
 }

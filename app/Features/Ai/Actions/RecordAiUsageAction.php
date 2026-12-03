@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Features\Ai\Actions;
 
 use App\Features\Ai\Models\AiUsageLog;
+use App\Features\Ai\Services\AiBudgetReservationContext;
 use App\Features\Ai\Services\AiCostResolver;
 use Laravel\Ai\Events\AgentPrompted;
 use Laravel\Ai\Events\AgentStreamed;
 use Laravel\Ai\Events\AudioGenerated;
 use Laravel\Ai\Events\EmbeddingsGenerated;
 use Laravel\Ai\Events\ImageGenerated;
+use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\Reranked;
 use Laravel\Ai\Events\TranscriptionGenerated;
 use Laravel\Ai\Responses\Data\TextUsage;
@@ -20,13 +22,34 @@ class RecordAiUsageAction
 {
     use AsAction;
 
-    public function __construct(protected AiCostResolver $aiCostResolver) {}
+    public function __construct(
+        protected AiCostResolver $aiCostResolver,
+        private AiBudgetReservationContext $reservationContext,
+        private ManageAiBudgetReservationAction $reservations,
+    ) {}
+
+    public function starting(PromptingAgent $event): void
+    {
+        $reservationId = $this->reservationContext->current();
+
+        if ($reservationId !== null) {
+            $this->reservations->attachInvocation($reservationId, $event->invocationId);
+        }
+    }
 
     public function handle(
         AgentPrompted|AgentStreamed|ImageGenerated|TranscriptionGenerated|EmbeddingsGenerated|Reranked|AudioGenerated $event
     ): void {
         if (! (bool) config('ai.usage_tracking.enabled', true)) {
             return;
+        }
+
+        $providerResponseId = $event instanceof AgentPrompted && ! $event instanceof AgentStreamed
+            ? $this->providerResponseId($event)
+            : null;
+
+        if ($providerResponseId !== null) {
+            $this->reservations->recordProviderReceipt($event->invocationId, $providerResponseId);
         }
 
         if ($event instanceof AgentPrompted) {
@@ -43,10 +66,33 @@ class RecordAiUsageAction
             $payload = $this->payloadFromAudioGenerated($event);
         }
 
-        AiUsageLog::query()->firstOrCreate(
-            ['invocation_id' => $payload['invocation_id']],
-            $payload,
-        );
+        $reservationId = $event instanceof AgentPrompted && ! $event instanceof AgentStreamed
+            ? $this->reservationContext->current()
+            : null;
+
+        $this->reservations->recordInvocation($reservationId, $event->invocationId, $providerResponseId, static function () use ($payload): ?float {
+            $log = AiUsageLog::query()->firstOrCreate(
+                ['invocation_id' => $payload['invocation_id']],
+                $payload,
+            );
+
+            $cost = $log->getAttribute('cost_usd');
+
+            return $log->getAttribute('currency') === 'USD' && is_numeric($cost) ? (float) $cost : null;
+        });
+    }
+
+    private function providerResponseId(AgentPrompted $event): ?string
+    {
+        $response = $event->response;
+
+        if ($response->meta->provider !== 'openai' || $response->steps->count() !== 1) {
+            return null;
+        }
+
+        $id = $response->raw?->json('id');
+
+        return is_string($id) && strlen($id) <= 191 && preg_match('/^resp_[A-Za-z0-9_-]+$/D', $id) === 1 ? $id : null;
     }
 
     /**
@@ -270,6 +316,7 @@ class RecordAiUsageAction
 
         if (is_array($costResolution['pricing_snapshot'])) {
             $meta['pricing_snapshot'] = $costResolution['pricing_snapshot'];
+            $meta['pricing_version'] = hash('sha256', serialize($costResolution['pricing_snapshot']));
         }
 
         if (is_string($costResolution['pricing_id'])) {

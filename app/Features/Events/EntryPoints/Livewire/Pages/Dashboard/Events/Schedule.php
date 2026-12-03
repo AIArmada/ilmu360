@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Livewire\Pages\Dashboard\Events;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -52,11 +51,6 @@ final class Schedule extends Component
 
     /** @var array<string, mixed> */
     public array $sessionForm = [];
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function mount(Event $event): void
     {

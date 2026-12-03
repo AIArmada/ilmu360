@@ -105,7 +105,7 @@ final class ReferenceDirectoryController extends FrontendController
 
         if ($followingOnly) {
             $this->applyFollowingScope($baseQuery, $followingIds);
-        } elseif ($user instanceof User) {
+        } elseif ($followingIds !== []) {
             $followedReferenceQuery = clone $baseQuery;
 
             $this->applyFollowingScope($followedReferenceQuery, $followingIds);
@@ -155,7 +155,8 @@ final class ReferenceDirectoryController extends FrontendController
         $now = now();
 
         $record = Reference::query()
-            ->with(['media', 'socialProfiles', 'parentReference.parentReference'])
+            ->with(['media', 'socialProfiles'])
+            ->withEffectiveAuthors()
             ->tap(fn (Builder $query): Builder => $this->slugOrUuidResolver->apply($query, 'references.slug', $referenceKey))
             ->firstOrFail();
 
@@ -254,7 +255,8 @@ final class ReferenceDirectoryController extends FrontendController
         return Reference::query()
             ->select('references.*')
             ->active()
-            ->with(['media', 'parentReference.parentReference']);
+            ->with('media')
+            ->withEffectiveAuthors();
     }
 
     /**

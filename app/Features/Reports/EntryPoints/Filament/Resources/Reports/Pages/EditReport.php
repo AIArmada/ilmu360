@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\EntryPoints\Filament\Resources\Reports\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Reports\Actions\DeleteReportAction;
 use App\Features\Reports\Actions\SaveReportAction;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
@@ -18,11 +17,6 @@ class EditReport extends EditRecord
 {
     #[\Override]
     protected static string $resource = ReportResource::class;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     #[\Override]
     protected function handleRecordUpdate(Model $record, array $data): Model

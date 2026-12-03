@@ -1,74 +1,63 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Communications\Support\Integration;
 
 use AIArmada\Communications\Contracts\RecipientSnapshotResolver;
 use AIArmada\Communications\Data\RecipientSnapshotData;
-use App\Shared\Auth\UserMorphType;
+use App\Models\User;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\AnonymousNotifiable;
 use InvalidArgumentException;
 
 final readonly class AppRecipientSnapshotResolver implements RecipientSnapshotResolver
 {
-    public function __construct(
-        private UserMorphType $userMorphType,
-    ) {}
-
     public function resolve(mixed $notifiable): RecipientSnapshotData
     {
-        if (! is_object($notifiable)) {
-            throw new InvalidArgumentException('Recipient snapshots require an object.');
-        }
+        if ($notifiable instanceof AnonymousNotifiable) {
+            $mail = $notifiable->routes['mail'] ?? null;
+            $email = is_string($mail) && filter_var($mail, FILTER_VALIDATE_EMAIL) !== false ? $mail : null;
 
-        $identifier = method_exists($notifiable, 'getKey')
-            ? (string) $notifiable->getKey()
-            : (string) spl_object_id($notifiable);
-
-        if ($notifiable instanceof Model && $notifiable->getMorphClass() === $this->userMorphType->morphClass()) {
-            $locale = method_exists($notifiable, 'preferredLocale')
-                ? $notifiable->preferredLocale()
-                : $this->stringValue($notifiable->getAttribute('locale'));
-            $timezone = method_exists($notifiable, 'preferredTimezone')
-                ? $notifiable->preferredTimezone()
-                : $this->stringValue($notifiable->getAttribute('timezone'));
+            if ($email === null) {
+                throw new InvalidArgumentException('Anonymous recipient snapshots require a valid mail address.');
+            }
 
             return new RecipientSnapshotData(
-                identifier: $identifier,
-                displayName: $this->stringValue($notifiable->getAttribute('name')),
-                email: $this->stringValue($notifiable->getAttribute('email')),
-                phone: $this->stringValue($notifiable->getAttribute('phone')),
-                locale: $locale,
-                timezone: $timezone,
+                identifier: hash('sha256', $email),
+                email: $email,
             );
         }
 
-        $locale = null;
-        $timezone = null;
-
-        if (method_exists($notifiable, 'preferredLocale')) {
-            $locale = $notifiable->preferredLocale();
-        } elseif (property_exists($notifiable, 'locale') && is_string($notifiable->locale)) {
-            $locale = $notifiable->locale;
+        if (! $notifiable instanceof Model) {
+            throw new InvalidArgumentException('Recipient snapshots require an Eloquent model.');
         }
 
-        if (method_exists($notifiable, 'preferredTimezone')) {
-            $timezone = $notifiable->preferredTimezone();
-        } elseif (property_exists($notifiable, 'timezone') && is_string($notifiable->timezone)) {
-            $timezone = $notifiable->timezone;
+        $key = $notifiable->getKey();
+
+        if ((! is_string($key) && ! is_int($key)) || $key === '') {
+            throw new InvalidArgumentException('Recipient snapshots require a persisted identifier.');
         }
 
         return new RecipientSnapshotData(
-            identifier: $identifier,
-            displayName: method_exists($notifiable, 'getName') ? $notifiable->getName() : null,
-            email: method_exists($notifiable, 'getEmail') ? $notifiable->getEmail() : null,
-            phone: method_exists($notifiable, 'getPhone') ? $notifiable->getPhone() : null,
-            locale: $locale,
-            timezone: $timezone,
+            identifier: (string) $key,
+            displayName: $this->attribute($notifiable, 'name'),
+            email: $this->attribute($notifiable, 'email'),
+            phone: $this->attribute($notifiable, 'phone'),
+            locale: $notifiable instanceof HasLocalePreference
+                ? $notifiable->preferredLocale()
+                : $this->attribute($notifiable, 'locale'),
+            timezone: $notifiable instanceof User
+                ? $notifiable->preferredTimezone()
+                : $this->attribute($notifiable, 'timezone'),
         );
     }
 
-    private function stringValue(mixed $value): ?string
+    private function attribute(Model $model, string $key): ?string
     {
+        $value = $model->hasAttribute($key) ? $model->getAttribute($key) : null;
+
         return is_string($value) && $value !== '' ? $value : null;
     }
 }

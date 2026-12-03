@@ -36,11 +36,6 @@ class EditReference extends EditRecord
         return ContributionSubjectType::Reference->publicRouteSegment();
     }
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     public function mount(int|string $record): void
     {

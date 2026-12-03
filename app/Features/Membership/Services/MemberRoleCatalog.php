@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Services;
 
-use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Authz\Facades\Authz;
+use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Models\User;
 use App\Shared\Auth\AccountActor;
-use Illuminate\Database\Eloquent\Collection;
 
 final readonly class MemberRoleCatalog
 {
@@ -17,37 +17,31 @@ final readonly class MemberRoleCatalog
         private MembershipDirectory $memberships,
     ) {}
 
-    /**
-     * @return list<string>
-     */
+    /** @return list<string> */
     public function roleNamesFor(AccountActor $user, MemberSubjectType $type): array
     {
-        $subjectId = $this->subjectIdFor($user, $type);
+        if (! $user instanceof User) {
+            return [];
+        }
+
+        $subjectId = $this->memberships->subjectIdsFor($user->actorId(), $type)[0] ?? null;
 
         if ($subjectId === null) {
             return [];
         }
 
-        $previousTeamId = getPermissionsTeamId();
+        $scope = AuthzScope::query()
+            ->where('scopeable_type', $type->value)
+            ->where('scopeable_id', $subjectId)
+            ->first();
 
-        try {
-            setPermissionsTeamId($subjectId);
-
-            /** @var Collection<int, Role> $roles */
-            $roles = $user instanceof User ? $user->roles : new Collection;
-
-            return array_values($roles
-                ->map(fn (Role $role): string => $role->name)
-                ->all());
-        } finally {
-            setPermissionsTeamId($previousTeamId);
+        if ($scope === null) {
+            return [];
         }
-    }
 
-    private function subjectIdFor(AccountActor $user, MemberSubjectType $type): ?string
-    {
-        $subjectType = MemberSubjectType::from($type->value);
+        /** @var list<string> $roles */
+        $roles = Authz::withScope($scope, fn (): array => $user->getRoleNames()->values()->all(), $user);
 
-        return $this->memberships->subjectIdsFor($user->actorId(), $subjectType)[0] ?? null;
+        return $roles;
     }
 }

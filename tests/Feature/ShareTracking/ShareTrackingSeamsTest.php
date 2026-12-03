@@ -48,6 +48,7 @@ it('claims the browser selection, source receipt, effect receipt, outcome correc
             'table:share_signal_reader_skips' => [DrainCommittedShareSignalsAction::class],
             'table:share_source_attribution_receipts' => [DatabaseSourceAttributionReceipts::class],
             'store:share-analytics-dashboard' => [App\Features\ShareTracking\Persistence\ShareAnalyticsDashboardCacheStore::class],
+            'store:share-committed-visit-hints' => [App\Features\ShareTracking\Persistence\CommittedVisitLookup::class],
         ])
         ->and($catalog['owners'])->toHaveKey('table:share_browser_selections')
         ->and($catalog['owners']['table:share_browser_selections'])->toBe('ShareTracking')
@@ -63,7 +64,7 @@ it('claims the browser selection, source receipt, effect receipt, outcome correc
         ->and($catalog['owners']['table:share_signal_reader_skips'])->toBe('ShareTracking')
         ->and($catalog['owners'])->toHaveKey('table:share_source_attribution_receipts')
         ->and($catalog['owners']['table:share_source_attribution_receipts'])->toBe('ShareTracking')
-        ->and(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'ShareTracking'))->toHaveCount(8)
+        ->and(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'ShareTracking'))->toHaveCount(9)
         ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
         ->and(app()->getLoadedProviders())->toHaveKey(ShareTrackingServiceProvider::class);
 });

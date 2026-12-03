@@ -44,7 +44,7 @@ final readonly class ReferenceDirectoryQuery
             $query = $this->baseReferencesQuery(
                 followedOnly: $followedOnly,
                 followingReferenceIds: $followingReferenceIds,
-            )->orderBy('references.title');
+            )->orderBy('references.title')->orderBy('references.id');
 
             $paginator = $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
         } elseif (mb_strlen($normalizedSearch) < self::MIN_SEARCH_LENGTH) {
@@ -252,7 +252,7 @@ final readonly class ReferenceDirectoryQuery
             $followedOnly,
             $followingReferenceIds,
         )
-            ->select('references.*')
+            ->select(['references.id', 'references.owner_type', 'references.owner_id', 'references.title', 'references.slug', 'references.type', 'references.parent_id', 'references.record_kind', 'references.edition_number', 'references.edition_label', 'references.publisher', 'references.year', 'references.isbn', 'references.language', 'references.url', 'references.reference_parts', 'references.metadata', 'references.status', 'references.published_at', 'references.verified_at', 'references.verified_by'])
             // Cards only read front/back covers, so skip the gallery
             // collection instead of loading every media row per page.
             ->with([

@@ -12,15 +12,13 @@ use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Owns the institution public-submission flags and their eligibility rules.
- */
 final readonly class InstitutionSubmissionAccessAction implements InstitutionSubmissionAccess
 {
     private const array LOCK_ROLES = ['super_admin', 'admin', 'moderator'];
@@ -94,36 +92,27 @@ final readonly class InstitutionSubmissionAccessAction implements InstitutionSub
 
     public function syncForAccount(string $accountId): int
     {
-        $institutionIds = Institution::query()
-            ->whereKey($this->memberships->subjectIdsFor($accountId, MemberSubjectType::Institution))
-            ->where('allow_public_event_submission', false)
-            ->pluck('institutions.id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
-
-        $reopened = 0;
-
-        foreach ($institutionIds as $institutionId) {
-            if ($this->reopenIfIneligible($institutionId)) {
-                $reopened++;
-            }
-        }
-
-        return $reopened;
+        return $this->sweepLocked(Institution::query()
+            ->whereKey($this->memberships->subjectIdsFor($accountId, MemberSubjectType::Institution)));
     }
 
     public function sweep(): int
     {
+        return $this->sweepLocked(Institution::query());
+    }
+
+    /** @param Builder<Institution> $query */
+    private function sweepLocked(Builder $query): int
+    {
         $reopened = 0;
 
-        Institution::query()
-            ->where('allow_public_event_submission', false)
-            ->each(function (Model $institution) use (&$reopened): void {
-                if ($this->reopenIfIneligible((string) $institution->getKey())) {
+        $query->where('allow_public_event_submission', false)
+            ->with('members')
+            ->eachById(function (Institution $institution) use (&$reopened): void {
+                if (! $this->eligibilityFor($institution)->eligible && $this->reopenIfIneligible((string) $institution->getKey())) {
                     $reopened++;
                 }
-            });
+            }, 100);
 
         return $reopened;
     }

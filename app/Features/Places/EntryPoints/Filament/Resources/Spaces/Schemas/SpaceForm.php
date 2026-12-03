@@ -91,7 +91,7 @@ class SpaceForm
                         ->relationship('institutions', 'name')
                         ->multiple()
                         ->searchable()
-                        ->preload()
+                        ->optionsLimit(50)
                         ->saveRelationshipsUsing(null)
                         ->dehydrated()
                         ->helperText('Optional: Link this space to one or more institutions.'),
@@ -99,8 +99,10 @@ class SpaceForm
                         ->label(__('Institution capacity overrides'))
                         ->schema([
                             Select::make('institution_id')
-                                ->options(fn (): array => app(InstitutionLookup::class)->allNameOptions())
                                 ->searchable()
+                                ->getSearchResultsUsing(fn (string $search): array => app(InstitutionLookup::class)->nameOptions($search, 50))
+                                ->getOptionLabelUsing(fn (string $value): ?string => app(InstitutionLookup::class)->rawNamesByIds([$value])[$value] ?? null)
+                                ->optionsLimit(50)
                                 ->required(),
                             TextInput::make('capacity')
                                 ->numeric()

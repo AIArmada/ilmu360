@@ -15,9 +15,10 @@ interface InstitutionCards
     /**
      * @param  list<string>  $institutionIds
      * @param  array<string, float|int|string>  $distances
+     * @param  list<string>|null  $followingIds
      * @return array<string, array<string, mixed>> Card payloads keyed by institution id.
      */
-    public function forIds(array $institutionIds, ?string $accountId = null, array $distances = []): array;
+    public function forIds(array $institutionIds, ?string $accountId = null, array $distances = [], ?array $followingIds = null): array;
 
     /**
      * @return array<string, mixed>|null

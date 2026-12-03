@@ -2,7 +2,6 @@
 
 namespace App\Features\Identity\EntryPoints\Livewire\Pages\Dashboard;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Features\Enrollment\Models\RewardEnrollment;
@@ -57,11 +56,6 @@ class UserDashboard extends Component
 
     private const int CHECKINS_PER_PAGE = 6;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(): void
     {
         abort_unless(auth()->user() instanceof User, 403);
@@ -73,9 +67,13 @@ class UserDashboard extends Component
     #[Computed]
     public function summaryStats(): array
     {
+        $nowTimestamp = now(UserDateTimeFormatter::resolveTimezone())->getTimestamp();
+        $isUpcoming = static fn (PlannerEventCard $event): bool => $event->startsAt instanceof \Carbon\CarbonImmutable
+            && $event->startsAt->getTimestamp() >= $nowTimestamp;
+
         return [
-            'going_count' => $this->countCalendarEntriesForRole('going', futureOnly: true),
-            'saved_count' => $this->countCalendarEntriesForRole('saved', futureOnly: true),
+            'going_count' => $this->goingEvents()->filter($isUpcoming)->count(),
+            'saved_count' => $this->savedEvents()->filter($isUpcoming)->count(),
         ];
     }
 
@@ -166,14 +164,16 @@ class UserDashboard extends Component
     #[Computed]
     public function savedEvents(): Collection
     {
-        $ids = app(EventEngagement::class)->savedEventIds((string) $this->user()->getKey());
+        return once(function (): Collection {
+            $ids = app(EventEngagement::class)->savedEventIds((string) $this->user()->getKey());
 
-        /** @var Collection<int, PlannerEventCard> $events */
-        $events = $ids === []
-            ? new Collection
-            : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, true));
+            /** @var Collection<int, PlannerEventCard> $events */
+            $events = $ids === []
+                ? new Collection
+                : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, true));
 
-        return $this->sortEventsForPlanner($events);
+            return $this->sortEventsForPlanner($events);
+        });
     }
 
     /**
@@ -182,14 +182,16 @@ class UserDashboard extends Component
     #[Computed]
     public function goingEvents(): Collection
     {
-        $ids = app(EventEngagement::class)->goingEventIds((string) $this->user()->getKey());
+        return once(function (): Collection {
+            $ids = app(EventEngagement::class)->goingEventIds((string) $this->user()->getKey());
 
-        /** @var Collection<int, PlannerEventCard> $events */
-        $events = $ids === []
-            ? new Collection
-            : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, false));
+            /** @var Collection<int, PlannerEventCard> $events */
+            $events = $ids === []
+                ? new Collection
+                : collect(app(EventScheduleReads::class)->plannerEventCardsForIds($ids, false));
 
-        return $this->sortEventsForPlanner($events);
+            return $this->sortEventsForPlanner($events);
+        });
     }
 
     /**
@@ -198,10 +200,8 @@ class UserDashboard extends Component
     #[Computed]
     public function followingInstitutions(): Collection
     {
-        $user = $this->user();
-        $ids = app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution);
+        $ids = $this->followedSubjectIds()[EngagementSubjectType::Institution->value] ?? [];
 
-        /** @var Collection<int, InstitutionDirectoryRecord> $institutions */
         /** @var Collection<int, InstitutionDirectoryRecord> $institutions */
         $institutions = $ids === []
             ? new Collection
@@ -216,10 +216,8 @@ class UserDashboard extends Component
     #[Computed]
     public function followingReferences(): Collection
     {
-        $user = $this->user();
-        $ids = app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Reference);
+        $ids = $this->followedSubjectIds()[EngagementSubjectType::Reference->value] ?? [];
 
-        /** @var Collection<int, ReferenceSummary> $references */
         /** @var Collection<int, ReferenceSummary> $references */
         $references = $ids === []
             ? new Collection
@@ -234,16 +232,23 @@ class UserDashboard extends Component
     #[Computed]
     public function followingPersons(): Collection
     {
-        $user = $this->user();
-        $ids = app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Person);
+        $ids = $this->followedSubjectIds()[EngagementSubjectType::Person->value] ?? [];
 
-        /** @var Collection<int, PersonDirectoryRecord> $persons */
         /** @var Collection<int, PersonDirectoryRecord> $persons */
         $persons = $ids === []
             ? new Collection
             : collect(app(PersonLookup::class)->followedPersons($ids));
 
         return $persons;
+    }
+
+    /** @return array<string, list<string>> */
+    private function followedSubjectIds(): array
+    {
+        return once(fn (): array => app(SubjectFollows::class)->followedSubjectIdsByTypes(
+            (string) $this->user()->getKey(),
+            [EngagementSubjectType::Institution, EngagementSubjectType::Reference, EngagementSubjectType::Person],
+        ));
     }
 
     /**
@@ -311,7 +316,13 @@ class UserDashboard extends Component
         /** @var Collection<int, array{event: PlannerEventCard, roles: list<string>}> $sorted */
         $sorted = $cards
             ->values()
-            ->sortBy(fn (array $card): int => $card['event']->startsAt?->getTimestamp() ?? PHP_INT_MAX)
+            ->sort(static fn (array $left, array $right): int => [
+                $left['event']->startsAt?->getTimestamp() ?? PHP_INT_MAX,
+                $left['event']->id,
+            ] <=> [
+                $right['event']->startsAt?->getTimestamp() ?? PHP_INT_MAX,
+                $right['event']->id,
+            ])
             ->values();
 
         return $sorted;
@@ -323,7 +334,23 @@ class UserDashboard extends Component
     #[Computed]
     public function paginatedMajlisCards(): LengthAwarePaginator
     {
-        return $this->paginateCollection($this->majlisCards(), self::MAJLIS_CARD_PER_PAGE, 'majlis_page');
+        $accountId = (string) $this->user()->getKey();
+        $engagement = app(EventEngagement::class);
+        $page = $this->getPage('majlis_page');
+        $result = app(EventScheduleReads::class)->plannerMajlisPage(
+            $engagement->savedEventIds($accountId),
+            $engagement->goingEventIds($accountId),
+            $page,
+            self::MAJLIS_CARD_PER_PAGE,
+        );
+
+        return new Paginator(
+            $result['items'],
+            $result['total'],
+            self::MAJLIS_CARD_PER_PAGE,
+            $page,
+            ['path' => request()->url(), 'pageName' => 'majlis_page'],
+        )->appends(collect(request()->query())->except('majlis_page')->all());
     }
 
     /** @return Collection<int, RegistrationSnapshot> */
@@ -377,34 +404,36 @@ class UserDashboard extends Component
     #[Computed]
     public function calendarEntries(): array
     {
-        /** @var array<string, array<string, mixed>> $entries */
-        $entries = [];
-        $savedEvents = $this->savedEvents();
-        $goingEvents = $this->goingEvents();
+        return once(function (): array {
+            /** @var array<string, array<string, mixed>> $entries */
+            $entries = [];
+            $savedEvents = $this->savedEvents();
+            $goingEvents = $this->goingEvents();
 
-        foreach ($savedEvents as $event) {
-            $this->mergeEventIntoCalendarEntries($entries, $event, 'saved');
-        }
+            foreach ($savedEvents as $event) {
+                $this->mergeEventIntoCalendarEntries($entries, $event, 'saved');
+            }
 
-        foreach ($goingEvents as $event) {
-            $this->mergeEventIntoCalendarEntries($entries, $event, 'going');
-        }
+            foreach ($goingEvents as $event) {
+                $this->mergeEventIntoCalendarEntries($entries, $event, 'going');
+            }
 
-        /** @var list<array<string, mixed>> $entryList */
-        $entryList = array_values($entries);
+            /** @var list<array<string, mixed>> $entryList */
+            $entryList = array_values($entries);
 
-        /** @var list<array<string, mixed>> $sorted */
-        $sorted = collect($entryList)
-            ->sortBy([
-                ['date_key', 'asc'],
-                ['role_order', 'asc'],
-                ['starts_at_ts', 'asc'],
-                ['title', 'asc'],
-            ])
-            ->values()
-            ->all();
+            /** @var list<array<string, mixed>> $sorted */
+            $sorted = collect($entryList)
+                ->sortBy([
+                    ['date_key', 'asc'],
+                    ['role_order', 'asc'],
+                    ['starts_at_ts', 'asc'],
+                    ['title', 'asc'],
+                ])
+                ->values()
+                ->all();
 
-        return $sorted;
+            return $sorted;
+        });
     }
 
     /**
@@ -775,30 +804,6 @@ class UserDashboard extends Component
             'is_past' => $startsAt instanceof CarbonInterface && $startsAt->copy()->timezone(UserDateTimeFormatter::resolveTimezone())->isPast(),
             'is_checkin' => $isCheckin,
         ];
-    }
-
-    protected function countCalendarEntriesForRole(string $role, bool $futureOnly = false): int
-    {
-        $timezone = UserDateTimeFormatter::resolveTimezone();
-        $nowTimestamp = now($timezone)->getTimestamp();
-        /** @var list<array<string, mixed>> $entries */
-        $entries = $this->calendarEntries();
-
-        return collect($entries)
-            ->filter(function (array $entry) use ($role, $futureOnly, $nowTimestamp): bool {
-                $roles = $entry['roles'] ?? [];
-
-                if (! is_array($roles) || ! in_array($role, $roles, true)) {
-                    return false;
-                }
-
-                if (! $futureOnly) {
-                    return true;
-                }
-
-                return is_int($entry['starts_at_ts'] ?? null) && $entry['starts_at_ts'] >= $nowTimestamp;
-            })
-            ->count();
     }
 
     protected function dateKey(?CarbonInterface $date): ?string

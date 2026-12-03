@@ -6,9 +6,9 @@ namespace App\Features\ShareTracking\Actions\BrowserSelection;
 
 use App\Features\ShareTracking\Api\BrowserSelectionWriter;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Owns every mutation of the browser share selection. The persisted selection
@@ -39,7 +39,7 @@ final readonly class LockBrowserSelectionAction implements BrowserSelectionWrite
         return is_string($attributionId) && $attributionId !== '' ? $attributionId : null;
     }
 
-    public function accept(string $selectionId, string $attributionId): void
+    public function accept(string $selectionId, string $attributionId, CarbonImmutable $acceptedAt): void
     {
         $selection = $this->selectionById($selectionId, lock: true);
 
@@ -49,7 +49,7 @@ final readonly class LockBrowserSelectionAction implements BrowserSelectionWrite
 
         ShareTrackingModel::query('share_browser_selection')->whereKey($selection->getKey())->update([
             'current_attribution_id' => $attributionId,
-            'accepted_at' => now(),
+            'accepted_at' => $acceptedAt,
         ]);
     }
 
@@ -79,22 +79,21 @@ final readonly class LockBrowserSelectionAction implements BrowserSelectionWrite
             return $selection;
         }
 
-        try {
-            return DB::transaction(static fn (): Model => ShareTrackingModel::query('share_browser_selection')->create([
-                'browser_key' => $browserKey,
-                'current_attribution_id' => null,
-                'accepted_at' => null,
-            ]), 1);
-        } catch (QueryException $exception) {
-            if (! $this->isUniqueViolation($exception)) {
-                throw $exception;
-            }
+        $now = now();
 
-            return ShareTrackingModel::query('share_browser_selection')
-                ->where('browser_key', $browserKey)
-                ->lockForUpdate()
-                ->firstOrFail();
-        }
+        ShareTrackingModel::query('share_browser_selection')->insertOrIgnore([
+            'id' => (string) Str::uuid7(),
+            'browser_key' => $browserKey,
+            'current_attribution_id' => null,
+            'accepted_at' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return ShareTrackingModel::query('share_browser_selection')
+            ->where('browser_key', $browserKey)
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     private function lockExistingSelection(string $browserKey): ?Model
@@ -114,10 +113,5 @@ final readonly class LockBrowserSelectionAction implements BrowserSelectionWrite
         }
 
         return $query->first();
-    }
-
-    private function isUniqueViolation(QueryException $exception): bool
-    {
-        return in_array((string) ($exception->errorInfo[0] ?? $exception->getCode()), ['23000', '23505'], true);
     }
 }

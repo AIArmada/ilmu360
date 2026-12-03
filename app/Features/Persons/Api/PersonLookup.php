@@ -106,7 +106,19 @@ interface PersonLookup
 
     public function find(string $identifier): ?PersonSummary;
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, PersonSummary>
+     */
+    public function summariesByIds(array $ids): array;
+
     public function findReportSubject(string $id): ?ReportSubject;
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, ReportSubject>
+     */
+    public function findReportSubjects(array $ids): array;
 
     public function resolveReportSubject(string $identifier): ?ReportSubject;
 

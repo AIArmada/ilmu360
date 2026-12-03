@@ -35,6 +35,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use Spatie\ModelStates\State;
 
 /**
  * Submission persistence boundary implementation.
@@ -508,8 +509,8 @@ final readonly class EventSubmissionsService implements EventSubmissions
             return $status;
         }
 
-        if (is_object($status) && method_exists($status, 'getValue')) {
-            return (string) $status->getValue();
+        if ($status instanceof State) {
+            return $status->getValue();
         }
 
         return (string) $status;
@@ -555,8 +556,8 @@ final readonly class EventSubmissionsService implements EventSubmissions
             return (string) $value;
         }
 
-        return is_object($value) && method_exists($value, 'getValue')
-            ? (string) $value->getValue()
+        return $value instanceof State
+            ? $value->getValue()
             : null;
     }
 

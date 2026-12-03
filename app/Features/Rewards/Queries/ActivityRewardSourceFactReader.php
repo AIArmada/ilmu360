@@ -21,10 +21,12 @@ use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\ShareTracking\Api\ActivityRewardBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Models\User;
+use BackedEnum;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Spatie\ModelStates\State;
 use Throwable;
 
 /**
@@ -533,12 +535,12 @@ final class ActivityRewardSourceFactReader implements RewardSourceFactReader
             return (string) $value;
         }
 
-        if (is_object($value) && property_exists($value, 'value') && is_string($value->value)) {
+        if ($value instanceof BackedEnum && is_string($value->value)) {
             return $value->value;
         }
 
-        if (is_object($value) && method_exists($value, 'getValue')) {
-            return (string) $value->getValue();
+        if ($value instanceof State) {
+            return $value->getValue();
         }
 
         return null;

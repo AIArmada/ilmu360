@@ -115,9 +115,12 @@ Use `member-list-contribution-requests` to see pending and historical contributi
 
 ```json
 {
-  "tool": "member-list-contribution-requests"
+  "tool": "member-list-contribution-requests",
+  "arguments": {"page": 1, "per_page": 20}
 }
 ```
+
+Both queues use the requested page independently. Default `per_page` is 20, maximum 50. Advance `page` while either `meta.my_requests.has_more` or `meta.pending_approvals.has_more` is true.
 
 Key fields in each result:
 
@@ -134,9 +137,12 @@ Use `member-list-membership-applications` to see the authenticated member's appl
 
 ```json
 {
-  "tool": "member-list-membership-applications"
+  "tool": "member-list-membership-applications",
+  "arguments": {"page": 1, "per_page": 20}
 }
 ```
+
+Default `per_page` is 20, maximum 50. Advance `page` while `meta.has_more` is true.
 
 Key fields: `status`, `institution.name`, `submitted_at`, `id`.
 

@@ -2,6 +2,9 @@
   "schema": 1,
   "name": "Community",
   "owns": {
+    "store:community-release-public": [
+      "App\\Features\\Community\\Persistence\\CommunityReleaseCacheStore"
+    ],
     "table:community_releases": [
       "App\\Features\\Community\\Actions\\PublishCommunityReleaseAction"
     ]

@@ -1,9 +1,5 @@
 @section('title', __('Submit Institution') . ' - ' . config('app.name'))
 
-@include('partials.filament-assets', [
-    'scripts' => ['filament/support', 'filament/schemas', 'filament/forms', 'filament/actions'],
-])
-
 @once
     @push('styles')
         <style>

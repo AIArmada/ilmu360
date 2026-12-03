@@ -11,11 +11,13 @@ use App\Features\Events\Models\Event;
 use App\Features\Places\Api\SpaceLocation;
 use BackedEnum;
 use Closure;
+use Filament\Support\Contracts\HasLabel;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\PaginationMode;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 
@@ -193,12 +195,16 @@ final readonly class InstitutionEventTableBuilder implements InstitutionEventTab
     private function translateStatusLabel(mixed $status): string
     {
         if ($status instanceof BackedEnum) {
-            if (method_exists($status, 'getLabel')) {
-                return (string) $status->getLabel();
-            }
+            if ($status instanceof HasLabel) {
+                $label = $status->getLabel();
 
-            if (method_exists($status, 'label')) {
-                return (string) $status->label();
+                if ($label instanceof Htmlable) {
+                    return $label->toHtml();
+                }
+
+                if (is_string($label)) {
+                    return $label;
+                }
             }
 
             $status = $status->value;

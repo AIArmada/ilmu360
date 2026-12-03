@@ -4,7 +4,6 @@ namespace App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent;
 
 use AIArmada\Addressing\Contracts\GooglePlaceDetailsLookup;
 use AIArmada\Addressing\Contracts\GooglePlacePhotoLookup;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Contributions\Api\SubmissionEntityAccess;
@@ -94,11 +93,6 @@ class Create extends Component implements HasActions, HasForms
 
     #[Locked]
     public ?string $institutionQuickAddProofToken = null;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function updatedData(mixed $value, ?string $key = null): void
     {

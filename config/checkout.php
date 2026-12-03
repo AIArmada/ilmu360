@@ -47,7 +47,6 @@ return [
             'calculate_pricing' => true,
             'apply_discounts' => true,
             'calculate_shipping' => true,
-            'calculate_tax' => true,
             'reserve_inventory' => true,
             'reserve_scoped_capacity' => true,
             'commit_scoped_capacity' => true,
@@ -56,7 +55,6 @@ return [
             'create_order' => true,
             'create_event_registrations' => true,
             'record_checkout_share_provenance' => true,
-            'issue_event_passes' => true,
             'dispatch_documents' => true,
         ],
         'order' => [
@@ -65,7 +63,6 @@ return [
             'calculate_pricing',
             'apply_discounts',
             'calculate_shipping',
-            'calculate_tax',
             'reserve_inventory',
             'reserve_scoped_capacity',
             'process_payment',
@@ -73,7 +70,6 @@ return [
             'create_order',
             'create_event_registrations',
             'record_checkout_share_provenance',
-            'issue_event_passes',
             'dispatch_documents',
             'commit_scoped_capacity',
         ],
@@ -102,8 +98,6 @@ return [
                 'auto_detect' => false,
             ],
         ],
-        // Tax is deliberately dormant in v1, but the package step and its
-        // configuration seam remain available for a future activation.
         'tax' => [
             'enabled' => false,
         ],

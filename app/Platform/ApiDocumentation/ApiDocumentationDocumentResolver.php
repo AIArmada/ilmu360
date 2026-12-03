@@ -7,6 +7,7 @@ namespace App\Platform\ApiDocumentation;
 use Dedoc\Scramble\Generator;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class ApiDocumentationDocumentResolver
 {
@@ -23,25 +24,60 @@ class ApiDocumentationDocumentResolver
      */
     public function resolve(): array
     {
-        $cacheScope = sha1(implode('|', [
+        return $this->resolveArtifact()['document'];
+    }
+
+    public function currentArtifactKey(): string
+    {
+        return 'api-documentation:openapi-artifact:'.$this->cacheScope().':'.$this->versionResolver->current();
+    }
+
+    public function publishedReleaseEtag(string $cacheKey): ?string
+    {
+        if (! $this->hasImmutableRelease() || Cache::get($this->latestCacheKeyPointer()) !== $cacheKey) {
+            return null;
+        }
+
+        return hash('sha256', $cacheKey);
+    }
+
+    private function hasImmutableRelease(): bool
+    {
+        $release = config('scramble.release_fingerprint');
+
+        return is_string($release) && trim($release) !== '';
+    }
+
+    private function cacheScope(): string
+    {
+        return sha1(implode('|', [
             app()->environment(),
             $this->urlResolver->apiBaseUrl(),
             (string) config('scramble.api_domain', ''),
             (string) config('scramble.api_path', 'api/v1'),
         ]));
+    }
 
-        $cacheKey = 'api-documentation:openapi-json:'.$cacheScope.':'.$this->versionResolver->current();
-        $latestCacheKeyPointer = 'api-documentation:openapi-json:latest-key:'.$cacheScope;
+    private function latestCacheKeyPointer(): string
+    {
+        return 'api-documentation:openapi-artifact:latest-key:'.$this->cacheScope();
+    }
+
+    /** @return array{document: array<string, mixed>, etag: string} */
+    public function resolveArtifact(?string $cacheKey = null): array
+    {
+        $cacheKey ??= $this->currentArtifactKey();
+        $latestCacheKeyPointer = $this->latestCacheKeyPointer();
+        $cachedArtifact = $this->cachedArtifact($cacheKey);
         $previousCacheKey = Cache::get($latestCacheKeyPointer);
-        $cachedDocument = Cache::get($cacheKey);
 
-        /** @var array<string, mixed> $document */
-        $document = is_array($cachedDocument)
-            ? $cachedDocument
-            : $this->resolveUncachedDocument($cacheKey, $previousCacheKey);
+        if ($cachedArtifact !== null && $previousCacheKey === $cacheKey) {
+            return $cachedArtifact;
+        }
 
-        // A stale response must not promote the pointer to an uncached document.
-        if ($previousCacheKey !== $cacheKey && Cache::has($cacheKey)) {
+        $artifact = $cachedArtifact ?? $this->resolveUncachedArtifact($cacheKey, $previousCacheKey);
+
+        if ($previousCacheKey !== $cacheKey && $this->cachedArtifact($cacheKey) !== null) {
             if (is_string($previousCacheKey) && $previousCacheKey !== '') {
                 Cache::forget($previousCacheKey);
             }
@@ -49,64 +85,42 @@ class ApiDocumentationDocumentResolver
             Cache::forever($latestCacheKeyPointer, $cacheKey);
         }
 
-        return $document;
+        return $artifact;
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function resolveUncachedDocument(string $cacheKey, mixed $previousCacheKey): array
+    /** @return array{document: array<string, mixed>, etag: string}|null */
+    private function cachedArtifact(string $cacheKey): ?array
     {
-        $hasPreviousDocument = is_string($previousCacheKey)
-            && $previousCacheKey !== ''
-            && is_array(Cache::get($previousCacheKey));
+        $artifact = Cache::get($cacheKey);
+
+        if (! is_array($artifact) || ! is_array($artifact['document'] ?? null) || ! is_string($artifact['etag'] ?? null)) {
+            return null;
+        }
+
+        /** @var array{document: array<string, mixed>, etag: string} $artifact */
+        return $artifact;
+    }
+
+    /** @return array{document: array<string, mixed>, etag: string} */
+    private function resolveUncachedArtifact(string $cacheKey, mixed $previousCacheKey): array
+    {
+        $previousArtifact = is_string($previousCacheKey) && $previousCacheKey !== '' && $previousCacheKey !== $cacheKey
+            ? $this->cachedArtifact($previousCacheKey)
+            : null;
 
         try {
-            // A stale document is already a valid response. Do not make callers
-            // wait while a large OpenAPI document is being regenerated elsewhere.
-            $lockWaitSeconds = $hasPreviousDocument ? 0 : 10;
-
-            $document = Cache::lock($cacheKey.':lock', 120)->block($lockWaitSeconds, function () use ($cacheKey): array {
-                $lockedCachedDocument = Cache::get($cacheKey);
-
-                if (is_array($lockedCachedDocument)) {
-                    return $lockedCachedDocument;
-                }
-
-                return $this->generateDocument($cacheKey);
-            });
-
-            if (is_array($document)) {
-                return $document;
-            }
+            return Cache::lock($cacheKey.':lock', 120)->block(0, fn (): array => $this->cachedArtifact($cacheKey) ?? $this->generateArtifact($cacheKey));
         } catch (LockTimeoutException) {
         }
 
-        $cachedDocument = Cache::get($cacheKey);
+        $cachedArtifact = $this->cachedArtifact($cacheKey);
 
-        if (is_array($cachedDocument)) {
-            return $cachedDocument;
-        }
-
-        if (is_string($previousCacheKey) && $previousCacheKey !== '') {
-            $previousDocument = Cache::get($previousCacheKey);
-
-            if (is_array($previousDocument)) {
-                return $previousDocument;
-            }
-        }
-
-        return $this->generateDocument($cacheKey);
+        return ($cachedArtifact ?? $previousArtifact) ?? throw new ServiceUnavailableHttpException(5, 'API documentation generation is in progress.');
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function generateDocument(string $cacheKey): array
+    /** @return array{document: array<string, mixed>, etag: string} */
+    private function generateArtifact(string $cacheKey): array
     {
-        // Scramble's full route graph can exceed the production request budget in
-        // a cold test process. CLI test workers have no request timeout, so keep
-        // that environment uncapped while retaining the production safeguard.
         if (function_exists('set_time_limit') && ! app()->runningInConsole()) {
             @set_time_limit(120);
         }
@@ -115,8 +129,14 @@ class ApiDocumentationDocumentResolver
 
         /** @var array<string, mixed> $document */
         $document = ($this->generator)($this->configFactory->make());
-        Cache::forever($cacheKey, $document);
+        $artifact = [
+            'document' => $document,
+            'etag' => $this->hasImmutableRelease()
+                ? hash('sha256', $cacheKey)
+                : hash('sha256', json_encode($document, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)),
+        ];
+        Cache::forever($cacheKey, $artifact);
 
-        return $document;
+        return $artifact;
     }
 }

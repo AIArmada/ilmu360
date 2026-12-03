@@ -1,7 +1,5 @@
 @props([
     'event',
-    'isolatedEngagement' => false,
-    'refreshEngagementListing' => false,
     'url' => null,
     'title' => null,
     'startsAt' => null,
@@ -28,7 +26,6 @@
 ])
 
 @php
-    $cardReturnUrl = request()->isMethod('GET') ? request()->fullUrl() : url()->previous();
     $cardFormat = $event->delivery_mode instanceof \App\Features\Events\Api\Enums\EventFormat
         ? $event->delivery_mode
         : (\App\Features\Events\Api\Enums\EventFormat::tryFrom((string) $event->delivery_mode) ?? \App\Features\Events\Api\Enums\EventFormat::Physical);
@@ -116,10 +113,10 @@
     <a href="{{ $cardUrl }}" wire:navigate class="flex flex-1 flex-col after:absolute after:inset-0">
         <div class="relative {{ $eventCardFrameClass }} overflow-hidden bg-[#dfe9df]" data-cover-aspect="{{ $eventCardImageAspectRatio }}">
             @if($eventCardImageAspectRatio !== '16:9')
-                <img src="{{ $event->card_image_url }}" alt="" aria-hidden="true" loading="lazy" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-xl">
+                <img src="{{ $event->card_image_url }}" alt="" aria-hidden="true" loading="lazy" decoding="async" class="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-xl">
                 <span class="absolute inset-0 bg-black/15" aria-hidden="true"></span>
             @endif
-            <img src="{{ $event->card_image_url }}" alt="{{ $cardTitle }}" loading="lazy" class="relative h-full w-full {{ $eventCardImageAspectRatio === '16:9' ? 'object-cover' : 'object-contain' }}">
+            <img src="{{ $event->card_image_url }}" alt="{{ $cardTitle }}" loading="lazy" decoding="async" class="relative h-full w-full {{ $eventCardImageAspectRatio === '16:9' ? 'object-cover' : 'object-contain' }}">
             @if($distanceKm !== null)
                 <span class="absolute bottom-3 right-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-bold text-emerald-800 shadow-sm">{{ number_format((float) $distanceKm, 1) }} km</span>
             @endif
@@ -159,7 +156,7 @@
                 <p class="flex items-center gap-2">
                     @if($speakerAvatarItems->isNotEmpty())
                         <span class="flex shrink-0 -space-x-2"{!! $speakerAvatarsTestId !!} aria-label="{{ __('Penceramah') }}">
-                            @foreach($speakerAvatarItems as $avatar)<img src="{{ $avatar['url'] }}" alt="{{ $avatar['name'] }}" title="{{ $avatar['name'] }}" loading="lazy" class="h-9 w-9 rounded-full object-cover ring-2 ring-white shadow-sm" />@endforeach
+                            @foreach($speakerAvatarItems as $avatar)<img src="{{ $avatar['url'] }}" alt="{{ $avatar['name'] }}" title="{{ $avatar['name'] }}" loading="lazy" decoding="async" class="h-9 w-9 rounded-full object-cover ring-2 ring-white shadow-sm" />@endforeach
                             @if($speakerAvatarOverflow > 0)<span class="flex h-9 w-9 items-center justify-center rounded-full bg-[#f2f8f1] text-xs font-bold text-[#087f59] ring-2 ring-white shadow-sm">+{{ $speakerAvatarOverflow }}</span>@endif
                         </span>
                     @else<flux:icon.user class="size-5 shrink-0 text-[#087f59]" />@endif
@@ -240,22 +237,7 @@
         <span class="truncate text-sm font-semibold text-[#087f59]">{{ $eventTime }}</span>
     </p>
     <div class="flex shrink-0 items-center gap-2">
-        @if($isolatedEngagement)
-            <livewire:components.event-card-engagement
-                :event-id="(string) $event->getKey()"
-                :refresh-listing="$refreshEngagementListing"
-                :is-saved="$isSaved"
-                :is-going="$isGoing"
-                :card-going-available="$cardGoingAvailable"
-                :signal-component="$signalComponent"
-                :card-signal-entity-type="$cardSignalEntityType"
-                :card-signal-entity-id="(string) $cardSignalEntityId"
-                :return-url="$cardReturnUrl"
-                :key="'engagement-'.($wireKey ?? $cardSignalEntityType.'-'.$cardSignalEntityId).'-'.(int) $isSaved.'-'.(int) $isGoing.'-'.(int) $refreshEngagementListing.'-'.md5($cardReturnUrl)"
-            />
-        @else
-            @include('livewire.partials.event-card-engagement-buttons')
-        @endif
+        @include('livewire.partials.event-card-engagement-buttons')
     </div>
 </div>
 </article>

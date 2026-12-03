@@ -14,6 +14,7 @@ use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\CreateEvent;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\EditEvent;
+use App\Features\Events\EntryPoints\Filament\Widgets\EventInventoryOverview;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -321,4 +322,33 @@ it('exposes the moderation workflow actions on the events table without lifecycl
         ->and($recordActions->contains(fn ($action): bool => $action instanceof EditAction))->toBeTrue()
         ->and($recordActions->contains(fn ($action): bool => $action instanceof ViewAction))->toBeTrue()
         ->and($recordActions->contains(fn ($action): bool => $action instanceof Action && $action->getName() === 'clone'))->toBeTrue();
+});
+
+it('counts featured occurrences only for active public events in the inventory widget', function (): void {
+    $public = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $private = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'private',
+        'starts_at' => now()->addDays(3),
+    ]);
+    $public->occurrences()->update(['is_featured' => true]);
+    $private->occurrences()->update(['is_featured' => true]);
+
+    $widget = new class extends EventInventoryOverview
+    {
+        /** @return array<\Filament\Widgets\StatsOverviewWidget\Stat> */
+        public function statsForTest(): array
+        {
+            return $this->getStats();
+        }
+    };
+
+    $stats = $widget->statsForTest();
+
+    expect((int) $stats[2]->getValue())->toBe($public->occurrences()->count());
 });

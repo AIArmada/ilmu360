@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\MembershipApplicationResource;
 use App\Features\Membership\Models\MembershipApplication;
@@ -15,11 +14,6 @@ use Illuminate\Support\Collection;
 
 class ListMembershipApplications extends ListRecords
 {
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     protected static string $resource = MembershipApplicationResource::class;
 

@@ -89,34 +89,7 @@ $propertyAllowlist = [
     'voucher_value',
 ];
 
-$tablePrefix = 'signal_';
-
 return [
-    'database' => [
-        'table_prefix' => $tablePrefix,
-        'json_column_type' => env('SIGNALS_JSON_COLUMN_TYPE', 'jsonb'),
-        'tables' => [
-            'tracked_properties' => $tablePrefix.'tracked_properties',
-            'identities' => $tablePrefix.'identities',
-            'sessions' => $tablePrefix.'sessions',
-            'events' => $tablePrefix.'events',
-            'daily_metrics' => $tablePrefix.'daily_metrics',
-            'goals' => $tablePrefix.'goals',
-            'segments' => $tablePrefix.'segments',
-            'saved_reports' => $tablePrefix.'saved_reports',
-            'alert_rules' => $tablePrefix.'alert_rules',
-            'alert_logs' => $tablePrefix.'alert_logs',
-            'interaction_rules' => $tablePrefix.'interaction_rules',
-            'alert_deliveries' => $tablePrefix.'alert_deliveries',
-        ],
-    ],
-
-    'owner' => [
-        'enabled' => env('SIGNALS_OWNER_ENABLED'),
-        'include_global' => env('SIGNALS_OWNER_INCLUDE_GLOBAL'),
-        'auto_assign_on_create' => env('SIGNALS_OWNER_AUTO_ASSIGN_ON_CREATE'),
-    ],
-
     'features' => [
         'ua_parsing' => [
             'enabled' => true,

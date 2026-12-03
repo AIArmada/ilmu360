@@ -1,9 +1,5 @@
 @section('title', __('Tambah Majlis') . ' - ' . config('app.name'))
 
-@include('partials.filament-assets', [
-    'scripts' => ['filament/support', 'filament/schemas', 'filament/forms', 'filament/actions', 'filament/notifications'],
-])
-
 @push('head')
 <style>
     .living-majlis-field.submit-event-background {

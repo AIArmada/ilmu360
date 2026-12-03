@@ -471,7 +471,17 @@ it('serves the latest period publicly with honest states and no history surface'
     $this->getJson('/api/v1/community/release/2026-05')->assertNotFound();
     $this->getJson('/api/v1/community/releases')->assertNotFound();
 
-    expect(app(CommunityReleaseReader::class)->latest()['period']['start'])->toBe('2026-06-01');
+    $reader = app(CommunityReleaseReader::class);
+    $before = $reader->latest();
+    $this->travel(1)->minutes();
+    $after = $reader->latest();
+
+    expect($before['period']['start'])->toBe('2026-06-01')
+        ->and($after['period'])->toBe($before['period'])
+        ->and($after['cells'])->toBe($before['cells'])
+        ->and($after['freshness']['published_at'])->toBe($before['freshness']['published_at'])
+        ->and($after['freshness']['read_at'])->not->toBe($before['freshness']['read_at']);
+    $this->travelBack();
 });
 
 it('authorizes viewing and publishing separately', function () {

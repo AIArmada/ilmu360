@@ -51,7 +51,13 @@ class AffiliationsRelationManager extends PackageAffiliationsRelationManager
                     ->sortable(),
                 Tables\Columns\TextColumn::make('institution_id')
                     ->label('Institution')
-                    ->formatStateUsing(fn (?string $state): string => static::getInstitutionLabel($state ?? '') ?? $state ?? '-')
+                    ->formatStateUsing(static function (?string $state, Model $record): string {
+                        $institution = $record->getRelation('institution');
+
+                        return $institution instanceof Model
+                            ? (string) $institution->getAttribute('name')
+                            : ($state ?? '-');
+                    })
                     ->url(fn ($record): ?string => $record?->institution_id
                         ? AdminResourceLink::to('institution', 'edit', (string) $record->institution_id)
                         : null),

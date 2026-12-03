@@ -258,3 +258,53 @@ function documentationMcpMemberUser(string $role = 'admin'): User
 
     return $member;
 }
+
+it('applies separate authenticated MCP request limits per audience and account', function (): void {
+    config()->set('mcp.rate_limits.admin.requests', 1);
+    $admin = documentationMcpAdminUser();
+    $other = documentationMcpAdminUser();
+    $version = ProtocolVersion::LATEST->value;
+    $payload = [
+        'jsonrpc' => '2.0',
+        'id' => 1,
+        'method' => 'server/discover',
+        'params' => [
+            '_meta' => [
+                MetaKey::PROTOCOL_VERSION->value => $version,
+                MetaKey::CLIENT_CAPABILITIES->value => (object) [],
+            ],
+        ],
+    ];
+    $headers = [
+        'Mcp-Protocol-Version' => $version,
+        'Mcp-Method' => 'server/discover',
+    ];
+
+    $this->withToken($admin->createToken('rate-limit-admin', [McpTokenManager::ADMIN_ABILITY])->plainTextToken)
+        ->postJson('/mcp/admin', $payload, $headers)->assertOk();
+    $this->postJson('/mcp/admin', $payload, $headers)->assertStatus(429);
+
+    auth()->forgetGuards();
+
+    $this->withToken($other->createToken('rate-limit-other', [McpTokenManager::ADMIN_ABILITY])->plainTextToken)
+        ->postJson('/mcp/admin', $payload, $headers)->assertOk();
+});
+
+it('caches searchable documentation by immutable release without crossing audience boundaries', function (): void {
+    config()->set('scramble.release_fingerprint', 'documentation-search-test-one');
+    $library = app(DocumentationLibrary::class);
+    $query = 'admin MCP';
+    $first = $library->searchForAudience(DocumentationLibrary::AUDIENCE_MCP_ADMIN, $query);
+
+    expect(array_column($first['results'], 'id'))->toContain('docs-admin-mcp-guide')
+        ->and($library->searchForAudience(DocumentationLibrary::AUDIENCE_MCP_ADMIN, $query))->toBe($first)
+        ->and(array_column($library->searchForAudience(DocumentationLibrary::AUDIENCE_MCP_MEMBER, $query)['results'], 'id'))->not->toContain('docs-admin-mcp-guide');
+
+    $path = 'docs/ilmu360_mcp_admin_agent_guide.md';
+    $firstKey = 'documentation:search-body:'.hash('sha256', 'documentation-search-test-one|'.$path);
+    expect(Illuminate\Support\Facades\Cache::has($firstKey))->toBeTrue();
+
+    config()->set('scramble.release_fingerprint', 'documentation-search-test-two');
+    expect($library->searchForAudience(DocumentationLibrary::AUDIENCE_MCP_ADMIN, $query))->toBe($first)
+        ->and(Illuminate\Support\Facades\Cache::has('documentation:search-body:'.hash('sha256', 'documentation-search-test-two|'.$path)))->toBeTrue();
+});

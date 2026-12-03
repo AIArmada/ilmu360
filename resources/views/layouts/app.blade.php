@@ -780,8 +780,7 @@
         @stack('prelivewire-scripts')
     @livewireScripts
     @fluxScripts
-    @filamentScripts(['app', 'aiarmada/commerce-support'])
-    @filamentScripts(['filament/support', 'filament/schemas', 'filament/forms', 'filament/actions', 'filament/notifications'])
+    @filamentScripts(['app', 'aiarmada/commerce-support', 'filament/support', 'filament/schemas', 'filament/forms', 'filament/actions', 'filament/notifications'])
     @stack('scripts')
 </body>
 

@@ -70,6 +70,70 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
      */
     private array $personNames = [];
 
+    public function prime(array $filters): void
+    {
+        $groups = [];
+
+        foreach ($filters as $filterSet) {
+            foreach ($filterSet as $key => $values) {
+                $group = match ($key) {
+                    'area_assignments', 'institution_id', 'venue_id' => $key,
+                    'person_ids', 'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids' => 'person_ids',
+                    default => null,
+                };
+
+                if ($group === null) {
+                    continue;
+                }
+
+                foreach ((array) $values as $value) {
+                    if (is_string($value) && Str::isUuid($value)) {
+                        $groups[$group][$value] = $value;
+                    }
+                }
+            }
+        }
+
+        foreach ($groups as $group => $ids) {
+            $ids = array_values($ids);
+
+            switch ($group) {
+                case 'area_assignments':
+                    $this->primeNames($this->adminAreaNames, $ids, $this->selectionCatalog->addressAreaNamesByIds(...));
+                    break;
+                case 'institution_id':
+                    $this->primeNames($this->institutionNames, $ids, $this->institutions->displayNamesByIds(...));
+                    break;
+                case 'venue_id':
+                    $this->primeNames($this->venueNames, $ids, $this->places->venueNamesByIds(...));
+                    break;
+                case 'person_ids':
+                    $this->primeNames($this->personNames, $ids, $this->persons->namesByIds(...));
+                    break;
+            }
+        }
+    }
+
+    /**
+     * @param  array<string, string|null>  $memo
+     * @param  list<string>  $ids
+     * @param  callable(list<string>): array<string, string>  $resolve
+     */
+    private function primeNames(array &$memo, array $ids, callable $resolve): void
+    {
+        $missing = array_values(array_filter($ids, static fn (string $id): bool => ! array_key_exists($id, $memo)));
+
+        if ($missing === []) {
+            return;
+        }
+
+        $names = $resolve($missing);
+
+        foreach ($missing as $id) {
+            $memo[$id] = $names[$id] ?? null;
+        }
+    }
+
     public function label(string $filterKey, string $id): ?string
     {
         return match ($filterKey) {
@@ -148,9 +212,7 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
             return null;
         }
 
-        if (! array_key_exists($id, $this->adminAreaNames)) {
-            $this->adminAreaNames[$id] = $this->selectionCatalog->addressAreaNamesByIds([$id])[$id] ?? null;
-        }
+        $this->prime([['area_assignments' => $id]]);
 
         return $this->adminAreaNames[$id];
     }
@@ -161,9 +223,7 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
             return null;
         }
 
-        if (! array_key_exists($id, $this->institutionNames)) {
-            $this->institutionNames[$id] = $this->institutions->displayName($id);
-        }
+        $this->prime([['institution_id' => $id]]);
 
         return $this->institutionNames[$id];
     }
@@ -174,9 +234,7 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
             return null;
         }
 
-        if (! array_key_exists($id, $this->venueNames)) {
-            $this->venueNames[$id] = $this->places->venueName($id);
-        }
+        $this->prime([['venue_id' => $id]]);
 
         return $this->venueNames[$id];
     }
@@ -187,9 +245,7 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
             return null;
         }
 
-        if (! array_key_exists($id, $this->personNames)) {
-            $this->personNames[$id] = $this->persons->namesByIds([$id])[$id] ?? null;
-        }
+        $this->prime([['person_ids' => $id]]);
 
         return $this->personNames[$id];
     }

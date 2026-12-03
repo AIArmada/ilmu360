@@ -66,6 +66,28 @@ final readonly class CompositeReportSubjectResolver implements ReportSubjectReso
         };
     }
 
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, ReportSubject>
+     */
+    public function findMany(string $typeKey, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter($ids, static fn (string $id): bool => \Illuminate\Support\Str::isUuid($id))));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return match (ReportSubjectType::tryFrom($typeKey)) {
+            ReportSubjectType::Institution => $this->institutions->findReportSubjects($ids),
+            ReportSubjectType::Person => $this->persons->findReportSubjects($ids),
+            ReportSubjectType::Reference => $this->references->findReportSubjects($ids),
+            ReportSubjectType::DonationChannel => $this->donationChannels->findReportSubjects($ids),
+            ReportSubjectType::Event => $this->events->findMany($typeKey, $ids),
+            null => [],
+        };
+    }
+
     public function resolve(string $typeKey, string $identifier): ?ReportSubject
     {
         $type = ReportSubjectType::tryFrom($typeKey);

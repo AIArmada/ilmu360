@@ -74,8 +74,6 @@ final class ProductSignals extends Page
             fn (): array => $insights->dashboard(),
         );
 
-        $this->liveActivityUrl = class_exists(LiveActivityReport::class)
-            ? LiveActivityReport::getUrl(panel: 'admin')
-            : null;
+        $this->liveActivityUrl = LiveActivityReport::getUrl(panel: 'admin');
     }
 }

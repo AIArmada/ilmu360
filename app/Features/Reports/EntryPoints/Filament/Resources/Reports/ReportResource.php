@@ -10,6 +10,7 @@ use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Schemas\ReportFo
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Tables\ReportsTable;
 use App\Features\Reports\Models\Report;
 use App\Platform\Auditing\AuditsRelationManager;
+use App\Platform\Ui\NavigationBadgeMemo;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -20,10 +21,6 @@ use UnitEnum;
 
 class ReportResource extends Resource
 {
-    private static ?string $navigationBadgeScope = null;
-
-    private static ?int $openNavigationCount = null;
-
     #[\Override]
     protected static ?string $model = Report::class;
 
@@ -39,19 +36,15 @@ class ReportResource extends Resource
     #[\Override]
     public static function getNavigationBadge(): ?string
     {
-        $scope = app()->bound('request') ? spl_object_hash(request()) : 'console';
-
-        if (self::$navigationBadgeScope !== $scope) {
-            self::$navigationBadgeScope = $scope;
-            self::$openNavigationCount = app(VersionedCache::class)->rememberInt(
+        $count = app(NavigationBadgeMemo::class)->remember(
+            static::class,
+            static fn (): int => app(VersionedCache::class)->rememberInt(
                 Report::OPEN_COUNT_VERSION_KEY,
                 'nav_badge:reports:open:count',
                 30,
                 static fn (): int => static::getModel()::query()->where('status', 'open')->count(),
-            );
-        }
-
-        $count = self::$openNavigationCount ?? 0;
+            ),
+        );
 
         return $count > 0 ? (string) $count : null;
     }
@@ -64,8 +57,7 @@ class ReportResource extends Resource
 
     public static function flushNavigationBadgeCache(): void
     {
-        self::$navigationBadgeScope = null;
-        self::$openNavigationCount = null;
+        app(NavigationBadgeMemo::class)->forget(static::class);
     }
 
     /**

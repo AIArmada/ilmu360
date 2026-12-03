@@ -37,6 +37,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Arr;
@@ -867,14 +868,94 @@ final readonly class EventHomepageAndCollectionQueries
             return [];
         }
 
-        return array_values(Event::query()
+        $events = Event::query()
             ->whereKey($eventIds)
             ->when($activeOnly, fn (EventBuilder $query): EventBuilder => $query->active())
             ->with(['media', 'institution', 'institution.media', 'venue'])
             ->orderBy('starts_at')
-            ->get()
+            ->orderBy('events.id')
+            ->get();
+
+        $managed = $events->filter(static fn (Event $event): bool => ! $event->isGroupedSubmission());
+        $managed->loadMissing('primaryOccurrence.media');
+
+        foreach ($managed as $event) {
+            if ($event->primaryOccurrence === null) {
+                $event->unsetRelation('primaryOccurrence');
+            }
+        }
+
+        $publicGroups = $events->filter(static fn (Event $event): bool => $event->isGroupedSubmission()
+            && (string) $event->status === 'approved'
+            && in_array($event->visibility instanceof BackedEnum ? $event->visibility->value : (string) $event->visibility, Event::PUBLIC_SCHEDULE_VISIBILITIES, true));
+
+        $publicGroups->loadMissing([
+            'displayOccurrence' => static fn (HasOne $relation) => $relation->withoutGlobalScopes(),
+            'displayOccurrence.media',
+        ]);
+
+        return array_values($events
             ->map(fn (Event $event): PlannerEventCard => $this->plannerCard($event))
             ->all());
+    }
+
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     * @return array{items: list<array{event: PlannerEventCard, roles: list<string>}>, total: int}
+     */
+    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage): array
+    {
+        if ($savedIds === [] && $goingIds === []) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        $goingLookup = array_fill_keys($goingIds, true);
+        $pageIds = Event::query()
+            ->where(function (EventBuilder $query) use ($savedIds, $goingIds): void {
+                $query->whereKey($goingIds)
+                    ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
+            })
+            ->select('events.id')
+            ->addSelect(PrimaryOccurrenceSql::forPlannerStartsAtSelect())
+            ->orderByRaw('planner_starts_at asc nulls last')
+            ->orderBy('events.id')
+            ->paginate($perPage, ['events.id'], 'majlis_page', $page);
+
+        $ids = array_map(static fn (Event $event): string => (string) $event->getKey(), $pageIds->items());
+        $savedPageIds = array_values(array_intersect($ids, $savedIds));
+        $eligibleSavedIds = $savedPageIds === [] ? [] : Event::query()
+            ->active()
+            ->whereKey($savedPageIds)
+            ->pluck('events.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+        $savedLookup = array_fill_keys($eligibleSavedIds, true);
+        $ids = array_values(array_filter($ids, static fn (string $id): bool => isset($savedLookup[$id]) || isset($goingLookup[$id])));
+        $cards = collect($this->plannerEventCardsForIds($ids, false))->keyBy('id');
+        $items = [];
+
+        foreach ($ids as $id) {
+            $card = $cards->get($id);
+
+            if (! $card instanceof PlannerEventCard) {
+                continue;
+            }
+
+            $roles = [];
+
+            if (isset($savedLookup[$id])) {
+                $roles[] = 'saved';
+            }
+
+            if (isset($goingLookup[$id])) {
+                $roles[] = 'going';
+            }
+
+            $items[] = ['event' => $card, 'roles' => $roles];
+        }
+
+        return ['items' => $items, 'total' => $pageIds->total()];
     }
 
     /** @param list<string> $excludedEventIds */

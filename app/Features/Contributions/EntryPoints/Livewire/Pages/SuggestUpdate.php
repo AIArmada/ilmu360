@@ -115,11 +115,6 @@ class SuggestUpdate extends Component implements HasActions, HasForms
         ContributionUpdateContextReader $contributionUpdateContextReader,
         ContributionSubjectPresenter $contributionSubjectPresenter,
     ): void {
-        // Directory contribution pages operate on globally visible records. Keep the
-        // explicit global context active for the full Livewire render, including
-        // deferred media-field hydration after mount returns.
-        OwnerContext::setForRequest(null);
-
         OwnerContext::withOwner(null, function () use (
             $contributionSubjectPresenter,
             $contributionUpdateContextReader,

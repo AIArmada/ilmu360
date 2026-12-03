@@ -29,43 +29,43 @@ final readonly class MarkNotificationInboxMessageReadAction
 
     public function handle(string $accountId, string $messageId): NotificationInboxMessageSnapshot
     {
-        OwnerContext::setForRequest(null);
+        return OwnerContext::withOwner(null, function () use ($accountId, $messageId): NotificationInboxMessageSnapshot {
+            $recipient = $this->resolveRecipient->handle($accountId);
+            $message = NotificationInbox::query()
+                ->where('recipient_type', $this->userMorphType->morphClass())
+                ->where('recipient_id', $accountId)
+                ->whereNull('archived_at')
+                ->whereKey($messageId)
+                ->firstOrFail();
 
-        $recipient = $this->resolveRecipient->handle($accountId);
-        $message = NotificationInbox::query()
-            ->where('recipient_type', $this->userMorphType->morphClass())
-            ->where('recipient_id', $accountId)
-            ->whereNull('archived_at')
-            ->whereKey($messageId)
-            ->firstOrFail();
+            $wasUnread = $message->read_at === null;
 
-        $wasUnread = $message->read_at === null;
+            if ($wasUnread) {
+                $this->notificationInboxService->markAsRead(
+                    $recipient->morphMany(NotificationInbox::class, 'recipient')->whereNull('archived_at'),
+                    $messageId,
+                );
+            }
 
-        if ($wasUnread) {
-            $this->notificationInboxService->markAsRead(
-                $recipient->morphMany(NotificationInbox::class, 'recipient')->whereNull('archived_at'),
-                $messageId,
-            );
-        }
+            $freshMessage = $message->fresh() ?? $message;
 
-        $freshMessage = $message->fresh() ?? $message;
+            if ($wasUnread) {
+                $this->signals->record(
+                    eventName: 'notification.read',
+                    eventCategory: 'notification',
+                    actorId: $accountId,
+                    properties: [
+                        'notification_id' => (string) $freshMessage->getKey(),
+                        'family' => $this->enumValue($freshMessage->family),
+                        'trigger' => $this->enumValue($freshMessage->trigger),
+                        'action_url' => $freshMessage->data['action_url'] ?? null,
+                    ],
+                    request: request(),
+                );
+            }
 
-        if ($wasUnread) {
-            $this->signals->record(
-                eventName: 'notification.read',
-                eventCategory: 'notification',
-                actorId: $accountId,
-                properties: [
-                    'notification_id' => (string) $freshMessage->getKey(),
-                    'family' => $this->enumValue($freshMessage->family),
-                    'trigger' => $this->enumValue($freshMessage->trigger),
-                    'action_url' => $freshMessage->data['action_url'] ?? null,
-                ],
-                request: request(),
-            );
-        }
-
-        return $this->snapshots->fromModel($freshMessage);
+            return $this->snapshots->fromModel($freshMessage);
+        });
     }
 
     private function enumValue(mixed $value): ?string

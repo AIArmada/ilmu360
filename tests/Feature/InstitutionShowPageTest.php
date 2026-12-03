@@ -3,10 +3,12 @@
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Contacting\Enums\SocialPlatform;
+use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
+use App\Features\Events\Api\EventSchedulePageData;
 use App\Features\Events\Models\Event;
 use App\Features\Inspirations\Models\Inspiration;
 use App\Features\Institutions\Api\Enums\InstitutionType;
@@ -26,6 +28,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Mockery\MockInterface;
 use Spatie\Permission\PermissionRegistrar;
 
 it('renders the institution show page for a verified institution', function () {
@@ -1024,4 +1027,46 @@ it('passes the typed institution metadata shape from the show page follow', func
         ->assertSet('isFollowing', true);
 
     expect($received)->toBe(['institution_id' => $institution->getKey()]);
+});
+
+it('denies institution Livewire actions after public visibility is revoked', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $component = Livewire::test('pages.institutions.show', ['institution' => $institution])->assertStatus(200);
+
+    $institution->updateQuietly(['status' => 'rejected']);
+
+    $component->call('loadMoreUpcoming')->assertStatus(404);
+});
+
+it('reads engagement only for the visible institution schedule cards', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $viewer = User::factory()->create();
+    $events = collect([2, 3])->map(fn (int $days): Event => Event::factory()->create([
+        'institution_id' => $institution->getKey(),
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays($days),
+    ]));
+    $visibleId = (string) $events->first()->getKey();
+
+    $this->mock(EventEngagement::class, function (MockInterface $mock) use ($viewer, $visibleId): void {
+        $mock->shouldReceive('savedEventIdsFor')->once()
+            ->with((string) $viewer->getKey(), [$visibleId])
+            ->andReturn([$visibleId]);
+        $mock->shouldReceive('goingEventIdsFor')->once()
+            ->with((string) $viewer->getKey(), [$visibleId])
+            ->andReturn([]);
+    });
+
+    $page = app(EventSchedulePageData::class)->forInstitution(
+        (string) $institution->getKey(),
+        1,
+        1,
+        viewerId: (string) $viewer->getKey(),
+    );
+
+    expect($page['upcoming_total'])->toBe(2)
+        ->and($page['upcoming'])->toHaveCount(1)
+        ->and($page['upcoming'][0]->eventId)->toBe($visibleId);
 });

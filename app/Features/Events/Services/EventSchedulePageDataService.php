@@ -6,6 +6,7 @@ namespace App\Features\Events\Services;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\State;
+use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Events\Api\Data\PublicScheduleRenderedCard;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\EventVisibility;
@@ -30,13 +31,14 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
 {
     use JoinsHierarchyAreaName;
 
-    public function __construct(private PublicScheduleDiscoveryService $schedule, private PostgresEventDiscovery $events) {}
+    public function __construct(
+        private PublicScheduleDiscoveryService $schedule,
+        private PostgresEventDiscovery $events,
+        private EventEngagement $engagement,
+    ) {}
 
     /**
      * Institution schedule composition stays inside the Events owner.
-     *
-     * @param  list<string>  $savedEventIds
-     * @param  list<string>  $goingEventIds
      */
     public function forInstitution(
         string $institutionId,
@@ -44,8 +46,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
         int $pastLimit,
         ?CarbonInterface $rangeFrom = null,
         ?CarbonInterface $rangeTo = null,
-        array $savedEventIds = [],
-        array $goingEventIds = [],
+        ?string $viewerId = null,
     ): array {
         $query = $this->events->institutionScheduleQuery($institutionId, [
             'venue.media',
@@ -56,23 +57,18 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
 
         return $this->renderSchedulePage(
             $this->forQuery($query, $upcomingLimit, $pastLimit, $rangeFrom, $rangeTo),
-            $savedEventIds, $goingEventIds, true, false,
+            $viewerId, true, false,
             'institution_detail_upcoming_events', 'institution-detail-card',
         );
     }
 
-    /**
-     * @param  list<string>  $savedEventIds
-     * @param  list<string>  $goingEventIds
-     */
     public function forPerson(
         string $personId,
         int $upcomingLimit,
         int $pastLimit,
         ?CarbonInterface $rangeFrom = null,
         ?CarbonInterface $rangeTo = null,
-        array $savedEventIds = [],
-        array $goingEventIds = [],
+        ?string $viewerId = null,
     ): array {
         $eventIds = Event::query()
             ->whereIn('events.status', Event::PUBLIC_STATUSES)
@@ -95,7 +91,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
 
         return $this->renderSchedulePage(
             $this->splitLeaves($leaves, $upcomingLimit, $pastLimit, $rangeFrom, $rangeTo),
-            $savedEventIds, $goingEventIds, false, false,
+            $viewerId, false, false,
             'person_detail_upcoming_events', 'person-detail-card',
         );
     }
@@ -134,8 +130,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
         int $pastLimit,
         ?CarbonInterface $rangeFrom = null,
         ?CarbonInterface $rangeTo = null,
-        array $savedEventIds = [],
-        array $goingEventIds = [],
+        ?string $viewerId = null,
     ): array {
         $query = $this->events->referenceEventsQuery($referenceIds, [
             'venue.media',
@@ -149,7 +144,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
                 $query, $upcomingLimit, $pastLimit, $rangeFrom, $rangeTo,
                 fn (Collection $leaves): Collection => $this->filterReferenceLeaves($leaves, $referenceIds),
             ),
-            $savedEventIds, $goingEventIds, false, true,
+            $viewerId, false, true,
             'reference_detail_upcoming_events', 'reference-detail-card',
         );
     }
@@ -158,21 +153,29 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
      * Server-render inside Events so no mutable models cross feature boundaries.
      *
      * @param  array{upcoming: Collection<int, PublicScheduleLeaf>, past: Collection<int, PublicScheduleLeaf>, upcoming_total: int, past_total: int, upcoming_overall_total: int, past_overall_total: int}  $page
-     * @param  list<string>  $savedEventIds
-     * @param  list<string>  $goingEventIds
      * @return array{upcoming: list<PublicScheduleRenderedCard>, past: list<PublicScheduleRenderedCard>, upcoming_total: int, past_total: int, upcoming_overall_total: int, past_overall_total: int}
      */
     private function renderSchedulePage(
         array $page,
-        array $savedEventIds,
-        array $goingEventIds,
+        ?string $viewerId,
         bool $hideLocation,
         bool $hideReference,
         string $signalComponent,
         string $testIdPrefix,
     ): array {
+        $eventIds = array_values($page['upcoming']->concat($page['past'])
+            ->map(static fn (PublicScheduleLeaf $leaf): string => $leaf->eventId())
+            ->unique()->all());
+        $savedEventIds = $viewerId !== null && $eventIds !== []
+            ? $this->engagement->savedEventIdsFor($viewerId, $eventIds)
+            : [];
+        $goingEventIds = $viewerId !== null && $eventIds !== []
+            ? $this->engagement->goingEventIdsFor($viewerId, $eventIds)
+            : [];
+        $goingIds = array_fill_keys($goingEventIds, true);
+
         $render = static function (PublicScheduleLeaf $leaf, string $section) use (
-            $savedEventIds, $goingEventIds, $hideLocation, $hideReference, $signalComponent, $testIdPrefix,
+            $savedEventIds, $goingIds, $hideLocation, $hideReference, $signalComponent, $testIdPrefix,
         ): PublicScheduleRenderedCard {
             $eventId = $leaf->eventId();
 
@@ -185,7 +188,7 @@ final readonly class EventSchedulePageDataService implements EventSchedulePageDa
                 html: view('components.events.render-schedule-card', [
                     'scheduleLeaf' => $leaf,
                     'savedEventIds' => $savedEventIds,
-                    'isGoing' => in_array($eventId, $goingEventIds, true),
+                    'isGoing' => isset($goingIds[$eventId]),
                     'hideLocation' => $hideLocation,
                     'hideReference' => $hideReference,
                     'signalComponent' => $signalComponent,

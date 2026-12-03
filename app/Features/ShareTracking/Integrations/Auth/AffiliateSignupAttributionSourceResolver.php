@@ -10,7 +10,8 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use App\Features\Identity\Api\SignupAttributionSource;
 use App\Features\Identity\Api\SignupAttributionSourceResolver;
 use App\Features\Identity\Api\SignupAttributionSourceType;
@@ -61,7 +62,7 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
             return null;
         }
 
-        $attribution = AffiliateAttribution::query()->withoutGlobalScope(OwnerScope::class)
+        $attribution = AffiliateAttribution::query()->withoutOwnerScope()
             ->whereKey($selection->id)->first();
 
         if (! $attribution instanceof AffiliateAttribution
@@ -123,7 +124,7 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
 
         // The private browser cookie identifies a source across account owner scopes.
         // Re-enter its verified owner before the package applies its normal lookup policy.
-        $candidate = AffiliateAttribution::query()->withoutGlobalScope(OwnerScope::class)
+        $candidate = AffiliateAttribution::query()->withoutOwnerScope()
             ->where('cookie_value', $cookie)
             ->active()
             ->orderByDesc('last_cookie_seen_at')
@@ -146,7 +147,7 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
         }
 
         try {
-            $owner = OwnerContext::fromTypeAndIdOrFail($affiliate->owner_type, $affiliate->owner_id);
+            $owner = OwnerTupleParser::fromRow($affiliate, OwnerTupleColumns::forModelClass(Affiliate::class))->toOwnerModelOrFail();
         } catch (InvalidArgumentException|ModelNotFoundException) {
             return null;
         }
@@ -188,12 +189,20 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
 
     private function affiliateFor(AffiliateAttribution $attribution): ?Affiliate
     {
-        $affiliate = Affiliate::query()->withoutGlobalScope(OwnerScope::class)
+        $affiliate = Affiliate::query()->withoutOwnerScope()
             ->whereKey($attribution->affiliate_id)->first();
 
-        if (! $affiliate instanceof Affiliate
-            || $attribution->owner_type !== $affiliate->owner_type
-            || (string) $attribution->owner_id !== (string) $affiliate->owner_id) {
+        if (! $affiliate instanceof Affiliate) {
+            return null;
+        }
+
+        $affiliateOwner = OwnerTupleParser::fromRow($affiliate, OwnerTupleColumns::forModelClass(Affiliate::class), allowMalformed: true);
+        $attributionOwner = OwnerTupleParser::fromRow($attribution, OwnerTupleColumns::forModelClass(AffiliateAttribution::class), allowMalformed: true);
+
+        if ($affiliateOwner->isUnresolved()
+            || $attributionOwner->isUnresolved()
+            || $affiliateOwner->owner_type !== $attributionOwner->owner_type
+            || (string) $affiliateOwner->owner_id !== (string) $attributionOwner->owner_id) {
             return null;
         }
 

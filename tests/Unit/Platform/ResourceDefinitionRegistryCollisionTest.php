@@ -137,3 +137,22 @@ it('requires a collision declaration before registering either resource', functi
         RewardFraudResource::class,
     ))->toThrow(RuntimeException::class, 'Declare resource collisions before registering admin:reward-awards');
 });
+
+it('defers admin definitions until an admin consumer reads them', function (): void {
+    $registry = new ResourceDefinitionRegistry;
+    $calls = 0;
+    $definition = forcedAdminResourceDefinition(RewardAwardResource::class, 'deferred-awards');
+
+    $registry->initializeAdminUsing(function () use ($registry, $definition, &$calls): void {
+        $calls++;
+        expect($registry->hasForClass(ResourceSurface::Admin, RewardAwardResource::class))->toBeFalse();
+        $registry->register($definition);
+    });
+
+    expect($calls)->toBe(0)
+        ->and($registry->all(ResourceSurface::Member))->toBeEmpty()
+        ->and($calls)->toBe(0)
+        ->and($registry->resolve(ResourceSurface::Admin, 'deferred-awards'))->toBe($definition)
+        ->and($registry->all(ResourceSurface::Admin))->toBe([$definition])
+        ->and($calls)->toBe(1);
+});

@@ -26,6 +26,7 @@ use App\Features\Membership\EntryPoints\Admin\RecordActions\MembershipApplicatio
 use App\Features\Membership\EntryPoints\Api\Admin\MembershipApplicationResourceDefinition;
 use App\Features\Membership\EntryPoints\ApiDocumentation\MembershipRequestExampleContributor;
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\MembershipApplicationResource;
+use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Support\MembershipApplicationAdminPresenter;
 use App\Features\Membership\EntryPoints\Livewire\Pages\MembershipApplications\Create;
 use App\Features\Membership\EntryPoints\Livewire\Pages\MembershipApplications\Index;
 use App\Features\Membership\EntryPoints\Mcp\Tools\AdminGetMembershipApplicationReviewSchemaTool;
@@ -100,6 +101,7 @@ final class FeatureServiceProvider extends FeatureModule
         $this->app->bind(AccountMembershipDirectory::class, MemberDirectorySummary::class);
         $this->app->bind(MemberInvitationAccess::class, MemberInvitationGate::class);
         $this->app->bind(MembershipSubjectCatalog::class, EloquentMembershipSubjectCatalog::class);
+        $this->app->scoped(MembershipApplicationAdminPresenter::class);
         $this->app->bind(MemberPermissions::class, MemberPermissionGate::class);
         $this->app->bind(ScopedMembershipRoleStore::class, EloquentScopedMembershipRoleStore::class);
         $this->app->bind(MembershipPermissionEvaluator::class, MemberPermissionGate::class);

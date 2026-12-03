@@ -4,7 +4,6 @@ namespace App\Features\References\EntryPoints\Livewire\Pages;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
-use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Engagement\Api\SubjectFollowCommands;
 use App\Features\Events\Api\Data\PublicScheduleRenderedCard;
@@ -17,7 +16,6 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
-use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -45,24 +43,27 @@ class Show extends Component
      */
     private ?array $schedulePageData = null;
 
-    public function boot(): void
+    public function mount(Reference $reference): void
     {
-        OwnerContext::setForRequest(null);
+        $this->reference = $reference;
+        $this->authorizeReference();
+        $this->loadReferenceRelations();
+        $user = auth()->user();
+        $this->isFollowing = $user instanceof User && $user->isFollowing($reference);
     }
 
-    public function mount(Reference $reference): void
+    public function hydrate(): void
+    {
+        $this->authorizeReference();
+        $this->reference->unsetRelations();
+    }
+
+    private function authorizeReference(): void
     {
         $user = auth()->user();
         $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
-        abort_unless(
-            $reference->isPubliclyVisible() || $canBypassVisibility,
-            404,
-        );
-
-        $this->reference = $reference;
-        $this->loadReferenceRelations();
-        $this->isFollowing = $user instanceof User && $user->isFollowing($reference);
+        abort_unless($this->reference->isPubliclyVisible() || $canBypassVisibility, 404);
     }
 
     protected function eventSaveReturnUrl(): string
@@ -120,36 +121,6 @@ class Show extends Component
         if ($loginUrl !== null) {
             $this->redirect($loginUrl, navigate: true);
         }
-    }
-
-    /**
-     * @return list<string>
-     */
-    #[Computed]
-    public function goingEventIds(): array
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return [];
-        }
-
-        return app(EventEngagement::class)->goingEventIds((string) $user->getKey());
-    }
-
-    /**
-     * @return list<string>
-     */
-    #[Computed]
-    public function savedEventIds(): array
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return [];
-        }
-
-        return app(EventEngagement::class)->savedEventIds((string) $user->getKey());
     }
 
     public function filterUpcomingEvents(): void
@@ -261,8 +232,7 @@ class Show extends Component
             pastLimit: $this->pastPerPage,
             rangeFrom: $range['from'] ?? null,
             rangeTo: $range['to'] ?? null,
-            savedEventIds: $this->savedEventIds(),
-            goingEventIds: $this->goingEventIds(),
+            viewerId: auth()->id() !== null ? (string) auth()->id() : null,
         );
 
         return $this->schedulePageData = $data;
@@ -340,7 +310,7 @@ class Show extends Component
     private function loadReferenceRelations(): void
     {
         OwnerContext::withOwner(null, function (): void {
-            $this->reference->load([
+            $this->reference->loadMissing([
                 'media',
                 'socialProfiles',
                 'authors.titleAssignments.title.category',

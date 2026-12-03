@@ -3,8 +3,10 @@
 use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventVisibility;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -22,6 +24,7 @@ use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use Filament\Tables\Enums\PaginationMode;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -271,6 +274,34 @@ it('shows followed-entity stats without the follow category cards on the dashboa
         ->assertDontSee('Kitab dan bahan bacaan yang saya ikuti')
         ->assertSee('Penceramah Diikuti')
         ->assertSee('Institusi Diikuti');
+});
+
+it('loads dashboard follow identifiers for all subject types in one query', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $person = Person::factory()->create();
+    $reference = Reference::factory()->create();
+    $user->follow($institution);
+    $user->follow($person);
+    $user->follow($reference);
+    $this->actingAs($user);
+
+    $dashboard = new UserDashboard;
+    $table = (new Follow)->getTable();
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($dashboard->followingInstitutions()->pluck('id')->all())->toBe([(string) $institution->getKey()])
+            ->and($dashboard->followingPersons()->pluck('id')->all())->toBe([(string) $person->getKey()])
+            ->and($dashboard->followingReferences()->pluck('id')->all())->toBe([(string) $reference->getKey()]);
+
+        $queries = collect(DB::getQueryLog())->filter(static fn (array $entry): bool => str_contains((string) $entry['query'], 'from "'.$table.'"') && str_contains((string) $entry['query'], '"follower_id"'));
+
+        expect($queries)->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+    }
 });
 
 it('does not render the follow category cards on the dashboard', function () {
@@ -602,7 +633,23 @@ it('merges overlapping planner relationships into one calendar entry', function 
             'saved',
             'going',
         ])
-        ->and($instance->upcomingAgenda)->toHaveCount(1);
+        ->and($instance->upcomingAgenda)->toHaveCount(1)
+        ->and($instance->summaryStats())->toBe(['going_count' => 1, 'saved_count' => 1]);
+
+    $instance->savedEvents();
+    $instance->goingEvents();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($instance->savedEvents())->toHaveCount(1)
+            ->and($instance->goingEvents())->toHaveCount(1)
+            ->and($instance->summaryStats())->toBe(['going_count' => 1, 'saved_count' => 1])
+            ->and(DB::getQueryLog())->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+    }
 });
 
 it('shows institution profile and events for members without a separate registrations section', function () {
@@ -1260,4 +1307,25 @@ it('forbids selecting institutions the user does not belong to', function () {
     $this->actingAs($user)
         ->get(route('dashboard.institutions', ['institution' => $nonMemberInstitution->id]))
         ->assertForbidden();
+});
+
+it('paginates merged planner roles in chronological order without repeating events', function (): void {
+    $events = collect(range(1, 8))->map(static fn (int $index): Event => Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays($index),
+    ]));
+    $ids = $events->pluck('id')->all();
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->plannerMajlisPage(array_slice($ids, 0, 5), array_slice($ids, 3), 1, 6);
+    $second = $reader->plannerMajlisPage(array_slice($ids, 0, 5), array_slice($ids, 3), 2, 6);
+
+    expect($first['total'])->toBe(8)
+        ->and($second['total'])->toBe(8)
+        ->and(array_map(static fn (array $item): string => $item['event']->id, $first['items']))->toBe(array_slice($ids, 0, 6))
+        ->and(array_map(static fn (array $item): string => $item['event']->id, $second['items']))->toBe(array_slice($ids, 6))
+        ->and($first['items'][3]['roles'])->toBe(['saved', 'going'])
+        ->and($first['items'][4]['roles'])->toBe(['saved', 'going'])
+        ->and($second['items'][0]['roles'])->toBe(['going']);
 });

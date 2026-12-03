@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Support\AddressingTableResolver;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
 use App\Features\Discovery\Services\EventSearchFilterRules;
+use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Queries\VenueDirectoryQuery;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
 function spatialTestVenue(string $name, float $latitude, float $longitude): Venue
@@ -187,4 +191,44 @@ it('normalizes stored spatial filters and rejects invalid values through the fil
         ->and(Validator::make([
             'filters' => ['bbox' => 'nope', 'polygon' => 'POINT(101.5 3.0)'],
         ], $rules)->fails())->toBeTrue();
+});
+
+it('ranks nearby events by exact distance without replacing an explicit venue with its institution', function (): void {
+    if (DB::connection()->getDriverName() !== 'pgsql' || ! Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location')) {
+        $this->markTestSkipped('Requires a migrated PostGIS geography column.');
+    }
+
+    config()->set('addressing.features.spatial.postgis', true);
+    config()->set('scout.driver', 'database');
+
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    syncPrimaryAddressForTest($institution, ['latitude' => 3.15, 'longitude' => 101.65]);
+
+    $near = spatialTestVenue('Nearby venue', 3.16, 101.65);
+    $far = spatialTestVenue('Distant venue', 4.5, 103.0);
+    $venueEvent = spatialTestPublicEvent($near, 'Nearby venue event', ['institution_id' => $institution->id]);
+    spatialTestPublicEvent($far, 'Distant explicit venue event', ['institution_id' => $institution->id]);
+
+    $institutionEvent = Event::factory()->create([
+        'title' => 'Institution location event',
+        'institution_id' => $institution->id,
+        'default_venue_id' => null,
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+
+    $hits = app(EventSearchService::class)->searchNearbyIds(
+        lat: 3.15,
+        lng: 101.65,
+        radiusKm: 5,
+        filters: ['time_scope' => 'all'],
+        perPage: 10,
+    );
+
+    expect($hits->eventIds)->toBe([(string) $institutionEvent->id, (string) $venueEvent->id])
+        ->and($hits->total)->toBe(2)
+        ->and($hits->distances[(string) $institutionEvent->id])->toBe(0.0)
+        ->and($hits->distances[(string) $venueEvent->id])->toBeGreaterThan(1.0);
 });

@@ -12,6 +12,7 @@ use App\Platform\Api\ApiResponseFactory;
 use App\Platform\Api\Http\Middleware\NormalizeApiJsonResponse;
 use App\Platform\Language\Http\Middleware\SetLocale;
 use App\Platform\Location\PublicGeolocationPermission;
+use App\Platform\Time\Http\Middleware\PersistAccountTimezone;
 use App\Platform\Time\Http\Middleware\SetFilamentTimezone;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Application;
@@ -56,6 +57,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             SetLocale::class,
             TrackShareAttribution::class,
             SetFilamentTimezone::class,
+            PersistAccountTimezone::class,
         ]);
 
         $middleware->append(SetExplicitGlobalOwnerContext::class);

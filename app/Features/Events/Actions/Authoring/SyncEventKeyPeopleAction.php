@@ -42,6 +42,9 @@ final readonly class SyncEventKeyPeopleAction
 
         $this->syncInvolvements->handle($event, $this->normalizeRows($personIds ?? [], $otherKeyPeople ?? []), $roleCodes);
 
+        $event->unsetRelation('persons');
+        $event->unsetRelation('keyPeople');
+        $event->unsetRelation('personKeyPeople');
         $this->generateEventSlug->syncEventSlug($event);
     }
 

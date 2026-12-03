@@ -8,19 +8,16 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Support\LocationLevelLabels;
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
-use App\Features\Engagement\Api\EventSaveCommands;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
-use App\Features\Events\Models\Event;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Api\InstitutionLookup;
@@ -334,11 +331,6 @@ class Index extends Component implements HasForms
 
     /** @var LengthAwarePaginator<int, PublicScheduleLeaf>|null */
     private ?LengthAwarePaginator $scheduleItemsForRequest = null;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function mount(): void
     {
@@ -946,14 +938,6 @@ class Index extends Component implements HasForms
         $this->resetPage();
     }
 
-    #[On('event-card-list-changed')]
-    public function refreshEngagementListing(): void
-    {
-        if (! $this->saved_only && ! $this->going_only) {
-            $this->skipRender();
-        }
-    }
-
     public function toggleSavedOnly(): void
     {
         if (! auth()->user() instanceof User) {
@@ -998,7 +982,12 @@ class Index extends Component implements HasForms
 
     protected function eventGoingReturnUrl(): string
     {
-        return route('events.index');
+        $returnUrl = IntendedRedirect::sanitize(request()->headers->get('referer'));
+        $directoryPath = route('events.index', absolute: false);
+
+        return $returnUrl !== null && parse_url($returnUrl, PHP_URL_PATH) === $directoryPath
+            ? $returnUrl
+            : $directoryPath;
     }
 
     public function toggleGoing(string $eventId): void
@@ -1007,7 +996,11 @@ class Index extends Component implements HasForms
 
         if ($result !== null) {
             $this->redirect($result, navigate: true);
+
+            return;
         }
+
+        $this->invalidateEngagementListing();
     }
 
     /**
@@ -1037,33 +1030,23 @@ class Index extends Component implements HasForms
 
     public function toggleSave(string $eventId): void
     {
-        $user = auth()->user();
+        $result = app(EventEngagementToggles::class)->toggleSave($eventId, $this->eventGoingReturnUrl());
 
-        if (! $user instanceof User) {
-            $this->redirect(
-                IntendedRedirect::loginUrl(request()->fullUrl()),
-                navigate: true,
-            );
+        if ($result !== null) {
+            $this->redirect($result, navigate: true);
 
             return;
         }
 
-        $event = Event::query()
-            ->active()
-            ->whereKey($eventId)
-            ->first();
+        $this->invalidateEngagementListing();
+    }
 
-        if (! $event instanceof Event || ! in_array((string) $event->status, Event::ENGAGEABLE_STATUSES, true)) {
-            return;
-        }
-
-        if (app(EventEngagement::class)->hasSavedEvent((string) $user->getKey(), (string) $event->getKey())) {
-            app(EventSaveCommands::class)->unsave((string) $event->getKey(), (string) $user->getKey());
-
-            return;
-        }
-
-        app(EventSaveCommands::class)->save((string) $event->getKey(), (string) $user->getKey());
+    private function invalidateEngagementListing(): void
+    {
+        $this->savedEventIdsForFilterCache = null;
+        $this->goingEventIdsForFilterCache = null;
+        $this->scheduleItemsForRequest = null;
+        unset($this->scheduleItems, $this->savedEventIds, $this->goingEventIds);
     }
 
     /**

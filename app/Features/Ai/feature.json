@@ -11,6 +11,12 @@
     "table:ai_usage_logs": [
       "App\\Features\\Ai\\Actions\\RecordAiUsageAction",
       "App\\Features\\Ai\\Actions\\ManageAiUsageAccountLifecycleAction"
+    ],
+    "table:ai_budget_mutex": [
+      "App\\Features\\Ai\\Actions\\ManageAiBudgetReservationAction"
+    ],
+    "table:ai_budget_reservations": [
+      "App\\Features\\Ai\\Actions\\ManageAiBudgetReservationAction"
     ]
   }
 }

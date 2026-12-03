@@ -5,12 +5,38 @@ declare(strict_types=1);
 namespace App\Platform\Search;
 
 use AIArmada\CommerceSupport\Support\StringSimilarity;
+use Closure;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 
 final class DatabaseFuzzyMatcher
 {
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  Closure(EloquentCollection<int, TModel>): iterable<array{id: string, score: float}>  $scoreBatch
+     * @return list<string>
+     */
+    public function rankCandidates(Builder $query, int $batchSize, float $minimumScore, Closure $scoreBatch): array
+    {
+        $ranked = [];
+
+        $query->chunk(max(1, $batchSize), function (EloquentCollection $rows) use (&$ranked, $minimumScore, $scoreBatch): void {
+            foreach ($scoreBatch($rows) as $candidate) {
+                if ($candidate['score'] >= $minimumScore) {
+                    $ranked[] = $candidate;
+                }
+            }
+        });
+
+        usort($ranked, static fn (array $left, array $right): int => $right['score'] <=> $left['score']);
+
+        return array_values(array_column($ranked, 'id'));
+    }
+
     public function normalize(string $search): ?string
     {
         $normalized = StringSimilarity::normalize($search);

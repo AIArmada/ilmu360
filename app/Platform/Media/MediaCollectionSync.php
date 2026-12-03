@@ -76,6 +76,7 @@ interface MediaCollectionSync
      * collection named by its `contribution_field` custom property (`cover`
      * by default). Single-file collections are cleared after storage unless
      * `is_single` is false; every staged row is deleted after it is applied.
+     * Unsupported collections fail the transaction rather than discard staged files.
      *
      * A special handler may claim a staged file before the default chain
      * runs. Return true to skip the default chain; the handler then owns the

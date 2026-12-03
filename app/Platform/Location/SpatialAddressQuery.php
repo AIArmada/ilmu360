@@ -370,6 +370,41 @@ final readonly class SpatialAddressQuery
         $connection = $query->getConnection();
         $grammar = $query->getQuery()->getGrammar();
 
+        if ($this->isPostgisActive($connection)) {
+            $nearbyOwners = $connection->table("{$addressesTable} as nearby_addresses")
+                ->join("{$addressablesTable} as nearby_addressables", 'nearby_addressables.address_id', '=', 'nearby_addresses.id')
+                ->where('nearby_addressables.is_primary', true)
+                ->whereIn('nearby_addressables.addressable_type', [$venueMorphType, $institutionMorphType])
+                ->whereNotNull('nearby_addresses.location')
+                ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
+                ->select('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type')
+                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)) / 1000.0 as distance_km', [$lng, $lat])
+                ->groupBy('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type');
+
+            $venue = $effectiveVenueSql->getValue($grammar);
+            $venueExists = $venueExistsSql->getValue($grammar);
+
+            $query
+                ->joinSub($nearbyOwners, 'nearby_owners', function ($join) use ($venue, $venueExists, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
+                    $join->where(function ($owners) use ($venue, $venueExists, $institutionIdExpression, $venueMorphType, $institutionMorphType): void {
+                        $owners->where(function ($institution) use ($venue, $institutionIdExpression, $institutionMorphType): void {
+                            $institution->whereRaw("({$venue}) is null")
+                                ->where('nearby_owners.addressable_type', $institutionMorphType)
+                                ->whereColumn('nearby_owners.addressable_id', $institutionIdExpression);
+                        })->orWhere(function ($venueOwner) use ($venue, $venueExists, $venueMorphType): void {
+                            $venueOwner->whereRaw($venueExists)
+                                ->where('nearby_owners.addressable_type', $venueMorphType)
+                                ->whereRaw("nearby_owners.addressable_id = ({$venue})");
+                        });
+                    });
+                })
+                ->select($columns ?? ["{$eventsTable}.*"])
+                ->addSelect('nearby_owners.distance_km')
+                ->orderBy('distance_km', 'asc');
+
+            return;
+        }
+
         $query
             ->leftJoin("{$addressablesTable} as venue_addressables", function ($join) use ($venueMorphType, $effectiveVenueSql): void {
                 $join->where('venue_addressables.addressable_id', '=', $effectiveVenueSql)
@@ -383,22 +418,6 @@ final readonly class SpatialAddressQuery
                     ->where('institution_addressables.is_primary', true);
             })
             ->leftJoin("{$addressesTable} as institution_addresses", 'institution_addresses.id', '=', 'institution_addressables.address_id');
-
-        if ($this->isPostgisActive($connection)) {
-            $radiusMeters = $radiusKm * 1000.0;
-
-            $query
-                ->whereRaw(
-                    SpatialAddressSql::eventPostgisWithin($effectiveVenueSql, $venueExistsSql, $grammar),
-                    [$lng, $lat, $radiusMeters, $lng, $lat, $radiusMeters],
-                )
-                ->select($columns ?? ["{$eventsTable}.*"])
-                ->addSelect(SpatialAddressSql::eventPostgisDistance($effectiveVenueSql, $venueExistsSql, $grammar))
-                ->orderBy('distance_km', 'asc');
-            $query->getQuery()->addBinding([$lng, $lat], 'select');
-
-            return;
-        }
 
         $driver = $connection instanceof Connection ? $connection->getDriverName() : null;
         $latitudeExpression = SpatialAddressSql::eventCoordinate($effectiveVenueSql, $venueExistsSql, $grammar, 'latitude');

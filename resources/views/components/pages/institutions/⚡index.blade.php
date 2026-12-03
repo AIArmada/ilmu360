@@ -4,6 +4,7 @@ use App\Features\Engagement\Api\EngagementSubjectType;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Engagement\Api\SubjectFollowCommands;
+use App\Features\Engagement\Api\SubjectFollows;
 use App\Platform\Ui\Forms\AddressFields;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
@@ -44,8 +45,6 @@ class extends Component
             $this->followed_only = null;
         }
 
-        $this->refreshFollowingIds();
-
         if ($this->country === null) {
             $this->country = $this->defaultCountrySlug();
         }
@@ -85,11 +84,6 @@ class extends Component
     #[Url]
     public array $areas = [];
 
-    /**
-     * @var list<string>
-     */
-    public array $followingInstitutionIds = [];
-
     #[Computed]
     public function countries(): array
     {
@@ -103,7 +97,7 @@ class extends Component
             search: $this->normalizedSearch(),
             locationIds: $this->locationIds(),
             followedOnly: $this->followed_only === true,
-            followingInstitutionIds: $this->followingInstitutionIds,
+            followingInstitutionIds: $this->followedOnlyIds(),
             page: max(1, (int) $this->getPage()),
             paginationMeta: $this->paginationMeta(),
         );
@@ -607,7 +601,7 @@ class extends Component
             return;
         }
 
-        if (\AIArmada\CommerceSupport\Support\OwnerContext::withOwner(null, fn (): bool => app(\App\Features\Engagement\Api\SubjectFollows::class)->followStateFor((string) $user->getKey(), \App\Features\Engagement\Api\EngagementSubjectType::Institution, $subject->id)->isFollowing)) {
+        if (OwnerContext::withOwner(null, fn (): bool => app(SubjectFollows::class)->followStateFor((string) $user->getKey(), EngagementSubjectType::Institution, $subject->id)->isFollowing)) {
             app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
         } else {
             app(SubjectFollowCommands::class)->follow(
@@ -618,25 +612,40 @@ class extends Component
                 );
         }
 
-        $this->refreshFollowingIds();
+        unset($this->institutions, $this->followingCardIds);
     }
 
-    public function refreshFollowingIds(): void
+    /** @return list<string> */
+    private function followedOnlyIds(): array
     {
         $user = auth()->user();
-        $this->followingInstitutionIds = $user instanceof User
-            ? OwnerContext::withOwner(null, fn (): array => app(\App\Features\Engagement\Api\SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), \App\Features\Engagement\Api\EngagementSubjectType::Institution))
+
+        return $this->followed_only === true && $user instanceof User
+            ? OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution))
             : [];
     }
 
-    #[On('directory-follow-updated.institution')]
-    public function refreshFollowedListing(): void
+    /** @return array<string, bool> */
+    #[Computed]
+    public function followingCardIds(): array
     {
-        $this->refreshFollowingIds();
+        $user = auth()->user();
 
-        if (! $this->followed_only) {
-            $this->skipRender();
+        if (! $user instanceof User) {
+            return [];
         }
+
+        $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->institutions->items()));
+        $states = OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Institution, $ids));
+        $following = [];
+
+        foreach ($states as $id => $state) {
+            if ($state->isFollowing) {
+                $following[$id] = true;
+            }
+        }
+
+        return $following;
     }
 
     /**
