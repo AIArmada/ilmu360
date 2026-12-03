@@ -308,3 +308,34 @@ it('caches searchable documentation by immutable release without crossing audien
     expect($library->searchForAudience(DocumentationLibrary::AUDIENCE_MCP_ADMIN, $query))->toBe($first)
         ->and(Illuminate\Support\Facades\Cache::has('documentation:search-body:'.hash('sha256', 'documentation-search-test-two|'.$path)))->toBeTrue();
 });
+
+it('isolates documentation preflight between accounts and explicit sessions', function (string $audience): void {
+    $first = $audience === 'admin' ? documentationMcpAdminUser() : documentationMcpMemberUser();
+    $second = $audience === 'admin' ? documentationMcpAdminUser() : documentationMcpMemberUser();
+    $ability = $audience === 'admin' ? McpTokenManager::ADMIN_ABILITY : McpTokenManager::MEMBER_ABILITY;
+    $firstToken = $first->createToken('preflight-first', [$ability])->plainTextToken;
+    $secondToken = $second->createToken('preflight-second', [$ability])->plainTextToken;
+    $session = (string) Str::uuid();
+
+    $call = function (string $token, ?string $sessionId) use ($audience) {
+        auth()->forgetGuards();
+
+        return $this->withToken($token)->postJson('/mcp/'.$audience, [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => [
+                'name' => $audience.'-list-resources',
+                'arguments' => [],
+                ...($sessionId !== null ? ['_meta' => ['session' => ['id' => $sessionId]]] : []),
+            ],
+        ])->assertOk();
+    };
+
+    $call($firstToken, $session)->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, $session)->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+    $call($secondToken, $session)->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, (string) Str::uuid())->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, null)->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, null)->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+})->with(['admin', 'member']);

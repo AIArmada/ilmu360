@@ -78,6 +78,10 @@ class CallToolWithDocumentationPreflight extends CallTool implements Errable, Me
                     $this->serializable($tool),
                 );
             }
+
+            $this->logToolExecutionBlocked($request, $toolName, 'admin', 'documentation_preflight');
+
+            throw new JsonRpcException('Required MCP documentation is unavailable.', -32603, $request->id);
         }
 
         try {

@@ -78,6 +78,10 @@ class MemberCallToolWithDocumentationPreflight extends CallTool implements Errab
                     $this->serializable($tool),
                 );
             }
+
+            $this->logToolExecutionBlocked($request, $toolName, 'member', 'documentation_preflight');
+
+            throw new JsonRpcException('Required MCP documentation is unavailable.', -32603, $request->id);
         }
 
         try {
