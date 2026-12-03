@@ -18,7 +18,7 @@ final readonly class DeleteOwnerSavedSearchesAction
         SavedSearch::query()
             ->where('user_type', $ownerType)
             ->where('user_id', $ownerId)
-            ->each(function (SavedSearch $savedSearch): void {
+            ->eachById(function (SavedSearch $savedSearch): void {
                 $this->delete->handle($savedSearch);
             });
     }

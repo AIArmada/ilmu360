@@ -24,6 +24,29 @@ it('deletes only searches matching both owner type and owner identity', function
     $this->assertModelExists($otherType);
 });
 
+it('deletes every owned search across multiple chunks without affecting other owners', function (): void {
+    $owner = User::factory()->create();
+    $otherOwner = SavedSearch::factory()->create();
+    $otherType = SavedSearch::factory()->create([
+        'user_type' => 'another-owner-type',
+        'user_id' => $owner->getKey(),
+    ]);
+
+    SavedSearch::factory()->count(1001)->create([
+        'user_id' => $owner->getKey(),
+        'user_type' => $owner->getMorphClass(),
+    ]);
+
+    app(SavedSearchCommands::class)->deleteOwner($owner->getMorphClass(), (string) $owner->getKey());
+
+    expect(SavedSearch::query()
+        ->where('user_type', $owner->getMorphClass())
+        ->where('user_id', $owner->getKey())
+        ->count())->toBe(0);
+    $this->assertModelExists($otherOwner);
+    $this->assertModelExists($otherType);
+});
+
 it('restores the original attributes and timestamps without replaying creation events', function (): void {
     $savedSearch = SavedSearch::factory()->create([
         'name' => 'Restored search',
