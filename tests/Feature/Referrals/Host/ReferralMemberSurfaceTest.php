@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Referrals\Actions\CreateReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralProgram;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralProgramStatus;
@@ -141,4 +142,30 @@ it('rejects malformed and unknown referral revocation identifiers', function ():
             ->call('revokeInvite', $id)
             ->assertStatus(404);
     }
+});
+
+it('paginates referral history in stable order without exposing another referrer', function (): void {
+    $firstProgram = memberReferralProgram();
+    $secondProgram = memberReferralProgram();
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $this->freezeTime();
+    $invites = collect();
+
+    foreach (range(1, 21) as $index) {
+        $invites->push(CreateReferralInvite::run($index % 2 === 0 ? $firstProgram : $secondProgram, $user, "friend{$index}@example.test", null)->invite);
+    }
+    CreateReferralInvite::run($firstProgram, $other, 'private-other@example.test', null);
+    $ordered = $invites->sortByDesc('id')->values();
+    $component = Livewire::actingAs($user)->test(ReferralMemberIndex::class)
+        ->assertDontSee('private-other@example.test')
+        ->assertDontSee($ordered->last()->invitee_contact_encrypted);
+    expect($component->instance()->myInvites()->total())->toBe(21)
+        ->and($component->instance()->myInvites()->getCollection()->pluck('id')->all())->toBe($ordered->take(20)->pluck('id')->all());
+
+    $component->call('setPage', 2, 'invitesPage')
+        ->assertSee($ordered->last()->invitee_contact_encrypted)
+        ->assertDontSee($ordered->first()->invitee_contact_encrypted)
+        ->assertDontSee('private-other@example.test');
+    expect($component->instance()->myInvites()->count())->toBe(1);
 });

@@ -19,7 +19,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A09-006 | 09 | Medium | Eliminate redundant event-card hydration during saved-search execution | READY | [Specification](agents/09-findings.md#a09-006) |
 | A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | READY | [Specification](agents/02-findings.md#a02-001) |
 | A04-001 | 04 | Medium | Validate referral revocation identifiers before SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-001--validate-referral-revocation-ids-before-sql) |
-| A04-002 | 04 | Medium | Bound member referral history retrieval | READY | [Specification](agents/04-findings.md#a04-002--bound-member-referral-history-retrieval) |
+| A04-002 | 04 | Medium | Bound member referral history retrieval | IMPLEMENTED | [Specification](agents/04-findings.md#a04-002--bound-member-referral-history-retrieval) |
 | A08-001 | 08 | Medium | Reject vetoed inspiration mutations before reporting success | IMPLEMENTED | [Specification](agents/08-findings.md#a08-001--reject-vetoed-inspiration-mutations-before-reporting-success) |
 | A08-002 | 08 | Medium | Make inspiration record and media mutation failure-safe | READY | [Specification](agents/08-findings.md#a08-002--make-inspiration-record-and-media-mutation-failure-safe) |
 | A08-003 | 08 | Medium | Bound public inspiration locale cache cardinality | IMPLEMENTED | [Specification](agents/08-findings.md#a08-003--bound-public-inspiration-locale-cache-cardinality) |
@@ -47,7 +47,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A08-004 | 08 | Medium | Reuse the prayer-day cache lookup within one preview | READY | [Specification](agents/08-findings.md#a08-004--reuse-the-prayer-day-cache-lookup-within-one-preview) |
 | A04-005 | 04 | Medium | Match the actual participation agreement in CSV filters | IMPLEMENTED | [Specification](agents/04-findings.md#a04-005--match-the-actual-participation-agreement-in-csv-filters) |
 | A04-006 | 04 | Medium | Keep participant search terms out of the export audit URL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-006--keep-participant-search-terms-out-of-the-export-audit-url) |
-| A04-007 | 04 | Medium | Page user registration history directly in SQL | READY | [Specification](agents/04-findings.md#a04-007--page-user-registration-history-directly-in-sql) |
+| A04-007 | 04 | Medium | Page user registration history directly in SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-007--page-user-registration-history-directly-in-sql) |
 | A01-001 | 01 | High | Restore event ownership through the correct account lifecycle scope | READY | [Specification](agents/01-findings.md#a01-001--restore-event-ownership-through-the-correct-account-lifecycle-scope) |
 | A10-004 | 10 | Medium | Require persisted notification preferences before cleanup and success | IMPLEMENTED | [Specification](agents/10-findings.md#a10-004--require-persisted-notification-preferences-before-cleanup-and-success) |
 | A01-002 | 01 | Medium | Check Eloquent persistence outcomes across Events authoring, moderation, series, and escalation writers | READY | [Specification](agents/01-findings.md#a01-002--check-eloquent-persistence-outcomes-across-events-authoring-moderation-series-and-escalation-writers) |

@@ -2,10 +2,10 @@
 
 namespace App\Features\Registration\EntryPoints\Http;
 
-use App\Features\Events\Api\AccountEventFacts;
 use App\Features\Registration\EntryPoints\Http\Data\UserRegistrationItemData;
 use App\Features\Registration\Models\Registration;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Platform\Api\ApiPagination;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
@@ -26,10 +26,11 @@ class UserRegistrationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        abort_if($user === null, 401);
+        abort_unless($user instanceof User, 401);
 
         $registrations = Registration::query()
-            ->whereKey(app(AccountEventFacts::class)->registrationIds((string) $user->getKey()))
+            ->where('registrant_type', $user->getMorphClass())
+            ->where('registrant_id', $user->getKey())
             ->active()
             ->with([
                 'event' => fn ($query) => $query->with([
@@ -38,6 +39,7 @@ class UserRegistrationController extends Controller
                 ]),
             ])
             ->latest()
+            ->orderByDesc('id')
             ->paginate(ApiPagination::normalizePerPage($request->integer('per_page', 20), default: 20, max: 100));
 
         return response()->json([

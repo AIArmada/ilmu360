@@ -17,19 +17,22 @@ use App\Models\User;
 use App\Shared\Signals\SignalRecorder;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithPagination;
 use LogicException;
 use Throwable;
 
 #[Layout('layouts.app')]
 class ReferralMemberIndex extends Component
 {
+    use WithPagination;
+
     public string $inviteeContact = '';
 
     public string $shareLink = '';
@@ -127,6 +130,8 @@ class ReferralMemberIndex extends Component
         }
 
         $this->inviteeContact = '';
+        $this->resetPage('invitesPage');
+        unset($this->myInvites);
 
         if (! is_string($result->token) || $result->token === '') {
             $this->notice = 'This contact already has a claimed invitation; no new link was issued.';
@@ -164,6 +169,7 @@ class ReferralMemberIndex extends Component
         }
 
         $this->notice = 'Jemputan dibatalkan.';
+        unset($this->myInvites);
     }
 
     #[Computed]
@@ -221,19 +227,19 @@ class ReferralMemberIndex extends Component
         return 'Ganjaran mengikut terma program.';
     }
 
-    /** @return Collection<int, ReferralInvite> */
+    /** @return LengthAwarePaginator<int, ReferralInvite> */
     #[Computed]
-    public function myInvites(): Collection
+    public function myInvites(): LengthAwarePaginator
     {
         $user = $this->currentUser();
 
         return ReferralInvite::query()
             ->where('referrer_type', $user->getMorphClass())
             ->where('referrer_id', (string) $user->getKey())
-            ->with('program')
+            ->with('program:id,name')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->get();
+            ->paginate(20, pageName: 'invitesPage');
     }
 
     public function render(): View
