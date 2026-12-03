@@ -1283,8 +1283,8 @@ it('does not restore global authorization from another account snapshot', functi
     $other->delete();
     $user->delete();
 
-    $otherDeleted = DeletedModel::query()->where('key', $other->getKey())->where('model', User::class)->firstOrFail();
-    $userDeleted = DeletedModel::query()->where('key', $user->getKey())->where('model', User::class)->firstOrFail();
+    $otherDeleted = DeletedModel::query()->where('key', $other->getKey())->where('model', $other->getMorphClass())->firstOrFail();
+    $userDeleted = DeletedModel::query()->where('key', $user->getKey())->where('model', $user->getMorphClass())->firstOrFail();
     $values = $userDeleted->values;
     $values['deleted_relations_snapshot']['authorization'] = $otherDeleted->values['deleted_relations_snapshot']['authorization'];
     $userDeleted->forceFill(['values' => $values])->save();
