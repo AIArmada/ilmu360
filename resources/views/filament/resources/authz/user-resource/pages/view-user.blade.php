@@ -43,6 +43,7 @@
             </div>
         </x-filament::section>
 
+        @if ($this->canManageApiTokens())
         <x-filament::section heading="API Access">
             <div class="space-y-6">
                 <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
@@ -132,6 +133,8 @@
                 </div>
             </div>
         </x-filament::section>
+
+        @endif
 
         <x-filament::section heading="Summary">
             <div class="grid gap-4 md:grid-cols-4">

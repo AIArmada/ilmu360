@@ -324,3 +324,24 @@ it('does not expose unscoped MCP tokens as server tokens', function () {
 
     expect($user->fresh()->tokens()->count())->toBe(1);
 });
+
+it('rejects persisted MCP credentials on authenticated and optional-auth HTTP API routes', function (string $ability): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('MCP only', [$ability])->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/v1/user')->assertForbidden();
+    $this->withToken($token)->putJson('/api/v1/account-settings', ['name' => 'Forbidden update'])->assertForbidden();
+    $this->withToken($token)->postJson('/api/v1/account-settings/mcp-tokens', [])->assertForbidden();
+    $this->withToken($token)->getJson('/api/v1/events')->assertForbidden();
+    $this->withToken($token)->deleteJson('/api/v1/user')->assertForbidden();
+
+    expect($user->fresh()->name)->not->toBe('Forbidden update')
+        ->and($user->fresh()->tokens()->count())->toBe(1);
+})->with([McpTokenManager::ADMIN_ABILITY, McpTokenManager::MEMBER_ABILITY]);
+
+it('preserves ordinary bearer token access to the HTTP API', function (): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('Ordinary API')->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/v1/user')->assertOk();
+});

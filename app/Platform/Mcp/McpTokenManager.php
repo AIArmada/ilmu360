@@ -50,6 +50,11 @@ class McpTokenManager
         return $servers;
     }
 
+    public function isMcpToken(PersonalAccessToken $token): bool
+    {
+        return $this->serverForToken($token) !== null;
+    }
+
     public function canManageTokens(User $user): bool
     {
         return $this->availableServers($user) !== [];

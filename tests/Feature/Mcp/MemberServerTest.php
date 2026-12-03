@@ -1723,3 +1723,10 @@ it('denies blocked feedback reporters through the member MCP issue tool', functi
 
     Http::assertNothingSent();
 });
+
+it('rejects a Passport token without MCP scope before member server dispatch', function (): void {
+    [$member] = institutionMemberMcpContext(role: 'admin');
+    Passport::actingAs(memberPassportUser($member), []);
+
+    $this->postJson('/mcp/member', [])->assertForbidden();
+});

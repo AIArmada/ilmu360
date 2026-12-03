@@ -348,3 +348,58 @@ it('shows authz user activity memberships follows submissions and saved searches
         ->assertSee('My Saved Search')
         ->assertSee('tafsir');
 });
+
+it('denies admin token and account mutations targeting a super admin', function (): void {
+    setPermissionsTeamId(null);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('super_admin', 'web');
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $target = User::factory()->create();
+    $target->assignRole('super_admin');
+    $existing = $target->createToken('Existing token')->accessToken;
+
+    $this->actingAs($admin);
+    expect(UserResource::canEdit($target))->toBeFalse()
+        ->and(UserResource::canDelete($target))->toBeFalse()
+        ->and($target->canBeImpersonated())->toBeFalse();
+
+    $this->get(UserResource::getUrl('edit', ['record' => $target], panel: 'admin'))->assertForbidden();
+    Livewire::actingAs($admin)->test(ViewUser::class, ['record' => $target->getKey()])
+        ->assertDontSee('Create Token')
+        ->set('apiTokenName', 'Forbidden token')
+        ->call('createApiToken')
+        ->assertForbidden();
+    Livewire::actingAs($admin)->test(ViewUser::class, ['record' => $target->getKey()])
+        ->call('revokeApiToken', $existing->getKey())
+        ->assertForbidden();
+
+    expect($target->fresh()->tokens()->pluck('name')->all())->toBe(['Existing token']);
+});
+
+it('denies token mutations for a view-only user directory actor', function (): void {
+    setPermissionsTeamId(null);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $actor = User::factory()->create();
+    $actor->assignRole(Role::findOrCreate('viewer', 'web'));
+    $actor->givePermissionTo(AIArmada\Authz\Features\Authorization\Models\Permission::findOrCreate('role.viewAny', 'web'));
+    $actor->givePermissionTo(AIArmada\Authz\Features\Authorization\Models\Permission::findOrCreate(AIArmada\FilamentAuthz\Facades\FilamentAuthz::buildPermissionKey('User', 'view'), 'web'));
+    $target = User::factory()->create();
+    $existing = $target->createToken('Existing token')->accessToken;
+
+    $this->actingAs($actor);
+    expect(UserResource::canView($target))->toBeTrue()
+        ->and(UserResource::canEdit($target))->toBeFalse();
+
+    Livewire::actingAs($actor)->test(ViewUser::class, ['record' => $target->getKey()])
+        ->assertDontSee('Create Token')
+        ->set('apiTokenName', 'Forbidden token')
+        ->call('createApiToken')
+        ->assertForbidden();
+    Livewire::actingAs($actor)->test(ViewUser::class, ['record' => $target->getKey()])
+        ->call('revokeApiToken', $existing->getKey())
+        ->assertForbidden();
+
+    expect($target->fresh()->tokens()->pluck('name')->all())->toBe(['Existing token']);
+});

@@ -4493,3 +4493,10 @@ it('denies blocked feedback reporters through the admin MCP issue tool', functio
 
     Http::assertNothingSent();
 });
+
+it('rejects a Passport token without MCP scope before admin server dispatch', function (): void {
+    $admin = adminMcpUser('super_admin');
+    Passport::actingAs(adminPassportUser($admin), []);
+
+    $this->postJson('/mcp/admin', [])->assertForbidden();
+});

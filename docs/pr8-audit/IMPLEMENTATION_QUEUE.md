@@ -29,7 +29,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-003 | 03 | Medium | Normalize limiter inputs before string operations | READY | [Specification](agents/03-findings.md#a03-003--normalize-limiter-inputs-before-string-operations) |
 | A03-004 | 03 | High | Bind mobile Google credentials to the configured client | READY | [Specification](agents/03-findings.md#a03-004--bind-mobile-google-credentials-to-the-configured-client) |
 | A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | READY | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
-| A12-002 | 12 | High | Enforce the MCP-only bearer token boundary on HTTP API routes | READY | [Specification](agents/12-findings.md#a12-002--enforce-the-mcp-only-bearer-token-boundary-on-http-api-routes) |
+| A12-002 | 12 | High | Enforce the MCP-only bearer token boundary on HTTP API routes | IMPLEMENTED | [Specification](agents/12-findings.md#a12-002--enforce-the-mcp-only-bearer-token-boundary-on-http-api-routes) |
 | A04-003 | 04 | Medium | Roll back registration deletion when a dependent delete is vetoed | READY | [Specification](agents/04-findings.md#a04-003--roll-back-registration-deletion-when-a-dependent-delete-is-vetoed) |
 | A04-004 | 04 | Medium | Require persisted checkout metadata before returning success | READY | [Specification](agents/04-findings.md#a04-004--require-persisted-checkout-metadata-before-returning-success) |
 | A03-006 | 03 | Medium | Reject vetoed account persistence before reporting success | READY | [Specification](agents/03-findings.md#a03-006--reject-vetoed-account-persistence-before-reporting-success) |
@@ -40,7 +40,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
 | A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | IMPLEMENTED | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
 | A03-011 | 03 | High | Serve membership evidence through an authorized private path | READY | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
-| A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | READY | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
+| A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | IMPLEMENTED | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
 | A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | READY | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
 | A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | READY | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
 | A07-002 | 07 | Medium | Reject vetoed organization address mutations atomically | READY | [Specification](agents/07-findings.md#a07-002--reject-vetoed-organization-address-mutations-atomically) |
@@ -55,7 +55,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A01-004 | 01 | Medium | Defer change-announcement notifications until outer commit and validate replacement chain UUIDs | READY | [Specification](agents/01-findings.md#a01-004--defer-change-announcement-notifications-until-outer-commit-and-validate-replacement-chain-uuids) |
 | A02-002 | 02 | Medium | Enforce holder morph type on public Event pass lookup and avoid redundant full-graph reload on Livewire hydrate | READY | [Specification](agents/02-findings.md#a02-002--enforce-holder-morph-type-on-public-event-pass-lookup-and-avoid-redundant-full-graph-reload-on-livewire-hydrate) |
 | A02-003 | 02 | Medium | Require moderator role in occurrence review action authorization and align ModerationQueue owner scope | READY | [Specification](agents/02-findings.md#a02-003--require-moderator-role-in-occurrence-review-action-authorization-and-align-moderationqueue-owner-scope) |
-| A03-012 | 03 | Critical | Require update and super-admin target authorization for admin API token mutations | READY | [Specification](agents/03-findings.md#a03-012--require-update-and-super-admin-target-authorization-for-admin-api-token-mutations) |
+| A03-012 | 03 | Critical | Require update and super-admin target authorization for admin API token mutations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-012--require-update-and-super-admin-target-authorization-for-admin-api-token-mutations) |
 | A03-013 | 03 | Medium | Capture account deletion lifecycle snapshot inside null owner context and reset on veto | READY | [Specification](agents/03-findings.md#a03-013--capture-account-deletion-lifecycle-snapshot-inside-null-owner-context-and-reset-on-veto) |
 | A03-014 | 03 | Medium | Validate UUIDs before PostgreSQL queries in signup attribution services | READY | [Specification](agents/03-findings.md#a03-014--validate-uuids-before-postgresql-queries-in-signup-attribution-services) |
 | A03-015 | 03 | Medium | Fix protected scoped role mutation no-op success and multi-subject targeting in EditUser | READY | [Specification](agents/03-findings.md#a03-015--fix-protected-scoped-role-mutation-no-op-success-and-multi-subject-targeting-in-edituser) |
@@ -132,3 +132,7 @@ R1-PR-004 specific source case: InspirationPolicy::viewAny permits list access b
 ## Wave 2 batch 1
 
 A09-001, A09-002, A10-001 and A14-001 source remediation and regression changes committed; CI pending. A14-001 operational exposure review remains outstanding; no production access or credential rotation claimed. USD accounting retained. No merge authorized.
+
+## Wave 2 batch 2
+
+A12-002/A12-003: HTTP API rejects persisted MCP audience credentials; both MCP entrances enforce Passport MCP scope before converting the principal. A03-012: protected target checks at the user resource and impersonation boundary, explicit Livewire token/scoped role/update authorization and bulk-delete record checks. Regression changes committed, CI and independent verification pending. Review generic API resource reachability and package role/permission relationship callbacks in Wave 3; do not treat this as final security certification.

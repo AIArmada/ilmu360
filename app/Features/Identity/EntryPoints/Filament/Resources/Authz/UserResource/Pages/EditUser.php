@@ -60,6 +60,8 @@ class EditUser extends EditRecord
             throw new \RuntimeException('Expected Filament record to be a User instance.');
         }
 
+        abort_unless(UserResource::canEdit($record), 403);
+
         $verificationData = $this->verificationData($data);
         unset($data['email_verified_at'], $data['phone_verified_at']);
 
@@ -112,6 +114,8 @@ class EditUser extends EditRecord
 
     public function applyProtectedScopedRole(string $subjectTypeValue): void
     {
+        abort_unless(UserResource::canEdit($this->userRecord()), 403);
+
         $subjectType = MemberSubjectType::tryFrom($subjectTypeValue);
 
         abort_if(! ($subjectType instanceof MemberSubjectType), 404);

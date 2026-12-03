@@ -383,6 +383,19 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
         return $this->hasAdminMcpAccess() || $this->hasMemberMcpAccess();
     }
 
+    public function canBeManagedBy(self $actor): bool
+    {
+        return ! $this->globalRoles()->where('name', 'super_admin')->exists()
+            || $actor->globalRoles()->where('name', 'super_admin')->exists();
+    }
+
+    public function canBeImpersonated(): bool
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof self && $this->canBeManagedBy($actor);
+    }
+
     public function hasGlobalAdminAccess(): bool
     {
         return $this->globalRoles()

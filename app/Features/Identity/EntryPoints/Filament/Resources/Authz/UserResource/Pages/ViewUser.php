@@ -68,8 +68,15 @@ class ViewUser extends ViewRecord
         $this->reloadUserRecord();
     }
 
+    public function canManageApiTokens(): bool
+    {
+        return UserResource::canEdit($this->userRecord());
+    }
+
     public function createApiToken(): void
     {
+        abort_unless($this->canManageApiTokens(), 403);
+
         $validated = $this->validate([
             'apiTokenName' => ['required', 'string', 'max:255'],
         ], attributes: [
@@ -90,6 +97,8 @@ class ViewUser extends ViewRecord
 
     public function revokeApiToken(mixed $tokenId): void
     {
+        abort_unless($this->canManageApiTokens(), 403);
+
         $normalizedTokenId = filter_var($tokenId, FILTER_VALIDATE_INT);
 
         if ($normalizedTokenId === false) {
@@ -111,6 +120,10 @@ class ViewUser extends ViewRecord
      */
     public function apiTokens(): array
     {
+        if (! $this->canManageApiTokens()) {
+            return [];
+        }
+
         return array_values(collect(app(AccountAdministration::class)->tokens((string) $this->userRecord()->getKey()))
             ->map(fn (AccountToken $token): array => [
                 'id' => $token->id,

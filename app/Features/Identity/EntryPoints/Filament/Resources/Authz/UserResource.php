@@ -21,6 +21,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Ysfkaya\FilamentPhoneInput\Forms\PhoneInput;
 use Ysfkaya\FilamentPhoneInput\PhoneInputNumberType;
@@ -50,6 +51,25 @@ class UserResource extends BaseUserResource
         }
 
         return parent::checkAbility($action);
+    }
+
+    #[\Override]
+    public static function canEdit(Model $record): bool
+    {
+        return parent::canEdit($record) && static::canManageTarget($record);
+    }
+
+    #[\Override]
+    public static function canDelete(Model $record): bool
+    {
+        return parent::canDelete($record) && static::canManageTarget($record);
+    }
+
+    private static function canManageTarget(Model $record): bool
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof User && $record instanceof User && $record->canBeManagedBy($actor);
     }
 
     #[\Override]
@@ -109,10 +129,18 @@ class UserResource extends BaseUserResource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->actions([
-                ImpersonateTableAction::make(),
+                ImpersonateTableAction::make()
+                    ->authorize(fn (Model $record): bool => static::canManageTarget($record)),
                 Actions\ViewAction::make()
                     ->url(fn (Model $record): string => static::getUrl('view', ['record' => $record])),
                 Actions\EditAction::make(),
+            ])
+            ->bulkActions([
+                Actions\DeleteBulkAction::make()
+                    ->authorize(fn (): bool => static::hasAuthzDirectoryAccess() && static::checkAbility('delete'))
+                    ->before(function (Collection $records): void {
+                        abort_unless($records->every(fn (Model $record): bool => static::canDelete($record)), 403);
+                    }),
             ]);
     }
 

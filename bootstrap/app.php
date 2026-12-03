@@ -10,6 +10,7 @@ use App\Features\ShareTracking\EntryPoints\Http\Middleware\TrackShareAttribution
 use App\Platform\Api\ApiJsonResponseNormalizer;
 use App\Platform\Api\ApiResponseFactory;
 use App\Platform\Api\Http\Middleware\NormalizeApiJsonResponse;
+use App\Platform\Api\Http\Middleware\RejectMcpApiToken;
 use App\Platform\Language\Http\Middleware\SetLocale;
 use App\Platform\Location\PublicGeolocationPermission;
 use App\Platform\Time\Http\Middleware\PersistAccountTimezone;
@@ -51,6 +52,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->api(append: [
             NormalizeApiJsonResponse::class,
+            RejectMcpApiToken::class,
         ]);
 
         $middleware->web(append: [
