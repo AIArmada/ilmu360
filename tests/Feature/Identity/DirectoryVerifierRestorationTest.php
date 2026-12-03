@@ -67,10 +67,10 @@ it('ignores malformed verifier account identifiers for directory lifecycle opera
     expect($assigned->refresh()->verified_by)->toBe($user->getKey())
         ->and($unassigned->refresh()->verified_by)->toBeNull();
 })->with([
-    [Institution::class, \App\Features\Institutions\Actions\DetachInstitutionVerifierAction::class, RestoreInstitutionVerifierAction::class],
-    [Person::class, \App\Features\Persons\Actions\DetachPersonVerifierAction::class, RestorePersonVerifierAction::class],
-    [Reference::class, \App\Features\References\Actions\DetachReferenceVerifierAction::class, RestoreReferenceVerifierAction::class],
-    [Venue::class, \App\Features\Places\Actions\Venues\DetachVenueVerifierAction::class, RestoreVenueVerifierAction::class],
+    [Institution::class, App\Features\Institutions\Actions\DetachInstitutionVerifierAction::class, RestoreInstitutionVerifierAction::class],
+    [Person::class, App\Features\Persons\Actions\DetachPersonVerifierAction::class, RestorePersonVerifierAction::class],
+    [Reference::class, App\Features\References\Actions\DetachReferenceVerifierAction::class, RestoreReferenceVerifierAction::class],
+    [Venue::class, App\Features\Places\Actions\Venues\DetachVenueVerifierAction::class, RestoreVenueVerifierAction::class],
 ]);
 
 it('preserves lifecycle timestamps when a directory status transition is replayed', function (string $model, string $action): void {
@@ -93,8 +93,8 @@ it('preserves lifecycle timestamps when a directory status transition is replaye
     expect($record->getRawOriginal('verified_at'))->toBe($verifiedAt)
         ->and($record->getRawOriginal('last_state_change_at'))->toBe($changedAt);
 })->with([
-    [Institution::class, \App\Features\Institutions\Actions\ChangeInstitutionStatusAction::class],
-    [Person::class, \App\Features\Persons\Actions\ChangePersonStatusAction::class],
-    [Reference::class, \App\Features\References\Actions\ChangeReferenceStatusAction::class],
-    [Venue::class, \App\Features\Places\Actions\Venues\ChangeVenueStatusAction::class],
+    [Institution::class, App\Features\Institutions\Actions\ChangeInstitutionStatusAction::class],
+    [Person::class, App\Features\Persons\Actions\ChangePersonStatusAction::class],
+    [Reference::class, App\Features\References\Actions\ChangeReferenceStatusAction::class],
+    [Venue::class, App\Features\Places\Actions\Venues\ChangeVenueStatusAction::class],
 ]);
