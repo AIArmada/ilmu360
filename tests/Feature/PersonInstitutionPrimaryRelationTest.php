@@ -108,7 +108,7 @@ it('allows nullable affiliation fields to be cleared', function (): void {
 
     $action->update($person, $id, ['position' => null, 'joined_at' => null]);
 
-    $affiliation = \App\Features\Persons\Models\Affiliation::query()->findOrFail($id);
+    $affiliation = App\Features\Persons\Models\Affiliation::query()->findOrFail($id);
     expect($affiliation->position)->toBeNull()
         ->and($affiliation->joined_at)->toBeNull()
         ->and($affiliation->is_primary)->toBeTrue();
