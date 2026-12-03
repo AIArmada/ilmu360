@@ -74,6 +74,7 @@ final class EventSearchFilterNormalizer implements SearchFilterNormalizer
         $this->normalizeEnumScalarFilter($normalizedFilters, 'timing_mode', TimingMode::class);
         $this->normalizeTrimmedStringFilter($normalizedFilters, 'person_in_charge_search');
         $this->normalizeTrimmedStringFilter($normalizedFilters, 'person_name_search');
+        $this->normalizeReferenceAuthorSearch($normalizedFilters);
         $this->normalizeDateScalarFilter($normalizedFilters, 'starts_after');
         $this->normalizeDateScalarFilter($normalizedFilters, 'starts_before');
         $this->normalizeDateScalarFilter($normalizedFilters, 'starts_on_local_date');
@@ -94,6 +95,32 @@ final class EventSearchFilterNormalizer implements SearchFilterNormalizer
     /**
      * @param  array<string, mixed>  $filters
      */
+    private function normalizeReferenceAuthorSearch(array &$filters): void
+    {
+        if (! array_key_exists('reference_author_search', $filters)) {
+            return;
+        }
+
+        $value = $filters['reference_author_search'];
+        if (! is_array($value)) {
+            $this->normalizeTrimmedStringFilter($filters, 'reference_author_search');
+
+            return;
+        }
+
+        $values = array_values(array_unique(array_filter(array_map(
+            static fn (mixed $item): ?string => is_string($item) && trim($item) !== '' ? trim($item) : null,
+            $value,
+        ))));
+
+        if ($values === []) {
+            unset($filters['reference_author_search']);
+        } else {
+            $filters['reference_author_search'] = $values;
+        }
+    }
+
+    /** @param array<string, mixed> $filters */
     private function normalizeLanguageCodes(array &$filters): void
     {
         if (! array_key_exists('language_codes', $filters)) {

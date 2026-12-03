@@ -634,3 +634,50 @@ it('renders saved searches page copy and notify labels naturally in malay', func
         ->assertDontSee('Daily')
         ->assertDontSee('Languages');
 });
+
+it('reverses attribution when a saved search is deleted from the web', function (): void {
+    $user = User::factory()->create();
+    $search = SavedSearch::factory()->create(['user_id' => $user->id]);
+    $this->mock(App\Features\ShareTracking\Api\SavedSearchShareOutcomes::class)
+        ->shouldReceive('reverseDeleted')->once()->with((string) $search->getKey(), Mockery::on(fn ($actor) => $actor instanceof User && $actor->is($user)));
+
+    Livewire::actingAs($user)->test(SavedSearchesIndex::class)->call('delete', (string) $search->getKey())->assertHasNoErrors();
+    expect($search->fresh())->toBeNull();
+});
+
+it('rejects malformed query shapes before rendering saved search filters', function (array $query): void {
+    $this->actingAs(User::factory()->create())->get(route('saved-searches.index', $query))->assertStatus(422);
+})->with([
+    [['search' => ['invalid']]],
+    [['lat' => ['3.0'], 'lng' => '101.0']],
+    [['institution_id' => [['invalid']]]],
+    [['person_ids' => [['invalid']]]],
+    [['area_assignments' => ['district' => ['invalid']]]],
+]);
+
+it('preserves canonical local date and reference author filters in the web prefill', function (): void {
+    $user = User::factory()->create();
+    Livewire::actingAs($user)->withQueryParams([
+        'starts_on_local_date' => '2026-06-01',
+        'reference_author_search' => ['  First author  ', 'Second author'],
+        'bbox' => '100,2,102,4',
+    ])->test(SavedSearchesIndex::class)
+        ->set('name', 'Canonical local search')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $search = SavedSearch::query()->where('user_id', $user->id)->firstOrFail();
+    expect($search->filters)->toMatchArray([
+        'starts_on_local_date' => '2026-06-01',
+        'reference_author_search' => ['First author', 'Second author'],
+        'bbox' => ['west' => 100, 'south' => 2, 'east' => 102, 'north' => 4],
+    ]);
+});
+
+it('renders false and true saved search filter values', function (): void {
+    $page = new SavedSearchesIndex;
+    expect($page->formatCapturedFilters(['has_event_url' => false, 'has_live_url' => true]))->toBe([
+        ['label' => __('Event URL'), 'value' => __('No')],
+        ['label' => __('Live URL'), 'value' => __('Yes')],
+    ]);
+});

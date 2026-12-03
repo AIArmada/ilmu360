@@ -13,9 +13,9 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | IMPLEMENTED | [Specification](agents/05-findings.md#a05-001) |
 | A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
 | A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
-| A09-003 | 09 | Medium | Route web saved-search deletion through attribution reversal | READY | [Specification](agents/09-findings.md#a09-003) |
-| A09-004 | 09 | Medium | Validate web saved-search prefill and preserve canonical filter keys | READY | [Specification](agents/09-findings.md#a09-004) |
-| A09-005 | 09 | Low | Render saved-search filter labels using the saved search context | READY | [Specification](agents/09-findings.md#a09-005) |
+| A09-003 | 09 | Medium | Route web saved-search deletion through attribution reversal | IMPLEMENTED | [Specification](agents/09-findings.md#a09-003) |
+| A09-004 | 09 | Medium | Validate web saved-search prefill and preserve canonical filter keys | IMPLEMENTED | [Specification](agents/09-findings.md#a09-004) |
+| A09-005 | 09 | Low | Render saved-search filter labels using the saved search context | IMPLEMENTED | [Specification](agents/09-findings.md#a09-005) |
 | A09-006 | 09 | Medium | Eliminate redundant event-card hydration during saved-search execution | READY | [Specification](agents/09-findings.md#a09-006) |
 | A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | READY | [Specification](agents/02-findings.md#a02-001) |
 | A04-001 | 04 | Medium | Validate referral revocation identifiers before SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-001--validate-referral-revocation-ids-before-sql) |
