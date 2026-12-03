@@ -267,3 +267,45 @@ it('does not create a replacement person name when the requested name belongs to
         ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and($person->names()->count())->toBe($before);
 });
+
+it('rejects vetoed directory contributions before synchronizing relations', function (string $subject): void {
+    $record = $subject === 'person' ? Person::factory()->create() : Institution::factory()->create();
+    $original = $record->fresh()->getAttributes();
+
+    $record::saving(static fn (): bool => false);
+
+    expect(fn () => $record instanceof Person
+        ? app(\App\Features\Persons\Actions\ApplyPersonContributionAction::class)->handle($record, ['name' => 'Vetoed name'])
+        : app(\App\Features\Institutions\Actions\ApplyInstitutionContributionAction::class)->handle($record, ['name' => 'Vetoed name']))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and($record->fresh()->getAttributes())->toBe($original);
+})->with(['person', 'institution']);
+
+it('rejects a vetoed person deletion', function (): void {
+    $person = Person::factory()->create();
+
+    Person::deleting(static fn (): bool => false);
+
+    expect(fn () => app(\App\Features\Persons\Actions\DeletePersonAction::class)->handle($person))
+        ->toThrow(RuntimeException::class, 'vetoed');
+
+    $this->assertModelExists($person);
+});
+
+it('rolls back vetoed title assignment changes', function (): void {
+    $person = Person::factory()->create();
+    $title = Title::query()->firstOrFail();
+    $action = app(\App\Features\Persons\Actions\SyncPersonTitleAssignmentsAction::class);
+    $action->handleIds($person, [$title->getKey()]);
+    $assignment = $person->titleAssignments()->firstOrFail();
+    $original = $assignment->fresh()->getAttributes();
+
+    \AIArmada\Persons\Features\Titles\Models\TitleAssignment::saving(static fn (): bool => false);
+
+    expect(fn () => $action->handle($person, [[
+        'id' => $assignment->getKey(),
+        'title_id' => $title->getKey(),
+        'date_awarded' => '2020-01-01',
+    ]]))->toThrow(RuntimeException::class, 'vetoed')
+        ->and($assignment->fresh()->getAttributes())->toBe($original);
+});

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Synchronize a person's title assignments.
@@ -75,7 +76,9 @@ final readonly class SyncPersonTitleAssignmentsAction
             $assignment = is_string($assignmentId) ? $existing->get($assignmentId) : null;
 
             if ($assignment instanceof Model) {
-                $assignment->update($attributes);
+                if (! $assignment->update($attributes)) {
+                    throw new RuntimeException('Title assignment update was vetoed.');
+                }
                 $retainedIds[(string) $assignment->getKey()] = true;
 
                 continue;
@@ -86,12 +89,20 @@ final readonly class SyncPersonTitleAssignmentsAction
                 'titleable_id' => $person->getKey(),
                 ...$attributes,
             ]);
+            if (! $created->exists) {
+                throw new RuntimeException('Title assignment creation was vetoed.');
+            }
+
             $retainedIds[(string) $created->getKey()] = true;
         }
 
         $existing
             ->reject(static fn (Model $assignment): bool => isset($retainedIds[(string) $assignment->getKey()]))
-            ->each(static fn (Model $assignment): ?bool => $assignment->delete());
+            ->each(static function (Model $assignment): void {
+                if (! $assignment->delete()) {
+                    throw new RuntimeException('Title assignment deletion was vetoed.');
+                }
+            });
     }
 
     public function handleIds(Model $person, mixed $titleIds): void
