@@ -317,9 +317,7 @@ it('rolls back notification settings when a family preference write is vetoed', 
     $id = (string) $user->getKey();
     $settings->save($id, ['settings' => ['quiet_hours_start' => '21:00']]);
 
-    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference::class, static function ($preference): ?bool {
-        return $preference->scope_key === 'event_updates' ? false : null;
-    });
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference::class, static fn ($preference): ?bool => $preference->scope_key === 'event_updates' ? false : null);
 
     expect(fn () => $settings->save($id, [
         'settings' => ['quiet_hours_start' => '22:00'],
