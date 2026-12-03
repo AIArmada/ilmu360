@@ -21,6 +21,7 @@ use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -75,6 +76,12 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         ?string $idempotencyKey = null,
         ?object $request = null,
     ): array {
+        foreach ([$eventId, $ticketTypeId, $buyerId] as $id) {
+            if (! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Invalid checkout identifier.');
+            }
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $userClass = MorphModelResolver::resolve('user');
 
@@ -148,6 +155,11 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
                 $existing = $this->findExistingCheckout($buyer, $idempotencyKey);
 
                 if ($existing instanceof CheckoutSession) {
+                    if (data_get($existing->payment_data, 'event_checkout.event_id') !== (string) $event->getKey()
+                        || data_get($existing->payment_data, 'event_checkout.ticket_type_id') !== (string) $ticketType->getKey()) {
+                        throw new InvalidArgumentException('The checkout idempotency key belongs to a different event or ticket.');
+                    }
+
                     return $existing;
                 }
             }
@@ -401,14 +413,10 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
     {
         return CheckoutSession::query()
             ->where('payment_data->event_checkout->idempotency_key', $idempotencyKey)
+            ->where('payment_data->checkout_actor->type', $buyer->getMorphClass())
+            ->where('payment_data->checkout_actor->id', (string) $buyer->getKey())
             ->latest('created_at')
-            ->get()
-            ->first(function (CheckoutSession $session) use ($buyer): bool {
-                $actor = data_get($session->payment_data ?? [], 'checkout_actor');
-
-                return is_array($actor)
-                    && ($actor['type'] ?? null) === $buyer->getMorphClass()
-                    && (string) ($actor['id'] ?? '') === (string) $buyer->getKey();
-            });
+            ->orderByDesc('id')
+            ->first();
     }
 }

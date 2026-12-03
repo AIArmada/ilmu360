@@ -7,6 +7,9 @@ namespace App\Features\Registration\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -28,12 +31,20 @@ final class RecordFreeCheckoutMetadataAction
      */
     public function recordCheckoutMetadata(array $registrationIds, string $batchId, array $agreement): void
     {
+        foreach ($registrationIds as $registrationId) {
+            if (! Str::isUuid($registrationId)) {
+                throw new InvalidArgumentException('Invalid checkout registration identifier.');
+            }
+        }
+
+        $registrationIds = array_values(array_unique($registrationIds));
+        sort($registrationIds);
         $registrationClass = MorphModelResolver::resolve('registration');
 
-        OwnerContext::withOwner(null, static function () use ($agreement, $batchId, $registrationClass, $registrationIds): void {
+        OwnerContext::withOwner(null, static fn () => DB::transaction(static function () use ($agreement, $batchId, $registrationClass, $registrationIds): void {
             foreach ($registrationIds as $registrationId) {
                 /** @var EventRegistration $registration */
-                $registration = $registrationClass::query()->findOrFail($registrationId);
+                $registration = $registrationClass::query()->whereKey($registrationId)->lockForUpdate()->firstOrFail();
                 $metadata = is_array($registration->metadata) ? $registration->metadata : [];
 
                 $registration->forceFill([
@@ -45,6 +56,6 @@ final class RecordFreeCheckoutMetadataAction
                     ]),
                 ])->save();
             }
-        });
+        }));
     }
 }

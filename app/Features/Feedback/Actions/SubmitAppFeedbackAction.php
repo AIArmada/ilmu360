@@ -172,7 +172,7 @@ class SubmitAppFeedbackAction
         } catch (Throwable $exception) {
             Log::warning('Unable to send app feedback notifications.', [
                 'feedback_id' => (string) $feedback->getKey(),
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }
@@ -195,7 +195,7 @@ class SubmitAppFeedbackAction
         } catch (Throwable $exception) {
             Log::warning('Unable to record app feedback signal.', [
                 'feedback_id' => (string) $feedback->getKey(),
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }

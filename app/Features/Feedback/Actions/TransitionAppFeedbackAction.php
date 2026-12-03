@@ -56,6 +56,7 @@ class TransitionAppFeedbackAction
                 ->whereKey($feedback->getKey())
                 ->firstOrFail();
 
+            Gate::forUser($actor)->authorize('transition', $feedback);
             $current = $feedback->status;
 
             if ($current === $target) {
@@ -113,7 +114,7 @@ class TransitionAppFeedbackAction
         } catch (Throwable $exception) {
             Log::warning('Unable to send app feedback triage notification.', [
                 'feedback_id' => (string) $feedback->getKey(),
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }
@@ -131,7 +132,7 @@ class TransitionAppFeedbackAction
         } catch (Throwable $exception) {
             Log::warning('Unable to send app feedback closure notification.', [
                 'feedback_id' => (string) $feedback->getKey(),
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
         }
     }

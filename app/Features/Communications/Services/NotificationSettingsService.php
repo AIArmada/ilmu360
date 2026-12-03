@@ -115,20 +115,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
             'triggers' => $triggers,
             'grouped_triggers' => $groupedTriggers,
             'destinations' => $this->destinationState($recipient),
-            'options' => [
-                'channels' => collect(NotificationChannel::userSelectable())
-                    ->map(static fn (NotificationChannel $channel): array => [
-                        'value' => $channel->value,
-                        'label' => $channel->label(),
-                    ])
-                    ->values()
-                    ->all(),
-                'cadences' => [
-                    NotificationCadence::Instant->value => __('notifications.options.cadence.instant'),
-                    NotificationCadence::Daily->value => __('notifications.options.cadence.daily'),
-                    NotificationCadence::Weekly->value => __('notifications.options.cadence.weekly'),
-                ],
-            ],
+            'options' => NotificationCatalog::options(),
         ];
     }
 

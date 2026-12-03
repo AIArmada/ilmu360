@@ -23,7 +23,7 @@ class NotificationSettingsController
     )]
     public function catalog(Request $request): JsonResponse
     {
-        $state = $this->notificationPreferences->stateFor($this->currentAccountId($request));
+        $this->currentAccountId($request);
 
         return response()->json([
             'data' => [
@@ -46,7 +46,7 @@ class NotificationSettingsController
                     ])
                     ->values()
                     ->all(),
-                'options' => $state['options'],
+                'options' => NotificationCatalog::options(),
             ],
         ]);
     }

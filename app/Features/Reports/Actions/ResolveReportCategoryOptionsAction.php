@@ -58,6 +58,7 @@ class ResolveReportCategoryOptionsAction
                 'wrong_info' => __('Wrong information'),
                 'cancelled_not_updated' => __('Cancelled but not updated'),
                 'inappropriate_content' => __('Inappropriate content'),
+                'donation_scam' => __('Donation channel scam'),
                 'other' => __('Other'),
             ],
             'institution' => [

@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 final class EventCheckoutResultController extends Controller
@@ -47,6 +48,8 @@ final class EventCheckoutResultController extends Controller
 
     public function free(Request $request, string $registration): View
     {
+        abort_unless(Str::isUuid($registration), 404);
+
         return OwnerContext::withOwner(null, function () use ($request, $registration): View {
             $user = $request->user();
 
@@ -83,19 +86,16 @@ final class EventCheckoutResultController extends Controller
 
     private function resolveSession(Request $request, string $sessionId): CheckoutSession
     {
-        $checkoutSession = CheckoutSession::query()->with('order.items.purchasable')->findOrFail($sessionId);
+        abort_unless(Str::isUuid($sessionId), 404);
         $user = $request->user();
 
         abort_unless($user instanceof User, 404);
 
-        $actor = data_get($checkoutSession->payment_data ?? [], 'checkout_actor');
-        $authorized = is_array($actor)
-            && ($actor['type'] ?? null) === $user->getMorphClass()
-            && (string) ($actor['id'] ?? '') === (string) $user->getKey();
-
-        abort_unless($authorized, 404);
-
-        return $checkoutSession;
+        return CheckoutSession::query()
+            ->where('payment_data->checkout_actor->type', $user->getMorphClass())
+            ->where('payment_data->checkout_actor->id', (string) $user->getKey())
+            ->with('order.items.purchasable')
+            ->findOrFail($sessionId);
     }
 
     private function resolveOrder(CheckoutSession $session): ?Order

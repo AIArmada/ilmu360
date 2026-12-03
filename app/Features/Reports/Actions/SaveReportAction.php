@@ -10,6 +10,7 @@ use App\Features\Reports\Models\Report;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Media\MediaEvidence;
 use App\Shared\Auth\AccountDirectory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -29,6 +30,18 @@ final readonly class SaveReportAction
      * @param  array<string, mixed>  $data
      */
     public function handle(array $data, ?Report $report = null): Report
+    {
+        return DB::transaction(function () use ($data, $report): Report {
+            if ($report instanceof Report) {
+                $report = Report::query()->whereKey($report->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            return $this->saveLocked($data, $report);
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    private function saveLocked(array $data, ?Report $report): Report
     {
         $creating = ! $report instanceof Report;
         $report ??= new Report;

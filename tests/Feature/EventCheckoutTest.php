@@ -378,4 +378,11 @@ it('renders an authenticated paid checkout result with participant data', functi
         ->assertSee('Result Participant')
         ->assertSee($registration->registration_no)
         ->assertSee(route('checkout.receipt', ['session' => $session]), false);
+
+    $this->get(route('checkout.result', ['session' => 'invalid-id']))->assertNotFound();
+    $this->get(route('checkout.receipt', ['session' => 'invalid-id']))->assertNotFound();
+
+    $other = User::factory()->create();
+    $this->actingAs($other)->get(route('checkout.result', ['session' => $session]))->assertNotFound();
+    $this->get(route('checkout.receipt', ['session' => $session]))->assertNotFound();
 });
