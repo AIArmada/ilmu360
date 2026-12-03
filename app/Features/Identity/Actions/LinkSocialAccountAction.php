@@ -9,6 +9,7 @@ use App\Features\Identity\Models\SocialAccount;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Link or refresh one provider identity for an account.
@@ -35,7 +36,9 @@ final readonly class LinkSocialAccountAction
                 'provider_id' => $providerId,
                 'avatar_url' => $avatarUrl,
             ]);
-            $account->save();
+            if (! $account->save()) {
+                throw new RuntimeException('Social account save was vetoed.');
+            }
 
             return $account;
         });

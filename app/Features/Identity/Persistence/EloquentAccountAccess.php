@@ -16,6 +16,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 final readonly class EloquentAccountAccess implements AccountAccess
 {
@@ -93,21 +94,30 @@ final readonly class EloquentAccountAccess implements AccountAccess
     {
         $user = $this->user($accountId);
 
-        $this->persistResetPasswordForUser($user, $password);
-
-        $user->forceFill([
+        if (! $user->forceFill([
+            'password' => $password,
             'remember_token' => Str::random(60),
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Account password reset was vetoed.');
+        }
 
+        $this->recordPasswordReset($user);
         event(new PasswordReset($user));
     }
 
     private function persistResetPasswordForUser(User $user, string $password): void
     {
-        $user->forceFill([
+        if (! $user->forceFill([
             'password' => $password,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Account password reset was vetoed.');
+        }
 
+        $this->recordPasswordReset($user);
+    }
+
+    private function recordPasswordReset(User $user): void
+    {
         $this->signals->record(
             eventName: 'auth.password_reset.completed',
             eventCategory: 'auth',

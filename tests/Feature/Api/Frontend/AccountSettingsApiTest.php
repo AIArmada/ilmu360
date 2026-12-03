@@ -345,3 +345,64 @@ it('preserves ordinary bearer token access to the HTTP API', function (): void {
 
     $this->withToken($token)->getJson('/api/v1/user')->assertOk();
 });
+
+it('rejects vetoed profile and administrative account saves', function (string $operation): void {
+    $user = User::factory()->create();
+    $original = $user->fresh()->getAttributes();
+    $count = User::query()->count();
+    $store = app(\App\Features\Identity\Api\AccountSettingsStore::class);
+
+    User::saving(static fn (): bool => false);
+
+    expect(fn () => match ($operation) {
+        'profile' => $store->updateProfile((string) $user->getKey(), new \App\Features\Identity\Api\AccountProfileUpdate(
+            name: 'Vetoed account',
+            email: $user->email,
+            phone: $user->phone,
+            timezone: $user->timezone,
+        )),
+        'update' => $store->updateAdministrative((string) $user->getKey(), ['name' => 'Vetoed account']),
+        'create' => $store->createAdministrative(['name' => 'Vetoed account', 'email' => 'vetoed@example.test', 'password' => 'not-a-real-password']),
+    })->toThrow(RuntimeException::class, 'vetoed')
+        ->and($user->fresh()->getAttributes())->toBe($original)
+        ->and(User::query()->count())->toBe($count);
+})->with(['profile', 'update', 'create']);
+
+it('rejects a vetoed account deletion', function (): void {
+    $user = User::factory()->create();
+
+    User::deleting(static fn (): bool => false);
+
+    expect(fn () => app(\App\Features\Identity\Api\AccountSettingsStore::class)->delete((string) $user->getKey()))
+        ->toThrow(RuntimeException::class, 'vetoed');
+
+    $this->assertModelExists($user);
+});
+
+it('rejects a vetoed password reset before emitting the reset event', function (string $operation): void {
+    $user = User::factory()->create();
+    $original = $user->fresh()->getAttributes();
+    $access = app(\App\Features\Identity\Api\AccountAccess::class);
+    \Illuminate\Support\Facades\Event::fake([\Illuminate\Auth\Events\PasswordReset::class]);
+
+    User::saving(static fn (): bool => false);
+
+    expect(fn () => $operation === 'api'
+        ? $access->resetPassword((string) $user->getKey(), 'a-new-password')
+        : $access->persistResetPassword((string) $user->getKey(), 'a-new-password'))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and($user->fresh()->getAttributes())->toBe($original);
+
+    \Illuminate\Support\Facades\Event::assertNotDispatched(\Illuminate\Auth\Events\PasswordReset::class);
+})->with(['api', 'web']);
+
+it('does not return a social account snapshot for vetoed linking', function (): void {
+    $user = User::factory()->create();
+    \App\Features\Identity\Models\SocialAccount::saving(static fn (): bool => false);
+
+    expect(fn () => app(\App\Features\Identity\Actions\LinkSocialAccountAction::class)->handle(
+        (string) $user->getKey(), 'google', 'vetoed-provider', null,
+    ))->toThrow(RuntimeException::class, 'vetoed');
+
+    $this->assertDatabaseMissing('social_accounts', ['user_id' => $user->getKey(), 'provider_id' => 'vetoed-provider']);
+});

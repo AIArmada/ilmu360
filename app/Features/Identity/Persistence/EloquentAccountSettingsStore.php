@@ -15,6 +15,7 @@ use App\Shared\Contracts\AccountTokenRevoker;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
 
 final readonly class EloquentAccountSettingsStore implements AccountSettingsStore, AccountTimezoneUpdater, AccountTokenRevoker
 {
@@ -47,30 +48,44 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
             $attributes['password'] = $update->password;
         }
 
-        $user->forceFill($attributes)->save();
+        if (! $user->forceFill($attributes)->save()) {
+            throw new RuntimeException('Account save was vetoed.');
+        }
     }
 
     public function updateTimezone(string $accountId, string $timezone): void
     {
-        $this->user($accountId)->forceFill(['timezone' => $timezone])->save();
+        if (! $this->user($accountId)->forceFill(['timezone' => $timezone])->save()) {
+            throw new RuntimeException('Account save was vetoed.');
+        }
     }
 
     public function updateAdministrative(string $accountId, array $attributes): void
     {
-        $this->user($accountId)->forceFill($attributes)->save();
+        if (! $this->user($accountId)->forceFill($attributes)->save()) {
+            throw new RuntimeException('Account save was vetoed.');
+        }
     }
 
     public function createAdministrative(array $attributes): string
     {
         $user = new User;
-        $user->forceFill($attributes)->save();
+        if (! $user->forceFill($attributes)->save()) {
+            throw new RuntimeException('Account save was vetoed.');
+        }
 
         return (string) $user->getKey();
     }
 
     public function delete(string $accountId): void
     {
-        $this->user($accountId)->delete();
+        $user = $this->user($accountId);
+
+        $user->getConnection()->transaction(function () use ($user): void {
+            if (! $user->delete()) {
+                throw new RuntimeException('Account deletion was vetoed.');
+            }
+        });
     }
 
     public function restore(string $deletedKey): AccountProfile
