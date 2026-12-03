@@ -6,9 +6,9 @@ namespace App\Features\Membership\Persistence;
 
 use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use App\Features\Membership\Api\ScopedMembershipRoleStore;
-use Illuminate\Support\Str;
 use App\Shared\Auth\UserMorphType;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Spatie\Permission\PermissionRegistrar;
 
 /**

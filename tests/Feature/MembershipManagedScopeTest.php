@@ -2,15 +2,15 @@
 
 use AIArmada\Authz\Facades\Authz;
 use AIArmada\Authz\Features\Authorization\Api\RoleAdministrationApi;
+use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Authz\Features\Authorization\Models\Permission;
 use AIArmada\Authz\Features\Authorization\Models\Role;
-use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MemberSubjectType;
-use App\Features\Membership\Services\MemberRoleCatalog;
 use App\Features\Membership\Api\ScopedMembershipRoleStore;
+use App\Features\Membership\Services\MemberRoleCatalog;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
