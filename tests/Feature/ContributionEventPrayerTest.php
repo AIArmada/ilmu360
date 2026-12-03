@@ -286,6 +286,7 @@ it('preserves the provider instant and provenance when a title-only proposal is 
     $owner = User::factory()->create();
     $visitor = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
     $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');
@@ -440,6 +441,7 @@ it('nulls the anchor when a reviewed isyak to tarawih proposal is approved', fun
     $owner = User::factory()->create();
     $visitor = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
     $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasIsyak->value, '2026-02-20');
@@ -528,6 +530,7 @@ it('preserves the overnight instant when a title-only proposal is approved', fun
     $owner = User::factory()->create();
     $visitor = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
     $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasIsyak->value, '2026-02-20', contributionOvernightIsyaDto());
@@ -719,6 +722,7 @@ it('preserves non-default prayer offsets when a title-only proposal is approved'
     $owner = User::factory()->create();
     $visitor = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $institution = contributionPrayerOrganizer();
     addTestMember($institution, $owner, MemberRole::Owner);
     $event = contributionProviderEvent($owner, $institution, EventPrayerTime::SelepasMaghrib->value, '2026-02-20');

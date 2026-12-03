@@ -45,6 +45,7 @@ it('sets cancelled_at when cancelling an event', function () {
 it('records distinct contribution request timestamps', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
 
     $person = Person::factory()->create(['status' => 'verified', 'name' => 'Original']);
 

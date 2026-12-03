@@ -1135,7 +1135,7 @@ it('rolls back the user restore when restoring a related snapshot fails', functi
         'updated_at' => now(),
     ]);
 
-    expect(fn () => User::restoreDeletedUser($user->id))->toThrow(QueryException::class);
+    expect(fn () => User::restoreDeletedUser($user->id))->toThrow(RuntimeException::class, 'Social account restoration failed.');
 
     assertDatabaseMissing('users', [
         'id' => $user->id,

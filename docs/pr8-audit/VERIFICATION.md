@@ -70,3 +70,16 @@ Wave 1.5 changes address the two owner-scope/identity guards, configured explici
 ### First Wave 1.5 implementation commit
 
 `7a76c5576e9688bcb4a67e1ffd1fbec4cdd270e8` — 16-file baseline fix and tracker reconciliation. [Code style 47146421558](https://github.com/AIArmada/ilmu360/actions/runs/47146421558) succeeded. [Quality 47146421571](https://github.com/AIArmada/ilmu360/actions/runs/47146421571): PHPStan/feature boundaries/owned writes, Rector, Pint, dependency warmup and Commerce namespace contracts passed. Focused integration [144396961199](https://github.com/AIArmada/ilmu360/actions/runs/47146421571/job/144396961199) was in progress; full Pest and browser jobs skipped on draft workflow. Subsequent tracker-only revision has identical runtime/test sources but requires exact-head CI evidence. No runtime pass claim.
+
+### Focused pass and full-matrix baseline corrections
+
+At `b20d88d0dffea322c36113d81325ce89f56cf427`, [focused Quality 47147742305](https://github.com/AIArmada/ilmu360/actions/runs/47147742305/job/144401881086) passed: PostgreSQL 1,272 passed, 1 skipped, 7,408 assertions; Redis 3 passed, 17 assertions. The previous 42 failures are absent. Full [Quality 47153844794](https://github.com/AIArmada/ilmu360/actions/runs/47153844794) with `run-tests` passed static, contracts, and Chromium smoke checks, but 9/18 Pest shards failed (32 failures). Reviewed all nine failing logs. Corrections in the next revision are confined to baseline failures:
+
+- Contribution reviewer fixtures in six suites now use authorized reviewers; self-review denial keeps the original explicit message and policy checks remain before mutation (shards 6, 8, 9, 11, 15).
+- OAuth state tampering tests use the actual hashed cache key, not an unrelated key (shard 11).
+- Membership role restore fixtures use the account-bound signature; organization ownership test uses a UUID; cancelled application discard must fail, pending discard succeeds; MCP evidence failure verifies transactional rollback without post-failure explicit clearing (shards 4, 7, 9).
+- Media rollback tests capture paths by reference in the outer closure so assertions inspect actual files; no change to media cleanup logic (shard 13).
+- Space institution null remains explicit clear, non-list input rejected; directory coordinates are validated before normalization can erase invalid input; digest categories require a list (shards 6, 9, 13).
+- Social restoration tolerates existing provider identities, but a failed insert without the corresponding identity raises an error rather than silently losing the snapshot. Existing rollback test asserts that error, unchanged preservation of the other account. Registration factory supplies unique registration numbers even for quiet creation; cascade fixtures supply required question; name validation expects ValidationException (shards 7, 12).
+
+The correction has not yet passed CI; the next full run must resolve all 32 and verify no new regressions. Scope remains Wave 1.5. See PR comments 7384560314, 7385316301, 7385349777 for client, public origin, audit snapshot and media contract evidence. Production configuration/exposure and invitation contract remain outstanding. No Wave 2 release or merge.

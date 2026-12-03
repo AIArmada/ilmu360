@@ -180,6 +180,7 @@ it('cleans every participant answer across deletion batches before the vendor ca
         'event_registration_participant_id' => $otherParticipant->id,
         'event_id' => $event->id,
         'field_key' => 'diet',
+        'question' => 'Dietary requirement',
         'answer' => 'Vegetarian',
     ]);
 
@@ -189,6 +190,7 @@ it('cleans every participant answer across deletion batches before the vendor ca
             'event_registration_participant_id' => $participant->id,
             'event_id' => $event->id,
             'field_key' => 'field-'.$index,
+            'question' => 'Question '.$index,
             'answer' => 'answer',
         ]);
     }

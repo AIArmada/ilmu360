@@ -225,7 +225,7 @@ it('rolls back replacement institution names when a later row fails to persist',
     expect(fn () => $action->handle($institution, [
         ['full_name' => 'Replacement', 'name_type' => InstitutionNameType::Nickname],
         ['full_name' => 'Invalid', 'name_type' => 'invalid-name-type'],
-    ]))->toThrow(ValueError::class)
+    ]))->toThrow(\Illuminate\Validation\ValidationException::class)
         ->and($institution->names()->pluck('full_name')->all())->toBe(['Original name']);
 });
 

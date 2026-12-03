@@ -907,9 +907,7 @@ it('does not leave a pending membership application when evidence persistence fa
     $mediaSync->shouldReceive('syncMultiple')
         ->once()
         ->andThrow(new RuntimeException('media persistence failed'));
-    $mediaSync->shouldReceive('clearCollection')
-        ->once()
-        ->andReturnNull();
+    $mediaSync->shouldNotReceive('clearCollection');
     app()->instance(MediaCollectionSync::class, $mediaSync);
 
     MemberServer::actingAs($member)

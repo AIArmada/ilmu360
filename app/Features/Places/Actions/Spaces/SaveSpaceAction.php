@@ -157,7 +157,11 @@ final readonly class SaveSpaceAction
      */
     private function normalizeInstitutionIds(mixed $value): array
     {
-        if (! is_array($value)) {
+        if ($value === null) {
+            return [];
+        }
+
+        if (! is_array($value) || ! array_is_list($value)) {
             throw ValidationException::withMessages(['institutions' => __('The institutions must be a list.')]);
         }
 

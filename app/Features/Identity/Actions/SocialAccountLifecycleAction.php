@@ -7,6 +7,7 @@ namespace App\Features\Identity\Actions;
 use App\Features\Identity\Models\SocialAccount;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Snapshot, remove, and recreate an account's social login links around
@@ -59,7 +60,14 @@ final class SocialAccountLifecycleAction
             $socialAccount = new SocialAccount;
             $socialAccount->forceFill($attributes);
 
-            DB::table('socialite')->insertOrIgnore($socialAccount->getAttributes());
+            $inserted = DB::table('socialite')->insertOrIgnore($socialAccount->getAttributes());
+
+            if ($inserted === 0 && ! SocialAccount::query()
+                ->where('provider', $attributes['provider'])
+                ->where('provider_id', $attributes['provider_id'])
+                ->exists()) {
+                throw new RuntimeException('Social account restoration failed.');
+            }
         }
     }
 }

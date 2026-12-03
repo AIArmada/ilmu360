@@ -252,7 +252,7 @@ it('keeps a direct oauth origin direct when an invitation appears only at callba
 
 it('rejects oauth state with missing or malformed signup context instead of recapturing callback evidence', function (mixed $context): void {
     $issued = OAuthTransactionStore::issueState('google', null);
-    $key = 'oauth-state:'.$issued['state'];
+    $key = 'oauth-state:'.hash('sha256', $issued['state']);
     $payload = Cache::get($key);
     $payload['signup_attribution_context'] = $context;
     Cache::put($key, $payload, 600);

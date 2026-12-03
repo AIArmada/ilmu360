@@ -61,12 +61,12 @@ class RejectContributionRequestAction
                     throw new AuthorizationException;
                 }
 
-                Gate::forUser($reviewer)->authorize('review', $request);
-
                 if ($request->type === ContributionRequestType::Update
                     && (string) $request->proposer_id === (string) $reviewer->getKey()) {
                     throw new AuthorizationException(__('A different reviewer must review this update.'));
                 }
+
+                Gate::forUser($reviewer)->authorize('review', $request);
 
                 if (! $request->forceFill([
                     'reviewer_id' => $reviewer->getKey(),

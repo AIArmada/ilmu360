@@ -124,16 +124,19 @@ it('removes newly synchronized files when their surrounding transaction rolls ba
     $institution = Institution::factory()->create(['name' => 'Rollback New Gallery']);
     $sync = app(MediaCollectionSync::class);
     $path = null;
-    expect(fn () => DB::transaction(function () use ($institution, $sync, &$path): void {
-        $sync->syncMultiple($institution, [fakeGeneratedImageUpload('new.png', 800, 800)], 'gallery');
-        $media = $institution->fresh()->getFirstMedia('gallery');
-        $path = $media->getPathRelativeToRoot();
+    expect(function () use ($institution, $sync, &$path): void {
+        DB::transaction(function () use ($institution, $sync, &$path): void {
+            $sync->syncMultiple($institution, [fakeGeneratedImageUpload('new.png', 800, 800)], 'gallery');
+            $media = $institution->fresh()->getFirstMedia('gallery');
+            $path = $media->getPathRelativeToRoot();
 
-        expect(Storage::disk($media->disk)->exists($path))->toBeTrue();
+            expect(Storage::disk($media->disk)->exists($path))->toBeTrue();
 
-        throw new RuntimeException('Rollback gallery sync.');
-    }))->toThrow(RuntimeException::class, 'Rollback gallery sync.')
-        ->and($path)->not->toBeNull()
+            throw new RuntimeException('Rollback gallery sync.');
+        });
+    })->toThrow(RuntimeException::class, 'Rollback gallery sync.');
+
+    expect($path)->not->toBeNull()
         ->and(Storage::disk('public')->exists($path))->toBeFalse()
         ->and($institution->fresh()->getMedia('gallery'))->toBeEmpty();
 });
@@ -143,14 +146,17 @@ it('removes a directly stored single file when its transaction rolls back', func
     $sync = app(MediaCollectionSync::class);
     $path = null;
 
-    expect(fn () => DB::transaction(function () use ($institution, $sync, &$path): void {
-        $media = $sync->storeSingle($institution, fakeGeneratedImageUpload('rollback.png', 800, 800), 'logo');
-        $path = $media->getPathRelativeToRoot();
-        expect(Storage::disk($media->disk)->exists($path))->toBeTrue();
+    expect(function () use ($institution, $sync, &$path): void {
+        DB::transaction(function () use ($institution, $sync, &$path): void {
+            $media = $sync->storeSingle($institution, fakeGeneratedImageUpload('rollback.png', 800, 800), 'logo');
+            $path = $media->getPathRelativeToRoot();
+            expect(Storage::disk($media->disk)->exists($path))->toBeTrue();
 
-        throw new RuntimeException('Rollback single store.');
-    }))->toThrow(RuntimeException::class, 'Rollback single store.')
-        ->and($path)->not->toBeNull()
+            throw new RuntimeException('Rollback single store.');
+        });
+    })->toThrow(RuntimeException::class, 'Rollback single store.');
+
+    expect($path)->not->toBeNull()
         ->and(Storage::disk('public')->exists($path))->toBeFalse()
         ->and($institution->fresh()->getMedia('logo'))->toBeEmpty();
 });

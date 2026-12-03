@@ -25,6 +25,7 @@ class RegistrationFactory extends PackageEventRegistrationFactory
     {
         return [
             'event_id' => Event::factory(),
+            'registration_no' => 'REG-'.strtoupper((string) \Illuminate\Support\Str::ulid()),
             'registration_type' => 'individual',
             'status' => fake()->randomElement(['confirmed', 'cancelled', 'completed', 'no_show']),
             'source' => 'website',

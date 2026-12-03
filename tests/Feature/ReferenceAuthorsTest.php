@@ -492,6 +492,7 @@ it('exposes selectable authors through the reference authors catalog', function 
 it('applies contribution author updates through approval', function (): void {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $author = referenceAuthorPerson('Contribution Author');
 
     $reference = Reference::factory()->create([

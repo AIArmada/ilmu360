@@ -78,6 +78,9 @@ final readonly class EntityRelationSync
             return;
         }
 
+        $this->coordinate($payload['latitude'] ?? null, 90, 'latitude');
+        $this->coordinate($payload['longitude'] ?? null, 180, 'longitude');
+
         $countryProvided = AddressFormState::countrySelectionProvided($payload);
         $payload = AddressFormState::prepareAddressPersistenceData($payload);
 

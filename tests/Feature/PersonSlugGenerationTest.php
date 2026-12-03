@@ -198,6 +198,7 @@ it('renumbers remaining person duplicates when a peer is renamed out of the grou
     $country = createPersonSlugCountry();
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
 
     $request = ContributionRequest::factory()->create([
         'type' => ContributionRequestType::Create,

@@ -78,12 +78,12 @@ class ApproveContributionRequestAction
                     throw new AuthorizationException;
                 }
 
-                Gate::forUser($reviewer)->authorize('review', $request);
-
                 if ($request->type === ContributionRequestType::Update
                     && (string) $request->proposer_id === (string) $reviewer->getKey()) {
                     throw new AuthorizationException(__('A different reviewer must approve this update.'));
                 }
+
+                Gate::forUser($reviewer)->authorize('review', $request);
 
                 if ($request->type === ContributionRequestType::Create) {
                     $entity = $this->approveCreateRequest($request);
@@ -131,6 +131,11 @@ class ApproveContributionRequestAction
         $runApproval = function () use ($request, $reviewer, $approve): void {
             if (! $reviewer instanceof Authenticatable) {
                 throw new AuthorizationException;
+            }
+
+            if ($request->type === ContributionRequestType::Update
+                && (string) $request->proposer_id === (string) $reviewer->getKey()) {
+                throw new AuthorizationException(__('A different reviewer must approve this update.'));
             }
 
             Gate::forUser($reviewer)->authorize('review', $request);
