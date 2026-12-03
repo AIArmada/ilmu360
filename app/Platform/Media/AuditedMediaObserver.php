@@ -5,10 +5,10 @@ namespace App\Platform\Media;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Database\Eloquent\Model;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
+use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\MediaCollections\Models\Observers\MediaObserver;
 use WeakMap;
-use RuntimeException;
 
 class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAfterCommit
 {

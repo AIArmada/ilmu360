@@ -47,9 +47,8 @@ use App\Platform\Console\CacheCommand;
 use App\Platform\Console\ClearCommand;
 use App\Platform\Language\Models\Language;
 use App\Platform\Language\Observers\LanguageObserver;
-use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Media\AuditedMediaObserver;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Search\CachedSearchHealthCheck;
 use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Shared\Cache\DiscoveryCache;
@@ -62,6 +61,7 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 final class PlatformServiceProvider extends ServiceProvider
 {

@@ -61,8 +61,8 @@ it('does not allow in-place changes to a media storage identity', function () {
     $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))->toMediaCollection('poster');
     $path = $media->getPathRelativeToRoot();
 
-    expect(fn () => $media->update(['collection_name' => 'gallery']))->toThrow(RuntimeException::class);
-    expect($media->fresh()->collection_name)->toBe('poster');
+    expect(fn () => $media->update(['collection_name' => 'gallery']))->toThrow(RuntimeException::class)
+        ->and($media->fresh()->collection_name)->toBe('poster');
     Storage::disk('public')->assertExists($path);
 });
 
@@ -92,8 +92,7 @@ it('rolls back media audit rows and preserves original files when deletion is ro
             $media->delete();
             throw new RuntimeException('rollback');
         });
-    })->toThrow(RuntimeException::class, 'rollback');
-
-    expect($event->audits()->where('event', 'media_deleted')->count())->toBe(0);
+    })->toThrow(RuntimeException::class, 'rollback')
+        ->and($event->audits()->where('event', 'media_deleted')->count())->toBe(0);
     Storage::disk('public')->assertExists($path);
 });
