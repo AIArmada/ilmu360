@@ -429,7 +429,7 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
             ->paginate(max(1, min(100, $perPage)), ['*'], 'checkins_page', max(1, $page));
 
         return [
-            'items' => array_values(array_map(fn (EventCheckin $row): CheckInSnapshot => $this->snapshots->checkIn($row), $rows->items())),
+            'items' => array_values(array_map($this->snapshots->checkIn(...), $rows->items())),
             'total' => $rows->total(),
         ];
     }

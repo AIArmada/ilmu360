@@ -486,7 +486,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
             ->paginate(max(1, min(100, $perPage)), ['*'], 'submitted_page', max(1, $page));
 
         return [
-            'items' => array_values(array_map(fn (EventSubmission $row): EventSubmissionCard => $this->cards->toCard($row), $rows->items())),
+            'items' => array_values(array_map($this->cards->toCard(...), $rows->items())),
             'total' => $rows->total(),
         ];
     }

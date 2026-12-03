@@ -989,12 +989,13 @@ class UserDashboard extends Component
 
     /**
      * @template TItem
-     * @param list<TItem> $items
+     *
+     * @param  list<TItem>  $items
      * @return LengthAwarePaginator<int, TItem>
      */
     private function plannerPaginator(array $items, int $total, int $perPage, string $pageName): LengthAwarePaginator
     {
-        return (new Paginator($items, $total, $perPage, $this->getPage($pageName), ['path' => request()->url(), 'pageName' => $pageName]))
+        return new Paginator($items, $total, $perPage, $this->getPage($pageName), ['path' => request()->url(), 'pageName' => $pageName])
             ->appends(collect(request()->query())->except($pageName)->all());
     }
 
@@ -1006,7 +1007,7 @@ class UserDashboard extends Component
             $this->mergeEventIntoCalendarEntries($entries, $event, $role);
         }
 
-        return array_values($entries)[0] ?? [];
+        return array_first($entries) ?? [];
     }
 
     protected function translatedEventWorkflowStatusLabel(string $status): string

@@ -1330,7 +1330,6 @@ it('paginates merged planner roles in chronological order without repeating even
         ->and($second['items'][0]['roles'])->toBe(['going']);
 });
 
-
 it('paginates planner agenda and saved buckets without rehydrating unrelated rows', function (): void {
     $user = User::factory()->create();
     $events = collect(range(1, 9))->map(function (int $index) use ($user): Event {

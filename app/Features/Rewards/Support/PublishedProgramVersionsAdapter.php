@@ -6,10 +6,10 @@ namespace App\Features\Rewards\Support;
 
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use App\Features\Rewards\Api\PublishedProgramVersions;
 use App\Features\Rewards\Api\PublishedProgramVersionSnapshot;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Shared-boundary adapter over Rewards' published-version timeline resolver.
