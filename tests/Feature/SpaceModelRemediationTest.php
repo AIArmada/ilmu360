@@ -354,3 +354,29 @@ it('batches institution space links and preserves existing capacity overrides an
 
     expect(DB::table('institution_space')->where('space_id', $spaceId)->pluck('institution_id')->all())->toBe([(string) $ids[2]]);
 });
+
+it('rolls back space edits when institution link validation fails', function (): void {
+    $institution = Institution::factory()->create();
+    $space = Space::factory()->create(['name' => 'Original Hall', 'venue_id' => null]);
+    $space->institutions()->attach($institution, ['capacity' => 80]);
+    $action = app(SaveSpaceAction::class);
+
+    foreach (['malformed', [(string) Str::uuid()]] as $links) {
+        expect(fn () => $action->handle(['name' => 'Changed Hall', 'institutions' => $links], $space->fresh()))
+            ->toThrow(ValidationException::class)
+            ->and($space->fresh()->name)->toBe('Original Hall')
+            ->and($space->institutions()->whereKey($institution->getKey())->firstOrFail()->pivot->capacity)->toBe(80);
+    }
+});
+
+it('refuses to assign a linked catalog space to a venue', function (): void {
+    $institution = Institution::factory()->create();
+    $venue = Venue::factory()->create();
+    $space = Space::factory()->create(['venue_id' => null]);
+    $space->institutions()->attach($institution);
+
+    expect(fn () => app(SaveSpaceAction::class)->handle(['venue_id' => (string) $venue->getKey()], $space))
+        ->toThrow(ValidationException::class)
+        ->and($space->fresh()->venue_id)->toBeNull()
+        ->and($space->institutions()->whereKey($institution->getKey())->exists())->toBeTrue();
+});

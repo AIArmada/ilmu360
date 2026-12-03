@@ -92,8 +92,9 @@ final readonly class ManageEngagementAccountLifecycleAction
             ->where('responder_type', $this->modelMorphClass('user'))
             ->where('responder_id', $accountId)
             ->where('response_type', 'going')
-            ->get()
-            ->each(fn (Response $response): ?bool => $response->delete());
+            ->eachById(static function (Response $response): void {
+                $response->delete();
+            });
 
         Follow::query()
             ->where('follower_type', $this->modelMorphClass('user'))
@@ -119,8 +120,8 @@ final readonly class ManageEngagementAccountLifecycleAction
             OwnerContext::withOwner(null, function () use ($data, $user): void {
                 Follow::query()->firstOrCreate(
                     [
-                        'follower_type' => $data['follower_type'] ?? $user->getMorphClass(),
-                        'follower_id' => $data['follower_id'] ?? $user->getKey(),
+                        'follower_type' => $user->getMorphClass(),
+                        'follower_id' => $user->getKey(),
                         'followable_type' => $data['followable_type'],
                         'followable_id' => $data['followable_id'],
                     ],
@@ -140,8 +141,8 @@ final readonly class ManageEngagementAccountLifecycleAction
             OwnerContext::withOwner(null, function () use ($data, $user): void {
                 Bookmark::query()->firstOrCreate(
                     [
-                        'bookmarker_type' => $data['bookmarker_type'] ?? $user->getMorphClass(),
-                        'bookmarker_id' => $data['bookmarker_id'] ?? $user->getKey(),
+                        'bookmarker_type' => $user->getMorphClass(),
+                        'bookmarker_id' => $user->getKey(),
                         'bookmarkable_type' => $this->modelMorphClass('event'),
                         'bookmarkable_id' => $data['bookmarkable_id'],
                     ],
@@ -176,8 +177,8 @@ final readonly class ManageEngagementAccountLifecycleAction
             OwnerContext::withOwner(null, function () use ($data, $user): void {
                 Follow::query()->firstOrCreate(
                     [
-                        'follower_type' => $data['follower_type'] ?? $user->getMorphClass(),
-                        'follower_id' => $data['follower_id'] ?? $user->getKey(),
+                        'follower_type' => $user->getMorphClass(),
+                        'follower_id' => $user->getKey(),
                         'followable_type' => $data['followable_type'],
                         'followable_id' => $data['followable_id'],
                     ],

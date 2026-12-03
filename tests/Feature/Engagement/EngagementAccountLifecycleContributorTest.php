@@ -57,3 +57,23 @@ it('snapshots, detaches and restores venue follows with the venue morph alias', 
             ->where('followable_id', $venue->getKey())
             ->count())->toBe(1);
 });
+
+it('restores follows only for the account being restored regardless of embedded actor identifiers', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $venue = Venue::factory()->create();
+
+    $contributor = app(EngagementAccountLifecycleContributor::class);
+    $contributor->restore((string) $user->getKey(), [
+        'user_venue' => [[
+            'follower_type' => $other->getMorphClass(),
+            'follower_id' => (string) $other->getKey(),
+            'followable_type' => $venue->getMorphClass(),
+            'followable_id' => (string) $venue->getKey(),
+            'status' => 'active',
+        ]],
+    ]);
+
+    expect(Follow::query()->where('follower_id', $user->getKey())->where('followable_id', $venue->getKey())->exists())->toBeTrue()
+        ->and(Follow::query()->where('follower_id', $other->getKey())->where('followable_id', $venue->getKey())->exists())->toBeFalse();
+});

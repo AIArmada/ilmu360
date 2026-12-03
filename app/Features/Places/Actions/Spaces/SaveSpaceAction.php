@@ -10,6 +10,8 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -24,10 +26,21 @@ final readonly class SaveSpaceAction
      */
     public function handle(array $data, ?Model $space = null): Model
     {
-        $creating = ! $space instanceof Model;
         $space ??= new Space;
         /** @var Space $space */
         $space = MorphModelResolver::assert($space, 'space');
+
+        return $space->getConnection()->transaction(function () use ($data, $space): Model {
+            $locked = $space->exists ? $space->newQuery()->whereKey($space->getKey())->lockForUpdate()->firstOrFail() : $space;
+
+            return $this->save($data, $locked);
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    private function save(array $data, Space $space): Space
+    {
+        $creating = ! $space->exists;
 
         if (array_key_exists('venue_id', $data)) {
             $venueId = $this->normalizeOptionalString($data['venue_id']);
@@ -35,6 +48,12 @@ final readonly class SaveSpaceAction
             if ($venueId === null && ! $creating && $space->getAttribute('venue_id') !== null) {
                 throw ValidationException::withMessages([
                     'venue_id' => __('Venue-owned spaces cannot be converted into catalog spaces.'),
+                ]);
+            }
+
+            if ($venueId !== null && ! $creating && $space->getAttribute('venue_id') === null && $space->institutions()->exists()) {
+                throw ValidationException::withMessages([
+                    'venue_id' => __('Detach institution links before assigning the space to a venue.'),
                 ]);
             }
 
@@ -72,7 +91,9 @@ final readonly class SaveSpaceAction
 
         $this->validateSpaceType($space->getAttribute('space_type'));
         $this->ensureUniqueSlug($space, (string) $space->getAttribute('slug'));
-        $space->save();
+        if (! $space->save()) {
+            throw new RuntimeException('Space save was cancelled.');
+        }
 
         $hasInstitutionIds = array_key_exists('institutions', $data);
         $hasInstitutionSpaceOverrideField = array_key_exists('institution_space_overrides', $data);
@@ -131,21 +152,17 @@ final readonly class SaveSpaceAction
     private function normalizeInstitutionIds(mixed $value): array
     {
         if (! is_array($value)) {
-            return [];
+            throw ValidationException::withMessages(['institutions' => __('The institutions must be a list.')]);
         }
 
         $institutionIds = [];
 
         foreach ($value as $institutionId) {
-            if (! is_scalar($institutionId)) {
-                continue;
+            if (! is_string($institutionId) || ! Str::isUuid(trim($institutionId))) {
+                throw ValidationException::withMessages(['institutions' => __('The selected institution is invalid.')]);
             }
 
-            $normalized = trim((string) $institutionId);
-
-            if ($normalized !== '') {
-                $institutionIds[] = $normalized;
-            }
+            $institutionIds[] = strtolower(trim($institutionId));
         }
 
         return array_values(array_unique($institutionIds));
