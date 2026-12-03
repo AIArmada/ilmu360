@@ -16,8 +16,8 @@ final readonly class DatabaseInspirationReader implements InspirationReader
 
     public function random(?string $locale = null): ?InspirationCard
     {
-        $localeKey = trim((string) ($locale ?? app()->getLocale()));
-        $localeKey = $localeKey !== '' ? $localeKey : 'default';
+        $locale ??= app()->getLocale();
+        $localeKey = $locale;
         $versionKey = config('discovery.cache.versions.inspirations', 'discovery:v:inspirations');
 
         /** @var list<string> $ids */
@@ -41,6 +41,8 @@ final readonly class DatabaseInspirationReader implements InspirationReader
         $selectedId = $ids[array_rand($ids)];
         $inspiration = Inspiration::query()
             ->with('media')
+            ->active()
+            ->forLocale($locale)
             ->find($selectedId);
 
         if (! $inspiration instanceof Inspiration) {

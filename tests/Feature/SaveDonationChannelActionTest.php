@@ -1,11 +1,14 @@
 <?php
 
 use App\Features\DonationChannels\Actions\SaveDonationChannelAction;
+use App\Features\DonationChannels\Api\DonationChannelWorkflow;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 it('creates a bank account donation channel', function () {
@@ -182,3 +185,36 @@ it('rejects empty recipient', function () {
         'status' => 'pending',
     ]);
 })->throws(ValidationException::class);
+
+it('does not create a donation channel when the requested update target is missing', function (): void {
+    $institution = Institution::factory()->create();
+
+    expect(fn () => app(DonationChannelWorkflow::class)->save([
+        'donatable_type' => 'institution',
+        'donatable_id' => (string) $institution->getKey(),
+        'recipient' => 'Unexpected recipient',
+        'method' => 'duitnow',
+        'duitnow_type' => 'mobile',
+        'duitnow_value' => '+60123456789',
+    ], (string) Str::uuid()))->toThrow(ModelNotFoundException::class)
+        ->and($institution->donationChannels()->exists())->toBeFalse();
+});
+
+it('rejects malformed donation channel synchronization without deleting existing channels', function (): void {
+    $institution = Institution::factory()->create();
+    $channel = DonationChannel::factory()->bankAccount()->create([
+        'donatable_type' => $institution->getMorphClass(),
+        'donatable_id' => (string) $institution->getKey(),
+        'bank_code' => 'MB2U0227',
+        'bank_name' => 'Malayan Banking Berhad',
+    ]);
+
+    $workflow = app(DonationChannelWorkflow::class);
+
+    foreach (['invalid', false, 123] as $payload) {
+        expect(fn () => $workflow->syncInstitution((string) $institution->getKey(), $payload))
+            ->toThrow(ValidationException::class);
+
+        $this->assertModelExists($channel);
+    }
+});

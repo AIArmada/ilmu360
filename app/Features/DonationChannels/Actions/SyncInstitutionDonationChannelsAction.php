@@ -48,8 +48,13 @@ final readonly class SyncInstitutionDonationChannelsAction
             return;
         }
 
-        $submittedRows = collect(is_array($donationChannelsPayload) ? $donationChannelsPayload : [])
-            ->values();
+        if (! is_array($donationChannelsPayload)) {
+            throw ValidationException::withMessages([
+                'data.donation_channels' => __('Every donation channel must be complete before submitting.'),
+            ]);
+        }
+
+        $submittedRows = collect($donationChannelsPayload)->values();
 
         $rows = $submittedRows
             ->filter(fn (mixed $value): bool => is_array($value))
@@ -181,7 +186,9 @@ final readonly class SyncInstitutionDonationChannelsAction
             $query->whereKeyNot($matchedIds);
         }
 
-        $query->get()->each->delete();
+        $query->eachById(static function (DonationChannel $channel): void {
+            $channel->delete();
+        });
     }
 
     /**

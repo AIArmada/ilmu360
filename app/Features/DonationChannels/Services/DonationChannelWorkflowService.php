@@ -30,7 +30,7 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     public function save(array $data, ?string $channelId = null): string
     {
-        $channel = $channelId !== null ? $this->findChannel($channelId) : null;
+        $channel = $channelId !== null ? DonationChannel::query()->findOrFail($channelId) : null;
 
         $saved = $this->saveChannel->handle($data, $channel);
 
