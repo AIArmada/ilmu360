@@ -413,6 +413,7 @@ it('bounds large reference family selection queries without losing selected fami
     [$root, $partTwo, $partThree] = referenceFamilyFixtures();
     $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
     $ids[] = (string) $root->getKey();
+    $ids[] = 'invalid-uuid';
     $connection = DB::connection();
     $connection->flushQueryLog();
     $connection->enableQueryLog();
@@ -425,7 +426,8 @@ it('bounds large reference family selection queries without losing selected fami
         $connection->flushQueryLog();
     }
 
-    expect($families)->toHaveCount(502)
+    expect($families)->toHaveCount(503)
+        ->and($families['invalid-uuid'])->toBeEmpty()
         ->and($families[$ids[0]])->toBeEmpty()
         ->and($families[(string) $root->getKey()])->toEqualCanonicalizing([(string) $root->id, (string) $partTwo->id, (string) $partThree->id]);
 

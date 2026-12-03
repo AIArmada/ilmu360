@@ -6,6 +6,7 @@ namespace App\Features\References\Support;
 
 use App\Features\References\Models\Reference;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Reference work-family resolution for public visibility and event scoping.
@@ -68,8 +69,7 @@ final class ReferenceFamily
     }
 
     /**
-     * Expand multiple independent default-event families with at most one
-     * selected-row query and one query per descendant depth.
+     * Expand multiple independent default-event families using bounded ID batches.
      *
      * @param  list<string>  $referenceIds
      * @return array<string, list<string>>
@@ -181,7 +181,7 @@ final class ReferenceFamily
 
     /**
      * @param  \Illuminate\Database\Eloquent\Builder<Reference>  $query
-     * @param  list<string>  $ids
+     * @param  array<int, int|string>  $ids
      * @param  list<string>  $columns
      * @return \Illuminate\Database\Eloquent\Collection<int, Reference>
      */
@@ -189,8 +189,12 @@ final class ReferenceFamily
     {
         $records = new \Illuminate\Database\Eloquent\Collection;
 
+        $ids = array_values(array_filter($ids, static fn (int|string $id): bool => is_string($id) && Str::isUuid($id)));
+
         foreach (array_chunk($ids, 500) as $batch) {
-            $records = $records->merge((clone $query)->whereIn($column, $batch)->get($columns));
+            foreach ((clone $query)->whereIn($column, $batch)->get($columns) as $record) {
+                $records->push($record);
+            }
         }
 
         return $records;

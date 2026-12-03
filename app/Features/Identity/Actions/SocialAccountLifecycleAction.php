@@ -59,7 +59,7 @@ final class SocialAccountLifecycleAction
             $socialAccount = new SocialAccount;
             $socialAccount->forceFill($attributes);
 
-            DB::table($socialAccount->getTable())->insertOrIgnore($socialAccount->getAttributes());
+            DB::table('socialite')->insertOrIgnore($socialAccount->getAttributes());
         }
     }
 }

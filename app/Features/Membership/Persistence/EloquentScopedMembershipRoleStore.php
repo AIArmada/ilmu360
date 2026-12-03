@@ -65,11 +65,11 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
             $permissions = $this->restorableAssignments('permissions', $registrar->pivotPermission, $permissions, $scopes);
 
             foreach (array_chunk($roles, 100) as $batch) {
-                DB::table($this->permissionTable('model_has_roles'))->insertOrIgnore($batch);
+                DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))->insertOrIgnore($batch);
             }
 
             foreach (array_chunk($permissions, 100) as $batch) {
-                DB::table($this->permissionTable('model_has_permissions'))->insertOrIgnore($batch);
+                DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))->insertOrIgnore($batch);
             }
         });
 
