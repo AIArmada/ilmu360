@@ -7,8 +7,10 @@ namespace App\Features\Communications\Actions\Inbox;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Communications\Features\Inbox\Actions\ManageInboxEntries;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
+use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\UserMorphType;
 use App\Shared\Signals\SignalRecorder;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class MarkAllNotificationInboxMessagesReadAction
@@ -20,11 +22,14 @@ final readonly class MarkAllNotificationInboxMessagesReadAction
         private ManageInboxEntries $notificationInboxService,
         private SignalRecorder $signals,
         private UserMorphType $userMorphType,
+        private AccountDirectory $accounts,
     ) {}
 
     public function handle(string $accountId): int
     {
-        return OwnerContext::withOwner(null, function () use ($accountId): int {
+        return DB::transaction(fn (): int => OwnerContext::withOwner(null, function () use ($accountId): int {
+            $this->accounts->lockForUpdate($accountId);
+
             $recipient = $this->resolveRecipient->handle($accountId);
             $unreadMessages = NotificationInbox::query()
                 ->where('recipient_type', $this->userMorphType->morphClass())
@@ -50,6 +55,6 @@ final readonly class MarkAllNotificationInboxMessagesReadAction
             }
 
             return $updated;
-        });
+        }));
     }
 }

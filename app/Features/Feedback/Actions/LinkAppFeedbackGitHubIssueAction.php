@@ -71,6 +71,11 @@ class LinkAppFeedbackGitHubIssueAction
             return null;
         }
 
+        if (strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
+            return null;
+        }
+
         $host = strtolower((string) ($parts['host'] ?? ''));
 
         if (! in_array($host, ['github.com', 'www.github.com'], true)) {
@@ -90,6 +95,8 @@ class LinkAppFeedbackGitHubIssueAction
             return null;
         }
 
-        return (int) $matches[3];
+        $number = filter_var($matches[3], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        return is_int($number) ? $number : null;
     }
 }

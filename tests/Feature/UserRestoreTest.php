@@ -1414,3 +1414,22 @@ it('ignores malformed share profile and child snapshot identifiers', function ()
 
     expect(Affiliate::query()->withoutOwnerScope()->where('code', 'snapshot-shape-test')->count())->toBe(1);
 });
+
+it('preserves live communication destinations when restoring an older snapshot', function (): void {
+    $user = User::factory()->create();
+    $destination = createTestRecord(\AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination::class, [
+        'recipient_type' => $user->getMorphClass(),
+        'recipient_id' => $user->getKey(),
+        'channel' => 'push',
+        'address' => 'restore-live-installation',
+        'external_id' => 'original-token',
+        'status' => 'active',
+    ]);
+    $action = app(\App\Features\Communications\Actions\ManageCommunicationsAccountLifecycleAction::class);
+    $snapshot = $action->snapshot((string) $user->getKey());
+    $destination->forceFill(['external_id' => 'live-token'])->save();
+
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    expect($destination->fresh()->external_id)->toBe('live-token');
+});

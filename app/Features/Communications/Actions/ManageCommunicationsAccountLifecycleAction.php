@@ -9,6 +9,7 @@ use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestin
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Shared\Auth\UserMorphType;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 /**
  * Preserves account communication preferences, destinations and inboxes
@@ -61,7 +62,11 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     {
         $preference = $snapshot['notification_setting'] ?? null;
 
-        if (is_array($preference) && $this->belongsToAccount($preference, $accountId)) {
+        if (is_array($preference) && $this->belongsToAccount($preference, $accountId)
+            && ($preference['channel'] ?? null) === null
+            && ($preference['category'] ?? null) === null
+            && ($preference['scope_type'] ?? null) === null
+            && ! $this->basePreferenceQuery($accountId)->exists()) {
             $this->restorePreference($preference);
         }
 
@@ -102,6 +107,10 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     /** @param array<string, mixed> $attributes */
     private function restorePreference(array $attributes): void
     {
+        if (CommunicationPreference::query()->whereKey($attributes['id'])->exists()) {
+            return;
+        }
+
         $preference = new CommunicationPreference;
         $preference->timestamps = false;
         $preference->forceFill($attributes);
@@ -111,6 +120,10 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     /** @param array<string, mixed> $attributes */
     private function restoreDestination(array $attributes): void
     {
+        if (CommunicationDestination::query()->whereKey($attributes['id'])->exists()) {
+            return;
+        }
+
         $destination = new CommunicationDestination;
         $destination->timestamps = false;
         $destination->forceFill($attributes);
@@ -120,6 +133,10 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     /** @param array<string, mixed> $attributes */
     private function restoreInbox(array $attributes): void
     {
+        if (NotificationInbox::query()->whereKey($attributes['id'])->exists()) {
+            return;
+        }
+
         $inbox = new NotificationInbox;
         $inbox->timestamps = false;
         $inbox->forceFill($attributes);
@@ -129,7 +146,9 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     /** @param array<string, mixed> $attributes */
     private function belongsToAccount(array $attributes, string $accountId): bool
     {
-        return ($attributes['recipient_type'] ?? null) === $this->userMorphClass()
+        return is_string($attributes['id'] ?? null)
+            && Str::isUuid($attributes['id'])
+            && ($attributes['recipient_type'] ?? null) === $this->userMorphClass()
             && ($attributes['recipient_id'] ?? null) === $accountId;
     }
 

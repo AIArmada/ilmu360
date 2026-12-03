@@ -73,3 +73,14 @@ it('returns null for unknown accounts and exposes the account type for known one
 
     expect(app(AccountDirectory::class)->accountType((string) $user->getKey()))->toBe('user');
 });
+
+it('returns empty read results for malformed account identifiers', function (): void {
+    $directory = app(AccountDirectory::class);
+
+    expect($directory->resolveNotifiable('invalid-id'))->toBeNull()
+        ->and($directory->exists('invalid-id'))->toBeFalse()
+        ->and($directory->profile('invalid-id'))->toBeNull()
+        ->and($directory->record('invalid-id'))->toBeNull()
+        ->and($directory->roles('invalid-id'))->toBeEmpty()
+        ->and($directory->accountType('invalid-id'))->toBeNull();
+});

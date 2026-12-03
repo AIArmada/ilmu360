@@ -32,7 +32,7 @@ final class SyncSystemEmailDestinationAction
         $current = CommunicationDestination::query()
             ->where($recipientKeys)
             ->where('channel', NotificationChannel::Email->value)
-            ->get()
+            ->lazyById(100)
             ->first(fn (CommunicationDestination $destination): bool => $destination->address === $recipient->email);
 
         $attributes = [

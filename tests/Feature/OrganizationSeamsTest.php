@@ -189,3 +189,17 @@ it('transfers organization ownership through the command boundary', function ():
     expect($roles->get($newOwnerId))->toBe(MemberRole::Owner->spatieRoleName())
         ->and($roles->get($ownerId))->toBe(MemberRole::Admin->spatieRoleName());
 });
+
+it('resolves organization slugs without sending non-UUID values to the primary key query', function (): void {
+    $owner = User::factory()->create();
+    $ownerId = (string) $owner->getKey();
+    $organization = app(OrganizationCommands::class)->create($ownerId, ['name' => 'Slug Boundary Organization']);
+    $access = app(OrganizationAccess::class);
+
+    expect($access->find($organization->slug)?->id)->toBe($organization->id)
+        ->and($access->findForAccount($ownerId, $organization->slug)?->id)->toBe($organization->id)
+        ->and($access->find('nonexistent-slug'))->toBeNull()
+        ->and($access->findForAccount('invalid-id', $organization->slug))->toBeNull()
+        ->and($access->can($ownerId, 'invalid-id', 'organization.view'))->toBeFalse()
+        ->and(app(OrganizationWorkspace::class)->membersFor('invalid-id'))->toBeEmpty();
+});

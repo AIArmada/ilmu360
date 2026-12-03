@@ -4,6 +4,7 @@ use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestin
 use App\Features\Communications\Actions\FindPushDestinationByInstallationAction;
 use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Api\PushDestinationManagement;
+use App\Features\Communications\Api\PushDestinationDetails;
 use App\Features\Communications\Api\PushDestinationSnapshot;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
@@ -166,4 +167,20 @@ it('finds encrypted push installations across batches without matching another a
     expect($lookup->handle($accountId, 'installation-101')?->external_id)->toBe('token-101')
         ->and($lookup->handle($accountId, 'foreign-installation'))->toBeNull()
         ->and($lookup->handle((string) $otherAccount->getKey(), 'foreign-installation')?->getKey())->toBe($foreign->getKey());
+});
+
+it('reuses an installation across registrations and isolates the same installation on another account', function (): void {
+    $account = User::factory()->create();
+    $other = User::factory()->create();
+    $management = app(PushDestinationManagement::class);
+    $details = new PushDestinationDetails('android', 'first-token', '1.0', 'Phone', 'ms', 'Asia/Kuala_Lumpur', null);
+    $updated = new PushDestinationDetails('android', 'second-token', '1.1', 'Phone', 'ms', 'Asia/Kuala_Lumpur', null);
+    $first = $management->register((string) $account->getKey(), 'shared-installation', $details);
+    $second = $management->register((string) $account->getKey(), 'shared-installation', $updated);
+    $foreign = $management->register((string) $other->getKey(), 'shared-installation', $details);
+
+    expect($second->id)->toBe($first->id)
+        ->and($second->fcmToken)->toBe('second-token')
+        ->and($foreign->id)->not->toBe($first->id)
+        ->and($management->removeById((string) $account->getKey(), 'invalid-uuid'))->toBeFalse();
 });
