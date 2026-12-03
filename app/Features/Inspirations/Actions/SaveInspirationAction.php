@@ -6,11 +6,13 @@ namespace App\Features\Inspirations\Actions;
 
 use App\Features\Inspirations\Enums\InspirationCategory;
 use App\Features\Inspirations\Models\Inspiration;
+use App\Features\Inspirations\Support\InspirationLocales;
 use App\Platform\Media\MediaCollectionSync;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class SaveInspirationAction
 {
@@ -57,7 +59,9 @@ final readonly class SaveInspirationAction
             'status' => $status,
         ]);
 
-        $inspiration->save();
+        if (! $inspiration->save()) {
+            throw new RuntimeException('Inspiration was not persisted.');
+        }
 
         if (($data['clear_main'] ?? false) === true) {
             $this->mediaCollectionSync->clearCollection($inspiration, 'main');
@@ -92,7 +96,7 @@ final readonly class SaveInspirationAction
         $locale = $this->normalizeRequiredString($value, 'locale');
 
         validator(['locale' => $locale], [
-            'locale' => ['required', 'string', Rule::in($this->supportedLocales())],
+            'locale' => ['required', 'string', Rule::in(InspirationLocales::supported())],
         ])->validate();
 
         return $locale;
@@ -100,7 +104,7 @@ final readonly class SaveInspirationAction
 
     private function defaultLocale(): string
     {
-        $supportedLocales = $this->supportedLocales();
+        $supportedLocales = InspirationLocales::supported();
         $appLocale = app()->getLocale();
 
         if (in_array($appLocale, $supportedLocales, true)) {
@@ -108,24 +112,6 @@ final readonly class SaveInspirationAction
         }
 
         return $supportedLocales[0] ?? 'ms';
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function supportedLocales(): array
-    {
-        $locales = config('app.supported_locales', []);
-
-        if (! is_array($locales) || $locales === []) {
-            return ['ms'];
-        }
-
-        if (array_is_list($locales)) {
-            return array_values(array_filter($locales, static fn (mixed $locale): bool => is_string($locale) && $locale !== ''));
-        }
-
-        return array_values(array_filter(array_keys($locales), static fn (mixed $locale): bool => is_string($locale) && $locale !== ''));
     }
 
     private function normalizeRequiredString(mixed $value, string $field): string

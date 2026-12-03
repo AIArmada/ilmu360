@@ -7,6 +7,7 @@ namespace App\Features\Inspirations\Actions;
 use App\Features\Inspirations\Models\Inspiration;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class ToggleInspirationStatusAction
 {
@@ -34,10 +35,10 @@ final readonly class ToggleInspirationStatusAction
             DB::transaction(function () use ($id): void {
                 $current = Inspiration::query()->whereKey($id)->lockForUpdate()->first();
 
-                if ($current !== null) {
-                    $current->update([
-                        'status' => (string) $current->status === 'active' ? 'inactive' : 'active',
-                    ]);
+                if ($current === null || ! $current->update([
+                    'status' => (string) $current->status === 'active' ? 'inactive' : 'active',
+                ])) {
+                    throw new RuntimeException('Inspiration status was not persisted.');
                 }
             });
         }

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Features\Inspirations\EntryPoints\Http;
 
 use App\Features\Inspirations\Api\InspirationReader;
+use App\Features\Inspirations\Support\InspirationLocales;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\ValidationException;
 
 final class RandomInspirationController extends Controller
 {
@@ -37,12 +39,14 @@ final class RandomInspirationController extends Controller
 
     private function normalizedLocale(mixed $value): ?string
     {
-        if (! is_string($value)) {
+        if ($value === null) {
             return null;
         }
 
-        $normalized = trim($value);
+        if (! is_string($value) || ! InspirationLocales::supports(trim($value))) {
+            throw ValidationException::withMessages(['locale' => __('The selected locale is invalid.')]);
+        }
 
-        return $normalized === '' ? null : $normalized;
+        return trim($value);
     }
 }

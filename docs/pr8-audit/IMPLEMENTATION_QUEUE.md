@@ -20,9 +20,9 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | READY | [Specification](agents/02-findings.md#a02-001) |
 | A04-001 | 04 | Medium | Validate referral revocation identifiers before SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-001--validate-referral-revocation-ids-before-sql) |
 | A04-002 | 04 | Medium | Bound member referral history retrieval | READY | [Specification](agents/04-findings.md#a04-002--bound-member-referral-history-retrieval) |
-| A08-001 | 08 | Medium | Reject vetoed inspiration mutations before reporting success | READY | [Specification](agents/08-findings.md#a08-001--reject-vetoed-inspiration-mutations-before-reporting-success) |
+| A08-001 | 08 | Medium | Reject vetoed inspiration mutations before reporting success | IMPLEMENTED | [Specification](agents/08-findings.md#a08-001--reject-vetoed-inspiration-mutations-before-reporting-success) |
 | A08-002 | 08 | Medium | Make inspiration record and media mutation failure-safe | READY | [Specification](agents/08-findings.md#a08-002--make-inspiration-record-and-media-mutation-failure-safe) |
-| A08-003 | 08 | Medium | Bound public inspiration locale cache cardinality | READY | [Specification](agents/08-findings.md#a08-003--bound-public-inspiration-locale-cache-cardinality) |
+| A08-003 | 08 | Medium | Bound public inspiration locale cache cardinality | IMPLEMENTED | [Specification](agents/08-findings.md#a08-003--bound-public-inspiration-locale-cache-cardinality) |
 | A12-001 | 12 | Low | Reject ambiguous MCP documentation preflight session identities | READY | [Specification](agents/12-findings.md#a12-001--reject-ambiguous-mcp-documentation-preflight-session-identities) |
 | A03-001 | 03 | High | Enforce the password second factor before mobile token issuance | READY | [Specification](agents/03-findings.md#a03-001--enforce-the-password-second-factor-before-mobile-token-issuance) |
 | A03-002 | 03 | Medium | Bound verification-email resend requests | READY | [Specification](agents/03-findings.md#a03-002--bound-verification-email-resend-requests) |
