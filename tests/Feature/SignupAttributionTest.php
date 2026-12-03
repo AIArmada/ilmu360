@@ -254,7 +254,7 @@ it('rejects malformed signup attribution UUIDs without issuing invalid PostgreSQ
 
     expect($attributions->findForAccount('malformed'))->toBeNull()
         ->and($attributions->lockForAccount('malformed'))->toBeNull()
-        ->and($attributions->confirmedReferralAccountIds('malformed'))->toBe([]);
+        ->and($attributions->confirmedReferralAccountIds('malformed'))->toBeEmpty();
 
     $user = User::factory()->create();
     $attribution = recordSignupAttribution($user, new SignupAttributionContext(referralInviteId: 'malformed'));

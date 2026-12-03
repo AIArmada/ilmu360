@@ -465,8 +465,8 @@ it('does not report successful inspiration mutations when model events veto them
     $inspiration = Inspiration::factory()->create(['title' => 'Original', 'status' => 'active']);
     $original = $inspiration->getAttributes();
 
-    \Illuminate\Support\Facades\Event::listen('eloquent.saving: '.Inspiration::class, static fn (): bool => false);
-    \Illuminate\Support\Facades\Event::listen('eloquent.deleting: '.Inspiration::class, static fn (): bool => false);
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.Inspiration::class, static fn (): bool => false);
+    Illuminate\Support\Facades\Event::listen('eloquent.deleting: '.Inspiration::class, static fn (): bool => false);
 
     expect(fn () => app(SaveInspirationAction::class)->handle(['title' => 'Changed', 'clear_main' => true], $inspiration))
         ->toThrow(RuntimeException::class, 'Inspiration was not persisted.')
@@ -474,25 +474,25 @@ it('does not report successful inspiration mutations when model events veto them
         ->toThrow(RuntimeException::class, 'Inspiration was not persisted.')
         ->and(fn () => app(ToggleInspirationStatusAction::class)->handle($inspiration))
         ->toThrow(RuntimeException::class, 'Inspiration status was not persisted.')
-        ->and(fn () => app(\App\Features\Inspirations\Actions\DeleteInspirationAction::class)->handle($inspiration))
+        ->and(fn () => app(App\Features\Inspirations\Actions\DeleteInspirationAction::class)->handle($inspiration))
         ->toThrow(RuntimeException::class, 'Inspiration was not deleted.')
         ->and($inspiration->fresh()->getAttributes())->toBe($original);
 });
 
 it('rejects unsupported inspiration locales before any discovery cache fill', function (): void {
-    $cache = Mockery::mock(\App\Shared\Cache\DiscoveryCache::class);
+    $cache = Mockery::mock(App\Shared\Cache\DiscoveryCache::class);
     $cache->shouldNotReceive('remember');
-    $reader = new \App\Features\Inspirations\Queries\DatabaseInspirationReader($cache);
+    $reader = new App\Features\Inspirations\Queries\DatabaseInspirationReader($cache);
 
     foreach (range(1, 20) as $number) {
         expect($reader->random('unsupported-'.$number))->toBeNull();
     }
 
     expect($reader->random(str_repeat('x', 1000)))->toBeNull();
-    $controller = new \App\Features\Inspirations\EntryPoints\Http\RandomInspirationController($reader);
+    $controller = new App\Features\Inspirations\EntryPoints\Http\RandomInspirationController($reader);
 
-    expect(fn () => $controller(\Illuminate\Http\Request::create('/?locale[]=invalid')))
+    expect(fn () => $controller(Illuminate\Http\Request::create('/?locale[]=invalid')))
         ->toThrow(ValidationException::class)
-        ->and(fn () => $controller(\Illuminate\Http\Request::create('/?locale=unsupported')))
+        ->and(fn () => $controller(Illuminate\Http\Request::create('/?locale=unsupported')))
         ->toThrow(ValidationException::class);
 });
