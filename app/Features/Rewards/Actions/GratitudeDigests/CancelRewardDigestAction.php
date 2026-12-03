@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Cancel or recalculate pending digest material.
@@ -127,10 +128,12 @@ final readonly class CancelRewardDigestAction
                 $recomputed['delivery'] = $delivery;
             }
 
-            $locked->forceFill([
+            if (! $locked->forceFill([
                 'status' => RewardsModel::SLOT_PLANNED,
                 'payload' => $recomputed,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reward digest state could not be saved.');
+            }
 
             return $locked->refresh();
         });
@@ -192,10 +195,12 @@ final readonly class CancelRewardDigestAction
         $payload = (array) ($slot->getAttribute('payload') ?? []);
         $payload['cancellation'] = ['at' => $now->toIso8601String(), 'reason' => $reason];
 
-        $slot->forceFill([
+        if (! $slot->forceFill([
             'status' => RewardsModel::SLOT_CANCELLED,
             'payload' => $payload,
             'cancelled_at' => $now,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Reward digest state could not be saved.');
+        }
     }
 }

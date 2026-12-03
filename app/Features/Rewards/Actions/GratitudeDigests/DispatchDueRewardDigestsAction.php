@@ -18,6 +18,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Dispatch due gratitude digests and reconcile sending ones.
@@ -135,7 +136,9 @@ final readonly class DispatchDueRewardDigestsAction
             }
 
             if ($this->inQuietHours($now, $policy->quietHoursStart, $policy->quietHoursEnd, $policy->timezone)) {
-                $slot->forceFill(['updated_at' => $now])->save();
+                if (! $slot->forceFill(['updated_at' => $now])->save()) {
+                    throw new RuntimeException('Reward digest state could not be saved.');
+                }
 
                 return 'skipped';
             }
@@ -168,7 +171,9 @@ final readonly class DispatchDueRewardDigestsAction
                 $recomputed['delivery'] = $delivery;
             }
 
-            $slot->forceFill(['payload' => $recomputed])->save();
+            if (! $slot->forceFill(['payload' => $recomputed])->save()) {
+                throw new RuntimeException('Reward digest state could not be saved.');
+            }
 
             $summary = [
                 'text' => (string) ($recomputed['text'] ?? ''),
@@ -204,10 +209,12 @@ final readonly class DispatchDueRewardDigestsAction
                 return 'cancelled';
             }
 
-            $slot->forceFill([
+            if (! $slot->forceFill([
                 'status' => RewardsModel::SLOT_SENDING,
                 'communication_id' => $communication->communicationId,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reward digest state could not be saved.');
+            }
 
             return 'dispatched';
         });
@@ -235,7 +242,9 @@ final readonly class DispatchDueRewardDigestsAction
             if (! $communication instanceof ManagedCommunicationSnapshot) {
                 // Defensive: the bound aggregate vanished; requeue so the
                 // next claim adopts-or-creates afresh.
-                $slot->forceFill(['status' => RewardsModel::SLOT_PLANNED])->save();
+                if (! $slot->forceFill(['status' => RewardsModel::SLOT_PLANNED])->save()) {
+                    throw new RuntimeException('Reward digest state could not be saved.');
+                }
 
                 return 'skipped';
             }
@@ -252,11 +261,13 @@ final readonly class DispatchDueRewardDigestsAction
                     'channels' => $outcomes,
                 ]);
 
-                $slot->forceFill([
+                if (! $slot->forceFill([
                     'status' => RewardsModel::SLOT_SENT,
                     'payload' => $payload,
                     'sent_at' => $now,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Reward digest state could not be saved.');
+                }
 
                 return 'reconciled';
             }
@@ -277,21 +288,27 @@ final readonly class DispatchDueRewardDigestsAction
 
                     if ($escapes > self::MAX_STALLED_ESCAPES) {
                         $payload['cancellation'] = ['at' => $now->toIso8601String(), 'reason' => 'delivery-stalled'];
-                        $slot->forceFill([
+                        if (! $slot->forceFill([
                             'status' => RewardsModel::SLOT_CANCELLED,
                             'payload' => $payload,
                             'cancelled_at' => $now,
-                        ])->save();
+                        ])->save()) {
+                            throw new RuntimeException('Reward digest state could not be saved.');
+                        }
 
                         return 'cancelled';
                     }
 
-                    $slot->forceFill([
+                    if (! $slot->forceFill([
                         'status' => RewardsModel::SLOT_PLANNED,
                         'payload' => $payload,
-                    ])->save();
+                    ])->save()) {
+                        throw new RuntimeException('Reward digest state could not be saved.');
+                    }
                 } else {
-                    $slot->forceFill(['updated_at' => $now])->save();
+                    if (! $slot->forceFill(['updated_at' => $now])->save()) {
+                        throw new RuntimeException('Reward digest state could not be saved.');
+                    }
                 }
 
                 return 'skipped';
@@ -307,19 +324,23 @@ final readonly class DispatchDueRewardDigestsAction
 
             if ($attempts >= self::MAX_DELIVERY_ATTEMPTS) {
                 $payload['cancellation'] = ['at' => $now->toIso8601String(), 'reason' => 'delivery-failed'];
-                $slot->forceFill([
+                if (! $slot->forceFill([
                     'status' => RewardsModel::SLOT_CANCELLED,
                     'payload' => $payload,
                     'cancelled_at' => $now,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Reward digest state could not be saved.');
+                }
 
                 return 'cancelled';
             }
 
-            $slot->forceFill([
+            if (! $slot->forceFill([
                 'status' => RewardsModel::SLOT_PLANNED,
                 'payload' => $payload,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Reward digest state could not be saved.');
+            }
 
             return 'skipped';
         });
@@ -333,11 +354,13 @@ final readonly class DispatchDueRewardDigestsAction
         $payload = (array) ($slot->getAttribute('payload') ?? []);
         $payload['cancellation'] = ['at' => $now->toIso8601String(), 'reason' => $reason];
 
-        $slot->forceFill([
+        if (! $slot->forceFill([
             'status' => RewardsModel::SLOT_CANCELLED,
             'payload' => $payload,
             'cancelled_at' => $now,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Reward digest state could not be saved.');
+        }
     }
 
     private function inQuietHours(
