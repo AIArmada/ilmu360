@@ -17,3 +17,28 @@ Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](
 ## Checkpoints
 
 Record actual reviewed coverage, commits, commands/results, blockers and remaining scope here. Keep file-level status in the TSV; do not mark all files reviewed based on a partial pass.
+
+### A08-001 — Reject vetoed inspiration mutations before reporting success
+
+Severity: Medium. State: READY (held for Wave 2).
+Evidence: `SaveInspirationAction::handle` ignores the boolean result of `save()` and immediately invokes media clearing/replacement. A vetoed edit can therefore change media despite the record save being rejected, and a vetoed create can return an unpersisted model. `DeleteInspirationAction::handle` ignores the result of `delete()`, while the Filament edit header callback unconditionally returns true. `ToggleInspirationStatusAction::handleMany` ignores the result of `update()`. Existing tests exercise successful mutations and authorization but not model event vetoes.
+Implementation: check actual mutation outcomes and raise a controlled exception on false before any dependent action or success notification. Preserve authorization, batching, deduplication and locking. Do not interpret a missing row as a successful toggle without evaluating existing semantics. Reuse the app's established veto-failure conventions; avoid adding legacy paths. Review database/media transaction handling separately as part of A08-002.
+Regression: extend `tests/Feature/InspirationTest.php` with saving/updating/deleting event vetoes, assert persisted values and original media remain unchanged, a failed create does not report success, and normal create/edit/toggle/delete still works.
+
+### A08-002 — Make inspiration record and media mutation failure-safe
+
+Severity: Medium. State: READY (held for Wave 2).
+Evidence: `SaveInspirationAction::handle` saves the record, may clear the current main media, then attempts file replacement. These operations have no action-level transaction/compensation. A failed replacement after record save or explicit clear can leave changed record data or lost original media. `EloquentMediaCollectionSync` has rollback cleanup for new files, but deleting old files can be irreversible; a database transaction alone is insufficient. Filament and generic API call the action through different paths.
+Implementation: validate all input before persistence, ensure the canonical action owns consistent transaction and media replacement semantics for both entry points; stage or add and verify the replacement before irreversibly deleting existing media. Coordinate with Platform media owner to use existing rollback cleanup and safe deletion mechanisms. Preserve single-file semantics, explicit clear, no-op omission and file validation. Do not introduce a parallel media API. If the current shared helper cannot guarantee rollback of old file deletion, document the precise limitation and coordinate one canonical correction.
+Regression: simulate exceptions during storage/replacement and cleanup; assert no partially committed record or irreversibly lost original media on failed mutation and no orphaned newly uploaded files; verify normal replacement and clear across action/API/Filament coverage.
+
+### A08-003 — Bound public inspiration locale cache cardinality
+
+Severity: Medium (availability/performance). State: READY (held for Wave 2).
+Evidence: `RandomInspirationController::normalizedLocale` accepts any nonempty string, and `DatabaseInspirationReader::random` incorporates that raw value into the discovery cache key and database query. `ManagedDiscoveryCache::remember` also creates a per-key fill lock. Unsupported locale requests can force arbitrarily many cache entries/DB misses, while the writer only allows configured locales. Config currently declares seven supported locales.
+Implementation: validate/normalize the requested locale against the canonical supported-locale configuration before building a cache key or executing the query, including direct reader calls. Explicit invalid locale should produce a controlled validation response or no result consistent with the public API contract; never silently serve content in a different requested locale. Keep default application locale behavior, active rehydration constraints and bounded cache keys. Align the writer and reader with the same supported locale source where appropriate.
+Regression: exercise all supported locales, omitted locale, malformed and oversized inputs and many distinct unsupported values; assert unsupported locales create no per-value cache fill/query and return a controlled response without exposing other locales. Verify valid locale random selection and inactive exclusion.
+
+### Checkpoint — Inspirations
+
+Inspected all 25 feature source/manifest files, config/app.php supported locales, shared discovery cache, media collection sync and existing InspirationTest coverage. Thirteen local files marked REVIEWED; twelve remain IN_PROGRESS for mutation, visibility, shared media/renderer and admin resource boundary verification. Three findings documented. No production changes or tests executed.
