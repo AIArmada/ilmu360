@@ -370,6 +370,7 @@
                                     :schedule-leaf="$scheduleLeaf"
                                     :saved-event-ids="$savedEventIds"
                                     :is-going="$isGoing"
+                            :reactive-engagement="true"
                                     signal-component="event_detail_schedule"
                                     testid-prefix="event-detail-schedule-card"
                                     :wire-key="'event-detail-schedule-'.$scheduleLeaf->entityType().'-'.$scheduleLeaf->id()"

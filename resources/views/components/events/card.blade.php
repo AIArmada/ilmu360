@@ -12,6 +12,7 @@
     'sessions' => [],
     'isSaved' => false,
     'isGoing' => false,
+    'reactiveEngagement' => false,
     'statusLabel' => null,
     'statusClass' => '',
     'formatLabel' => null,

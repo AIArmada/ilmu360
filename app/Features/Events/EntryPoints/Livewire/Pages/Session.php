@@ -31,12 +31,21 @@ class Session extends Occurrence
     {
         $this->loadOccurrencePage($event, $occurrenceSlug);
         $this->loadSessionPage($sessionSlug);
+        $this->pageGraphLoaded = true;
     }
 
-    public function hydrate(): void
+    protected function hydrateEngagementScope(): void
+    {
+        parent::hydrateEngagementScope();
+        $session = $this->occurrence->sessions()->whereKey($this->session->getKey())->firstOrFail();
+        abort_unless(PublicSchedulePolicy::isMeaningfulSession($session), 404);
+        $this->session = $session;
+    }
+
+    protected function reloadPageGraph(): void
     {
         $sessionId = (string) $this->session->getKey();
-        parent::hydrate();
+        parent::reloadPageGraph();
         $this->loadSessionPage('', $sessionId);
     }
 
@@ -103,6 +112,8 @@ class Session extends Occurrence
 
     public function render(): View
     {
+        $this->ensurePageGraph();
+
         return view('livewire.pages.events.session');
     }
 
