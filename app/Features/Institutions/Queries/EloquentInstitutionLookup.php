@@ -21,8 +21,8 @@ use App\Shared\Directory\DirectoryOption;
 use App\Shared\Directory\FollowableSubject;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final readonly class EloquentInstitutionLookup implements InstitutionLookup
 {
