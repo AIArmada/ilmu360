@@ -158,16 +158,16 @@ it('rolls back a vetoed account deletion and clears the captured snapshot', func
 it('captures account deletion in global context and restores owned events', function (): void {
     $account = User::factory()->create();
     $ambient = User::factory()->create();
-    $event = \App\Features\Events\Models\Event::factory()->create();
+    $event = App\Features\Events\Models\Event::factory()->create();
     $event->forceFill(['owner_type' => $account->getMorphClass(), 'owner_id' => $account->getKey()])->saveQuietly();
 
     config()->set(['events.owner.enabled' => true, 'events.owner.include_global' => false]);
 
-    \AIArmada\CommerceSupport\Support\OwnerContext::withOwner($ambient, function () use ($account): void {
+    AIArmada\CommerceSupport\Support\OwnerContext::withOwner($ambient, function () use ($account): void {
         expect($account->delete())->toBeTrue();
     });
 
-    \AIArmada\CommerceSupport\Support\OwnerContext::withOwner(null, function () use ($account, $event): void {
+    AIArmada\CommerceSupport\Support\OwnerContext::withOwner(null, function () use ($account, $event): void {
         $deleted = DeletedModel::query()->where('key', $account->getKey())->firstOrFail();
         expect($deleted->values['deleted_relations_snapshot']['events']['owned_event_ids'])->toContain($event->getKey())
             ->and($event->fresh()?->owner_id)->toBeNull();

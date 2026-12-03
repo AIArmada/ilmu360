@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Mcp\EntryPoints\Mcp\Methods;
 
+use App\Features\Mcp\Services\McpDocumentationContext;
 use App\Features\Mcp\Services\MemberMcpDocumentationPreflight;
 use App\Features\Mcp\Services\MemberVerifiedDocumentationCatalog;
-use App\Features\Mcp\Services\McpDocumentationContext;
 use App\Platform\Mcp\Methods\Concerns\BuildsToolJsonRpcResponse;
 use App\Platform\Mcp\Methods\Concerns\LogsMcpToolExecution;
 use Generator;

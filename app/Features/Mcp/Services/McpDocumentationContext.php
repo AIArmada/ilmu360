@@ -60,7 +60,7 @@ final class McpDocumentationContext
             }
 
             if (! in_array($segment, ['sessionid', 'mcpsessionid'], true)
-                && ! ($segment === 'id' && in_array($parent, ['session', 'mcpsession'], true))) {
+                && ($segment !== 'id' || ! in_array($parent, ['session', 'mcpsession'], true))) {
                 continue;
             }
 
