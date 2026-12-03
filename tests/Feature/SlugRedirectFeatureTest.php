@@ -792,7 +792,7 @@ it('records redirect usage through one atomic update without loading the model',
     $connection->enableQueryLog();
 
     try {
-        app(\App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle((string) $redirect->getKey());
+        app(App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle((string) $redirect->getKey());
         $queries = $connection->getQueryLog();
     } finally {
         $connection->disableQueryLog();
