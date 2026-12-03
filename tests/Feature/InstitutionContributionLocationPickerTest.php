@@ -1448,7 +1448,7 @@ it('stages visitor donation QR uploads and attaches them on approval', function 
 
     $visitor = User::factory()->create();
     $reviewer = User::factory()->create();
-    $reviewer->assignRole('admin');
+    $reviewer->assignRole(Role::findOrCreate('admin', 'web'));
     $institution = Institution::factory()->create(['status' => 'verified']);
     giveInstitutionStoredMapsPlace($institution);
 
@@ -1775,7 +1775,7 @@ it('clears staged donation QR media when a contribution request is rejected', fu
 
     $visitor = User::factory()->create();
     $reviewer = User::factory()->create();
-    $reviewer->assignRole('admin');
+    $reviewer->assignRole(Role::findOrCreate('admin', 'web'));
     $institution = Institution::factory()->create(['status' => 'verified']);
     giveInstitutionStoredMapsPlace($institution);
 

@@ -56,7 +56,7 @@ final readonly class PlanRewardGratitudeDigestAction
     ) {}
 
     /**
-     * @param  list<string>  $categories
+     * @param  array<array-key, mixed>  $categories
      */
     public function handle(
         string $recipientType,
@@ -68,11 +68,21 @@ final readonly class PlanRewardGratitudeDigestAction
             throw new InvalidArgumentException('Gratitude digests address user recipients only.');
         }
 
-        if (array_any($categories, static fn (mixed $category): bool => ! is_string($category))) {
+        if (! array_is_list($categories)) {
             throw new InvalidArgumentException('Digest categories must be a list of strings.');
         }
 
-        $merged = array_values(array_unique($categories));
+        $validated = [];
+
+        foreach ($categories as $category) {
+            if (! is_string($category)) {
+                throw new InvalidArgumentException('Digest categories must be a list of strings.');
+            }
+
+            $validated[] = $category;
+        }
+
+        $merged = array_values(array_unique($validated));
 
         if ($merged === [] || count($merged) > 3) {
             throw new InvalidArgumentException('Digest categories must be an explicit list of 1..3 entries.');

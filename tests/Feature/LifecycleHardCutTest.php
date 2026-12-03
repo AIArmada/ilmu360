@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Actions\CancelContributionRequestAction;
 use App\Features\Contributions\Actions\RejectContributionRequestAction;
@@ -45,7 +46,7 @@ it('sets cancelled_at when cancelling an event', function () {
 it('records distinct contribution request timestamps', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
-    $reviewer->assignRole('admin');
+    $reviewer->assignRole(Role::findOrCreate('admin', 'web'));
 
     $person = Person::factory()->create(['status' => 'verified', 'name' => 'Original']);
 

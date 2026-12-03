@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\References\Models\ReferenceContributor;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
@@ -492,7 +493,7 @@ it('exposes selectable authors through the reference authors catalog', function 
 it('applies contribution author updates through approval', function (): void {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
-    $reviewer->assignRole('admin');
+    $reviewer->assignRole(Role::findOrCreate('admin', 'web'));
     $author = referenceAuthorPerson('Contribution Author');
 
     $reference = Reference::factory()->create([

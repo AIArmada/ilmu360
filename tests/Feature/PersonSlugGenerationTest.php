@@ -2,6 +2,7 @@
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
@@ -198,7 +199,7 @@ it('renumbers remaining person duplicates when a peer is renamed out of the grou
     $country = createPersonSlugCountry();
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
-    $reviewer->assignRole('admin');
+    $reviewer->assignRole(Role::findOrCreate('admin', 'web'));
 
     $request = ContributionRequest::factory()->create([
         'type' => ContributionRequestType::Create,
