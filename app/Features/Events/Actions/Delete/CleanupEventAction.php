@@ -63,14 +63,14 @@ final readonly class CleanupEventAction implements EventDeletion
 
         EventSubmission::query()
             ->where('event_id', $eventId)
-            ->each(static function (EventSubmission $submission): void {
+            ->eachById(static function (EventSubmission $submission): void {
                 $submission->delete();
             });
         $this->eventModeration->deleteReviewsForEvent($eventId);
-        $event->changeAnnouncements()->each(static function ($announcement): void {
+        $event->changeAnnouncements()->eachById(static function ($announcement): void {
             $announcement->delete();
         });
-        $event->mediaLinks()->each(static function ($mediaLink): void {
+        $event->mediaLinks()->eachById(static function ($mediaLink): void {
             $mediaLink->delete();
         });
     }

@@ -64,13 +64,13 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
 
             EventRegistrationParticipant::query()
                 ->where('event_registration_id', $registrationId)
-                ->each(function (EventRegistrationParticipant $participant): void {
+                ->eachById(function (EventRegistrationParticipant $participant): void {
                     EventRegistrationAnswer::query()
                         ->where('event_registration_participant_id', $participant->getKey())
-                        ->each(fn (EventRegistrationAnswer $answer): bool => (bool) $answer->delete());
+                        ->eachById(fn (EventRegistrationAnswer $answer): bool => (bool) $answer->delete());
                     EventCheckin::query()
                         ->where('event_registration_participant_id', $participant->getKey())
-                        ->each(fn (EventCheckin $attendance): bool => (bool) $attendance->delete());
+                        ->eachById(fn (EventCheckin $attendance): bool => (bool) $attendance->delete());
                     $participant->delete();
                 });
         });
@@ -102,8 +102,7 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
 
             $checkinClass::query()
                 ->where('event_id', $eventId)
-                ->get()
-                ->each(static function (Model $checkin): void {
+                ->eachById(static function (Model $checkin): void {
                     $checkin->delete();
                 });
         });

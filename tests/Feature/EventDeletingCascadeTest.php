@@ -11,6 +11,7 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Events\Actions\Delete\DeleteEventAction;
+use App\Features\Events\Api\EventDeletion;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\EventKeyPerson;
@@ -243,4 +244,26 @@ it('detaches members when event is deleted', function () {
     $event->delete();
 
     expect(DB::table('event_members')->where('event_id', $event->id)->exists())->toBeFalse();
+});
+
+it('cleans up event submissions across deletion batches before the vendor cascade', function (): void {
+    $event = Event::factory()->create();
+    $otherEvent = Event::factory()->create();
+    $user = User::factory()->create();
+
+    EventSubmission::factory()->count(1001)->createQuietly([
+        'event_id' => $event->id,
+        'submitter_type' => $user->getMorphClass(),
+        'submitter_id' => $user->id,
+    ]);
+    $otherSubmission = EventSubmission::factory()->create([
+        'event_id' => $otherEvent->id,
+        'submitter_type' => $user->getMorphClass(),
+        'submitter_id' => $user->id,
+    ]);
+
+    OwnerContext::withOwner(null, fn () => app(EventDeletion::class)->cleanup((string) $event->getKey()));
+
+    expect(EventSubmission::query()->where('event_id', $event->id)->count())->toBe(0);
+    $this->assertModelExists($otherSubmission);
 });
