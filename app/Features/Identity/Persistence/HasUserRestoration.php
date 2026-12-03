@@ -44,25 +44,37 @@ trait HasUserRestoration
     #[\Override]
     public function delete()
     {
-        // One canonical deletion boundary: the user-row lock is taken
-        // first and held through snapshot capture, the deletion-hook
-        // cleanup, and the physical row removal in a single transaction
-        // on this model's connection. A guest-claim racing this deletion
-        // takes the same first lock, so it either commits before (and is
-        // revoked inside the cleanup) or observes the deleted user —
-        // never a new active association on a removed claimant. The
-        // hook's own transactions nest as savepoints on the same
-        // connection; snapshot, restore, authentication, and financial
-        // behavior below is unchanged.
-        return DB::transaction(function (): mixed {
-            User::query()->whereKey($this->getKey())->lockForUpdate()->first();
+        $connection = $this->getConnection();
+        $level = $connection->transactionLevel();
+        $connection->beginTransaction();
 
-            if ($this->exists && $this->deletedRelationsSnapshot === []) {
-                $this->captureDeletedRelationsSnapshot();
+        try {
+            $result = OwnerContext::withOwner(null, function (): mixed {
+                $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->first();
+
+                if ($this->exists) {
+                    $this->captureDeletedRelationsSnapshot();
+                }
+
+                return parent::delete();
+            });
+
+            if ($result === false) {
+                $connection->rollBack($level);
+            } else {
+                $connection->commit();
             }
 
-            return parent::delete();
-        });
+            return $result;
+        } catch (\Throwable $exception) {
+            if ($connection->transactionLevel() > $level) {
+                $connection->rollBack($level);
+            }
+
+            throw $exception;
+        } finally {
+            $this->deletedRelationsSnapshot = [];
+        }
     }
 
     /**

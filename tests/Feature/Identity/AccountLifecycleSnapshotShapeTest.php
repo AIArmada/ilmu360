@@ -134,3 +134,62 @@ it('captures owned events in global context and restores only still-ownerless ca
             ->and($unrelated->fresh()->owner_id)->toBeNull();
     });
 });
+
+it('rolls back a vetoed account deletion and clears the captured snapshot', function (): void {
+    $user = User::factory()->create();
+    $search = SavedSearch::factory()->create(['user_id' => $user->getKey()]);
+    $veto = true;
+
+    User::deleting(static function (User $candidate) use ($user, &$veto): ?bool {
+        return $veto && $candidate->is($user) ? false : null;
+    });
+
+    expect($user->delete())->toBeFalse()
+        ->and($user->attributesToKeep()['deleted_relations_snapshot'])->toBe([])
+        ->and($search->fresh()?->user_id)->toBe($user->getKey())
+        ->and(User::query()->whereKey($user->getKey())->exists())->toBeTrue();
+
+    $veto = false;
+    expect($user->delete())->toBeTrue();
+    User::restoreDeletedUser($user->getKey());
+    expect($search->fresh()?->user_id)->toBe($user->getKey());
+});
+
+it('captures account deletion in global context and restores owned events', function (): void {
+    $account = User::factory()->create();
+    $ambient = User::factory()->create();
+    $event = \App\Features\Events\Models\Event::factory()->create();
+    $event->forceFill(['owner_type' => $account->getMorphClass(), 'owner_id' => $account->getKey()])->saveQuietly();
+
+    config()->set(['events.owner.enabled' => true, 'events.owner.include_global' => false]);
+
+    \AIArmada\CommerceSupport\Support\OwnerContext::withOwner($ambient, function () use ($account): void {
+        expect($account->delete())->toBeTrue();
+    });
+
+    \AIArmada\CommerceSupport\Support\OwnerContext::withOwner(null, function () use ($account, $event): void {
+        $deleted = DeletedModel::query()->where('key', $account->getKey())->firstOrFail();
+        expect($deleted->values['deleted_relations_snapshot']['events']['owned_event_ids'])->toContain($event->getKey())
+            ->and($event->fresh()?->owner_id)->toBeNull();
+
+        User::restoreDeletedUser($account->getKey());
+        expect($event->fresh()?->owner_id)->toBe($account->getKey());
+    });
+});
+
+it('does not retain a captured deletion snapshot after an enclosing rollback', function (): void {
+    $user = User::factory()->create();
+    $search = SavedSearch::factory()->create(['user_id' => $user->getKey()]);
+
+    DB::beginTransaction();
+    try {
+        expect($user->delete())->toBeTrue()
+            ->and($user->attributesToKeep()['deleted_relations_snapshot'])->toBe([]);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(User::query()->whereKey($user->getKey())->exists())->toBeTrue()
+        ->and($search->fresh()?->user_id)->toBe($user->getKey())
+        ->and(DeletedModel::query()->where('key', $user->getKey())->exists())->toBeFalse();
+});
