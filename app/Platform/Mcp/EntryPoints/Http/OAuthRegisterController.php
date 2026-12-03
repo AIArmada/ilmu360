@@ -20,15 +20,23 @@ class OAuthRegisterController extends BaseOAuthRegisterController
         $validator = Validator::make($request->all(), [
             'client_name' => ['nullable', 'string', 'min:1', 'max:255', 'required_without:name'],
             'name' => ['nullable', 'string', 'min:1', 'max:255', 'required_without:client_name'],
-            'redirect_uris' => ['required', 'array', 'min:1'],
-            'redirect_uris.*' => ['required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
+            'redirect_uris' => ['required', 'array', 'list', 'min:1', 'max:20'],
+            'redirect_uris.*' => ['bail', 'required', 'string', 'max:2048', 'distinct', function (string $attribute, mixed $value, Closure $fail): void {
                 if (! is_string($value) || ! $this->isValidRedirectUri($value)) {
                     $fail($attribute.' is not a valid URL.');
 
                     return;
                 }
 
-                if (! in_array(parse_url($value, PHP_URL_SCHEME), ['http', 'https'], true)) {
+                $parts = parse_url($value);
+
+                if (! is_array($parts) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) {
+                    $fail($attribute.' must not contain a fragment or user information.');
+
+                    return;
+                }
+
+                if (! in_array($parts['scheme'] ?? null, ['http', 'https'], true)) {
                     return;
                 }
 

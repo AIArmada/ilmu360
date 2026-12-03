@@ -81,3 +81,23 @@ it('renders the Passport authorization screen for a registered MCP client', func
 
     $response->assertOk();
 });
+
+it('rejects invalid or oversized redirect URI registrations without persisting clients', function (array $redirectUris): void {
+    config()->set('mcp.redirect_domains', ['https://chatgpt.com', 'http://localhost']);
+
+    $before = Client::query()->count();
+
+    $this->postJson('/oauth/mcp/register', [
+        'client_name' => 'Invalid redirect registration',
+        'redirect_uris' => $redirectUris,
+    ])->assertStatus(400)->assertJsonPath('error', 'invalid_redirect_uri');
+
+    expect(Client::query()->count())->toBe($before);
+})->with([
+    'too many redirects' => [array_map(static fn (int $index): string => 'https://chatgpt.com/callback/'.$index, range(1, 21))],
+    'oversized redirect' => [['https://chatgpt.com/'.str_repeat('a', 2048)]],
+    'duplicate redirect' => [['https://chatgpt.com/callback', 'https://chatgpt.com/callback']],
+    'fragment' => [['https://chatgpt.com/callback#fragment']],
+    'userinfo' => [['https://user@chatgpt.com/callback']],
+    'non-list' => [['callback' => 'https://chatgpt.com/callback']],
+]);
