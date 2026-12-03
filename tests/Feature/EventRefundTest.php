@@ -344,3 +344,14 @@ it('keeps refunds hidden when the event policy is off', function (): void {
 
     expect(Gate::forUser($buyer)->allows('requestRefund', $registration))->toBeFalse();
 });
+
+it('rejects malformed admission refund identifiers at the command boundary', function (string $field): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create();
+    $registration = Registration::factory()->for($event)->forRegistrant($user)->create();
+    $ids = ['event' => (string) $event->getKey(), 'registration' => (string) $registration->getKey(), 'actor' => (string) $user->getKey()];
+    $ids[$field] = 'invalid';
+
+    expect(fn () => app(AdmissionRefunds::class)->process($ids['event'], $ids['registration'], $ids['actor']))
+        ->toThrow(InvalidArgumentException::class);
+})->with(['event', 'registration', 'actor']);

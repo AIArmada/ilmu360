@@ -132,7 +132,7 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
         });
 
         if ($resultData['status'] === 'created') {
-            $this->notifier->notifyConfirmed($resultData['checkin_id']);
+            DB::afterCommit(fn () => $this->notifier->notifyConfirmed($resultData['checkin_id']));
         }
 
         return $resultData;

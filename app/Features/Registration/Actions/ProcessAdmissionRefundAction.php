@@ -11,6 +11,8 @@ use AIArmada\Orders\Models\OrderRefund;
 use App\Features\Registration\Api\AdmissionRefunds;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -36,6 +38,10 @@ final readonly class ProcessAdmissionRefundAction implements AdmissionRefunds
         bool $organizerOverride = false,
         ?string $reason = null,
     ): array {
+        if (! Str::isUuid($actorId)) {
+            throw new InvalidArgumentException('Invalid refund actor identifier.');
+        }
+
         $userClass = MorphModelResolver::resolve('user');
 
         /** @var Model $actor */
@@ -61,6 +67,10 @@ final readonly class ProcessAdmissionRefundAction implements AdmissionRefunds
         bool $organizerOverride = false,
         ?string $reason = null,
     ): EventRefundResultData {
+        if (! Str::isUuid($eventId) || ! Str::isUuid($registrationId)) {
+            throw new InvalidArgumentException('Invalid admission refund identifier.');
+        }
+
         return $this->refunds->handle(
             eventId: $eventId,
             registrationId: $registrationId,

@@ -371,3 +371,26 @@ it('rejects preclaim evaluation using a version from another reward program', fu
         (string) $otherVersion->getKey(),
     ))->toThrow(ModelNotFoundException::class);
 });
+
+it('rejects malformed reward program and version identifiers at enrollment boundaries', function (): void {
+    [$program, $version] = RewardCharacterizationFixtures::activeProgram('rw2b-malformed-identity');
+    $user = User::factory()->create();
+    $programId = (string) $program->getKey();
+    $versionId = (string) $version->getKey();
+    $memberId = (string) $user->getKey();
+    $type = $user->getMorphClass();
+    $enrollment = app(MemberEnrollment::class);
+
+    expect(fn () => $enrollment->enroll('invalid', $memberId, $type, $versionId))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $enrollment->enroll($programId, $memberId, $type, 'invalid'))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $enrollment->leave('invalid', $memberId, $type))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $enrollment->reaccept('invalid', $memberId, $type))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $enrollment->preclaim('invalid', $memberId, $type, $versionId))
+        ->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $enrollment->preclaim($programId, $memberId, $type, 'invalid'))
+        ->toThrow(ModelNotFoundException::class);
+});

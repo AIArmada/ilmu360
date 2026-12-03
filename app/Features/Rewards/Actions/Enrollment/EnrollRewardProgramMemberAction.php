@@ -18,6 +18,7 @@ use App\Shared\Auth\UserMorphType;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
@@ -54,7 +55,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         ?string $acceptedVia = null,
     ): ?MemberEnrollmentSnapshot {
         $this->assertMemberIdentity($memberId, $recipientType);
-        $program = RewardProgram::query()->findOrFail($programId);
+        $program = $this->program($programId);
 
         $this->authorizeMember($memberId, 'enroll', $program);
 
@@ -121,7 +122,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         ?string $reason = null,
     ): void {
         $this->assertMemberIdentity($memberId, $recipientType);
-        $program = RewardProgram::query()->findOrFail($programId);
+        $program = $this->program($programId);
 
         $this->authorizeMember($memberId, 'leave', $program);
 
@@ -138,7 +139,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         string $acceptedVia = 'member-portal',
     ): ?MemberEnrollmentSnapshot {
         $this->assertMemberIdentity($memberId, $recipientType);
-        $program = RewardProgram::query()->findOrFail($programId);
+        $program = $this->program($programId);
 
         $this->authorizeMember($memberId, 'leave', $program);
 
@@ -211,8 +212,21 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         return $enrollment;
     }
 
+    private function program(string $programId): RewardProgram
+    {
+        if (! Str::isUuid($programId)) {
+            throw (new ModelNotFoundException)->setModel(RewardProgram::class, [$programId]);
+        }
+
+        return RewardProgram::query()->findOrFail($programId);
+    }
+
     private function explicitVersion(RewardProgram $program, string $versionId): RewardProgramVersion
     {
+        if (! Str::isUuid($versionId)) {
+            throw (new ModelNotFoundException)->setModel(RewardProgramVersion::class, [$versionId]);
+        }
+
         /** @var RewardProgramVersion $version */
         $version = RewardProgramVersion::query()
             ->where('program_id', $program->getKey())

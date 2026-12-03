@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Owns confirmation of provisional organizer-issued admissions.
@@ -163,10 +164,12 @@ final readonly class ConfirmOfflineAdmissionAction
                 ],
             ]);
 
-            $order->forceFill([
+            if (! $order->forceFill([
                 'metadata' => $confirmedMetadata,
                 'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : $order->notes,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Offline admission confirmation metadata could not be saved.');
+            }
 
             $this->payments->confirm(
                 orderId: (string) $order->getKey(),
