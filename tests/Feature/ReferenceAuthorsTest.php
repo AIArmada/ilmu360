@@ -747,7 +747,7 @@ it('rejects vetoed reference edits before syncing contributors', function (): vo
     $reference = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Original reference']);
     Reference::saving(static fn (): bool => false);
 
-    expect(fn () => app(\App\Features\References\Actions\SaveReferenceAction::class)->handle(['title' => 'Changed reference', 'author_ids' => []], $reference))->toThrow(RuntimeException::class, 'not saved')
+    expect(fn () => app(App\Features\References\Actions\SaveReferenceAction::class)->handle(['title' => 'Changed reference', 'author_ids' => []], $reference))->toThrow(RuntimeException::class, 'not saved')
         ->and($reference->refresh()->title)->toBe('Original reference')
         ->and($reference->authorIdsValue())->toBe([(string) $author->getKey()]);
 });

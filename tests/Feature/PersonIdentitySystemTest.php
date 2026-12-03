@@ -223,7 +223,7 @@ it('rolls back a newly created person when affiliations are invalid', function (
 });
 
 it('rejects vetoed person edits', function (): void {
-    $actor = \App\Models\User::factory()->create();
+    $actor = App\Models\User::factory()->create();
     $person = Person::factory()->create(['name' => 'Original person']);
     Person::saving(static fn (): bool => false);
 
