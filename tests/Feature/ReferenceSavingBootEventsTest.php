@@ -147,3 +147,21 @@ it('retains label-only host reference parts in the canonical grouped projection'
         ->and($reference->partLabelValue())->toBe('Muqaddimah')
         ->and($reference->getPartsGrouped()[0]['value'])->toBe('Muqaddimah');
 });
+
+it('rejects vetoed reference mutations without changing persisted state', function (string $operation): void {
+    $reference = Reference::factory()->pending()->create();
+    $original = $reference->fresh()->getAttributes();
+
+    if ($operation === 'delete') {
+        Reference::deleting(static fn (): bool => false);
+    } else {
+        Reference::saving(static fn (): bool => false);
+    }
+
+    expect(fn () => match ($operation) {
+        'status' => app(\App\Features\References\Actions\ChangeReferenceStatusAction::class)->handle((string) $reference->getKey(), 'verified'),
+        'contribution' => app(\App\Features\References\Actions\ApplyReferenceContributionAction::class)->handle($reference, ['title' => 'Vetoed title']),
+        'delete' => app(\App\Features\References\Actions\DeleteReferenceAction::class)->handle($reference),
+    })->toThrow(RuntimeException::class, 'vetoed')
+        ->and($reference->fresh()->getAttributes())->toBe($original);
+})->with(['status', 'contribution', 'delete']);

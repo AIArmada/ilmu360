@@ -45,7 +45,9 @@ final readonly class ChangeReferenceStatusAction
                 $attributes['rejected_at'] = $now;
             }
 
-            $reference->forceFill($attributes)->save();
+            if (! $reference->forceFill($attributes)->save()) {
+                throw new RuntimeException('Reference status update was vetoed.');
+            }
         });
     }
 }

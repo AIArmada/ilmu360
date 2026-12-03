@@ -11,6 +11,7 @@ use App\Features\Persons\Models\Person;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 readonly class AppMembershipHook implements MembershipHook
 {
@@ -59,6 +60,10 @@ readonly class AppMembershipHook implements MembershipHook
 
     private function resolve(MembershipIdentity $identity): ?Model
     {
+        if (! Str::isUuid($identity->id)) {
+            return null;
+        }
+
         $model = MorphModelResolver::resolve($identity->type);
 
         return $model::query()->find($identity->id);
