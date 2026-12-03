@@ -6,12 +6,11 @@ namespace App\Features\GitHubIssues\EntryPoints\Http;
 
 use App\Features\GitHubIssues\Actions\SubmitGitHubIssueReportAction;
 use App\Features\GitHubIssues\Exceptions\GitHubIssueReportingException;
+use App\Platform\Api\ApiResponseFactory;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Str;
 
 #[Group('GitHub Issue Reporting', 'Authenticated feedback endpoints that create GitHub issues in the ilmu360 repository for maintainers to triage. Use the paired form-contract endpoint first.')]
 class GitHubIssueController extends Controller
@@ -24,7 +23,7 @@ class GitHubIssueController extends Controller
         StoreGitHubIssueReportRequest $request,
         SubmitGitHubIssueReportAction $submitGitHubIssueReportAction,
     ): JsonResponse {
-        $requestId = $this->requestId($request);
+        $requestId = ApiResponseFactory::requestId($request);
 
         try {
             $result = $submitGitHubIssueReportAction->handle(
@@ -53,10 +52,5 @@ class GitHubIssueController extends Controller
                 'request_id' => $requestId,
             ],
         ], 201);
-    }
-
-    private function requestId(Request $request): string
-    {
-        return $request->header('X-Request-ID', (string) Str::uuid());
     }
 }

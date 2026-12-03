@@ -38,7 +38,7 @@ it('returns the github issue report form contract', function () {
         ->toContain('bug', 'docs_mismatch', 'proposal', 'feature_request', 'parameter_change', 'other');
 });
 
-it('creates a plain github issue for non-admin api reporters', function () {
+it('creates a plain github issue for non-admin api reporters', function (?string $header) {
     $user = User::factory()->create([
         'name' => 'API Reporter',
     ]);
@@ -54,7 +54,7 @@ it('creates a plain github issue for non-admin api reporters', function () {
         ], 201),
     ]);
 
-    $response = $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+    $response = $this->postJson(route('api.client.github-issues.store'), githubIssuePayload(), $header === null ? [] : ['X-Request-ID' => $header])
         ->assertCreated();
 
     expect($response->json('data.issue.assigned_to_copilot'))->toBeFalse()
@@ -64,6 +64,13 @@ it('creates a plain github issue for non-admin api reporters', function () {
 
     Http::assertSentCount(1);
     $requestId = $response->json('meta.request_id');
+    $response->assertHeader('X-Request-ID', $requestId);
+
+    if ($header === 'client-request') {
+        expect($requestId)->toBe($header);
+    } else {
+        expect(Illuminate\Support\Str::isUuid($requestId))->toBeTrue();
+    }
 
     Http::assertSent(function ($request) use ($user, $requestId): bool {
         $payload = $request->data();
@@ -78,7 +85,7 @@ it('creates a plain github issue for non-admin api reporters', function () {
             && data_get($payload, 'assignees') === null
             && data_get($payload, 'agent_assignment') === null;
     });
-});
+})->with([null, 'client-request', 'invalid request id']);
 
 it('assigns copilot for admin api reporters and falls back configured models', function () {
     $admin = apiGithubIssueAdminUser();
