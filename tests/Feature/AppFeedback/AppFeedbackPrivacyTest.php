@@ -105,7 +105,7 @@ it('does not expose internal notes or diagnostics on the member page', function 
 });
 
 it('bounds reporter feedback pagination and rejects malformed account identifiers', function (): void {
-    $reader = app(\App\Features\Feedback\Api\AppFeedbackReader::class);
+    $reader = app(App\Features\Feedback\Api\AppFeedbackReader::class);
     $reporter = User::factory()->create();
     $id = (string) $reporter->getKey();
     $feedback = AppFeedback::factory()->create(['reporter_id' => $id]);

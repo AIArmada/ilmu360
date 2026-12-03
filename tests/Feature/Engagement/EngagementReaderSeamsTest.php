@@ -260,13 +260,13 @@ it('bounds engagement state queries and preserves public counts for anonymous id
 it('rejects malformed engagement mutation identifiers before querying UUID columns', function (): void {
     $event = Event::factory()->create();
     $user = User::factory()->create();
-    $saves = app(\App\Features\Engagement\Api\EventSaveCommands::class);
-    $follows = app(\App\Features\Engagement\Api\SubjectFollowCommands::class);
+    $saves = app(App\Features\Engagement\Api\EventSaveCommands::class);
+    $follows = app(App\Features\Engagement\Api\SubjectFollowCommands::class);
 
     expect(fn () => $saves->save('invalid', (string) $user->getKey()))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $saves->save((string) $event->getKey(), 'invalid'))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $follows->unfollow('institution', 'invalid', (string) $user->getKey()))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });

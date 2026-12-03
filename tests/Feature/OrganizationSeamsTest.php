@@ -209,8 +209,8 @@ it('rejects malformed organization mutation and profile identifiers', function (
     $account = User::factory()->create();
 
     expect(fn () => $commands->makePublic('invalid', (string) $account->getKey()))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $commands->create('invalid', ['name' => 'Invalid actor']))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
-        ->and(app(\App\Features\Organizations\Services\OrganizationProfileService::class)->primaryAddressFor('invalid'))->toBeNull();
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(app(App\Features\Organizations\Services\OrganizationProfileService::class)->primaryAddressFor('invalid'))->toBeNull();
 });
