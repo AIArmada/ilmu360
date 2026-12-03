@@ -29,6 +29,7 @@ use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Actions\Account\RestoreEventAccountOwnershipAction;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
+use App\Features\Identity\Actions\SocialAccountLifecycleAction;
 use App\Features\Identity\EntryPoints\Filament\Pages\DeletedUsers;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Institutions\Models\Institution;
@@ -40,9 +41,11 @@ use App\Features\Moderation\Models\ModerationReview;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
+use App\Features\Registration\Actions\ManageRegistrationAccountLinksAction;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\Reports\Models\Report;
+use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -1319,4 +1322,66 @@ it('restores event submissions in bounded batches without overwriting an assigne
 
     expect(EventSubmission::query()->where('submitter_id', $user->getKey())->count())->toBe(501)
         ->and($retained->fresh()->submitter_id)->toBe($other->getKey());
+});
+
+it('preserves a social identity linked to a different account after deletion', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $link = SocialAccount::factory()->create(['user_id' => $user->getKey()]);
+    $action = app(SocialAccountLifecycleAction::class);
+    $snapshot = $action->snapshot((string) $user->getKey());
+    $action->detach((string) $user->getKey());
+
+    $replacement = SocialAccount::factory()->create([
+        'user_id' => $other->getKey(),
+        'provider' => $link->provider,
+        'provider_id' => $link->provider_id,
+    ]);
+
+    $action->restore((string) $user->getKey(), $snapshot);
+    $action->restore((string) $other->getKey(), $snapshot);
+
+    assertDatabaseMissing('socialite', ['id' => $link->getKey()]);
+    assertDatabaseHas('socialite', ['id' => $replacement->getKey(), 'user_id' => $other->getKey()]);
+});
+
+it('restores saved searches only for the expected owner', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $search = SavedSearch::factory()->create(['user_id' => $other->getKey()]);
+    $attributes = $search->attributesToArray();
+    $search->deleteQuietly();
+
+    $commands = app(SavedSearchCommands::class);
+    $commands->restore($user->getMorphClass(), (string) $user->getKey(), [$attributes]);
+
+    assertDatabaseMissing('saved_searches', ['id' => $search->getKey()]);
+
+    $commands->restore($other->getMorphClass(), (string) $other->getKey(), [$attributes, $attributes]);
+
+    assertDatabaseHas('saved_searches', ['id' => $search->getKey(), 'user_id' => $other->getKey()]);
+});
+
+it('restores registration attribution in bounded batches without replacing current registrants', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->create();
+    $registrations = Registration::factory()->count(501)->createQuietly([
+        'event_id' => $event->getKey(),
+        'registrant_type' => null,
+        'registrant_id' => null,
+    ]);
+    $retained = Registration::factory()->createQuietly([
+        'event_id' => $event->getKey(),
+        'registrant_type' => $other->getMorphClass(),
+        'registrant_id' => $other->getKey(),
+    ]);
+    $ids = $registrations->modelKeys();
+
+    app(ManageRegistrationAccountLinksAction::class)->restore((string) $user->getKey(), $user->getMorphClass(), [
+        'registration_ids' => [...$ids, $ids[0], $retained->getKey(), 'invalid-id'],
+    ]);
+
+    expect(Registration::query()->where('registrant_id', $user->getKey())->count())->toBe(501)
+        ->and($retained->fresh()->registrant_id)->toBe($other->getKey());
 });

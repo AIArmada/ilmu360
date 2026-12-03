@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Identity\Actions;
 
 use App\Features\Identity\Models\SocialAccount;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Snapshot, remove, and recreate an account's social login links around
@@ -45,22 +47,19 @@ final class SocialAccountLifecycleAction
         }
 
         foreach ($records as $attributes) {
-            if (! is_array($attributes)) {
+            if (! is_array($attributes)
+                || ($attributes['user_id'] ?? null) !== $accountId
+                || ! is_string($attributes['id'] ?? null)
+                || ! Str::isUuid($attributes['id'])
+                || ! is_string($attributes['provider'] ?? null)
+                || ! is_string($attributes['provider_id'] ?? null)) {
                 continue;
             }
 
             $socialAccount = new SocialAccount;
-            $socialAccount->timestamps = false;
             $socialAccount->forceFill($attributes);
 
-            $existing = SocialAccount::query()->find($socialAccount->getKey());
-
-            if ($existing instanceof SocialAccount
-                && ($existing->user_id === null || (string) $existing->user_id === $accountId)) {
-                $existing->delete();
-            }
-
-            $socialAccount->saveQuietly();
+            DB::table($socialAccount->getTable())->insertOrIgnore($socialAccount->getAttributes());
         }
     }
 }

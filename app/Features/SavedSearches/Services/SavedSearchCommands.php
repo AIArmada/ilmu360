@@ -45,9 +45,9 @@ final readonly class SavedSearchCommands implements SavedSearchCommandsContract
         $this->deleteOwner->handle($ownerType, $ownerId);
     }
 
-    public function restore(array $records): void
+    public function restore(string $ownerType, string $ownerId, array $records): void
     {
-        $this->restore->handle($records);
+        $this->restore->handle($ownerType, $ownerId, $records);
     }
 
     private function findOwned(string $ownerType, string $ownerId, string $searchId): SavedSearch

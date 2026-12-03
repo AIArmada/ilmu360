@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Registration\Actions;
 
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Support\Str;
 
 /**
  * Writes account identity links in retained registration and attendance history.
@@ -44,17 +45,16 @@ final readonly class ManageRegistrationAccountLinksAction
     {
         $registrationClass = MorphModelResolver::resolve('registration');
 
-        if ($ids === []) {
-            return;
+        foreach (array_chunk($ids, 500) as $batch) {
+            $registrationClass::query()
+                ->whereKey($batch)
+                ->whereNull('registrant_type')
+                ->whereNull('registrant_id')
+                ->update([
+                    'registrant_type' => $userType,
+                    'registrant_id' => $accountId,
+                ]);
         }
-
-        $registrationClass::query()
-            ->whereKey($ids)
-            ->whereNull('registrant_id')
-            ->update([
-                'registrant_type' => $userType,
-                'registrant_id' => $accountId,
-            ]);
     }
 
     /** @param list<string> $ids */
@@ -62,17 +62,16 @@ final readonly class ManageRegistrationAccountLinksAction
     {
         $checkinClass = MorphModelResolver::resolve('checkin');
 
-        if ($ids === []) {
-            return;
+        foreach (array_chunk($ids, 500) as $batch) {
+            $checkinClass::query()
+                ->whereKey($batch)
+                ->whereNull('attendee_type')
+                ->whereNull('attendee_id')
+                ->update([
+                    'attendee_type' => $userType,
+                    'attendee_id' => $accountId,
+                ]);
         }
-
-        $checkinClass::query()
-            ->whereKey($ids)
-            ->whereNull('attendee_id')
-            ->update([
-                'attendee_type' => $userType,
-                'attendee_id' => $accountId,
-            ]);
     }
 
     /**
@@ -80,16 +79,14 @@ final readonly class ManageRegistrationAccountLinksAction
      */
     private function restoreVerifiedCheckinLinks(string $accountId, array $ids): void
     {
-        if ($ids === []) {
-            return;
-        }
-
         $checkinClass = MorphModelResolver::resolve('checkin');
 
-        $checkinClass::query()
-            ->whereKey($ids)
-            ->whereNull('verified_by_user_id')
-            ->update(['verified_by_user_id' => $accountId]);
+        foreach (array_chunk($ids, 500) as $batch) {
+            $checkinClass::query()
+                ->whereKey($batch)
+                ->whereNull('verified_by_user_id')
+                ->update(['verified_by_user_id' => $accountId]);
+        }
     }
 
     /**
@@ -101,9 +98,6 @@ final readonly class ManageRegistrationAccountLinksAction
             return [];
         }
 
-        return array_values(collect($ids)
-            ->filter(static fn (mixed $id): bool => is_string($id) || is_int($id))
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+        return array_values(array_unique(array_filter($ids, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
     }
 }

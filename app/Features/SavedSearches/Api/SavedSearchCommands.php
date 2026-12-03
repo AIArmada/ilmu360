@@ -17,5 +17,5 @@ interface SavedSearchCommands
     public function deleteOwner(string $ownerType, string $ownerId): void;
 
     /** @param list<array<string, mixed>> $records */
-    public function restore(array $records): void;
+    public function restore(string $ownerType, string $ownerId, array $records): void;
 }
