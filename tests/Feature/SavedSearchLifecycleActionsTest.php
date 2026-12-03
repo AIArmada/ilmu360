@@ -174,3 +174,30 @@ it('rejects deletion of a saved search using a stale owner snapshot', function (
         ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and($search->refresh()->user_id)->toBe($newOwner->getKey());
 });
+
+it('rolls back the entire owned-search deletion when a record deletion is vetoed', function (): void {
+    $owner = User::factory()->create();
+    $first = SavedSearch::factory()->create(['user_id' => $owner->getKey()]);
+    $second = SavedSearch::factory()->create(['user_id' => $owner->getKey()]);
+    $blocked = max((string) $first->getKey(), (string) $second->getKey());
+    Event::listen('eloquent.deleting: '.SavedSearch::class, static fn (SavedSearch $search): ?bool => $search->getKey() === $blocked ? false : null);
+
+    expect(fn () => app(SavedSearchCommands::class)->deleteOwner($owner->getMorphClass(), (string) $owner->getKey()))
+        ->toThrow(RuntimeException::class, 'Saved search deletion failed.');
+
+    $this->assertModelExists($first);
+    $this->assertModelExists($second);
+});
+
+it('restores distinct saved search snapshots and ignores malformed owner identifiers', function (): void {
+    $search = SavedSearch::factory()->create();
+    $attributes = $search->getAttributes();
+    $search->delete();
+    $commands = app(SavedSearchCommands::class);
+
+    $commands->restore((string) $attributes['user_type'], 'invalid', [array_replace($attributes, ['user_id' => 'invalid'])]);
+    expect(SavedSearch::query()->whereKey($attributes['id'])->exists())->toBeFalse();
+
+    $commands->restore((string) $attributes['user_type'], (string) $attributes['user_id'], [$attributes, array_replace($attributes, ['name' => 'Duplicate snapshot'])]);
+    expect(SavedSearch::query()->findOrFail($attributes['id'])->name)->toBe($attributes['name']);
+});

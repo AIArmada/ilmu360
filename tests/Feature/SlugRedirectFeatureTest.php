@@ -837,3 +837,17 @@ it('rejects malformed single redirect mutation identifiers before database queri
 
     expect(app(App\Features\SlugRedirects\Actions\RecordSlugRedirectAction::class)->handle('institution', 'invalid', 'new-slug', 'old-slug'))->toBeFalse();
 });
+
+it('ignores malformed redirect usage identifiers without querying the database', function (): void {
+    $connection = (new SlugRedirect)->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        app(App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle('invalid');
+        expect($connection->getQueryLog())->toBeEmpty();
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+});

@@ -24,7 +24,7 @@ final readonly class DeleteSlugRedirectsAction
         $deleted = 0;
         $exceptionReported = false;
 
-        $redirectIds = array_values(array_unique(array_filter($redirectIds, static fn (string $id): bool => Str::isUuid($id))));
+        $redirectIds = array_values(array_unique(array_filter($redirectIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
 
         foreach (array_chunk($redirectIds, 100) as $batch) {
             try {

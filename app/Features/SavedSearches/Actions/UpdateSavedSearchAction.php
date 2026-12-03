@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class UpdateSavedSearchAction
 {
@@ -57,8 +58,8 @@ final readonly class UpdateSavedSearchAction
                 ])->validate();
             }
 
-            if ($normalizedAttributes !== []) {
-                $current->update($normalizedAttributes);
+            if ($normalizedAttributes !== [] && ! $current->update($normalizedAttributes)) {
+                throw new RuntimeException('Saved search update failed.');
             }
 
             return $current;

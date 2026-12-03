@@ -8,6 +8,7 @@ use App\Features\SlugRedirects\Models\SlugRedirect;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class UpdateSlugRedirectAction
 {
@@ -27,14 +28,18 @@ final readonly class UpdateSlugRedirectAction
             throw (new ModelNotFoundException)->setModel(SlugRedirect::class, [$redirectId]);
         }
 
-        $slugRedirect = SlugRedirect::query()->findOrFail($redirectId);
-        $input = $this->prepareSlugRedirectInputAction->handle(
-            $redirectableType,
-            $redirectableId,
-            $sourceSlug,
-            $redirectId,
-        );
+        (new SlugRedirect)->getConnection()->transaction(function () use ($redirectId, $redirectableType, $redirectableId, $sourceSlug): void {
+            $slugRedirect = SlugRedirect::query()->whereKey($redirectId)->lockForUpdate()->firstOrFail();
+            $input = $this->prepareSlugRedirectInputAction->handle(
+                $redirectableType,
+                $redirectableId,
+                $sourceSlug,
+                $redirectId,
+            );
 
-        $slugRedirect->update($input);
+            if (! $slugRedirect->update($input)) {
+                throw new RuntimeException('Slug redirect update failed.');
+            }
+        });
     }
 }
