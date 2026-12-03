@@ -233,3 +233,49 @@ it('lists notifications and marks them as read through the api', function () {
     expect($unread->fresh()->read_at)->not->toBeNull()
         ->and($read->fresh()->read_at)->not->toBeNull();
 });
+
+it('replaces channel lists and preserves omitted notification settings', function (): void {
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $this->putJson('/api/v1/notification-settings', [
+        'settings' => ['channels' => ['in_app', 'email', 'push'], 'quiet_hours_start' => '22:30'],
+        'families' => ['event_updates' => ['enabled' => false, 'cadence' => 'weekly']],
+    ])->assertOk();
+
+    $this->putJson('/api/v1/notification-settings', [
+        'settings' => ['channels' => ['in_app']],
+        'families' => ['event_updates' => ['cadence' => 'daily']],
+    ])->assertOk()
+        ->assertJsonPath('data.settings.channels', ['in_app'])
+        ->assertJsonPath('data.settings.quiet_hours_start', '22:30:00')
+        ->assertJsonPath('data.families.event_updates.enabled', false)
+        ->assertJsonPath('data.families.event_updates.cadence', 'daily');
+
+    $this->putJson('/api/v1/notification-settings', ['settings' => ['channels' => []]])
+        ->assertOk()
+        ->assertJsonPath('data.settings.channels', ['in_app']);
+});
+
+it('rejects malformed nested notification preferences before persisting changes', function (array $payload, string $field): void {
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $this->putJson('/api/v1/notification-settings', [
+        'settings' => ['channels' => ['in_app'], 'quiet_hours_start' => '21:00'],
+    ])->assertOk();
+
+    $this->putJson('/api/v1/notification-settings', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([$field]);
+
+    $this->getJson('/api/v1/notification-settings')
+        ->assertOk()
+        ->assertJsonPath('data.settings.channels', ['in_app'])
+        ->assertJsonPath('data.settings.quiet_hours_start', '21:00:00');
+})->with([
+    'invalid clock' => [['settings' => ['quiet_hours_start' => '29:99']], 'settings.quiet_hours_start'],
+    'invalid channel' => [['settings' => ['channels' => ['unsupported']]], 'settings.channels.0'],
+    'invalid flag' => [['families' => ['event_updates' => ['enabled' => 'false']]], 'families.event_updates.enabled'],
+    'invalid cadence' => [['families' => ['event_updates' => ['cadence' => 'invalid']]], 'families.event_updates.cadence'],
+]);

@@ -14,10 +14,12 @@ use App\Features\Rewards\Api\MemberEnrollment;
 use App\Features\Rewards\Api\MemberEnrollmentSnapshot;
 use App\Features\Rewards\Api\PublishedProgramVersions;
 use App\Shared\Auth\AccountDirectory;
+use App\Shared\Auth\UserMorphType;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Member enrollment, leave and reacceptance.
@@ -39,6 +41,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         private PublishedProgramVersions $publishedVersions,
         private EvaluatePreclaimShareOutcomesAction $preclaimAction,
         private SignalRecorder $signalRecorder,
+        private UserMorphType $userMorphType,
     ) {}
 
     public function enroll(
@@ -50,6 +53,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         bool $recordSignal = true,
         ?string $acceptedVia = null,
     ): ?MemberEnrollmentSnapshot {
+        $this->assertMemberIdentity($memberId, $recipientType);
         $program = RewardProgram::query()->findOrFail($programId);
 
         $this->authorizeMember($memberId, 'enroll', $program);
@@ -116,6 +120,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         string $recipientType,
         ?string $reason = null,
     ): void {
+        $this->assertMemberIdentity($memberId, $recipientType);
         $program = RewardProgram::query()->findOrFail($programId);
 
         $this->authorizeMember($memberId, 'leave', $program);
@@ -132,6 +137,7 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         ?string $versionId = null,
         string $acceptedVia = 'member-portal',
     ): ?MemberEnrollmentSnapshot {
+        $this->assertMemberIdentity($memberId, $recipientType);
         $program = RewardProgram::query()->findOrFail($programId);
 
         $this->authorizeMember($memberId, 'leave', $program);
@@ -171,7 +177,15 @@ final readonly class EnrollRewardProgramMemberAction implements MemberEnrollment
         string $recipientType,
         string $versionId,
     ): void {
+        $this->assertMemberIdentity($memberId, $recipientType);
         $this->preclaimAction->preclaim($programId, $memberId, $recipientType, $versionId);
+    }
+
+    private function assertMemberIdentity(string $memberId, string $recipientType): void
+    {
+        if (! Str::isUuid($memberId) || $recipientType !== $this->userMorphType->morphClass()) {
+            throw new AuthorizationException('This action is unauthorized.');
+        }
     }
 
     private function authorizeMember(string $memberId, string $ability, RewardProgram $program): void

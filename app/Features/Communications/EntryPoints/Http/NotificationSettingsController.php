@@ -75,19 +75,9 @@ class NotificationSettingsController
         ]);
 
         $accountId = $this->currentAccountId($request);
-        $currentState = $this->notificationPreferences->stateFor($accountId);
-        $payload = array_replace_recursive(
-            [
-                'settings' => $currentState['settings'],
-                'families' => $currentState['families'],
-                'triggers' => $currentState['triggers'],
-            ],
-            $validated,
-        );
-
-        return response()->json([
+         return response()->json([
             'message' => __('notifications.flash.updated'),
-            'data' => $this->notificationPreferences->save($accountId, $payload),
+            'data' => $this->notificationPreferences->save($accountId, $validated),
         ]);
     }
 

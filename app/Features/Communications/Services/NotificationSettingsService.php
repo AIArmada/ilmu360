@@ -21,11 +21,13 @@ use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Communications\Api\ResolvedNotificationPolicy;
 use App\Features\Communications\Support\Normalization\NotificationPreferenceNormalizer;
 use App\Features\Communications\Support\Recipient\NotificationRecipientSnapshot;
+use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\UserMorphType;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 final readonly class NotificationSettingsService implements AccountNotificationPreferences
 {
@@ -37,6 +39,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
         private SyncSystemEmailDestinationAction $syncEmailDestination,
         private UpdateNotificationLocaleAction $updateLocaleAction,
         private UserMorphType $userMorphType,
+        private AccountDirectory $accounts,
     ) {}
 
     /**
@@ -136,10 +139,13 @@ final readonly class NotificationSettingsService implements AccountNotificationP
      */
     public function save(string $accountId, array $payload): array
     {
-        $recipient = $this->resolveAccount->handle($accountId);
-        $this->savePreferences->handle($recipient, $payload);
+        return DB::transaction(function () use ($accountId, $payload): array {
+            $this->accounts->lockForUpdate($accountId);
+            $recipient = $this->resolveAccount->handle($accountId);
+            $this->savePreferences->handle($recipient, $payload);
 
-        return $this->stateFor($accountId);
+            return $this->stateFor($accountId);
+        });
     }
 
     public function syncProfileSettings(string $accountId): void
@@ -229,6 +235,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
         $destinations = CommunicationDestination::query()
             ->where('recipient_type', $recipient->recipientType)
             ->where('recipient_id', $recipient->id)
+            ->where('channel', NotificationChannel::Push->value)
             ->get();
 
         return [
@@ -238,7 +245,6 @@ final readonly class NotificationSettingsService implements AccountNotificationP
                 'address' => $recipient->email,
             ],
             'push' => $destinations
-                ->where('channel', NotificationChannel::Push->value)
                 ->values()
                 ->map(fn (CommunicationDestination $destination): array => [
                     'id' => $destination->id,

@@ -24,6 +24,8 @@ use App\Features\ShareTracking\Api\ActivityRewardBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -334,4 +336,38 @@ it('keeps the activity reward business key in Shared vocabulary', function (): v
         ->toBe('activity:signup:'.$transitionId)
         ->and(ActivityRewardBusinessKey::parse('activity:signup:'.$transitionId)['source_transition_id'])
         ->toBe($transitionId);
+});
+
+it('rejects non-account enrollment morphs and malformed member IDs', function (): void {
+    [$program, $version] = RewardCharacterizationFixtures::activeProgram('rw2b-member-identity');
+    $user = User::factory()->create();
+    $enrollment = app(MemberEnrollment::class);
+    $programId = (string) $program->getKey();
+    $memberId = (string) $user->getKey();
+    $versionId = (string) $version->getKey();
+
+    expect(fn () => $enrollment->enroll($programId, $memberId, 'institution', $versionId))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => $enrollment->leave($programId, $memberId, 'institution'))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => $enrollment->reaccept($programId, $memberId, 'institution', $versionId))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => $enrollment->preclaim($programId, $memberId, 'institution', $versionId))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => $enrollment->enroll($programId, 'invalid', $user->getMorphClass(), $versionId))
+        ->toThrow(AuthorizationException::class)
+        ->and(RewardEnrollment::query()->where('program_id', $programId)->count())->toBe(0);
+});
+
+it('rejects preclaim evaluation using a version from another reward program', function (): void {
+    [$program] = RewardCharacterizationFixtures::activeProgram('rw2b-preclaim-program');
+    [, $otherVersion] = RewardCharacterizationFixtures::activeProgram('rw2b-preclaim-other');
+    $user = User::factory()->create();
+
+    expect(fn () => app(MemberEnrollment::class)->preclaim(
+        (string) $program->getKey(),
+        (string) $user->getKey(),
+        $user->getMorphClass(),
+        (string) $otherVersion->getKey(),
+    ))->toThrow(ModelNotFoundException::class);
 });

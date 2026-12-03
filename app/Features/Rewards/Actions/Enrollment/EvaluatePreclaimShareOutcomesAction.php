@@ -31,7 +31,9 @@ final readonly class EvaluatePreclaimShareOutcomesAction
         string $versionId,
     ): void {
         $program = RewardProgram::query()->findOrFail($programId);
-        $version = RewardProgramVersion::query()->findOrFail($versionId);
+        $version = RewardProgramVersion::query()
+            ->where('program_id', $program->getKey())
+            ->findOrFail($versionId);
 
         $rules = $version->rules;
         $windows = is_array($rules) && is_array($rules['windows'] ?? null)
