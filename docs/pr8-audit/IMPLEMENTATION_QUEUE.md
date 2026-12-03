@@ -1,15 +1,15 @@
 # Implementation queue
 
-**HOLD — Wave 1 audit complete; awaiting explicit owner authorization to release Wave 2.** READY tickets are specifications only. No agent may claim or implement until Wave 2 is explicitly released by the owner.
+**Wave 2 released by owner after exact-head baseline verification.** READY tickets may be implemented; IMPLEMENTED means code and regression changes committed, pending CI and independent Wave 3 verification.
 
 Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Only confirmed findings approved by the lead auditor become READY. Existing remediation history remains in REMEDIATIONS.md. Source-level review evidence is not a claim that tests ran.
 
 | ID | Agent | Severity | Finding | State | Specification |
 |---|---|---|---|---|---|
-| A09-001 | 09 | Medium | Reject vetoed saved-search creation before attribution | READY | [Specification](agents/09-findings.md#a09-001) |
-| A10-001 | 10 | Medium | Remove obsolete currency configuration branch from USD budget | READY | [Specification](agents/10-findings.md#a10-001) |
+| A09-001 | 09 | Medium | Reject vetoed saved-search creation before attribution | IMPLEMENTED | [Specification](agents/09-findings.md#a09-001) |
+| A10-001 | 10 | Medium | Remove obsolete currency configuration branch from USD budget | IMPLEMENTED | [Specification](agents/10-findings.md#a10-001) |
 | A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | READY | [Specification](agents/13-findings.md#a13-001) |
-| A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | READY | [Specification](agents/09-findings.md#a09-002) |
+| A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | IMPLEMENTED | [Specification](agents/09-findings.md#a09-002) |
 | A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | READY | [Specification](agents/05-findings.md#a05-001) |
 | A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
 | A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
@@ -38,7 +38,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | READY | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
 | A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | READY | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
 | A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
-| A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | READY | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
+| A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | IMPLEMENTED | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
 | A03-011 | 03 | High | Serve membership evidence through an authorized private path | READY | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
 | A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | READY | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
 | A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | READY | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
@@ -125,6 +125,10 @@ After Wave 2 release, read this queue and the linked ticket specifications. Impl
 - R1-PR-006: normalize configured public sharing origins; verify deployment requirements, reject untrusted hosts/schemes/ports; do not rely on request host alone.
 - A08-002/A13-002: operation-specific cleanup, immutable audit snapshots and rollback-safe file movement; preserve after-commit physical deletion. Pinned Laravel pre-mutation callbacks already synchronous.
 
-Full PostgreSQL baseline passed at `81707b4` (Quality 47158736365). Final rollback regression and tracker reconciliation require fresh CI. Owner explicitly waived additional SQLite verification. Mobile/deployment and invitation contract gates apply to affected tickets only; verify production exposure for A14-001 and A03-011. No authorization for Wave 2.
+Full PostgreSQL baseline passed at `81707b4` (Quality 47158736365). Final rollback regression and tracker reconciliation require fresh CI. Owner explicitly waived additional SQLite verification. Mobile/deployment and invitation contract gates apply to affected tickets only; verify production exposure for A14-001 and A03-011. Wave 2 authorized following successful Quality 47167694003 attempt 2 at 20970aacc.
 
 R1-PR-004 specific source case: InspirationPolicy::viewAny permits list access but view denies inactive records for accounts outside super_admin/admin/moderator. User::hasApplicationAdminAccess accepts any global role assignment; EnsureAdminApiAccess and EnsureAdminMcpAccess use that broader gate. InspirationResource has no visibility query override; ResourceIntrospection uses per-record policy. The PR's page-level abort can reject otherwise valid active results when a page contains inactive records. Add a non-moderator global-role actor regression for mixed active/inactive results and accurate counts; preserve explicit actor semantics for HTTP and MCP. Scope only demonstrated resource mismatches, not a new generic authorization framework. Behavioral reproduction pending; hold implementation until authorized.
+
+## Wave 2 batch 1
+
+A09-001, A09-002, A10-001 and A14-001 source remediation and regression changes committed; CI pending. A14-001 operational exposure review remains outstanding; no production access or credential rotation claimed. USD accounting retained. No merge authorized.

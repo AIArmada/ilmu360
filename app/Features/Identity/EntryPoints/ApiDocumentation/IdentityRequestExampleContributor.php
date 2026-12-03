@@ -15,20 +15,20 @@ final class IdentityRequestExampleContributor implements RequestExampleContribut
     {
         return [
             'post auth/login' => [
-                'login' => 'superadmin@ilmu360.com',
-                'password' => 'password',
+                'login' => 'user@example.test',
+                'password' => 'example-password',
                 'device_name' => 'OpenClaw Production',
             ],
             'post auth/register' => [
                 'name' => 'OpenClaw User',
                 'email' => 'openclaw@example.com',
-                'password' => 'password',
-                'password_confirmation' => 'password',
+                'password' => 'example-password',
+                'password_confirmation' => 'example-password',
                 'device_name' => 'OpenClaw iPhone',
             ],
             'put account-settings' => [
-                'name' => 'Super Admin',
-                'email' => 'superadmin@ilmu360.com',
+                'name' => 'Example User',
+                'email' => 'user@example.test',
                 'phone' => '+60111222333',
                 'timezone' => 'Asia/Kuala_Lumpur',
                 'daily_prayer_institution_ids' => [],

@@ -851,3 +851,17 @@ it('ignores malformed redirect usage identifiers without querying the database',
         $connection->flushQueryLog();
     }
 });
+
+it('rejects vetoed administrative slug redirect creation', function (): void {
+    $reference = Reference::query()->create([
+        'title' => 'Redirect persistence subject',
+        'type' => 'book',
+        'status' => 'verified',
+    ]);
+    $count = SlugRedirect::query()->count();
+    Illuminate\Support\Facades\Event::listen('eloquent.creating: '.SlugRedirect::class, static fn (SlugRedirect $redirect): ?bool => $redirect->source_slug === 'vetoed-old-slug' ? false : null);
+
+    expect(fn () => app(SlugRedirectAdministration::class)->create('reference', (string) $reference->getKey(), 'vetoed-old-slug'))
+        ->toThrow(RuntimeException::class, 'Slug redirect creation was cancelled.')
+        ->and(SlugRedirect::query()->count())->toBe($count);
+});

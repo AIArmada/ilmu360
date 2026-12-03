@@ -178,12 +178,6 @@ it('reconciles only confirmed unique provider evidence and retains unresolved re
         ->and($budget->decide('event_media_extraction', 'openai', 'test', 1.01)->decision)->toBe('deny');
 });
 
-it('refuses budgets denominated in a different currency', function (): void {
-    config()->set('ai.usage_tracking.currency', 'MYR');
-
-    expect(app(AiBudget::class)->decide('agent_prompt', 'openai', 'test', 0.5)->reasonCode)->toBe('unsupported_budget_currency');
-});
-
 it('rejects nested reservations before creating another financial obligation', function (): void {
     $budget = app(AiBudget::class);
 

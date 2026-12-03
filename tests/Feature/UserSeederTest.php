@@ -32,3 +32,37 @@ it('seeds the canonical ilmu360.com admin user accounts', function (): void {
             'user@ilmu360.my',
         );
 });
+
+it('does not seed or overwrite privileged demo accounts outside local and testing', function (string $environment): void {
+    $this->seed([PermissionSeeder::class, RoleSeeder::class, UserSeeder::class]);
+    $user = User::query()->whereHas('roles', fn ($query) => $query->where('name', 'super_admin'))->firstOrFail();
+    $user->forceFill(['password' => Illuminate\Support\Facades\Hash::make('changed-example-password')])->saveOrFail();
+    $password = $user->getRawOriginal('password');
+    $count = User::query()->count();
+    $originalEnvironment = app()->environment();
+    app()['env'] = $environment;
+
+    try {
+        (new UserSeeder)->run();
+
+        expect(User::query()->count())->toBe($count)
+            ->and($user->fresh()->getRawOriginal('password'))->toBe($password)
+            ->and($user->fresh()->hasRole('super_admin'))->toBeTrue();
+    } finally {
+        app()['env'] = $originalEnvironment;
+    }
+})->with(['production', 'staging', 'preview']);
+
+it('does not create demo accounts in an empty nonlocal database', function (string $environment): void {
+    $count = User::query()->count();
+    $originalEnvironment = app()->environment();
+    app()['env'] = $environment;
+
+    try {
+        (new UserSeeder)->run();
+
+        expect(User::query()->count())->toBe($count);
+    } finally {
+        app()['env'] = $originalEnvironment;
+    }
+})->with(['production', 'staging', 'preview']);

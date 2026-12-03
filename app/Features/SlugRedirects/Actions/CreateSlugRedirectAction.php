@@ -33,6 +33,10 @@ final readonly class CreateSlugRedirectAction
             'redirect_count' => 0,
         ]);
 
+        if (! $slugRedirect->exists) {
+            throw new \RuntimeException('Slug redirect creation was cancelled.');
+        }
+
         return (string) $slugRedirect->getKey();
     }
 }

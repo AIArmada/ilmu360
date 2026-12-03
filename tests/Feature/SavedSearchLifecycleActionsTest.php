@@ -201,3 +201,14 @@ it('restores distinct saved search snapshots and ignores malformed owner identif
     $commands->restore((string) $attributes['user_type'], (string) $attributes['user_id'], [$attributes, array_replace($attributes, ['name' => 'Duplicate snapshot'])]);
     expect(SavedSearch::query()->findOrFail($attributes['id'])->name)->toBe($attributes['name']);
 });
+
+it('rejects a vetoed saved search before recording attribution', function (): void {
+    $owner = User::factory()->create();
+    Event::listen('eloquent.creating: '.SavedSearch::class, static fn (SavedSearch $search): ?bool => $search->user_id === $owner->getKey() ? false : null);
+    $this->mock(App\Features\ShareTracking\Api\SavedSearchShareOutcomes::class)
+        ->shouldNotReceive('recordCreated');
+
+    expect(fn () => app(App\Features\SavedSearches\Api\CreateSavedSearchWithAttribution::class)->handle($owner, ['name' => 'Vetoed search', 'notify' => 'daily']))
+        ->toThrow(RuntimeException::class, 'Saved search creation was cancelled.')
+        ->and(SavedSearch::query()->where('user_id', $owner->getKey())->count())->toBe(0);
+});

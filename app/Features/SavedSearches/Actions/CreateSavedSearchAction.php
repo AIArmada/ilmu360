@@ -55,10 +55,16 @@ final readonly class CreateSavedSearchAction
                 throw new SavedSearchLimitReachedException(self::MAX_SAVED_SEARCHES_PER_USER);
             }
 
-            return SavedSearch::query()->create(array_merge($this->normalizeAttributes($attributes), [
+            $savedSearch = SavedSearch::query()->create(array_merge($this->normalizeAttributes($attributes), [
                 'user_type' => $ownerType,
                 'user_id' => $ownerId,
             ]));
+
+            if (! $savedSearch->exists) {
+                throw new \RuntimeException('Saved search creation was cancelled.');
+            }
+
+            return $savedSearch;
         });
     }
 

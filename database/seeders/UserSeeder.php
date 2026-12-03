@@ -15,6 +15,10 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
+
         // Super Admin - Full access to everything
         $superAdmin = User::query()->updateOrCreate(
             ['email' => 'superadmin@ilmu360.com'],
