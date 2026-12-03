@@ -127,7 +127,7 @@ final readonly class ResolveAttendanceState implements AttendanceState
             ->where('event_id', $event->getKey())
             ->where('registrant_type', $user->getMorphClass())
             ->where('registrant_id', (string) $user->getKey())
-            ->active()
+            ->whereIn('status', config('events.lifecycle.registration.check_in_allowed_statuses', ['confirmed']))
             ->latest('created_at')
             ->orderByDesc('id')
             ->first();

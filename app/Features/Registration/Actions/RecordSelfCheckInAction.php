@@ -65,7 +65,7 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
                 ->where('event_id', $event->getKey())
                 ->where('registrant_type', $user->getMorphClass())
                 ->where('registrant_id', $user->getKey())
-                ->active()
+                ->whereIn('status', config('events.lifecycle.registration.check_in_allowed_statuses', ['confirmed']))
                 ->lockForUpdate()
                 ->first(['id']))) {
                 throw ValidationException::withMessages(['registration_id' => __('The selected registration is invalid.')]);

@@ -1,10 +1,12 @@
 <?php
 
 use App\Features\Events\Models\Event;
-use App\Features\Registration\Models\EventCheckin;
+use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\AttendanceState;
+use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 it('allows logged in users to self check in for open events within check-in window', function () {
@@ -175,7 +177,7 @@ it('prevents duplicate check-ins for the same event and user', function () {
         ->count())->toBe(1);
 });
 
-it('does not offer registered check-in using a non-active registration', function (): void {
+it('does not offer registered check-in using an ineligible registration', function (): void {
     $user = User::factory()->create();
     $event = Event::factory()->create([
         'status' => 'approved',
@@ -184,10 +186,16 @@ it('does not offer registered check-in using a non-active registration', functio
         'starts_at' => now()->addHour(),
     ]);
     $event->accessPolicy()->updateOrCreate([], ['registration_required' => true]);
-    Registration::factory()->forRegistrant($user)->create([
+    $registration = Registration::factory()->forRegistrant($user)->create([
         'event_id' => $event->getKey(),
         'status' => 'pending',
     ]);
 
-    expect(app(AttendanceState::class)->forUser((string) $event->getKey(), (string) $user->getKey())['available'])->toBeFalse();
+    expect(app(AttendanceState::class)->forUser((string) $event->getKey(), (string) $user->getKey())['available'])->toBeFalse()
+        ->and(fn () => app(AttendanceCommands::class)->recordSelfCheckIn(
+            (string) $event->getKey(),
+            (string) $user->getKey(),
+            (string) $registration->getKey(),
+            'registered_self_checkin',
+        ))->toThrow(ValidationException::class);
 });

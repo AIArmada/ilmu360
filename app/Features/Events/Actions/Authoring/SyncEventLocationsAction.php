@@ -82,7 +82,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
             $first = true;
 
             foreach ($spaceIds as $i => $spaceId) {
-                 $location = EventLocation::query()->create([
+                $location = EventLocation::query()->create([
                     'event_id' => $eventId,
                     'event_occurrence_id' => null,
                     'event_session_id' => null,
@@ -172,7 +172,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
                 $primaryLocation instanceof EventLocation
                 && $primaryLocation->getAttribute('venue_id') !== null
             ) {
-                $this->sync($eventId);
+                $this->replaceLocations($eventId, null, []);
 
                 return true;
             }
@@ -187,7 +187,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
             return false;
         }
 
-        $this->sync($eventId, $venueId);
+        $this->replaceLocations($eventId, $venueId, []);
 
         return true;
     }
