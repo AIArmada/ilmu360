@@ -4525,7 +4525,7 @@ it('shares the GitHub issue write budget across MCP and HTTP', function (): void
         AdminServer::actingAs($actor)->tool(AdminCreateGitHubIssueTool::class, $payload)->assertOk();
     }
 
-    \Laravel\Sanctum\Sanctum::actingAs($actor);
+    Laravel\Sanctum\Sanctum::actingAs($actor);
     $this->postJson(route('api.client.github-issues.store'), $payload)->assertCreated();
     $this->postJson(route('api.client.github-issues.store'), $payload)
         ->assertStatus(429)
@@ -4537,7 +4537,7 @@ it('shares the GitHub issue write budget across MCP and HTTP', function (): void
 
     Http::assertSentCount(3);
 
-    \Laravel\Sanctum\Sanctum::actingAs(User::factory()->create());
+    Laravel\Sanctum\Sanctum::actingAs(User::factory()->create());
     $this->postJson(route('api.client.github-issues.store'), $payload)->assertCreated();
     Http::assertSentCount(4);
 });
