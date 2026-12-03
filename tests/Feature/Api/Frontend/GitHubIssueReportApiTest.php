@@ -163,19 +163,23 @@ it('returns 422 for an unsupported category without contacting github', function
     Http::assertNothingSent();
 });
 
-it('preserves the github rejection status and error contract', function () {
+it('preserves the github rejection status without exposing upstream details', function () {
     Sanctum::actingAs(User::factory()->create());
     Http::fake([
         'https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response([
-            'message' => 'Issue creation was rejected.',
+            'message' => 'Upstream diagnostic message',
+            'errors' => [['message' => 'Internal account detail']],
         ], 422),
     ]);
 
     $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'github_issue_request_failed')
-        ->assertJsonPath('error.message', 'Issue creation was rejected.')
-        ->assertJsonPath('error.details.status', 422);
+        ->assertJsonPath('error.message', 'GitHub rejected the issue creation request.')
+        ->assertJsonPath('error.details.status', 422)
+        ->assertJsonMissingPath('error.details.response')
+        ->assertDontSee('Upstream diagnostic message')
+        ->assertDontSee('Internal account detail');
 
     Http::assertSentCount(1);
 });
@@ -257,4 +261,18 @@ it('reports an uncertain github connection failure without retrying issue creati
     $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
         ->assertStatus(503)
         ->assertJsonPath('error.code', 'github_issue_connection_failed');
+});
+
+it('rejects upstream redirects rather than reporting successful creation', function (): void {
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake([
+        'https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response('', 302, ['Location' => 'https://example.test/other']),
+    ]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+        ->assertStatus(502)
+        ->assertJsonPath('error.code', 'github_issue_request_failed')
+        ->assertJsonPath('error.details.status', 302);
+
+    Http::assertSentCount(1);
 });

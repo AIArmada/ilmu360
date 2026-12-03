@@ -71,7 +71,6 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
         }
 
         $attemptedModels = [];
-        $modelErrors = [];
 
         foreach ($this->adminModelCandidates() as $candidateModel) {
             $attemptedModels[] = $candidateModel;
@@ -88,8 +87,6 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
             }
 
             if ($this->shouldRetryWithNextModel($response)) {
-                $modelErrors[] = $this->responseErrorSummary($response);
-
                 continue;
             }
 
@@ -102,7 +99,6 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
             errorCode: 'github_issue_model_rejected',
             details: [
                 'attempted_models' => $attemptedModels,
-                'errors' => $modelErrors,
             ],
         );
     }
@@ -164,6 +160,7 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
             ->asJson()
             ->timeout(10)
             ->connectTimeout(5)
+            ->withoutRedirecting()
             ->withToken($this->token())
             ->withHeaders([
                 'Accept' => 'application/vnd.github+json',
@@ -224,12 +221,11 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
     private function exceptionFromResponse(Response $response, string $fallbackMessage): GitHubIssueReportingException
     {
         return new GitHubIssueReportingException(
-            message: $this->responseMessage($response, $fallbackMessage),
-            status: $response->status(),
+            message: $fallbackMessage,
+            status: $response->clientError() || $response->serverError() ? $response->status() : 502,
             errorCode: 'github_issue_request_failed',
             details: [
                 'status' => $response->status(),
-                'response' => $response->json() ?? $response->body(),
             ],
         );
     }
