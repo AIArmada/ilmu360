@@ -58,7 +58,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-012 | 03 | Critical | Require update and super-admin target authorization for admin API token mutations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-012--require-update-and-super-admin-target-authorization-for-admin-api-token-mutations) |
 | A03-013 | 03 | Medium | Capture account deletion lifecycle snapshot inside null owner context and reset on veto | IMPLEMENTED | [Specification](agents/03-findings.md#a03-013--capture-account-deletion-lifecycle-snapshot-inside-null-owner-context-and-reset-on-veto) |
 | A03-014 | 03 | Medium | Validate UUIDs before PostgreSQL queries in signup attribution services | IMPLEMENTED | [Specification](agents/03-findings.md#a03-014--validate-uuids-before-postgresql-queries-in-signup-attribution-services) |
-| A03-015 | 03 | Medium | Fix protected scoped role mutation no-op success and multi-subject targeting in EditUser | READY | [Specification](agents/03-findings.md#a03-015--fix-protected-scoped-role-mutation-no-op-success-and-multi-subject-targeting-in-edituser) |
+| A03-015 | 03 | Medium | Fix protected scoped role mutation no-op success and multi-subject targeting in EditUser | IMPLEMENTED | [Specification](agents/03-findings.md#a03-015--fix-protected-scoped-role-mutation-no-op-success-and-multi-subject-targeting-in-edituser) |
 | A03-016 | 03 | Medium | Eliminate N+1 reward prompt lookups and unbounded in-memory pagination in UserDashboard | READY | [Specification](agents/03-findings.md#a03-016--eliminate-n1-reward-prompt-lookups-and-unbounded-in-memory-pagination-in-userdashboard) |
 | A03-017 | 03 | Medium | Bound phone input and handle profile phone persistence safely on membership application submission | IMPLEMENTED | [Specification](agents/03-findings.md#a03-017--bound-phone-input-and-handle-profile-phone-persistence-safely-on-membership-application-submission) |
 | A03-018 | 03 | Low | Validate UUIDs and bound member sync audit payloads in AppMembershipHook | IMPLEMENTED | [Specification](agents/03-findings.md#a03-018--validate-uuids-and-bound-member-sync-audit-payloads-in-appmembershiphook) |
@@ -190,3 +190,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A05-002: check ShareTracking saves/touches/revocations/deletions and roll back account cleanup (including Engagement response veto); link deletion veto regression added. CI pending.
 
 - A08-002: transaction and record lock for inspiration writes; replacement before clear, checked collection deletes, invalid replacement rollback regression. CI pending.
+
+- A03-015: explicit subject targeting, fresh authorization and ownership check, reject empty/unchanged role, per-subject UI and regression. CI pending.

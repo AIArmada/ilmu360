@@ -9,7 +9,7 @@ use App\Features\Identity\Api\AccountAdministration;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
 use App\Features\Membership\Api\AccountMembershipDirectory;
 use App\Features\Membership\Api\MembershipCommands;
-use App\Features\Membership\Api\MemberSubjectRecord;
+use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Persons\Api\PersonMemberRoleChanges;
 use App\Models\User;
@@ -23,7 +23,7 @@ class EditUser extends EditRecord
     #[\Override]
     protected static string $resource = UserResource::class;
 
-    /** @var array<string, string> */
+    /** @var array<string, array<string, string>> */
     public array $protectedRoleSelections = [];
 
     #[\Override]
@@ -73,95 +73,66 @@ class EditUser extends EditRecord
     }
 
     /**
-     * @return list<array{
-     *     subject_type: string,
-     *     title: string,
-     *     current_role: string,
-     *     membership_count: int,
-     *     membership_labels: list<string>,
-     *     options: array<string, string>,
-     *     selection: string
-     * }>
+     * @return list<array{subject_type: string, subject_id: string, title: string, current_role: string, options: array<string, string>}>
      */
     public function protectedScopedRoleManagers(): array
     {
-        $user = $this->userRecord();
+        $accountId = (string) $this->userRecord()->getKey();
+        $directory = app(MembershipDirectory::class);
+        $managers = [];
 
-        return array_values(collect(MemberSubjectType::cases())
-            ->map(function (MemberSubjectType $subjectType) use ($user): ?array {
-                $pivotRole = $this->pivotRoleSlug($user, $subjectType);
+        foreach (MemberSubjectType::cases() as $type) {
+            $owned = array_fill_keys($directory->subjectIdsFor($accountId, $type, MemberRole::Owner->value), true);
 
-                if ($pivotRole === null || $pivotRole !== MemberRole::Owner->value) {
-                    return null;
+            if ($owned === []) {
+                continue;
+            }
+
+            foreach (app(AccountMembershipDirectory::class)->subjects($accountId, $type) as $subject) {
+                if (! isset($owned[$subject->id])) {
+                    continue;
                 }
 
-                $membershipLabels = $this->membershipsFor($subjectType);
-                $currentRoleLabel = MemberRole::tryFrom($pivotRole)?->label() ?? Str::headline($pivotRole);
-
-                return [
-                    'subject_type' => $subjectType->value,
-                    'title' => Str::headline($subjectType->value).' Ownership',
-                    'current_role' => $currentRoleLabel,
-                    'membership_count' => count($membershipLabels),
-                    'membership_labels' => $membershipLabels,
-                    'options' => ['' => 'No scoped role'] + $this->roleOptionsFor(),
-                    'selection' => $this->protectedRoleSelections[$subjectType->value] ?? '',
+                $managers[] = [
+                    'subject_type' => $type->value,
+                    'subject_id' => $subject->id,
+                    'title' => $subject->name,
+                    'current_role' => MemberRole::Owner->label(),
+                    'options' => ['' => 'Select replacement role'] + $this->roleOptionsFor(),
                 ];
-            })
-            ->filter()
-            ->all());
+            }
+        }
+
+        return $managers;
     }
 
-    public function applyProtectedScopedRole(string $subjectTypeValue): void
+    public function applyProtectedScopedRole(string $subjectTypeValue, string $subjectId): void
     {
-        abort_unless(UserResource::canEdit($this->userRecord()), 403);
+        $this->reloadUserRecord();
+        $user = $this->userRecord();
+        abort_unless(UserResource::canEdit($user), 403);
 
         $subjectType = MemberSubjectType::tryFrom($subjectTypeValue);
+        abort_unless($subjectType instanceof MemberSubjectType && Str::isUuid($subjectId), 404);
 
-        abort_if(! ($subjectType instanceof MemberSubjectType), 404);
+        $accountId = (string) $user->getKey();
+        $role = MemberRole::tryFrom($this->protectedRoleSelections[$subjectTypeValue][$subjectId] ?? '');
 
-        $user = $this->userRecord();
-        $pivotRole = $this->pivotRoleSlug($user, $subjectType);
-
-        if ($pivotRole === null || $pivotRole !== MemberRole::Owner->value) {
-            Notification::make()
-                ->title('No protected scoped role is currently assigned for this membership type.')
-                ->danger()
-                ->send();
+        if ($role === null || $role === MemberRole::Owner || ! app(MembershipDirectory::class)->hasRole($accountId, $subjectType, $subjectId, MemberRole::Owner->value)) {
+            Notification::make()->title('Select a different role for an owned subject.')->danger()->send();
 
             return;
         }
 
-        $selectedRoleId = $this->protectedRoleSelections[$subjectType->value] ?? '';
-
-        $role = $selectedRoleId !== '' ? MemberRole::tryFrom($selectedRoleId) : null;
-
-        if ($role !== null) {
-            $subject = $this->firstResolvedSubject($subjectType, $user);
-
-            if ($subject instanceof MemberSubjectRecord) {
-                $subjectId = $subject->id;
-                $accountId = (string) $user->getKey();
-
-                if ($subjectType === MemberSubjectType::Person) {
-                    app(PersonMemberRoleChanges::class)->change($subjectId, $accountId, $role->value);
-                } else {
-                    app(MembershipCommands::class)->changeMemberRole(
-                        $subjectType,
-                        $subjectId,
-                        $accountId,
-                        $role->value,
-                    );
-                }
-            }
+        if ($subjectType === MemberSubjectType::Person) {
+            app(PersonMemberRoleChanges::class)->change($subjectId, $accountId, $role->value);
+        } else {
+            app(MembershipCommands::class)->changeMemberRole($subjectType, $subjectId, $accountId, $role->value);
         }
 
+        unset($this->protectedRoleSelections[$subjectTypeValue][$subjectId]);
         $this->reloadUserRecord();
-
-        Notification::make()
-            ->title(Str::headline($subjectType->value).' protected role updated.')
-            ->success()
-            ->send();
+        Notification::make()->title('Protected role updated.')->success()->send();
     }
 
     private function userRecord(): User
@@ -178,27 +149,9 @@ class EditUser extends EditRecord
     private function roleOptionsFor(): array
     {
         return collect(MemberRole::cases())
+            ->reject(fn (MemberRole $r): bool => $r === MemberRole::Owner)
             ->mapWithKeys(fn (MemberRole $r): array => [$r->value => $r->label()])
             ->all();
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function membershipsFor(MemberSubjectType $subjectType): array
-    {
-        $user = $this->userRecord();
-        $summary = app(AccountMembershipDirectory::class);
-
-        return array_map(
-            static fn (MemberSubjectRecord $subject): string => $subject->name,
-            $summary->subjects(
-                (string) $user->getKey(),
-                $subjectType,
-                $subjectType === MemberSubjectType::Event ? 'title' : null,
-                $subjectType === MemberSubjectType::Event ? 'asc' : null,
-            ),
-        );
     }
 
     private function reloadUserRecord(): void
@@ -208,10 +161,6 @@ class EditUser extends EditRecord
 
         $this->record = $freshUser;
 
-        foreach (MemberSubjectType::cases() as $subjectType) {
-            $pivotSlug = $this->pivotRoleSlug($freshUser, $subjectType);
-            $this->protectedRoleSelections[$subjectType->value] = $pivotSlug ?? '';
-        }
     }
 
     /**
@@ -224,27 +173,5 @@ class EditUser extends EditRecord
             'email_verified_at',
             'phone_verified_at',
         ]));
-    }
-
-    private function pivotRoleSlug(User $user, MemberSubjectType $subjectType): ?string
-    {
-        $subjectType = MemberSubjectType::from($subjectType->value);
-        $records = app(AccountMembershipDirectory::class)->memberships((string) $user->getKey(), $subjectType);
-        $record = $records[0] ?? null;
-        $role = $record?->role;
-
-        return $role !== null && $role !== '' ? $role : null;
-    }
-
-    private function firstResolvedSubject(MemberSubjectType $subjectType, User $user): ?MemberSubjectRecord
-    {
-        $subjects = app(AccountMembershipDirectory::class)->subjects(
-            (string) $user->getKey(),
-            $subjectType,
-            $subjectType === MemberSubjectType::Event ? 'title' : null,
-            $subjectType === MemberSubjectType::Event ? 'asc' : null,
-        );
-
-        return $subjects[0] ?? null;
     }
 }

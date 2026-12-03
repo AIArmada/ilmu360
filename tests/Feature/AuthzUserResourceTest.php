@@ -140,6 +140,8 @@ it('shows and applies protected scoped role overrides from the authz user edit p
     $institution = Institution::factory()->create(['name' => 'Protected Role Institution']);
 
     addTestMember($institution, $targetUser, MemberRole::Owner);
+    $other = Institution::factory()->create();
+    addTestMember($other, $targetUser, MemberRole::Owner);
 
     $this->actingAs($administrator)
         ->get(UserResource::getUrl('edit', ['record' => $targetUser], panel: 'admin'))
@@ -149,11 +151,13 @@ it('shows and applies protected scoped role overrides from the authz user edit p
 
     Livewire::actingAs($administrator)
         ->test(EditUser::class, ['record' => $targetUser->getKey()])
-        ->set('protectedRoleSelections.institution', 'editor')
-        ->call('applyProtectedScopedRole', 'institution')
+        ->set('protectedRoleSelections.institution.'. $institution->getKey(), 'editor')
+        ->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())
         ->assertHasNoErrors();
 
-    expect(app(MemberRoleCatalog::class)->roleNamesFor($targetUser->fresh(), MemberSubjectType::Institution))->toBe(['editor']);
+    $directory = app(\App\Features\Membership\Api\MembershipDirectory::class);
+    expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'editor'))->toBeTrue()
+        ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $other->getKey(), 'owner'))->toBeTrue();
 });
 
 it('saves authz user edits without mass assigning roles', function () {
