@@ -130,3 +130,15 @@ it('surfaces self-invite, per-referrer cap and already-claimed contact outcomes'
 
     expect(ReferralInvite::query()->count())->toBe(1);
 });
+
+it('rejects malformed and unknown referral revocation identifiers', function (): void {
+    memberReferralProgram();
+    $user = User::factory()->create();
+
+    foreach (['not-a-uuid', (string) Str::uuid()] as $id) {
+        Livewire::actingAs($user)
+            ->test(ReferralMemberIndex::class)
+            ->call('revokeInvite', $id)
+            ->assertStatus(404);
+    }
+});

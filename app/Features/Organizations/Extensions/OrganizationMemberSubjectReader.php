@@ -38,7 +38,7 @@ final readonly class OrganizationMemberSubjectReader implements MemberSubjectRea
                 type: MemberSubjectType::Organization,
                 id: (string) $model->getKey(),
                 name: (string) $model->name,
-                status: (string) ($model->getAttribute('status') ?? ''),
+                status: (string) $model->getAttribute('status')->value,
             ))
             ->values()
             ->all());

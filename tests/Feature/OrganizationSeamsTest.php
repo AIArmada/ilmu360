@@ -214,3 +214,18 @@ it('rejects malformed organization mutation and profile identifiers', function (
         ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(app(App\Features\Organizations\Services\OrganizationProfileService::class)->primaryAddressFor('invalid'))->toBeNull();
 });
+
+it('serializes organization member subject statuses using their enum values', function (): void {
+    $owner = User::factory()->create();
+    $commands = app(OrganizationCommands::class);
+    $ownerId = (string) $owner->getKey();
+    $active = $commands->create($ownerId, ['name' => 'Active Organization']);
+    $suspended = $commands->create($ownerId, ['name' => 'Suspended Organization']);
+    $commands->suspend($suspended->id, $ownerId);
+
+    $reader = app(App\Features\Organizations\Extensions\OrganizationMemberSubjectReader::class);
+    $records = $reader->forIds([$suspended->id, $active->id], 'name', 'asc');
+
+    expect(array_map(static fn ($record) => $record->id, $records))->toBe([$active->id, $suspended->id])
+        ->and(array_map(static fn ($record) => $record->status, $records))->toBe(['active', 'suspended']);
+});

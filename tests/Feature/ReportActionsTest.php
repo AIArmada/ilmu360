@@ -147,3 +147,27 @@ it('rejects malformed report updates rather than silently clearing stored values
     ['entity_id', null],
     ['category', null],
 ]);
+
+it('rejects vetoed report persistence and deletion', function (): void {
+    $report = Report::factory()->create(['status' => Report::STATUS_OPEN]);
+    $lifecycle = app(App\Features\Reports\Contracts\ReportLifecycle::class);
+
+    EventFacade::listen('eloquent.saving: '.Report::class, static fn (): bool => false);
+    expect(fn () => $lifecycle->transition($report, 'triaged'))->toThrow(RuntimeException::class, 'Report was not persisted.')
+        ->and($report->refresh()->getRawOriginal('status'))->toBe('open');
+
+    EventFacade::listen('eloquent.deleting: '.Report::class, static fn (): bool => false);
+    expect(fn () => $lifecycle->delete($report))->toThrow(RuntimeException::class, 'Report was not deleted.')
+        ->and(Report::query()->whereKey($report->getKey())->exists())->toBeTrue();
+});
+
+it('ignores malformed report account identifiers before UUID queries', function (): void {
+    $report = Report::factory()->create();
+    $lifecycle = app(App\Features\Reports\Contracts\ReportLifecycle::class);
+    $lifecycle->detachReporter($report, 'invalid');
+    $lifecycle->detachHandler($report, 'invalid');
+    $lifecycle->restoreReporterLinks($report, 'invalid', [(string) $report->getKey()]);
+    $lifecycle->restoreHandlerLinks($report, 'invalid', [(string) $report->getKey()]);
+
+    expect($report->refresh()->exists)->toBeTrue();
+});

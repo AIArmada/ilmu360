@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
 use InvalidArgumentException;
 
 #[Description('Publish the immutable delayed community release for one fixed month.')]
-#[Signature('rewards:publish-community-release {month : Fixed calendar month (YYYY-MM)} {--actor= : Publishing staff/admin user id} {--as-of= : Decision timestamp (UTC, defaults to now)}')]
+#[Signature('rewards:publish-community-release {month : Fixed calendar month (YYYY-MM)} {--actor= : Publishing staff/admin user id} {--as-of= : Decision timestamp (UTC, defaults to now; cannot be in the future)}')]
 final class PublishCommunityReleaseCommand extends Command
 {
     public function handle(PublishCommunityReleaseAction $publish): int

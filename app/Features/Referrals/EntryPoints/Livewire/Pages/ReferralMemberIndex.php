@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -140,6 +141,8 @@ class ReferralMemberIndex extends Component
     public function revokeInvite(string $inviteId): void
     {
         $user = $this->currentUser();
+        abort_unless(Str::isUuid($inviteId), 404);
+
         $invite = ReferralInvite::query()
             ->where('referrer_type', $user->getMorphClass())
             ->where('referrer_id', (string) $user->getKey())

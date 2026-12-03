@@ -10,7 +10,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A10-001 | 10 | Medium | Remove obsolete currency configuration branch from USD budget | IMPLEMENTED | [Specification](agents/10-findings.md#a10-001) |
 | A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | READY | [Specification](agents/13-findings.md#a13-001) |
 | A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | IMPLEMENTED | [Specification](agents/09-findings.md#a09-002) |
-| A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | READY | [Specification](agents/05-findings.md#a05-001) |
+| A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | IMPLEMENTED | [Specification](agents/05-findings.md#a05-001) |
 | A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
 | A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
 | A09-003 | 09 | Medium | Route web saved-search deletion through attribution reversal | READY | [Specification](agents/09-findings.md#a09-003) |
@@ -18,7 +18,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A09-005 | 09 | Low | Render saved-search filter labels using the saved search context | READY | [Specification](agents/09-findings.md#a09-005) |
 | A09-006 | 09 | Medium | Eliminate redundant event-card hydration during saved-search execution | READY | [Specification](agents/09-findings.md#a09-006) |
 | A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | READY | [Specification](agents/02-findings.md#a02-001) |
-| A04-001 | 04 | Medium | Validate referral revocation identifiers before SQL | READY | [Specification](agents/04-findings.md#a04-001--validate-referral-revocation-ids-before-sql) |
+| A04-001 | 04 | Medium | Validate referral revocation identifiers before SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-001--validate-referral-revocation-ids-before-sql) |
 | A04-002 | 04 | Medium | Bound member referral history retrieval | READY | [Specification](agents/04-findings.md#a04-002--bound-member-referral-history-retrieval) |
 | A08-001 | 08 | Medium | Reject vetoed inspiration mutations before reporting success | READY | [Specification](agents/08-findings.md#a08-001--reject-vetoed-inspiration-mutations-before-reporting-success) |
 | A08-002 | 08 | Medium | Make inspiration record and media mutation failure-safe | READY | [Specification](agents/08-findings.md#a08-002--make-inspiration-record-and-media-mutation-failure-safe) |
@@ -42,7 +42,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-011 | 03 | High | Serve membership evidence through an authorized private path | READY | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
 | A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | IMPLEMENTED | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
 | A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | READY | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
-| A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | READY | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
+| A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | IMPLEMENTED | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
 | A07-002 | 07 | Medium | Reject vetoed organization address mutations atomically | READY | [Specification](agents/07-findings.md#a07-002--reject-vetoed-organization-address-mutations-atomically) |
 | A08-004 | 08 | Medium | Reuse the prayer-day cache lookup within one preview | READY | [Specification](agents/08-findings.md#a08-004--reuse-the-prayer-day-cache-lookup-within-one-preview) |
 | A04-005 | 04 | Medium | Match the actual participation agreement in CSV filters | READY | [Specification](agents/04-findings.md#a04-005--match-the-actual-participation-agreement-in-csv-filters) |
@@ -72,7 +72,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A07-004 | 07 | Medium | Lock organizationId and validate UUIDs before PostgreSQL queries in Organization Workspace | READY | [Specification](agents/07-findings.md#a07-004--lock-organizationid-and-validate-uuids-before-postgresql-queries-in-organization-workspace) |
 | A08-005 | 08 | Medium | Check Eloquent persistence outcomes in References mutation actions | READY | [Specification](agents/08-findings.md#a08-005--check-eloquent-persistence-outcomes-in-references-mutation-actions) |
 | A10-005 | 10 | Medium | Enforce timeout, redirect blocking, and connection error handling in PushChannel | READY | [Specification](agents/10-findings.md#a10-005--enforce-timeout-redirect-blocking-and-connection-error-handling-in-pushchannel) |
-| A11-001 | 11 | Medium | Check report persistence outcomes and validate UUIDs in ReportLifecycle | READY | [Specification](agents/11-findings.md#a11-001--check-report-persistence-outcomes-and-validate-uuids-in-reportlifecycle) |
+| A11-001 | 11 | Medium | Check report persistence outcomes and validate UUIDs in ReportLifecycle | IMPLEMENTED | [Specification](agents/11-findings.md#a11-001--check-report-persistence-outcomes-and-validate-uuids-in-reportlifecycle) |
 | A14-002 | 14 | Medium | Scope NoCurrentOwnerException JSON rendering to API requests and sanitize LockTimeoutException messages | READY | [Specification](agents/14-findings.md#a14-002--scope-nocurrentownerexception-json-rendering-to-api-requests-and-sanitize-locktimeoutexception-messages) |
 
 ## Held implementation batches

@@ -50,9 +50,14 @@ final readonly class PublishCommunityReleaseAction
         $start = CarbonImmutable::parse($month.'-01', 'UTC')->startOfDay();
         $nextMonth = $start->addMonth();
         $end = $nextMonth->subSecond();
+        $now = CarbonImmutable::now('UTC');
         $decided = $decidedAt instanceof CarbonInterface
             ? CarbonImmutable::parse($decidedAt)->setTimezone('UTC')
-            : CarbonImmutable::now('UTC');
+            : $now;
+
+        if ($decided->greaterThan($now)) {
+            throw new InvalidArgumentException('Decision timestamp cannot be in the future.');
+        }
 
         if ($nextMonth->addDays(self::DELAY_DAYS)->greaterThan($decided)) {
             throw new InvalidArgumentException('Community releases publish only for months ended at least '.self::DELAY_DAYS.' days ago.');
