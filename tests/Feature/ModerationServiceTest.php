@@ -404,17 +404,17 @@ describe('Re-moderation', function () {
 
 it('rejects malformed moderation lifecycle identifiers without querying review rows', function (): void {
     $history = app(ModerationActionHistory::class);
-    \Illuminate\Support\Facades\DB::enableQueryLog();
-    \Illuminate\Support\Facades\DB::flushQueryLog();
+    Illuminate\Support\Facades\DB::enableQueryLog();
+    Illuminate\Support\Facades\DB::flushQueryLog();
 
     try {
-        expect($history->idsForAccount('invalid-uuid'))->toBe([]);
+        expect($history->idsForAccount('invalid-uuid'))->toBeEmpty();
         $history->detachAccount('invalid-uuid');
-        $history->restoreAccount('invalid-uuid', [(string) \Illuminate\Support\Str::uuid()]);
+        $history->restoreAccount('invalid-uuid', [(string) Illuminate\Support\Str::uuid()]);
         $history->deleteForActionable((new Event)->getMorphClass(), 'invalid-uuid');
 
-        expect(\Illuminate\Support\Facades\DB::getQueryLog())->toBe([]);
+        expect(Illuminate\Support\Facades\DB::getQueryLog())->toBeEmpty();
     } finally {
-        \Illuminate\Support\Facades\DB::disableQueryLog();
+        Illuminate\Support\Facades\DB::disableQueryLog();
     }
 });
