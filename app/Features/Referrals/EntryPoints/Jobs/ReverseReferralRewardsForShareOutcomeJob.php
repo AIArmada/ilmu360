@@ -12,8 +12,6 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 final class ReverseReferralRewardsForShareOutcomeJob implements OwnerScopedJob, ShouldQueue
 {
@@ -34,15 +32,6 @@ final class ReverseReferralRewardsForShareOutcomeJob implements OwnerScopedJob, 
 
     protected function performJob(): void
     {
-        $referrals = app(ReferralOutcomeWorkflow::class);
-        try {
-            $referrals->reverseRewards($this->businessKey, $this->reason);
-        } catch (Throwable $exception) {
-            Log::warning('Referral reward reversal job failed without affecting the source correction.', [
-                'business_key' => $this->businessKey,
-                'reason' => $this->reason,
-                'exception' => $exception,
-            ]);
-        }
+        app(ReferralOutcomeWorkflow::class)->reverseRewards($this->businessKey, $this->reason);
     }
 }

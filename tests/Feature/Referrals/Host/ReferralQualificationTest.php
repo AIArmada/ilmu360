@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Referrals\Actions\AcceptReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralInvite;
 use AIArmada\Referrals\Actions\CreateReferralProgram;
+use AIArmada\Referrals\Actions\QualifyReferral;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralProgramStatus;
 use AIArmada\Referrals\Enums\ReferralRewardSide;
@@ -268,4 +269,45 @@ it('reverses fulfilled points and voucher sides when the qualifying source is ca
         ->and($voucher->status)->toBeInstanceOf(Expired::class)
         ->and($pointsAward->status)->toBe(RewardAwardStatus::Reversed)
         ->and(app(RewardSourceFactReader::class)->read($pointsKey)?->isValid)->toBeFalse();
+});
+
+it('resumes outstanding rewards after qualification was committed before delivery', function (): void {
+    Queue::fake([QualifyReferralFromShareOutcomeJob::class]);
+    [$invite, , $invitee] = qualificationInviteFixture('referral-resume');
+    $this->travel(2)->seconds();
+    $registeredAt = CarbonImmutable::now('UTC')->subSecond();
+    $registration = Registration::factory()->forRegistrant($invitee)->create([
+        'status' => 'confirmed',
+        'registered_at' => $registeredAt,
+    ]);
+    $sourceKey = ShareOutcomeBusinessKey::eventRegistration((string) $registration->getKey());
+    app(AffiliatesShareTrackingService::class)->recordOutcome(
+        ShareOutcomeType::EventRegistration,
+        $sourceKey,
+        actor: $invitee,
+        occurredAt: $registeredAt,
+    );
+    QualifyReferral::run($invite, $sourceKey, $registeredAt);
+
+    expect($invite->refresh()->status)->toBe(ReferralInviteStatus::Qualified)
+        ->and(ReferralReward::query()->where('invite_id', $invite->getKey())->where('status', ReferralRewardStatus::Pending->value)->count())->toBe(2);
+
+    new QualifyReferralFromShareOutcomeJob($sourceKey)->handle();
+    new QualifyReferralFromShareOutcomeJob($sourceKey)->handle();
+
+    expect($invite->refresh()->status)->toBe(ReferralInviteStatus::Rewarded)
+        ->and(ReferralReward::query()->where('invite_id', $invite->getKey())->count())->toBe(2)
+        ->and(ReferralReward::query()->where('invite_id', $invite->getKey())->where('status', ReferralRewardStatus::Fulfilled->value)->count())->toBe(2);
+});
+
+it('propagates referral job failures so the queue can retry them', function (): void {
+    $workflow = Mockery::mock(ReferralOutcomeWorkflow::class);
+    $workflow->shouldReceive('qualify')->once()->with('qualification-key')->andThrow(new RuntimeException('qualification unavailable'));
+    $workflow->shouldReceive('reverseRewards')->once()->with('reversal-key', 'correction')->andThrow(new RuntimeException('reversal unavailable'));
+    $this->app->instance(ReferralOutcomeWorkflow::class, $workflow);
+
+    expect(fn () => new QualifyReferralFromShareOutcomeJob('qualification-key')->handle())
+        ->toThrow(RuntimeException::class, 'qualification unavailable')
+        ->and(fn () => new ReverseReferralRewardsForShareOutcomeJob('reversal-key', 'correction')->handle())
+        ->toThrow(RuntimeException::class, 'reversal unavailable');
 });
