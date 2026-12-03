@@ -308,5 +308,5 @@ it('fails closed for malformed notification preference account identifiers', fun
     expect($preferences->preferredLocale('invalid-account'))->toBe((string) config('app.locale'))
         ->and($preferences->preferredTimezone('invalid-account', 'UTC'))->toBe('UTC');
 
-    app(\App\Features\Communications\Actions\UpdateNotificationLocaleAction::class)->handle('invalid-account', 'en');
+    app(App\Features\Communications\Actions\UpdateNotificationLocaleAction::class)->handle('invalid-account', 'en');
 });
