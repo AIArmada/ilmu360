@@ -7,6 +7,7 @@ namespace App\Features\DonationChannels\Actions;
 use App\Features\DonationChannels\Api\Enums\DonationBankStatus;
 use App\Features\DonationChannels\Models\DonationBank;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -22,6 +23,15 @@ final readonly class TransitionDonationBankStatusAction
     {
         Gate::authorize('update', $bank);
 
+        return DB::transaction(function () use ($bank, $status): DonationBank {
+            $bank = DonationBank::query()->whereKey($bank->getKey())->lockForUpdate()->firstOrFail();
+
+            return $this->transitionLocked($bank, $status);
+        });
+    }
+
+    private function transitionLocked(DonationBank $bank, DonationBankStatus $status): DonationBank
+    {
         if ($bank->status === $status) {
             return $bank;
         }

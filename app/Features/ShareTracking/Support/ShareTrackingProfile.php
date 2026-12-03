@@ -82,7 +82,8 @@ final readonly class ShareTrackingProfile
         $metadata = $affiliate->metadata;
         $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
 
-        return is_array($metadata)
+        return $config->enabled
+            && is_array($metadata)
             && ($metadata[self::KIND_KEY] ?? null) === self::KIND_MEMBER
             && $affiliate->getAttribute($config->ownerTypeColumn) === $ownerType
             && (string) $affiliate->getAttribute($config->ownerIdColumn) === $ownerId;

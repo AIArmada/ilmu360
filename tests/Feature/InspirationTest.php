@@ -3,6 +3,7 @@
 use App\Features\Events\Models\Event;
 use App\Features\Inspirations\Actions\DeleteInspirationsAction;
 use App\Features\Inspirations\Actions\SaveInspirationAction;
+use App\Features\Inspirations\Actions\ToggleInspirationStatusAction;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\InspirationResource;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\Pages\CreateInspiration;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\Pages\EditInspiration;
@@ -437,4 +438,16 @@ it('deletes only selected inspirations across ID batches even with malformed or 
 
     expect(Inspiration::query()->count())->toBe(1)
         ->and(Inspiration::query()->whereKey($survivor->getKey())->exists())->toBeTrue();
+});
+
+it('toggles the current inspiration state once per selected identity', function (): void {
+    $inspiration = Inspiration::factory()->create(['status' => 'active']);
+    $stale = Inspiration::query()->findOrFail($inspiration->getKey());
+    $action = app(ToggleInspirationStatusAction::class);
+
+    $action->handleMany([$inspiration, $stale]);
+    expect((string) $inspiration->refresh()->status)->toBe('inactive');
+
+    $action->handle($stale);
+    expect((string) $inspiration->refresh()->status)->toBe('active');
 });

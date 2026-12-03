@@ -6,6 +6,7 @@ namespace App\Features\DonationChannels\Actions;
 
 use App\Features\DonationChannels\Models\DonationBank;
 use App\Features\DonationChannels\Queries\DonationBankReferences;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -23,6 +24,14 @@ final readonly class DeleteDonationBankAction
     {
         Gate::authorize('delete', $bank);
 
+        DB::transaction(function () use ($bank): void {
+            $bank = DonationBank::query()->whereKey($bank->getKey())->lockForUpdate()->firstOrFail();
+            $this->deleteLocked($bank);
+        });
+    }
+
+    private function deleteLocked(DonationBank $bank): void
+    {
         $references = $this->references->count($bank);
 
         if ($references > 0) {

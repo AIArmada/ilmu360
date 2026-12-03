@@ -72,17 +72,19 @@ final class ShareProfileScope
     public static function primaryAffiliateId(User $user): ?string
     {
         $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
-        $affiliate = Affiliate::query()
+        if (! $config->enabled) {
+            return null;
+        }
+
+        $affiliateId = Affiliate::query()
             ->withoutOwnerScope()
             ->where($config->ownerTypeColumn, $user->getMorphClass())
             ->where($config->ownerIdColumn, $user->getKey())
-            ->get()
-            ->first(fn (Affiliate $candidate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
-                $candidate,
-                $user->getMorphClass(),
-                (string) $user->getKey(),
-            ));
+            ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
+            ->where('metadata->'.ShareTrackingProfile::KIND_KEY, ShareTrackingProfile::KIND_MEMBER)
+            ->orderBy('id')
+            ->value('id');
 
-        return $affiliate instanceof Affiliate ? (string) $affiliate->getKey() : null;
+        return is_string($affiliateId) ? $affiliateId : null;
     }
 }

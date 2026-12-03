@@ -262,3 +262,21 @@ it('initializes a country only once even after all its banks are deleted', funct
 
     expect(DonationBank::query()->where('country_id', $singapore->getKey())->exists())->toBeFalse();
 });
+
+it('uses the current bank identity and status when editing stale models', function (): void {
+    $this->actingAs(donationBankAdmin());
+    $bank = DonationBank::factory()->create(['code' => 'STALEBANK']);
+    $stale = DonationBank::query()->findOrFail($bank->getKey());
+
+    app(SaveDonationBankAction::class)->handle(['code' => 'FRESHBANK'], $bank);
+
+    $renamed = app(SaveDonationBankAction::class)->handle(['name' => 'Updated Bank'], $stale);
+
+    expect($renamed->code)->toBe('FRESHBANK');
+
+    $retired = app(TransitionDonationBankStatusAction::class)->handle($renamed, DonationBankStatus::Retired);
+    $reactivated = app(TransitionDonationBankStatusAction::class)->handle($stale, DonationBankStatus::Active);
+
+    expect($retired->status)->toBe(DonationBankStatus::Retired)
+        ->and($reactivated->status)->toBe(DonationBankStatus::Active);
+});

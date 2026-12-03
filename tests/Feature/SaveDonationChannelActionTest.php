@@ -240,3 +240,23 @@ it('invalidates payout verification when the donation channel owner changes', fu
         ->and($updated->verified_at)->toBeNull()
         ->and($updated->getAttribute('verified_by'))->toBeNull();
 });
+
+it('does not restore stale payout details when editing a donation channel', function (): void {
+    $institution = Institution::factory()->create();
+    $channel = DonationChannel::factory()->bankAccount()->create([
+        'donatable_type' => $institution->getMorphClass(),
+        'donatable_id' => (string) $institution->getKey(),
+        'bank_code' => 'MB2U0227',
+        'bank_name' => 'Malayan Banking Berhad',
+        'account_number' => '123456789',
+    ]);
+    $stale = DonationChannel::query()->findOrFail($channel->getKey());
+    app(SaveDonationChannelAction::class)->handle(['account_number' => '987654321'], $channel);
+
+    $saved = app(SaveDonationChannelAction::class)->handle(['label' => 'Updated label'], $stale);
+
+    expect($saved->account_number)->toBe('987654321')
+        ->and($saved->label)->toBe('Updated label')
+        ->and(fn () => app(SaveDonationChannelAction::class)->handle(['is_default' => 'false'], $saved))
+        ->toThrow(ValidationException::class);
+});

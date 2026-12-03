@@ -8,7 +8,9 @@ use App\Features\DonationChannels\Api\Data\DonationBank;
 use App\Features\DonationChannels\Api\Data\DonationChannelCountryProfile;
 use App\Features\DonationChannels\Api\DonationChannelCountryProfiles;
 use App\Features\DonationChannels\Api\DonationChannelOptions;
+use App\Features\DonationChannels\Api\Enums\DonationBankStatus;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
+use App\Features\DonationChannels\Models\DonationBank as DonationBankModel;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Models\MorphModelResolver;
@@ -35,13 +37,25 @@ final readonly class SaveDonationChannelAction
      */
     public function handle(array $data, ?DonationChannel $donationChannel = null): DonationChannel
     {
+        return DB::transaction(function () use ($data, $donationChannel): DonationChannel {
+            if ($donationChannel instanceof DonationChannel) {
+                MorphModelResolver::assert($donationChannel, 'donation_channel');
+                $donationChannel = DonationChannel::query()->whereKey($donationChannel->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            return $this->saveLocked($data, $donationChannel);
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    private function saveLocked(array $data, ?DonationChannel $donationChannel): DonationChannel
+    {
         $creating = ! $donationChannel instanceof DonationChannel;
-
-        if ($donationChannel instanceof DonationChannel) {
-            MorphModelResolver::assert($donationChannel, 'donation_channel');
-        }
-
         $donationChannel ??= new DonationChannel;
+
+        if (array_key_exists('is_default', $data) && ! in_array($data['is_default'], [true, false, 1, 0, '1', '0'], true)) {
+            throw ValidationException::withMessages(['is_default' => __('validation.boolean', ['attribute' => 'is default'])]);
+        }
 
         $owner = $this->normalizeOwner(
             $data['donatable_type'] ?? $donationChannel->getAttribute('donatable_type'),
@@ -76,29 +90,27 @@ final readonly class SaveDonationChannelAction
                 : ($creating ? false : (bool) $donationChannel->getAttribute('is_default')),
         ], $methodAttributes));
 
-        DB::transaction(function () use ($data, $destinationChanged, $donationChannel, $status): void {
-            if ($destinationChanged) {
-                $donationChannel->setAttribute('verified_by', null);
-                $donationChannel->setAttribute('verified_at', null);
-            }
+        if ($destinationChanged) {
+            $donationChannel->setAttribute('verified_by', null);
+            $donationChannel->setAttribute('verified_at', null);
+        }
 
-            $donationChannel->save();
+        $donationChannel->save();
 
-            if ($donationChannel->getAttribute('status') !== $status) {
-                $this->transitionStatus->handle($donationChannel, $status);
-            }
+        if ($donationChannel->getAttribute('status') !== $status) {
+            $this->transitionStatus->handle($donationChannel, $status);
+        }
 
-            $qrUpload = $data['qr'] ?? null;
+        $qrUpload = $data['qr'] ?? null;
 
-            if ($qrUpload instanceof UploadedFile) {
-                $donationChannel->unsetRelation('media');
-                $media = $this->mediaSyncService->storeSingle($donationChannel, $qrUpload, 'qr');
-                $this->mediaSyncService->removeFilesOnRollback($media);
-            } elseif (($data['clear_qr'] ?? false) === true || $destinationChanged) {
-                $donationChannel->unsetRelation('media');
-                $this->mediaSyncService->clearCollection($donationChannel, 'qr');
-            }
-        });
+        if ($qrUpload instanceof UploadedFile) {
+            $donationChannel->unsetRelation('media');
+            $media = $this->mediaSyncService->storeSingle($donationChannel, $qrUpload, 'qr');
+            $this->mediaSyncService->removeFilesOnRollback($media);
+        } elseif (($data['clear_qr'] ?? false) === true || $destinationChanged) {
+            $donationChannel->unsetRelation('media');
+            $this->mediaSyncService->clearCollection($donationChannel, 'qr');
+        }
 
         return $donationChannel->fresh(['donatable', 'media', 'verifier']) ?? $donationChannel;
     }
@@ -224,6 +236,25 @@ final readonly class SaveDonationChannelAction
                 'bank_code' => __('The selected bank is not available for this country.'),
             ]);
         }
+
+        $catalogBank = DonationBankModel::query()
+            ->where('code', $bank->code)
+            ->whereHas('country', fn ($query) => $query->where('iso2', $profile->country_code))
+            ->lockForUpdate()
+            ->first();
+
+        $retaining = $donationChannel->exists
+            && $donationChannel->getAttribute('bank_code') === $bank->code;
+
+        if ($catalogBank === null || ($catalogBank->status !== DonationBankStatus::Active && ! $retaining)) {
+            throw ValidationException::withMessages(['bank_code' => __('The selected bank is not available for this country.')]);
+        }
+
+        $bank = new DonationBank(
+            (string) $catalogBank->getAttribute('code'),
+            (string) $catalogBank->getAttribute('name'),
+            $catalogBank->status === DonationBankStatus::Retired,
+        );
 
         $suppliedName = array_key_exists('bank_name', $data)
             ? $this->normalizeOptionalString($data['bank_name'])
