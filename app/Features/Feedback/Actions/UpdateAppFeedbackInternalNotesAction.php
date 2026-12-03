@@ -6,9 +6,11 @@ namespace App\Features\Feedback\Actions;
 
 use App\Features\Feedback\Models\AppFeedback;
 use App\Shared\Auth\AccountActor;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 class UpdateAppFeedbackInternalNotesAction
 {
@@ -26,11 +28,15 @@ class UpdateAppFeedbackInternalNotesAction
             throw ValidationException::withMessages(['internal_notes' => __('The internal notes may not exceed :max characters.', ['max' => self::MAX_LENGTH])]);
         }
 
-        $feedback->forceFill([
-            'internal_notes' => filled($internalNotes) ? $internalNotes : null,
-        ]);
-        $feedback->save();
+        return DB::transaction(function () use ($actor, $feedback, $internalNotes): AppFeedback {
+            $current = AppFeedback::query()->whereKey($feedback->getKey())->lockForUpdate()->firstOrFail();
+            Gate::forUser($actor)->authorize('updateInternalNotes', $current);
 
-        return $feedback;
+            if (! $current->forceFill(['internal_notes' => filled($internalNotes) ? $internalNotes : null])->save()) {
+                throw new RuntimeException('Feedback notes could not be saved.');
+            }
+
+            return $current;
+        });
     }
 }

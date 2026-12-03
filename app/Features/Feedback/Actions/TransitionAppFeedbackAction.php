@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 class TransitionAppFeedbackAction
@@ -85,7 +86,9 @@ class TransitionAppFeedbackAction
                 'handled_by' => $actor->actorId(),
                 'resolution_note' => $target->isTerminal() ? $resolutionNote : null,
             ]);
-            $feedback->save();
+            if (! $feedback->save()) {
+                throw new RuntimeException('Feedback transition could not be saved.');
+            }
 
             return [$feedback, true];
         });

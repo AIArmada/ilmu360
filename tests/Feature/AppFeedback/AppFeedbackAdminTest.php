@@ -343,3 +343,16 @@ it('enforces the internal note size limit in the feedback action', function (): 
         ->toThrow(ValidationException::class)
         ->and($feedback->refresh()->internal_notes)->toBe('Original');
 });
+
+it('does not persist unrelated dirty attributes when updating feedback notes', function (): void {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $feedback = AppFeedback::factory()->create(['title' => 'Original feedback']);
+    $feedback->forceFill(['title' => 'Unrelated unsaved title']);
+
+    $result = app(UpdateAppFeedbackInternalNotesAction::class)->handle($admin, $feedback, ' Updated note ');
+
+    expect($result->title)->toBe('Original feedback')
+        ->and($result->internal_notes)->toBe('Updated note')
+        ->and($feedback->refresh()->title)->toBe('Original feedback');
+});

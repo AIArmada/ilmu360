@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 class LinkAppFeedbackGitHubIssueAction
 {
@@ -37,11 +38,13 @@ class LinkAppFeedbackGitHubIssueAction
             ]);
         }
 
-        $feedback = DB::transaction(function () use ($feedback, $issueNumber, $issueUrl): AppFeedback {
+        $feedback = DB::transaction(function () use ($actor, $feedback, $issueNumber, $issueUrl): AppFeedback {
             $feedback = AppFeedback::query()
                 ->lockForUpdate()
                 ->whereKey($feedback->getKey())
                 ->firstOrFail();
+
+            Gate::forUser($actor)->authorize('linkGitHubIssue', $feedback);
 
             if ($feedback->github_escalation_status === AppFeedbackGitHubStatus::Created) {
                 throw ValidationException::withMessages([
@@ -49,13 +52,15 @@ class LinkAppFeedbackGitHubIssueAction
                 ]);
             }
 
-            $feedback->forceFill([
+            if (! $feedback->forceFill([
                 'github_escalation_status' => AppFeedbackGitHubStatus::Created,
                 'github_issue_number' => $issueNumber,
                 'github_issue_url' => $issueUrl,
                 'github_created_at' => now(),
                 'github_unknown_at' => null,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback issue link could not be saved.');
+            }
 
             return $feedback;
         });
@@ -72,7 +77,8 @@ class LinkAppFeedbackGitHubIssueAction
         }
 
         if (strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
-            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+            || isset($parts['query']) || isset($parts['fragment'])) {
             return null;
         }
 

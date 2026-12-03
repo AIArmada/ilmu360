@@ -338,4 +338,6 @@ it('rejects noncanonical issue links and overflowing issue numbers', function (s
     'credentials' => ['https://name:password@github.com/AIArmada/ilmu360/issues/321'],
     'port' => ['https://github.com:8443/AIArmada/ilmu360/issues/321'],
     'overflow' => ['https://github.com/AIArmada/ilmu360/issues/99999999999999999999999999'],
+    'query' => ['https://github.com/AIArmada/ilmu360/issues/321?token=private'],
+    'fragment' => ['https://github.com/AIArmada/ilmu360/issues/321#private'],
 ]);
