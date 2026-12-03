@@ -27,11 +27,10 @@ it('preserves explicit private visibility when synchronizing directory contact d
     expect($contact->is_public)->toBeFalse()
         ->and($contact->is_primary)->toBeFalse()
         ->and($social->is_public)->toBeFalse()
-        ->and($social->is_primary)->toBeFalse();
-
-    expect(fn () => $sync->syncContactMethods($person, [
-        ['type' => 'email', 'value' => 'other@example.test', 'is_public' => 'invalid'],
-    ]))->toThrow(ValidationException::class)
+        ->and($social->is_primary)->toBeFalse()
+        ->and(fn () => $sync->syncContactMethods($person, [
+            ['type' => 'email', 'value' => 'other@example.test', 'is_public' => 'invalid'],
+        ]))->toThrow(ValidationException::class)
         ->and($person->contactMethods()->firstOrFail()->value)->toBe('private@example.test');
 });
 
