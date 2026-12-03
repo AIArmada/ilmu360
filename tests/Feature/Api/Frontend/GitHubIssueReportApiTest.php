@@ -2,6 +2,7 @@
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 
@@ -62,7 +63,9 @@ it('creates a plain github issue for non-admin api reporters', function () {
         ->and($response->json('meta.request_id'))->toBeString();
 
     Http::assertSentCount(1);
-    Http::assertSent(function ($request) use ($user): bool {
+    $requestId = $response->json('meta.request_id');
+
+    Http::assertSent(function ($request) use ($user, $requestId): bool {
         $payload = $request->data();
 
         return $request->method() === 'POST'
@@ -70,6 +73,7 @@ it('creates a plain github issue for non-admin api reporters', function () {
             && data_get($payload, 'title') === '[Bug] Fix MCP connector issue creation'
             && str_contains((string) data_get($payload, 'body'), '- User ID: '.$user->getKey())
             && str_contains((string) data_get($payload, 'body'), '- Name: API Reporter')
+            && str_contains((string) data_get($payload, 'body'), '- Request ID: '.$requestId)
             && str_contains((string) data_get($payload, 'body'), '- Has application admin access: No')
             && data_get($payload, 'assignees') === null
             && data_get($payload, 'agent_assignment') === null;
@@ -231,3 +235,26 @@ function githubIssuePayload(): array
         'proposal' => 'Add a shared API and MCP GitHub issue reporting workflow.',
     ];
 }
+
+it('rejects blocked api reporters without contacting github', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $user = User::factory()->create();
+    $user->givePermissionTo('feedback.blocked');
+    Sanctum::actingAs($user);
+    Http::fake();
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())->assertForbidden();
+
+    Http::assertNothingSent();
+});
+
+it('reports an uncertain github connection failure without retrying issue creation', function (): void {
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake([
+        'https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::failedConnection(),
+    ]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+        ->assertStatus(503)
+        ->assertJsonPath('error.code', 'github_issue_connection_failed');
+});

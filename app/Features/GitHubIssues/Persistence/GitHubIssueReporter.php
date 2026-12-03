@@ -6,6 +6,7 @@ namespace App\Features\GitHubIssues\Persistence;
 
 use App\Features\GitHubIssues\Api\GitHubIssueReporterContract;
 use App\Features\GitHubIssues\Exceptions\GitHubIssueReportingException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -46,7 +47,7 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
     {
         $this->ensureConfigured();
 
-        $response = $this->client()->post($this->issuesEndpoint(), [
+        $response = $this->postIssue([
             'title' => $title,
             'body' => $body,
         ]);
@@ -75,7 +76,7 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
         foreach ($this->adminModelCandidates() as $candidateModel) {
             $attemptedModels[] = $candidateModel;
 
-            $response = $this->client()->post($this->issuesEndpoint(), [
+            $response = $this->postIssue([
                 'title' => $title,
                 'body' => $body,
                 'assignees' => [$this->copilotAssignee()],
@@ -140,6 +141,21 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
             is_string($value) => trim($value) !== '',
             default => $value !== null,
         });
+    }
+
+    /** @param array<string, mixed> $payload */
+    private function postIssue(array $payload): Response
+    {
+        try {
+            return $this->client()->post($this->issuesEndpoint(), $payload);
+        } catch (ConnectionException $exception) {
+            throw new GitHubIssueReportingException(
+                message: 'GitHub issue creation could not be confirmed. Check the repository before submitting again.',
+                status: 503,
+                errorCode: 'github_issue_connection_failed',
+                previous: $exception,
+            );
+        }
     }
 
     private function client(): PendingRequest

@@ -64,6 +64,7 @@ use App\Features\Reports\EntryPoints\Mcp\Tools\AdminTriageReportTool;
 use App\Features\Reports\Models\Report;
 use App\Models\PassportUser;
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use App\Platform\Mcp\McpTokenManager;
 use App\Platform\Mcp\Servers\AdminServer;
 use App\Platform\Mcp\Tools\Admin\AdminBatchCreateRecordsTool;
@@ -4470,4 +4471,25 @@ it('batch-updates events returns unresolved_key for invalid event key via admin-
             ->where('data.results.1.status', 'not_found')
             ->etc()
         );
+});
+
+it('denies blocked feedback reporters through the admin MCP issue tool', function (): void {
+    configureGithubIssueReportingForMcp();
+    $this->seed(PermissionSeeder::class);
+    $actor = adminMcpUser('super_admin');
+    $actor->givePermissionTo('feedback.blocked');
+    Http::fake();
+
+    expect($actor->canSubmitIntegrationFeedback())->toBeFalse();
+
+    AdminServer::actingAs($actor)
+        ->tool(AdminCreateGitHubIssueTool::class, [
+            'category' => 'bug',
+            'title' => 'Blocked issue report',
+            'summary' => 'Blocked feedback reporters must not contact GitHub.',
+            'platform' => 'chatgpt',
+        ])
+        ->assertHasErrors([$actor->integrationFeedbackBanMessage()]);
+
+    Http::assertNothingSent();
 });

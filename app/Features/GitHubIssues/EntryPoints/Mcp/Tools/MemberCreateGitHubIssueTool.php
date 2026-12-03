@@ -47,6 +47,11 @@ class MemberCreateGitHubIssueTool extends AbstractMemberTool
     {
         return $this->safeResponse(function () use ($request): ResponseFactory {
             $actor = $this->authorizeMember($request);
+
+            if (! $actor->canSubmitIntegrationFeedback()) {
+                return $this->errorResponse($actor->integrationFeedbackBanMessage(), 'forbidden', ['status' => 403]);
+            }
+
             $validated = $this->validateArguments($request, GitHubIssueReportContract::rules());
 
             try {

@@ -24,12 +24,14 @@ class GitHubIssueController extends Controller
         StoreGitHubIssueReportRequest $request,
         SubmitGitHubIssueReportAction $submitGitHubIssueReportAction,
     ): JsonResponse {
+        $requestId = $this->requestId($request);
+
         try {
             $result = $submitGitHubIssueReportAction->handle(
                 actor: $request->actor(),
                 submission: $request->submissionData(),
                 transport: 'api',
-                requestId: $this->requestId($request),
+                requestId: $requestId,
             );
         } catch (GitHubIssueReportingException $exception) {
             return response()->json([
@@ -39,7 +41,7 @@ class GitHubIssueController extends Controller
                     'details' => $exception->details,
                 ],
                 'meta' => [
-                    'request_id' => $this->requestId($request),
+                    'request_id' => $requestId,
                 ],
             ], $exception->status);
         }
@@ -48,7 +50,7 @@ class GitHubIssueController extends Controller
             'message' => 'GitHub issue created successfully.',
             'data' => $result,
             'meta' => [
-                'request_id' => $this->requestId($request),
+                'request_id' => $requestId,
             ],
         ], 201);
     }

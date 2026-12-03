@@ -37,6 +37,7 @@ use App\Features\Persons\Services\PersonSearchService;
 use App\Features\References\Models\Reference;
 use App\Models\PassportUser;
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use App\Platform\Mcp\McpTokenManager;
 use App\Platform\Mcp\Servers\MemberServer;
 use App\Platform\Mcp\Tools\Member\MemberGetRecordActionsTool;
@@ -1703,3 +1704,24 @@ function configureGithubIssueReportingForMemberMcp(array $overrides = []): void
         'copilot_assignee' => 'copilot-swe-agent[bot]',
     ], $overrides));
 }
+
+it('denies blocked feedback reporters through the member MCP issue tool', function (): void {
+    configureGithubIssueReportingForMemberMcp();
+    $this->seed(PermissionSeeder::class);
+    [$actor] = institutionMemberMcpContext(role: 'admin');
+    $actor->givePermissionTo('feedback.blocked');
+    Http::fake();
+
+    expect($actor->canSubmitIntegrationFeedback())->toBeFalse();
+
+    MemberServer::actingAs($actor)
+        ->tool(MemberCreateGitHubIssueTool::class, [
+            'category' => 'bug',
+            'title' => 'Blocked issue report',
+            'summary' => 'Blocked feedback reporters must not contact GitHub.',
+            'platform' => 'chatgpt',
+        ])
+        ->assertHasErrors([$actor->integrationFeedbackBanMessage()]);
+
+    Http::assertNothingSent();
+});
