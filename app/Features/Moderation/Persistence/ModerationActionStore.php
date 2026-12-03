@@ -70,7 +70,7 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
         ModerationReview::query()
             ->where('actionable_type', $actionableType)
             ->where('actionable_id', $actionableId)
-            ->each(static function (ModerationReview $review): void {
+            ->eachById(static function (ModerationReview $review): void {
                 OwnerContext::withOwner(null, static fn () => $review->delete());
             });
     }

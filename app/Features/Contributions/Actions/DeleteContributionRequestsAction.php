@@ -25,20 +25,18 @@ final readonly class DeleteContributionRequestsAction
         $deleted = 0;
         $reported = false;
 
-        foreach (ContributionModel::query('contribution_request')->whereKey($requestIds)->get() as $request) {
-            try {
-                if ($request->delete()) {
-                    $deleted++;
-
-                    continue;
+        foreach (array_chunk(array_unique($requestIds), 500) as $ids) {
+            foreach (ContributionModel::query('contribution_request')->whereKey($ids)->get() as $request) {
+                try {
+                    if ($request->delete()) {
+                        $deleted++;
+                    }
+                } catch (Throwable $exception) {
+                    if (! $reported) {
+                        report($exception);
+                        $reported = true;
+                    }
                 }
-            } catch (Throwable $exception) {
-                if (! $reported) {
-                    report($exception);
-                    $reported = true;
-                }
-
-                continue;
             }
         }
 

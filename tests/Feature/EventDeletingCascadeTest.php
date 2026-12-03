@@ -17,6 +17,7 @@ use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Models\MediaLink;
+use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Moderation\Models\ModerationReview;
 use App\Features\Persons\Models\Person;
 use App\Features\Registration\Models\EventCheckin;
@@ -266,4 +267,33 @@ it('cleans up event submissions across deletion batches before the vendor cascad
 
     expect(EventSubmission::query()->where('event_id', $event->id)->count())->toBe(0);
     $this->assertModelExists($otherSubmission);
+});
+
+it('deletes moderation reviews across batches without deleting unrelated reviews', function (): void {
+    $event = Event::factory()->create();
+    $otherEvent = Event::factory()->create();
+    $user = User::factory()->create();
+
+    $attributes = [
+        'actionable_type' => $event->getMorphClass(),
+        'actioned_by_type' => $user->getMorphClass(),
+        'actioned_by_id' => $user->getKey(),
+    ];
+
+    ModerationReview::factory()->count(1001)->createQuietly([
+        ...$attributes,
+        'actionable_id' => $event->getKey(),
+    ]);
+    $otherReview = ModerationReview::factory()->create([
+        ...$attributes,
+        'actionable_id' => $otherEvent->getKey(),
+    ]);
+
+    OwnerContext::withOwner(null, fn () => app(ModerationActionHistory::class)->deleteForActionable(
+        $event->getMorphClass(),
+        (string) $event->getKey(),
+    ));
+
+    expect(ModerationReview::query()->whereEventId((string) $event->getKey())->count())->toBe(0);
+    $this->assertModelExists($otherReview);
 });

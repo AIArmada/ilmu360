@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Contributions\Actions\DeleteContributionRequestsAction;
 use App\Features\Contributions\Actions\RejectContributionRequestAction;
 use App\Features\Contributions\Api\ContributionRequestLifecycle;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
@@ -493,4 +494,17 @@ it('shows a danger notification when rejecting a request that is no longer pendi
         ->assertRedirect(ContributionRequestResource::getUrl('view', ['record' => $request]));
 
     expect($request->fresh()->status)->toBe(ContributionRequestStatus::Pending);
+});
+
+it('deletes selected contribution requests across bounded batches only once', function (): void {
+    $proposer = User::factory()->create();
+    $requests = ContributionRequest::factory()->count(501)->createQuietly([
+        'proposer_id' => $proposer->getKey(),
+    ]);
+    $other = ContributionRequest::factory()->create(['proposer_id' => $proposer->getKey()]);
+    $ids = $requests->modelKeys();
+
+    expect(app(DeleteContributionRequestsAction::class)->handle([...$ids, $ids[0]]))->toBe(501)
+        ->and(ContributionRequest::query()->whereKey($ids)->count())->toBe(0);
+    $this->assertModelExists($other);
 });
