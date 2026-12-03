@@ -103,17 +103,15 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
                 }
             }
 
-            $checkinClass = MorphModelResolver::resolve('checkin');
-
-            $checkinClass::query()
+            EventCheckin::query()
                 ->where('event_id', $eventId)
-                ->eachById(function (Model $checkin): void {
+                ->eachById(function (EventCheckin $checkin): void {
                     $this->deleteDependent($checkin);
                 });
         });
     }
 
-    private function deleteDependent(Model $model): void
+    private function deleteDependent(EventRegistrationAnswer|EventRegistrationParticipant|EventCheckin $model): void
     {
         if ($model->delete() !== true) {
             throw new LogicException('A registration dependent could not be deleted.');
