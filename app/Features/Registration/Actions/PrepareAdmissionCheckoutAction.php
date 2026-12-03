@@ -51,8 +51,8 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
     ) {}
 
     /**
-     * @param array<int, array<string, mixed>> $participants
-     * @param array<string, mixed> $agreement
+     * @param  array<int, array<string, mixed>>  $participants
+     * @param  array<string, mixed>  $agreement
      * @return array{registrations: list<array{registration_id: string, created: bool}>, primary_registration_id: string|null}
      */
     public function registerFree(

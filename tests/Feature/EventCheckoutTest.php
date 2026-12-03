@@ -407,15 +407,15 @@ it('rejects malformed ticket identifiers and a registration that closes after mo
 });
 
 it('guards malformed identifiers at admission and registration activity seams', function (): void {
-    $action = app(\App\Features\Registration\Api\AdmissionRegistration::class);
+    $action = app(App\Features\Registration\Api\AdmissionRegistration::class);
     $valid = (string) str()->uuid();
 
     expect($action->hasActiveForUser('invalid', $valid))->toBeFalse()
-        ->and($action->hasActiveForUser($valid, 'invalid'))->toBeFalse();
-    expect(fn () => $action->registerFree('invalid', [], null))->toThrow(InvalidArgumentException::class);
-    expect(fn () => $action->registerFree($valid, [], 'invalid'))->toThrow(InvalidArgumentException::class);
+        ->and($action->hasActiveForUser($valid, 'invalid'))->toBeFalse()
+        ->and(fn () => $action->registerFree('invalid', [], null))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $action->registerFree($valid, [], 'invalid'))->toThrow(InvalidArgumentException::class);
 
-    $lookup = app(\App\Features\Registration\Api\RegistrationLookup::class);
+    $lookup = app(App\Features\Registration\Api\RegistrationLookup::class);
     $type = (new User)->getMorphClass();
     expect($lookup->hasEarlierRegistrationActivity('invalid', $type, now(), $valid))->toBeFalse()
         ->and($lookup->hasEarlierCheckInActivity($valid, $type, now(), 'invalid'))->toBeFalse();

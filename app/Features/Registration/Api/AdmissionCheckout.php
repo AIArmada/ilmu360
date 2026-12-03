@@ -20,8 +20,8 @@ interface AdmissionCheckout
     /**
      * Register free checkout participants and persist their agreement atomically.
      *
-     * @param array<int, array<string, mixed>> $participants
-     * @param array<string, mixed> $agreement
+     * @param  array<int, array<string, mixed>>  $participants
+     * @param  array<string, mixed>  $agreement
      * @return array{registrations: list<array{registration_id: string, created: bool}>, primary_registration_id: string|null}
      */
     public function registerFree(

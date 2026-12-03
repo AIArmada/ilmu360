@@ -166,7 +166,7 @@ it('rejects malformed offline admission identifiers', function (): void {
         ->call('startConfirmation', 'not-a-uuid')
         ->assertHasErrors('confirmingOrderId');
 
-    $action = app(\App\Features\Registration\Actions\IssueOfflineAdmissionAction::class);
+    $action = app(App\Features\Registration\Actions\IssueOfflineAdmissionAction::class);
     foreach ([
         ['invalid', $ticket->getKey(), $organizer->getKey()],
         [$event->getKey(), 'invalid', $organizer->getKey()],
@@ -178,6 +178,6 @@ it('rejects malformed offline admission identifiers', function (): void {
 
     expect(fn () => $action->issue($event->getKey(), $ticket->getKey(), [
         'name' => 'Invalid', 'participant_id' => 'invalid',
-    ], $organizer->getKey()))->toThrow(InvalidArgumentException::class);
-    expect(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+    ], $organizer->getKey()))->toThrow(InvalidArgumentException::class)
+        ->and(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
 });
