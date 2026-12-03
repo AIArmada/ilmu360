@@ -200,3 +200,26 @@ it('cleans every participant answer across deletion batches before the vendor ca
         ->and(DB::table('event_registration_participants')->where('id', $participant->id)->exists())->toBeFalse();
     $this->assertModelExists($otherAnswer);
 });
+
+it('preflights wide registration trees with batched queries instead of per-registration lookups', function (): void {
+    $event = Event::factory()->create();
+    $parent = Registration::factory()->for($event)->create();
+
+    Registration::factory()->count(40)->for($event)->create([
+        'parent_registration_id' => $parent->getKey(),
+    ]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        app(EventRegistrationDeletion::class)->assertEventRegistrationsCanBeDeleted((string) $event->getKey());
+        $queries = collect(DB::getQueryLog())->filter(static fn (array $query): bool => str_contains($query['query'], 'event_registrations'))->count();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($queries)->toBeLessThanOrEqual(5)
+        ->and(Registration::query()->where('event_id', $event->getKey())->count())->toBe(41);
+});

@@ -115,16 +115,16 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
 
         AffiliateLink::query()
             ->where('affiliate_id', $affiliate->getKey())
-            ->get()
-            ->each(function (AffiliateLink $link): void {
+            ->eachById(function (AffiliateLink $link): void {
                 $this->detachTrackedShareLink->detachTrackedShareLink((string) $link->getKey());
                 $link->delete();
             });
 
         AffiliateAttribution::query()
             ->where('affiliate_id', $affiliate->getKey())
-            ->get()
-            ->each(static fn (AffiliateAttribution $attribution): bool => (bool) $attribution->delete());
+            ->eachById(static function (AffiliateAttribution $attribution): void {
+                $attribution->delete();
+            });
 
         AffiliateTouchpoint::query()->where('affiliate_id', $affiliate->getKey())->delete();
         AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
