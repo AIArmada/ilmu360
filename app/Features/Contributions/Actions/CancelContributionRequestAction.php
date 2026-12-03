@@ -39,9 +39,13 @@ class CancelContributionRequestAction
 
             $now = now();
 
-            DB::transaction(function () use ($request, $now): void {
+            DB::transaction(function () use ($request, $proposer, $now): void {
                 ContributionModel::query('contribution_request')->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
                 $request->refresh();
+
+                if ((string) $request->proposer_id !== (string) $proposer->getKey()) {
+                    throw new RuntimeException('Only the original proposer can cancel this request.');
+                }
 
                 if (! $request->isPending()) {
                     throw new ContributionRequestNotPendingException('Only pending contribution requests can be cancelled.');

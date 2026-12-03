@@ -16,6 +16,7 @@ use App\Shared\Normalization\DonationPayoutNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -54,7 +55,9 @@ final readonly class SaveDonationChannelAction
         $this->assertMethodAllowed($method, $profile);
 
         $methodAttributes = $this->methodAttributes($method, $data, $donationChannel, $profile);
-        $destinationChanged = $this->destinationChanged($donationChannel, $method, $methodAttributes);
+        $destinationChanged = $this->destinationChanged($donationChannel, $method, $methodAttributes)
+            || (! $creating && ($donationChannel->getAttribute('donatable_type') !== $owner->getMorphClass()
+                || (string) $donationChannel->getAttribute('donatable_id') !== (string) $owner->getKey()));
 
         if ($destinationChanged && $status === DonationChannelStatus::Verified) {
             $status = DonationChannelStatus::Pending;
@@ -402,7 +405,7 @@ final readonly class SaveDonationChannelAction
         $modelClass = $this->ownerModelClass($type);
         $ownerId = $this->normalizeRequiredString($id, 'donatable_id');
 
-        $owner = $modelClass::query()->find($ownerId);
+        $owner = Str::isUuid($ownerId) ? $modelClass::query()->find($ownerId) : null;
 
         if (! $owner instanceof Model) {
             throw ValidationException::withMessages([

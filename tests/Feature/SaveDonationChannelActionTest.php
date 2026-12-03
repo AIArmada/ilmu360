@@ -218,3 +218,25 @@ it('rejects malformed donation channel synchronization without deleting existing
         $this->assertModelExists($channel);
     }
 });
+
+it('invalidates payout verification when the donation channel owner changes', function (): void {
+    $institution = Institution::factory()->create();
+    $replacement = Institution::factory()->create();
+    $channel = DonationChannel::factory()->bankAccount()->create([
+        'donatable_type' => $institution->getMorphClass(),
+        'donatable_id' => $institution->getKey(),
+        'bank_code' => 'MB2U0227',
+        'bank_name' => 'Malayan Banking Berhad',
+        'status' => DonationChannelStatus::Verified,
+    ]);
+
+    $updated = app(SaveDonationChannelAction::class)->handle([
+        'donatable_id' => (string) $replacement->getKey(),
+        'status' => 'verified',
+    ], $channel);
+
+    expect($updated->donatable_id)->toBe((string) $replacement->getKey())
+        ->and($updated->status)->toBe(DonationChannelStatus::Pending)
+        ->and($updated->verified_at)->toBeNull()
+        ->and($updated->getAttribute('verified_by'))->toBeNull();
+});

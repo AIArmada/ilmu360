@@ -9,6 +9,7 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -50,13 +51,14 @@ final readonly class SyncInstitutionSpacesAction
                 ->get(['institutions.id', 'institutions.name']);
 
             if ($detaching) {
-                DB::table('institution_space')
-                    ->where('space_id', $spaceId)
-                    ->when(
-                        $normalized !== [],
-                        static fn ($query) => $query->whereNotIn('institution_id', array_keys($normalized)),
-                    )
-                    ->delete();
+                $removed = array_values(array_diff($before->modelKeys(), array_keys($normalized)));
+
+                foreach (array_chunk($removed, 500) as $batch) {
+                    DB::table('institution_space')
+                        ->where('space_id', $spaceId)
+                        ->whereIn('institution_id', $batch)
+                        ->delete();
+                }
             }
 
             $this->attachLink->handleMany($spaceId, $normalized);
@@ -80,8 +82,8 @@ final readonly class SyncInstitutionSpacesAction
         foreach ($links as $institutionId => $capacity) {
             $id = trim((string) $institutionId);
 
-            if ($id === '') {
-                continue;
+            if (! Str::isUuid($id)) {
+                throw ValidationException::withMessages(['institution_id' => __('The selected institution is invalid.')]);
             }
 
             if ($capacity !== null) {

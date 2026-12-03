@@ -11,10 +11,14 @@ use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Actions\SyncPersonAffiliationsAction;
+use App\Features\Persons\Actions\SyncPersonNamesAction;
+use App\Features\Persons\Actions\SyncPersonTitleAssignmentsAction;
 use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 it('formatted_name falls back to the bare name when no titles are assigned', function () {
     $person = Person::factory()->create([
@@ -150,4 +154,60 @@ it('verifies only selected pending people across ID batches and ignores malforme
         ->and($second->refresh()->status)->toBe('verified')
         ->and($rejected->refresh()->status)->toBe('rejected')
         ->and($unselected->refresh()->status)->toBe('pending');
+});
+
+it('preserves person names when a malformed replacement is submitted', function (): void {
+    $person = Person::factory()->create();
+    $action = app(SyncPersonNamesAction::class);
+    $action->handle($person, [['full_name' => 'Existing name', 'is_primary' => true]]);
+    $id = $person->names()->firstOrFail()->getKey();
+
+    expect(fn () => $action->handle($person, [['full_name' => ['invalid']]]))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $action->handle($person, 'invalid'))
+        ->toThrow(ValidationException::class)
+        ->and($person->names()->pluck('id')->all())->toBe([$id]);
+});
+
+it('preserves title award dates when selecting an existing title and rejects malformed replacements', function (): void {
+    $person = Person::factory()->create();
+    $title = Title::query()->create([
+        'category_id' => TitleCategory::query()->where('code', 'academic')->firstOrFail()->id,
+        'name' => 'Audit Title',
+        'short_form' => 'AT',
+        'usage_position' => TitleUsagePosition::BeforeName,
+        'sort_order' => 1,
+    ]);
+    $assignment = TitleAssignment::query()->create([
+        'titleable_type' => $person->getMorphClass(),
+        'titleable_id' => $person->getKey(),
+        'title_id' => $title->getKey(),
+        'status' => AssignmentStatus::Active,
+        'date_awarded' => '2020-01-01',
+    ]);
+    $action = app(SyncPersonTitleAssignmentsAction::class);
+    $id = (string) $title->getKey();
+    $before = $assignment->refresh()->getRawOriginal('date_awarded');
+
+    $action->handleIds($person, [$id, $id]);
+
+    expect($person->titleAssignments()->count())->toBe(1)
+        ->and($assignment->fresh()->getRawOriginal('date_awarded'))->toBe($before)
+        ->and(fn () => $action->handleIds($person, ['invalid-uuid']))->toThrow(ValidationException::class)
+        ->and($person->titleAssignments()->count())->toBe(1);
+});
+
+it('deletes only selected affiliations while ignoring malformed identifiers', function (): void {
+    $person = Person::factory()->create();
+    $other = Person::factory()->create();
+    $institution = Institution::factory()->create();
+    $action = app(SyncPersonAffiliationsAction::class);
+    $institutionId = (string) $institution->getKey();
+    $id = $action->attach($person, $institutionId, []);
+    $foreign = $action->attach($other, $institutionId, []);
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+
+    expect($action->deleteRecords($person, [...$ids, $id, $id, $foreign, 'invalid-uuid']))->toBe(1)
+        ->and(Affiliation::query()->whereKey($id)->exists())->toBeFalse()
+        ->and(Affiliation::query()->whereKey($foreign)->exists())->toBeTrue();
 });

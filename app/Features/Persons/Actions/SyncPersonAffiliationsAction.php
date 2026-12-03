@@ -48,6 +48,7 @@ final readonly class SyncPersonAffiliationsAction
             ->pluck('institution_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all();
+        $currentIds = array_fill_keys($currentIds, true);
         $rows = [];
         foreach ($institutionsPayload as $index => $row) {
             $institutionId = is_array($row) && is_string($row['institution_id'] ?? null) ? trim($row['institution_id']) : '';
@@ -80,7 +81,7 @@ final readonly class SyncPersonAffiliationsAction
 
             $position = $this->normalizeOptionalString($row['position'] ?? null);
 
-            if (in_array($institutionId, $currentIds, true)) {
+            if (isset($currentIds[$institutionId])) {
                 $this->affiliationsQuery($person)
                     ->where('institution_id', $institutionId)
                     ->update(['position' => $position, 'updated_at' => now()]);
@@ -104,12 +105,8 @@ final readonly class SyncPersonAffiliationsAction
                 ->update(['is_primary' => true, 'updated_at' => now()]);
         }
 
-        $delete = $this->affiliationsQuery($person);
-
-        if ($retainedIds === []) {
-            $delete->delete();
-        } else {
-            $delete->whereNotIn('institution_id', $retainedIds)->delete();
+        foreach (array_chunk(array_keys(array_diff_key($currentIds, $rows)), 500) as $batch) {
+            $this->affiliationsQuery($person)->whereIn('institution_id', $batch)->delete();
         }
 
         $this->recordAudit($person, $beforeAffiliations);
@@ -168,13 +165,7 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function detach(Person $person, array $institutionIds): int
     {
-        if ($institutionIds === []) {
-            return 0;
-        }
-
-        return $this->affiliationsQuery($person)
-            ->whereIn('institution_id', $institutionIds)
-            ->delete();
+        return $this->deleteByIds($person, 'institution_id', $institutionIds);
     }
 
     /**
@@ -182,13 +173,28 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function deleteRecords(Person $person, array $affiliationIds): int
     {
-        if ($affiliationIds === []) {
+        return $this->deleteByIds($person, 'id', $affiliationIds);
+    }
+
+    /** @param list<string> $ids */
+    private function deleteByIds(Person $person, string $column, array $ids): int
+    {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if ($ids === []) {
             return 0;
         }
 
-        return $this->affiliationsQuery($person)
-            ->whereKey($affiliationIds)
-            ->delete();
+        return $person->getConnection()->transaction(function () use ($person, $column, $ids): int {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $count = 0;
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $count += $this->affiliationsQuery($locked)->whereIn($column, $batch)->delete();
+            }
+
+            return $count;
+        });
     }
 
     /**

@@ -699,3 +699,18 @@ it('notifies the proposer when an update request is rejected', function () {
         'trigger' => 'event_cancelled',
     ]);
 });
+
+it('rechecks cancellation ownership on the locked contribution row', function (): void {
+    $proposer = User::factory()->create();
+    $replacement = User::factory()->create();
+    $request = ContributionRequest::factory()->create([
+        'proposer_id' => $proposer->getKey(),
+        'status' => ContributionRequestStatus::Pending,
+    ]);
+    $stale = $request->fresh();
+    $request->forceFill(['proposer_id' => $replacement->getKey()])->save();
+
+    expect(fn () => CancelContributionRequestAction::run($stale, $proposer))
+        ->toThrow(RuntimeException::class, 'Only the original proposer can cancel this request.')
+        ->and($request->fresh()->status)->toBe(ContributionRequestStatus::Pending);
+});

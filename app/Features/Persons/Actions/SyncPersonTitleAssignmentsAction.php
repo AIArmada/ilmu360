@@ -8,6 +8,8 @@ use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Synchronize a person's title assignments.
@@ -23,36 +25,58 @@ final readonly class SyncPersonTitleAssignmentsAction
      */
     public function handle(Model $person, mixed $assignmentsPayload): void
     {
+        if (! is_array($assignmentsPayload)) {
+            throw ValidationException::withMessages(['title_assignments' => __('The title assignments must be a list.')]);
+        }
+
+        $person->getConnection()->transaction(function () use ($person, $assignmentsPayload): void {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $this->syncLocked($locked, $assignmentsPayload);
+        });
+    }
+
+    /** @param array<array-key, mixed> $assignmentsPayload */
+    private function syncLocked(Model $person, array $assignmentsPayload): void
+    {
         $existing = $this->assignmentsQuery($person)
             ->get()
             ->keyBy(static fn (Model $assignment): string => (string) $assignment->getKey());
         $retainedIds = [];
 
-        foreach (is_array($assignmentsPayload) ? $assignmentsPayload : [] as $assignmentPayload) {
+        foreach ($assignmentsPayload as $index => $assignmentPayload) {
             if (! is_array($assignmentPayload)) {
-                continue;
+                throw ValidationException::withMessages(["title_assignments.{$index}" => __('The title assignment is invalid.')]);
             }
 
             $titleId = is_string($assignmentPayload['title_id'] ?? null) ? $assignmentPayload['title_id'] : null;
 
-            if ($titleId === null || $titleId === '') {
-                continue;
+            if ($titleId === null || ! Str::isUuid($titleId)) {
+                throw ValidationException::withMessages(["title_assignments.{$index}.title_id" => __('The selected title is invalid.')]);
             }
 
             $status = $assignmentPayload['status'] ?? AssignmentStatus::Active->value;
-            $status = $status instanceof AssignmentStatus ? $status->value : (string) $status;
+            $status = $status instanceof AssignmentStatus ? $status : (is_string($status) ? AssignmentStatus::tryFrom($status) : null);
+
+            if ($status === null) {
+                throw ValidationException::withMessages(["title_assignments.{$index}.status" => __('The assignment status is invalid.')]);
+            }
             $attributes = [
                 'title_id' => $titleId,
                 'date_awarded' => $assignmentPayload['date_awarded'] ?? null,
                 'date_expired' => $assignmentPayload['date_expired'] ?? null,
-                'status' => $status,
+                'status' => $status->value,
             ];
-            $assignmentId = is_string($assignmentPayload['id'] ?? null) ? $assignmentPayload['id'] : null;
-            $assignment = $assignmentId !== null ? $existing->get($assignmentId) : null;
+            $assignmentId = $assignmentPayload['id'] ?? null;
+
+            if ($assignmentId !== null && (! is_string($assignmentId) || ! Str::isUuid($assignmentId) || ! $existing->has($assignmentId) || isset($retainedIds[$assignmentId]))) {
+                throw ValidationException::withMessages(["title_assignments.{$index}.id" => __('The selected assignment is invalid or duplicated.')]);
+            }
+
+            $assignment = is_string($assignmentId) ? $existing->get($assignmentId) : null;
 
             if ($assignment instanceof Model) {
                 $assignment->update($attributes);
-                $retainedIds[] = (string) $assignment->getKey();
+                $retainedIds[(string) $assignment->getKey()] = true;
 
                 continue;
             }
@@ -62,32 +86,46 @@ final readonly class SyncPersonTitleAssignmentsAction
                 'titleable_id' => $person->getKey(),
                 ...$attributes,
             ]);
-            $retainedIds[] = (string) $created->getKey();
+            $retainedIds[(string) $created->getKey()] = true;
         }
 
         $existing
-            ->reject(static fn (Model $assignment): bool => in_array((string) $assignment->getKey(), $retainedIds, true))
+            ->reject(static fn (Model $assignment): bool => isset($retainedIds[(string) $assignment->getKey()]))
             ->each(static fn (Model $assignment): ?bool => $assignment->delete());
     }
 
     public function handleIds(Model $person, mixed $titleIds): void
     {
-        $existingByTitleId = $this->assignmentsQuery($person)
-            ->get()
-            ->keyBy(static fn (Model $assignment): string => (string) $assignment->getAttribute('title_id'));
-        $assignments = is_array($titleIds)
-            ? array_map(static function (mixed $titleId) use ($existingByTitleId): array {
-                $titleId = (string) $titleId;
+        if (! is_array($titleIds)) {
+            throw ValidationException::withMessages(['title_ids' => __('The titles must be a list.')]);
+        }
+
+        foreach ($titleIds as $titleId) {
+            if (! is_string($titleId) || ! Str::isUuid($titleId)) {
+                throw ValidationException::withMessages(['title_ids' => __('The selected title is invalid.')]);
+            }
+        }
+
+        $person->getConnection()->transaction(function () use ($person, $titleIds): void {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $existingByTitleId = $this->assignmentsQuery($locked)
+                ->get()
+                ->keyBy(static fn (Model $assignment): string => (string) $assignment->getAttribute('title_id'));
+
+            $assignments = array_map(static function (string $titleId) use ($existingByTitleId): array {
                 $assignment = $existingByTitleId->get($titleId);
 
                 return [
-                    'id' => $assignment instanceof Model ? (string) $assignment->getKey() : null,
+                    'id' => $assignment?->getKey(),
                     'title_id' => $titleId,
+                    'date_awarded' => $assignment?->getAttribute('date_awarded'),
+                    'date_expired' => $assignment?->getAttribute('date_expired'),
+                    'status' => $assignment?->getAttribute('status') ?? AssignmentStatus::Active,
                 ];
-            }, $titleIds)
-            : [];
+            }, array_values(array_unique($titleIds)));
 
-        $this->handle($person, $assignments);
+            $this->syncLocked($locked, $assignments);
+        });
     }
 
     /**

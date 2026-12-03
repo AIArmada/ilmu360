@@ -414,7 +414,7 @@ it('authorizes every inspiration before toggling its status through the bulk act
 
 it('rejects invalid direct inspiration mutations without changing persisted content', function (array $invalid): void {
     $inspiration = Inspiration::factory()->create(['title' => 'Original', 'source' => 'Original source', 'status' => 'active']);
-    $original = $inspiration->getAttributes();
+    $original = $inspiration->refresh()->getAttributes();
 
     expect(fn () => app(SaveInspirationAction::class)->handle($invalid, $inspiration))
         ->toThrow(ValidationException::class)

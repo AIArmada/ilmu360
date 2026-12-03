@@ -8,6 +8,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Actions\Spaces\AttachInstitutionSpaceAction;
 use App\Features\Places\Actions\Spaces\DetachInstitutionSpaceAction;
 use App\Features\Places\Actions\Spaces\SaveSpaceAction;
+use App\Features\Places\Actions\Spaces\SyncInstitutionSpacesAction;
 use App\Features\Places\Api\SpaceEligibility;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages\EditSpace;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\RelationManagers\InstitutionsRelationManager;
@@ -378,5 +379,15 @@ it('refuses to assign a linked catalog space to a venue', function (): void {
     expect(fn () => app(SaveSpaceAction::class)->handle(['venue_id' => (string) $venue->getKey()], $space))
         ->toThrow(ValidationException::class)
         ->and($space->fresh()->venue_id)->toBeNull()
+        ->and($space->institutions()->whereKey($institution->getKey())->exists())->toBeTrue();
+});
+
+it('rejects malformed space replacement keys without detaching existing institutions', function (): void {
+    $space = Space::factory()->create(['venue_id' => null]);
+    $institution = Institution::factory()->create();
+    $space->institutions()->attach($institution);
+
+    expect(fn () => app(SyncInstitutionSpacesAction::class)->handle($space, ['invalid-uuid' => 50]))
+        ->toThrow(ValidationException::class)
         ->and($space->institutions()->whereKey($institution->getKey())->exists())->toBeTrue();
 });

@@ -12,6 +12,7 @@ use App\Shared\Normalization\DonationPayoutNormalizer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -29,6 +30,11 @@ final readonly class SyncInstitutionDonationChannelsAction
     ) {}
 
     public function handle(string $institutionId, mixed $donationChannelsPayload): void
+    {
+        DB::transaction(fn () => $this->syncLocked($institutionId, $donationChannelsPayload));
+    }
+
+    private function syncLocked(string $institutionId, mixed $donationChannelsPayload): void
     {
         $institution = $this->institution($institutionId);
         $profile = $this->countryProfiles->forOwner($institution);
@@ -76,18 +82,18 @@ final readonly class SyncInstitutionDonationChannelsAction
 
         DB::transaction(function () use ($rows, $existing, $institutionId): void {
             $matchedIds = [];
+            $byFingerprint = $existing->groupBy(fn (Model $channel): string => DonationPayoutNormalizer::identityFingerprint($this->storedRow($channel)) ?? '');
 
             foreach ($rows as $row) {
                 $fingerprint = DonationPayoutNormalizer::identityFingerprint($row);
-                $match = $existing->first(fn (Model $channel): bool => ! in_array($channel->getKey(), $matchedIds, true)
-                    && DonationPayoutNormalizer::identityFingerprint($this->storedRow($channel)) === $fingerprint);
+                $match = $fingerprint !== null ? $byFingerprint->get($fingerprint)?->shift() : null;
 
                 if (! $match instanceof Model) {
                     $created = $this->saveDonationChannel->handle(array_merge($row, [
                         'donatable_type' => 'institution',
                         'donatable_id' => $institutionId,
                     ]));
-                    $matchedIds[] = $created->getKey();
+                    $matchedIds[(string) $created->getKey()] = true;
 
                     continue;
                 }
@@ -97,10 +103,14 @@ final readonly class SyncInstitutionDonationChannelsAction
                 }
 
                 $this->saveDonationChannel->handle($row, $match);
-                $matchedIds[] = $match->getKey();
+                $matchedIds[(string) $match->getKey()] = true;
             }
 
-            $this->deleteUnmatchedChannels($institutionId, $matchedIds);
+            foreach ($existing as $channel) {
+                if (! isset($matchedIds[(string) $channel->getKey()])) {
+                    $channel->delete();
+                }
+            }
         });
     }
 
@@ -149,7 +159,7 @@ final readonly class SyncInstitutionDonationChannelsAction
             $fingerprint = DonationPayoutNormalizer::identityFingerprint($this->storedRow($channel));
 
             if ($fingerprint !== null) {
-                $retained[] = $fingerprint;
+                $retained[$fingerprint] = true;
             }
         }
 
@@ -157,7 +167,7 @@ final readonly class SyncInstitutionDonationChannelsAction
             $method = is_string($row['method'] ?? null) ? mb_strtolower($row['method']) : null;
             $bankCode = is_string($row['bank_code'] ?? null) ? $row['bank_code'] : null;
             $fingerprint = DonationPayoutNormalizer::identityFingerprint($row);
-            $retainedReference = is_string($fingerprint) && in_array($fingerprint, $retained, true);
+            $retainedReference = is_string($fingerprint) && isset($retained[$fingerprint]);
 
             $bankAllowed = $method !== 'bank_account'
                 || ($bankCode !== null && ($profile->banks->has($bankCode)
@@ -169,26 +179,6 @@ final readonly class SyncInstitutionDonationChannelsAction
                 ]);
             }
         }
-    }
-
-    /**
-     * @param  list<string>  $matchedIds
-     */
-    private function deleteUnmatchedChannels(string $institutionId, array $matchedIds): void
-    {
-        // Delete through the models so Spatie media cleanup and model audits
-        // run for removed channels instead of orphaning their QR media.
-        $query = DonationChannel::query()
-            ->where('donatable_type', 'institution')
-            ->where('donatable_id', $institutionId);
-
-        if ($matchedIds !== []) {
-            $query->whereKeyNot($matchedIds);
-        }
-
-        $query->eachById(static function (DonationChannel $channel): void {
-            $channel->delete();
-        });
     }
 
     /**
@@ -238,7 +228,7 @@ final readonly class SyncInstitutionDonationChannelsAction
     {
         $modelClass = MorphModelResolver::resolve('institution');
 
-        $institution = $modelClass::query()->find($institutionId);
+        $institution = Str::isUuid($institutionId) ? $modelClass::query()->whereKey($institutionId)->lockForUpdate()->first() : null;
 
         if (! $institution instanceof Model) {
             throw ValidationException::withMessages([
