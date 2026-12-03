@@ -19,7 +19,7 @@ it('toggles event saves via livewire actions', function () {
         ->assertSet('isSaved', false);
 
     $queries = [];
-    \Illuminate\Support\Facades\DB::listen(function ($query) use (&$queries): void {
+    Illuminate\Support\Facades\DB::listen(function ($query) use (&$queries): void {
         $queries[] = strtolower($query->sql);
     });
 
