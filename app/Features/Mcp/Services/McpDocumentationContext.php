@@ -18,7 +18,7 @@ final class McpDocumentationContext
             return [];
         }
 
-        $actor = hash('sha256', strtolower($user::class)."\0".(string) $user->getAuthIdentifier());
+        $actor = hash('sha256', strtolower($user::class)."\0".$user->getAuthIdentifier());
         $remaining = 256;
         $sessionIds = self::sessionIds($request->meta() ?? [], '', $remaining);
 
@@ -33,7 +33,7 @@ final class McpDocumentationContext
     }
 
     /**
-     * @param array<array-key, mixed> $meta
+     * @param  array<array-key, mixed>  $meta
      * @return list<string>
      */
     private static function sessionIds(array $meta, string $parent, int &$remaining, int $depth = 0): array
