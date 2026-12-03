@@ -12,6 +12,8 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Prayer\Api\EventPrayerTime;
+use App\Platform\Captcha\TurnstileVerifier;
+use App\Shared\Captcha\CaptchaVerifier;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -148,4 +150,32 @@ it('accepts submission when turnstile verification succeeds', function () {
     expect(EventOccurrence::query()->where('title', 'Event Captcha Passed')->exists())->toBeTrue();
 
     Http::assertSentCount(1);
+});
+
+it('fails closed when turnstile is enabled without both credentials', function (): void {
+    Http::fake();
+
+    config([
+        'services.turnstile.enabled' => true,
+        'services.turnstile.site_key' => null,
+        'services.turnstile.secret_key' => 'test-secret-key',
+    ]);
+
+    $verifier = app(CaptchaVerifier::class);
+
+    expect($verifier)->toBeInstanceOf(TurnstileVerifier::class)
+        ->and($verifier->verify('token'))->toBeFalse();
+
+    config([
+        'services.turnstile.site_key' => 'test-site-key',
+        'services.turnstile.secret_key' => ' ',
+    ]);
+
+    expect(app(CaptchaVerifier::class)->verify('token'))->toBeFalse();
+
+    config(['services.turnstile.enabled' => false]);
+
+    expect(app(CaptchaVerifier::class)->verify(null))->toBeTrue();
+
+    Http::assertNothingSent();
 });
