@@ -296,3 +296,24 @@ it('rejects staff check-in for an occurrence belonging to another event', functi
     ))->toThrow(InvalidArgumentException::class)
         ->and(EventCheckin::query()->where('event_registration_participant_id', $participant->getKey())->exists())->toBeFalse();
 });
+
+it('does not record attendance corrections or logs when saving the attendance is vetoed', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Participant', 'attendance-veto@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+    $commands = app(AttendanceCommands::class);
+    $eventId = (string) $event->getKey();
+    $participantId = (string) $participant->getKey();
+    $staffId = (string) $staff->getKey();
+    $id = $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::Attended->value, $staffId);
+    \Illuminate\Support\Facades\Event::listen('eloquent.saving: '.EventCheckin::class, static fn (EventCheckin $checkin): ?bool => $checkin->getKey() === $id ? false : null);
+
+    expect(fn () => $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::DidNotAttend->value, $staffId))
+        ->toThrow(RuntimeException::class, 'Attendance update failed.')
+        ->and(fn () => $commands->clearAttendance($eventId, $participantId, $staffId))
+        ->toThrow(RuntimeException::class, 'Attendance clearing failed.')
+        ->and(EventCheckin::query()->findOrFail($id)->attendance_type)->toBe(EventAttendanceStatus::Attended->value)
+        ->and(EventAttendanceLog::query()->where('event_attendance_id', $id)->count())->toBe(1);
+});

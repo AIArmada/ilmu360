@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Owns the staff attendance decision for one participant and scope.
@@ -77,6 +78,7 @@ final readonly class UpdateEventParticipantAttendanceAction
             $sessionId,
             $source,
         ): string {
+            $participant = $this->lockParticipant($event, $participant);
             $registration = $this->lockRegistration($event, $participant);
             $attendance = $this->findCurrentAttendance($event, $participant, $occurrenceId, $sessionId);
             $previousStatus = $attendance instanceof EventAttendance
@@ -86,7 +88,7 @@ final readonly class UpdateEventParticipantAttendanceAction
             $metadata = $this->attendanceMetadata($attendance, $attendanceStatus, $actor, $now);
 
             if ($attendance instanceof EventAttendance) {
-                $attendance->forceFill([
+                if (! $attendance->forceFill([
                     'attendance_type' => $attendanceStatus->value,
                     'checked_in_at' => $attendanceStatus === EventAttendanceStatus::Attended
                         ? ($attendance->checked_in_at ?? $now)
@@ -95,7 +97,9 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'verified_by_user_id' => (string) $actor->getKey(),
                     'notes' => $note,
                     'metadata' => $metadata,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Attendance update failed.');
+                }
             } else {
                 /** @var class-string<EventAttendance> $checkinClass */
                 $checkinClass = MorphModelResolver::resolve('checkin');
@@ -116,7 +120,11 @@ final readonly class UpdateEventParticipantAttendanceAction
                 ]);
             }
 
-            EventAttendanceLog::query()->create([
+            if (! $attendance->exists) {
+                throw new RuntimeException('Attendance creation failed.');
+            }
+
+            $log = EventAttendanceLog::query()->create([
                 'event_attendance_id' => (string) $attendance->getKey(),
                 'action' => 'attendance_updated',
                 'source' => $source,
@@ -132,6 +140,10 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'new_status' => $attendanceStatus->value,
                 ],
             ]);
+
+            if (! $log->exists) {
+                throw new RuntimeException('Attendance log creation failed.');
+            }
 
             // A correction from a recorded attendance to did-not-attend
             // invalidates the check-in outcome in the same transaction.
@@ -188,6 +200,7 @@ final readonly class UpdateEventParticipantAttendanceAction
             $sessionId,
             $source,
         ): void {
+            $participant = $this->lockParticipant($event, $participant);
             $this->lockRegistration($event, $participant);
             $attendance = $this->findCurrentAttendance($event, $participant, $occurrenceId, $sessionId);
 
@@ -201,16 +214,18 @@ final readonly class UpdateEventParticipantAttendanceAction
             Arr::set($metadata, 'attendance.cleared_at', $now->toIso8601String());
             Arr::set($metadata, 'attendance.cleared_by_id', (string) $actor->getKey());
 
-            $attendance->forceFill([
+            if (! $attendance->forceFill([
                 'cancelled_at' => $now,
                 'corrected_at' => $now,
                 'check_in_source' => $source,
                 'verified_by_user_id' => (string) $actor->getKey(),
                 'notes' => $note,
                 'metadata' => $metadata,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Attendance clearing failed.');
+            }
 
-            EventAttendanceLog::query()->create([
+            $log = EventAttendanceLog::query()->create([
                 'event_attendance_id' => (string) $attendance->getKey(),
                 'action' => 'attendance_cleared',
                 'source' => $source,
@@ -226,6 +241,10 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'new_status' => EventAttendanceStatus::NotRecorded->value,
                 ],
             ]);
+
+            if (! $log->exists) {
+                throw new RuntimeException('Attendance log creation failed.');
+            }
 
             // Clearing a recorded attendance invalidates its check-in
             // outcome in the same transaction. Clearing a did-not-attend
@@ -312,6 +331,15 @@ final readonly class UpdateEventParticipantAttendanceAction
         }
 
         return (string) $session->event_occurrence_id;
+    }
+
+    private function lockParticipant(PackageEvent $event, EventRegistrationParticipant $participant): EventRegistrationParticipant
+    {
+        return $participant->newQuery()
+            ->whereKey($participant->getKey())
+            ->where('event_id', $event->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     private function lockRegistration(PackageEvent $event, EventRegistrationParticipant $participant): EventRegistration

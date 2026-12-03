@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace App\Features\Registration\Support;
 
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
-use App\Platform\Models\MorphModelResolver;
+use AIArmada\Events\Platform\ModelResolver;
 
 final class ParticipantAttendancePass
 {
     public static function resolve(EventRegistrationParticipant $participant, ?string $occurrenceId, ?string $sessionId): ?string
     {
         $query = $participant->passes();
-        $registrationClass = MorphModelResolver::resolve('registration');
-        $occurrenceClass = MorphModelResolver::resolve('event_occurrence');
-        $sessionClass = MorphModelResolver::resolve('event_session');
+        $registrationClass = ModelResolver::registrationClass();
+        $occurrenceClass = ModelResolver::occurrenceClass();
+        $sessionClass = ModelResolver::sessionClass();
         $occurrenceType = (new $occurrenceClass)->getMorphClass();
         $sessionType = (new $sessionClass)->getMorphClass();
 

@@ -101,11 +101,16 @@ final readonly class RecordEventParticipantCheckInAction
                     Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
                 }
 
-                $participant = $participant->newQuery()->whereKey($participant->getKey())->lockForUpdate()->firstOrFail();
+            }
 
-                if ((string) $participant->event_id !== (string) $event->getKey()) {
-                    throw new InvalidArgumentException('The selected participant does not belong to this event.');
-                }
+            $participant = $participant->newQuery()->whereKey($participant->getKey())->lockForUpdate()->firstOrFail();
+
+            if ((string) $participant->event_id !== (string) $event->getKey()) {
+                throw new InvalidArgumentException('The selected participant does not belong to this event.');
+            }
+
+            if ($passId !== null && ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId) !== $passId) {
+                throw new InvalidArgumentException('The participant pass changed during check-in.');
             }
 
             $registration = $registrationClass::query()
