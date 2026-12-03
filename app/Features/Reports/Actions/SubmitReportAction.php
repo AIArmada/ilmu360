@@ -14,9 +14,9 @@ use App\Platform\Media\MediaEvidence;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Signals\SignalRecorder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -81,7 +81,7 @@ class SubmitReportAction
             ->where(function (Builder $query) use ($reporterFingerprint, $reporter): void {
                 $query->where('reporter_fingerprint', $reporterFingerprint);
 
-                if ($reporter !== null) {
+                if ($reporter instanceof AccountActor) {
                     $query->orWhere(fn (Builder $account) => $account
                         ->where('reporter_type', $reporter->actorType())
                         ->where('reporter_id', $reporter->actorId()));
