@@ -26,12 +26,14 @@ use App\Features\Communications\Actions\ManageCommunicationsAccountLifecycleActi
 use App\Features\Contributions\Actions\ManageContributionAccountAttributionAction;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Models\DonationChannel;
+use App\Features\Events\Actions\Account\RestoreEventAccountOwnershipAction;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\EntryPoints\Filament\Pages\DeletedUsers;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Actions\MembershipAccountStateAction;
+use App\Features\Membership\Api\ScopedMembershipRoleStore;
 use App\Features\Membership\Models\MembershipApplication;
 use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Moderation\Models\ModerationReview;
@@ -1246,4 +1248,75 @@ it('does not restore membership pivots for a different account', function (): vo
     $action->restore((string) $other->getKey(), $snapshot);
 
     expect($institution->members()->whereKey($other->getKey())->exists())->toBeTrue();
+});
+
+it('rejects scoped authorization snapshot rows for another account', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $other, MemberRole::Admin);
+
+    $store = app(ScopedMembershipRoleStore::class);
+    $snapshot = $store->snapshot((string) $other->getKey());
+    expect($snapshot['scoped_roles'])->not->toBeEmpty();
+
+    $store->detach((string) $other->getKey());
+    $store->restore((string) $user->getKey(), $snapshot);
+
+    expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toBeEmpty()
+        ->and($store->snapshot((string) $user->getKey())['scoped_roles'])->toBeEmpty();
+
+    $store->restore((string) $other->getKey(), $snapshot);
+
+    expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toHaveCount(count($snapshot['scoped_roles']));
+});
+
+it('does not restore global authorization from another account snapshot', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    Authz::withScope(null, function () use ($other): void {
+        Role::findOrCreate('snapshot-foreign-role', 'web');
+        $other->assignRole('snapshot-foreign-role');
+    }, $other);
+
+    $other->delete();
+    $user->delete();
+
+    $otherDeleted = DeletedModel::query()->where('key', $other->getKey())->where('model', User::class)->firstOrFail();
+    $userDeleted = DeletedModel::query()->where('key', $user->getKey())->where('model', User::class)->firstOrFail();
+    $values = $userDeleted->values;
+    $values['deleted_relations_snapshot']['authorization'] = $otherDeleted->values['deleted_relations_snapshot']['authorization'];
+    $userDeleted->forceFill(['values' => $values])->save();
+
+    User::restoreDeletedUser($user->getKey());
+
+    $table = (string) config('permission.table_names.model_has_roles');
+    $modelKey = (string) config('permission.column_names.model_morph_key');
+    expect(DB::table($table)->where($modelKey, $other->getKey())->count())->toBe(0);
+    expect(DB::table($table)->where($modelKey, $user->getKey())->count())->toBe(0);
+});
+
+it('restores event submissions in bounded batches without overwriting an assigned submitter', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->create();
+    $submissions = EventSubmission::factory()->count(501)->createQuietly([
+        'event_id' => $event->getKey(),
+        'submitter_type' => null,
+        'submitter_id' => null,
+    ]);
+    $retained = EventSubmission::factory()->create([
+        'event_id' => $event->getKey(),
+        'submitter_type' => $other->getMorphClass(),
+        'submitter_id' => $other->getKey(),
+    ]);
+    $ids = $submissions->modelKeys();
+
+    app(RestoreEventAccountOwnershipAction::class)->handle((string) $user->getKey(), [
+        'event_submission_ids' => [...$ids, $ids[0], $retained->getKey(), 'invalid-id'],
+    ]);
+
+    expect(EventSubmission::query()->where('submitter_id', $user->getKey())->count())->toBe(501)
+        ->and($retained->fresh()->submitter_id)->toBe($other->getKey());
 });

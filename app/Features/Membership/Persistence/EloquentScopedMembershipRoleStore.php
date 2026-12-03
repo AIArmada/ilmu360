@@ -39,11 +39,11 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
         $this->deleteScopedPermissionRows($accountId);
     }
 
-    public function restore(array $snapshot): void
+    public function restore(string $accountId, array $snapshot): void
     {
-        DB::transaction(function () use ($snapshot): void {
-            $roles = $this->rows($snapshot['scoped_roles'] ?? []);
-            $permissions = $this->rows($snapshot['scoped_permissions'] ?? []);
+        DB::transaction(function () use ($accountId, $snapshot): void {
+            $roles = $this->rows($snapshot['scoped_roles'] ?? [], $accountId);
+            $permissions = $this->rows($snapshot['scoped_permissions'] ?? [], $accountId);
             $teamKey = $this->permissionTeamKey();
             $scopeIds = $this->identifiers([...$roles, ...$permissions], $teamKey);
 
@@ -51,24 +51,25 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
                 return;
             }
 
-            $scopes = AuthzScope::query()
-                ->whereKey($scopeIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->pluck('id')
-                ->mapWithKeys(static fn (string $id): array => [$id => true])
-                ->all();
+            sort($scopeIds);
+            $scopes = [];
+
+            foreach (array_chunk($scopeIds, 500) as $batch) {
+                foreach (AuthzScope::query()->whereKey($batch)->orderBy('id')->lockForUpdate()->pluck('id') as $id) {
+                    $scopes[(string) $id] = true;
+                }
+            }
 
             $registrar = app(PermissionRegistrar::class);
             $roles = $this->restorableAssignments('roles', $registrar->pivotRole, $roles, $scopes);
             $permissions = $this->restorableAssignments('permissions', $registrar->pivotPermission, $permissions, $scopes);
 
-            if ($roles !== []) {
-                DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))->insertOrIgnore($roles);
+            foreach (array_chunk($roles, 100) as $batch) {
+                DB::table($this->permissionTable('model_has_roles'))->insertOrIgnore($batch);
             }
 
-            if ($permissions !== []) {
-                DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))->insertOrIgnore($permissions);
+            foreach (array_chunk($permissions, 100) as $batch) {
+                DB::table($this->permissionTable('model_has_permissions'))->insertOrIgnore($batch);
             }
         });
 
@@ -128,12 +129,14 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
         }
 
         $columns = $definitionTable === 'roles' ? ['id', $teamKey] : ['id'];
-        $definitions = DB::table($this->permissionTable($definitionTable))
-            ->whereIn('id', $ids)
-            ->orderBy('id')
-            ->lockForUpdate()
-            ->get($columns)
-            ->keyBy('id');
+        sort($ids);
+        $definitions = [];
+
+        foreach (array_chunk($ids, 500) as $batch) {
+            foreach (DB::table($this->permissionTable($definitionTable))->whereIn('id', $batch)->orderBy('id')->lockForUpdate()->get($columns) as $definition) {
+                $definitions[(string) $definition->id] = $definition;
+            }
+        }
 
         return array_values(array_filter($records, static function (array $row) use ($definitions, $definitionKey, $definitionTable, $teamKey): bool {
             $id = $row[$definitionKey] ?? null;
@@ -142,7 +145,7 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
                 return false;
             }
 
-            $definition = $definitions->get($id);
+            $definition = $definitions[$id] ?? null;
 
             return $definition !== null
                 && ($definitionTable !== 'roles' || $definition->{$teamKey} === null || $definition->{$teamKey} === $row[$teamKey]);
@@ -192,12 +195,17 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
     /**
      * @return list<array<string, mixed>>
      */
-    private function rows(mixed $rows): array
+    private function rows(mixed $rows, string $accountId): array
     {
         if (! is_array($rows)) {
             return [];
         }
 
-        return array_values(array_filter($rows, is_array(...)));
+        $modelKey = $this->permissionModelKeyName();
+        $morphType = $this->userMorphType->morphClass();
+
+        return array_values(array_filter($rows, static fn (mixed $row): bool => is_array($row)
+            && ($row[$modelKey] ?? null) === $accountId
+            && ($row['model_type'] ?? null) === $morphType));
     }
 }

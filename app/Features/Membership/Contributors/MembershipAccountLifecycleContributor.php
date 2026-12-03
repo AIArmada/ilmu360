@@ -55,7 +55,7 @@ final readonly class MembershipAccountLifecycleContributor implements AccountLif
     {
         $this->accountState->restore($accountId, $snapshot);
 
-        $this->scopedRoles->restore([
+        $this->scopedRoles->restore($accountId, [
             'scoped_roles' => $snapshot['scoped_roles'] ?? [],
             'scoped_permissions' => $snapshot['scoped_permissions'] ?? [],
         ]);

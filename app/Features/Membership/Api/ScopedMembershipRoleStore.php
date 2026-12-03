@@ -23,5 +23,5 @@ interface ScopedMembershipRoleStore
     /**
      * @param  array<string, mixed>  $snapshot
      */
-    public function restore(array $snapshot): void;
+    public function restore(string $accountId, array $snapshot): void;
 }

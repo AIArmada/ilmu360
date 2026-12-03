@@ -136,16 +136,9 @@ trait HasUserRestoration
         DB::table('oauth_auth_codes')->where('user_id', $this->id)->delete();
         DB::table('oauth_device_codes')->where('user_id', $this->id)->delete();
 
-        $passportAccessTokenIds = DB::table('oauth_access_tokens')
-            ->where('user_id', $this->id)
-            ->pluck('id')
-            ->all();
-
-        if ($passportAccessTokenIds !== []) {
-            DB::table('oauth_refresh_tokens')
-                ->whereIn('access_token_id', $passportAccessTokenIds)
-                ->delete();
-        }
+        DB::table('oauth_refresh_tokens')
+            ->whereIn('access_token_id', DB::table('oauth_access_tokens')->where('user_id', $this->id)->select('id'))
+            ->delete();
 
         DB::table('oauth_access_tokens')->where('user_id', $this->id)->delete();
     }
@@ -158,10 +151,13 @@ trait HasUserRestoration
      */
     protected function restoreGlobalPermissionRows(array $snapshot): void
     {
-        DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))
-            ->insertOrIgnore($this->snapshotRows($snapshot, 'model_has_roles'));
-        DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))
-            ->insertOrIgnore($this->snapshotRows($snapshot, 'model_has_permissions'));
+        foreach (array_chunk($this->snapshotRows($snapshot, 'model_has_roles'), 100) as $batch) {
+            DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))->insertOrIgnore($batch);
+        }
+
+        foreach (array_chunk($this->snapshotRows($snapshot, 'model_has_permissions'), 100) as $batch) {
+            DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))->insertOrIgnore($batch);
+        }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
@@ -178,7 +174,16 @@ trait HasUserRestoration
             return [];
         }
 
-        return array_values(array_filter($rows, is_array(...)));
+        $modelKey = $this->permissionModelKeyName();
+        $teamKey = $this->permissionTeamKey();
+        $accountId = (string) $this->getKey();
+        $morphType = $this->getMorphClass();
+
+        return array_values(array_filter($rows, static fn (mixed $row): bool => is_array($row)
+            && ($row[$modelKey] ?? null) === $accountId
+            && ($row['model_type'] ?? null) === $morphType
+            && array_key_exists($teamKey, $row)
+            && $row[$teamKey] === null));
     }
 
     /**

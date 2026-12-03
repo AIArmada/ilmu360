@@ -28,8 +28,7 @@ final class DetachEventAccountOwnershipAction
             $eventClass::query()
                 ->where('owner_type', $userType)
                 ->where('owner_id', $accountId)
-                ->get()
-                ->each(function (Model $event): void {
+                ->eachById(function (Model $event): void {
                     $event->owner_type = null;
                     $event->owner_id = null;
                     $event->saveQuietly();
