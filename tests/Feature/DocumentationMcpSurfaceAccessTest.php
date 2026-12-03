@@ -339,3 +339,17 @@ it('isolates documentation preflight between accounts and explicit sessions', fu
     $call($firstToken, null)->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
     $call($firstToken, null)->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
 })->with(['admin', 'member']);
+
+it('rejects oversized documentation searches for both MCP audiences', function (string $audience): void {
+    $query = str_repeat('a', 1025);
+    $user = $audience === 'admin' ? documentationMcpAdminUser() : documentationMcpMemberUser();
+    $server = $audience === 'admin' ? AdminServer::class : MemberServer::class;
+    $tool = $audience === 'admin' ? AdminDocumentationSearchTool::class : MemberDocumentationSearchTool::class;
+
+    $server::actingAs($user)->tool($tool, ['query' => $query])->assertHasErrors();
+
+    $library = app(DocumentationLibrary::class);
+    $catalogAudience = $audience === 'admin' ? DocumentationLibrary::AUDIENCE_MCP_ADMIN : DocumentationLibrary::AUDIENCE_MCP_MEMBER;
+
+    expect($library->searchForAudience($catalogAudience, $query))->toBe(['results' => []]);
+})->with(['admin', 'member']);

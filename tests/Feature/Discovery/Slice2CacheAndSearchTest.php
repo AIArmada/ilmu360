@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Actions\Discovery\RefreshOccurrenceDiscoveryAction;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
@@ -405,4 +406,20 @@ it('skips local DB scan in PersonSearchService::publicSearchIds when Typesense r
     expect($ids)->toBe([(string) $person->getKey()])
         ->and(collect($queries)->filter(static fn (string $sql): bool => str_contains($sql, 'person_search_terms') || str_contains($sql, '"persons"'))->all())
         ->toBeEmpty();
+});
+
+it('normalizes area assignments and scalar filters consistently in discovery criteria', function (): void {
+    $id = (string) Str::uuid();
+    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch(null, [
+        'area_assignments' => ['district' => $id, '' => $id, '  ' => $id, 'invalid' => ['nested'], 0 => $id],
+        'person_ids' => [$id, $id, 'invalid'],
+        'person_name_search' => ['invalid'],
+        'person_in_charge_search' => true,
+        'starts_time_from' => ['invalid'],
+    ], 20, 'relevance', page: 1);
+
+    expect($criteria->areaAssignments)->toBe(['district' => $id])
+        ->and($criteria->relationFilters['area_assignments'])->toBe($criteria->areaAssignments)
+        ->and($criteria->filters['person_ids'])->toBe([$id])
+        ->and(array_intersect(['person_name_search', 'person_in_charge_search', 'starts_time_from'], array_keys($criteria->filters)))->toBe([]);
 });

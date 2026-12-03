@@ -79,7 +79,7 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
 
         foreach ($filters as $key => $value) {
             if ($key === 'area_assignments') {
-                $normalized[$key] = is_array($value) ? $value : [];
+                $normalized[$key] = $this->normalizeAssignments($value);
             } elseif ($key === 'bbox') {
                 $normalized[$key] = $this->spatialAddressQuery->parseBoundingBox($value);
             } elseif ($key === 'polygon') {
@@ -101,6 +101,12 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             }
         }
 
+        foreach (['person_in_charge_search', 'person_name_search', 'starts_time_from', 'starts_time_until'] as $key) {
+            if (array_key_exists($key, $normalized)) {
+                $normalized[$key] = $this->normalizeText($normalized[$key]);
+            }
+        }
+
         return array_filter($normalized, static fn (mixed $value): bool => $value !== null && $value !== []);
     }
 
@@ -114,7 +120,7 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         $assignments = [];
 
         foreach ($value as $role => $areaId) {
-            if (is_string($role) && is_string($areaId) && Str::isUuid($areaId)) {
+            if (is_string($role) && trim($role) !== '' && is_string($areaId) && Str::isUuid($areaId)) {
                 $assignments[$role] = $areaId;
             }
         }
@@ -137,11 +143,15 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         return $value;
     }
 
-    private function normalizeText(?string $value): ?string
+    private function normalizeText(mixed $value): ?string
     {
-        $normalized = $this->normalizeValue($value);
+        if (! is_string($value)) {
+            return null;
+        }
 
-        return is_string($normalized) ? $normalized : null;
+        $normalized = trim($value);
+
+        return $normalized === '' ? null : $normalized;
     }
 
     private function uuid(mixed $value): ?string
@@ -156,7 +166,7 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
     {
         $values = is_array($value) ? $value : [$value];
 
-        return array_values(array_filter($values, fn (mixed $item): bool => $this->uuid($item) !== null));
+        return array_values(array_unique(array_filter($values, fn (mixed $item): bool => $this->uuid($item) !== null)));
     }
 
     /**
