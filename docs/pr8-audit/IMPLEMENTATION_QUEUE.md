@@ -34,7 +34,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A04-004 | 04 | Medium | Require persisted checkout metadata before returning success | IMPLEMENTED | [Specification](agents/04-findings.md#a04-004--require-persisted-checkout-metadata-before-returning-success) |
 | A03-006 | 03 | Medium | Reject vetoed account persistence before reporting success | IMPLEMENTED | [Specification](agents/03-findings.md#a03-006--reject-vetoed-account-persistence-before-reporting-success) |
 | A03-007 | 03 | Medium | Bound profile phone and prayer-institution inputs | IMPLEMENTED | [Specification](agents/03-findings.md#a03-007--bound-profile-phone-and-prayer-institution-inputs) |
-| A03-008 | 03 | Low | Remove unused Identity authentication request implementations | READY | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
+| A03-008 | 03 | Low | Remove unused Identity authentication request implementations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
 | A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | READY | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
 | A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | READY | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
 | A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
@@ -174,3 +174,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A03-001: deny password and Google API bearer issuance for confirmed Fortify 2FA accounts, including rollback of provisional social linking; native challenge completion requires a separately coordinated client contract. Regression added; CI pending.
 
 - A03-002: Fortify verification and API resend use the same named per-account limiter, with distinct signed verification-link budget; regression for combined requests, account isolation and expiry. CI pending.
+
+- A03-008: removed both unused Identity authentication requests after the Wave 1 reference audit and review of changed paths since that baseline (no new runtime references); retain Fortify and API action validation. CI pending.
