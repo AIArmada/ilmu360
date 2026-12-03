@@ -27,7 +27,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-001 | 03 | High | Enforce the password second factor before mobile token issuance | IMPLEMENTED | [Specification](agents/03-findings.md#a03-001--enforce-the-password-second-factor-before-mobile-token-issuance) |
 | A03-002 | 03 | Medium | Bound verification-email resend requests | IMPLEMENTED | [Specification](agents/03-findings.md#a03-002--bound-verification-email-resend-requests) |
 | A03-003 | 03 | Medium | Normalize limiter inputs before string operations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-003--normalize-limiter-inputs-before-string-operations) |
-| A03-004 | 03 | High | Bind mobile Google credentials to the configured client | READY | [Specification](agents/03-findings.md#a03-004--bind-mobile-google-credentials-to-the-configured-client) |
+| A03-004 | 03 | High | Bind mobile Google credentials to the configured client | IMPLEMENTED | [Specification](agents/03-findings.md#a03-004--bind-mobile-google-credentials-to-the-configured-client) |
 | A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | IMPLEMENTED | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
 | A12-002 | 12 | High | Enforce the MCP-only bearer token boundary on HTTP API routes | IMPLEMENTED | [Specification](agents/12-findings.md#a12-002--enforce-the-mcp-only-bearer-token-boundary-on-http-api-routes) |
 | A04-003 | 04 | Medium | Roll back registration deletion when a dependent delete is vetoed | IMPLEMENTED | [Specification](agents/04-findings.md#a04-003--roll-back-registration-deletion-when-a-dependent-delete-is-vetoed) |
@@ -180,3 +180,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A08-004: preview resolves unique references via a per-invocation cloned resolver and memoizes fresh/stale day and monthly reads, invalidating after provider writes; no cross-invocation memo. Warm daily cache regression added; CI pending.
 
 - A03-010: invitation acceptance requires the original token, locks and rechecks actor/subject/invitation, enforces verified email and non-owner policy; raw capability stored in session, not public Livewire state. Action and seam regressions adapted; CI pending.
+
+- A03-004: mobile Google exchange accepts only ID-token-shaped signed credentials through pinned Socialite JWT verifier; API request renamed to id_token without compatibility path. Offline signed token, issuer/audience/expiry and opaque-token tests added; native clients must adopt new request contract. CI pending.

@@ -305,7 +305,7 @@ it('rate limits repeated api login attempts for the same account fingerprint', f
 it('logs in through google api token exchange and returns a bearer token', function () {
     $provider = Mockery::mock();
     $provider->shouldReceive('stateless')->once()->andReturnSelf();
-    $provider->shouldReceive('userFromToken')->once()->with('google-access-token')->andReturn(
+    $provider->shouldReceive('userFromToken')->once()->with('eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature')->andReturn(
         SocialiteUser::fake([
             'id' => 'google-api-123',
             'name' => 'Mobile Google User',
@@ -319,7 +319,7 @@ it('logs in through google api token exchange and returns a bearer token', funct
     Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 
     $response = $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'google-access-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'iPhone 16',
     ]);
 
@@ -344,7 +344,7 @@ it('links an existing user during google api token exchange', function () {
 
     $provider = Mockery::mock();
     $provider->shouldReceive('stateless')->once()->andReturnSelf();
-    $provider->shouldReceive('userFromToken')->once()->with('google-access-token')->andReturn(
+    $provider->shouldReceive('userFromToken')->once()->with('eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature')->andReturn(
         SocialiteUser::fake([
             'id' => 'google-api-456',
             'name' => 'Existing Google User',
@@ -358,7 +358,7 @@ it('links an existing user during google api token exchange', function () {
     Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'google-access-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'Pixel 10',
     ])->assertOk()
         ->assertJsonPath('data.user.email', 'existing-google@example.test');
@@ -379,25 +379,25 @@ it('rejects google api token exchange when the provider is not configured', func
     config()->set('services.google.redirect', '');
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'google-access-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'iPhone 16',
     ])->assertUnprocessable()
         ->assertJsonValidationErrors(['provider'])
         ->assertJsonPath('error.code', 'validation_error');
 });
 
-it('rejects invalid google api access tokens', function () {
+it('rejects invalid google api ID tokens', function () {
     $provider = Mockery::mock();
     $provider->shouldReceive('stateless')->once()->andReturnSelf();
-    $provider->shouldReceive('userFromToken')->once()->with('bad-google-access-token')->andThrow(new RuntimeException('invalid token'));
+    $provider->shouldReceive('userFromToken')->once()->with('eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signatureinvalid')->andThrow(new RuntimeException('invalid token'));
 
     Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'bad-google-access-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signatureinvalid',
         'device_name' => 'Pixel 10',
     ])->assertUnprocessable()
-        ->assertJsonValidationErrors(['access_token'])
+        ->assertJsonValidationErrors(['id_token'])
         ->assertJsonPath('error.code', 'validation_error');
 });
 
@@ -460,10 +460,56 @@ it('refuses bearer issuance when confirmed two-factor authentication is enabled'
     Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'google-access-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'Phone',
     ])->assertUnprocessable()->assertJsonValidationErrors(['two_factor_required']);
 
     expect($user->tokens()->count())->toBe(0);
     $this->assertDatabaseMissing('socialite', ['provider_id' => 'two-factor-google']);
 });
+
+it('rejects an opaque Google access token before provider lookup', function (): void {
+    Socialite::shouldReceive('driver')->never();
+
+    $this->postJson(route('api.auth.social.google'), [
+        'id_token' => 'opaque-access-token',
+        'device_name' => 'Phone',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['id_token']);
+
+    expect(PersonalAccessToken::query()->count())->toBe(0);
+});
+
+it('verifies signed Google ID token issuer, audience and expiry through Socialite', function (string $case): void {
+    $private = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+    openssl_pkey_export($private, $pem);
+    $rsa = openssl_pkey_get_details($private)['rsa'];
+    $base64url = static fn (string $value): string => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+    $key = ['kty' => 'RSA', 'alg' => 'RS256', 'kid' => 'test-key', 'n' => $base64url($rsa['n']), 'e' => $base64url($rsa['e'])];
+    $claims = [
+        'iss' => $case === 'issuer' ? 'https://invalid.example' : 'https://accounts.google.com',
+        'aud' => $case === 'audience' ? 'different-client' : 'google-client-id',
+        'sub' => 'signed-test-subject',
+        'email' => 'signed@gmail.com',
+        'email_verified' => true,
+        'name' => 'Signed Test User',
+        'iat' => time() - 3600,
+        'exp' => $case === 'expired' ? time() - 300 : time() + 300,
+    ];
+    $jwt = \Firebase\JWT\JWT::encode($claims, $pem, 'RS256', 'test-key');
+    $client = new \GuzzleHttp\Client(['handler' => \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([
+        new \GuzzleHttp\Psr7\Response(200, [], json_encode(['keys' => [$key]], JSON_THROW_ON_ERROR)),
+    ]))]);
+    $provider = new \Laravel\Socialite\Two\GoogleProvider(request(), 'google-client-id', 'test-secret', 'https://ilmu360.test/oauth/google/callback');
+    $provider->setHttpClient($client);
+    Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
+
+    $response = $this->postJson(route('api.auth.social.google'), ['id_token' => $jwt, 'device_name' => 'Phone']);
+
+    if ($case === 'valid') {
+        $response->assertOk()->assertJsonPath('data.user.email', 'signed@gmail.com');
+    } else {
+        $response->assertUnprocessable()->assertJsonValidationErrors(['id_token']);
+        expect(User::query()->where('email', 'signed@gmail.com')->exists())->toBeFalse()
+            ->and(PersonalAccessToken::query()->count())->toBe(0);
+    }
+})->with(['valid', 'issuer', 'audience', 'expired']);

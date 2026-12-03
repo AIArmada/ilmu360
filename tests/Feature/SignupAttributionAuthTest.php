@@ -51,7 +51,7 @@ function signupAuthGoogleToken(SocialiteUser $socialUser): void
 {
     $provider = Mockery::mock();
     $provider->shouldReceive('stateless')->once()->andReturnSelf();
-    $provider->shouldReceive('userFromToken')->once()->with('signup-google-token')->andReturn($socialUser);
+    $provider->shouldReceive('userFromToken')->once()->with('eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature')->andReturn($socialUser);
 
     Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 }
@@ -157,7 +157,7 @@ it('confirms the invitation when google token exchange creates a verified api ac
     ]));
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'signup-google-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'Signup Test Phone',
         'referral_invite_token' => $token,
     ])->assertOk()->assertJsonPath('data.user.email', 'google-api-signup@example.test');
@@ -183,7 +183,7 @@ it('does not create signup credit when google token exchange links an existing a
     ]));
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'signup-google-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'Signup Test Phone',
         'referral_invite_token' => $token,
     ])->assertOk()->assertJsonPath('data.user.id', (string) $user->getKey());

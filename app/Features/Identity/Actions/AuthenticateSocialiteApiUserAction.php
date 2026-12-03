@@ -36,12 +36,17 @@ final readonly class AuthenticateSocialiteApiUserAction
     /**
      * @return array{profile: AccountProfile, session: AccountSession, created_account: bool}
      */
-    public function handle(string $provider, string $providerAccessToken, string $deviceName, Request $request): array
+    public function handle(string $provider, string $providerIdToken, string $deviceName, Request $request): array
     {
         if (! SocialiteProviderConfiguration::supportsTokenExchange($provider)) {
             throw ValidationException::withMessages([
                 'provider' => [__('Google sign-in is not configured right now. Please try again later.')],
             ]);
+        }
+
+        if (strlen($providerIdToken) > 8192 || strlen($providerIdToken) <= 100
+            || preg_match('/\A[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\z/D', $providerIdToken) !== 1) {
+            throw ValidationException::withMessages(['id_token' => [__('A valid Google ID token is required.')]]);
         }
 
         try {
@@ -50,10 +55,10 @@ final readonly class AuthenticateSocialiteApiUserAction
 
             $socialUser = $socialiteProvider
                 ->stateless()
-                ->userFromToken($providerAccessToken);
+                ->userFromToken($providerIdToken);
         } catch (\Throwable) {
             throw ValidationException::withMessages([
-                'access_token' => [__('Unable to authenticate. Please try again.')],
+                'id_token' => [__('Unable to authenticate. Please try again.')],
             ]);
         }
 

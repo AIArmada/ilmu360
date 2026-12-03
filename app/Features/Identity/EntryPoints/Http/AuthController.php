@@ -105,19 +105,19 @@ class AuthController extends Controller
     #[Group('Authentication', 'Bearer-token issuance, password recovery, and verification endpoints for API clients.')]
     #[Endpoint(
         title: 'Exchange a Google token for a bearer token',
-        description: 'Validates a Google access token, creates or links the local user, and returns a Sanctum bearer token for API use.',
+        description: 'Validates a Google ID token issued for the configured client, creates or links the local user, and returns a Sanctum bearer token for API use.',
     )]
     #[Response(status: 200, description: 'Successful Google token exchange response.', type: AuthTokenResponseData::class)]
     public function google(Request $request, AuthenticateSocialiteApiUserAction $authenticateSocialiteApiUserAction): JsonResponse
     {
         $validated = $request->validate([
-            'access_token' => ['required', 'string'],
+            'id_token' => ['required', 'string', 'max:8192'],
             'device_name' => ['required', 'string', 'max:255'],
         ]);
 
         $result = $authenticateSocialiteApiUserAction->handle(
             'google',
-            (string) $validated['access_token'],
+            (string) $validated['id_token'],
             (string) $validated['device_name'],
             $request,
         );
