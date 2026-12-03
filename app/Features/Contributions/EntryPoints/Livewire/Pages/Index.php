@@ -1029,7 +1029,7 @@ class Index extends Component
             $this->search,
         );
 
-        return (new Paginator($result['items'], 8, $page, ['pageName' => 'claims_page', 'path' => Paginator::resolveCurrentPath(), 'query' => request()->query()]))->hasMorePagesWhen($result['has_more']);
+        return new Paginator($result['items'], 8, $page, ['pageName' => 'claims_page', 'path' => Paginator::resolveCurrentPath(), 'query' => request()->query()])->hasMorePagesWhen($result['has_more']);
     }
 
     /**

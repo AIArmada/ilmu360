@@ -1120,7 +1120,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     }
 
     /**
-     * @param array<array-key, mixed> $ids
+     * @param  array<array-key, mixed>  $ids
      * @return Collection<int, User>
      */
     private function usersByIds(array $ids): Collection
@@ -1134,5 +1134,4 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
 
         return $users->values();
     }
-
 }

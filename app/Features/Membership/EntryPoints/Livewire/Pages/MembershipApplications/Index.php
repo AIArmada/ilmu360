@@ -10,11 +10,11 @@ use App\Platform\Ui\InteractsWithToasts;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\Paginator;
-use Livewire\WithPagination;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 use RuntimeException;
 
 #[Layout('layouts.app')]
@@ -38,7 +38,7 @@ class Index extends Component
         $page = Paginator::resolveCurrentPage('claims_page');
         $result = app(MembershipApplications::class)->forApplicantPage($this->accountId(), $page, 20);
 
-        return (new Paginator($result['items'], 20, $page, ['pageName' => 'claims_page', 'path' => Paginator::resolveCurrentPath()]))->hasMorePagesWhen($result['has_more']);
+        return new Paginator($result['items'], 20, $page, ['pageName' => 'claims_page', 'path' => Paginator::resolveCurrentPath()])->hasMorePagesWhen($result['has_more']);
     }
 
     public function cancel(string $applicationId, MembershipApplications $membershipApplications): void
