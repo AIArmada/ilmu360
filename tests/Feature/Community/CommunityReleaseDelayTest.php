@@ -24,3 +24,10 @@ it('requires seven complete days after the UTC month boundary before publishing 
         ))->toThrow(InvalidArgumentException::class, 'Insufficient data')
         ->and(CommunityRelease::query()->count())->toBe(0);
 });
+
+it('rejects malformed publisher identifiers before querying the account directory', function (): void {
+    expect(fn () => PublishCommunityReleaseAction::run(
+        '2026-05', 'user', 'invalid-uuid', CarbonImmutable::parse('2026-06-08T00:00:00Z'),
+    ))->toThrow(InvalidArgumentException::class, 'staff/admin user identity')
+        ->and(CommunityRelease::query()->count())->toBe(0);
+});

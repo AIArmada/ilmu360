@@ -10,6 +10,7 @@ use App\Features\Events\Notifications\EventSubmittedNotification;
 use App\Features\Events\Services\ModerationService;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Moderation\Models\ModerationReview;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
@@ -399,4 +400,21 @@ describe('Re-moderation', function () {
         expect($review->type)->toBe(ModerationActionType::Remoderated)
             ->and($review->actioned_by_id)->toBe($moderator->id);
     });
+});
+
+it('rejects malformed moderation lifecycle identifiers without querying review rows', function (): void {
+    $history = app(ModerationActionHistory::class);
+    \Illuminate\Support\Facades\DB::enableQueryLog();
+    \Illuminate\Support\Facades\DB::flushQueryLog();
+
+    try {
+        expect($history->idsForAccount('invalid-uuid'))->toBe([]);
+        $history->detachAccount('invalid-uuid');
+        $history->restoreAccount('invalid-uuid', [(string) \Illuminate\Support\Str::uuid()]);
+        $history->deleteForActionable((new Event)->getMorphClass(), 'invalid-uuid');
+
+        expect(\Illuminate\Support\Facades\DB::getQueryLog())->toBe([]);
+    } finally {
+        \Illuminate\Support\Facades\DB::disableQueryLog();
+    }
 });
