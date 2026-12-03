@@ -287,10 +287,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
 
         foreach (array_chunk($registrationIds, 500) as $batch) {
             foreach (Registration::query()
-            ->whereKey($batch)
-            ->active()
-            ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
-            ->get() as $registration) {
+                ->whereKey($batch)
+                ->active()
+                ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
+                ->get() as $registration) {
                 $snapshots[] = $this->snapshots->registration($registration);
             }
         }
