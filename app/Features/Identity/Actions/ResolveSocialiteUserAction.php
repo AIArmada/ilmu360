@@ -9,6 +9,7 @@ use App\Features\Identity\Api\AccountProfile;
 use App\Features\Identity\Api\SocialAccounts;
 use App\Features\Identity\Api\SocialAccountSnapshot;
 use App\Shared\Auth\AccountDirectory;
+use Illuminate\Support\Facades\DB;
 use Laravel\Socialite\AbstractUser;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -64,9 +65,22 @@ final readonly class ResolveSocialiteUserAction
             );
         }
 
-        if ($providerEmailIsVerified && ! $profile->emailVerified && is_string($profile->email) && $profile->email !== '') {
-            $this->accounts->markEmailVerified($profile->id);
-            $profile = $this->directory->profile($profile->id) ?? $profile;
+        $providerEmail = $socialUser->getEmail();
+
+        if ($providerEmailIsVerified && ! $profile->emailVerified && is_string($providerEmail) && $providerEmail !== '' && $profile->email === $providerEmail) {
+            $profile = DB::transaction(function () use ($profile, $providerEmail): AccountProfile {
+                $this->directory->lockForUpdate($profile->id);
+                $current = $this->directory->profile($profile->id)
+                    ?? abort(404, 'The linked social account no longer exists.');
+
+                if (! $current->emailVerified && $current->email === $providerEmail) {
+                    $this->accounts->markEmailVerified($current->id);
+
+                    return $this->directory->profile($current->id) ?? $current;
+                }
+
+                return $current;
+            });
         }
 
         return [

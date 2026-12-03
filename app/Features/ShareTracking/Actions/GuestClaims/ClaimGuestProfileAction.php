@@ -17,7 +17,9 @@ use App\Features\ShareTracking\Api\GuestShareClaims;
 use App\Features\ShareTracking\Api\ShareGuestClaimResult;
 use App\Features\ShareTracking\Contracts\ClaimRecipients;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
+use App\Shared\Auth\UserMorphType;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -38,6 +40,7 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
         private ClaimRecipients $claimRecipients,
         private SignupAttributionWorkflow $signupAttribution,
         private ClaimAffiliateIdentity $affiliateClaims,
+        private UserMorphType $userMorphType,
     ) {}
 
     public function claim(
@@ -48,6 +51,10 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
     ): ShareGuestClaimResult {
         if (! $confirmedConsent) {
             throw new InvalidArgumentException('Linking past anonymous shares needs your explicit confirmation.');
+        }
+
+        if ($claimantMorphType !== $this->userMorphType->morphClass() || ! Str::isUuid($claimantId)) {
+            return ShareGuestClaimResult::ExpiredOrInvalid;
         }
 
         $capability = trim($presentedCapability);
@@ -192,17 +199,12 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
         $attributionIds = AffiliateAttribution::query()
             ->withoutOwnerScope()
             ->where('affiliate_id', $claim->affiliateId)
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        if ($attributionIds === []) {
-            return;
-        }
+            ->select('id');
 
         $keys = ShareTrackingModel::query('share_source_attribution_receipt')
             ->whereIn('attribution_id', $attributionIds)
             ->orderBy('occurred_at')
+            ->orderBy('business_key')
             ->limit(500)
             ->pluck('business_key');
 

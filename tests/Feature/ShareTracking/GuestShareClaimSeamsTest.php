@@ -111,6 +111,18 @@ it('claims and replays a guest history through the feature api', function (): vo
         true,
     ];
 
-    expect($claim->claim(...$arguments))->toBe(ShareGuestClaimResult::Claimed)
+    expect($claim->claim(
+        (string) $claimant->getKey(),
+        'institution',
+        (string) $payload['guest_claim_capability'],
+        true,
+    ))->toBe(ShareGuestClaimResult::ExpiredOrInvalid)
+        ->and($claim->claim(
+            'not-a-uuid',
+            $claimant->getMorphClass(),
+            (string) $payload['guest_claim_capability'],
+            true,
+        ))->toBe(ShareGuestClaimResult::ExpiredOrInvalid)
+        ->and($claim->claim(...$arguments))->toBe(ShareGuestClaimResult::Claimed)
         ->and($claim->claim(...$arguments))->toBe(ShareGuestClaimResult::AlreadyClaimedByYou);
 });

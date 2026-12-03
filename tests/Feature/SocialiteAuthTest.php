@@ -260,3 +260,30 @@ it('sets the verifier cookie without a domain attribute so browsers accept the _
     expect($raw)->not->toBeNull()
         ->and(strtolower((string) strstr((string) $raw, ';')))->not->toContain('domain=');
 });
+
+it('does not verify a local email that differs from the verified email of the linked provider', function () {
+    $user = User::factory()->unverified()->create(['email' => 'unverified-local@example.com']);
+
+    SocialAccount::factory()->create([
+        'user_id' => $user->id,
+        'provider' => 'google',
+        'provider_id' => 'google-different-email',
+    ]);
+
+    $state = googleOAuthState();
+
+    Socialite::fake('google', SocialiteUser::fake([
+        'id' => 'google-different-email',
+        'name' => 'Linked User',
+        'email' => 'verified-provider@example.com',
+        'email_verified' => true,
+    ]));
+
+    $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
+        ->assertRedirect(route('home'));
+
+    $this->assertAuthenticatedAs($user);
+
+    expect($user->refresh()->email)->toBe('unverified-local@example.com')
+        ->and($user->email_verified_at)->toBeNull();
+});
