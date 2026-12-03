@@ -35,7 +35,6 @@ use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -227,7 +226,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         }
 
         $this->notifyFollowedContentPublication($event);
-        $this->notifySavedSearchMatches($event);
+        \App\Features\Events\EntryPoints\Jobs\NotifySavedSearchMatchesJob::dispatch((string) $event->getKey())->afterCommit();
         $this->notifyTrackedEventApproved($event);
     }
 
@@ -453,7 +452,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
 
         $submission = EventSubmission::where('event_id', $event->id)->latest('created_at')->first();
 
-        if ($submission?->submitter_id) {
+        if ($submission !== null && $submission->submitter_type === (new User)->getMorphClass() && Str::isUuid((string) $submission->submitter_id)) {
             $submitter = User::query()->find($submission->submitter_id);
 
             if ($submitter instanceof User) {
@@ -543,15 +542,19 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         $registrationUserIds = $this->registrationNotifications->activeRegistrantUserIds((string) $event->id);
         $registrations = $registrationUserIds === []
             ? collect()
-            : User::query()->whereKey($registrationUserIds)->get();
+            : $this->usersByIds($registrationUserIds);
 
-        return collect()
-            ->merge($event->savedBy()->with('bookmarker')->get()->pluck('bookmarker'))
-            ->merge($event->goingBy()->with('responder')->get()->pluck('responder'))
-            ->merge($registrations)
-            ->filter(fn (mixed $user): bool => $user instanceof User)
-            ->unique('id')
-            ->values();
+        $users = $registrations;
+
+        foreach ($event->savedBy()->where('bookmarker_type', (new User)->getMorphClass())->lazyById(500)->chunk(500) as $bookmarks) {
+            $users = $users->merge($this->usersByIds($bookmarks->pluck('bookmarker_id')->all()));
+        }
+
+        foreach ($event->goingBy()->where('responder_type', (new User)->getMorphClass())->lazyById(500)->chunk(500) as $responses) {
+            $users = $users->merge($this->usersByIds($responses->pluck('responder_id')->all()));
+        }
+
+        return $users->unique('id')->values();
     }
 
     /**
@@ -565,9 +568,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             return collect();
         }
 
-        return User::query()
-            ->whereKey($registrationUserIds)
-            ->get()
+        return $this->usersByIds($registrationUserIds)
             ->filter(fn (mixed $user): bool => $user instanceof User)
             ->unique('id')
             ->values();
@@ -638,38 +639,40 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         );
     }
 
-    protected function notifySavedSearchMatches(Event $event): void
+    public function notifySavedSearchMatches(Event $event): void
     {
-        $matchesByUser = [];
-
-        foreach ($this->savedSearchReader->notificationCandidates() as $savedSearch) {
-            $userClass = Relation::getMorphedModel($savedSearch->userType) ?? $savedSearch->userType;
-
-            if (! is_a($userClass, User::class, true)) {
-                continue;
-            }
-
-            $user = $userClass::query()->find($savedSearch->userId);
-
-            if (! $user instanceof User) {
-                continue;
-            }
-
-            if (! $this->savedSearchMatchesEvent($savedSearch, $event)) {
-                continue;
-            }
-
-            $matchesByUser[$user->id] ??= [
-                'user' => $user,
-                'searches' => [],
-            ];
-            $matchesByUser[$user->id]['searches'][] = $savedSearch;
+        if (! $this->isPublicFutureEvent($event)) {
+            return;
         }
 
-        foreach ($matchesByUser as $matchData) {
-            $user = $matchData['user'];
-            /** @var array<int, SavedSearchSnapshot> $searches */
-            $searches = $matchData['searches'];
+        $matchesByUser = [];
+        $previousUserId = null;
+
+        foreach ($this->savedSearchReader->notificationCandidates() as $savedSearch) {
+            if ($savedSearch->userType !== (new User)->getMorphClass() || ! Str::isUuid($savedSearch->userId)) {
+                continue;
+            }
+
+            if ($previousUserId !== $savedSearch->userId && count($matchesByUser) >= 500) {
+                $this->dispatchSavedSearchMatches($event, $matchesByUser);
+                $matchesByUser = [];
+            }
+
+            $previousUserId = $savedSearch->userId;
+
+            if ($this->savedSearchMatchesEvent($savedSearch, $event)) {
+                $matchesByUser[$savedSearch->userId][] = $savedSearch;
+            }
+        }
+
+        $this->dispatchSavedSearchMatches($event, $matchesByUser);
+    }
+
+    /** @param array<string, list<SavedSearchSnapshot>> $matchesByUser */
+    private function dispatchSavedSearchMatches(Event $event, array $matchesByUser): void
+    {
+        foreach ($this->usersByIds(array_keys($matchesByUser)) as $user) {
+            $searches = $matchesByUser[(string) $user->getKey()];
             $searchNames = collect($searches)->pluck('name')->values()->all();
 
             $this->dispatchForUsers([$user], fn (User $recipient): NotificationDispatchData => $this->buildDispatchData(
@@ -733,7 +736,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             }
 
             $label = $labelResolver($followable);
-            $followers = User::query()->whereKey($followerIds)->get();
+            $followers = $this->usersByIds($followerIds);
 
             foreach ($followers as $follower) {
                 $users[$follower->id]['user'] = $follower;
@@ -1111,10 +1114,25 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
 
         $order = array_flip($accountIds);
 
-        return User::query()
-            ->whereKey($accountIds)
-            ->get()
+        return $this->usersByIds($accountIds)
             ->sortBy(static fn (User $user): int => $order[(string) $user->getKey()] ?? PHP_INT_MAX)
             ->values();
     }
+
+    /**
+     * @param array<array-key, mixed> $ids
+     * @return Collection<int, User>
+     */
+    private function usersByIds(array $ids): Collection
+    {
+        $ids = array_values(array_unique(array_filter($ids, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $users = collect();
+
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $users = $users->merge(User::query()->whereKey($chunk)->get());
+        }
+
+        return $users->values();
+    }
+
 }

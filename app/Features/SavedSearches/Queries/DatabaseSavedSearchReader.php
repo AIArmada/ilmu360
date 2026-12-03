@@ -30,7 +30,7 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
 
     public function notificationCandidates(): iterable
     {
-        foreach (SavedSearch::query()->where('notify', '!=', 'off')->lazyById(100) as $savedSearch) {
+        foreach (SavedSearch::query()->where('notify', '!=', 'off')->orderBy('user_id')->orderBy('id')->lazy(100) as $savedSearch) {
             yield $this->snapshot($savedSearch);
         }
     }
