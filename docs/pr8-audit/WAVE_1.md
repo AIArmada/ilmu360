@@ -62,7 +62,7 @@ All categories were inventoried. Prior source-review dispositions are retained; 
   - Local Commerce symlink directory (`/Users/Saiffil/Herd/commerce`) is outside the connected folder boundary; Commerce contracts were audited from Ilmu360's consumer call sites against the pinned checkout `268721f7c90d090b9ff9e68dc6164db7d4d0b7c1`.
   - Operational check for `A14-001` (whether demo seeders ran on any deployed environment) and `A03-011` (whether membership evidence exists on a public disk in production) requires authorized owner environment access.
 
-**Independent review rounds concluded. Wave 1.5 is authorized and in progress. Wave 2 and merge remain locked until the behavioral baseline and remaining contracts are verified.**
+**Independent review rounds concluded. Wave 1.5 full PostgreSQL baseline passed at `81707b4`; the additional rollback regression awaits fresh CI. SQLite verification explicitly waived by the owner. Wave 2 remains locked until explicit owner authorization; unresolved external/operational gates apply to affected tickets. No merge authorization.**
 
 ### Wave 1.5 targeted source reconciliation
 

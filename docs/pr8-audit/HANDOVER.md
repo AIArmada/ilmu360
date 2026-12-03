@@ -4,7 +4,7 @@ Continue existing PR #8 in AIArmada/ilmu360, target refactor, using the current 
 
 ## Mandatory wave gate
 
-Wave 1 independent review rounds concluded. Owner authorized Wave 1.5 only: correct existing PR baseline regressions, reconcile tracker and verify behavioral CI on exact head. READY remains a prepared Wave 2 specification, not permission to implement. Do not claim general Wave 2 tickets or merge. Release Wave 2 only after baseline and outstanding contracts are independently verified and the owner directs implementation. Wave 3 is independent review and verification.
+Wave 1 independent review rounds concluded. Owner authorized Wave 1.5 only: correct existing PR baseline regressions, reconcile tracker and verify behavioral CI on exact head. READY remains a prepared Wave 2 specification, not permission to implement. Do not claim general Wave 2 tickets or merge. Full PostgreSQL baseline passed at `81707b4` (Quality 47158736365); final rollback regression requires fresh CI. Additional SQLite verification explicitly waived by the owner, not executed. Release Wave 2 only after the baseline follow-up passes and the owner directs implementation; unresolved external and operational contracts block affected tickets, not unrelated batches. No merge without owner authorization. Wave 3 is independent review and verification.
 
 ## Roles
 

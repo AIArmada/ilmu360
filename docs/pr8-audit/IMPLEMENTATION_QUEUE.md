@@ -77,7 +77,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 
 ## Held implementation batches
 
-One batch owns each shared file or test suite. These are planned non-overlapping groupings for all 68 Wave 1 specifications (1 critical, 13 high, 50 medium, 4 low), held until Wave 2 authorization.
+One batch owns each shared file or test suite. These are planned non-overlapping groupings for all 68 Wave 1 specifications (2 critical, 11 high, 51 medium, 4 low), held until Wave 2 authorization.
 
 | Batch | Tickets | Shared ownership and sequencing |
 |---|---|---|
@@ -109,9 +109,9 @@ After Wave 2 release, read this queue and the linked ticket specifications. Impl
 
 [Owner-authorized handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Existing baseline regressions only; Wave 2 stays locked. Round 1–4 decisions supersede conflicting earlier specifications:
 
-- A03-001: interactive second factor must precede token issuance on all applicable login paths, including social login; use a bounded single-use challenge and preserve noninteractive issuance. Mobile client contract not yet verified.
+- A03-001: interactive second factor must precede token issuance on all applicable login paths, including social login; use a bounded single-use challenge and preserve noninteractive issuance. Mobile client source contract verified at majlisilmu-app `e4669ef9`; deployed audiences and release coordination remain unverified.
 - A03-004: locked Socialite v5.33.0 verifies JWT signature, issuer and configured audience, but accepts opaque UserInfo tokens too. Explicit ID-token-only mobile exchange; verify actual clients and configured audiences before implementation.
-- A03-010: require invitation capability for token flow, verified recipient, and locked owner-role policy through canonical Commerce acceptance; do not duplicate the engine. Upstream policy extension may be required.
+- A03-010: require invitation capability for token flow, verified recipient, and locked owner-role policy through canonical Commerce acceptance; do not duplicate the engine. Prefer extending Commerce's canonical locked acceptance boundary to enforce host-specific policy, if needed; validate all callers and lock order. No duplicate invitation engine.
 - A03-012: Critical; enforce actor-target authorization at canonical administrative mutation boundary, including super-admin target protections; verify end-to-end reachability.
 - A03-013: acquire account lock on model connection, snapshot once in null owner context, roll back all dependent mutations on veto/exception, clear in-memory state and test outer rollback.
 - A04-003: retain keyset iteration and check every dependent delete including residual check-ins, rollback on veto.
@@ -119,12 +119,12 @@ After Wave 2 release, read this queue and the linked ticket specifications. Impl
 - A02-003: global moderator scope only for explicit platform-wide policy with mutation and occurrence authorization.
 - A14-002: explicit HTML and sanitized JSON 403; no implicit null renderer.
 - A10-005: require successful provider response, bounded timeouts, no redirects, sanitized destination failures and retry semantics; Laravel already has default timeouts.
-- A03-018: UUID guard independently justified; preserve full audit snapshots until actual consumers establish delta sufficiency.
+- A03-018: UUID guard independently justified; preserve full audit snapshots; actual audit presentation and regression tests require historical member rosters, not role deltas alone.
 - A01-002/A05-002/A06-001/A07-003/A08-005/A11-001: check persistence where a veto causes false success, partial state, unintended side effects or broken invariant; no mechanical sweep.
 - R1-PR-004: keep fail-closed record checks and canonical Filament resource query; correct only demonstrated resource visibility mismatches before pagination.
 - R1-PR-006: normalize configured public sharing origins; verify deployment requirements, reject untrusted hosts/schemes/ports; do not rely on request host alone.
 - A08-002/A13-002: operation-specific cleanup, immutable audit snapshots and rollback-safe file movement; preserve after-commit physical deletion. Pinned Laravel pre-mutation callbacks already synchronous.
 
-Outstanding: CI on corrected baseline, mobile/deployment and upstream contracts, production exposure verification for A14-001 and A03-011. No authorization for Wave 2.
+Full PostgreSQL baseline passed at `81707b4` (Quality 47158736365). Final rollback regression and tracker reconciliation require fresh CI. Owner explicitly waived additional SQLite verification. Mobile/deployment and invitation contract gates apply to affected tickets only; verify production exposure for A14-001 and A03-011. No authorization for Wave 2.
 
 R1-PR-004 specific source case: InspirationPolicy::viewAny permits list access but view denies inactive records for accounts outside super_admin/admin/moderator. User::hasApplicationAdminAccess accepts any global role assignment; EnsureAdminApiAccess and EnsureAdminMcpAccess use that broader gate. InspirationResource has no visibility query override; ResourceIntrospection uses per-record policy. The PR's page-level abort can reject otherwise valid active results when a page contains inactive records. Add a non-moderator global-role actor regression for mixed active/inactive results and accurate counts; preserve explicit actor semantics for HTTP and MCP. Scope only demonstrated resource mismatches, not a new generic authorization framework. Behavioral reproduction pending; hold implementation until authorized.

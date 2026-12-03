@@ -24,17 +24,17 @@ The lead auditor performs the code-level review and determines confirmed defects
 
 ## Wave gate
 
-**Current wave: 1.5 — AUTHORIZED, baseline reconciliation in progress.** Owner authorization: [PR #8 handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Correct the existing PR baseline, reconcile evidence and verify CI. All 68 Wave 2 tickets remain locked; no general implementation or merge. All 30 reopened entries now carry specific source-review evidence. Focused/full CI and remaining external contracts are pending.
+**Current wave: 1.5 — AUTHORIZED, baseline passed; final rollback regression pending CI.** Owner authorization: [PR #8 handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Full PostgreSQL baseline passed at `81707b4` ([Quality 47158736365](https://github.com/AIArmada/ilmu360/actions/runs/47158736365)). Owner explicitly waived additional SQLite verification; this is not a SQLite pass. All 26 Wave 1.5 non-documentation changed paths have been reconciled to their reviewed blobs, including the new rollback regression awaiting CI. All 30 reopened entries retain specific source-review evidence. All 68 Wave 2 tickets remain locked pending owner authorization; external and operational blockers apply to affected tickets. No merge.
 
 ## Agent assignments
 
-| Agent | Scope | Baseline files | Existing changed files | Inventory | Findings |
+| Agent | Scope | Baseline files | Existing changed files (reconciled) | Inventory | Findings |
 |---|---|---:|---:|---|---|
 | 01 | Events mutations and domain | 154 | 15 | [Files](agents/01.tsv) | [Findings](agents/01-findings.md) |
 | 02 | Events reads and entry points | 270 | 1 | [Files](agents/02.tsv) | [Findings](agents/02-findings.md) |
 | 03 | Identity and Membership | 196 | 30 | [Files](agents/03.tsv) | [Findings](agents/03-findings.md) |
 | 04 | Registration, Rewards and Referrals | 141 | 29 | [Files](agents/04.tsv) | [Findings](agents/04-findings.md) |
-| 05 | ShareTracking, Engagement and Community | 205 | 15 | [Files](agents/05.tsv) | [Findings](agents/05-findings.md) |
+| 05 | ShareTracking, Engagement and Community | 205 | 16 | [Files](agents/05.tsv) | [Findings](agents/05-findings.md) |
 | 06 | Institutions and Persons | 236 | 24 | [Files](agents/06.tsv) | [Findings](agents/06-findings.md) |
 | 07 | Places, Organizations and DonationChannels | 162 | 28 | [Files](agents/07.tsv) | [Findings](agents/07-findings.md) |
 | 08 | References, Inspirations and Prayer | 156 | 20 | [Files](agents/08.tsv) | [Findings](agents/08-findings.md) |
@@ -43,8 +43,8 @@ The lead auditor performs the code-level review and determines confirmed defects
 | 11 | Contributions, Reports and Moderation | 158 | 19 | [Files](agents/11.tsv) | [Findings](agents/11-findings.md) |
 | 12 | MCP, API and security infrastructure | 177 | 20 | [Files](agents/12.tsv) | [Findings](agents/12-findings.md) |
 | 13 | Remaining application infrastructure | 189 | 5 | [Files](agents/13.tsv) | [Findings](agents/13-findings.md) |
-| 14 | Frontend, database and deployment | 2074 | 1 | [Files](agents/14.tsv) | [Findings](agents/14-findings.md) |
-| 15 | Integration, shared tests and Commerce contracts | 676 | 101 | [Files](agents/15.tsv) | [Findings](agents/15-findings.md) |
+| 14 | Frontend, database and deployment | 2074 | 2 | [Files](agents/14.tsv) | [Findings](agents/14-findings.md) |
+| 15 | Integration, shared tests and Commerce contracts | 676 | 110 | [Files](agents/15.tsv) | [Findings](agents/15-findings.md) |
 
 Agent 15 owns the shared test inventory, but implementation agents review and modify their related tests with coordination. Agent 14 inventories all remaining tracked paths, including context-only documents and static assets; classify these deliberately rather than spending equivalent time on non-executable material.
 

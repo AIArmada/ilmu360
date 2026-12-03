@@ -215,7 +215,7 @@ it('normalizes direct institution name writes as a final persistence guard', fun
         ->toBe([$second->getKey()]);
 });
 
-it('rolls back replacement institution names when a later row fails to persist', function (): void {
+it('rejects invalid replacement institution names before changing existing names', function (): void {
     $institution = Institution::factory()->create();
     $action = app(App\Features\Institutions\Actions\SyncInstitutionNamesAction::class);
     $action->handle($institution, [
@@ -227,6 +227,32 @@ it('rolls back replacement institution names when a later row fails to persist',
         ['full_name' => 'Invalid', 'name_type' => 'invalid-name-type'],
     ]))->toThrow(Illuminate\Validation\ValidationException::class)
         ->and($institution->names()->pluck('full_name')->all())->toBe(['Original name']);
+});
+
+it('rolls back replacement institution names when a later valid row fails to persist', function (): void {
+    $institution = Institution::factory()->create();
+    $action = app(App\Features\Institutions\Actions\SyncInstitutionNamesAction::class);
+    $action->handle($institution, [
+        ['full_name' => 'Original primary', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => true],
+        ['full_name' => 'Original secondary', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => false],
+    ]);
+    $original = $institution->names()->orderBy('id')->get()->map->getAttributes()->all();
+
+    InstitutionName::creating(function (InstitutionName $name) use ($institution): void {
+        if ($name->institution_id !== (string) $institution->getKey() || $name->full_name !== 'Second replacement') {
+            return;
+        }
+
+        expect($institution->names()->pluck('full_name')->all())->toBe(['First replacement']);
+
+        throw new RuntimeException('Second institution name insert failed.');
+    });
+
+    expect(fn () => $action->handle($institution, [
+        ['full_name' => 'First replacement', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => true],
+        ['full_name' => 'Second replacement', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => false],
+    ]))->toThrow(RuntimeException::class, 'Second institution name insert failed.')
+        ->and($institution->names()->orderBy('id')->get()->map->getAttributes()->all())->toBe($original);
 });
 
 it('does not create a replacement person name when the requested name belongs to another person', function (): void {
