@@ -371,7 +371,7 @@ class ModerationQueue extends Page implements HasTable
     {
         return $table
             ->query(fn (): Builder => $this->pendingOccurrenceSubmissionsQuery()
-                ->with(['event' => fn (Builder $query) => $query->withoutOwnerScope(), 'occurrence', 'submitter']))
+                ->with(['event' => fn ($query) => $query->withoutOwnerScope(), 'occurrence', 'submitter']))
             ->defaultSort('submitted_at', 'desc')
             ->columns([
                 TextColumn::make('submission_kind')

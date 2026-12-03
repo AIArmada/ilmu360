@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -198,12 +199,12 @@ final class Refunds extends Component
         $registrationTable = $query->getModel()->getTable();
         $paymentTable = (new OrderPayment)->getTable();
 
-        $query->whereExists(function (Builder $paymentQuery) use ($paymentTable, $registrationTable): void {
+        $query->whereExists(function (QueryBuilder $paymentQuery) use ($paymentTable, $registrationTable): void {
             $paymentQuery
                 ->selectRaw('1')
                 ->from($paymentTable)
                 ->whereColumn("{$paymentTable}.order_id", "{$registrationTable}.external_order_id")
-                ->where("{$paymentTable}.status", OrderPaymentStatus::Completed)
+                ->where("{$paymentTable}.status", OrderPaymentStatus::Completed->value)
                 ->whereNotLike("{$paymentTable}.gateway", 'offline_%');
         });
 

@@ -385,7 +385,9 @@ it('denies token mutations for a view-only user directory actor', function (): v
     $actor->assignRole(Role::findOrCreate('viewer', 'web'));
     $actor->givePermissionTo(AIArmada\Authz\Features\Authorization\Models\Permission::findOrCreate('role.viewAny', 'web'));
     $actor->givePermissionTo(AIArmada\Authz\Features\Authorization\Models\Permission::findOrCreate(AIArmada\FilamentAuthz\Facades\FilamentAuthz::buildPermissionKey('User', 'view'), 'web'));
+    $actor->givePermissionTo(AIArmada\Authz\Features\Authorization\Models\Permission::findOrCreate(AIArmada\FilamentAuthz\Facades\FilamentAuthz::buildPermissionKey('User', 'viewAny'), 'web'));
     $target = User::factory()->create();
+    $target->assignRole(Role::findOrCreate('viewer', 'web'));
     $existing = $target->createToken('Existing token')->accessToken;
 
     $this->actingAs($actor);
@@ -393,6 +395,7 @@ it('denies token mutations for a view-only user directory actor', function (): v
         ->and(UserResource::canEdit($target))->toBeFalse();
 
     Livewire::actingAs($actor)->test(ViewUser::class, ['record' => $target->getKey()])
+        ->assertSuccessful()
         ->assertDontSee('Create Token')
         ->set('apiTokenName', 'Forbidden token')
         ->call('createApiToken')

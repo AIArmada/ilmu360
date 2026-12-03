@@ -140,3 +140,5 @@ A12-002/A12-003: HTTP API rejects persisted MCP audience credentials; both MCP e
 ## Wave 2 continuation — push transport and moderation
 
 A10-005: explicit 5s connection / 10s request limits, no redirects, successful response requirement, per-destination transport isolation and sanitized failure metadata. A02-003: role and self-review checks at occurrence authorization and execution; platform-wide event queries aligned across badges, tabs and records. Regression changes committed; CI and independent review pending.
+
+CI remediation for Quality 47178554496: accept the actual MorphPivot delete return contract while retaining veto protection, add attachment-delete veto coverage, use the base query builder and scalar payment status in the refund EXISTS predicate, and ensure the view-only token regression has a target visible under the package scope guard. No authorization policy weakened. Fresh verification required.

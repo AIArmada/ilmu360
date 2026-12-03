@@ -72,7 +72,7 @@ final readonly class SaveOrganizationAddressAction
                 null,
             );
 
-            if ($attachment instanceof Addressable && $attachment->delete() !== true) {
+            if ($attachment instanceof Addressable && ! $attachment->delete()) {
                 throw new RuntimeException('Organization address attachment deletion was vetoed.');
             }
 

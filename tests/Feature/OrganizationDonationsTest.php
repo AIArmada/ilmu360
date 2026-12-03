@@ -501,15 +501,16 @@ it('rolls back organization address changes when a model mutation is vetoed', fu
 
     match ($mutation) {
         'clear' => Address::deleting(fn (): bool => false),
+        'detach' => Addressable::deleting(fn (): bool => false),
         'edit' => Address::saving(fn (): bool => false),
         'attachment' => Addressable::creating(fn (): bool => false),
     };
 
-    $payload = $mutation === 'clear' ? null : ['country_id' => testMalaysiaCountryId(), 'line1' => 'Changed address'];
+    $payload = in_array($mutation, ['clear', 'detach'], true) ? null : ['country_id' => testMalaysiaCountryId(), 'line1' => 'Changed address'];
     expect(fn () => app(SaveOrganizationAddressAction::class)->handle((string) $owner->getKey(), $id, $payload))
         ->toThrow(RuntimeException::class)
         ->and($profiles->addressStateFor($id))->toBe($original)
         ->and($profiles->addressStateFor((string) $other->getKey()))->toBe($otherOriginal)
         ->and(Address::query()->count())->toBe($addressCount)
         ->and(Addressable::query()->count())->toBe($attachmentCount);
-})->with(['clear', 'edit', 'attachment']);
+})->with(['clear', 'detach', 'edit', 'attachment']);
