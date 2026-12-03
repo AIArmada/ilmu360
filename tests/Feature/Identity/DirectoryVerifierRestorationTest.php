@@ -55,3 +55,20 @@ it('restores donation channel verifier IDs across batches without changing unrel
         ->and($unselected->refresh()->verified_by)->toBeNull()
         ->and($reassigned->refresh()->verified_by)->toBe($other->id);
 });
+
+it('ignores malformed verifier account identifiers for directory lifecycle operations', function (string $model, string $detach, string $restore): void {
+    $user = User::factory()->create();
+    $assigned = $model::factory()->create(['verified_by' => $user->getKey()]);
+    $unassigned = $model::factory()->create(['verified_by' => null]);
+
+    app($detach)->handle('invalid-account');
+    app($restore)->handle('invalid-account', [(string) $unassigned->getKey()]);
+
+    expect($assigned->refresh()->verified_by)->toBe($user->getKey())
+        ->and($unassigned->refresh()->verified_by)->toBeNull();
+})->with([
+    [Institution::class, \App\Features\Institutions\Actions\DetachInstitutionVerifierAction::class, RestoreInstitutionVerifierAction::class],
+    [Person::class, \App\Features\Persons\Actions\DetachPersonVerifierAction::class, RestorePersonVerifierAction::class],
+    [Reference::class, \App\Features\References\Actions\DetachReferenceVerifierAction::class, RestoreReferenceVerifierAction::class],
+    [Venue::class, \App\Features\Places\Actions\Venues\DetachVenueVerifierAction::class, RestoreVenueVerifierAction::class],
+]);

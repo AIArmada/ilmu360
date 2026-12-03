@@ -15,6 +15,10 @@ final readonly class RestoreVenueVerifierAction
     /** @param list<string> $venueIds */
     public function handle(string $accountId, array $venueIds): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         $venueIds = array_values(array_unique(array_filter($venueIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
         sort($venueIds);
 

@@ -15,6 +15,10 @@ final readonly class RestoreReferenceVerifierAction
     /** @param list<string> $referenceIds */
     public function handle(string $accountId, array $referenceIds): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         $referenceIds = array_values(array_unique(array_filter($referenceIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
         sort($referenceIds);
 

@@ -14,6 +14,10 @@ final readonly class RestoreInstitutionVerifierAction
      */
     public function handle(string $accountId, array $institutionIds): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
         sort($institutionIds);
 

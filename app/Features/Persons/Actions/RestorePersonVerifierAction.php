@@ -14,6 +14,10 @@ final readonly class RestorePersonVerifierAction
      */
     public function handle(string $accountId, array $personIds): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         $personIds = array_values(array_unique(array_filter($personIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
         sort($personIds);
 
