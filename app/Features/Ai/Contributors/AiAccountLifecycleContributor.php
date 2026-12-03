@@ -26,10 +26,9 @@ final readonly class AiAccountLifecycleContributor implements AccountLifecycleCo
     public function snapshot(string $accountId): array
     {
         return [
-            'ai_usage_logs' => AiUsageLog::query()
+            'ai_usage_log_ids' => AiUsageLog::query()
                 ->where('user_id', $accountId)
-                ->get()
-                ->map(static fn (AiUsageLog $log): array => $log->attributesToArray())
+                ->pluck('id')
                 ->all(),
         ];
     }

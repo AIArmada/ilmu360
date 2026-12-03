@@ -18,11 +18,13 @@ class DeleteAiModelPricingsAction
      */
     public function handle(array $pricingIds): void
     {
-        AiModelPricing::query()
-            ->whereKey($pricingIds)
-            ->get()
-            ->each(function (AiModelPricing $pricing): void {
-                $this->deleteAiModelPricing->handle($pricing);
-            });
+        foreach (array_chunk(array_unique($pricingIds), 500) as $ids) {
+            AiModelPricing::query()
+                ->whereKey($ids)
+                ->get()
+                ->each(function (AiModelPricing $pricing): void {
+                    $this->deleteAiModelPricing->handle($pricing);
+                });
+        }
     }
 }

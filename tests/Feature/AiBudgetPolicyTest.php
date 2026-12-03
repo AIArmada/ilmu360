@@ -1,7 +1,10 @@
 <?php
 
+use App\Features\Ai\Actions\ManageAiUsageAccountLifecycleAction;
 use App\Features\Ai\Api\AiBudget;
+use App\Features\Ai\Contributors\AiAccountLifecycleContributor;
 use App\Features\Ai\Models\AiUsageLog;
+use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -461,4 +464,46 @@ it('rejects estimates that round beyond the maximum stored decimal', function ()
         ->and(fn () => $budget->execute('agent_prompt', 'openai', 'test', 999999.999999999, static fn (): never => throw new LogicException('Provider must not be called.')))
         ->toThrow(RuntimeException::class, 'cost_estimate_unavailable')
         ->and(DB::table('ai_budget_reservations')->count())->toBe(0);
+});
+
+it('preserves monthly AI spending when account attribution is detached and restored', function (): void {
+    config()->set('ai.budget.monthly_limit_usd', 10.0);
+    $account = User::factory()->create();
+    $other = User::factory()->create();
+    $log = AiUsageLog::query()->create([
+        'invocation_id' => 'detached-budget-usage',
+        'operation' => 'agent_prompt',
+        'cost_usd' => 9.5,
+        'currency' => 'USD',
+        'user_id' => $account->getKey(),
+    ]);
+    $foreignLog = AiUsageLog::query()->create([
+        'invocation_id' => 'foreign-budget-usage',
+        'operation' => 'agent_prompt',
+        'cost_usd' => 100,
+        'currency' => 'MYR',
+        'user_id' => $other->getKey(),
+    ]);
+    $contributor = app(AiAccountLifecycleContributor::class);
+    $accountId = (string) $account->getKey();
+    $budget = app(AiBudget::class);
+    $snapshot = $contributor->snapshot($accountId);
+
+    expect($snapshot)->toBe(['ai_usage_log_ids' => [$log->getKey()]])
+        ->and($budget->decide('agent_prompt', 'openai', 'test', 0.5)->decision)->toBe('allow');
+
+    $contributor->detach($accountId);
+
+    expect($log->refresh()->user_id)->toBeNull()
+        ->and($budget->decide('agent_prompt', 'openai', 'test', 1.0)->decision)->toBe('deny');
+
+    app(ManageAiUsageAccountLifecycleAction::class)->restore($accountId, [
+        'ai_usage_log_ids' => [$log->getKey(), $foreignLog->getKey(), 'invalid'],
+    ]);
+    $contributor->restore($accountId, $snapshot);
+
+    expect($log->refresh()->user_id)->toBe($account->getKey())
+        ->and($foreignLog->refresh()->user_id)->toBe($other->getKey())
+        ->and(AiUsageLog::query()->count())->toBe(2)
+        ->and($budget->decide('agent_prompt', 'openai', 'test', 1.0)->decision)->toBe('deny');
 });

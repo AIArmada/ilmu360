@@ -461,7 +461,7 @@ it('restores a deleted user together with key relationships and child records', 
     assertDatabaseHas('communication_preferences', ['id' => $scopedPreference->id]);
     assertDatabaseMissing('communication_destinations', ['id' => $notificationDestination->id]);
     assertDatabaseMissing('notification_inboxes', ['id' => $notificationMessage->id]);
-    assertDatabaseMissing('ai_usage_logs', ['id' => $aiUsageLog->id]);
+    assertDatabaseHas('ai_usage_logs', ['id' => $aiUsageLog->id, 'user_id' => null]);
     assertDatabaseMissing($modelHasRolesTable, [
         $modelMorphKey => $user->id,
         'model_type' => $user->getMorphClass(),

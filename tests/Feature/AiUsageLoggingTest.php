@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Ai\Actions\DeleteAiModelPricingsAction;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiModelPricings\Tables\AiModelPricingsTable;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Pages\ListAiUsageLogs;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Tables\AiUsageLogsTable;
@@ -407,4 +408,21 @@ it('memoizes each AI pricing filter independently within a request', function ()
     } finally {
         DB::disableQueryLog();
     }
+});
+
+it('deletes only selected AI pricing records across bounded batches', function (): void {
+    $ids = [];
+
+    for ($i = 0; $i < 501; $i++) {
+        $ids[] = (string) AiModelPricing::query()->create([
+            'model_pattern' => 'bulk-delete-'.$i,
+        ])->getKey();
+    }
+
+    $other = AiModelPricing::query()->create(['model_pattern' => 'unselected']);
+
+    app(DeleteAiModelPricingsAction::class)->handle([...$ids, $ids[0]]);
+
+    expect(AiModelPricing::query()->whereKey($ids)->exists())->toBeFalse();
+    $this->assertModelExists($other);
 });
