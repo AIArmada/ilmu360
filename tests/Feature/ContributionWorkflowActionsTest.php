@@ -730,6 +730,6 @@ it('rejects unauthorized direct contribution reviews without mutating the reques
     expect(fn () => match ($decision) {
         'approve' => ApproveContributionRequestAction::run($request, $reviewer),
         'reject' => RejectContributionRequestAction::run($request, $reviewer, 'duplicate'),
-    })->toThrow(\Illuminate\Auth\Access\AuthorizationException::class)
+    })->toThrow(Illuminate\Auth\Access\AuthorizationException::class)
         ->and($request->refresh()->status)->toBe(ContributionRequestStatus::Pending);
 })->with(['approve', 'reject']);
