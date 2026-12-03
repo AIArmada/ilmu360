@@ -1268,7 +1268,7 @@ it('rejects scoped authorization snapshot rows for another account', function ()
 
     $store->restore((string) $other->getKey(), $snapshot);
 
-    expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toHaveCount(count($snapshot['scoped_roles']));
+    expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toHaveSameSize($snapshot['scoped_roles']);
 });
 
 it('does not restore global authorization from another account snapshot', function (): void {
@@ -1293,8 +1293,8 @@ it('does not restore global authorization from another account snapshot', functi
 
     $table = (string) config('permission.table_names.model_has_roles');
     $modelKey = (string) config('permission.column_names.model_morph_key');
-    expect(DB::table($table)->where($modelKey, $other->getKey())->count())->toBe(0);
-    expect(DB::table($table)->where($modelKey, $user->getKey())->count())->toBe(0);
+    expect(DB::table($table)->where($modelKey, $other->getKey())->count())->toBe(0)
+        ->and(DB::table($table)->where($modelKey, $user->getKey())->count())->toBe(0);
 });
 
 it('restores event submissions in bounded batches without overwriting an assigned submitter', function (): void {
