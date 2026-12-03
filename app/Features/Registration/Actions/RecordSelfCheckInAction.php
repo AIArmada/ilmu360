@@ -7,10 +7,13 @@ namespace App\Features\Registration\Actions;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use App\Features\Registration\Api\AttendanceCommands;
+use App\Features\Registration\Models\Registration;
 use App\Features\Registration\Api\CheckInNotifier;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -57,6 +60,17 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
 
         /** @var array{status: 'created'|'duplicate', checkin_id: string} $resultData */
         $resultData = DB::transaction(function () use ($event, $user, $registrationId, $method, $request, $checkinClass): array {
+            if ($registrationId !== null && (! Str::isUuid($registrationId) || ! Registration::query()
+                ->whereKey($registrationId)
+                ->where('event_id', $event->getKey())
+                ->where('registrant_type', $user->getMorphClass())
+                ->where('registrant_id', $user->getKey())
+                ->active()
+                ->lockForUpdate()
+                ->first(['id']))) {
+                throw ValidationException::withMessages(['registration_id' => __('The selected registration is invalid.')]);
+            }
+
             $result = $this->checkIns->checkInWithResult([
                 'event_id' => $event->getKey(),
                 'event_registration_id' => $registrationId,
@@ -68,8 +82,6 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
             ]);
 
             $checkin = $checkinClass::query()->findOrFail($result->attendance->id);
-
-            $checkin->refresh();
 
             /** @var array{status: 'created'|'duplicate', checkin_id: string} $data */
             $data = [

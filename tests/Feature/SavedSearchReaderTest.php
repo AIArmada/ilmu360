@@ -105,3 +105,24 @@ it('reports missing sources after deletion without changing an existing snapshot
         ->and($reader->exists($savedSearch->id))->toBeFalse()
         ->and($snapshot?->name)->toBe('Retained value');
 });
+
+it('rejects malformed reader keys and handles nonpositive limits without querying', function (): void {
+    $owner = User::factory()->create();
+    $reader = app(SavedSearchReader::class);
+
+    expect($reader->find('invalid-uuid'))->toBeNull()
+        ->and($reader->exists('invalid-uuid'))->toBeFalse()
+        ->and($reader->findForOwner($owner->getMorphClass(), (string) $owner->getKey(), 'invalid-uuid'))->toBeNull()
+        ->and($reader->forOwner($owner->getMorphClass(), 'invalid-uuid'))->toBeEmpty()
+        ->and($reader->forOwner($owner->getMorphClass(), (string) $owner->getKey(), -1))->toBeEmpty()
+        ->and($reader->restorationSnapshotForOwner($owner->getMorphClass(), 'invalid-uuid'))->toBeEmpty();
+});
+
+it('streams all subscribed searches across keyset pages without skipping candidates', function (): void {
+    $owner = User::factory()->create();
+    $searches = SavedSearch::factory()->count(201)->create(['user_id' => $owner->getKey(), 'notify' => 'daily']);
+    SavedSearch::factory()->create(['user_id' => $owner->getKey(), 'notify' => 'off']);
+
+    expect(array_column(iterator_to_array(app(SavedSearchReader::class)->notificationCandidates()), 'id'))
+        ->toEqualCanonicalizing($searches->modelKeys());
+});

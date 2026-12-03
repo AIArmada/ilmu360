@@ -13,6 +13,8 @@ use App\Features\SavedSearches\Api\SavedSearchCommands as SavedSearchCommandsCon
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
 use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\SavedSearches\Queries\DatabaseSavedSearchReader;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final readonly class SavedSearchCommands implements SavedSearchCommandsContract
 {
@@ -52,6 +54,10 @@ final readonly class SavedSearchCommands implements SavedSearchCommandsContract
 
     private function findOwned(string $ownerType, string $ownerId, string $searchId): SavedSearch
     {
+        if (! Str::isUuid($ownerId) || ! Str::isUuid($searchId)) {
+            throw (new ModelNotFoundException)->setModel(SavedSearch::class, [$searchId]);
+        }
+
         return SavedSearch::query()
             ->where('user_type', $ownerType)
             ->where('user_id', $ownerId)

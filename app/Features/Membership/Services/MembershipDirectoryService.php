@@ -8,6 +8,7 @@ use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MembershipRecord;
 use App\Features\Membership\Api\MemberSubjectType;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Membership read adapter over the current member pivots.
@@ -32,6 +33,10 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
         MemberSubjectType $subjectType,
         ?string $role = null,
     ): array {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         [$table, $subjectKey] = $this->subjectTable($subjectType);
         $query = DB::table($table)->where('user_id', $accountId);
 
@@ -49,6 +54,10 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
         string $accountId,
         ?MemberSubjectType $subjectType = null,
     ): array {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         $subjectTypes = $subjectType instanceof MemberSubjectType
             ? [$subjectType]
             : MemberSubjectType::cases();
@@ -79,6 +88,10 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
 
     public function members(MemberSubjectType $subjectType, string $subjectId): array
     {
+        if (! Str::isUuid($subjectId)) {
+            return [];
+        }
+
         [$table, $subjectKey] = $this->subjectTable($subjectType);
 
         $records = [];
@@ -116,6 +129,10 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
         string $subjectId,
         array $roles,
     ): bool {
+        if (! Str::isUuid($accountId) || ! Str::isUuid($subjectId)) {
+            return false;
+        }
+
         [$table, $subjectKey] = $this->subjectTable($subjectType);
         $roles = $this->normalizeRoles($roles);
 
@@ -135,6 +152,10 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
         MemberSubjectType $subjectType,
         array $roles,
     ): bool {
+        if (! Str::isUuid($accountId)) {
+            return false;
+        }
+
         [$table] = $this->subjectTable($subjectType);
         $roles = $this->normalizeRoles($roles);
 
@@ -156,6 +177,16 @@ final readonly class MembershipDirectoryService implements MembershipDirectory
     {
         if ($subjectTypes === []) {
             return [];
+        }
+
+        if (! Str::isUuid($accountId)) {
+            $result = [];
+
+            foreach ($subjectTypes as $subjectType) {
+                $result[$subjectType->value] = false;
+            }
+
+            return $result;
         }
 
         $grammar = DB::getQueryGrammar();

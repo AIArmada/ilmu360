@@ -26,6 +26,7 @@ use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\AttendanceState;
 use App\Features\Registration\Api\CheckInNotifier;
+use App\Features\Registration\Api\RegistrationLookup;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\Registration\Contributors\RegistrationAccountLifecycleContributor;
 use App\Features\Registration\FeatureServiceProvider as RegistrationFeatureServiceProvider;
@@ -44,6 +45,7 @@ use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @return array{event: Event, registration: Registration, participant_id: string, contact_method_ids: list<string>, answer_id: string, item_id: string, attendance_ids: list<string>, log_ids: list<string>}
@@ -434,4 +436,58 @@ it('leaves no registration orphans when a single registration is deleted', funct
     assertRegistrationSubtreeDeleted($fixture);
 
     expect(Event::query()->whereKey($eventId)->exists())->toBeTrue();
+});
+
+it('isolates account attendance reads and restoration snapshots by attendee morph type', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create();
+    $foreignEvent = Event::factory()->create();
+    $own = EventCheckin::factory()->create([
+        'event_id' => $event->getKey(),
+        'attendee_type' => $user->getMorphClass(),
+        'attendee_id' => $user->getKey(),
+    ]);
+    $foreign = EventCheckin::factory()->create([
+        'event_id' => $foreignEvent->getKey(),
+        'attendee_type' => 'person',
+        'attendee_id' => $user->getKey(),
+    ]);
+    $lookup = app(RegistrationLookup::class);
+    $id = (string) $user->getKey();
+
+    expect($lookup->hasCheckIn((string) $event->getKey(), $id))->toBeTrue()
+        ->and($lookup->hasCheckIn((string) $foreignEvent->getKey(), $id))->toBeFalse()
+        ->and($lookup->checkInIdsForAccount($id))->toBe([(string) $own->getKey()])
+        ->and(array_column($lookup->checkInsForAccount($id), 'id'))->toBe([(string) $own->getKey()])
+        ->and(array_column($lookup->plannerCheckInsForAccount($id), 'id'))->toBe([(string) $own->getKey()])
+        ->and($lookup->checkInFacts((string) $foreign->getKey()))->toBeNull()
+        ->and($lookup->findRegistration('invalid-uuid'))->toBeNull()
+        ->and($lookup->findCheckIn('invalid-uuid'))->toBeNull();
+});
+
+it('rejects a foreign registration at the self check-in write boundary', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->create();
+    $registration = Registration::factory()->forRegistrant($other)->create([
+        'event_id' => $event->getKey(),
+        'status' => 'confirmed',
+    ]);
+
+    expect(fn () => app(AttendanceCommands::class)->recordSelfCheckIn(
+        (string) $event->getKey(),
+        (string) $user->getKey(),
+        (string) $registration->getKey(),
+        'registered_self_checkin',
+    ))->toThrow(ValidationException::class)
+        ->and(EventCheckin::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});
+
+it('bounds planner registration lookups and ignores malformed and duplicate keys', function (): void {
+    $user = User::factory()->create();
+    $registration = Registration::factory()->forRegistrant($user)->create(['status' => 'confirmed']);
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+    $id = (string) $registration->getKey();
+
+    expect(array_column(app(RegistrationLookup::class)->plannerRegistrationsForIds([...$ids, $id, 'invalid-uuid', $id]), 'id'))->toBe([$id]);
 });

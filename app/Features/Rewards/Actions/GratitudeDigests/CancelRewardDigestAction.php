@@ -11,6 +11,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -60,6 +61,10 @@ final readonly class CancelRewardDigestAction
         }
 
         $slotId = $slot instanceof Model ? (string) $slot->getKey() : $slot;
+        if (! Str::isUuid($slotId)) {
+            throw new InvalidArgumentException('Unknown reward digest slot.');
+        }
+
         $decided = $decidedAt instanceof CarbonInterface
             ? CarbonImmutable::parse($decidedAt)->setTimezone('UTC')
             : CarbonImmutable::now('UTC');
@@ -143,19 +148,22 @@ final readonly class CancelRewardDigestAction
         string $reason,
         CarbonImmutable $decided,
     ): int {
-        $ids = RewardsModel::digestSlotQuery()
+        if (! Str::isUuid($recipientId)) {
+            return 0;
+        }
+
+        $slots = RewardsModel::digestSlotQuery()
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->whereIn('status', [RewardsModel::SLOT_PLANNED, RewardsModel::SLOT_SENDING])
-            ->orderBy('due_at')
-            ->pluck('id')
-            ->all();
+            ->select('id')
+            ->lazyById(100);
 
         $count = 0;
 
-        foreach ($ids as $id) {
+        foreach ($slots as $slot) {
             try {
-                self::run((string) $id, $reason, 'system', null, 'system', false, $decided);
+                self::run((string) $slot->getKey(), $reason, 'system', null, 'system', false, $decided);
                 $count++;
             } catch (InvalidArgumentException) {
                 // Delivered, ambiguous, or already finished: reconcile

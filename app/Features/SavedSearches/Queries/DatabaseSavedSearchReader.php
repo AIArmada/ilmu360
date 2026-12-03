@@ -9,12 +9,17 @@ use App\Features\SavedSearches\Api\SavedSearchSnapshot;
 use App\Features\SavedSearches\Models\SavedSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final class DatabaseSavedSearchReader implements SavedSearchReader
 {
     public function forOwner(string $ownerType, string $ownerId, ?int $limit = null): array
     {
-        $query = $this->ownerQuery($ownerType, $ownerId)->latest();
+        if (! Str::isUuid($ownerId) || ($limit !== null && $limit <= 0)) {
+            return [];
+        }
+
+        $query = $this->ownerQuery($ownerType, $ownerId)->latest()->orderByDesc('id');
 
         if ($limit !== null) {
             $query->limit($limit);
@@ -25,25 +30,29 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
 
     public function notificationCandidates(): iterable
     {
-        foreach (SavedSearch::query()->where('notify', '!=', 'off')->cursor() as $savedSearch) {
+        foreach (SavedSearch::query()->where('notify', '!=', 'off')->lazyById(100) as $savedSearch) {
             yield $this->snapshot($savedSearch);
         }
     }
 
     public function find(string $id): ?SavedSearchSnapshot
     {
-        $savedSearch = SavedSearch::query()->find($id);
+        $savedSearch = Str::isUuid($id) ? SavedSearch::query()->find($id) : null;
 
         return $savedSearch instanceof SavedSearch ? $this->snapshot($savedSearch) : null;
     }
 
     public function exists(string $id): bool
     {
-        return SavedSearch::query()->whereKey($id)->exists();
+        return Str::isUuid($id) && SavedSearch::query()->whereKey($id)->exists();
     }
 
     public function findForOwner(string $ownerType, string $ownerId, string $searchId): ?SavedSearchSnapshot
     {
+        if (! Str::isUuid($ownerId) || ! Str::isUuid($searchId)) {
+            return null;
+        }
+
         $savedSearch = $this->ownerQuery($ownerType, $ownerId)->find($searchId);
 
         return $savedSearch instanceof SavedSearch ? $this->snapshot($savedSearch) : null;
@@ -51,7 +60,7 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
 
     public function hasEarlierForOwner(string $ownerType, string $ownerId, string $excludingId, CarbonImmutable $before): bool
     {
-        return $this->ownerQuery($ownerType, $ownerId)
+        return Str::isUuid($ownerId) && Str::isUuid($excludingId) && $this->ownerQuery($ownerType, $ownerId)
             ->whereKeyNot($excludingId)
             ->where('created_at', '<', $before->setTimezone(config('app.timezone', 'UTC')))
             ->exists();
@@ -59,6 +68,10 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
 
     public function restorationSnapshotForOwner(string $ownerType, string $ownerId): array
     {
+        if (! Str::isUuid($ownerId)) {
+            return [];
+        }
+
         return array_values($this->ownerQuery($ownerType, $ownerId)->get()->map->attributesToArray()->all());
     }
 

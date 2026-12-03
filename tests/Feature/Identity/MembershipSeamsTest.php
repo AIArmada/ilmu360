@@ -340,3 +340,23 @@ it('writes the invitation lifecycle through the invitation boundary', function (
 
     expect($invitations->find($pending->id)?->status)->toBe('revoked');
 });
+
+it('fails closed for malformed identifiers at membership read and authorization boundaries', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $directory = app(MembershipDirectory::class);
+    $authorization = app(MembershipAuthorization::class);
+    $catalog = app(MembershipSubjectCatalog::class);
+    $type = MemberSubjectType::Institution;
+    $id = (string) $user->getKey();
+
+    expect($directory->subjectIdsFor('invalid-id', $type))->toBeEmpty()
+        ->and($directory->membershipsFor('invalid-id'))->toBeEmpty()
+        ->and($directory->members($type, 'invalid-id'))->toBeEmpty()
+        ->and($directory->hasRole('invalid-id', $type, (string) $institution->getKey(), 'owner'))->toBeFalse()
+        ->and($directory->hasAnyMembershipForTypes('invalid-id', [$type]))->toBe(['institution' => false])
+        ->and($authorization->can($id, 'view', $type, 'invalid-id'))->toBeFalse()
+        ->and($authorization->canThroughPerson($id, 'view', 'invalid-id'))->toBeFalse()
+        ->and($catalog->find($type, 'invalid-id'))->toBeNull()
+        ->and($catalog->applicationSubjects($type, ['invalid-id']))->toBeEmpty();
+});
