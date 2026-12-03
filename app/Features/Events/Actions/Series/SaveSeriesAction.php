@@ -28,6 +28,7 @@ final readonly class SaveSeriesAction
     public function handle(array $data, ?string $seriesId = null): EventSeries
     {
         $seriesClass = EventModel::series();
+
         return (new $seriesClass)->getConnection()->transaction(function () use ($seriesClass, $seriesId, $data): EventSeries {
             $creating = $seriesId === null;
             $series = $creating ? new $seriesClass : $seriesClass::query()->lockForUpdate()->findOrFail($seriesId);
@@ -53,7 +54,7 @@ final readonly class SaveSeriesAction
 
             $this->ensureUniqueSlug($seriesClass, $series, (string) $series->slug);
             if (! $series->save()) {
-                throw new \RuntimeException('Event series save was vetoed.');
+                throw new RuntimeException('Event series save was vetoed.');
             }
 
             $this->syncLanguages($series, $data);

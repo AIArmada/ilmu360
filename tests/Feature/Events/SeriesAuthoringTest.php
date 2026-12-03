@@ -433,9 +433,9 @@ it('rejects event status and contribution persistence vetoes', function (): void
     $original = $event->fresh()->getAttributes();
     Event::saving(static fn (): bool => false);
 
-    expect(fn () => app(\App\Features\Events\Persistence\EventStatusWriter::class)->apply($event, 'cancelled'))
+    expect(fn () => app(App\Features\Events\Persistence\EventStatusWriter::class)->apply($event, 'cancelled'))
         ->toThrow(RuntimeException::class, 'vetoed')
-        ->and(fn () => app(\App\Features\Events\Actions\Authoring\ApplyEventContributionAction::class)->handle((string) $event->getKey(), ['title' => 'Vetoed title']))
+        ->and(fn () => app(App\Features\Events\Actions\Authoring\ApplyEventContributionAction::class)->handle((string) $event->getKey(), ['title' => 'Vetoed title']))
         ->toThrow(RuntimeException::class, 'vetoed')
         ->and($event->fresh()->getAttributes())->toBe($original);
 });

@@ -75,7 +75,7 @@ final readonly class ApplyEventContributionAction
 
             $dirty = $event->getDirty();
             if (! $event->save()) {
-                throw new \RuntimeException('Event contribution save was vetoed.');
+                throw new RuntimeException('Event contribution save was vetoed.');
             }
 
             $scheduleKind = $payload['schedule_kind'] ?? $event->schedule_kind;
