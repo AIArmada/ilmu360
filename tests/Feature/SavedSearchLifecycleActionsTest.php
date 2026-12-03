@@ -8,6 +8,7 @@ use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
 
 it('deletes only searches matching both owner type and owner identity', function (): void {
     $owner = User::factory()->create();
@@ -83,3 +84,57 @@ it('enforces the saved search limit at the locked account boundary', function ()
         ->toThrow(SavedSearchLimitReachedException::class)
         ->and(SavedSearch::query()->where('user_id', $owner->getKey())->count())->toBe(10);
 });
+
+it('validates the resulting saved search location on partial updates', function (): void {
+    $owner = User::factory()->create();
+    $search = SavedSearch::factory()->create([
+        'user_id' => $owner->getKey(),
+        'user_type' => $owner->getMorphClass(),
+        'radius_km' => null,
+        'lat' => null,
+        'lng' => null,
+    ]);
+    $commands = app(SavedSearchCommands::class);
+    $ownerId = (string) $owner->getKey();
+    $searchId = (string) $search->getKey();
+
+    expect(fn () => $commands->update($owner->getMorphClass(), $ownerId, $searchId, ['radius_km' => 25]))
+        ->toThrow(ValidationException::class);
+
+    $commands->update($owner->getMorphClass(), $ownerId, $searchId, ['radius_km' => 25, 'lat' => 3.139, 'lng' => 101.6869]);
+
+    expect(fn () => $commands->update($owner->getMorphClass(), $ownerId, $searchId, ['lat' => null]))
+        ->toThrow(ValidationException::class)
+        ->and($search->refresh()->lat)->toBe(3.139)
+        ->and($search->radius_km)->toBe(25);
+
+    $commands->update($owner->getMorphClass(), $ownerId, $searchId, ['radius_km' => 50]);
+    expect($search->refresh()->radius_km)->toBe(50);
+
+    $commands->update($owner->getMorphClass(), $ownerId, $searchId, ['radius_km' => null, 'lat' => null, 'lng' => null]);
+    expect($search->refresh()->radius_km)->toBeNull()
+        ->and($search->lat)->toBeNull()
+        ->and($search->lng)->toBeNull();
+});
+
+it('rejects invalid direct saved search updates without persisting any attributes', function (array $attributes): void {
+    $owner = User::factory()->create();
+    $search = SavedSearch::factory()->create([
+        'user_id' => $owner->getKey(),
+        'user_type' => $owner->getMorphClass(),
+        'name' => 'Original',
+    ]);
+
+    expect(fn () => app(SavedSearchCommands::class)->update(
+        $owner->getMorphClass(),
+        (string) $owner->getKey(),
+        (string) $search->getKey(),
+        $attributes,
+    ))->toThrow(ValidationException::class)
+        ->and($search->refresh()->name)->toBe('Original');
+})->with([
+    'malformed name' => [['name' => ['invalid']]],
+    'invalid frequency' => [['name' => 'Changed', 'notify' => 'invalid']],
+    'malformed filters' => [['name' => 'Changed', 'filters' => 'invalid']],
+    'out of range radius' => [['name' => 'Changed', 'radius_km' => 1001]],
+]);

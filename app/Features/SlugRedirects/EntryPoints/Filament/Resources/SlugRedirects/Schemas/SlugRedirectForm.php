@@ -134,7 +134,7 @@ class SlugRedirectForm
     {
         $resource = self::redirectableResource($type);
 
-        if (! $resource instanceof PublicSlugResource || blank($value)) {
+        if (! $resource instanceof PublicSlugResource || ! is_string($value) || ! Str::isUuid($value)) {
             return null;
         }
 
@@ -188,7 +188,7 @@ class SlugRedirectForm
     {
         $resource = self::redirectableResource($type);
 
-        if (! $resource instanceof PublicSlugResource || blank($id)) {
+        if (! $resource instanceof PublicSlugResource || ! is_string($id) || ! Str::isUuid($id)) {
             return null;
         }
 

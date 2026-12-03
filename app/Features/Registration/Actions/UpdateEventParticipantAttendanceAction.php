@@ -71,14 +71,7 @@ final readonly class UpdateEventParticipantAttendanceAction
             $sessionId,
             $source,
         ): string {
-            /** @var class-string<EventRegistration> $registrationClass */
-            $registrationClass = MorphModelResolver::resolve('registration');
-
-            $registration = $registrationClass::query()
-                ->whereKey($participant->event_registration_id)
-                ->where('event_id', $event->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+            $registration = $this->lockRegistration($event, $participant);
             $attendance = $this->findCurrentAttendance($event, $participant, $occurrenceId, $sessionId);
             $previousStatus = $attendance instanceof EventAttendance
                 ? $this->resolveStatusValue($attendance)
@@ -185,6 +178,7 @@ final readonly class UpdateEventParticipantAttendanceAction
             $sessionId,
             $source,
         ): void {
+            $this->lockRegistration($event, $participant);
             $attendance = $this->findCurrentAttendance($event, $participant, $occurrenceId, $sessionId);
 
             if (! $attendance instanceof EventAttendance) {
@@ -302,6 +296,18 @@ final readonly class UpdateEventParticipantAttendanceAction
         }
     }
 
+    private function lockRegistration(PackageEvent $event, EventRegistrationParticipant $participant): EventRegistration
+    {
+        /** @var class-string<EventRegistration> $registrationClass */
+        $registrationClass = MorphModelResolver::resolve('registration');
+
+        return $registrationClass::query()
+            ->whereKey($participant->event_registration_id)
+            ->where('event_id', $event->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
     private function findCurrentAttendance(
         PackageEvent $event,
         EventRegistrationParticipant $participant,
@@ -326,6 +332,8 @@ final readonly class UpdateEventParticipantAttendanceAction
                 fn ($query) => $query->where('event_session_id', $sessionId),
             )
             ->latest('created_at')
+            ->orderByDesc('id')
+            ->lockForUpdate()
             ->first();
     }
 

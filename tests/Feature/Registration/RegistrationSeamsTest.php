@@ -320,6 +320,27 @@ it('records staff participant attendance through the scalar boundary', function 
             ->where('event_attendance_id', $attendanceId)
             ->where('action', 'attendance_cleared')
             ->exists())->toBeTrue();
+
+    $commands->clearAttendance(
+        eventId: (string) $event->getKey(),
+        participantId: (string) $participant->getKey(),
+        actorId: (string) $staff->getKey(),
+    );
+
+    expect(EventAttendanceLog::query()
+        ->where('event_attendance_id', $attendanceId)
+        ->where('action', 'attendance_cleared')
+        ->count())->toBe(1);
+
+    $replacementId = $commands->setParticipantAttendance(
+        eventId: (string) $event->getKey(),
+        participantId: (string) $participant->getKey(),
+        status: EventAttendanceStatus::Attended->value,
+        actorId: (string) $staff->getKey(),
+    );
+
+    expect($replacementId)->not->toBe($attendanceId)
+        ->and(EventCheckin::query()->whereKey($replacementId)->whereNull('cancelled_at')->exists())->toBeTrue();
 });
 
 it('registers free admission through the scalar boundary', function (): void {

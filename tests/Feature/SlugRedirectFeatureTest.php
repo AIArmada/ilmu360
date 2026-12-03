@@ -36,6 +36,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 it('registers public slug route binders during app boot', function () {
     foreach (['event', 'institution', 'person', 'venue', 'reference'] as $parameter) {
@@ -804,4 +805,22 @@ it('records redirect usage through one atomic update without loading the model',
         ->and(strtolower($queries[0]['query']))->toStartWith('update')
         ->and($redirect->fresh()->redirect_count)->toBe(8)
         ->and($redirect->fresh()->last_redirected_at)->not->toBeNull();
+});
+
+it('rejects malformed redirect subjects and overlong slugs at the administration boundary', function (): void {
+    $reference = Reference::query()->create([
+        'title' => 'Redirect validation subject',
+        'type' => 'book',
+        'status' => 'verified',
+    ]);
+    $administration = app(SlugRedirectAdministration::class);
+    $count = SlugRedirect::query()->count();
+
+    expect(fn () => $administration->create('reference', 'not-a-uuid', 'old-slug'))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $administration->create('reference', (string) $reference->getKey(), str_repeat('a', 256)))
+        ->toThrow(ValidationException::class)
+        ->and(SlugRedirect::query()->count())->toBe($count)
+        ->and(SlugRedirectForm::redirectableOptionLabel('reference', 'not-a-uuid'))->toBeNull()
+        ->and(SlugRedirectForm::redirectableOptionLabel('reference', [(string) $reference->getKey()]))->toBeNull();
 });
