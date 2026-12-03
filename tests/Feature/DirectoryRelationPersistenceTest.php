@@ -78,19 +78,19 @@ it('preserves directory relations when replacement payloads are malformed', func
 });
 
 it('rolls back directory edits when a later relation replacement fails', function (string $kind): void {
-    $actor = \App\Models\User::factory()->create();
+    $actor = App\Models\User::factory()->create();
     $data = ['name' => 'Changed name', 'contactMethods' => 'invalid'];
 
     $record = match ($kind) {
         'institution' => Institution::factory()->create(['name' => 'Original name']),
         'person' => Person::factory()->create(['name' => 'Original name']),
-        'venue' => \App\Features\Places\Models\Venue::factory()->create(['name' => 'Original name']),
+        'venue' => App\Features\Places\Models\Venue::factory()->create(['name' => 'Original name']),
     };
 
     $save = fn () => match ($kind) {
-        'institution' => app(\App\Features\Institutions\Actions\SaveInstitutionAction::class)->handle($data, $actor, $record),
-        'person' => app(\App\Features\Persons\Actions\SavePersonAction::class)->handle($data, $actor, $record),
-        'venue' => app(\App\Features\Places\Actions\Venues\SaveVenueAction::class)->handle($data, $record),
+        'institution' => app(App\Features\Institutions\Actions\SaveInstitutionAction::class)->handle($data, $actor, $record),
+        'person' => app(App\Features\Persons\Actions\SavePersonAction::class)->handle($data, $actor, $record),
+        'venue' => app(App\Features\Places\Actions\Venues\SaveVenueAction::class)->handle($data, $record),
     };
 
     expect($save)->toThrow(ValidationException::class)
@@ -98,9 +98,9 @@ it('rolls back directory edits when a later relation replacement fails', functio
 })->with(['institution', 'person', 'venue']);
 
 it('rolls back reference edits when a later social replacement fails', function (): void {
-    $reference = \App\Features\References\Models\Reference::factory()->create(['title' => 'Original title']);
+    $reference = App\Features\References\Models\Reference::factory()->create(['title' => 'Original title']);
 
-    expect(fn () => app(\App\Features\References\Actions\SaveReferenceAction::class)->handle([
+    expect(fn () => app(App\Features\References\Actions\SaveReferenceAction::class)->handle([
         'title' => 'Changed title',
         'social_media' => 'invalid',
     ], $reference))->toThrow(ValidationException::class)
