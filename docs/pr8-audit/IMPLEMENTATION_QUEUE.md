@@ -23,6 +23,7 @@ Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed 
 | A08-001 | 08 | Medium | Reject vetoed inspiration mutations before reporting success | READY | [Specification](agents/08-findings.md#a08-001--reject-vetoed-inspiration-mutations-before-reporting-success) |
 | A08-002 | 08 | Medium | Make inspiration record and media mutation failure-safe | READY | [Specification](agents/08-findings.md#a08-002--make-inspiration-record-and-media-mutation-failure-safe) |
 | A08-003 | 08 | Medium | Bound public inspiration locale cache cardinality | READY | [Specification](agents/08-findings.md#a08-003--bound-public-inspiration-locale-cache-cardinality) |
+| A12-001 | 12 | Low | Reject ambiguous MCP documentation preflight session identities | READY | [Specification](agents/12-findings.md#a12-001--reject-ambiguous-mcp-documentation-preflight-session-identities) |
 
 ## Workflow
 
