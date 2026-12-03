@@ -1,9 +1,7 @@
 <?php
 
-use AIArmada\Authz\Facades\Authz;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -141,17 +139,7 @@ it('shows and applies protected scoped role overrides from the authz user edit p
     $targetUser = User::factory()->create();
     $institution = Institution::factory()->create(['name' => 'Protected Role Institution']);
 
-    app(SyncMembershipRolesAction::class)->ensureExists(
-        MemberRole::Editor,
-        (string) $institution->getKey(),
-        Institution::class,
-    );
-    $institution->members()->syncWithoutDetaching([$targetUser->id]);
-
-    Authz::withScope($institution, function () use ($targetUser, $institution): void {
-        setPermissionsTeamId($institution->getKey());
-        $targetUser->syncRoles(['editor']);
-    }, $targetUser);
+    addTestMember($institution, $targetUser, MemberRole::Owner);
 
     $this->actingAs($administrator)
         ->get(UserResource::getUrl('edit', ['record' => $targetUser], panel: 'admin'))

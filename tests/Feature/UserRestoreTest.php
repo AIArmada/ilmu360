@@ -20,7 +20,6 @@ use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPrefer
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
-use AIArmada\Membership\Actions\SyncMembershipRolesAction;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Ai\Models\AiUsageLog;
 use App\Features\Contributions\Models\ContributionRequest;
@@ -711,23 +710,15 @@ it('restores global and membership-scoped authorization rows from their owners',
     $user = User::factory()->create();
     $institution = Institution::factory()->create();
 
-    app(SyncMembershipRolesAction::class)->ensureExists(
-        MemberRole::Admin,
-        (string) $institution->getKey(),
-        Institution::class,
-    );
-
     Authz::withScope(null, function () use ($user): void {
         Role::findOrCreate('restore-global-role', 'web');
         $user->assignRole('restore-global-role');
     }, $user);
 
-    $institution->members()->attach($user->id, ['role' => 'admin']);
+    addTestMember($institution, $user, MemberRole::Admin);
+    $scopeId = Authz::resolveScopeId($institution);
 
-    Authz::withScope($institution, function () use ($user, $institution): void {
-        setPermissionsTeamId($institution->getKey());
-        $user->assignRole('admin');
-    }, $user);
+    expect($scopeId)->not->toBeNull()->not->toBe($institution->getKey());
 
     $teamKey = (string) config('permission.column_names.team_foreign_key');
     $modelKey = (string) config('permission.column_names.model_morph_key');
@@ -735,7 +726,7 @@ it('restores global and membership-scoped authorization rows from their owners',
 
     expect(DB::table($rolesTable)
         ->where($modelKey, $user->id)
-        ->where($teamKey, $institution->getKey())
+        ->where($teamKey, $scopeId)
         ->count())->toBe(1);
 
     $user->delete();
@@ -750,7 +741,7 @@ it('restores global and membership-scoped authorization rows from their owners',
         ->count())->toBe(1)
         ->and(DB::table($rolesTable)
             ->where($modelKey, $user->id)
-            ->where($teamKey, $institution->getKey())
+            ->where($teamKey, $scopeId)
             ->count())->toBe(1)
         ->and(DB::table($rolesTable)->where($modelKey, $user->id)->count())->toBe(2);
 });
