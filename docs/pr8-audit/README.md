@@ -11,20 +11,20 @@ Purpose: a temporary, versioned coordination ledger for parallel agents. This fo
 - 5072 tracked blobs, 28 application features, 1980 feature files.
 - 118 existing PR commits, 370 changed paths, 68 historical remediation entries.
 - 45 direct aiarmada/* runtime dependencies in composer.json.
-- Wave 1 source-level review coverage is **complete** (3,553 REVIEWED, 1,519 NOT_APPLICABLE; 0 PENDING, 0 IN_PROGRESS). Runtime verification remains deferred to Wave 2/3 CI per [VERIFICATION.md](VERIFICATION.md).
+- Wave 1 recorded 3,553 REVIEWED and 1,519 NOT_APPLICABLE. Independent Rounds 1–4 reopened 30 contradictory or explicitly unfinished entries: 3523 REVIEWED, 30 PENDING, 1,519 NOT_APPLICABLE. Generic evidence does not establish exhaustive independent certification. See [VERIFICATION.md](VERIFICATION.md).
 
 ## Operating model — lead auditor + implementation agents
 
 The lead auditor performs the code-level review and determines confirmed defects, root causes, severity, exact implementation requirements and regression expectations. Implementation agents execute only approved tickets, not independent full-codebase audits. The lead auditor independently checks their changes; Agent 15 coordinates integration and CI. Commerce review is limited to Ilmu360's actual integration boundaries, not a separate Commerce monorepo audit.
 
 1. Lead auditor reads [HANDOVER.md](HANDOVER.md), the historical [REMEDIATIONS.md](REMEDIATIONS.md), and source inventories, recording review coverage in the TSVs.
-2. Only after Wave 1 has completed and the owner releases Wave 2, implementation agents start at [IMPLEMENTATION_QUEUE.md](IMPLEMENTATION_QUEUE.md), claim READY tickets and read the linked specification. Do not take a PENDING source inventory as an implementation assignment.
+2. Wave 1.5 permits only authorized baseline corrections and tracker reconciliation. Only after the owner releases Wave 2, implementation agents start at [IMPLEMENTATION_QUEUE.md](IMPLEMENTATION_QUEUE.md), claim READY tickets and read the linked specification. Do not take a PENDING source inventory as an implementation assignment.
 3. Keep audit coverage and implementation state separate. Only the lead auditor marks review coverage or approves an implemented fix.
 4. Agent 15 coordinates integration and checks [VERIFICATION.md](VERIFICATION.md), [COMMERCE.tsv](COMMERCE.tsv), [COMMITS.tsv](COMMITS.tsv) and [CHANGED_PATHS.tsv](CHANGED_PATHS.tsv).
 
 ## Wave gate
 
-**Current wave: 1 — COMPLETE (awaiting owner authorization for Wave 2).** All 5,072 tracked baseline paths are accounted for (3,553 REVIEWED, 1,519 NOT_APPLICABLE; 0 PENDING, 0 IN_PROGRESS) with 68 READY specifications held in [IMPLEMENTATION_QUEUE.md](IMPLEMENTATION_QUEUE.md). No delegation, ticket claims, production changes, or implementation until the owner explicitly releases Wave 2. Wave 3 will independently review and verify the fixes.
+**Current wave: 1.5 — AUTHORIZED, baseline reconciliation in progress.** Owner authorization: [PR #8 handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Correct the existing PR baseline, reconcile evidence and verify CI. All 68 Wave 2 tickets remain locked; no general implementation or merge. 30 source inventory entries require substantive sign-off before release.
 
 ## Agent assignments
 

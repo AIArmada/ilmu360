@@ -42,6 +42,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Tabs;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -182,6 +183,7 @@ it('stores a new reference submission from the dedicated reference page', functi
 it('approves a pending reference creation request', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $reference = Reference::factory()->pending()->create([
         'title' => 'Rujukan Menunggu Kelulusan',
     ]);
@@ -203,6 +205,7 @@ it('approves a pending reference creation request', function () {
 it('rejects a pending reference creation request', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $reference = Reference::factory()->pending()->create([
         'title' => 'Rujukan Ditolak',
     ]);
@@ -219,6 +222,27 @@ it('rejects a pending reference creation request', function () {
 
     expect($reference->fresh()->status)->toBe('rejected')
         ->and($request->fresh()->status)->toBe(ContributionRequestStatus::Rejected);
+});
+
+it('rejects unauthorized direct contribution review mutations', function () {
+    $proposer = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reference = Reference::factory()->pending()->create();
+    $request = ContributionRequest::factory()->create([
+        'type' => ContributionRequestType::Create,
+        'subject_type' => ContributionSubjectType::Reference,
+        'entity_type' => $reference->getMorphClass(),
+        'entity_id' => $reference->id,
+        'proposer_id' => $proposer->id,
+        'status' => ContributionRequestStatus::Pending,
+    ]);
+
+    expect(fn () => app(ApproveContributionRequestAction::class)->handle($request, $reviewer))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => app(RejectContributionRequestAction::class)->handle($request, $reviewer, 'incorrect_information'))
+        ->toThrow(AuthorizationException::class)
+        ->and($request->fresh()->status)->toBe(ContributionRequestStatus::Pending)
+        ->and($reference->fresh()->status)->toBe($reference->status);
 });
 
 it('renders the dedicated person contribution page', function () {
@@ -899,6 +923,7 @@ it('stages visitor person media on a pending contribution request and applies it
     config()->set('media-library.disk_name', 'public');
 
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $person = Person::factory()->create([
         'status' => 'verified',
     ]);
@@ -978,6 +1003,7 @@ it('replaces the original person avatar when a visitor replacement is approved',
     config()->set('media-library.disk_name', 'public');
 
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $visitor = User::factory()->create();
     $person = Person::factory()->create(['status' => 'verified']);
 
@@ -1046,6 +1072,7 @@ it('replaces the original reference front cover when a visitor replacement is ap
     config()->set('media-library.disk_name', 'public');
 
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $visitor = User::factory()->create();
     $reference = Reference::factory()->create(['status' => 'verified']);
 
@@ -1150,6 +1177,7 @@ it('accepts an untouched multi-day event schedule when a visitor updates other f
 
 it('keeps a prayer-relative event schedule unchanged when a visitor updates other fields', function () {
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $visitor = User::factory()->create();
     $institution = Institution::factory()->create([
         'status' => 'verified',
@@ -1228,6 +1256,7 @@ it('stages visitor event media on a pending contribution request and applies it 
     config()->set('media-library.disk_name', 'public');
 
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $institution = Institution::factory()->create([
         'status' => 'verified',
     ]);

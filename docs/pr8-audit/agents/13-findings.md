@@ -2,7 +2,7 @@
 
 Scope: [file inventory](13.tsv). Baseline: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`.
 
-Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](../REMEDIATIONS.md); use [CHANGED_PATHS.tsv](../CHANGED_PATHS.tsv) and [COMMITS.tsv](../COMMITS.tsv) to trace evidence. Historical fixes remain separate from lead-auditor findings.
+Status: findings recorded; Round 4 corrected the media observer premise. Runtime verification and Wave 2 remain pending.
 
 ## Findings
 
@@ -32,13 +32,13 @@ Implementation agent: record commit, commands/results and blockers here. Indepen
 
 Record actual reviewed coverage, commits, commands/results, blockers and remaining scope here. Keep file-level status in the TSV; do not mark all files reviewed based on a partial pass.
 
-### A13-002 — Capture media audit snapshots before the mutation
+### A13-002 — Preserve operation-specific media audit and filesystem rollback integrity
 
-**Medium · Audit integrity · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+**Medium · Audit and filesystem integrity · READY, held for Wave 2.** Reconciled in Round 4 against locked Laravel v13.44.1 and Spatie Media Library 11.23.15.
 
-- Evidence and consequence. `app/Platform/Media/AuditedMediaObserver.php` implements `ShouldHandleEventsAfterCommit` on the entire observer. Laravel's dispatcher defers each observer method for active transactions. Consequently, `deleting` queries the collection after the media row has been removed, and `updating` reads dirty/original state after the save completed. The intended before snapshots no longer describe the prior collection in transactional callers, so the resulting owner audit can omit the edit or deletion.
-- Implementation. Capture before-state synchronously in the pre-mutation events. Schedule audit differences, external notifications and irreversible removal only for a successful commit using the media connection. Freeze the data needed for each callback so subsequent edits cannot overwrite it. Preserve the existing cache invalidation and Spatie cleanup timing. Keep the rollback cleanup for new payload files in the canonical media helper. Coordinate with A08-002 and avoid a parallel media subsystem.
-- Regression. Verify a transactionally deleted item appears in the persisted owner audit's before state; verify file-name/order/collection edits and a move between owners; assert rollback leaves original files and audit unchanged; assert post-commit cleanup still runs exactly once. Runtime verification pending.
+- Evidence: [Laravel Dispatcher](https://github.com/laravel/framework/blob/8a8c4a84852869e13190d89f9da873cd9a70f14c/src/Illuminate/Events/Dispatcher.php#L546) excludes creating, updating, saving, deleting, restoring and forceDeleting from after-commit deferral. The original premise was incorrect. Retain ShouldHandleEventsAfterCommit. A WeakMap keyed by mutable Media instances can overwrite per-operation snapshots before deferred callbacks execute. [Spatie MediaObserver](https://github.com/spatie/laravel-medialibrary/blob/1a38ea7eeb6dc089eec575eaaf04e43f37284839/src/MediaCollections/Models/Observers/MediaObserver.php#L20) performs path/name synchronization during updating; determine which host operations reach those paths.
+- Implementation: confirm concrete failing cases, freeze operation-specific audit data, preserve committed audit and deletion behavior, handle rollback without destroying original files. Coordinate with A08-002: track files created by the actual operation or establish a common locking contract; do not infer ownership from unlocked collection differences. No speculative replacement observer architecture.
+- Regression: repeated updates of one model in a transaction, moves/renames where supported, deletion audit before-state, outer rollback preserving originals and suppressing audits, concurrent cleanup isolation, exactly-once post-commit removal. Runtime verification pending.
 
 ### Media rollback cross-check
 

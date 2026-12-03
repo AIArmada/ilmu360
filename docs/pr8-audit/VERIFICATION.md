@@ -60,3 +60,9 @@ Skipped tests are not passes. Record final head and exact runs/commands; investi
 | Audit patch | Pass | `git diff --check` and inventory SHA/link validation. All audited changes are under `docs/pr8-audit/`. |
 
 Source-confirmed findings and pending behavioral regressions are documented in the implementation queue. These checks do not complete the independent Wave 3 verification.
+
+## Wave 1.5 baseline (2026-12-04)
+
+Reviewed head `1d89dac4bb79ef1f1d334386b814a86c57100b88`; [Quality run 47110232004](https://github.com/AIArmada/ilmu360/actions/runs/47110232004) failed. [Focused integration job](https://github.com/AIArmada/ilmu360/actions/runs/47110232004/job/144267703565): 42 failed, 1 skipped, 1,227 passed (7,052 assertions). ShareTrackingTest 14, Wp1TrustBoundaryTest 14, CommittedShareSignalsTest 7, ContributionPagesTest 7. PHPStan, Rector, Pint, namespace contracts and cache passed; full Pest and browser skipped. This is historical failure evidence, not a pass on the corrected head.
+
+Wave 1.5 changes address the two owner-scope/identity guards, configured explicit owner predicates and strict marker checks, and seven unauthorized contribution reviewer fixtures. New regression coverage for enabled/disabled scoping and unauthorized direct review is added. Runtime verification pending; no local execution in the GitHub connector environment. Focused CI must run without `run-tests`; after it passes, use full suite and browser verification (label or dispatch). Exact run URLs and results must be recorded against the tested commit. Wave 2 locked.

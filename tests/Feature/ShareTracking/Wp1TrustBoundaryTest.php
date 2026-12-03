@@ -26,6 +26,7 @@ use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Services\Analytics\AdminShareAnalyticsService;
+use App\Features\ShareTracking\Services\ShareProfileScope;
 use App\Features\ShareTracking\Services\ShareTrackingAnalyticsService;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
@@ -930,6 +931,37 @@ it('refreshes member profile contact snapshots while preserving lifecycle state 
             ->where('owner_id', $this->sharer->getKey())
             ->count())->toBe(1);
 });
+
+it('preserves explicit member ownership with automatic owner scoping enabled or disabled', function (bool $enabled): void {
+    config(['affiliates.owner.enabled' => $enabled]);
+
+    $otherUser = User::factory()->create();
+    $invalid = OwnerContext::withOwner($this->sharer, fn (): Affiliate => wp1TrustBoundaryCommercialAffiliate($this->sharer, 'wp1-invalid-marker'));
+    OwnerContext::withOwner($this->sharer, function () use ($invalid): void {
+        $invalid->forceFill(['metadata' => [
+            ShareTrackingProfile::MARKER_KEY => 1,
+            ShareTrackingProfile::KIND_KEY => ShareTrackingProfile::KIND_MEMBER,
+        ]])->save();
+    });
+
+    expect(ShareProfileScope::primaryAffiliateId($this->sharer))->toBeNull();
+
+    $ensure = fn (): MemberAffiliateProfileResult => app(MemberAffiliateProfileWriter::class)->ensureForUser(
+        (string) $this->sharer->getKey(),
+        $this->sharer->name,
+        $this->sharer->email,
+    );
+
+    $first = OwnerContext::withOwner($this->sharer, $ensure);
+    $second = OwnerContext::withOwner($this->sharer, $ensure);
+    $affiliate = Affiliate::query()->withoutOwnerScope()->findOrFail($first->affiliateId);
+
+    expect($second->affiliateId)->toBe($first->affiliateId)
+        ->and(ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $this->sharer->getMorphClass(), (string) $this->sharer->getKey()))->toBeTrue()
+        ->and(ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $otherUser->getMorphClass(), (string) $otherUser->getKey()))->toBeFalse()
+        ->and(ShareProfileScope::primaryAffiliateId($this->sharer))->toBe($first->affiliateId)
+        ->and(ShareProfileScope::primaryAffiliateId($otherUser))->toBeNull();
+})->with([false, true]);
 
 it('requires a matching owner context before creating a member profile', function (): void {
     $otherUser = User::factory()->create();

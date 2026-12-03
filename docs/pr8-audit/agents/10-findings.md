@@ -68,8 +68,10 @@ All 20 files in app/Features/GitHubIssues inspected at `52c4fccf12fc4ec6ae42b2e7
 
 ### A10-005 — Enforce timeout, redirect blocking, and connection error handling in PushChannel
 
-**High · Outbound HTTP security and worker availability · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+**Medium · Outbound HTTP security and worker availability · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
 
-- Evidence and consequence. `app/Features/Communications/EntryPoints/Channels/PushChannel.php::send` (line 101) calls `Http::withToken($credentials)->post($endpoint, ...)` with no request timeout, no `withoutRedirecting()`, and no `try/catch` around transport/connection exceptions. A stalled FCM endpoint can hang queue workers indefinitely, an HTTP 30x redirect from a misconfigured endpoint could forward the bearer credential to an unintended host, and a single destination transport exception aborts delivery to remaining destinations without recording per-destination failure metadata.
+- Evidence and consequence. `app/Features/Communications/EntryPoints/Channels/PushChannel.php::send` (line 101) calls `Http::withToken($credentials)->post($endpoint, ...)` with no request timeout, no `withoutRedirecting()`, and no `try/catch` around transport/connection exceptions. Laravel already supplies default timeouts; explicit bounded transport policy is still warranted. Redirects must not count as delivery or carry credentials to unintended destinations. A single destination transport exception can abort delivery to remaining destinations without recording per-destination failure metadata.
 - Implementation. Configure explicit `connectTimeout()` and `timeout()` (e.g. 5s / 10s), chain `withoutRedirecting()`, and catch `ConnectionException` / `RequestException` per destination to record a sanitized failure entry in `$results` before continuing to remaining destinations (still throwing `ChannelDeliveryException` if none delivered).
 - Regression. Cover simulated HTTP 302 redirect (rejected without following or leaking bearer token), transport timeout/connection exception on first destination while second succeeds, and all-destinations-failed throwing `ChannelDeliveryException`. Source-confirmed. Runtime verification pending.
+
+Round 4 specification: require a successful provider response (3xx is not delivery), no redirects, sanitized destination metadata and preserved transient retry behavior; do not swallow failures.

@@ -37,7 +37,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-008 | 03 | Low | Remove unused Identity authentication request implementations | READY | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
 | A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | READY | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
 | A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | READY | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
-| A13-002 | 13 | Medium | Capture media audit snapshots before the mutation | READY | [Specification](agents/13-findings.md#a13-002--capture-media-audit-snapshots-before-the-mutation) |
+| A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
 | A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | READY | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
 | A03-011 | 03 | High | Serve membership evidence through an authorized private path | READY | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
 | A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | READY | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
@@ -55,7 +55,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A01-004 | 01 | Medium | Defer change-announcement notifications until outer commit and validate replacement chain UUIDs | READY | [Specification](agents/01-findings.md#a01-004--defer-change-announcement-notifications-until-outer-commit-and-validate-replacement-chain-uuids) |
 | A02-002 | 02 | Medium | Enforce holder morph type on public Event pass lookup and avoid redundant full-graph reload on Livewire hydrate | READY | [Specification](agents/02-findings.md#a02-002--enforce-holder-morph-type-on-public-event-pass-lookup-and-avoid-redundant-full-graph-reload-on-livewire-hydrate) |
 | A02-003 | 02 | Medium | Require moderator role in occurrence review action authorization and align ModerationQueue owner scope | READY | [Specification](agents/02-findings.md#a02-003--require-moderator-role-in-occurrence-review-action-authorization-and-align-moderationqueue-owner-scope) |
-| A03-012 | 03 | High | Require update and super-admin target authorization for admin API token mutations | READY | [Specification](agents/03-findings.md#a03-012--require-update-and-super-admin-target-authorization-for-admin-api-token-mutations) |
+| A03-012 | 03 | Critical | Require update and super-admin target authorization for admin API token mutations | READY | [Specification](agents/03-findings.md#a03-012--require-update-and-super-admin-target-authorization-for-admin-api-token-mutations) |
 | A03-013 | 03 | Medium | Capture account deletion lifecycle snapshot inside null owner context and reset on veto | READY | [Specification](agents/03-findings.md#a03-013--capture-account-deletion-lifecycle-snapshot-inside-null-owner-context-and-reset-on-veto) |
 | A03-014 | 03 | Medium | Validate UUIDs before PostgreSQL queries in signup attribution services | READY | [Specification](agents/03-findings.md#a03-014--validate-uuids-before-postgresql-queries-in-signup-attribution-services) |
 | A03-015 | 03 | Medium | Fix protected scoped role mutation no-op success and multi-subject targeting in EditUser | READY | [Specification](agents/03-findings.md#a03-015--fix-protected-scoped-role-mutation-no-op-success-and-multi-subject-targeting-in-edituser) |
@@ -71,7 +71,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A07-003 | 07 | Medium | Check Eloquent persistence outcomes across DonationChannels and Places writers | READY | [Specification](agents/07-findings.md#a07-003--check-eloquent-persistence-outcomes-across-donationchannels-and-places-writers) |
 | A07-004 | 07 | Medium | Lock organizationId and validate UUIDs before PostgreSQL queries in Organization Workspace | READY | [Specification](agents/07-findings.md#a07-004--lock-organizationid-and-validate-uuids-before-postgresql-queries-in-organization-workspace) |
 | A08-005 | 08 | Medium | Check Eloquent persistence outcomes in References mutation actions | READY | [Specification](agents/08-findings.md#a08-005--check-eloquent-persistence-outcomes-in-references-mutation-actions) |
-| A10-005 | 10 | High | Enforce timeout, redirect blocking, and connection error handling in PushChannel | READY | [Specification](agents/10-findings.md#a10-005--enforce-timeout-redirect-blocking-and-connection-error-handling-in-pushchannel) |
+| A10-005 | 10 | Medium | Enforce timeout, redirect blocking, and connection error handling in PushChannel | READY | [Specification](agents/10-findings.md#a10-005--enforce-timeout-redirect-blocking-and-connection-error-handling-in-pushchannel) |
 | A11-001 | 11 | Medium | Check report persistence outcomes and validate UUIDs in ReportLifecycle | READY | [Specification](agents/11-findings.md#a11-001--check-report-persistence-outcomes-and-validate-uuids-in-reportlifecycle) |
 | A14-002 | 14 | Medium | Scope NoCurrentOwnerException JSON rendering to API requests and sanitize LockTimeoutException messages | READY | [Specification](agents/14-findings.md#a14-002--scope-nocurrentownerexception-json-rendering-to-api-requests-and-sanitize-locktimeoutexception-messages) |
 
@@ -104,3 +104,25 @@ Wave 1 is complete (5,072/5,072 tracked paths accounted for: 3,553 REVIEWED, 1,5
 ## Implementation agent prompt
 
 After Wave 2 release, read this queue and the linked ticket specifications. Implement only the assigned READY ticket IDs in an isolated branch/worktree from the latest PR #8 head. Respect existing architecture and canonical APIs; no backward compatibility, legacy, workarounds, leftovers or backfill. Add specified regression tests and run targeted checks where possible. Report commit SHA, verification evidence and blockers; do not mark your own changes independently reviewed or merge PR #8. If a requested fix conflicts with newer code, return it to the lead auditor.
+
+## Wave 1.5 — authorized baseline reconciliation
+
+[Owner-authorized handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Existing baseline regressions only; Wave 2 stays locked. Round 1–4 decisions supersede conflicting earlier specifications:
+
+- A03-001: interactive second factor must precede token issuance on all applicable login paths, including social login; use a bounded single-use challenge and preserve noninteractive issuance. Mobile client contract not yet verified.
+- A03-004: locked Socialite v5.33.0 verifies JWT signature, issuer and configured audience, but accepts opaque UserInfo tokens too. Explicit ID-token-only mobile exchange; verify actual clients and configured audiences before implementation.
+- A03-010: require invitation capability for token flow, verified recipient, and locked owner-role policy through canonical Commerce acceptance; do not duplicate the engine. Upstream policy extension may be required.
+- A03-012: Critical; enforce actor-target authorization at canonical administrative mutation boundary, including super-admin target protections; verify end-to-end reachability.
+- A03-013: acquire account lock on model connection, snapshot once in null owner context, roll back all dependent mutations on veto/exception, clear in-memory state and test outer rollback.
+- A04-003: retain keyset iteration and check every dependent delete including residual check-ins, rollback on veto.
+- A10-001: remove obsolete currency config/expectations only; retain USD pricing, ledger and reservation validation.
+- A02-003: global moderator scope only for explicit platform-wide policy with mutation and occurrence authorization.
+- A14-002: explicit HTML and sanitized JSON 403; no implicit null renderer.
+- A10-005: require successful provider response, bounded timeouts, no redirects, sanitized destination failures and retry semantics; Laravel already has default timeouts.
+- A03-018: UUID guard independently justified; preserve full audit snapshots until actual consumers establish delta sufficiency.
+- A01-002/A05-002/A06-001/A07-003/A08-005/A11-001: check persistence where a veto causes false success, partial state, unintended side effects or broken invariant; no mechanical sweep.
+- R1-PR-004: keep fail-closed record checks and canonical Filament resource query; correct only demonstrated resource visibility mismatches before pagination.
+- R1-PR-006: normalize configured public sharing origins; verify deployment requirements, reject untrusted hosts/schemes/ports; do not rely on request host alone.
+- A08-002/A13-002: operation-specific cleanup, immutable audit snapshots and rollback-safe file movement; preserve after-commit physical deletion. Pinned Laravel pre-mutation callbacks already synchronous.
+
+Outstanding: reopened inventory entries, CI on corrected baseline, mobile/deployment and upstream contracts, production exposure verification for A14-001 and A03-011. No authorization for Wave 2.
