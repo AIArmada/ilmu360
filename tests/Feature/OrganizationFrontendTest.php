@@ -273,3 +273,15 @@ it('keeps v1 organization ticketing general-admission-only', function (): void {
             ->and(Seat::query()->count())->toBe(0);
     });
 });
+
+it('rejects tampered organization workspace identity and malformed member UUIDs', function (): void {
+    $user = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($user, ['name' => 'Locked Workspace']);
+
+    expect(fn () => Livewire::actingAs($user)->test(Workspace::class, ['organization' => $organization])
+        ->set('organizationId', 'invalid'))->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
+    Livewire::actingAs($user)->test(Workspace::class, ['organization' => $organization])
+        ->call('startEditingMember', 'invalid')
+        ->assertStatus(404);
+});

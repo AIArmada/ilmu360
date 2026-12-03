@@ -248,3 +248,17 @@ it('does not confirm an invite using verification that exists only on a stale us
 
     expect(signupAttributionRecordFor($user))->status->toBe(SignupAttributionStatus::Pending)->confirmed_at->toBeNull();
 });
+
+it('rejects malformed signup attribution UUIDs without issuing invalid PostgreSQL comparisons', function (): void {
+    $attributions = app(SignupAttributions::class);
+
+    expect($attributions->findForAccount('malformed'))->toBeNull()
+        ->and($attributions->lockForAccount('malformed'))->toBeNull()
+        ->and($attributions->confirmedReferralAccountIds('malformed'))->toBe([]);
+
+    $user = User::factory()->create();
+    $attribution = recordSignupAttribution($user, new SignupAttributionContext(referralInviteId: 'malformed'));
+
+    expect($attribution?->sourceType)->toBe(SignupAttributionSourceType::Direct)
+        ->and($attribution?->referralInviteId)->toBeNull();
+});

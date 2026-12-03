@@ -31,9 +31,11 @@ use App\Platform\Ui\InteractsWithToasts;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -46,6 +48,7 @@ final class Workspace extends Component
     use InteractsWithToasts;
     use WithFileUploads;
 
+    #[Locked]
     public string $organizationId = '';
 
     public string $inviteRecipient = '';
@@ -734,6 +737,8 @@ final class Workspace extends Component
 
     private function selectedOrganization(): Organization
     {
+        abort_unless(Str::isUuid($this->organizationId), 404);
+
         $user = $this->currentUser();
 
         /** @var Organization $organization */
@@ -782,6 +787,8 @@ final class Workspace extends Component
 
     private function memberOrFail(Organization $organization, string $memberId): User
     {
+        abort_unless(Str::isUuid($memberId), 404);
+
         $member = $organization->members()->whereKey($memberId)->firstOrFail();
 
         abort_unless($member instanceof User, 404);
