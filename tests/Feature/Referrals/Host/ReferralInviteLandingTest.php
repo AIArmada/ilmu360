@@ -143,6 +143,6 @@ it('reports mismatch, expired, revoked, self-invite, already-claimed and missing
 });
 
 it('rejects malformed referral landing account identifiers before database lookup', function (): void {
-    expect(fn () => app(\App\Features\Referrals\Api\ReferralInvitations::class)->land('invalid-token', 'invalid-account'))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+    expect(fn () => app(App\Features\Referrals\Api\ReferralInvitations::class)->land('invalid-token', 'invalid-account'))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });

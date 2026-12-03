@@ -330,7 +330,7 @@ it('attempts both referral reversal source lookups before retrying a failed job'
     $reader->shouldReceive('read')->once()->with('referrals:qualified:'.$invite->getKey().':referee')->andThrow(new RuntimeException('source unavailable'));
     $this->app->instance(RewardSourceFactReader::class, $reader);
 
-    expect(fn () => app(\App\Features\Referrals\Actions\ReverseReferralRewardsForShareOutcomeAction::class)->handle($sourceKey, 'correction'))
+    expect(fn () => app(App\Features\Referrals\Actions\ReverseReferralRewardsForShareOutcomeAction::class)->handle($sourceKey, 'correction'))
         ->toThrow(RuntimeException::class, 'source unavailable')
         ->and(ReferralReward::query()->where('invite_id', $invite->getKey())->where('status', ReferralRewardStatus::Fulfilled->value)->count())->toBe(2);
 });

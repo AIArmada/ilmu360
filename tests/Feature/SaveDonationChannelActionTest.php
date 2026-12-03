@@ -263,10 +263,10 @@ it('does not restore stale payout details when editing a donation channel', func
 
 it('preserves the current verifier when a stale channel snapshot is used for a repeated transition', function (): void {
     $channel = DonationChannel::factory()->create();
-    $first = \App\Models\User::factory()->create();
-    $second = \App\Models\User::factory()->create();
+    $first = App\Models\User::factory()->create();
+    $second = App\Models\User::factory()->create();
 
-    $action = app(\App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction::class);
+    $action = app(App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction::class);
     $action->handle($channel, DonationChannelStatus::Verified, (string) $first->getKey());
     $verifiedAt = $channel->fresh()->verified_at;
     $action->handle($channel, DonationChannelStatus::Verified, (string) $second->getKey());
@@ -285,8 +285,8 @@ it('deletes distinct donation channels in bounded batches and ignores malformed 
 });
 
 it('rejects malformed donation channel directory and report lookups', function (): void {
-    $directory = app(\App\Features\DonationChannels\Api\DonationChannelDirectory::class);
-    $lookup = app(\App\Features\DonationChannels\Api\DonationChannelLookup::class);
+    $directory = app(App\Features\DonationChannels\Api\DonationChannelDirectory::class);
+    $lookup = app(App\Features\DonationChannels\Api\DonationChannelLookup::class);
     $channel = DonationChannel::factory()->create();
 
     expect($directory->forOwner('institution', 'invalid'))->toBeEmpty()

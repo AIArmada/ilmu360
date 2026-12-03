@@ -453,10 +453,10 @@ it('toggles the current inspiration state once per selected identity', function 
 });
 
 it('rejects malformed inspiration administration identifiers before database lookup', function (): void {
-    $admin = app(\App\Features\Inspirations\Api\InspirationAdminContract::class);
+    $admin = app(App\Features\Inspirations\Api\InspirationAdminContract::class);
 
     expect(fn () => $admin->defaultsFor('invalid'))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $admin->save([], 'invalid'))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });
