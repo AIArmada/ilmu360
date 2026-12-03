@@ -837,7 +837,7 @@ it('publishes request examples for agentic write endpoints', function () {
 
     $paths = $response->json('paths');
 
-    expect(data_get($paths, '/auth/login.post.requestBody.content.application/json.example.login'))->toBe('superadmin@ilmu360.com')
+    expect(data_get($paths, '/auth/login.post.requestBody.content.application/json.example.login'))->toBe('user@example.test')
         ->and(data_get($paths, '/auth/register.post.requestBody.content.application/json.example.device_name'))->toBe('OpenClaw iPhone')
         ->and(data_get($paths, '/account-settings.put.requestBody.content.application/json.example.timezone'))->toBe('Asia/Kuala_Lumpur')
         ->and(data_get($paths, '/notification-settings.put.requestBody.content.application/json.example.settings.channels.0'))->toBe('in_app')
