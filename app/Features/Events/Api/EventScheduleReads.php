@@ -173,7 +173,7 @@ interface EventScheduleReads
      * @param  list<string>  $goingIds
      * @return array{items: list<array{event: PlannerEventCard, roles: list<string>}>, total: int}
      */
-    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage): array;
+    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage, ?string $upcomingFromUtc = null, bool $upcomingFirst = false, int $skip = 0): array;
 
     /** @param list<string> $excludedEventIds */
     public function recommendedPlannerEventCard(array $excludedEventIds, string $fromUtc): ?PlannerEventCard;

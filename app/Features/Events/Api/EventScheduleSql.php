@@ -14,4 +14,6 @@ interface EventScheduleSql
      * when an occurrence has no end time.
      */
     public function endInstantSql(?string $eventsTable = null): string;
+
+    public function plannerStartsAtSql(?string $eventsTable = null): string;
 }

@@ -474,6 +474,23 @@ final readonly class EventSubmissionsService implements EventSubmissions
     }
 
     /** @return list<EventSubmissionCard> */
+    public function plannerSubmissionPage(string $accountId, int $page, int $perPage): array
+    {
+        $rows = EventSubmission::query()
+            ->where('submitter_type', (new User)->getMorphClass())
+            ->where('submitter_id', $accountId)
+            ->whereNotNull('event_id')
+            ->with(['event.media', 'event.institution.media', 'event.venue', 'event.persons', 'event.references', 'occurrence.involvements.involveable', 'occurrence.references.referenceable'])
+            ->latest()
+            ->orderByDesc('id')
+            ->paginate(max(1, min(100, $perPage)), ['*'], 'submitted_page', max(1, $page));
+
+        return [
+            'items' => array_values(array_map(fn (EventSubmission $row): EventSubmissionCard => $this->cards->toCard($row), $rows->items())),
+            'total' => $rows->total(),
+        ];
+    }
+
     public function plannerSubmissionsForAccount(string $accountId): array
     {
         return array_values(EventSubmission::query()

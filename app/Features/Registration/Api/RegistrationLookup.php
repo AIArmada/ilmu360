@@ -88,6 +88,9 @@ interface RegistrationLookup
      */
     public function plannerRegistrationsForIds(array $registrationIds): array;
 
+    /** @return array{items: list<RegistrationSnapshot>, total: int} */
+    public function plannerRegistrationPage(string $accountId, int $page, int $perPage): array;
+
     /**
      * Documented transport: check-ins for an account with the event and
      * verifier loaded, most recent first.
@@ -104,6 +107,9 @@ interface RegistrationLookup
      */
     public function plannerCheckInsForAccount(string $accountId): array;
 
+    /** @return array{items: list<CheckInSnapshot>, total: int} */
+    public function plannerCheckInPage(string $accountId, int $page, int $perPage): array;
+
     /**
      * Confirmed registration ids for the account.
      *
@@ -117,6 +123,12 @@ interface RegistrationLookup
      * @return list<string>
      */
     public function checkInTransitionIdsForAccount(string $accountId): array;
+
+    /** @return iterable<string> */
+    public function confirmedRegistrationIdsIterator(string $accountId): iterable;
+
+    /** @return iterable<string> */
+    public function checkInTransitionIdsIterator(string $accountId): iterable;
 
     /**
      * Active registration user ids for an event, in registration order.

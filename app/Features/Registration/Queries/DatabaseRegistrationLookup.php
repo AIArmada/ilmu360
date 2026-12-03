@@ -381,6 +381,84 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
             ->all());
     }
 
+    public function plannerRegistrationPage(string $accountId, int $page, int $perPage): array
+    {
+        if (! Str::isUuid($accountId)) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        $registration = new Registration;
+        $table = $registration->getTable();
+        $event = $registration->event()->getRelated();
+        $start = app(\App\Features\Events\Api\EventScheduleSql::class)->plannerStartsAtSql($event->getTable());
+        $events = $event->newQuery()->whereNotNull('title')->select('id as planner_event_id')->selectRaw($start.' as planner_starts_at');
+        $now = now('UTC');
+
+        $rows = Registration::query()
+            ->where('registrant_type', (new User)->getMorphClass())
+            ->where('registrant_id', $accountId)
+            ->active()
+            ->joinSub($events, 'planner_events', 'planner_events.planner_event_id', '=', $table.'.event_id')
+            ->select($table.'.*')
+            ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
+            ->orderByRaw('case when planner_starts_at >= ? then 0 when planner_starts_at is not null then 1 else 2 end', [$now])
+            ->orderByRaw('case when planner_starts_at >= ? then planner_starts_at end asc', [$now])
+            ->orderByRaw('case when planner_starts_at < ? then planner_starts_at end desc', [$now])
+            ->orderByDesc($table.'.created_at')
+            ->orderByDesc($table.'.id')
+            ->paginate(max(1, min(100, $perPage)), [$table.'.*'], 'registered_page', max(1, $page));
+
+        return [
+            'items' => array_values(array_map(fn (Registration $row): RegistrationSnapshot => $this->snapshots->registration($row), $rows->items())),
+            'total' => $rows->total(),
+        ];
+    }
+
+    public function plannerCheckInPage(string $accountId, int $page, int $perPage): array
+    {
+        if (! Str::isUuid($accountId)) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        $rows = EventCheckin::query()
+            ->where('attendee_type', (new User)->getMorphClass())
+            ->where('attendee_id', $accountId)
+            ->with([...array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()), 'verifiedBy:id,name'])
+            ->orderByDesc('checked_in_at')
+            ->orderByDesc('id')
+            ->paginate(max(1, min(100, $perPage)), ['*'], 'checkins_page', max(1, $page));
+
+        return [
+            'items' => array_values(array_map(fn (EventCheckin $row): CheckInSnapshot => $this->snapshots->checkIn($row), $rows->items())),
+            'total' => $rows->total(),
+        ];
+    }
+
+    public function confirmedRegistrationIdsIterator(string $accountId): iterable
+    {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
+        foreach (Registration::query()->where('registrant_type', (new User)->getMorphClass())
+            ->where('registrant_id', $accountId)->where('status', 'confirmed')->select('id')->lazyById(500) as $row) {
+            yield (string) $row->getKey();
+        }
+    }
+
+    public function checkInTransitionIdsIterator(string $accountId): iterable
+    {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
+        foreach (EventCheckin::query()->where('attendee_type', (new User)->getMorphClass())
+            ->where('attendee_id', $accountId)->where('attendance_type', 'check_in')
+            ->whereNotNull('checked_in_at')->select('id')->lazyById(500) as $row) {
+            yield (string) $row->getKey();
+        }
+    }
+
     /**
      * @return list<string>
      */

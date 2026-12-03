@@ -904,25 +904,42 @@ final readonly class EventHomepageAndCollectionQueries
      * @param  list<string>  $goingIds
      * @return array{items: list<array{event: PlannerEventCard, roles: list<string>}>, total: int}
      */
-    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage): array
+    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage, ?string $upcomingFromUtc = null, bool $upcomingFirst = false, int $skip = 0): array
     {
         if ($savedIds === [] && $goingIds === []) {
             return ['items' => [], 'total' => 0];
         }
 
         $goingLookup = array_fill_keys($goingIds, true);
-        $pageIds = Event::query()
+        $query = Event::query()
             ->where(function (EventBuilder $query) use ($savedIds, $goingIds): void {
                 $query->whereKey($goingIds)
                     ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
-            })
-            ->select('events.id')
-            ->addSelect(PrimaryOccurrenceSql::forPlannerStartsAtSelect())
-            ->orderByRaw('planner_starts_at asc nulls last')
-            ->orderBy('events.id')
-            ->paginate($perPage, ['events.id'], 'majlis_page', $page);
+            });
 
-        $ids = array_map(static fn (Event $event): string => (string) $event->getKey(), $pageIds->items());
+        $start = PrimaryOccurrenceSql::forPlannerStartsAt()->getValue($query->getQuery()->getGrammar());
+
+        if ($upcomingFromUtc !== null) {
+            $query->whereRaw($start.' >= ?', [CarbonImmutable::parse($upcomingFromUtc)->utc()]);
+        }
+
+        $total = max(0, (clone $query)->count() - max(0, $skip));
+        $query->select('events.id')->addSelect(PrimaryOccurrenceSql::forPlannerStartsAtSelect());
+
+        if ($upcomingFirst) {
+            $now = now('UTC');
+            $query->orderByRaw("case when ({$start}) >= ? then 0 when ({$start}) is not null then 1 else 2 end", [$now])
+                ->orderByRaw("case when ({$start}) >= ? then ({$start}) end asc", [$now])
+                ->orderByRaw("case when ({$start}) < ? then ({$start}) end desc", [$now]);
+        } else {
+            $query->orderByRaw('planner_starts_at asc nulls last');
+        }
+
+        $pageIds = $query->orderBy('events.id')
+            ->offset(max(0, $skip) + (max(1, $page) - 1) * $perPage)
+            ->limit($perPage)->get();
+
+        $ids = array_values($pageIds->map(static fn (Event $event): string => (string) $event->getKey())->all());
         $savedPageIds = array_values(array_intersect($ids, $savedIds));
         $eligibleSavedIds = $savedPageIds === [] ? [] : Event::query()
             ->active()
@@ -955,7 +972,7 @@ final readonly class EventHomepageAndCollectionQueries
             $items[] = ['event' => $card, 'roles' => $roles];
         }
 
-        return ['items' => $items, 'total' => $pageIds->total()];
+        return ['items' => $items, 'total' => $total];
     }
 
     /** @param list<string> $excludedEventIds */

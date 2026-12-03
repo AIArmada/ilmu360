@@ -6,7 +6,8 @@ namespace App\Features\Rewards\Support;
 
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgramVersion;
-use AIArmada\Rewards\Features\Programs\Queries\RewardVersionResolver;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use App\Features\Rewards\Api\PublishedProgramVersions;
 use App\Features\Rewards\Api\PublishedProgramVersionSnapshot;
 
@@ -19,23 +20,36 @@ final readonly class PublishedProgramVersionsAdapter implements PublishedProgram
 {
     public function publishedVersion(string $programId): ?PublishedProgramVersionSnapshot
     {
-        $program = RewardProgram::query()->find($programId);
+        return $this->publishedVersions([$programId])[$programId] ?? null;
+    }
 
-        if (! $program instanceof RewardProgram) {
-            return null;
+    public function publishedVersions(array $programIds): array
+    {
+        $result = [];
+        $now = now('UTC');
+        $programIds = array_values(array_unique(array_filter($programIds, Str::isUuid(...))));
+
+        foreach (array_chunk($programIds, 100) as $ids) {
+            $eligiblePrograms = RewardProgram::query()->whereKey($ids)->select('id');
+            $ranked = RewardProgramVersion::query()
+                ->whereIn('program_id', $eligiblePrograms)
+                ->where('effective_from', '<=', $now)
+                ->select('id')
+                ->selectRaw('row_number() over (partition by program_id order by effective_from desc, version desc, id desc) as version_rank');
+
+            $versions = RewardProgramVersion::query()
+                ->whereIn('id', DB::query()->fromSub($ranked, 'ranked_versions')->where('version_rank', 1)->select('id'))
+                ->get();
+
+            foreach ($versions as $version) {
+                $eligibility = $version->rules['eligibility'] ?? null;
+                $result[(string) $version->program_id] = new PublishedProgramVersionSnapshot(
+                    (string) $version->getKey(),
+                    is_array($eligibility) ? $eligibility : null,
+                );
+            }
         }
 
-        $version = RewardVersionResolver::resolveCurrentForProgram($program);
-
-        if (! $version instanceof RewardProgramVersion) {
-            return null;
-        }
-
-        $eligibility = $version->rules['eligibility'] ?? null;
-
-        return new PublishedProgramVersionSnapshot(
-            (string) $version->getKey(),
-            is_array($eligibility) ? $eligibility : null,
-        );
+        return $result;
     }
 }
