@@ -147,7 +147,7 @@ final readonly class QualifyReferralFromShareOutcomeAction
             }
         }
 
-        if ($failure !== null) {
+        if ($failure instanceof Throwable) {
             throw $failure;
         }
     }

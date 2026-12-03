@@ -64,7 +64,7 @@ final readonly class ReverseReferralRewardsForShareOutcomeAction
             }
         }
 
-        if ($failure !== null) {
+        if ($failure instanceof Throwable) {
             throw $failure;
         }
     }
