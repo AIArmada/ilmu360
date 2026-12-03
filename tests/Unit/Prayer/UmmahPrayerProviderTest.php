@@ -333,3 +333,25 @@ it('rejects malformed monthly echoes with valid numeric prefixes', function (): 
 
     app(UmmahPrayerProvider::class)->monthlyPrayers(ummahQuery());
 })->throws(ProviderUnavailable::class);
+
+it('rejects Ummah redirects without following the supplied location', function (): void {
+    Http::fake([
+        'ummahapi.com/*' => Http::response([], 302, ['Location' => 'https://example.org/untrusted']),
+        'example.org/*' => Http::response([], 200),
+    ]);
+
+    expect(fn () => app(UmmahPrayerProvider::class)->dailyPrayers(ummahQuery()))->toThrow(ProviderUnavailable::class, 'HTTP 302');
+    Http::assertSentCount(1);
+});
+
+it('does not expose Ummah transport errors through provider exceptions', function (): void {
+    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('sensitive request details'));
+
+    expect(fn () => app(UmmahPrayerProvider::class)->dailyPrayers(ummahQuery()))->toThrow(ProviderUnavailable::class, 'Ummah request failed.');
+    try {
+        app(UmmahPrayerProvider::class)->dailyPrayers(ummahQuery());
+    } catch (ProviderUnavailable $exception) {
+        expect($exception->getMessage())->not->toContain('sensitive request details')
+            ->and($exception->getPrevious())->toBeNull();
+    }
+});

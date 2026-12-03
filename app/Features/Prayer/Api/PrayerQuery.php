@@ -29,7 +29,7 @@ final readonly class PrayerQuery
     ) {
         $countryCode = strtoupper(trim($countryCode));
 
-        if (strlen($countryCode) !== 2) {
+        if (preg_match('/\A[A-Z]{2}\z/', $countryCode) !== 1) {
             throw new InvalidArgumentException("Country code must be ISO2, got [{$countryCode}].");
         }
 
@@ -39,6 +39,11 @@ final readonly class PrayerQuery
 
         if (trim($timezone) === '') {
             throw new InvalidArgumentException('Timezone must be an explicit IANA identifier.');
+        }
+
+        if (($latitude !== null && (! is_finite($latitude) || abs($latitude) > 90))
+            || ($longitude !== null && (! is_finite($longitude) || abs($longitude) > 180))) {
+            throw new InvalidArgumentException('Coordinates must be finite and within geographic bounds.');
         }
 
         $this->countryCode = $countryCode;

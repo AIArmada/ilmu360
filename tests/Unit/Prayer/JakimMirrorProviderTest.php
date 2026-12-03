@@ -259,3 +259,34 @@ it('rejects a malformed month echo with a valid numeric prefix', function (): vo
 
     app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery());
 })->throws(ProviderUnavailable::class);
+
+it('rejects JAKIM mirror redirects without following the supplied location', function (): void {
+    Http::fake([
+        'api.waktusolat.app/*' => Http::response([], 302, ['Location' => 'https://example.org/untrusted']),
+        'example.org/*' => Http::response([], 200),
+    ]);
+
+    expect(fn () => app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery()))->toThrow(ProviderUnavailable::class, 'HTTP 302');
+    Http::assertSentCount(1);
+});
+
+it('does not expose JAKIM mirror transport errors through provider exceptions', function (): void {
+    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('sensitive request details'));
+
+    expect(fn () => app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery()))->toThrow(ProviderUnavailable::class, 'JAKIM mirror request failed.');
+    try {
+        app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery());
+    } catch (ProviderUnavailable $exception) {
+        expect($exception->getMessage())->not->toContain('sensitive request details')
+            ->and($exception->getPrevious())->toBeNull();
+    }
+});
+
+it('rejects unsafe JAKIM zone path segments before issuing HTTP', function (): void {
+    Http::fake();
+
+    $query = new PrayerQuery('MY', '2026-10-15', 'Asia/Kuala_Lumpur', zone: '../zones');
+
+    expect(fn () => app(JakimMirrorProvider::class)->monthlyPrayers($query))->toThrow(ProviderUnavailable::class, 'valid zone code');
+    Http::assertNothingSent();
+});

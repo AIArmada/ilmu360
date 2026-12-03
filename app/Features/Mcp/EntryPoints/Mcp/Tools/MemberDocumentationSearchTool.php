@@ -42,7 +42,7 @@ class MemberDocumentationSearchTool extends AbstractMemberTool
             $this->authorizeMember($request);
 
             $validated = $this->validateArguments($request, [
-                'query' => ['required', 'string', 'min:1'],
+                'query' => ['required', 'string', 'min:1', 'max:1024'],
             ]);
 
             return $this->documentationCatalog->search((string) $validated['query']);
@@ -56,7 +56,7 @@ class MemberDocumentationSearchTool extends AbstractMemberTool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'query' => $schema->string()->required()->min(1)->description('Natural-language query used to search the verified documentation pages exposed by this server.'),
+            'query' => $schema->string()->required()->min(1)->max(1024)->description('Natural-language query used to search the verified documentation pages exposed by this server.'),
         ];
     }
 

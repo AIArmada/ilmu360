@@ -265,6 +265,10 @@ class DocumentationLibrary
      */
     public function searchForAudience(string $audience, string $query): array
     {
+        if (mb_strlen($query) > 1024) {
+            return ['results' => []];
+        }
+
         $normalizedQuery = Str::lower(trim($query));
         $tokens = array_values(array_filter(array_unique(preg_split('/\s+/', $normalizedQuery) ?: []), static fn (string $token): bool => mb_strlen($token) >= 2));
 

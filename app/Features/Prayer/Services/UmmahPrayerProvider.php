@@ -303,7 +303,7 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
         $timeout = (int) config('prayer.http_timeout', 3);
         $key = config('services.ummah.key');
 
-        $pending = $this->http->timeout($timeout)->acceptJson();
+        $pending = $this->http->timeout($timeout)->withoutRedirecting()->acceptJson();
 
         if (is_string($key) && $key !== '') {
             $pending = $pending->withHeader('X-API-Key', $key);
@@ -315,13 +315,13 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
 
         try {
             $response = $pending->get($base.$path, $params);
-        } catch (Throwable $exception) {
+        } catch (Throwable) {
             $this->breaker->recordFailure($this->key());
 
-            throw new ProviderUnavailable("Ummah request failed: {$exception->getMessage()}", code: 0, previous: $exception);
+            throw new ProviderUnavailable('Ummah request failed.');
         }
 
-        if (in_array($response->status(), [401, 403, 429], true) || $response->serverError()) {
+        if (in_array($response->status(), [401, 403, 429], true) || $response->redirect() || $response->serverError()) {
             $this->breaker->recordFailure($this->key());
         } else {
             $this->breaker->recordSuccess($this->key());

@@ -157,3 +157,25 @@ it('rolls overnight isha by local calendar across DST transitions', function (st
     'spring forward' => ['2026-03-08', '08-03-2026', '2026-03-09 04:30', '2026-03-09 00:30'],
     'fall back' => ['2026-11-01', '01-11-2026', '2026-11-02 05:30', '2026-11-02 00:30'],
 ]);
+
+it('rejects Aladhan redirects without following the supplied location', function (): void {
+    Http::fake([
+        'api.aladhan.com/*' => Http::response([], 302, ['Location' => 'https://example.org/untrusted']),
+        'example.org/*' => Http::response([], 200),
+    ]);
+
+    expect(fn () => app(AladhanPrayerProvider::class)->dailyPrayers(aladhanQuery()))->toThrow(ProviderUnavailable::class, 'HTTP 302');
+    Http::assertSentCount(1);
+});
+
+it('does not expose Aladhan transport errors through provider exceptions', function (): void {
+    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('sensitive request details'));
+
+    expect(fn () => app(AladhanPrayerProvider::class)->dailyPrayers(aladhanQuery()))->toThrow(ProviderUnavailable::class, 'Aladhan request failed.');
+    try {
+        app(AladhanPrayerProvider::class)->dailyPrayers(aladhanQuery());
+    } catch (ProviderUnavailable $exception) {
+        expect($exception->getMessage())->not->toContain('sensitive request details')
+            ->and($exception->getPrevious())->toBeNull();
+    }
+});
