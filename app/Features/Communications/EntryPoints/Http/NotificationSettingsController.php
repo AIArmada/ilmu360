@@ -75,7 +75,8 @@ class NotificationSettingsController
         ]);
 
         $accountId = $this->currentAccountId($request);
-         return response()->json([
+
+        return response()->json([
             'message' => __('notifications.flash.updated'),
             'data' => $this->notificationPreferences->save($accountId, $validated),
         ]);

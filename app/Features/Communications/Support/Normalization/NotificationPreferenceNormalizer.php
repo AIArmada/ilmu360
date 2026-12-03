@@ -22,7 +22,7 @@ final class NotificationPreferenceNormalizer
             ->values()
             ->all();
 
-         if (! in_array(NotificationChannel::InApp->value, $channels, true)) {
+        if (! in_array(NotificationChannel::InApp->value, $channels, true)) {
             array_unshift($channels, NotificationChannel::InApp->value);
         }
 
