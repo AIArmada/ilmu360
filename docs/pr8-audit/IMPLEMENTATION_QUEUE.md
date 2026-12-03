@@ -37,7 +37,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-008 | 03 | Low | Remove unused Identity authentication request implementations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
 | A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | IMPLEMENTED | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
 | A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | IMPLEMENTED | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
-| A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
+| A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | IMPLEMENTED | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
 | A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | IMPLEMENTED | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
 | A03-011 | 03 | High | Serve membership evidence through an authorized private path | IMPLEMENTED | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
 | A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | IMPLEMENTED | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
@@ -196,3 +196,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A03-009: replace unbounded applicant history with bounded filtered pages on HTTP and both Livewire surfaces; aggregate counts and bounded recent activity. CI pending.
 
 - A01-003: batch user hydration in chunks of 500, stream engagement recipients, enforce submitter morph/UUID, queue saved-search publication matching after commit and batch grouped recipients. Targeted CI and >500 regression pending.
+
+- A13-002: synchronous operation-specific audit snapshots participate in the write transaction; physical deletion/notifications remain after commit. In-place storage identity changes rejected; collection failure cleanup uses the persisted owner lock. Regression coverage added; CI pending.

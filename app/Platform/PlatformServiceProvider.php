@@ -48,6 +48,8 @@ use App\Platform\Console\ClearCommand;
 use App\Platform\Language\Models\Language;
 use App\Platform\Language\Observers\LanguageObserver;
 use App\Platform\Routing\PublicSlugRegistry;
+use App\Platform\Media\AuditedMediaObserver;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use App\Platform\Search\CachedSearchHealthCheck;
 use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Shared\Cache\DiscoveryCache;
@@ -119,6 +121,10 @@ final class PlatformServiceProvider extends ServiceProvider
         Relation::morphMap([
             'language' => Language::class,
         ]);
+
+        Media::created(static fn (Media $media) => app(AuditedMediaObserver::class)->auditCreated($media));
+        Media::updated(static fn (Media $media) => app(AuditedMediaObserver::class)->auditUpdated($media));
+        Media::deleted(static fn (Media $media) => app(AuditedMediaObserver::class)->auditDeleted($media));
 
         Address::observe(AddressObserver::class);
         AddressArea::observe(AddressAreaObserver::class);

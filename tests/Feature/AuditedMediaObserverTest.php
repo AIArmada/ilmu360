@@ -56,23 +56,44 @@ it('records audit when media is deleted from an event', function () {
         ->and($audit?->new_values['poster_media'] ?? null)->toBe([]);
 });
 
-it('records audit when media collection is changed on an event', function () {
-    $user = User::factory()->create();
-    $this->actingAs($user);
-
+it('does not allow in-place changes to a media storage identity', function () {
     $event = Event::factory()->create();
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))->toMediaCollection('poster');
+    $path = $media->getPathRelativeToRoot();
 
-    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))
-        ->toMediaCollection('poster');
+    expect(fn () => $media->update(['collection_name' => 'gallery']))->toThrow(RuntimeException::class);
+    expect($media->fresh()->collection_name)->toBe('poster');
+    Storage::disk('public')->assertExists($path);
+});
 
-    $media->collection_name = 'gallery';
-    $media->save();
+it('records each update of the same media instance independently', function () {
+    $event = Event::factory()->create();
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))->toMediaCollection('poster');
+    $original = $media->name;
 
-    $audits = $event->audits()
-        ->where('event', 'media_updated')
-        ->latest('created_at')
-        ->get();
+    $media->getConnection()->transaction(function () use ($media): void {
+        $media->update(['name' => 'first']);
+        $media->update(['name' => 'second']);
+    });
 
-    expect($audits)->not->toBeEmpty()
-        ->and($audits->first()?->event)->toBe('media_updated');
+    $audits = $event->audits()->where('event', 'media_updated')->get();
+    expect($audits)->toHaveCount(2)
+        ->and($audits->contains(fn ($audit) => $audit->old_values['poster_media'][0]['name'] === $original && $audit->new_values['poster_media'][0]['name'] === 'first'))->toBeTrue()
+        ->and($audits->contains(fn ($audit) => $audit->old_values['poster_media'][0]['name'] === 'first' && $audit->new_values['poster_media'][0]['name'] === 'second'))->toBeTrue();
+});
+
+it('rolls back media audit rows and preserves original files when deletion is rolled back', function () {
+    $event = Event::factory()->create();
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))->toMediaCollection('poster');
+    $path = $media->getPathRelativeToRoot();
+
+    expect(function () use ($media): void {
+        $media->getConnection()->transaction(function () use ($media): void {
+            $media->delete();
+            throw new RuntimeException('rollback');
+        });
+    })->toThrow(RuntimeException::class, 'rollback');
+
+    expect($event->audits()->where('event', 'media_deleted')->count())->toBe(0);
+    Storage::disk('public')->assertExists($path);
 });

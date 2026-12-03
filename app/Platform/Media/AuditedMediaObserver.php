@@ -8,6 +8,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\MediaCollections\Models\Observers\MediaObserver;
 use WeakMap;
+use RuntimeException;
 
 class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAfterCommit
 {
@@ -24,7 +25,10 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     public function created(Media $media): void
     {
         $this->notifyMediaChanged($media, 'created');
+    }
 
+    public function auditCreated(Media $media): void
+    {
         $owner = $this->resolveAuditableOwner($this->resolveCurrentOwner($media));
 
         if (! $owner instanceof Model) {
@@ -44,6 +48,12 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     #[\Override]
     public function updating(Media $media): void
     {
+        if ($media->isDirty(['file_name', 'model_type', 'model_id', 'collection_name', 'disk', 'conversions_disk'])) {
+            throw new RuntimeException('Replace media instead of changing its storage identity.');
+        }
+
+        unset($this->pendingUpdateSnapshots()[$media]);
+
         if ($this->mediaUpdateAffectsAudit($media)) {
             $sourceOwner = MediaCollectionAuditSnapshot::resolveOwner(
                 (string) $media->getOriginal('model_type'),
@@ -81,7 +91,10 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     {
         parent::updated($media);
         $this->notifyMediaChanged($media, 'updated');
+    }
 
+    public function auditUpdated(Media $media): void
+    {
         $pendingSnapshots = $this->pendingUpdateSnapshots();
         $snapshot = $pendingSnapshots[$media] ?? null;
 
@@ -158,7 +171,10 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     {
         parent::deleted($media);
         $this->notifyMediaChanged($media, 'deleted');
+    }
 
+    public function auditDeleted(Media $media): void
+    {
         $pendingSnapshots = $this->pendingDeleteSnapshots();
         $snapshot = $pendingSnapshots[$media] ?? null;
 

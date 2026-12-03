@@ -22,29 +22,25 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
 
     public function cleanUpFailedWrites(HasMedia $model, Closure $write): void
     {
-        $mediaBefore = array_fill_keys($model->media()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all(), true);
+        if (! $model instanceof Model || ! $model->exists) {
+            throw new InvalidArgumentException('The media target must be a persisted model.');
+        }
 
-        try {
-            $write();
-        } catch (Throwable $exception) {
+        $model->getConnection()->transaction(function () use ($model, $write): void {
+            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            $model->unsetRelation('media');
+            $mediaBefore = array_fill_keys($model->media()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all(), true);
+
             try {
+                $write();
+            } finally {
                 foreach ($model->media()->lazyById(100) as $media) {
                     if ($media instanceof Media && ! isset($mediaBefore[(string) $media->getKey()])) {
-                        $this->removeFiles($media);
+                        $this->removeFilesOnRollback($media);
                     }
                 }
-            } catch (Throwable $cleanupException) {
-                report($cleanupException);
             }
-
-            throw $exception;
-        }
-
-        foreach ($model->media()->lazyById(100) as $media) {
-            if ($media instanceof Media && ! isset($mediaBefore[(string) $media->getKey()])) {
-                $this->removeFilesOnRollback($media);
-            }
-        }
+        });
     }
 
     public function removeFilesOnRollback(Media $media): void
@@ -126,7 +122,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
         }
 
         if ($added === []) {
-            $model->clearMediaCollection($collection);
+            $this->clearExcept($model, $collection, []);
 
             return;
         }
