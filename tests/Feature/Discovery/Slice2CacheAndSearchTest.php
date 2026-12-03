@@ -421,5 +421,5 @@ it('normalizes area assignments and scalar filters consistently in discovery cri
     expect($criteria->areaAssignments)->toBe(['district' => $id])
         ->and($criteria->relationFilters['area_assignments'])->toBe($criteria->areaAssignments)
         ->and($criteria->filters['person_ids'])->toBe([$id])
-        ->and(array_intersect(['person_name_search', 'person_in_charge_search', 'starts_time_from'], array_keys($criteria->filters)))->toBe([]);
+        ->and(array_intersect(['person_name_search', 'person_in_charge_search', 'starts_time_from'], array_keys($criteria->filters)))->toBeEmpty();
 });

@@ -141,7 +141,7 @@ it('rejects malformed claim and account identifiers before issuing SQL', functio
             ->and($claims->lockMarkedGuestAffiliate('invalid'))->toBeFalse()
             ->and($claims->claimForAffiliate('invalid', true))->toBeNull()
             ->and(fn () => $recipients->ensureForClaimant('invalid'))->toThrow(InvalidArgumentException::class)
-            ->and(DB::getQueryLog())->toBe([]);
+            ->and(DB::getQueryLog())->toBeEmpty();
     } finally {
         DB::disableQueryLog();
     }
