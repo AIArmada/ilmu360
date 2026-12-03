@@ -333,12 +333,13 @@ final readonly class ShareTrackingUrlService
      */
     public function appendQueryParameters(string $url, array $params): string
     {
-        [$withoutFragment, $fragment] = array_pad(explode('#', $url, 2), 2, null);
-        [$base, $existingQuery] = array_pad(explode('?', $withoutFragment, 2), 2, null);
-        parse_str($existingQuery ?? '', $query);
+        $fragmentParts = explode('#', $url, 2);
+        $queryParts = explode('?', $fragmentParts[0], 2);
+        $fragment = $fragmentParts[1] ?? null;
+        parse_str($queryParts[1] ?? '', $query);
         $query = http_build_query(array_merge($query, $params));
 
-        return $base.($query !== '' ? '?'.$query : '').($fragment !== null ? '#'.$fragment : '');
+        return $queryParts[0].($query !== '' ? '?'.$query : '').($fragment !== null ? '#'.$fragment : '');
     }
 
     private function guardPublicShareTarget(string $url): void
