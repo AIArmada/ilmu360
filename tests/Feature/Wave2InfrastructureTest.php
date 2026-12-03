@@ -115,3 +115,13 @@ it('invalidates public listing versions only after committed visibility changes'
 
     expect($cache->version($versionKey))->not->toBe($before);
 });
+
+it('sanitizes owner and lock failures without forcing browser requests to JSON', function (): void {
+    Illuminate\Support\Facades\Route::get('/owner-failure-test', static fn () => throw new AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException('internal owner path'));
+    Illuminate\Support\Facades\Route::middleware('api')->get('/api/v1/owner-failure-test', static fn () => throw new AIArmada\CommerceSupport\Exceptions\NoCurrentOwnerException('internal owner path'));
+    Illuminate\Support\Facades\Route::middleware('api')->get('/api/v1/lock-failure-test', static fn () => throw new Illuminate\Contracts\Cache\LockTimeoutException('internal lock key'));
+
+    $this->get('/owner-failure-test')->assertForbidden()->assertHeader('Content-Type', 'text/html; charset=UTF-8')->assertDontSee('internal owner path');
+    $this->getJson('/api/v1/owner-failure-test')->assertForbidden()->assertJsonPath('error.code', 'forbidden')->assertDontSee('internal owner path');
+    $this->getJson('/api/v1/lock-failure-test')->assertStatus(503)->assertJsonPath('error.code', 'service_unavailable')->assertDontSee('internal lock key');
+});

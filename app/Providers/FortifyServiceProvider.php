@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\RecordSuccessfulLogin;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;
+use App\Shared\Auth\AuthenticationThrottleIdentity;
 use App\Shared\Auth\IntendedRedirect;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -107,7 +108,7 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)->by($request->session()->get('login.id')));
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(AuthenticationThrottleIdentity::normalize($request->input(Fortify::username())).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

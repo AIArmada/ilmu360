@@ -22,6 +22,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -67,13 +68,19 @@ $app = Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(static fn (Request $request): bool => ApiResponseFactory::isApiRequest($request) || $request->expectsJson());
 
-        $exceptions->render(static fn (NoCurrentOwnerException $exception): JsonResponse => response()->json([
-            'message' => $exception->getMessage(),
-            'error' => [
-                'code' => 'forbidden',
-                'message' => $exception->getMessage(),
-            ],
-        ], 403));
+        $exceptions->render(static function (NoCurrentOwnerException $exception, Request $request): Response {
+            if (! ApiResponseFactory::isApiRequest($request) && ! $request->expectsJson()) {
+                return response('Forbidden.', 403, ['Content-Type' => 'text/html; charset=UTF-8']);
+            }
+
+            return response()->json([
+                'message' => 'Forbidden.',
+                'error' => [
+                    'code' => 'forbidden',
+                    'message' => 'Forbidden.',
+                ],
+            ], 403);
+        });
 
         $exceptions->render(static function (LockTimeoutException $exception, Request $request): ?JsonResponse {
             if (! ApiResponseFactory::isApiRequest($request) && ! $request->expectsJson()) {
@@ -81,10 +88,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
             }
 
             return response()->json([
-                'message' => $exception->getMessage(),
+                'message' => 'Service temporarily unavailable.',
                 'error' => [
                     'code' => 'service_unavailable',
-                    'message' => $exception->getMessage(),
+                    'message' => 'Service temporarily unavailable.',
                 ],
             ], 503, ['Retry-After' => (int) config('moderation.review_lock_block_seconds', 10)]);
         });

@@ -11,7 +11,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | IMPLEMENTED | [Specification](agents/13-findings.md#a13-001) |
 | A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | IMPLEMENTED | [Specification](agents/09-findings.md#a09-002) |
 | A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | IMPLEMENTED | [Specification](agents/05-findings.md#a05-001) |
-| A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
+| A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | IMPLEMENTED | [Specification](agents/10-findings.md#a10-002) |
 | A10-003 | 10 | High | Enforce shared issue submission budget across HTTP and MCP | READY | [Specification](agents/10-findings.md#a10-003) |
 | A09-003 | 09 | Medium | Route web saved-search deletion through attribution reversal | IMPLEMENTED | [Specification](agents/09-findings.md#a09-003) |
 | A09-004 | 09 | Medium | Validate web saved-search prefill and preserve canonical filter keys | IMPLEMENTED | [Specification](agents/09-findings.md#a09-004) |
@@ -26,7 +26,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A12-001 | 12 | Low | Reject ambiguous MCP documentation preflight session identities | READY | [Specification](agents/12-findings.md#a12-001--reject-ambiguous-mcp-documentation-preflight-session-identities) |
 | A03-001 | 03 | High | Enforce the password second factor before mobile token issuance | READY | [Specification](agents/03-findings.md#a03-001--enforce-the-password-second-factor-before-mobile-token-issuance) |
 | A03-002 | 03 | Medium | Bound verification-email resend requests | READY | [Specification](agents/03-findings.md#a03-002--bound-verification-email-resend-requests) |
-| A03-003 | 03 | Medium | Normalize limiter inputs before string operations | READY | [Specification](agents/03-findings.md#a03-003--normalize-limiter-inputs-before-string-operations) |
+| A03-003 | 03 | Medium | Normalize limiter inputs before string operations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-003--normalize-limiter-inputs-before-string-operations) |
 | A03-004 | 03 | High | Bind mobile Google credentials to the configured client | READY | [Specification](agents/03-findings.md#a03-004--bind-mobile-google-credentials-to-the-configured-client) |
 | A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | READY | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
 | A12-002 | 12 | High | Enforce the MCP-only bearer token boundary on HTTP API routes | IMPLEMENTED | [Specification](agents/12-findings.md#a12-002--enforce-the-mcp-only-bearer-token-boundary-on-http-api-routes) |
@@ -73,7 +73,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A08-005 | 08 | Medium | Check Eloquent persistence outcomes in References mutation actions | READY | [Specification](agents/08-findings.md#a08-005--check-eloquent-persistence-outcomes-in-references-mutation-actions) |
 | A10-005 | 10 | Medium | Enforce timeout, redirect blocking, and connection error handling in PushChannel | READY | [Specification](agents/10-findings.md#a10-005--enforce-timeout-redirect-blocking-and-connection-error-handling-in-pushchannel) |
 | A11-001 | 11 | Medium | Check report persistence outcomes and validate UUIDs in ReportLifecycle | IMPLEMENTED | [Specification](agents/11-findings.md#a11-001--check-report-persistence-outcomes-and-validate-uuids-in-reportlifecycle) |
-| A14-002 | 14 | Medium | Scope NoCurrentOwnerException JSON rendering to API requests and sanitize LockTimeoutException messages | READY | [Specification](agents/14-findings.md#a14-002--scope-nocurrentownerexception-json-rendering-to-api-requests-and-sanitize-locktimeoutexception-messages) |
+| A14-002 | 14 | Medium | Scope NoCurrentOwnerException JSON rendering to API requests and sanitize LockTimeoutException messages | IMPLEMENTED | [Specification](agents/14-findings.md#a14-002--scope-nocurrentownerexception-json-rendering-to-api-requests-and-sanitize-locktimeoutexception-messages) |
 
 ## Held implementation batches
 

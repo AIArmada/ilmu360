@@ -65,3 +65,15 @@ it('rejects unsafe intended redirect paths even when the absolute host matches',
         ->and(IntendedRedirect::sanitize('https://ilmu360.test/account?tab=profile', $request))->toBe('/account?tab=profile')
         ->and(IntendedRedirect::sanitize('/search?q=a%2Fb', $request))->toBe('/search?q=a%2Fb');
 });
+
+it('buckets malformed authentication inputs before string normalization', function (): void {
+    $identity = App\Shared\Auth\AuthenticationThrottleIdentity::class;
+    expect($identity::normalize(['invalid']))->toBe('')
+        ->and($identity::normalize(str_repeat('x', 1025)))->toBe('')
+        ->and($identity::normalize('  USER@EXAMPLE.TEST  '))->toBe('user@example.test');
+
+    $this->postJson(route('api.auth.login'), ['login' => ['invalid'], 'password' => 'password'])->assertUnprocessable();
+    $this->postJson(route('api.auth.register'), ['name' => 'Invalid', 'email' => ['invalid'], 'phone' => ['invalid'], 'password' => 'password', 'password_confirmation' => 'password'])->assertUnprocessable();
+    $this->postJson(route('api.auth.forgot-password'), ['email' => ['invalid']])->assertUnprocessable();
+    $this->postJson('/login', [Fortify::username() => ['invalid'], 'password' => 'password'])->assertUnprocessable();
+});

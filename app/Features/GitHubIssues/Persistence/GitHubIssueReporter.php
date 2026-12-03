@@ -204,13 +204,31 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
      */
     private function normalizeIssueResponse(Response $response, bool $assignedToCopilot, ?string $usedModel, array $attemptedModels): array
     {
+        $number = $response->json('number');
+        $title = $response->json('title');
+        $apiUrl = $response->json('url');
+        $htmlUrl = $response->json('html_url');
+
+        if ($response->status() !== 201 || ! is_int($number) || $number < 1
+            || ! is_string($title) || trim($title) === ''
+            || ! is_string($apiUrl) || ! is_string($htmlUrl)
+            || ! str_starts_with($this->apiBaseUrl(), 'https://')
+            || strcasecmp($apiUrl, $this->apiBaseUrl().$this->issuesEndpoint().'/'.$number) !== 0
+            || strcasecmp($htmlUrl, 'https://github.com/'.$this->repositoryFullName().'/issues/'.$number) !== 0) {
+            throw new GitHubIssueReportingException(
+                message: 'GitHub issue creation could not be confirmed. Check the repository before submitting again.',
+                status: 502,
+                errorCode: 'github_issue_response_invalid',
+            );
+        }
+
         return [
             'issue' => [
                 'repository' => $this->repositoryFullName(),
-                'number' => (int) $response->json('number'),
-                'title' => (string) $response->json('title'),
-                'api_url' => (string) $response->json('url'),
-                'html_url' => (string) $response->json('html_url'),
+                'number' => $number,
+                'title' => $title,
+                'api_url' => $apiUrl,
+                'html_url' => $htmlUrl,
                 'assigned_to_copilot' => $assignedToCopilot,
                 'copilot_model' => $usedModel,
                 'attempted_models' => $attemptedModels,

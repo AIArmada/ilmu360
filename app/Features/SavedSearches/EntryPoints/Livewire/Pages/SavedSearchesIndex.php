@@ -321,26 +321,26 @@ class SavedSearchesIndex extends Component
         foreach ($filters as $key => $value) {
             if (in_array($key, $listKeys, true)) {
                 $value = is_array($value) ? $value : [$value];
-                abort_unless(array_is_list($value) && array_all($value, is_string(...)), 422);
+                abort_unless(array_is_list($value) && array_all($value, static fn (mixed $item): bool => is_string($item)), 422);
                 $filters[$key] = array_values(array_filter($value, filled(...)));
 
                 continue;
             }
 
             if ($key === 'area_assignments') {
-                abort_unless(is_array($value) && array_all($value, is_string(...)), 422);
+                abort_unless(is_array($value) && array_all($value, static fn (mixed $item): bool => is_string($item)), 422);
 
                 continue;
             }
 
             if ($key === 'bbox') {
-                abort_unless(is_string($value) || (is_array($value) && array_all($value, is_numeric(...))), 422);
+                abort_unless(is_string($value) || (is_array($value) && array_all($value, static fn (mixed $item): bool => is_numeric($item))), 422);
 
                 continue;
             }
 
             if (in_array($key, ['prayer_time', 'reference_author_search'], true) && is_array($value)) {
-                abort_unless(array_is_list($value) && array_all($value, is_string(...)), 422);
+                abort_unless(array_is_list($value) && array_all($value, static fn (mixed $item): bool => is_string($item)), 422);
 
                 continue;
             }

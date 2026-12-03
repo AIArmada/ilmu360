@@ -283,3 +283,20 @@ it('rejects upstream redirects rather than reporting successful creation', funct
 
     Http::assertSentCount(1);
 });
+
+it('rejects malformed successful github creation responses without retrying', function (int $status, array $payload, bool $admin): void {
+    Sanctum::actingAs($admin ? apiGithubIssueAdminUser() : User::factory()->create());
+    Http::fake(['https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response($payload, $status)]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+        ->assertStatus(502)
+        ->assertJsonPath('error.code', 'github_issue_response_invalid')
+        ->assertDontSee('https://untrusted.example');
+
+    Http::assertSentCount(1);
+})->with([
+    [204, [], false],
+    [201, [], true],
+    [201, ['number' => '123', 'title' => 'Title', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123', 'html_url' => 'https://github.com/AIArmada/ilmu360/issues/123'], false],
+    [201, ['number' => 123, 'title' => 'Title', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123', 'html_url' => 'https://untrusted.example/AIArmada/ilmu360/issues/123'], true],
+]);
