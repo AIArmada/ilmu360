@@ -1,0 +1,101 @@
+# PR #8 audit tracker
+
+Purpose: a temporary, versioned coordination ledger for parallel agents. This folder is intentionally included in PR #8 at the owner's request; removal is a separate owner decision.
+
+## Evidence snapshot
+
+- Repository: [AIArmada/ilmu360](https://github.com/AIArmada/ilmu360)
+- PR: [#8](https://github.com/AIArmada/ilmu360/pull/8); target: `refactor`; integration branch: `fix/feature-package-security-correctness-performance-audit`
+- Source snapshot: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`; target snapshot: `576cd87ad27a7dfa0586fe964b3e1c6f52c8ca8e`
+- Snapshot date: 2026-12-03
+- 5072 tracked blobs, 28 application features, 1980 feature files.
+- 118 existing PR commits, 370 changed paths, 68 historical remediation entries.
+- 45 direct aiarmada/* runtime dependencies in composer.json.
+- Initial file-level review coverage is **not established**. No file is automatically signed off merely because it was changed or had a test added.
+
+## Start here
+
+1. Read [HANDOVER.md](HANDOVER.md), then [REMEDIATIONS.md](REMEDIATIONS.md) for previous fixes.
+2. Select your agent inventory below. Review each applicable path and record evidence in your own TSV; keep historical change flags separate from review status.
+3. Record new confirmed findings in your own findings Markdown file and cross-owner requests there. Do not duplicate historical fixes.
+4. Coordinator checks [VERIFICATION.md](VERIFICATION.md), [COMMERCE.tsv](COMMERCE.tsv), [COMMITS.tsv](COMMITS.tsv) and [CHANGED_PATHS.tsv](CHANGED_PATHS.tsv) before sign-off.
+
+## Agent assignments
+
+| Agent | Scope | Baseline files | Existing changed files | Inventory | Findings |
+|---|---|---:|---:|---|---|
+| 01 | Events mutations and domain | 154 | 15 | [Files](agents/01.tsv) | [Findings](agents/01-findings.md) |
+| 02 | Events reads and entry points | 270 | 1 | [Files](agents/02.tsv) | [Findings](agents/02-findings.md) |
+| 03 | Identity and Membership | 196 | 30 | [Files](agents/03.tsv) | [Findings](agents/03-findings.md) |
+| 04 | Registration, Rewards and Referrals | 141 | 29 | [Files](agents/04.tsv) | [Findings](agents/04-findings.md) |
+| 05 | ShareTracking, Engagement and Community | 205 | 15 | [Files](agents/05.tsv) | [Findings](agents/05-findings.md) |
+| 06 | Institutions and Persons | 236 | 24 | [Files](agents/06.tsv) | [Findings](agents/06-findings.md) |
+| 07 | Places, Organizations and DonationChannels | 162 | 28 | [Files](agents/07.tsv) | [Findings](agents/07-findings.md) |
+| 08 | References, Inspirations and Prayer | 156 | 20 | [Files](agents/08.tsv) | [Findings](agents/08-findings.md) |
+| 09 | Discovery, SavedSearches and SlugRedirects | 102 | 20 | [Files](agents/09.tsv) | [Findings](agents/09-findings.md) |
+| 10 | Communications, Feedback, GitHubIssues and Ai | 176 | 42 | [Files](agents/10.tsv) | [Findings](agents/10-findings.md) |
+| 11 | Contributions, Reports and Moderation | 158 | 19 | [Files](agents/11.tsv) | [Findings](agents/11-findings.md) |
+| 12 | MCP, API and security infrastructure | 177 | 20 | [Files](agents/12.tsv) | [Findings](agents/12-findings.md) |
+| 13 | Remaining application infrastructure | 189 | 5 | [Files](agents/13.tsv) | [Findings](agents/13-findings.md) |
+| 14 | Frontend, database and deployment | 2074 | 1 | [Files](agents/14.tsv) | [Findings](agents/14-findings.md) |
+| 15 | Integration, shared tests and Commerce contracts | 676 | 101 | [Files](agents/15.tsv) | [Findings](agents/15-findings.md) |
+
+Agent 15 owns the shared test inventory, but implementation agents review and modify their related tests with coordination. Agent 14 inventories all remaining tracked paths, including context-only documents and static assets; classify these deliberately rather than spending equivalent time on non-executable material.
+
+## Feature-level baseline
+
+| Feature | Tracked files | Existing changed files | Complete review |
+|---|---:|---:|---|
+| Ai | 35 | 9 | Pending |
+| Communications | 85 | 19 | Pending |
+| Community | 17 | 1 | Pending |
+| Contributions | 91 | 8 | Pending |
+| Discovery | 38 | 3 | Pending |
+| DonationChannels | 62 | 13 | Pending |
+| Engagement | 45 | 3 | Pending |
+| Events | 424 | 16 | Pending |
+| Feedback | 36 | 10 | Pending |
+| GitHubIssues | 20 | 4 | Pending |
+| Identity | 109 | 10 | Pending |
+| Inspirations | 25 | 5 | Pending |
+| Institutions | 119 | 12 | Pending |
+| Mcp | 24 | 7 | Pending |
+| Membership | 87 | 20 | Pending |
+| Moderation | 8 | 1 | Pending |
+| Organizations | 25 | 5 | Pending |
+| Persons | 117 | 12 | Pending |
+| Places | 75 | 10 | Pending |
+| Prayer | 51 | 6 | Pending |
+| References | 80 | 9 | Pending |
+| Referrals | 13 | 5 | Pending |
+| Registration | 76 | 18 | Pending |
+| Reports | 59 | 10 | Pending |
+| Rewards | 52 | 6 | Pending |
+| SavedSearches | 31 | 8 | Pending |
+| ShareTracking | 143 | 11 | Pending |
+| SlugRedirects | 33 | 9 | Pending |
+
+## Status rules
+
+- PENDING: no recorded complete review.
+- IN_PROGRESS: review underway.
+- REVIEWED: scope-appropriate review completed, no outstanding confirmed issue.
+- FIXED: confirmed issue remediated, with a finding ID and commit; required verification not yet complete.
+- VERIFIED: reviewed and applicable verification passed; cite evidence.
+- BLOCKED: record the exact obstacle, unresolved issue or dependency.
+- NOT_APPLICABLE: explain why a check does not apply (e.g. static artwork or historical documentation); still check relevant exposure, supply-chain or licensing concerns.
+
+TSV columns: path, baseline_blob, category, existing_pr_change, review_status, reviewed_blob, evidence. Keep baseline_blob and existing_pr_change immutable. Set reviewed_blob to the actual reviewed version; if a later integration changes it, reassess coverage. Evidence should point to a finding ID, commit, test command/result or a concise no-finding review summary. A changed path is not proof of prior comprehensive review. Do not mark a file verified from unrelated CI.
+
+The inventory is the full tracked blob snapshot before tracker creation. New/deleted/renamed files after the snapshot must be reconciled by the coordinator; deleted baseline paths require a reason rather than silent removal. Generated tracker files are coordination records, not runtime audit targets.
+
+## Completion gates
+
+- Every applicable path reviewed with evidence or an explicit justified disposition.
+- Every confirmed in-scope defect fixed, or explicit blocker recorded and escalated.
+- Every direct Commerce dependency contract checked.
+- All regression, architecture, PHPStan, Rector, Pint, dependency audit, integration, PostgreSQL/real-driver, full Pest and browser checks verified at final head.
+- No backward compatibility, legacy paths, workaround or backfill; preserve valid runtime resilience.
+- No merge without owner approval.
+
+The historical PR description is the source of recorded remediation claims; it does not establish exhaustive review or that every regression test ran successfully. See [VERIFICATION.md](VERIFICATION.md).
