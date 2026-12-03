@@ -12,6 +12,8 @@ Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed 
 
 | A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | READY | [Specification](agents/09-findings.md#a09-002) |
 
+| A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | READY | [Specification](agents/05-findings.md#a05-001) |
+
 ## Workflow
 
 READY → CLAIMED → IMPLEMENTED → REVIEWED → VERIFIED. BLOCKED or CHANGES_REQUESTED may occur at any stage. Only the lead auditor sets REVIEWED; final verification requires actual CI/test evidence at the integrated revision. Implementation agents report the exact commit, touched paths, commands, pass/fail results and deviations. The coordinator integrates without overwriting concurrent work. Keep scope limited to the ticket. No speculative refactors or backward compatibility.

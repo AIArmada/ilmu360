@@ -90,14 +90,14 @@ app/Features/Contributions/Support/ContributionRequestNotifier.php	39a2d789e4457
 app/Features/Contributions/Support/ContributionSubjectModels.php	3205151d33369955dad53e23b2b7689a7b4be1dc	SOURCE	NO	PENDING		
 app/Features/Contributions/Support/DonationQrFormUploads.php	c05db325bfe25ddfb971daf00d1a9d6ee999729d	SOURCE	NO	PENDING		
 app/Features/Contributions/Support/Telemetry/ContributionsSignalSchemaContributor.php	a49c33a0160ca4a703abeb967d5b4e3cb40a3f38	SOURCE	NO	PENDING		
-app/Features/Moderation/Api/ModerationActionHistory.php	076d7d6ef056c60b40c5033c2bf55f9358031f27	SOURCE	NO	PENDING		
-app/Features/Moderation/Api/RecordedModerationAction.php	059459fc10781aaf7cc272d46224c276789406b3	SOURCE	NO	PENDING		
-app/Features/Moderation/Api/RecordModerationAction.php	013049eac1ce5c7567d10925c45e012b81eeba5d	SOURCE	NO	PENDING		
-app/Features/Moderation/Contributors/ModerationAccountLifecycleContributor.php	70a7a29e271ee2e2cd0e7d29814cb5acc349a9e0	SOURCE	NO	PENDING		
-app/Features/Moderation/feature.json	b93357a326785a54c95fa78a03cb3e566e7b1019	SOURCE	NO	PENDING		
-app/Features/Moderation/FeatureServiceProvider.php	ce1b689df007a17bd91cbd47ab8019b77f066718	SOURCE	NO	PENDING		
-app/Features/Moderation/Models/ModerationReview.php	3158de5fc1255979d27e9ac66645f49c686ecc96	SOURCE	NO	PENDING		
-app/Features/Moderation/Persistence/ModerationActionStore.php	75413e1811c5cd976a56197874c1805a02b2cab8	SOURCE	YES	PENDING		
+app/Features/Moderation/Api/ModerationActionHistory.php	076d7d6ef056c60b40c5033c2bf55f9358031f27	SOURCE	NO	REVIEWED	076d7d6ef056c60b40c5033c2bf55f9358031f27	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Moderation/Api/RecordedModerationAction.php	059459fc10781aaf7cc272d46224c276789406b3	SOURCE	NO	REVIEWED	059459fc10781aaf7cc272d46224c276789406b3	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Moderation/Api/RecordModerationAction.php	013049eac1ce5c7567d10925c45e012b81eeba5d	SOURCE	NO	REVIEWED	013049eac1ce5c7567d10925c45e012b81eeba5d	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Moderation/Contributors/ModerationAccountLifecycleContributor.php	70a7a29e271ee2e2cd0e7d29814cb5acc349a9e0	SOURCE	NO	IN_PROGRESS	70a7a29e271ee2e2cd0e7d29814cb5acc349a9e0	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Moderation/feature.json	b93357a326785a54c95fa78a03cb3e566e7b1019	SOURCE	NO	REVIEWED	b93357a326785a54c95fa78a03cb3e566e7b1019	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Moderation/FeatureServiceProvider.php	ce1b689df007a17bd91cbd47ab8019b77f066718	SOURCE	NO	IN_PROGRESS	ce1b689df007a17bd91cbd47ab8019b77f066718	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Moderation/Models/ModerationReview.php	3158de5fc1255979d27e9ac66645f49c686ecc96	SOURCE	NO	IN_PROGRESS	3158de5fc1255979d27e9ac66645f49c686ecc96	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Moderation/Persistence/ModerationActionStore.php	75413e1811c5cd976a56197874c1805a02b2cab8	SOURCE	YES	IN_PROGRESS	75413e1811c5cd976a56197874c1805a02b2cab8	Wave 1 source inspected; cross-boundary checks pending
 app/Features/Reports/Actions/DeleteReportAction.php	c1fce9db12f3f6f2b1140a275e627f9e94c8a346	SOURCE	NO	PENDING		
 app/Features/Reports/Actions/DeleteReportsAction.php	f4faad25f6ad94ec7ae9f6f6d51ec2d65785d7b8	SOURCE	YES	PENDING		
 app/Features/Reports/Actions/InitializeReportDefaultsAction.php	bae16b595e2f47c1ed15b44727a9fb262c776994	SOURCE	NO	PENDING		

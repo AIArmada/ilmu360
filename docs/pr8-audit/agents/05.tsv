@@ -1,21 +1,21 @@
 path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evidence
-app/Features/Community/Actions/AssertCommunityReleaseImmutabilityAction.php	00c28a603066c85b4e6ba623cc2209810af000e0	SOURCE	NO	PENDING		
-app/Features/Community/Actions/PublishCommunityReleaseAction.php	02fb95bb409ac42c90218a18d1ed6f55200f11dd	SOURCE	YES	PENDING		
-app/Features/Community/EntryPoints/Api/Admin/CommunityReleaseResourceDefinition.php	a8f99d337e5b4b8e21828aa5ab2a3631c6a047fb	SOURCE	NO	PENDING		
-app/Features/Community/EntryPoints/Console/PublishCommunityReleaseCommand.php	2724076db1d1c0d72205dd9bd5956a8f5f7bf442	SOURCE	NO	PENDING		
-app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/CommunityReleaseResource.php	3e79c24d7ff1c53e9d32fa11d963b1606a4f3aed	SOURCE	NO	PENDING		
-app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Pages/ListCommunityReleases.php	98fbf0dbbd48f3965e0f5383673d6ffeebd3f21f	SOURCE	NO	PENDING		
-app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Pages/ViewCommunityRelease.php	94101da3b302260ed4ab37868d344d897f7ba322	SOURCE	NO	PENDING		
-app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Schemas/CommunityReleaseInfolist.php	435e3f0ea7c981394f23cb3f65aa2642ef020c3a	SOURCE	NO	PENDING		
-app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Tables/CommunityReleasesTable.php	25a357a47f90a350f0f0c8a1441337af457a33ab	SOURCE	NO	PENDING		
-app/Features/Community/EntryPoints/Http/CommunityReleaseController.php	5f10895e5664ff2825adf3392e6588327d51d4bc	SOURCE	NO	PENDING		
-app/Features/Community/feature.json	357b6a0a1a7c125e0dbc8ca47906b503a467a6ed	SOURCE	NO	PENDING		
-app/Features/Community/FeatureServiceProvider.php	65bcaf0e757f3f1226e0a20c214d0645ab3c5d41	SOURCE	NO	PENDING		
-app/Features/Community/Models/CommunityRelease.php	31c846690bd33d6feb010e76bdb0507722940990	SOURCE	NO	PENDING		
-app/Features/Community/Persistence/CommunityReleaseCacheStore.php	e284b3cded6243476304766d604d4d4be9843f94	SOURCE	NO	PENDING		
-app/Features/Community/Policies/CommunityReleasePolicy.php	6e57efa490f5653b57cea08f2986dae05cba1283	SOURCE	NO	PENDING		
-app/Features/Community/Queries/CommunityReleaseReader.php	307423549a694acf9a8e38392754dfae801c1b79	SOURCE	NO	PENDING		
-app/Features/Community/Routes/api.php	6c03d8760ddbc2b165e50d3629e5e7f62bfb080a	SOURCE	NO	PENDING		
+app/Features/Community/Actions/AssertCommunityReleaseImmutabilityAction.php	00c28a603066c85b4e6ba623cc2209810af000e0	SOURCE	NO	REVIEWED	00c28a603066c85b4e6ba623cc2209810af000e0	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/Actions/PublishCommunityReleaseAction.php	02fb95bb409ac42c90218a18d1ed6f55200f11dd	SOURCE	YES	IN_PROGRESS	02fb95bb409ac42c90218a18d1ed6f55200f11dd	A05-001: confirmed future decision-time delay bypass; held until Wave 2
+app/Features/Community/EntryPoints/Api/Admin/CommunityReleaseResourceDefinition.php	a8f99d337e5b4b8e21828aa5ab2a3631c6a047fb	SOURCE	NO	IN_PROGRESS	a8f99d337e5b4b8e21828aa5ab2a3631c6a047fb	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Community/EntryPoints/Console/PublishCommunityReleaseCommand.php	2724076db1d1c0d72205dd9bd5956a8f5f7bf442	SOURCE	NO	IN_PROGRESS	2724076db1d1c0d72205dd9bd5956a8f5f7bf442	A05-001: caller accepts future as-of; held until Wave 2
+app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/CommunityReleaseResource.php	3e79c24d7ff1c53e9d32fa11d963b1606a4f3aed	SOURCE	NO	IN_PROGRESS	3e79c24d7ff1c53e9d32fa11d963b1606a4f3aed	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Pages/ListCommunityReleases.php	98fbf0dbbd48f3965e0f5383673d6ffeebd3f21f	SOURCE	NO	IN_PROGRESS	98fbf0dbbd48f3965e0f5383673d6ffeebd3f21f	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Pages/ViewCommunityRelease.php	94101da3b302260ed4ab37868d344d897f7ba322	SOURCE	NO	REVIEWED	94101da3b302260ed4ab37868d344d897f7ba322	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Schemas/CommunityReleaseInfolist.php	435e3f0ea7c981394f23cb3f65aa2642ef020c3a	SOURCE	NO	REVIEWED	435e3f0ea7c981394f23cb3f65aa2642ef020c3a	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/EntryPoints/Filament/Resources/CommunityReleases/Tables/CommunityReleasesTable.php	25a357a47f90a350f0f0c8a1441337af457a33ab	SOURCE	NO	REVIEWED	25a357a47f90a350f0f0c8a1441337af457a33ab	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/EntryPoints/Http/CommunityReleaseController.php	5f10895e5664ff2825adf3392e6588327d51d4bc	SOURCE	NO	REVIEWED	5f10895e5664ff2825adf3392e6588327d51d4bc	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/feature.json	357b6a0a1a7c125e0dbc8ca47906b503a467a6ed	SOURCE	NO	REVIEWED	357b6a0a1a7c125e0dbc8ca47906b503a467a6ed	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/FeatureServiceProvider.php	65bcaf0e757f3f1226e0a20c214d0645ab3c5d41	SOURCE	NO	IN_PROGRESS	65bcaf0e757f3f1226e0a20c214d0645ab3c5d41	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Community/Models/CommunityRelease.php	31c846690bd33d6feb010e76bdb0507722940990	SOURCE	NO	IN_PROGRESS	31c846690bd33d6feb010e76bdb0507722940990	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Community/Persistence/CommunityReleaseCacheStore.php	e284b3cded6243476304766d604d4d4be9843f94	SOURCE	NO	REVIEWED	e284b3cded6243476304766d604d4d4be9843f94	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/Policies/CommunityReleasePolicy.php	6e57efa490f5653b57cea08f2986dae05cba1283	SOURCE	NO	REVIEWED	6e57efa490f5653b57cea08f2986dae05cba1283	Wave 1 local source review; no additional local finding; integration verification pending
+app/Features/Community/Queries/CommunityReleaseReader.php	307423549a694acf9a8e38392754dfae801c1b79	SOURCE	NO	IN_PROGRESS	307423549a694acf9a8e38392754dfae801c1b79	Wave 1 source inspected; cross-boundary checks pending
+app/Features/Community/Routes/api.php	6c03d8760ddbc2b165e50d3629e5e7f62bfb080a	SOURCE	NO	REVIEWED	6c03d8760ddbc2b165e50d3629e5e7f62bfb080a	Wave 1 local source review; no additional local finding; integration verification pending
 app/Features/Engagement/Actions/DeleteEventEngagementAction.php	daa0ccd43258dabe440fa4801db99a5fac155819	SOURCE	NO	PENDING		
 app/Features/Engagement/Actions/FollowSubjectAction.php	1eb6c928e6d84917165f0f8cf19cbb9108afb397	SOURCE	NO	PENDING		
 app/Features/Engagement/Actions/FollowSubjectResult.php	6ab1a713b7d03a931522991a881cfe4c0e1f8bab	SOURCE	NO	PENDING		
