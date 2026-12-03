@@ -496,3 +496,19 @@ it('rejects unsupported inspiration locales before any discovery cache fill', fu
         ->and(fn () => $controller(Illuminate\Http\Request::create('/?locale=unsupported')))
         ->toThrow(ValidationException::class);
 });
+
+
+it('preserves the previous record and media when a replacement upload fails', function (): void {
+    $inspiration = Inspiration::factory()->create(['title' => 'Original title']);
+    $original = $inspiration->addMedia(UploadedFile::fake()->image('original.jpg'))->toMediaCollection('main');
+
+    expect(fn () => app(SaveInspirationAction::class)->handle([
+        'title' => 'Changed title',
+        'clear_main' => true,
+        'main' => UploadedFile::fake()->create('invalid.txt', 1, 'text/plain'),
+    ], $inspiration))->toThrow(\Spatie\MediaLibrary\MediaCollections\Exceptions\FileUnacceptableForCollection::class);
+
+    expect($inspiration->fresh()->title)->toBe('Original title')
+        ->and($inspiration->fresh()->getFirstMedia('main')?->getKey())->toBe($original->getKey());
+    Storage::disk($original->disk)->assertExists($original->getPathRelativeToRoot());
+});

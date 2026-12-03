@@ -67,7 +67,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
 
     public function clearCollection(HasMedia $model, string $collection): void
     {
-        $model->clearMediaCollection($collection);
+        $this->clearExcept($model, $collection, []);
     }
 
     public function syncSingle(HasMedia $model, ?UploadedFile $file, string $collection): void
@@ -91,7 +91,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
     ): Media {
         $media = $this->addMedia($model, $file, $collection, $name, $customProperties);
         $this->removeFilesOnRollback($media);
-        $model->clearMediaCollectionExcept($collection, [$media]);
+        $this->clearExcept($model, $collection, [$media]);
 
         return $media;
     }
@@ -131,7 +131,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
             return;
         }
 
-        $model->clearMediaCollectionExcept($collection, $added);
+        $this->clearExcept($model, $collection, $added);
     }
 
     /**
@@ -209,7 +209,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
 
             foreach ($copies as [$media, $field, $isSingle, $replacement]) {
                 if ($isSingle) {
-                    $model->clearMediaCollectionExcept($field, [$replacement]);
+                    $this->clearExcept($model, $field, [$replacement]);
                 }
 
                 $this->deleteMedia($media);
@@ -243,6 +243,20 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
                 ...$customProperties,
             ])
             ->toMediaCollection($collection);
+    }
+
+    /** @param list<Media> $keep */
+    private function clearExcept(HasMedia $model, string $collection, array $keep): void
+    {
+        $ids = array_map(static fn (Media $media) => $media->getKey(), $keep);
+
+        $model->media()->where('collection_name', $collection)
+            ->whereNotIn('id', $ids)
+            ->eachById(fn (Media $media) => $this->deleteMedia($media));
+
+        if ($model instanceof Model) {
+            $model->unsetRelation('media');
+        }
     }
 
     private function removeFiles(Media $media): void

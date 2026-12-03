@@ -30,52 +30,54 @@ final readonly class SaveInspirationAction
         $creating = ! $inspiration instanceof Inspiration;
         $inspiration ??= new Inspiration;
 
-        $title = $this->normalizeRequiredString(array_key_exists('title', $data) ? $data['title'] : $inspiration->title, 'title');
-        $source = array_key_exists('source', $data) ? $this->normalizeOptionalString($data['source']) : $inspiration->source;
-        $status = array_key_exists('status', $data) ? $data['status'] : ($creating ? 'active' : $inspiration->status);
+        return $inspiration->getConnection()->transaction(function () use ($data, $inspiration, $creating): Inspiration {
+            if (! $creating) {
+                $inspiration = Inspiration::query()->whereKey($inspiration->getKey())->lockForUpdate()->firstOrFail();
+            }
 
-        validator([
-            'title' => $title,
-            'source' => $source,
-            'status' => $status,
-        ], [
-            'title' => ['required', 'string', 'max:255'],
-            'source' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', 'string', Rule::in(['active', 'inactive'])],
-        ])->validate();
+            $title = $this->normalizeRequiredString(array_key_exists('title', $data) ? $data['title'] : $inspiration->title, 'title');
+            $source = array_key_exists('source', $data) ? $this->normalizeOptionalString($data['source']) : $inspiration->source;
+            $status = array_key_exists('status', $data) ? $data['status'] : ($creating ? 'active' : $inspiration->status);
 
-        $inspiration->fill([
-            'category' => array_key_exists('category', $data)
-                ? $this->normalizeCategory($data['category'])
-                : $this->normalizeCategory($inspiration->category ?? ($creating ? InspirationCategory::QuranQuote->value : null)),
-            'locale' => array_key_exists('locale', $data)
-                ? $this->normalizeLocale($data['locale'])
-                : $this->normalizeLocale($inspiration->locale ?? ($creating ? $this->defaultLocale() : null)),
-            'title' => $title,
-            'content' => array_key_exists('content', $data)
-                ? Inspiration::normalizeRichContent($data['content'])
-                : Inspiration::normalizeRichContent($inspiration->content ?? ''),
-            'source' => $source,
-            'status' => $status,
-        ]);
+            validator([
+                'title' => $title,
+                'source' => $source,
+                'status' => $status,
+            ], [
+                'title' => ['required', 'string', 'max:255'],
+                'source' => ['nullable', 'string', 'max:255'],
+                'status' => ['required', 'string', Rule::in(['active', 'inactive'])],
+            ])->validate();
 
-        if (! $inspiration->save()) {
-            throw new RuntimeException('Inspiration was not persisted.');
-        }
+            $inspiration->fill([
+                'category' => array_key_exists('category', $data)
+                    ? $this->normalizeCategory($data['category'])
+                    : $this->normalizeCategory($inspiration->category ?? ($creating ? InspirationCategory::QuranQuote->value : null)),
+                'locale' => array_key_exists('locale', $data)
+                    ? $this->normalizeLocale($data['locale'])
+                    : $this->normalizeLocale($inspiration->locale ?? ($creating ? $this->defaultLocale() : null)),
+                'title' => $title,
+                'content' => array_key_exists('content', $data)
+                    ? Inspiration::normalizeRichContent($data['content'])
+                    : Inspiration::normalizeRichContent($inspiration->content ?? ''),
+                'source' => $source,
+                'status' => $status,
+            ]);
 
-        if (($data['clear_main'] ?? false) === true) {
-            $this->mediaCollectionSync->clearCollection($inspiration, 'main');
-        }
+            if (! $inspiration->save()) {
+                throw new RuntimeException('Inspiration was not persisted.');
+            }
 
-        $main = $data['main'] ?? null;
+            $main = $data['main'] ?? null;
 
-        $this->mediaCollectionSync->syncSingle(
-            $inspiration,
-            $main instanceof UploadedFile ? $main : null,
-            'main',
-        );
+            if ($main instanceof UploadedFile) {
+                $this->mediaCollectionSync->syncSingle($inspiration, $main, 'main');
+            } elseif (($data['clear_main'] ?? false) === true) {
+                $this->mediaCollectionSync->clearCollection($inspiration, 'main');
+            }
 
-        return $inspiration->fresh(['media']) ?? $inspiration;
+            return $inspiration->fresh(['media']) ?? $inspiration;
+        });
     }
 
     private function normalizeCategory(mixed $value): string
