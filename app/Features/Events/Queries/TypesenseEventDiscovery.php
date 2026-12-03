@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventDiscoveryReader;
@@ -300,15 +299,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
      */
     private function constrainCurrentPublicState(Builder $builder): Builder
     {
-        return $builder
-            ->whereIn('events.status', Event::PUBLIC_STATUSES)
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereNotNull('events.published_at')
-            ->whereHas('occurrences', function (Builder $occurrences): void {
-                $occurrences
-                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
-            });
+        return PublicEventQuery::constrain($builder);
     }
 
     /**

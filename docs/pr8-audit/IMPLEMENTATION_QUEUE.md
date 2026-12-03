@@ -17,7 +17,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A09-004 | 09 | Medium | Validate web saved-search prefill and preserve canonical filter keys | IMPLEMENTED | [Specification](agents/09-findings.md#a09-004) |
 | A09-005 | 09 | Low | Render saved-search filter labels using the saved search context | IMPLEMENTED | [Specification](agents/09-findings.md#a09-005) |
 | A09-006 | 09 | Medium | Eliminate redundant event-card hydration during saved-search execution | READY | [Specification](agents/09-findings.md#a09-006) |
-| A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | READY | [Specification](agents/02-findings.md#a02-001) |
+| A02-001 | 02 | High | Revalidate current public event state during cached and final card hydration | IMPLEMENTED | [Specification](agents/02-findings.md#a02-001) |
 | A04-001 | 04 | Medium | Validate referral revocation identifiers before SQL | IMPLEMENTED | [Specification](agents/04-findings.md#a04-001--validate-referral-revocation-ids-before-sql) |
 | A04-002 | 04 | Medium | Bound member referral history retrieval | IMPLEMENTED | [Specification](agents/04-findings.md#a04-002--bound-member-referral-history-retrieval) |
 | A08-001 | 08 | Medium | Reject vetoed inspiration mutations before reporting success | IMPLEMENTED | [Specification](agents/08-findings.md#a08-001--reject-vetoed-inspiration-mutations-before-reporting-success) |
@@ -156,3 +156,5 @@ A03-006: guard account profile/admin/timezone saves, transactional deletion, soc
 A03-007: centralize the existing 20-character phone limit and cap each prayer institution selection at 100. Validate list shape and count before wildcard UUID rules and label hydration; align frontend contract. API and Livewire regression additions pending CI.
 
 A03-017: enforce the shared phone length and capture an initially absent profile phone within the owning membership application transaction before evidence writes. Lock and recheck the account; convert uniqueness conflicts to validation and roll back the application. Regression additions pending CI.
+
+A02-001: centralize public parent and eligible-occurrence state in PublicEventQuery and apply to final card hydration, SQL discovery, schedule hydration and Typesense rehydration. Constrain raw going-window occurrence arrays to public schedule rows. Direct stale-ID and private occurrence regression additions pending CI; cached-page metadata and integrated saved-search parity remain Wave 3 verification targets.

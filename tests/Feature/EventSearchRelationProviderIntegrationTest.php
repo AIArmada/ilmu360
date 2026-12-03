@@ -173,3 +173,47 @@ it('builds an event search document through the configured relation provider', f
         ->and($document->title)->toBe((string) $event->title)
         ->and($document->event_id)->toBe((string) $event->getKey());
 });
+
+it('revalidates public parent and occurrence state when hydrating previously selected cards', function (): void {
+    $public = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $private = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $hiddenSchedule = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $unpublished = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $ids = [$private->getKey(), $public->getKey(), $hiddenSchedule->getKey(), $unpublished->getKey()];
+    $private->update(['visibility' => 'private']);
+    $hiddenSchedule->occurrences()->update(['visibility' => 'private']);
+    $unpublished->newQuery()->whereKey($unpublished->getKey())->update(['published_at' => null]);
+
+    $cards = app(\App\Features\Events\Api\EventCards::class);
+
+    expect(array_column($cards->forIds($ids), 'id'))->toBe([$public->getKey()])
+        ->and(array_column($cards->fullArraysForIds($ids), 'id'))->toBe([$public->getKey()]);
+});
+
+it('does not expose hidden occurrences in a full public event array', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $hidden = \AIArmada\Events\Features\Catalog\Models\EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(), 'status' => 'draft', 'visibility' => 'private',
+    ]);
+
+    $payload = app(\App\Features\Events\Api\EventCards::class)->fullArraysForIds([$event->getKey()]);
+
+    expect($payload)->toHaveCount(1)
+        ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $hidden->getKey());
+});

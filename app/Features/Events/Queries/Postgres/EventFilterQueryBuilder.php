@@ -12,7 +12,6 @@ use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Models\Builders\EventBuilder;
@@ -22,6 +21,7 @@ use App\Features\Events\Queries\EventDiscoveryPageProjector;
 use App\Features\Events\Queries\FuzzyEventMatcher;
 use App\Features\Events\Queries\PrimaryLocationSql;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
+use App\Features\Events\Queries\PublicEventQuery;
 use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
@@ -210,11 +210,7 @@ final readonly class EventFilterQueryBuilder
         $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table);
         $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table);
 
-        $queryBuilder
-            ->whereIn("{$table}.status", Event::PUBLIC_STATUSES)
-            ->where("{$table}.visibility", EventVisibility::Public->value)
-            ->whereNotNull("{$table}.published_at")
-            ->whereHas('occurrences');
+        PublicEventQuery::constrain($queryBuilder);
 
         $startsAfter = $this->startsAfterDateTime($filters, $timeScope);
 
