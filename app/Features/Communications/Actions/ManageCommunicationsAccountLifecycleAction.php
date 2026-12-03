@@ -59,14 +59,25 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     /** @param array<string, mixed> $snapshot */
     public function restore(string $accountId, array $snapshot): void
     {
-        $this->restorePreference($snapshot['notification_setting'] ?? null);
+        $preference = $snapshot['notification_setting'] ?? null;
 
-        foreach ($snapshot['notification_destinations'] ?? [] as $attributes) {
-            $this->restoreDestination($attributes);
+        if (is_array($preference) && $this->belongsToAccount($preference, $accountId)) {
+            $this->restorePreference($preference);
         }
 
-        foreach ($snapshot['notification_inboxes'] ?? [] as $attributes) {
-            $this->restoreInbox($attributes);
+        $destinations = $snapshot['notification_destinations'] ?? [];
+        $inboxes = $snapshot['notification_inboxes'] ?? [];
+
+        foreach (is_array($destinations) ? $destinations : [] as $attributes) {
+            if (is_array($attributes) && $this->belongsToAccount($attributes, $accountId)) {
+                $this->restoreDestination($attributes);
+            }
+        }
+
+        foreach (is_array($inboxes) ? $inboxes : [] as $attributes) {
+            if (is_array($attributes) && $this->belongsToAccount($attributes, $accountId)) {
+                $this->restoreInbox($attributes);
+            }
         }
     }
 
@@ -88,40 +99,38 @@ final readonly class ManageCommunicationsAccountLifecycleAction
             ->whereNull('scope_type');
     }
 
-    private function restorePreference(mixed $attributes): void
+    /** @param array<string, mixed> $attributes */
+    private function restorePreference(array $attributes): void
     {
-        if (! is_array($attributes)) {
-            return;
-        }
-
         $preference = new CommunicationPreference;
         $preference->timestamps = false;
         $preference->forceFill($attributes);
         $preference->saveQuietly();
     }
 
-    private function restoreDestination(mixed $attributes): void
+    /** @param array<string, mixed> $attributes */
+    private function restoreDestination(array $attributes): void
     {
-        if (! is_array($attributes)) {
-            return;
-        }
-
         $destination = new CommunicationDestination;
         $destination->timestamps = false;
         $destination->forceFill($attributes);
         $destination->saveQuietly();
     }
 
-    private function restoreInbox(mixed $attributes): void
+    /** @param array<string, mixed> $attributes */
+    private function restoreInbox(array $attributes): void
     {
-        if (! is_array($attributes)) {
-            return;
-        }
-
         $inbox = new NotificationInbox;
         $inbox->timestamps = false;
         $inbox->forceFill($attributes);
         $inbox->saveQuietly();
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function belongsToAccount(array $attributes, string $accountId): bool
+    {
+        return ($attributes['recipient_type'] ?? null) === $this->userMorphClass()
+            && ($attributes['recipient_id'] ?? null) === $accountId;
     }
 
     private function userMorphClass(): string

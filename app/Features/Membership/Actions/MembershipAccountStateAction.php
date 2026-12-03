@@ -6,6 +6,7 @@ namespace App\Features\Membership\Actions;
 
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Snapshot, detach and restore membership-owned account state.
@@ -83,28 +84,28 @@ final readonly class MembershipAccountStateAction
     public function restore(string $accountId, array $snapshot): void
     {
         foreach (array_keys(self::MEMBER_TABLES) as $table) {
-            $rows = $this->rows($snapshot[$table] ?? []);
+            $rows = array_filter($this->rows($snapshot[$table] ?? []), static fn (array $row): bool => ($row['user_id'] ?? null) === $accountId);
 
-            if ($rows !== []) {
-                DB::table($table)->insertOrIgnore($rows);
+            foreach (array_chunk($rows, 100) as $batch) {
+                DB::table($table)->insertOrIgnore($batch);
             }
         }
 
         $applicationClass = $this->applicationClass();
         $applicantIds = $this->stringIds($snapshot['membership_application_ids'] ?? []);
 
-        if ($applicantIds !== []) {
+        foreach (array_chunk($applicantIds, 500) as $batch) {
             $applicationClass::query()
-                ->whereKey($applicantIds)
+                ->whereKey($batch)
                 ->whereNull('applicant_id')
                 ->update(['applicant_id' => $accountId]);
         }
 
         $reviewerIds = $this->stringIds($snapshot['membership_application_reviewer_ids'] ?? []);
 
-        if ($reviewerIds !== []) {
+        foreach (array_chunk($reviewerIds, 500) as $batch) {
             $applicationClass::query()
-                ->whereKey($reviewerIds)
+                ->whereKey($batch)
                 ->whereNull('reviewer_id')
                 ->update(['reviewer_id' => $accountId]);
         }
@@ -139,9 +140,6 @@ final readonly class MembershipAccountStateAction
             return [];
         }
 
-        return array_values(collect($ids)
-            ->filter(static fn (mixed $id): bool => is_string($id) || is_int($id))
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+        return array_values(array_unique(array_filter($ids, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Models\MembershipApplication;
 use App\Models\User;
 
@@ -40,4 +42,22 @@ it('does not overwrite applicant attribution reassigned during deletion', functi
 
     expect($application->fresh()->applicant_id)->toBe($replacement->id)
         ->and($application->fresh()->reviewer_id)->toBe($replacement->id);
+});
+
+it('restores application attribution in bounded batches and ignores malformed identifiers', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $applications = MembershipApplication::factory()->approved()->count(501)->createQuietly([
+        'subject_id' => $institution->getKey(),
+        'applicant_id' => null,
+        'reviewer_id' => null,
+    ]);
+    $ids = $applications->modelKeys();
+
+    app(MembershipAccountStateAction::class)->restore((string) $user->getKey(), [
+        'membership_application_ids' => [...$ids, $ids[0], 'invalid-id'],
+        'membership_application_reviewer_ids' => [...$ids, []],
+    ]);
+
+    expect(MembershipApplication::query()->where('applicant_id', $user->getKey())->where('reviewer_id', $user->getKey())->count())->toBe(501);
 });

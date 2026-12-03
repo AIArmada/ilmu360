@@ -22,6 +22,7 @@ use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Ai\Models\AiUsageLog;
+use App\Features\Communications\Actions\ManageCommunicationsAccountLifecycleAction;
 use App\Features\Contributions\Actions\ManageContributionAccountAttributionAction;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Models\DonationChannel;
@@ -30,6 +31,7 @@ use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\EntryPoints\Filament\Pages\DeletedUsers;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Models\MembershipApplication;
 use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Moderation\Models\ModerationReview;
@@ -1190,4 +1192,58 @@ it('restores contribution attribution across batches without replacing existing 
     expect(ContributionRequest::query()->where('proposer_id', $user->getKey())->where('reviewer_id', $user->getKey())->count())->toBe(501)
         ->and($retained->fresh()->proposer_id)->toBe($other->getKey())
         ->and($retained->fresh()->reviewer_id)->toBe($other->getKey());
+});
+
+it('rejects communication snapshot rows belonging to a different recipient', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    $preference = createTestRecord(CommunicationPreference::class, [
+        'recipient_type' => $other->getMorphClass(),
+        'recipient_id' => $other->getKey(),
+        'channel' => null,
+        'category' => null,
+        'locale' => 'ms',
+        'timezone' => 'UTC',
+    ]);
+    $destination = createTestRecord(CommunicationDestination::class, [
+        'recipient_type' => $other->getMorphClass(),
+        'recipient_id' => $other->getKey(),
+        'channel' => 'push',
+        'address' => 'snapshot-destination',
+        'status' => 'active',
+        'is_primary' => true,
+    ]);
+    $action = app(ManageCommunicationsAccountLifecycleAction::class);
+    $snapshot = $action->snapshot((string) $other->getKey());
+    $action->detach((string) $other->getKey());
+
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    assertDatabaseMissing('communication_preferences', ['id' => $preference->getKey()]);
+    assertDatabaseMissing('communication_destinations', ['id' => $destination->getKey()]);
+
+    $action->restore((string) $other->getKey(), $snapshot);
+
+    assertDatabaseHas('communication_preferences', ['id' => $preference->getKey(), 'recipient_id' => $other->getKey()]);
+    assertDatabaseHas('communication_destinations', ['id' => $destination->getKey(), 'recipient_id' => $other->getKey()]);
+});
+
+it('does not restore membership pivots for a different account', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $institution->members()->attach($other->getKey(), ['role' => MemberRole::Admin->spatieRoleName()]);
+
+    $action = app(MembershipAccountStateAction::class);
+    $snapshot = $action->snapshot((string) $other->getKey());
+    $action->detach((string) $other->getKey());
+
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    expect($institution->members()->exists())->toBeFalse();
+
+    $action->restore((string) $other->getKey(), $snapshot);
+
+    expect($institution->members()->whereKey($other->getKey())->exists())->toBeTrue();
 });
