@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 /**
  * Transition a persisted donation channel and record lifecycle timestamps.
@@ -55,7 +56,9 @@ final readonly class TransitionDonationChannelStatusAction
             $channel->setAttribute('last_state_change_at', $channel->getAttribute('last_state_change_at') ?? $now);
 
             if ($channel->isDirty()) {
-                $channel->save();
+                if (! $channel->save()) {
+                    throw new RuntimeException('Donation channel status update was vetoed.');
+                }
             }
 
             return $channel;
@@ -65,7 +68,9 @@ final readonly class TransitionDonationChannelStatusAction
         $channel->setAttribute('status', $status);
         $this->applyStatusTimestamp($channel, $status, $now, true);
         $channel->setAttribute('last_state_change_at', $now);
-        $channel->save();
+        if (! $channel->save()) {
+            throw new RuntimeException('Donation channel status update was vetoed.');
+        }
 
         return $channel;
     }

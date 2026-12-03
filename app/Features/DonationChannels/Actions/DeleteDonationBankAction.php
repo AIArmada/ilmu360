@@ -9,6 +9,7 @@ use App\Features\DonationChannels\Queries\DonationBankReferences;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Delete a bank catalog entry that no donation channel references.
@@ -42,6 +43,8 @@ final readonly class DeleteDonationBankAction
             ]);
         }
 
-        $bank->delete();
+        if (! $bank->delete()) {
+            throw new RuntimeException('Donation bank deletion was vetoed.');
+        }
     }
 }

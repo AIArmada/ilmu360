@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Create or update one country-scoped bank catalog entry.
@@ -84,7 +85,9 @@ final readonly class SaveDonationBankAction
             $bank->setAttribute('status', DonationBankStatus::Active);
         }
 
-        $bank->save();
+        if (! $bank->save()) {
+            throw new RuntimeException('Donation bank save was vetoed.');
+        }
 
         return $bank->refresh();
     }

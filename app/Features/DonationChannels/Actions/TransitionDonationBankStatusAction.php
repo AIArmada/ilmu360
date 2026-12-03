@@ -9,6 +9,7 @@ use App\Features\DonationChannels\Models\DonationBank;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use RuntimeException;
 
 /**
  * Retire or reactivate a bank catalog entry and record its lifecycle timestamp.
@@ -47,7 +48,9 @@ final readonly class TransitionDonationBankStatusAction
             $bank->setAttribute('reactivated_at', $now);
         }
 
-        $bank->save();
+        if (! $bank->save()) {
+            throw new RuntimeException('Donation bank status update was vetoed.');
+        }
 
         return $bank->refresh();
     }

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class SaveDonationChannelAction
 {
@@ -95,7 +96,9 @@ final readonly class SaveDonationChannelAction
             $donationChannel->setAttribute('verified_at', null);
         }
 
-        $donationChannel->save();
+        if (! $donationChannel->save()) {
+            throw new RuntimeException('Donation channel save was vetoed.');
+        }
 
         if ($donationChannel->getAttribute('status') !== $status) {
             $this->transitionStatus->handle($donationChannel, $status);

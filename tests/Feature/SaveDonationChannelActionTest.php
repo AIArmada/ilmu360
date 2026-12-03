@@ -294,3 +294,22 @@ it('rejects malformed donation channel directory and report lookups', function (
         ->and($lookup->findReportSubject('invalid'))->toBeNull()
         ->and(array_keys($lookup->findReportSubjects(['invalid', (string) $channel->getKey()])))->toBe([(string) $channel->getKey()]);
 });
+
+it('rejects vetoed donation channel saves and status changes', function (string $operation): void {
+    $institution = Institution::factory()->create();
+    $channel = DonationChannel::factory()->bankAccount()->create([
+        'donatable_type' => $institution->getMorphClass(),
+        'donatable_id' => (string) $institution->getKey(),
+        'status' => DonationChannelStatus::Pending,
+        'bank_code' => 'MB2U0227',
+    ]);
+    $original = $channel->fresh()->getAttributes();
+
+    DonationChannel::saving(static fn (): bool => false);
+
+    expect(fn () => $operation === 'status'
+        ? app(\App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction::class)->handle($channel, DonationChannelStatus::Verified)
+        : app(SaveDonationChannelAction::class)->handle(['recipient' => 'Vetoed recipient'], $channel))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and($channel->fresh()->getAttributes())->toBe($original);
+})->with(['save', 'status']);

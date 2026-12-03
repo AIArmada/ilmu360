@@ -68,7 +68,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A04-011 | 04 | Medium | Validate ticket/registration UUIDs and recheck event registration availability on Checkout submit | READY | [Specification](agents/04-findings.md#a04-011--validate-ticketregistration-uuids-and-recheck-event-registration-availability-on-checkout-submit) |
 | A05-002 | 05 | Medium | Check Eloquent persistence outcomes across ShareTracking and Engagement writers | READY | [Specification](agents/05-findings.md#a05-002--check-eloquent-persistence-outcomes-across-sharetracking-and-engagement-writers) |
 | A06-001 | 06 | Medium | Check Eloquent persistence outcomes in Institutions and Persons mutation actions | IMPLEMENTED | [Specification](agents/06-findings.md#a06-001--check-eloquent-persistence-outcomes-in-institutions-and-persons-mutation-actions) |
-| A07-003 | 07 | Medium | Check Eloquent persistence outcomes across DonationChannels and Places writers | READY | [Specification](agents/07-findings.md#a07-003--check-eloquent-persistence-outcomes-across-donationchannels-and-places-writers) |
+| A07-003 | 07 | Medium | Check Eloquent persistence outcomes across DonationChannels and Places writers | IMPLEMENTED | [Specification](agents/07-findings.md#a07-003--check-eloquent-persistence-outcomes-across-donationchannels-and-places-writers) |
 | A07-004 | 07 | Medium | Lock organizationId and validate UUIDs before PostgreSQL queries in Organization Workspace | IMPLEMENTED | [Specification](agents/07-findings.md#a07-004--lock-organizationid-and-validate-uuids-before-postgresql-queries-in-organization-workspace) |
 | A08-005 | 08 | Medium | Check Eloquent persistence outcomes in References mutation actions | IMPLEMENTED | [Specification](agents/08-findings.md#a08-005--check-eloquent-persistence-outcomes-in-references-mutation-actions) |
 | A10-005 | 10 | Medium | Enforce timeout, redirect blocking, and connection error handling in PushChannel | IMPLEMENTED | [Specification](agents/10-findings.md#a10-005--enforce-timeout-redirect-blocking-and-connection-error-handling-in-pushchannel) |
@@ -148,3 +148,5 @@ A03-018: guard invalid membership UUIDs while retaining complete audit rosters. 
 A01-001: explicit account capture and global-only restoration with configured columns and locked rows. Direct lifecycle-seam regression added; full lifecycle integration and CI pending.
 
 A06-001: guard primary person/institution contribution writes and deletion, enclose contribution relation changes in a transaction, and reject vetoed title assignment creation/update/deletion. Regression changes pending CI.
+
+A07-003: guard donation bank/channel saves and deletions, status transitions and venue changes within existing transactions. Veto regressions added; CI and independent review pending.

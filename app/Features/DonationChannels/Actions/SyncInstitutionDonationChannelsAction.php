@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Reconcile the institution's donation channels with a submitted row set.
@@ -108,7 +109,9 @@ final readonly class SyncInstitutionDonationChannelsAction
 
             foreach ($existing as $channel) {
                 if (! isset($matchedIds[(string) $channel->getKey()])) {
-                    $channel->delete();
+                    if (! $channel->delete()) {
+                        throw new RuntimeException('Donation channel deletion was vetoed.');
+                    }
                 }
             }
         });

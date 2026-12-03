@@ -32,7 +32,9 @@ final readonly class ChangeVenueStatusAction
             }
 
             $venue->setAttribute('status', $status);
-            $venue->save();
+            if (! $venue->save()) {
+                throw new RuntimeException('Venue status update was vetoed.');
+            }
         });
     }
 }
