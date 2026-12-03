@@ -6,6 +6,7 @@ namespace App\Features\References\Actions;
 
 use App\Features\References\Models\Reference;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -15,26 +16,36 @@ final readonly class ChangeReferenceStatusAction
 {
     public function handle(string $referenceId, string $status): void
     {
-        $reference = Reference::query()->withoutOwnerScope()->find($referenceId);
-
-        if (! $reference instanceof Model) {
-            throw new RuntimeException("Reference [{$referenceId}] was not found.");
+        if (! Str::isUuid($referenceId)) {
+            throw new RuntimeException('Invalid reference identifier.');
         }
 
-        $now = now();
-        $attributes = [
-            'status' => $status,
-            'last_state_change_at' => $now,
-        ];
+        (new Reference)->getConnection()->transaction(function () use ($referenceId, $status): void {
+            $reference = Reference::query()->withoutOwnerScope()->whereKey($referenceId)->lockForUpdate()->first();
 
-        if ($status === 'verified') {
-            $attributes['verified_at'] = $now;
-        }
+            if (! $reference instanceof Model) {
+                throw new RuntimeException("Reference [{$referenceId}] was not found.");
+            }
 
-        if ($status === 'rejected') {
-            $attributes['rejected_at'] = $now;
-        }
+            if ((string) $reference->getAttribute('status') === $status) {
+                return;
+            }
 
-        $reference->forceFill($attributes)->save();
+            $now = now();
+            $attributes = [
+                'status' => $status,
+                'last_state_change_at' => $now,
+            ];
+
+            if ($status === 'verified') {
+                $attributes['verified_at'] = $now;
+            }
+
+            if ($status === 'rejected') {
+                $attributes['rejected_at'] = $now;
+            }
+
+            $reference->forceFill($attributes)->save();
+        });
     }
 }

@@ -7,6 +7,7 @@ namespace App\Features\Institutions\Actions;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -22,19 +23,29 @@ final readonly class ChangeInstitutionStatusAction
             throw new InvalidArgumentException("Unknown institution status [{$status}].");
         }
 
-        $institution = Institution::query()->find($institutionId);
-
-        if (! $institution instanceof Model) {
-            throw new InvalidArgumentException("Institution [{$institutionId}] was not found.");
+        if (! Str::isUuid($institutionId)) {
+            throw new InvalidArgumentException('Invalid institution identifier.');
         }
 
-        $now = now();
+        (new Institution)->getConnection()->transaction(function () use ($institutionId, $resolved): void {
+            $institution = Institution::query()->whereKey($institutionId)->lockForUpdate()->first();
 
-        $institution->forceFill([
-            'status' => $resolved,
-            'verified_at' => $resolved === InstitutionStatus::Verified ? $now : $institution->getAttribute('verified_at'),
-            'rejected_at' => $resolved === InstitutionStatus::Rejected ? $now : $institution->getAttribute('rejected_at'),
-            'last_state_change_at' => $now,
-        ])->save();
+            if (! $institution instanceof Model) {
+                throw new InvalidArgumentException("Institution [{$institutionId}] was not found.");
+            }
+
+            if ($institution->getAttribute('status') === $resolved) {
+                return;
+            }
+
+            $now = now();
+
+            $institution->forceFill([
+                'status' => $resolved,
+                'verified_at' => $resolved === InstitutionStatus::Verified ? $now : $institution->getAttribute('verified_at'),
+                'rejected_at' => $resolved === InstitutionStatus::Rejected ? $now : $institution->getAttribute('rejected_at'),
+                'last_state_change_at' => $now,
+            ])->save();
+        });
     }
 }
