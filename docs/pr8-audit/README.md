@@ -11,7 +11,7 @@ Purpose: a temporary, versioned coordination ledger for parallel agents. This fo
 - 5072 tracked blobs, 28 application features, 1980 feature files.
 - 118 existing PR commits, 370 changed paths, 68 historical remediation entries.
 - 45 direct aiarmada/* runtime dependencies in composer.json.
-- Wave 1 recorded 3,553 REVIEWED and 1,519 NOT_APPLICABLE. Independent Rounds 1–4 reopened 30 contradictory or explicitly unfinished entries: 3523 REVIEWED, 30 PENDING, 1,519 NOT_APPLICABLE. Generic evidence does not establish exhaustive independent certification. See [VERIFICATION.md](VERIFICATION.md).
+- Wave 1 recorded 3,553 REVIEWED and 1,519 NOT_APPLICABLE. Independent Rounds 1–4 identified 28 contradictory entries; Wave 1.5 found two further explicitly unfinished Prayer entries. All 30 were re-reviewed against matching baseline blobs with path-specific evidence; 3,553 REVIEWED, 0 PENDING, 1,519 NOT_APPLICABLE. Generic evidence does not establish exhaustive independent certification. See [VERIFICATION.md](VERIFICATION.md).
 
 ## Operating model — lead auditor + implementation agents
 
@@ -24,7 +24,7 @@ The lead auditor performs the code-level review and determines confirmed defects
 
 ## Wave gate
 
-**Current wave: 1.5 — AUTHORIZED, baseline reconciliation in progress.** Owner authorization: [PR #8 handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Correct the existing PR baseline, reconcile evidence and verify CI. All 68 Wave 2 tickets remain locked; no general implementation or merge. 30 source inventory entries require substantive sign-off before release.
+**Current wave: 1.5 — AUTHORIZED, baseline reconciliation in progress.** Owner authorization: [PR #8 handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Correct the existing PR baseline, reconcile evidence and verify CI. All 68 Wave 2 tickets remain locked; no general implementation or merge. All 30 reopened entries now carry specific source-review evidence. Focused/full CI and remaining external contracts are pending.
 
 ## Agent assignments
 
@@ -101,7 +101,7 @@ Wave 1 closes when every applicable path has source evidence or a justified disp
 
 Later waves additionally require:
 - Every confirmed in-scope defect fixed, or explicit blocker recorded and escalated.
-- Every direct Commerce dependency contract checked.
+- Every direct Commerce dependency's consumed contract checked; historical COMMERCE.tsv REVIEWED status records consumer-side inspection only unless direct upstream source verification is explicitly noted.
 - All regression, architecture, PHPStan, Rector, Pint, dependency audit, integration, PostgreSQL/real-driver, full Pest and browser checks verified at final head.
 - No backward compatibility, legacy paths, workaround or backfill; preserve valid runtime resilience.
 - No merge without owner approval.

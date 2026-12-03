@@ -4,7 +4,7 @@ Continue existing PR #8 in AIArmada/ilmu360, target refactor, using the current 
 
 ## Mandatory wave gate
 
-Wave 1 is active: lead auditor alone reviews all applicable Ilmu360 code, records coverage and accumulates findings. Do not delegate, claim or implement tickets; do not modify production code. READY means a prepared specification, not permission to implement. Release Wave 2 only after Wave 1 coverage is complete and the owner directs implementation. Wave 3 is independent review and verification.
+Wave 1 independent review rounds concluded. Owner authorized Wave 1.5 only: correct existing PR baseline regressions, reconcile tracker and verify behavioral CI on exact head. READY remains a prepared Wave 2 specification, not permission to implement. Do not claim general Wave 2 tickets or merge. Release Wave 2 only after baseline and outstanding contracts are independently verified and the owner directs implementation. Wave 3 is independent review and verification.
 
 ## Roles
 

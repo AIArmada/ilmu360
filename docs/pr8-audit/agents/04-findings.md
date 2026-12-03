@@ -2,7 +2,7 @@
 
 Scope: [file inventory](04.tsv). Baseline: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`.
 
-Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](../REMEDIATIONS.md); use [CHANGED_PATHS.tsv](../CHANGED_PATHS.tsv) and [COMMITS.tsv](../COMMITS.tsv) to trace evidence. No new finding is claimed here at initialization.
+Status: Wave 1 findings recorded; independent reconciliation is scope-limited. Wave 1.5 behavioral verification pending; Wave 2 remains locked. See the implementation queue and verification ledger.
 
 ## Findings
 

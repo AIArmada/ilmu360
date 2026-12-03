@@ -2,7 +2,7 @@
 
 Scope: [file inventory](05.tsv). Baseline: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`.
 
-Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](../REMEDIATIONS.md); use [CHANGED_PATHS.tsv](../CHANGED_PATHS.tsv) and [COMMITS.tsv](../COMMITS.tsv) to trace evidence. Historical fixes remain separate from lead-auditor findings.
+Status: Wave 1 findings recorded. Round 1–4 reconciliation and Wave 1.5 verification are scope-limited; Wave 2 remains locked.
 
 ## Findings
 
@@ -40,3 +40,7 @@ All 17 files in app/Features/Community inspected at `0b8c3c06b6390d72d0b9f8b4f51
 - Evidence and consequence. `app/Features/ShareTracking/Actions/MemberProfiles/EnsureMemberAffiliateProfileAction.php::refreshMarkedMemberSnapshot, createCanonicalAffiliateForOwner`, `CreateLandingAttributionAction.php`, `TouchPassiveNavigationAttributionAction.php`, `app/Features/ShareTracking/Services/AffiliatesShareTrackingService.php::revokeGuestCredentials, createOrReuseAffiliateLinkInTransaction, deleteUserTracking`, and `app/Features/Engagement/Actions/ManageEngagementAccountLifecycleAction.php::detach` discard Eloquent `save()` / `delete()` return values. A vetoed save in `revokeGuestCredentials()` silently leaves an active guest credential during account deletion; vetoed saves in profile/link/attribution writers report success without persisting state.
 - Implementation. Assert `save()` and `delete()` return `true` across these writers, throwing a `RuntimeException` inside the owning transaction to roll back cleanly on veto.
 - Regression. Add model-veto tests for `EnsureMemberAffiliateProfileAction`, `AffiliatesShareTrackingService::revokeGuestCredentials` and `deleteUserTracking`, and `ManageEngagementAccountLifecycleAction::detach`. Source-confirmed. Runtime verification pending.
+
+### Wave 1.5 source reconciliation
+
+Re-reviewed 2 reopened inventory entries at `7a76c5576e9688bcb4a67e1ffd1fbec4cdd270e8` with exact baseline blob matches. Updated TSV records specific evidence. Runtime verification pending; no Wave 2 ticket claimed.

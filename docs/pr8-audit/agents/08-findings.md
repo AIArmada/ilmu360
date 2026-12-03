@@ -2,7 +2,7 @@
 
 Scope: [file inventory](08.tsv). Baseline: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`.
 
-Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](../REMEDIATIONS.md); use [CHANGED_PATHS.tsv](../CHANGED_PATHS.tsv) and [COMMITS.tsv](../COMMITS.tsv) to trace evidence. No new finding is claimed here at initialization.
+Status: Wave 1 findings recorded. Round 1–4 reconciliation and Wave 1.5 verification are scope-limited; Wave 2 remains locked.
 
 ## Findings
 
@@ -58,3 +58,7 @@ Inspected all 25 feature source/manifest files, config/app.php supported locales
 - Evidence and consequence. `app/Features/References/Actions/ChangeReferenceStatusAction.php::handle`, `ApplyReferenceContributionAction.php::handle`, and `DeleteReferenceAction.php::handle` discard the boolean return values of `$reference->forceFill($attributes)->save()`, `$reference->save()`, and `$reference->delete()`. A vetoed model event leaves the reference unchanged while callers proceed as if the status transition, contribution update, or deletion succeeded.
 - Implementation. Assert `save()` and `delete()` return `true` in all three actions, throwing a `RuntimeException` on veto to roll back enclosing transactions cleanly.
 - Regression. Add model-veto tests for `ChangeReferenceStatusAction`, `ApplyReferenceContributionAction`, and `DeleteReferenceAction`. Source-confirmed. Runtime verification pending.
+
+### Wave 1.5 source reconciliation
+
+Re-reviewed 14 reopened inventory entries at `7a76c5576e9688bcb4a67e1ffd1fbec4cdd270e8` with exact baseline blob matches. Updated TSV records specific evidence. Runtime verification pending; no Wave 2 ticket claimed.

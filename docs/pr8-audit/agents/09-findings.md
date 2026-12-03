@@ -2,7 +2,7 @@
 
 Scope: [file inventory](09.tsv). Baseline: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`.
 
-Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](../REMEDIATIONS.md); use [CHANGED_PATHS.tsv](../CHANGED_PATHS.tsv) and [COMMITS.tsv](../COMMITS.tsv) to trace evidence. Historical fixes remain separate from lead-auditor findings.
+Status: Wave 1 findings recorded. Round 1–4 reconciliation and Wave 1.5 verification are scope-limited; Wave 2 remains locked.
 
 ## Findings
 
@@ -99,3 +99,7 @@ All 33 files in app/Features/SlugRedirects were inspected at `331f1adfa9052a1138
 ### Wave 1 checkpoint — SavedSearches
 
 All 31 files inspected at `91eaafaebf62da83e3387d1f12e787b56565f736`, including actions, API contracts, snapshot reader, HTTP, Livewire, view, policy, provider, routes and executor. A09-001 previously recorded; A09-003 through A09-006 are additional findings. Examined shared ShareTracking recorder, canonical discovery keys/rules, existing saved-search test contracts and table migration. Keyword-only create-form behavior is deliberately tested and is not a finding. Related event hydration and public-state issue A02-001 tracked separately. Source coverage remains open for cross-feature lifecycle, dependency and end-to-end verification.
+
+### Wave 1.5 source reconciliation
+
+Re-reviewed 5 reopened inventory entries at `7a76c5576e9688bcb4a67e1ffd1fbec4cdd270e8` with exact baseline blob matches. Updated TSV records specific evidence. Runtime verification pending; no Wave 2 ticket claimed.

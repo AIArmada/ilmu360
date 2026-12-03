@@ -99,7 +99,7 @@ READY → CLAIMED → IMPLEMENTED → REVIEWED → VERIFIED. BLOCKED or CHANGES_
 
 ## Audit checkpoint
 
-Wave 1 is complete (5,072/5,072 tracked paths accounted for: 3,553 REVIEWED, 1,519 NOT_APPLICABLE; 0 PENDING, 0 IN_PROGRESS). All 68 tickets are source-level specifications held for Wave 2. Existing tests attempted in Wave 1 and their limitations are recorded in VERIFICATION.md.
+All 5,072 baseline paths have recorded dispositions (3,553 REVIEWED, 1,519 NOT_APPLICABLE; 0 PENDING, 0 IN_PROGRESS). Wave 1.5 re-reviewed 30 previously contradictory/unfinished entries with matching blobs and specific evidence. This is not exhaustive independent certification. All 68 tickets are source-level specifications held for Wave 2. Existing tests attempted in Wave 1 and their limitations are recorded in VERIFICATION.md.
 
 ## Implementation agent prompt
 
@@ -125,4 +125,6 @@ After Wave 2 release, read this queue and the linked ticket specifications. Impl
 - R1-PR-006: normalize configured public sharing origins; verify deployment requirements, reject untrusted hosts/schemes/ports; do not rely on request host alone.
 - A08-002/A13-002: operation-specific cleanup, immutable audit snapshots and rollback-safe file movement; preserve after-commit physical deletion. Pinned Laravel pre-mutation callbacks already synchronous.
 
-Outstanding: reopened inventory entries, CI on corrected baseline, mobile/deployment and upstream contracts, production exposure verification for A14-001 and A03-011. No authorization for Wave 2.
+Outstanding: CI on corrected baseline, mobile/deployment and upstream contracts, production exposure verification for A14-001 and A03-011. No authorization for Wave 2.
+
+R1-PR-004 specific source case: InspirationPolicy::viewAny permits list access but view denies inactive records for accounts outside super_admin/admin/moderator. User::hasApplicationAdminAccess accepts any global role assignment; EnsureAdminApiAccess and EnsureAdminMcpAccess use that broader gate. InspirationResource has no visibility query override; ResourceIntrospection uses per-record policy. The PR's page-level abort can reject otherwise valid active results when a page contains inactive records. Add a non-moderator global-role actor regression for mixed active/inactive results and accurate counts; preserve explicit actor semantics for HTTP and MCP. Scope only demonstrated resource mismatches, not a new generic authorization framework. Behavioral reproduction pending; hold implementation until authorized.

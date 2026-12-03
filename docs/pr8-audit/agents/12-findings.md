@@ -2,7 +2,7 @@
 
 Scope: [file inventory](12.tsv). Baseline: `c108b2a16fa0342436f33f07f52d48fc3e8596f1`.
 
-Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](../REMEDIATIONS.md); use [CHANGED_PATHS.tsv](../CHANGED_PATHS.tsv) and [COMMITS.tsv](../COMMITS.tsv) to trace evidence. No new finding is claimed here at initialization.
+Status: Wave 1 findings recorded. Round 1–4 reconciliation and Wave 1.5 verification are scope-limited; Wave 2 remains locked.
 
 ## Findings
 
@@ -52,3 +52,7 @@ Inspected all 24 feature source/manifest files plus the relevant documentation l
 - Evidence and consequence. Laravel MCP 1.3.0 registers a public POST via `Mcp::oauthRoutes` in `routes/ai.php`; the registrar does not apply throttling. `app/Platform/Mcp/EntryPoints/Http/OAuthRegisterController.php::__invoke` allocates a persistent Passport client on each accepted request. Its existing body and URI limits constrain one client but do not bound client rows created over time.
 - Implementation. Attach a dedicated network-identity limiter to the canonical public registration route, before validation and database writes. Use the trusted proxy boundary and an atomic configured cache-backed limiter. Preserve discovery metadata, PKCE clients, Laravel's error format and legitimate first-time registration. Keep scope validation coordinated with A12-003.
 - Regression. Confirm allowed registrations complete, over-budget requests create no client and receive a retryable rate limit response, different client networks use independent budgets, and expiry restores valid registration. Retain current URI-list validation tests. Runtime verification pending. [Pinned registrar](https://github.com/laravel/mcp/blob/v1.3.0/src/Server/Registrar.php)
+
+### Wave 1.5 source reconciliation
+
+Re-reviewed 9 reopened inventory entries at `7a76c5576e9688bcb4a67e1ffd1fbec4cdd270e8` with exact baseline blob matches. Updated TSV records specific evidence. Runtime verification pending; no Wave 2 ticket claimed.
