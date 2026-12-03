@@ -13,6 +13,9 @@ use App\Features\Membership\Api\MembershipInvitationDetail;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Platform\Models\MorphModelResolver;
+use App\Features\Membership\Models\MemberInvitation;
+use App\Models\User;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -127,17 +130,22 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         ));
     }
 
-    public function accept(string $invitationId, string $accountId): MembershipInvitationDetail
+    public function accept(string $invitationId, string $accountId, string $token): MembershipInvitationDetail
     {
+        if (! Str::isUuid($invitationId) || ! Str::isUuid($accountId)) {
+            throw ValidationException::withMessages(['invitation' => 'This invitation is no longer valid.']);
+        }
+
         $invitation = $this->query()->findOrFail($invitationId);
 
-        if (! $invitation instanceof MembershipInvitation) {
+        if (! $invitation instanceof MemberInvitation) {
             throw new RuntimeException('The member invitation model must extend the package invitation.');
         }
 
         $this->acceptSubjectMemberInvitation->handle(
             $invitation,
-            $this->account($accountId),
+            User::query()->findOrFail($accountId),
+            $token,
         );
 
         return MembershipValueMapper::invitation($this->query()->findOrFail($invitationId));

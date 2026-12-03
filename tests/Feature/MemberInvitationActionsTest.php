@@ -18,11 +18,17 @@ use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Membership\Services\MemberRoleCatalog;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
+    Str::createRandomStringsUsing(static fn (int $length): string => str_repeat('a', $length));
+});
+
+afterEach(function (): void {
+    Str::createRandomStringsNormally();
 });
 
 it('creates a member invitation with the requested subject and role', function () {
@@ -96,9 +102,9 @@ it('rejects acceptance for protected ownership invitations even if the row alrea
         'role' => 'owner',
         'invited_by' => $inviter->getKey(),
     ]);
-    $invitation->issue('stale-owner-invitation')->save();
+    $invitation->issue(str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))))->save();
 
-    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee))
+    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)))))
         ->toThrow(ValidationException::class);
 });
 
@@ -120,7 +126,7 @@ it('accepts a member invitation and routes membership through the shared scoped 
         now()->addWeek(),
     );
 
-    app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee);
+    app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))));
 
     $invitation->refresh();
 
@@ -149,7 +155,7 @@ it('rejects expired invitations', function () {
 
     $this->travel(2)->minutes();
 
-    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee))
+    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)))))
         ->toThrow(ValidationException::class);
 });
 
@@ -172,7 +178,7 @@ it('rejects revoked invitations', function () {
     app(RevokeInvitationAction::class)->handle($invitation, $inviter);
 
     expect($invitation->fresh()->status)->toBe(InvitationStatus::Revoked)
-        ->and(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh(), $invitee))->toThrow(ValidationException::class);
+        ->and(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh(), $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)))))->toThrow(ValidationException::class);
 });
 
 it('rejects reused invitations after they have already been accepted', function () {
@@ -193,9 +199,9 @@ it('rejects reused invitations after they have already been accepted', function 
         now()->addWeek(),
     );
 
-    app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee);
+    app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))));
 
-    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh(), $invitee))
+    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh(), $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)))))
         ->toThrow(ValidationException::class);
 });
 
@@ -215,8 +221,8 @@ it('rejects email invitation acceptance for users without an email address', fun
         now()->addWeek(),
     );
 
-    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee))
-        ->toThrow(RuntimeException::class, 'Invitation recipient identity could not be verified.');
+    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)))))
+        ->toThrow(ValidationException::class);
 });
 
 it('delivers and accepts a custom-channel invitation for an account without email', function () {
@@ -244,7 +250,7 @@ it('delivers and accepts a custom-channel invitation for an account without emai
     app(InvitationChannelManager::class)->registerChannel($channel)->registerVerifier($verifier);
 
     $invitation = app(InviteSubjectMember::class)->handle($institution, 'sms', $recipient, 'viewer', $inviter);
-    app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee);
+    app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))));
 
     expect($invitation->fresh()->isAccepted())->toBeTrue();
 });
@@ -267,7 +273,7 @@ it('rejects acceptance when the invited subject no longer exists', function () {
 
     app(DeleteInstitutionAction::class)->handle($institution);
 
-    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh() ?? $invitation, $invitee))
+    expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation->fresh() ?? $invitation, $invitee, str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)))))
         ->toThrow(ValidationException::class);
 });
 
@@ -337,4 +343,22 @@ it('does not deliver an email invitation before its transaction commits', functi
     );
 
     expect($notification->afterCommit)->toBeTrue();
+});
+
+it('rejects an unverified mailbox and a mismatched invitation token', function (): void {
+    $institution = Institution::factory()->create();
+    $inviter = User::factory()->create();
+    $invitee = User::factory()->unverified()->create();
+    $invitation = app(InviteSubjectMember::class)->handle($institution, 'email', $invitee->email, 'viewer', $inviter);
+    $token = str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)));
+    $action = app(AcceptSubjectMemberInvitation::class);
+
+    expect(fn () => $action->handle($invitation, $invitee, $token))->toThrow(ValidationException::class);
+    $invitee->markEmailAsVerified();
+    expect(fn () => $action->handle($invitation, $invitee, 'wrong'))->toThrow(ValidationException::class)
+        ->and($institution->members()->whereKey($invitee->getKey())->exists())->toBeFalse()
+        ->and($invitation->fresh()->isAccepted())->toBeFalse();
+
+    $action->handle($invitation, $invitee, $token);
+    expect($invitation->fresh()->isAccepted())->toBeTrue();
 });

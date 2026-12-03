@@ -308,14 +308,19 @@ it('writes the invitation lifecycle through the invitation boundary', function (
     $invitations = app(MembershipInvitations::class);
     $institutionId = (string) $institution->getKey();
 
-    $invited = $invitations->invite(
+    \Illuminate\Support\Str::createRandomStringsUsing(static fn (int $length): string => str_repeat('a', $length));
+    try {
+        $invited = $invitations->invite(
         MemberSubjectType::Institution,
         $institutionId,
         EmailInvitationChannel::CHANNEL,
         'Boundary-Invitee@example.com',
         'admin',
         (string) $inviter->getKey(),
-    );
+        );
+    } finally {
+        \Illuminate\Support\Str::createRandomStringsNormally();
+    }
 
     expect($invited->recipient)->toBe('boundary-invitee@example.com')
         ->and($invited->role)->toBe('admin')
@@ -330,7 +335,7 @@ it('writes the invitation lifecycle through the invitation boundary', function (
             (string) $inviter->getKey(),
         ))->toThrow(ValidationException::class);
 
-    $accepted = $invitations->accept($invited->id, (string) $invitee->getKey());
+    $accepted = $invitations->accept($invited->id, (string) $invitee->getKey(), str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))));
 
     expect($accepted->status)->toBe('accepted')
         ->and($institution->members()->whereKey($invitee->getKey())->exists())->toBeTrue();

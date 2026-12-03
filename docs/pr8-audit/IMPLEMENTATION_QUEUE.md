@@ -36,7 +36,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-007 | 03 | Medium | Bound profile phone and prayer-institution inputs | IMPLEMENTED | [Specification](agents/03-findings.md#a03-007--bound-profile-phone-and-prayer-institution-inputs) |
 | A03-008 | 03 | Low | Remove unused Identity authentication request implementations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
 | A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | READY | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
-| A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | READY | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
+| A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | IMPLEMENTED | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
 | A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
 | A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | IMPLEMENTED | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
 | A03-011 | 03 | High | Serve membership evidence through an authorized private path | READY | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
@@ -178,3 +178,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A03-008: removed both unused Identity authentication requests after the Wave 1 reference audit and review of changed paths since that baseline (no new runtime references); retain Fortify and API action validation. CI pending.
 
 - A08-004: preview resolves unique references via a per-invocation cloned resolver and memoizes fresh/stale day and monthly reads, invalidating after provider writes; no cross-invocation memo. Warm daily cache regression added; CI pending.
+
+- A03-010: invitation acceptance requires the original token, locks and rechecks actor/subject/invitation, enforces verified email and non-owner policy; raw capability stored in session, not public Livewire state. Action and seam regressions adapted; CI pending.
