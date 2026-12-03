@@ -271,7 +271,7 @@ it('rejects JAKIM mirror redirects without following the supplied location', fun
 });
 
 it('does not expose JAKIM mirror transport errors through provider exceptions', function (): void {
-    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('sensitive request details'));
+    Http::fake(fn () => throw new Illuminate\Http\Client\ConnectionException('sensitive request details'));
 
     expect(fn () => app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery()))->toThrow(ProviderUnavailable::class, 'JAKIM mirror request failed.');
     try {

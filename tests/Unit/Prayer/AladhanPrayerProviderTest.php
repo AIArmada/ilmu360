@@ -169,7 +169,7 @@ it('rejects Aladhan redirects without following the supplied location', function
 });
 
 it('does not expose Aladhan transport errors through provider exceptions', function (): void {
-    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('sensitive request details'));
+    Http::fake(fn () => throw new Illuminate\Http\Client\ConnectionException('sensitive request details'));
 
     expect(fn () => app(AladhanPrayerProvider::class)->dailyPrayers(aladhanQuery()))->toThrow(ProviderUnavailable::class, 'Aladhan request failed.');
     try {

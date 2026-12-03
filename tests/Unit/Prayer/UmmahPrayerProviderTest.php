@@ -345,7 +345,7 @@ it('rejects Ummah redirects without following the supplied location', function (
 });
 
 it('does not expose Ummah transport errors through provider exceptions', function (): void {
-    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('sensitive request details'));
+    Http::fake(fn () => throw new Illuminate\Http\Client\ConnectionException('sensitive request details'));
 
     expect(fn () => app(UmmahPrayerProvider::class)->dailyPrayers(ummahQuery()))->toThrow(ProviderUnavailable::class, 'Ummah request failed.');
     try {
