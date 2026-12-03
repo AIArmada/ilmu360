@@ -22,6 +22,7 @@ use Mockery\MockInterface;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 beforeEach(function (): void {
+    \Illuminate\Support\Facades\Storage::fake(\App\Platform\Media\MediaEvidence::PRIVATE_DISK);
     $this->seed(RoleSeeder::class);
     $this->seed(PermissionSeeder::class);
 });
@@ -360,4 +361,33 @@ it('batches membership application subjects and reuses their presentation', func
     } finally {
         DB::disableQueryLog();
     }
+});
+
+it('serves membership evidence only to the applicant or authorized reviewer', function (): void {
+    $disk = \App\Platform\Media\MediaEvidence::PRIVATE_DISK;
+    \Illuminate\Support\Facades\Storage::fake('public');
+    $applicant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('moderator');
+    $stranger = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $claim = MembershipApplication::factory()->for($institution, 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $otherClaim = MembershipApplication::factory()->for($institution, 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $media = $claim->addMedia(UploadedFile::fake()->image('private.png'))->toMediaCollection('evidence');
+
+    expect($media->disk)->toBe($disk)->and($media->conversions_disk)->toBe($disk);
+    \Illuminate\Support\Facades\Storage::disk($disk)->assertExists($media->getPathRelativeToRoot());
+    \Illuminate\Support\Facades\Storage::disk('public')->assertMissing($media->getPathRelativeToRoot());
+
+    $url = $media->getUrl();
+    expect($url)->toContain('/bukti/')->not->toContain('/storage/');
+    $this->getJson($url)->assertUnauthorized();
+    $this->actingAs($stranger)->get($url)->assertNotFound();
+    $this->actingAs($applicant)->get($url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    $this->actingAs($applicant)->get(route('membership-applications.evidence.download', ['applicationId' => $otherClaim->getKey(), 'mediaId' => $media->getKey()]))->assertNotFound();
+    $this->actingAs($reviewer)->get($url)->assertOk();
+    $this->actingAs($applicant)->get($media->getAvailableUrl(['thumb']))->assertOk();
+
+    $detail = app(MembershipApplications::class)->find((string) $claim->getKey());
+    expect($detail->evidence[0]->url)->toBe($url);
 });

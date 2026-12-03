@@ -12,6 +12,14 @@ class MediaUrlGenerator extends DefaultUrlGenerator
     #[\Override]
     public function getUrl(): string
     {
+        if ($this->media?->model_type === 'membership_application' && $this->media->collection_name === MediaEvidence::COLLECTION) {
+            return route('membership-applications.evidence.download', [
+                'applicationId' => $this->media->model_id,
+                'mediaId' => $this->media->getKey(),
+                'preview' => $this->conversion !== null ? 1 : 0,
+            ]);
+        }
+
         $lifetimeMinutes = max(1, (int) config('media-library.temporary_url_default_lifetime', 5));
 
         if (! $this->shouldUseTemporaryUrl()) {

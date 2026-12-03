@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Persistence\CacheVersionStore;
 use AIArmada\Membership\Models\MembershipApplication as BaseMembershipApplication;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Platform\Auditing\AuditsModelChanges;
+use App\Platform\Media\MediaEvidence;
 use Database\Factories\MembershipApplicationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -54,7 +55,8 @@ class MembershipApplication extends BaseMembershipApplication implements Auditab
     {
         $this->addMediaCollection('evidence')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
-            ->useDisk(config('media-library.disk_name'));
+            ->useDisk(MediaEvidence::PRIVATE_DISK)
+            ->storeConversionsOnDisk(MediaEvidence::PRIVATE_DISK);
     }
 
     public function registerMediaConversions(?Media $media = null): void

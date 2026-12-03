@@ -77,7 +77,7 @@ final readonly class MembershipValueMapper
                 ->map(static fn (Media $media): MembershipApplicationEvidence => new MembershipApplicationEvidence(
                     id: (string) $media->getKey(),
                     name: $media->name !== '' ? $media->name : $media->file_name,
-                    url: $media->getAvailableUrl(['thumb']) ?: $media->getUrl(),
+                    url: $media->getUrl(),
                 ))
                 ->all()
             : [];

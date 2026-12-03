@@ -39,7 +39,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | IMPLEMENTED | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
 | A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
 | A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | IMPLEMENTED | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
-| A03-011 | 03 | High | Serve membership evidence through an authorized private path | READY | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
+| A03-011 | 03 | High | Serve membership evidence through an authorized private path | IMPLEMENTED | [Specification](agents/03-findings.md#a03-011--serve-membership-evidence-through-an-authorized-private-path) |
 | A12-003 | 12 | High | Check the Passport MCP scope before converting the principal | IMPLEMENTED | [Specification](agents/12-findings.md#a12-003--check-the-passport-mcp-scope-before-converting-the-principal) |
 | A12-004 | 12 | Medium | Apply a write budget to OAuth client registration | IMPLEMENTED | [Specification](agents/12-findings.md#a12-004--apply-a-write-budget-to-oauth-client-registration) |
 | A07-001 | 07 | Medium | Serialize canonical organization status without casting its enum | IMPLEMENTED | [Specification](agents/07-findings.md#a07-001--serialize-canonical-organization-status-without-casting-its-enum) |
@@ -182,3 +182,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A03-010: invitation acceptance requires the original token, locks and rechecks actor/subject/invitation, enforces verified email and non-owner policy; raw capability stored in session, not public Livewire state. Action and seam regressions adapted; CI pending.
 
 - A03-004: mobile Google exchange accepts only ID-token-shaped signed credentials through pinned Socialite JWT verifier; API request renamed to id_token without compatibility path. Offline signed token, issuer/audience/expiry and opaque-token tests added; native clients must adopt new request contract. CI pending.
+
+- A03-011: membership evidence originals/conversions use private disk; URL generation centrally points to authenticated, applicant/reviewer-scoped streaming endpoint for web, API and MCP representations. Existing externally hosted public files require operational removal; no migration/backfill added. Regression added, CI pending.
