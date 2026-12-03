@@ -8,6 +8,7 @@ use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestin
 use App\Features\Communications\Api\NotificationChannel;
 use App\Features\Communications\Support\Recipient\NotificationRecipientSnapshot;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class SyncSystemEmailDestinationAction
 {
@@ -43,19 +44,20 @@ final class SyncSystemEmailDestinationAction
             'metadata' => ['source' => 'account_email'],
         ];
 
-        if ($current instanceof CommunicationDestination) {
-            $current->forceFill($attributes)->save();
-            $keepId = $current->getKey();
-        } else {
+        if (! $current instanceof CommunicationDestination) {
             $current = new CommunicationDestination;
             $current->forceFill([
                 ...$recipientKeys,
                 'channel' => NotificationChannel::Email->value,
                 'address' => $recipient->email,
-                ...$attributes,
-            ])->save();
-            $keepId = $current->getKey();
+            ]);
         }
+
+        if (! $current->forceFill($attributes)->save()) {
+            throw new RuntimeException('System email destination was not persisted.');
+        }
+
+        $keepId = $current->getKey();
 
         CommunicationDestination::query()
             ->where($recipientKeys)

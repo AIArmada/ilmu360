@@ -8,7 +8,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 |---|---|---|---|---|---|
 | A09-001 | 09 | Medium | Reject vetoed saved-search creation before attribution | IMPLEMENTED | [Specification](agents/09-findings.md#a09-001) |
 | A10-001 | 10 | Medium | Remove obsolete currency configuration branch from USD budget | IMPLEMENTED | [Specification](agents/10-findings.md#a10-001) |
-| A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | READY | [Specification](agents/13-findings.md#a13-001) |
+| A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | IMPLEMENTED | [Specification](agents/13-findings.md#a13-001) |
 | A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | IMPLEMENTED | [Specification](agents/09-findings.md#a09-002) |
 | A05-001 | 05 | Medium | Prevent future decision timestamps bypassing community release delay | IMPLEMENTED | [Specification](agents/05-findings.md#a05-001) |
 | A10-002 | 10 | Medium | Reject malformed successful GitHub issue creation responses | READY | [Specification](agents/10-findings.md#a10-002) |
@@ -49,7 +49,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A04-006 | 04 | Medium | Keep participant search terms out of the export audit URL | READY | [Specification](agents/04-findings.md#a04-006--keep-participant-search-terms-out-of-the-export-audit-url) |
 | A04-007 | 04 | Medium | Page user registration history directly in SQL | READY | [Specification](agents/04-findings.md#a04-007--page-user-registration-history-directly-in-sql) |
 | A01-001 | 01 | High | Restore event ownership through the correct account lifecycle scope | READY | [Specification](agents/01-findings.md#a01-001--restore-event-ownership-through-the-correct-account-lifecycle-scope) |
-| A10-004 | 10 | Medium | Require persisted notification preferences before cleanup and success | READY | [Specification](agents/10-findings.md#a10-004--require-persisted-notification-preferences-before-cleanup-and-success) |
+| A10-004 | 10 | Medium | Require persisted notification preferences before cleanup and success | IMPLEMENTED | [Specification](agents/10-findings.md#a10-004--require-persisted-notification-preferences-before-cleanup-and-success) |
 | A01-002 | 01 | Medium | Check Eloquent persistence outcomes across Events authoring, moderation, series, and escalation writers | READY | [Specification](agents/01-findings.md#a01-002--check-eloquent-persistence-outcomes-across-events-authoring-moderation-series-and-escalation-writers) |
 | A01-003 | 01 | Medium | Chunk recipient hydration, enforce morph scope, and bound saved-search fan-out in EventNotificationService | READY | [Specification](agents/01-findings.md#a01-003--chunk-recipient-hydration-enforce-morph-scope-and-bound-saved-search-fan-out-in-eventnotificationservice) |
 | A01-004 | 01 | Medium | Defer change-announcement notifications until outer commit and validate replacement chain UUIDs | READY | [Specification](agents/01-findings.md#a01-004--defer-change-announcement-notifications-until-outer-commit-and-validate-replacement-chain-uuids) |

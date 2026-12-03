@@ -805,3 +805,29 @@ it('uses direct public CDN URLs for public S3 media when AWS_URL is configured a
     config()->set('filesystems.disks.s3.visibility', 'private');
     expect($generator->exposeShouldUseTemporaryUrl())->toBeTrue();
 });
+
+it('signs and caches private media using the same positive lifetime', function (): void {
+    $this->travelTo(Carbon::parse('2026-06-01 00:00:00', 'UTC'));
+    config()->set('filesystems.disks.s3.visibility', 'private');
+    config()->set('media-library.temporary_url_default_lifetime', 0);
+
+    $media = new Spatie\MediaLibrary\MediaCollections\Models\Media;
+    $media->forceFill(['id' => (string) str()->uuid(), 'disk' => 's3']);
+    $generator = Mockery::mock(App\Platform\Media\MediaUrlGenerator::class)->makePartial()->shouldAllowMockingProtectedMethods();
+    $generator->setMedia($media);
+    $generator->shouldReceive('mediaFileIsMissing')->andReturn(false);
+    $generator->shouldReceive('getTemporaryUrl')->andReturnUsing(static fn (DateTimeInterface $expires): string => 'https://example.test/media?expires='.$expires->getTimestamp());
+
+    $first = $generator->getUrl();
+    expect($first)->toBe('https://example.test/media?expires='.now()->addMinute()->getTimestamp())
+        ->and($generator->getUrl())->toBe($first);
+
+    $this->travel(31)->seconds();
+    expect($generator->getUrl())->not->toBe($first);
+
+    config()->set('media-library.temporary_url_default_lifetime', 5);
+    $longer = $generator->getUrl();
+    expect($longer)->toBe('https://example.test/media?expires='.now()->addMinutes(5)->getTimestamp());
+    config()->set('media-library.temporary_url_default_lifetime', 2);
+    expect($generator->getUrl())->toBe('https://example.test/media?expires='.now()->addMinutes(2)->getTimestamp());
+});

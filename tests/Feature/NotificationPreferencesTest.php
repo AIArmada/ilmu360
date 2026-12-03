@@ -310,3 +310,37 @@ it('fails closed for malformed notification preference account identifiers', fun
 
     app(App\Features\Communications\Actions\UpdateNotificationLocaleAction::class)->handle('invalid-account', 'en');
 });
+
+it('rolls back notification settings when a family preference write is vetoed', function (): void {
+    $user = User::factory()->create();
+    $settings = app(AccountNotificationPreferences::class);
+    $id = (string) $user->getKey();
+    $settings->save($id, ['settings' => ['quiet_hours_start' => '21:00']]);
+
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference::class, static function ($preference): ?bool {
+        return $preference->scope_key === 'event_updates' ? false : null;
+    });
+
+    expect(fn () => $settings->save($id, [
+        'settings' => ['quiet_hours_start' => '22:00'],
+        'families' => ['event_updates' => ['enabled' => false]],
+    ]))->toThrow(RuntimeException::class, 'Notification preference was not persisted.')
+        ->and($settings->stateFor($id)['settings']['quiet_hours_start'])->toBe('21:00:00');
+});
+
+it('retains the previous email destination when its replacement is vetoed', function (): void {
+    $user = User::factory()->create(['email' => 'original@example.test']);
+    $settings = app(AccountNotificationPreferences::class);
+    $id = (string) $user->getKey();
+    $settings->stateFor($id);
+    $user->forceFill(['email' => 'replacement@example.test'])->saveQuietly();
+
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.CommunicationDestination::class, static fn (): bool => false);
+
+    expect(fn () => $settings->syncSystemEmailDestination($id))
+        ->toThrow(RuntimeException::class, 'System email destination was not persisted.');
+
+    $destinations = CommunicationDestination::query()->where('recipient_id', $id)->where('channel', 'email')->get();
+    expect($destinations)->toHaveCount(1)
+        ->and($destinations->first()?->address)->toBe('original@example.test');
+});

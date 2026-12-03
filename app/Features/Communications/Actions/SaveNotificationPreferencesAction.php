@@ -14,6 +14,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class SaveNotificationPreferencesAction
 {
@@ -58,7 +59,7 @@ final readonly class SaveNotificationPreferencesAction
         $settingsInput = Arr::get($payload, 'settings', []);
 
         $metadata = is_array($setting->metadata) ? $setting->metadata : [];
-        $setting->forceFill([
+        if (! $setting->forceFill([
             'locale' => (string) ($setting->locale ?: app()->getLocale()),
             'timezone' => NotificationPreferenceNormalizer::userTimezone($recipient->timezone),
             'quiet_hours_start' => NotificationPreferenceNormalizer::time(Arr::get($settingsInput, 'quiet_hours_start', $setting->quiet_hours_start)),
@@ -66,7 +67,9 @@ final readonly class SaveNotificationPreferencesAction
             'metadata' => array_replace($metadata, [
                 'channels' => NotificationPreferenceNormalizer::channels(Arr::get($settingsInput, 'channels', $metadata['channels'] ?? null)),
             ]),
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Notification settings were not persisted.');
+        }
 
         $rules = CommunicationPreference::query()
             ->where('recipient_type', $recipient->recipientType)

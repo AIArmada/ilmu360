@@ -6,6 +6,7 @@ namespace App\Features\Communications\Actions;
 
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final class SyncNotificationPreferenceAction
 {
@@ -22,12 +23,16 @@ final class SyncNotificationPreferenceAction
         if (! $preference instanceof CommunicationPreference) {
             $preference = new CommunicationPreference;
             $preference->forceFill(array_merge($match, $values));
-            $preference->save();
+            if (! $preference->save()) {
+                throw new RuntimeException('Notification preference was not persisted.');
+            }
 
             return $preference;
         }
 
-        $preference->update($values);
+        if (! $preference->update($values)) {
+            throw new RuntimeException('Notification preference was not persisted.');
+        }
 
         return $preference;
     }
