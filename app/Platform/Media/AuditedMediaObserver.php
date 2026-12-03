@@ -29,6 +29,7 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
 
     public function auditCreated(Media $media): void
     {
+        app(MediaCollectionSync::class)->removeFilesOnRollback($media);
         $owner = $this->resolveAuditableOwner($this->resolveCurrentOwner($media));
 
         if (! $owner instanceof Model) {

@@ -202,3 +202,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A02-002: holder lookup matches the user morph type and identifier; renderless save/going actions hydrate only authorization and engagement state, and Alpine controls react to the returned properties. Full graph loaded on actual renders. CI/browser verification pending.
 
 - A03-016: batch effective reward version lookup; exclude enrolled programs in SQL, reuse outcome results and stream receipt checks in batches of 500. Planner bucket and agenda pages query bounded rows, with stable date and id order; dashboard summary reads bounded totals. Regression added; CI pending.
+
+A13-002 final source review: register rollback cleanup at the actual synchronous media creation event instead of inferring new rows from collection differences. Serialize shared media sync operations under the target row lock; make staged replacements use a unique filename. Regression added for failed direct media write isolation.

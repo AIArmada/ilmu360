@@ -158,3 +158,23 @@ it('removes a directly stored single file when its transaction rolls back', func
         ->and(Storage::disk('public')->exists($path))->toBeFalse()
         ->and($institution->fresh()->getMedia('logo'))->toBeEmpty();
 });
+
+
+it('cleans only the actual new media after a failed write and keeps committed files', function (): void {
+    $institution = Institution::factory()->create();
+    $existing = $institution->addMedia(fakeGeneratedImageUpload('old.png', 800, 800))->toMediaCollection('gallery');
+    $existingPath = $existing->getPathRelativeToRoot();
+    $newPath = null;
+
+    expect(function () use ($institution, &$newPath): void {
+        app(MediaCollectionSync::class)->cleanUpFailedWrites($institution, function () use ($institution, &$newPath): void {
+            $new = $institution->addMedia(fakeGeneratedImageUpload('new.png', 800, 800))->toMediaCollection('gallery');
+            $newPath = $new->getPathRelativeToRoot();
+            throw new RuntimeException('failed media write');
+        });
+    })->toThrow(RuntimeException::class, 'failed media write')
+        ->and($newPath)->not->toBeNull()
+        ->and(Storage::disk('public')->exists($newPath))->toBeFalse()
+        ->and(Storage::disk('public')->exists($existingPath))->toBeTrue()
+        ->and($institution->fresh()->getMedia('gallery'))->toHaveCount(1);
+});
