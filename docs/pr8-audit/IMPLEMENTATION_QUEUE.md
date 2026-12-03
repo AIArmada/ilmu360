@@ -33,7 +33,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A04-003 | 04 | Medium | Roll back registration deletion when a dependent delete is vetoed | IMPLEMENTED | [Specification](agents/04-findings.md#a04-003--roll-back-registration-deletion-when-a-dependent-delete-is-vetoed) |
 | A04-004 | 04 | Medium | Require persisted checkout metadata before returning success | READY | [Specification](agents/04-findings.md#a04-004--require-persisted-checkout-metadata-before-returning-success) |
 | A03-006 | 03 | Medium | Reject vetoed account persistence before reporting success | IMPLEMENTED | [Specification](agents/03-findings.md#a03-006--reject-vetoed-account-persistence-before-reporting-success) |
-| A03-007 | 03 | Medium | Bound profile phone and prayer-institution inputs | READY | [Specification](agents/03-findings.md#a03-007--bound-profile-phone-and-prayer-institution-inputs) |
+| A03-007 | 03 | Medium | Bound profile phone and prayer-institution inputs | IMPLEMENTED | [Specification](agents/03-findings.md#a03-007--bound-profile-phone-and-prayer-institution-inputs) |
 | A03-008 | 03 | Low | Remove unused Identity authentication request implementations | READY | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
 | A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | READY | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
 | A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | READY | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
@@ -152,3 +152,5 @@ A06-001: guard primary person/institution contribution writes and deletion, encl
 A07-003: guard donation bank/channel saves and deletions, status transitions and venue changes within existing transactions. Veto regressions added; CI and independent review pending.
 
 A03-006: guard account profile/admin/timezone saves, transactional deletion, social linking and password reset persistence. API reset writes password and remember token together before success telemetry/event. Direct mutation regressions added; password broker retry integration and CI pending.
+
+A03-007: centralize the existing 20-character phone limit and cap each prayer institution selection at 100. Validate list shape and count before wildcard UUID rules and label hydration; align frontend contract. API and Livewire regression additions pending CI.

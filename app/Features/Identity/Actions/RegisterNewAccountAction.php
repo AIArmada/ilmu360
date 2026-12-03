@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Identity\Actions;
 
 use App\Features\Identity\Api\AccountAccess;
+use App\Features\Identity\Api\AccountInputLimits;
 use App\Features\Identity\Api\NewAccountAttribution;
 use App\Features\Identity\Api\SignupAttributionContextResolver;
 use App\Features\ShareTracking\Api\SignupRecorder;
@@ -41,7 +42,7 @@ final readonly class RegisterNewAccountAction
                 Rule::unique(User::class),
             ],
             'phone' => [
-                'nullable', 'required_without:email', 'string', 'max:20',
+                'nullable', 'required_without:email', 'string', 'max:'.AccountInputLimits::PHONE_LENGTH,
                 Rule::unique(User::class),
             ],
             'password' => $this->passwordRules(),

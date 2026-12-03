@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Api\Frontend;
 
+use App\Features\Identity\Api\AccountInputLimits;
 use App\Features\Identity\Api\AccountPreferences;
 use App\Models\User;
 use App\Platform\Api\Frontend\Contracts\FrontendFormContractContributor;
@@ -61,10 +62,10 @@ final readonly class AccountSettingsFormContractContributor implements FrontendF
             'fields' => [
                 FrontendFormContractField::make('name', 'string', required: true, maxLength: 255),
                 FrontendFormContractField::make('email', 'email', required: false, maxLength: 255),
-                FrontendFormContractField::make('phone', 'string', required: false),
+                FrontendFormContractField::make('phone', 'string', required: false, maxLength: AccountInputLimits::PHONE_LENGTH),
                 FrontendFormContractField::make('timezone', 'timezone', required: false),
-                FrontendFormContractField::make('daily_prayer_institution_ids', 'array<uuid>', required: false, catalog: route('api.client.catalogs.prayer-institutions')),
-                FrontendFormContractField::make('friday_prayer_institution_ids', 'array<uuid>', required: false, catalog: route('api.client.catalogs.prayer-institutions')),
+                FrontendFormContractField::make('daily_prayer_institution_ids', 'array<uuid>', required: false, catalog: route('api.client.catalogs.prayer-institutions'), meta: ['max_items' => AccountInputLimits::PRAYER_INSTITUTIONS]),
+                FrontendFormContractField::make('friday_prayer_institution_ids', 'array<uuid>', required: false, catalog: route('api.client.catalogs.prayer-institutions'), meta: ['max_items' => AccountInputLimits::PRAYER_INSTITUTIONS]),
             ],
             'conditional_rules' => [
                 ['field' => 'email', 'required_when_missing' => ['phone']],

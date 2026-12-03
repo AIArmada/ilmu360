@@ -406,3 +406,22 @@ it('does not return a social account snapshot for vetoed linking', function (): 
 
     $this->assertDatabaseMissing('social_accounts', ['user_id' => $user->getKey(), 'provider_id' => 'vetoed-provider']);
 });
+
+it('rejects oversized and malformed account settings before modifying the profile', function (string $field, mixed $value): void {
+    $user = User::factory()->create();
+    $original = $user->fresh()->getAttributes();
+    Sanctum::actingAs($user);
+
+    $this->putJson(route('api.client.account-settings.update'), [
+        'name' => 'Must not persist',
+        $field => $value,
+    ])->assertUnprocessable()->assertJsonValidationErrors($field);
+
+    expect($user->fresh()->getAttributes())->toBe($original);
+})->with([
+    'phone length' => ['phone', str_repeat('1', 21)],
+    'daily count' => ['daily_prayer_institution_ids', array_fill(0, 101, 'invalid')],
+    'friday count' => ['friday_prayer_institution_ids', array_fill(0, 101, 'invalid')],
+    'daily shape' => ['daily_prayer_institution_ids', ['first' => 'invalid']],
+    'friday shape' => ['friday_prayer_institution_ids', ['first' => 'invalid']],
+]);

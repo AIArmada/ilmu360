@@ -6,6 +6,7 @@ use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use AIArmada\Persons\Enums\Gender;
 use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Features\Communications\Api\PushDestinationManagement;
+use App\Features\Identity\Api\AccountInputLimits;
 use App\Features\Identity\Api\AccountPreferences;
 use App\Features\Identity\Api\AccountProfile;
 use App\Features\Identity\Api\AccountProfileUpdate;
@@ -202,6 +203,7 @@ class AccountSettings extends Component implements HasForms
                             ->displayNumberFormat(PhoneInputNumberType::INTERNATIONAL)
                             ->inputNumberFormat(PhoneInputNumberType::E164)
                             ->requiredWithout('email')
+                            ->maxLength(AccountInputLimits::PHONE_LENGTH)
                             ->helperText(
                                 $profile->phoneVerified
                                     ? __('Verified phone number.')
@@ -268,7 +270,7 @@ class AccountSettings extends Component implements HasForms
                             ->getOptionLabelsUsing(fn (array $values): array => $this->prayerInstitutionOptionLabels($values))
                             ->helperText(__('Your usual mosques or suraus for daily prayers.'))
                             ->mutateStateForValidationUsing(fn (mixed $state): array => $this->normalizeOptionalStringArray($state))
-                            ->rules(['array']),
+                            ->rules(['array', 'list', 'max:'.AccountInputLimits::PRAYER_INSTITUTIONS]),
                         Select::make('friday_prayer_institution_ids')
                             ->label(__('Friday Prayer Institutions'))
                             ->placeholder(__('Search institution...'))
@@ -280,7 +282,7 @@ class AccountSettings extends Component implements HasForms
                             ->getOptionLabelsUsing(fn (array $values): array => $this->prayerInstitutionOptionLabels($values))
                             ->helperText(__('Leave blank if you do not want to save separate Friday locations.'))
                             ->mutateStateForValidationUsing(fn (mixed $state): array => $this->normalizeOptionalStringArray($state))
-                            ->rules(['array']),
+                            ->rules(['array', 'list', 'max:'.AccountInputLimits::PRAYER_INSTITUTIONS]),
                     ]),
             ]);
     }
@@ -288,6 +290,16 @@ class AccountSettings extends Component implements HasForms
     public function saveAccountSettings(): void
     {
         $profile = $this->currentProfile();
+        $selectionRules = ['array', 'list', 'max:'.AccountInputLimits::PRAYER_INSTITUTIONS];
+        $this->validate([
+            'formData.daily_prayer_institution_ids' => $selectionRules,
+            'formData.friday_prayer_institution_ids' => $selectionRules,
+        ]);
+        $this->validate([
+            'formData.daily_prayer_institution_ids.*' => ['uuid'],
+            'formData.friday_prayer_institution_ids.*' => ['uuid'],
+        ]);
+
         $validated = $this->accountSettingsForm()->getState();
 
         $normalizedName = trim((string) ($validated['name'] ?? ''));
@@ -570,6 +582,10 @@ class AccountSettings extends Component implements HasForms
      */
     protected function prayerInstitutionOptionLabels(array $values): array
     {
+        if (! array_is_list($values) || count($values) > AccountInputLimits::PRAYER_INSTITUTIONS) {
+            return [];
+        }
+
         $institutionIds = $this->normalizeOptionalStringArray($values);
 
         if ($institutionIds === []) {
