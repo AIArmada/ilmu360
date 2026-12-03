@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
 use Spatie\MediaLibrary\MediaCollections\MediaCollection;
@@ -59,7 +60,9 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
 
     public function deleteMedia(Media $media): void
     {
-        $media->delete();
+        if (! $media->delete()) {
+            throw new RuntimeException('Media deletion was cancelled.');
+        }
     }
 
     public function clearCollection(HasMedia $model, string $collection): void
@@ -73,7 +76,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
             return;
         }
 
-        $this->removeFilesOnRollback($this->storeSingle($model, $file, $collection));
+        $this->storeSingle($model, $file, $collection);
     }
 
     /**
@@ -87,6 +90,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
         array $customProperties = [],
     ): Media {
         $media = $this->addMedia($model, $file, $collection, $name, $customProperties);
+        $this->removeFilesOnRollback($media);
         $model->clearMediaCollectionExcept($collection, [$media]);
 
         return $media;

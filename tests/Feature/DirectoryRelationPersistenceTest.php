@@ -106,3 +106,23 @@ it('rolls back reference edits when a later social replacement fails', function 
     ], $reference))->toThrow(ValidationException::class)
         ->and($reference->refresh()->title)->toBe('Original title');
 });
+
+it('rejects invalid coordinates and nested relation rows without replacing directory data', function (): void {
+    $person = Person::factory()->create();
+    $country = AddressCountry::factory()->create(['iso2' => 'XD', 'iso3' => 'XDD']);
+    $sync = app(EntityRelationSync::class);
+    $address = ['country_id' => (string) $country->getKey(), 'line1' => 'Original street', 'latitude' => 3.0, 'longitude' => 101.0];
+    $sync->syncAddress($person, $address);
+    $sync->syncContactMethods($person, [['type' => 'email', 'value' => 'original@example.test']]);
+    $sync->syncSocialMedia($person, [['platform' => 'instagram', 'handle' => 'original']]);
+
+    foreach (['invalid', 91, INF, NAN] as $latitude) {
+        expect(fn () => $sync->syncAddress($person, [...$address, 'latitude' => $latitude]))->toThrow(ValidationException::class);
+    }
+
+    expect(fn () => $sync->syncContactMethods($person, ['invalid']))->toThrow(ValidationException::class)
+        ->and(fn () => $sync->syncSocialMedia($person, ['invalid']))->toThrow(ValidationException::class)
+        ->and((float) $person->fresh()->primaryAddress()->latitude)->toBe(3.0)
+        ->and($person->contactMethods()->count())->toBe(1)
+        ->and($person->socialProfiles()->count())->toBe(1);
+});

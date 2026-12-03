@@ -6,6 +6,7 @@ namespace App\Features\Places\Actions\Spaces;
 
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
 use App\Features\Places\Models\Space;
+use App\Features\Places\Models\Venue;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -44,6 +45,11 @@ final readonly class SaveSpaceAction
 
         if (array_key_exists('venue_id', $data)) {
             $venueId = $this->normalizeOptionalString($data['venue_id']);
+
+            if (($data['venue_id'] !== null && $data['venue_id'] !== '' && $venueId === null)
+                || ($venueId !== null && (! Str::isUuid($venueId) || ! Venue::query()->whereKey($venueId)->exists()))) {
+                throw ValidationException::withMessages(['venue_id' => __('The selected venue is invalid.')]);
+            }
 
             if ($venueId === null && ! $creating && $space->getAttribute('venue_id') !== null) {
                 throw ValidationException::withMessages([
@@ -182,16 +188,16 @@ final readonly class SaveSpaceAction
         $overrides = [];
 
         foreach ($value as $entry) {
-            if (! is_array($entry) || ! is_scalar($entry['institution_id'] ?? null)) {
+            if (! is_array($entry) || ! is_string($entry['institution_id'] ?? null)) {
                 throw ValidationException::withMessages([
                     'institution_space_overrides' => __('Each institution space override requires an institution ID.'),
                 ]);
             }
 
-            $institutionId = trim((string) $entry['institution_id']);
+            $institutionId = strtolower(trim($entry['institution_id']));
             $capacity = $this->normalizeCapacity($entry['capacity'] ?? null);
 
-            if ($institutionId === '') {
+            if (! Str::isUuid($institutionId) || array_key_exists($institutionId, $overrides)) {
                 throw ValidationException::withMessages([
                     'institution_space_overrides' => __('Each institution space override requires an institution ID.'),
                 ]);

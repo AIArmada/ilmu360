@@ -32,13 +32,13 @@ final readonly class AttachInstitutionSpaceAction
         }
 
         foreach ($links as $institutionId => $capacity) {
-            if (! Str::isUuid($institutionId)) {
+            if (! is_string($institutionId) || ! Str::isUuid($institutionId)) {
                 throw ValidationException::withMessages([
                     'institution_id' => __('The selected institution is invalid.'),
                 ]);
             }
 
-            if ($capacity !== null && $capacity < 1) {
+            if ($capacity !== null && (! is_int($capacity) || $capacity < 1)) {
                 throw ValidationException::withMessages([
                     'capacity' => __('The capacity must be at least 1.'),
                 ]);

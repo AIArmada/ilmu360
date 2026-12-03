@@ -391,3 +391,13 @@ it('rejects malformed space replacement keys without detaching existing institut
         ->toThrow(ValidationException::class)
         ->and($space->institutions()->whereKey($institution->getKey())->exists())->toBeTrue();
 });
+
+it('rejects malformed or missing venue identifiers before updating spaces', function (): void {
+    $space = Space::factory()->create(['venue_id' => null]);
+    $action = app(SaveSpaceAction::class);
+
+    foreach (['invalid', ['invalid'], (string) Str::uuid()] as $venueId) {
+        expect(fn () => $action->handle(['venue_id' => $venueId], $space))->toThrow(ValidationException::class)
+            ->and($space->refresh()->venue_id)->toBeNull();
+    }
+});

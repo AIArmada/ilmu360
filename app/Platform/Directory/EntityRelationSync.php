@@ -15,11 +15,10 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
-use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
-use AIArmada\Contacting\Features\SocialProfiles\Models\SocialProfile;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Shared address/contact/social relation synchronization for directory
@@ -71,7 +70,9 @@ final readonly class EntityRelationSync
         if (! $hasContent) {
             if ($existingAddress instanceof Address && method_exists($model, 'addresses')) {
                 $model->addresses()->detach($existingAddress->getKey());
-                $existingAddress->delete();
+                if (! $existingAddress->delete()) {
+                    throw new RuntimeException('Directory address was not deleted.');
+                }
             }
 
             return;
@@ -154,8 +155,8 @@ final readonly class EntityRelationSync
             ->when($stateId !== null, static fn ($query) => $query->where('state_id', $stateId))->exists()) {
             throw ValidationException::withMessages(['address.city_id' => __('The selected city does not belong to the selected state or country.')]);
         }
-        $latitude = $payload['latitude'] ?? null;
-        $longitude = $payload['longitude'] ?? null;
+        $latitude = $this->coordinate($payload['latitude'] ?? null, 90, 'latitude');
+        $longitude = $this->coordinate($payload['longitude'] ?? null, 180, 'longitude');
         $googlePlaceId = $payload['google_place_id'] ?? null;
         $googleFeatureId = $payload['google_feature_id'] ?? null;
         $googleCid = $payload['google_cid'] ?? null;
@@ -176,8 +177,8 @@ final readonly class EntityRelationSync
             'country_code' => $addressMetadata['country_code'],
             'state' => $payload['state'] ?? $addressMetadata['state'],
             'city' => $payload['city'] ?? $addressMetadata['city'],
-            'latitude' => $latitude !== null && $latitude !== '' ? (float) $latitude : null,
-            'longitude' => $longitude !== null && $longitude !== '' ? (float) $longitude : null,
+            'latitude' => $latitude,
+            'longitude' => $longitude,
             'google_maps_url' => $payload['google_maps_url'] ?? null,
             'google_place_id' => $googlePlaceId,
             'google_feature_id' => $googleFeatureId,
@@ -191,7 +192,9 @@ final readonly class EntityRelationSync
         ];
 
         if ($existingAddress instanceof Address) {
-            $existingAddress->fill($attributes)->save();
+            if (! $existingAddress->fill($attributes)->save()) {
+                throw new RuntimeException('Directory address was not saved.');
+            }
 
             if ($assignmentsProvided || $stateChanged || $countryChanged) {
                 app(SyncAddressAreaAssignmentsAction::class)->execute(
@@ -206,6 +209,10 @@ final readonly class EntityRelationSync
         }
 
         $address = Address::query()->create($attributes);
+
+        if (! $address->exists) {
+            throw new RuntimeException('Directory address was not created.');
+        }
 
         $model->attachAddress($address, type: 'primary', isPrimary: true);
         app(SyncAddressAreaAssignmentsAction::class)->execute((string) $address->getKey(), $assignments, $attributes['state_id'], ['source' => 'ilmu360']);
@@ -225,7 +232,7 @@ final readonly class EntityRelationSync
             ->values()
             ->map(function (mixed $contact, int $index): ?array {
                 if (! is_array($contact)) {
-                    return null;
+                    throw ValidationException::withMessages(["contactMethods.{$index}" => __('The contact method must be an array.')]);
                 }
 
                 $type = $this->normalizeContactMethodType($contact['type'] ?? $contact['category'] ?? null);
@@ -261,7 +268,13 @@ final readonly class EntityRelationSync
         $model->getConnection()->transaction(function () use ($model, $contacts): void {
             $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
             $model->contactMethods()->delete();
-            $contacts->each(fn (array $contact): ContactMethod => $model->contactMethods()->create($contact));
+            $contacts->each(function (array $contact) use ($model): void {
+                $created = $model->contactMethods()->create($contact);
+
+                if (! $created->exists) {
+                    throw new RuntimeException('Directory contact method was not created.');
+                }
+            });
         });
 
         $model->unsetRelation('contactMethods');
@@ -281,7 +294,7 @@ final readonly class EntityRelationSync
             ->values()
             ->map(function (mixed $entry, int $index): ?array {
                 if (! is_array($entry)) {
-                    return null;
+                    throw ValidationException::withMessages(["social_media.{$index}" => __('The social profile must be an array.')]);
                 }
 
                 $platform = is_string($entry['platform'] ?? null) ? trim($entry['platform']) : null;
@@ -311,7 +324,13 @@ final readonly class EntityRelationSync
         $model->getConnection()->transaction(function () use ($model, $entries): void {
             $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
             $model->socialProfiles()->delete();
-            $entries->each(fn (array $entry): SocialProfile => $model->socialProfiles()->create($entry));
+            $entries->each(function (array $entry) use ($model): void {
+                $created = $model->socialProfiles()->create($entry);
+
+                if (! $created->exists) {
+                    throw new RuntimeException('Directory social profile was not created.');
+                }
+            });
         });
 
         $model->unsetRelation('socialProfiles');
@@ -429,8 +448,10 @@ final readonly class EntityRelationSync
             }
 
             $parent = $area;
+            $visited = [(string) $area->getKey() => true];
 
-            while (is_string($parent->parent_id) && $parent->parent_id !== '') {
+            while (is_string($parent->parent_id) && $parent->parent_id !== '' && ! isset($visited[$parent->parent_id])) {
+                $visited[$parent->parent_id] = true;
                 $parent = $areasById->get($parent->parent_id);
 
                 if (! $parent instanceof AddressArea) {
@@ -479,6 +500,19 @@ final readonly class EntityRelationSync
         }
 
         return $payload;
+    }
+
+    private function coordinate(mixed $value, int $maximum, string $field): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_numeric($value) || ! is_finite((float) $value) || abs((float) $value) > $maximum) {
+            throw ValidationException::withMessages(['address.'.$field => __('The selected coordinate is invalid.')]);
+        }
+
+        return (float) $value;
     }
 
     private function normalizeUuid(mixed $value): ?string

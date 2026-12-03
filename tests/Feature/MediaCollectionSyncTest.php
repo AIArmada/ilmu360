@@ -137,3 +137,20 @@ it('removes newly synchronized files when their surrounding transaction rolls ba
         ->and(Storage::disk('public')->exists($path))->toBeFalse()
         ->and($institution->fresh()->getMedia('gallery'))->toBeEmpty();
 });
+
+it('removes a directly stored single file when its transaction rolls back', function (): void {
+    $institution = Institution::factory()->create();
+    $sync = app(MediaCollectionSync::class);
+    $path = null;
+
+    expect(fn () => DB::transaction(function () use ($institution, $sync, &$path): void {
+        $media = $sync->storeSingle($institution, fakeGeneratedImageUpload('rollback.png', 800, 800), 'logo');
+        $path = $media->getPathRelativeToRoot();
+        expect(Storage::disk($media->disk)->exists($path))->toBeTrue();
+
+        throw new RuntimeException('Rollback single store.');
+    }))->toThrow(RuntimeException::class, 'Rollback single store.')
+        ->and($path)->not->toBeNull()
+        ->and(Storage::disk('public')->exists($path))->toBeFalse()
+        ->and($institution->fresh()->getMedia('logo'))->toBeEmpty();
+});

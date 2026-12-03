@@ -21,7 +21,7 @@ final readonly class DetachInstitutionSpaceAction
     /** @param list<string> $institutionIds */
     public function handleMany(string $spaceId, array $institutionIds): void
     {
-        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
 
         if (! Str::isUuid($spaceId) || $institutionIds === []) {
             return;
@@ -47,6 +47,10 @@ final readonly class DetachInstitutionSpaceAction
      */
     public function forSpace(string $spaceId): void
     {
+        if (! Str::isUuid($spaceId)) {
+            return;
+        }
+
         DB::table('institution_space')
             ->where('space_id', $spaceId)
             ->delete();
@@ -57,6 +61,10 @@ final readonly class DetachInstitutionSpaceAction
      */
     public function forInstitution(string $institutionId): void
     {
+        if (! Str::isUuid($institutionId)) {
+            return;
+        }
+
         DB::table('institution_space')
             ->where('institution_id', $institutionId)
             ->delete();
