@@ -75,7 +75,7 @@ it('resolves report subjects through the shared contract', function () {
         ->and(app(ReportSubjectResolver::class)->exists('event', (string) $event->getKey()))->toBeTrue();
 });
 
-it('deletes selected reports once through model lifecycle events while ignoring missing ids', function (): void {
+it('deletes selected reports once through model lifecycle events while ignoring missing or malformed ids', function (): void {
     $reports = Report::factory()->count(3)->create();
     $ids = $reports->modelKeys();
     $deleted = [];
@@ -84,9 +84,18 @@ it('deletes selected reports once through model lifecycle events while ignoring 
         $deleted[] = (string) $report->getKey();
     });
 
-    app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), $ids[1], $ids[0]]);
+    app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), 'invalid-uuid', $ids[1], $ids[0]]);
 
     expect($deleted)->toBe([$ids[0], $ids[1]])
         ->and(Report::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
         ->and(Report::query()->whereKey($ids[2])->exists())->toBeTrue();
+});
+
+it('rejects malformed report subject IDs before querying the database', function (): void {
+    $subjects = app(ReportSubjectResolver::class);
+
+    foreach ($subjects->validKeys() as $type) {
+        expect($subjects->find($type, 'invalid-uuid'))->toBeNull()
+            ->and($subjects->exists($type, 'invalid-uuid'))->toBeFalse();
+    }
 });

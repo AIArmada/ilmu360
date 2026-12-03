@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Shared\Auth\AccountDirectory;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -324,4 +325,23 @@ it('resolves report subjects in batches and reuses missing-subject results', fun
     } finally {
         DB::disableQueryLog();
     }
+});
+
+it('rejects direct report triage by an account without moderation privileges', function (): void {
+    $actor = User::factory()->create();
+    $report = Report::factory()->create([
+        'status' => Report::STATUS_OPEN,
+        'handled_by' => null,
+        'entity_type' => 'institution',
+        'entity_id' => Institution::factory(),
+    ]);
+
+    expect(fn () => app(TriageReportAction::class)->handle(
+        (string) $report->getKey(),
+        'resolve',
+        'Unauthorized resolution.',
+        $actor,
+    ))->toThrow(AuthorizationException::class)
+        ->and($report->fresh()->status)->toBe(Report::STATUS_OPEN)
+        ->and($report->fresh()->handled_by)->toBeNull();
 });

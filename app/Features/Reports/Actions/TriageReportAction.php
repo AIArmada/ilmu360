@@ -9,6 +9,7 @@ use App\Features\Reports\Models\Report;
 use App\Features\Reports\Notifications\ReportResolvedNotification;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Auth\AccountDirectory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -27,6 +28,10 @@ final readonly class TriageReportAction
 
     public function handle(string $reportId, string $action, ?string $resolutionNote, AccountActor $actor): Report
     {
+        if (! $this->triage->canTriage($actor)) {
+            throw new AuthorizationException;
+        }
+
         $resolutionNote = is_string($resolutionNote) && trim($resolutionNote) !== ''
             ? trim($resolutionNote)
             : null;
