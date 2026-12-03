@@ -11,7 +11,6 @@ use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource\Page
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource\Pages\ViewUser;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MemberSubjectType;
-use App\Features\Membership\Services\MemberRoleCatalog;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
@@ -151,11 +150,11 @@ it('shows and applies protected scoped role overrides from the authz user edit p
 
     Livewire::actingAs($administrator)
         ->test(EditUser::class, ['record' => $targetUser->getKey()])
-        ->set('protectedRoleSelections.institution.'. $institution->getKey(), 'editor')
+        ->set('protectedRoleSelections.institution.'.$institution->getKey(), 'editor')
         ->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())
         ->assertHasNoErrors();
 
-    $directory = app(\App\Features\Membership\Api\MembershipDirectory::class);
+    $directory = app(App\Features\Membership\Api\MembershipDirectory::class);
     expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'editor'))->toBeTrue()
         ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $other->getKey(), 'owner'))->toBeTrue();
 });

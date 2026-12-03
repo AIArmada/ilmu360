@@ -1680,12 +1680,12 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
             if ($link->isDirty()) {
                 if (! $link->save()) {
-            throw new \RuntimeException('Persistence was vetoed.');
-        }
+                    throw new \RuntimeException('Persistence was vetoed.');
+                }
             } else {
                 if (! $link->touch()) {
-            throw new \RuntimeException('Persistence was vetoed.');
-        }
+                    throw new \RuntimeException('Persistence was vetoed.');
+                }
             }
 
             $this->syncTrackedDestination($link);

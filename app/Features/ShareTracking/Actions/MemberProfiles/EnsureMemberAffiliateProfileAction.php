@@ -127,8 +127,8 @@ final readonly class EnsureMemberAffiliateProfileAction implements MemberAffilia
 
                 $affiliate->assignOwner($owner);
                 if (! $affiliate->save()) {
-            throw new \RuntimeException('Persistence was vetoed.');
-        }
+                    throw new \RuntimeException('Persistence was vetoed.');
+                }
 
                 return new MemberAffiliateProfileResult((string) $affiliate->getKey(), true);
             }, 1);
