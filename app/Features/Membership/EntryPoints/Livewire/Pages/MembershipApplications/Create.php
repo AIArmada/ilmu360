@@ -6,7 +6,7 @@ namespace App\Features\Membership\EntryPoints\Livewire\Pages\MembershipApplicati
 
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Feedback\Api\FeedbackActor;
-use App\Features\Identity\Api\AccountAdministration;
+use App\Features\Identity\Api\AccountInputLimits;
 use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Institutions\Api\InstitutionSummary;
@@ -162,6 +162,7 @@ class Create extends Component implements HasForms
                             ->initialCountry('MY')
                             ->displayNumberFormat(PhoneInputNumberType::INTERNATIONAL)
                             ->inputNumberFormat(PhoneInputNumberType::E164)
+                            ->maxLength(AccountInputLimits::PHONE_LENGTH)
                             ->required()
                             ->visible(blank($accountProfile?->phone))
                             ->rule(Rule::unique('users', 'phone')->ignore($accountId))
@@ -194,7 +195,6 @@ class Create extends Component implements HasForms
 
     public function submit(
         MembershipApplications $membershipApplications,
-        AccountAdministration $accountAdministration,
         StagedUploadFactory $stagedUploadFactory,
     ): void {
         $user = auth()->user();
@@ -205,7 +205,6 @@ class Create extends Component implements HasForms
         }
 
         $accountId = $user->actorId();
-        $accountProfile = app(AccountDirectory::class)->profile($accountId);
         $state = $this->applicationForm()->getState();
         $subjectType = MembershipApplicationSubjectType::tryFrom($this->subjectType);
         abort_unless($subjectType instanceof MembershipApplicationSubjectType, 404);
@@ -281,7 +280,16 @@ class Create extends Component implements HasForms
                 justification: $justification,
                 meta: $meta,
                 evidenceFiles: $this->stageEvidenceFiles($state['evidence'] ?? [], $stagedUploadFactory),
+                profilePhone: $phone,
             ));
+        } catch (ValidationException $exception) {
+            if (! isset($exception->errors()['phone'])) {
+                throw $exception;
+            }
+
+            $this->addError('data.phone', $exception->errors()['phone'][0]);
+
+            return;
         } catch (RuntimeException $exception) {
             match ($exception->getMessage()) {
                 'membership_application_already_member' => $this->addError('data.applied_role', __('You are already a member of this record.')),
@@ -291,10 +299,6 @@ class Create extends Component implements HasForms
             };
 
             return;
-        }
-
-        if (filled($phone) && blank($accountProfile?->phone)) {
-            $accountAdministration->update($accountId, ['phone' => $phone]);
         }
 
         $this->successToast(__('Membership claim submitted for review.'));

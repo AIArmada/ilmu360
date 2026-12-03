@@ -7,6 +7,8 @@ namespace App\Features\Membership\Services;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\CancelMembershipApplicationAction;
 use AIArmada\Membership\Models\MembershipApplication as PackageMembershipApplication;
+use App\Features\Identity\Api\AccountAdministration;
+use App\Features\Identity\Api\AccountInputLimits;
 use App\Features\Membership\Actions\ApproveMembershipApplicationAction;
 use App\Features\Membership\Actions\DiscardMembershipApplicationAction;
 use App\Features\Membership\Actions\RejectMembershipApplicationAction;
@@ -18,10 +20,13 @@ use App\Features\Membership\Api\SubmitMembershipApplicationInput;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Media\StagedUploadFactory;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Auth\AccountDirectory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 
@@ -44,6 +49,8 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
         private MembershipSubjectCatalog $subjectCatalog,
         private MediaCollectionSync $mediaCollectionSync,
         private StagedUploadFactory $stagedUploads,
+        private AccountDirectory $accounts,
+        private AccountAdministration $accountAdministration,
     ) {}
 
     public function forApplicant(string $accountId): array
@@ -117,6 +124,8 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
                 $input->meta,
             );
 
+            $this->captureProfilePhone($input);
+
             if ($input->evidenceFiles !== []) {
                 if (! $application instanceof HasMedia) {
                     throw new RuntimeException('Membership applications must support evidence media.');
@@ -133,6 +142,31 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
             return $this->find((string) $application->getKey())
                 ?? throw new RuntimeException('Submitted membership application could not be reloaded.');
         }));
+    }
+
+    private function captureProfilePhone(SubmitMembershipApplicationInput $input): void
+    {
+        $phone = trim($input->profilePhone ?? '');
+
+        if ($phone === '') {
+            return;
+        }
+
+        if (mb_strlen($phone) > AccountInputLimits::PHONE_LENGTH) {
+            throw ValidationException::withMessages(['phone' => __('The phone number is too long.')]);
+        }
+
+        $this->accounts->lockForUpdate($input->accountId);
+
+        if (filled($this->accounts->profile($input->accountId)?->phone)) {
+            return;
+        }
+
+        try {
+            $this->accountAdministration->update($input->accountId, ['phone' => $phone]);
+        } catch (UniqueConstraintViolationException) {
+            throw ValidationException::withMessages(['phone' => __('The phone number has already been taken.')]);
+        }
     }
 
     public function discard(string $applicationId): void

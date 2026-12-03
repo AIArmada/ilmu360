@@ -725,3 +725,43 @@ it('keeps membership claim call to action visible to other visitors when a profi
         ->assertSee($personClaimUrl, false)
         ->assertSee('Tuntut Pengurusan');
 });
+
+it('rejects an overlong phone before submitting a membership claim', function (): void {
+    $user = User::factory()->emailOnly()->create();
+    $person = Person::factory()->create(['status' => 'verified']);
+
+    Livewire::actingAs($user)
+        ->test(CreateMembershipApplicationPage::class, [
+            'subjectType' => MemberSubjectType::Person->publicRouteSegment(),
+            'subjectId' => $person->slug,
+        ])
+        ->fillForm([
+            'applied_role' => MemberRole::Owner->value,
+            'phone' => str_repeat('1', 21),
+            'evidence' => [UploadedFile::fake()->image('proof.png')],
+        ])
+        ->call('submit')
+        ->assertHasErrors(['data.phone']);
+
+    expect($user->fresh()->phone)->toBeNull()
+        ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+});
+
+it('rolls back a claim if its initial profile phone conflicts at persistence', function (): void {
+    $user = User::factory()->emailOnly()->create();
+    User::factory()->create(['phone' => '+60123456789']);
+    $person = Person::factory()->create(['status' => 'verified']);
+
+    expect(fn () => app(\App\Features\Membership\Api\MembershipApplications::class)->submit(
+        new \App\Features\Membership\Api\SubmitMembershipApplicationInput(
+            subjectType: MemberSubjectType::Person,
+            subjectId: (string) $person->getKey(),
+            accountId: (string) $user->getKey(),
+            justification: 'Owner claim',
+            meta: ['applied_role' => MemberRole::Owner->value],
+            profilePhone: '+60123456789',
+        ),
+    ))->toThrow(\Illuminate\Validation\ValidationException::class)
+        ->and($user->fresh()->phone)->toBeNull()
+        ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+});
