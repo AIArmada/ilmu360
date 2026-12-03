@@ -56,13 +56,13 @@ class UserResource extends BaseUserResource
     #[\Override]
     public static function canEdit(Model $record): bool
     {
-        return parent::canEdit($record) && static::canManageTarget($record);
+        return parent::canEdit($record) && self::canManageTarget($record);
     }
 
     #[\Override]
     public static function canDelete(Model $record): bool
     {
-        return parent::canDelete($record) && static::canManageTarget($record);
+        return parent::canDelete($record) && self::canManageTarget($record);
     }
 
     private static function canManageTarget(Model $record): bool
@@ -130,7 +130,7 @@ class UserResource extends BaseUserResource
             ])
             ->actions([
                 ImpersonateTableAction::make()
-                    ->authorize(fn (Model $record): bool => static::canManageTarget($record)),
+                    ->authorize(fn (Model $record): bool => self::canManageTarget($record)),
                 Actions\ViewAction::make()
                     ->url(fn (Model $record): string => static::getUrl('view', ['record' => $record])),
                 Actions\EditAction::make(),
