@@ -197,7 +197,7 @@ it('revalidates public parent and occurrence state when hydrating previously sel
     $hiddenSchedule->occurrences()->update(['visibility' => 'private']);
     $unpublished->newQuery()->whereKey($unpublished->getKey())->update(['published_at' => null]);
 
-    $cards = app(\App\Features\Events\Api\EventCards::class);
+    $cards = app(App\Features\Events\Api\EventCards::class);
 
     expect(array_column($cards->forIds($ids), 'id'))->toBe([$public->getKey()])
         ->and(array_column($cards->fullArraysForIds($ids), 'id'))->toBe([$public->getKey()]);
@@ -208,11 +208,11 @@ it('does not expose hidden occurrences in a full public event array', function (
         'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
         'starts_at' => now()->addDay(),
     ]);
-    $hidden = \AIArmada\Events\Features\Catalog\Models\EventOccurrence::factory()->create([
+    $hidden = AIArmada\Events\Features\Catalog\Models\EventOccurrence::factory()->create([
         'event_id' => $event->getKey(), 'status' => 'draft', 'visibility' => 'private',
     ]);
 
-    $payload = app(\App\Features\Events\Api\EventCards::class)->fullArraysForIds([$event->getKey()]);
+    $payload = app(App\Features\Events\Api\EventCards::class)->fullArraysForIds([$event->getKey()]);
 
     expect($payload)->toHaveCount(1)
         ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $hidden->getKey());

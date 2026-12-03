@@ -151,8 +151,8 @@ it('returns immutable primitive execution results from the public executor port'
         'radius_km' => null,
     ]);
 
-    $realCards = app(\App\Features\Events\Api\EventCards::class);
-    $this->mock(\App\Features\Events\Api\EventCards::class, function (\Mockery\MockInterface $mock) use ($realCards, $event): void {
+    $realCards = app(App\Features\Events\Api\EventCards::class);
+    $this->mock(App\Features\Events\Api\EventCards::class, function (Mockery\MockInterface $mock) use ($realCards, $event): void {
         $mock->shouldReceive('forIds')->never();
         $mock->shouldReceive('fullArraysForIds')->once()->with([$event->getKey()])
             ->andReturnUsing($realCards->fullArraysForIds(...));

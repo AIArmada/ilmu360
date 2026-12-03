@@ -301,12 +301,12 @@ it('rejects vetoed donation bank mutations', function (string $operation): void 
 })->with(['delete', 'status', 'save']);
 
 it('rejects vetoed venue status changes', function (): void {
-    $venue = \App\Features\Places\Models\Venue::factory()->create(['status' => 'pending']);
+    $venue = App\Features\Places\Models\Venue::factory()->create(['status' => 'pending']);
     $original = $venue->fresh()->getAttributes();
 
-    \App\Features\Places\Models\Venue::saving(static fn (): bool => false);
+    App\Features\Places\Models\Venue::saving(static fn (): bool => false);
 
-    expect(fn () => app(\App\Features\Places\Actions\Venues\ChangeVenueStatusAction::class)->handle((string) $venue->getKey(), 'verified'))
+    expect(fn () => app(App\Features\Places\Actions\Venues\ChangeVenueStatusAction::class)->handle((string) $venue->getKey(), 'verified'))
         ->toThrow(RuntimeException::class, 'vetoed')
         ->and($venue->fresh()->getAttributes())->toBe($original);
 });

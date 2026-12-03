@@ -159,9 +159,9 @@ it('rejects vetoed reference mutations without changing persisted state', functi
     }
 
     expect(fn () => match ($operation) {
-        'status' => app(\App\Features\References\Actions\ChangeReferenceStatusAction::class)->handle((string) $reference->getKey(), 'verified'),
-        'contribution' => app(\App\Features\References\Actions\ApplyReferenceContributionAction::class)->handle($reference, ['title' => 'Vetoed title']),
-        'delete' => app(\App\Features\References\Actions\DeleteReferenceAction::class)->handle($reference),
+        'status' => app(App\Features\References\Actions\ChangeReferenceStatusAction::class)->handle((string) $reference->getKey(), 'verified'),
+        'contribution' => app(App\Features\References\Actions\ApplyReferenceContributionAction::class)->handle($reference, ['title' => 'Vetoed title']),
+        'delete' => app(App\Features\References\Actions\DeleteReferenceAction::class)->handle($reference),
     })->toThrow(RuntimeException::class, 'vetoed')
         ->and($reference->fresh()->getAttributes())->toBe($original);
 })->with(['status', 'contribution', 'delete']);

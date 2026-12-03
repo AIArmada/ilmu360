@@ -308,7 +308,7 @@ it('rejects vetoed donation channel saves and status changes', function (string 
     DonationChannel::saving(static fn (): bool => false);
 
     expect(fn () => $operation === 'status'
-        ? app(\App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction::class)->handle($channel, DonationChannelStatus::Verified)
+        ? app(App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction::class)->handle($channel, DonationChannelStatus::Verified)
         : app(SaveDonationChannelAction::class)->handle(['recipient' => 'Vetoed recipient'], $channel))
         ->toThrow(RuntimeException::class, 'vetoed')
         ->and($channel->fresh()->getAttributes())->toBe($original);

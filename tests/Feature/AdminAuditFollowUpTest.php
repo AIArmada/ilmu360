@@ -319,16 +319,16 @@ it('ignores malformed membership identities without creating an audit', function
     $institution = Institution::factory()->create();
     $user = User::factory()->create();
     $before = $institution->audits()->count();
-    $hook = app(\App\Features\Membership\Integrations\AppMembershipHook::class);
+    $hook = app(App\Features\Membership\Integrations\AppMembershipHook::class);
 
     $hook->onMemberAdded(
-        new \AIArmada\Membership\Data\MembershipIdentity($institution->getMorphClass(), (string) $institution->getKey()),
-        new \AIArmada\Membership\Data\MembershipIdentity($user->getMorphClass(), 'not-a-uuid'),
+        new AIArmada\Membership\Data\MembershipIdentity($institution->getMorphClass(), (string) $institution->getKey()),
+        new AIArmada\Membership\Data\MembershipIdentity($user->getMorphClass(), 'not-a-uuid'),
         'viewer',
     );
     $hook->onMemberRemoved(
-        new \AIArmada\Membership\Data\MembershipIdentity($institution->getMorphClass(), 'not-a-uuid'),
-        new \AIArmada\Membership\Data\MembershipIdentity($user->getMorphClass(), (string) $user->getKey()),
+        new AIArmada\Membership\Data\MembershipIdentity($institution->getMorphClass(), 'not-a-uuid'),
+        new AIArmada\Membership\Data\MembershipIdentity($user->getMorphClass(), (string) $user->getKey()),
         'viewer',
     );
 

@@ -752,8 +752,8 @@ it('rolls back a claim if its initial profile phone conflicts at persistence', f
     User::factory()->create(['phone' => '+60123456789']);
     $person = Person::factory()->create(['status' => 'verified']);
 
-    expect(fn () => app(\App\Features\Membership\Api\MembershipApplications::class)->submit(
-        new \App\Features\Membership\Api\SubmitMembershipApplicationInput(
+    expect(fn () => app(App\Features\Membership\Api\MembershipApplications::class)->submit(
+        new App\Features\Membership\Api\SubmitMembershipApplicationInput(
             subjectType: MemberSubjectType::Person,
             subjectId: (string) $person->getKey(),
             accountId: (string) $user->getKey(),
@@ -761,7 +761,7 @@ it('rolls back a claim if its initial profile phone conflicts at persistence', f
             meta: ['applied_role' => MemberRole::Owner->value],
             profilePhone: '+60123456789',
         ),
-    ))->toThrow(\Illuminate\Validation\ValidationException::class)
+    ))->toThrow(Illuminate\Validation\ValidationException::class)
         ->and($user->fresh()->phone)->toBeNull()
         ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
 });

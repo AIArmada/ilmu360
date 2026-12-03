@@ -93,7 +93,7 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
         $user = User::restoreDeletedUser($deletedKey);
 
         return $this->accounts->profile((string) $user->getKey())
-            ?? throw new \RuntimeException('The restored account could not be loaded.');
+            ?? throw new RuntimeException('The restored account could not be loaded.');
     }
 
     public function tokens(string $accountId): array

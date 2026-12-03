@@ -151,6 +151,6 @@ final readonly class EloquentAccountAccess implements AccountAccess
     private function profileOrFail(string $accountId): AccountProfile
     {
         return $this->accounts->profile($accountId)
-            ?? throw new \RuntimeException('The registered account could not be loaded.');
+            ?? throw new RuntimeException('The registered account could not be loaded.');
     }
 }
