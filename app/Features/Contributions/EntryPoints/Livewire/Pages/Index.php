@@ -48,8 +48,7 @@ use Livewire\WithPagination;
 use RuntimeException;
 
 /**
- * @property-read Collection<int, MembershipApplicationDetail> $myMembershipClaims
- * @property-read Collection<int, MembershipApplicationDetail> $allMembershipClaims
+ * @property-read Paginator<int, MembershipApplicationDetail> $myMembershipClaims
  * @property-read array<string, mixed>|null $inspectedItem
  */
 #[Layout('layouts.app')]
@@ -355,7 +354,7 @@ class Index extends Component
             abort(404);
         }
 
-        unset($this->myMembershipClaims, $this->allMembershipClaims, $this->summaryMetrics, $this->recentActivity, $this->inspectedItem);
+        unset($this->myMembershipClaims, $this->summaryMetrics, $this->recentActivity, $this->inspectedItem);
 
         $this->recordSignal($signals, 'contribution.membership_claim_cancelled', [
             'subject_type' => $claim->application->subjectType->value,
@@ -443,19 +442,13 @@ class Index extends Component
             fn (): array => app(ReportReader::class)->countsByStatusForReporter($accountId),
         );
 
-        $claimCounts = ['pending' => 0, 'approved' => 0, 'attention' => 0];
-
-        foreach ($this->allMembershipClaims as $claim) {
-            $status = $claim->application->status;
-
-            if ($status === 'pending') {
-                $claimCounts['pending']++;
-            } elseif ($status === 'approved') {
-                $claimCounts['approved']++;
-            } else {
-                $claimCounts['attention']++;
-            }
-        }
+        $claimTotals = app(MembershipApplications::class)->countsForApplicant($accountId);
+        $claimsTotal = array_sum($claimTotals);
+        $claimCounts = [
+            'pending' => $claimTotals['pending'] ?? 0,
+            'approved' => $claimTotals['approved'] ?? 0,
+            'attention' => $claimsTotal - ($claimTotals['pending'] ?? 0) - ($claimTotals['approved'] ?? 0),
+        ];
 
         $feedbackCounts = app(AppFeedbackReader::class)->countsByStatusForReporter($accountId);
 
@@ -468,8 +461,6 @@ class Index extends Component
         $reportReview = ($reportCounts['open'] ?? 0) + ($reportCounts['triaged'] ?? 0);
         $reportResolved = $reportCounts['resolved'] ?? 0;
         $reportAttention = ($reportCounts['dismissed'] ?? 0);
-
-        $claimsTotal = count($this->allMembershipClaims->all());
 
         return [
             'totals' => [
@@ -630,7 +621,7 @@ class Index extends Component
             ];
         }
 
-        foreach ($this->allMembershipClaims->take(5) as $claim) {
+        foreach (app(MembershipApplications::class)->forApplicantPage($accountId, 1, 5)['items'] as $claim) {
             $summary = implode(' · ', array_values(array_filter([
                 __($claim->roleLabel),
                 filled($claim->justification) ? Str::limit((string) $claim->justification, 90) : null,
@@ -1025,61 +1016,20 @@ class Index extends Component
         );
     }
 
-    /**
-     * Membership claims filed by the viewer, filtered in memory.
-     *
-     * @return Collection<int, MembershipApplicationDetail>
-     */
+    /** @return Paginator<int, MembershipApplicationDetail> */
     #[Computed]
-    public function myMembershipClaims(): Collection
-    {
-        $status = $this->statusFilter;
-        $term = mb_strtolower(trim($this->search));
-
-        /** @var Collection<int, MembershipApplicationDetail> $filtered */
-        $filtered = $this->allMembershipClaims
-            ->filter(function (MembershipApplicationDetail $claim) use ($status, $term): bool {
-                if ($status !== 'all' && $claim->application->status !== $status) {
-                    return false;
-                }
-
-                if ($term === '') {
-                    return true;
-                }
-
-                $haystack = mb_strtolower(implode(' ', array_filter([
-                    $claim->subjectTitle,
-                    $claim->subjectLabel,
-                    $claim->statusLabel,
-                    $claim->justification,
-                ])));
-
-                return str_contains($haystack, $term);
-            })
-            ->values();
-
-        return $filtered;
-    }
-
-    /**
-     * Unfiltered membership claims filed by the viewer.
-     *
-     * @return Collection<int, MembershipApplicationDetail>
-     */
-    #[Computed]
-    public function allMembershipClaims(): Collection
+    public function myMembershipClaims(): Paginator
     {
         /** @var User $user */
         $user = auth()->user();
-        $accountId = (string) $user->getKey();
-
-        /** @var list<MembershipApplicationDetail> $claims */
-        $claims = OwnerContext::withOwner(
-            null,
-            fn (): array => app(MembershipApplications::class)->forApplicant($accountId),
+        $page = Paginator::resolveCurrentPage('claims_page');
+        $result = app(MembershipApplications::class)->forApplicantPage(
+            (string) $user->getKey(), $page, 8,
+            $this->statusFilter !== 'all' ? $this->statusFilter : null,
+            $this->search,
         );
 
-        return collect($claims);
+        return (new Paginator($result['items'], 8, $page, ['pageName' => 'claims_page', 'path' => Paginator::resolveCurrentPath(), 'query' => request()->query()]))->hasMorePagesWhen($result['has_more']);
     }
 
     /**
@@ -1473,7 +1423,7 @@ class Index extends Component
      */
     private function paginationPageNames(): array
     {
-        return ['events_page', 'directory_page', 'updates_page', 'reports_page', 'feedback_page'];
+        return ['events_page', 'directory_page', 'updates_page', 'reports_page', 'claims_page', 'feedback_page'];
     }
 
     private function resetPaginationPages(): void

@@ -53,7 +53,7 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
         private AccountAdministration $accountAdministration,
     ) {}
 
-    public function forApplicant(string $accountId): array
+    public function countsForApplicant(string $accountId): array
     {
         if (! Str::isUuid($accountId)) {
             return [];
@@ -61,15 +61,15 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
 
         return OwnerContext::withOwner(null, fn (): array => $this->query()
             ->where('applicant_id', $accountId)
-            ->with(['reviewer', 'media'])
-            ->latest('created_at')
-            ->orderByDesc('id')
+            ->select('status')
+            ->selectRaw('count(*) as aggregate')
+            ->groupBy('status')
             ->get()
-            ->map(fn (Model $application): MembershipApplicationDetail => MembershipValueMapper::applicationDetail($application, $this->subjectCatalog))
+            ->mapWithKeys(fn (Model $row): array => [MembershipValueMapper::stringValue($row->getAttribute('status')) ?? '' => (int) $row->getAttribute('aggregate')])
             ->all());
     }
 
-    public function forApplicantPage(string $accountId, int $page, int $perPage): array
+    public function forApplicantPage(string $accountId, int $page, int $perPage, ?string $status = null, ?string $search = null): array
     {
         if (! Str::isUuid($accountId)) {
             return ['items' => [], 'has_more' => false];
@@ -78,9 +78,29 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
         $page = max(1, min($page, intdiv(PHP_INT_MAX, 100)));
         $perPage = max(1, min(100, $perPage));
 
-        return OwnerContext::withOwner(null, function () use ($accountId, $page, $perPage): array {
+        return OwnerContext::withOwner(null, function () use ($accountId, $page, $perPage, $status, $search): array {
             $applications = $this->query()
                 ->where('applicant_id', $accountId)
+                ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+                ->when(filled($search), function (Builder $query) use ($search): void {
+                    $pattern = '%'.trim((string) $search).'%';
+                    $query->where(function (Builder $matches) use ($pattern, $search): void {
+                        $matches->whereLike('justification', $pattern)
+                            ->orWhereLike('subject_type', $pattern)
+                            ->orWhereLike('status', $pattern)
+                            ->orWhereHasMorph('subject', ['institution', 'person'], fn (Builder $subject) => $subject->whereLike('name', $pattern));
+                        foreach (\App\Features\Membership\Api\MemberSubjectType::cases() as $type) {
+                            if (str_contains(mb_strtolower($type->label()), mb_strtolower(trim((string) $search)))) {
+                                $matches->orWhere('subject_type', $type->value);
+                            }
+                        }
+                        foreach (\AIArmada\Membership\Enums\ApplicationStatus::cases() as $state) {
+                            if (str_contains(mb_strtolower($state->label()), mb_strtolower(trim((string) $search)))) {
+                                $matches->orWhere('status', $state->value);
+                            }
+                        }
+                    });
+                })
                 ->with(['reviewer', 'media'])
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')

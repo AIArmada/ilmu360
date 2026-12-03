@@ -238,7 +238,7 @@ it('reads applications and invitations through the feature query boundaries', fu
     $applicantId = (string) $applicant->getKey();
     $applicationId = (string) $application->getKey();
 
-    $applicantApplications = $applications->forApplicant($applicantId);
+    $applicantApplications = $applications->forApplicantPage($applicantId, 1, 20)['items'];
 
     expect($applicantApplications[0]->application->id ?? null)->toBe($applicationId)
         ->and($applicantApplications[0]->subjectTitle)->toBe($institution->name)
@@ -280,7 +280,7 @@ it('submits, cancels and discards applications through the feature boundary', fu
     ));
 
     expect($submitted->application->status)->toBe('pending')
-        ->and($applications->forApplicant($applicantId))->toHaveCount(1);
+        ->and($applications->forApplicantPage($applicantId, 1, 20)['items'])->toHaveCount(1);
 
     $cancelled = $applications->cancelForApplicant($applicantId, $submitted->application->id);
 

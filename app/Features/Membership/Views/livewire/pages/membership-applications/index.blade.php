@@ -96,6 +96,7 @@
                         <p class="text-base font-semibold text-slate-700">{{ __('No membership claims yet.') }}</p>
                     </div>
                 @endforelse
+            {{ $applications->links() }}
             </div>
         </section>
     </div>

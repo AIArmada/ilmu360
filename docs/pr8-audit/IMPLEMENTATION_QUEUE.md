@@ -35,7 +35,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-006 | 03 | Medium | Reject vetoed account persistence before reporting success | IMPLEMENTED | [Specification](agents/03-findings.md#a03-006--reject-vetoed-account-persistence-before-reporting-success) |
 | A03-007 | 03 | Medium | Bound profile phone and prayer-institution inputs | IMPLEMENTED | [Specification](agents/03-findings.md#a03-007--bound-profile-phone-and-prayer-institution-inputs) |
 | A03-008 | 03 | Low | Remove unused Identity authentication request implementations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
-| A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | READY | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
+| A03-009 | 03 | Medium | Paginate applicant history across the active member surfaces | IMPLEMENTED | [Specification](agents/03-findings.md#a03-009--paginate-applicant-history-across-the-active-member-surfaces) |
 | A03-010 | 03 | High | Require a verified recipient and current policy on invitation acceptance | IMPLEMENTED | [Specification](agents/03-findings.md#a03-010--require-a-verified-recipient-and-current-policy-on-invitation-acceptance) |
 | A13-002 | 13 | Medium | Preserve operation-specific media audit and filesystem rollback integrity | READY | [Specification](agents/13-findings.md#a13-002--preserve-operation-specific-media-audit-and-filesystem-rollback-integrity) |
 | A14-001 | 14 | Critical | Remove privileged demo credentials from deployment seeders | IMPLEMENTED | [Specification](agents/14-findings.md#a14-001--remove-privileged-demo-credentials-from-deployment-seeders) |
@@ -192,3 +192,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A08-002: transaction and record lock for inspiration writes; replacement before clear, checked collection deletes, invalid replacement rollback regression. CI pending.
 
 - A03-015: explicit subject targeting, fresh authorization and ownership check, reject empty/unchanged role, per-subject UI and regression. CI pending.
+
+- A03-009: replace unbounded applicant history with bounded filtered pages on HTTP and both Livewire surfaces; aggregate counts and bounded recent activity. CI pending.

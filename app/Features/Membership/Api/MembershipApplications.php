@@ -9,13 +9,11 @@ namespace App\Features\Membership\Api;
  */
 interface MembershipApplications
 {
-    /**
-     * @return list<MembershipApplicationDetail>
-     */
-    public function forApplicant(string $accountId): array;
-
     /** @return array{items: list<MembershipApplicationDetail>, has_more: bool} */
-    public function forApplicantPage(string $accountId, int $page, int $perPage): array;
+    public function forApplicantPage(string $accountId, int $page, int $perPage, ?string $status = null, ?string $search = null): array;
+
+    /** @return array<string, int> */
+    public function countsForApplicant(string $accountId): array;
 
     public function find(string $applicationId): ?MembershipApplicationDetail;
 
