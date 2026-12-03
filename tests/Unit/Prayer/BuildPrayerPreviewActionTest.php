@@ -161,7 +161,7 @@ it('reuses warm daily cache reads only within one preview', function () {
     $action = app(BuildPrayerPreviewAction::class);
     $action->handle('ID', '2026-10-15', 'Asia/Jakarta', null, -6.2, 106.8);
     $hits = [];
-    \Illuminate\Support\Facades\Event::listen(\Illuminate\Cache\Events\CacheHit::class, function ($event) use (&$hits): void {
+    Illuminate\Support\Facades\Event::listen(Illuminate\Cache\Events\CacheHit::class, function ($event) use (&$hits): void {
         $hits[] = $event->key;
     });
 
@@ -175,5 +175,5 @@ it('reuses warm daily cache reads only within one preview', function () {
     $second = $action->handle('ID', '2026-10-15', 'Asia/Jakarta', null, -6.2, 106.8);
 
     expect($first)->toBe($second)
-        ->and(count(array_filter($hits, fn ($hit) => $hit === $key)))->toBe(2);
+        ->and(array_filter($hits, fn ($hit) => $hit === $key))->toHaveCount(2);
 });

@@ -48,7 +48,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
     private ?array $previewReads = null;
 
     /**
-     * @param list<PrayerReference> $references
+     * @param  list<PrayerReference>  $references
      * @return array<string, array{clock: string, instant: string, source: string, fetched_at: string, stale: bool}|null>
      */
     public function handleMany(PrayerQuery $query, array $references, bool $allowLive = false): array
@@ -70,7 +70,8 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
 
     /**
      * @template T
-     * @param \Closure(): T $read
+     *
+     * @param  \Closure(): T  $read
      * @return T
      */
     private function readOnce(string $key, \Closure $read): mixed
