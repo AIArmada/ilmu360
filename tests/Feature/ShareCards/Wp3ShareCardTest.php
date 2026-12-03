@@ -110,9 +110,14 @@ it('falls back without rendering while another worker owns the revision lock', f
 
     expect($lock->get())->toBeTrue();
 
+    $this->mock(ShareCardRenderer::class)->shouldNotReceive('render');
+
     try {
-        expect($this->cards->renderForRequest($event, $occurrence, 'ms', $timezone))
-            ->toBe(['bytes' => null, 'revision' => $revision, 'cached' => false]);
+        $this->freezeTime(function () use ($event, $occurrence, $timezone, $revision): void {
+            expect($this->cards->renderForRequest($event, $occurrence, 'ms', $timezone))
+                ->toBe(['bytes' => null, 'revision' => $revision, 'cached' => false])
+                ->and(Cache::lock("share-card:render:{$revision}", 300)->get())->toBeFalse();
+        });
     } finally {
         $lock->release();
     }

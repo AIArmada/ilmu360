@@ -332,7 +332,11 @@ final readonly class ShareCardService implements EventShareCardPrewarm
             }
 
             $lock = Cache::lock("share-card:render:{$revision}", 300);
-            $lock->block(2);
+            if (! $lock->get()) {
+                $cached = $this->shareCardCache->read($revision);
+
+                return ['bytes' => $cached, 'revision' => $revision, 'cached' => is_string($cached)];
+            }
 
             try {
                 $cached = $this->shareCardCache->read($revision);
