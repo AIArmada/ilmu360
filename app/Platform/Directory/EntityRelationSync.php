@@ -79,13 +79,18 @@ final readonly class EntityRelationSync
         }
 
         $stateChanged = $existingAddress instanceof Address
-            && $this->normalizeUuid($payload['state_id'] ?? null) !== null
-            && $this->normalizeUuid($payload['state_id'] ?? null) !== $this->normalizeUuid($existingAddress->state_id);
+            && array_key_exists('state_id', $payload)
+            && $this->normalizeUuid($payload['state_id']) !== $this->normalizeUuid($existingAddress->state_id);
 
         $countryChanged = $existingAddress instanceof Address
             && $countryId !== $this->normalizeUuid($existingAddress->country_id);
 
-        if ($stateChanged && ! array_key_exists('city_id', $payload)) {
+        if ($countryChanged && ! array_key_exists('state_id', $payload)) {
+            $payload['state_id'] = null;
+            $payload['state'] = null;
+        }
+
+        if (($stateChanged || $countryChanged) && ! array_key_exists('city_id', $payload)) {
             $payload['city_id'] = null;
             $payload['city'] = null;
         }
@@ -120,6 +125,17 @@ final readonly class EntityRelationSync
 
         $assignmentsProvided = array_key_exists('area_assignments', $payload);
         $assignments = AddressAssignments::normalize((array) ($payload['area_assignments'] ?? []));
+        $stateId = $this->normalizeUuid($payload['state_id'] ?? null);
+        $cityId = $this->normalizeUuid($payload['city_id'] ?? null);
+
+        if ($stateId !== null && ! State::query()->whereKey($stateId)->where('country_id', $countryId)->exists()) {
+            throw ValidationException::withMessages(['address.state_id' => __('The selected state does not belong to the selected country.')]);
+        }
+
+        if ($cityId !== null && ! City::query()->whereKey($cityId)->where('country_id', $countryId)
+            ->when($stateId !== null, static fn ($query) => $query->where('state_id', $stateId))->exists()) {
+            throw ValidationException::withMessages(['address.city_id' => __('The selected city does not belong to the selected state or country.')]);
+        }
         $latitude = $payload['latitude'] ?? null;
         $longitude = $payload['longitude'] ?? null;
         $googlePlaceId = $payload['google_place_id'] ?? null;
@@ -133,8 +149,8 @@ final readonly class EntityRelationSync
 
         $attributes = [
             'country_id' => $countryId,
-            'state_id' => $this->normalizeUuid($payload['state_id'] ?? null),
-            'city_id' => $this->normalizeUuid($payload['city_id'] ?? null),
+            'state_id' => $stateId,
+            'city_id' => $cityId,
             'line1' => $payload['line1'] ?? null,
             'line2' => $payload['line2'] ?? null,
             'postcode' => $payload['postcode'] ?? null,
@@ -162,7 +178,7 @@ final readonly class EntityRelationSync
             if ($assignmentsProvided || $stateChanged || $countryChanged) {
                 app(SyncAddressAreaAssignmentsAction::class)->execute(
                     (string) $existingAddress->getKey(),
-                    $assignmentsProvided ? $assignments : AddressAssignments::forAddress($existingAddress),
+                    $assignmentsProvided || $countryChanged ? $assignments : AddressAssignments::forAddress($existingAddress),
                     $attributes['state_id'],
                     ['source' => 'ilmu360'],
                 );
@@ -210,8 +226,8 @@ final readonly class EntityRelationSync
                     'label' => is_string($contact['label'] ?? null) ? $contact['label'] : null,
                     'purpose' => $purpose->value,
                     'value' => $value,
-                    'is_primary' => (bool) ($contact['is_primary'] ?? false),
-                    'is_public' => (bool) ($contact['is_public'] ?? true),
+                    'is_primary' => $this->normalizeFlag($contact, 'is_primary', false),
+                    'is_public' => $this->normalizeFlag($contact, 'is_public', true),
                     'sort_order' => is_numeric($contact['sort_order'] ?? $contact['order_column'] ?? null)
                         ? (int) ($contact['sort_order'] ?? $contact['order_column'])
                         : $index + 1,
@@ -220,9 +236,13 @@ final readonly class EntityRelationSync
             ->filter()
             ->values();
 
-        $model->contactMethods()->delete();
+        $model->getConnection()->transaction(function () use ($model, $contacts): void {
+            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            $model->contactMethods()->delete();
+            $contacts->each(fn (array $contact): ContactMethod => $model->contactMethods()->create($contact));
+        });
 
-        $contacts->each(fn (array $contact): ContactMethod => $model->contactMethods()->create($contact));
+        $model->unsetRelation('contactMethods');
     }
 
     public function syncSocialMedia(Model $model, mixed $socialMediaPayload): void
@@ -252,8 +272,8 @@ final readonly class EntityRelationSync
                     'purpose' => ContactPurpose::General->value,
                     'handle' => $handle !== '' ? $handle : null,
                     'url' => $url !== '' ? $url : null,
-                    'is_primary' => (bool) ($entry['is_primary'] ?? false),
-                    'is_public' => (bool) ($entry['is_public'] ?? true),
+                    'is_primary' => $this->normalizeFlag($entry, 'is_primary', false),
+                    'is_public' => $this->normalizeFlag($entry, 'is_public', true),
                     'sort_order' => is_numeric($entry['sort_order'] ?? $entry['order_column'] ?? null)
                         ? (int) ($entry['sort_order'] ?? $entry['order_column'])
                         : $index + 1,
@@ -262,9 +282,37 @@ final readonly class EntityRelationSync
             ->filter()
             ->values();
 
-        $model->socialProfiles()->delete();
+        $model->getConnection()->transaction(function () use ($model, $entries): void {
+            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            $model->socialProfiles()->delete();
+            $entries->each(fn (array $entry): SocialProfile => $model->socialProfiles()->create($entry));
+        });
 
-        $entries->each(fn (array $entry): SocialProfile => $model->socialProfiles()->create($entry));
+        $model->unsetRelation('socialProfiles');
+    }
+
+    /** @param array<string, mixed> $row */
+    private function normalizeFlag(array $row, string $key, bool $default): bool
+    {
+        if (! array_key_exists($key, $row)) {
+            return $default;
+        }
+
+        $value = $row[$key];
+
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (in_array($value, [1, '1', 'true', 'on', 'yes'], true)) {
+            return true;
+        }
+
+        if (in_array($value, [0, '0', 'false', 'off', 'no'], true)) {
+            return false;
+        }
+
+        throw ValidationException::withMessages([$key => __('The selected value must be boolean.')]);
     }
 
     private function normalizeContactMethodType(mixed $value): ?ContactMethodType
