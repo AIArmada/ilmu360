@@ -574,7 +574,7 @@ it('requires the moderator role and denies self-review at the occurrence action 
     $moderator = User::factory()->create();
     $moderator->assignRole('moderator');
 
-    $submission = new \App\Features\Events\Models\EventSubmission;
+    $submission = new App\Features\Events\Models\EventSubmission;
     $submission->submitter_type = $member->getMorphClass();
     $submission->submitter_id = $member->getKey();
 
