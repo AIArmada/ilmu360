@@ -749,6 +749,6 @@ it('rejects non-list or non-string digest categories before resolving recipients
         ->toThrow(InvalidArgumentException::class, 'Digest categories must be a list of strings.');
 })->with([
     'nested' => [[['awards']]],
-    'associative' => [[ 'category' => 'awards' ]],
+    'associative' => [['category' => 'awards']],
     'integer' => [[1]],
 ]);
