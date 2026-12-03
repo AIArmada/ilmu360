@@ -22,6 +22,7 @@ use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePruner
 {
@@ -39,6 +40,10 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
             throw new InvalidArgumentException('Guest profile retention must be at least one day.');
         }
 
+        if ($limit < 1) {
+            throw new InvalidArgumentException('Guest profile pruning limit must be positive.');
+        }
+
         $cutoff = now()->subDays($retentionDays);
 
         $candidates = OwnerContext::withOwner(null, fn () => $this->eligibleCandidates(Affiliate::query()
@@ -47,7 +52,7 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
             ->where('created_at', '<=', $cutoff))
             ->orderBy('created_at')
             ->orderBy('id')
-            ->limit(max(1, $limit))
+            ->limit($limit)
             ->pluck((new Affiliate)->getQualifiedKeyName()));
 
         $pruned = 0;
@@ -117,17 +122,23 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
             ->where('affiliate_id', $affiliate->getKey())
             ->eachById(function (AffiliateLink $link): void {
                 $this->detachTrackedShareLink->detachTrackedShareLink((string) $link->getKey());
-                $link->delete();
+                if ($link->delete() !== true) {
+                    throw new RuntimeException('Guest profile link deletion failed.');
+                }
             });
 
         AffiliateAttribution::query()
             ->where('affiliate_id', $affiliate->getKey())
             ->eachById(static function (AffiliateAttribution $attribution): void {
-                $attribution->delete();
+                if ($attribution->delete() !== true) {
+                    throw new RuntimeException('Guest profile attribution deletion failed.');
+                }
             });
 
         AffiliateTouchpoint::query()->where('affiliate_id', $affiliate->getKey())->delete();
         AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
-        $affiliate->delete();
+        if ($affiliate->delete() !== true) {
+            throw new RuntimeException('Guest profile affiliate deletion failed.');
+        }
     }
 }

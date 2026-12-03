@@ -276,3 +276,12 @@ it('prunes all attribution rows across keyset deletion batches', function (): vo
     expect(app(GuestProfilePruner::class)->prune(retentionDays: 90)['pruned'])->toBe(1)
         ->and(AffiliateAttribution::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
 });
+
+it('rejects nonpositive pruning limits rather than deleting one guest profile', function (int $limit): void {
+    ['affiliate' => $affiliate] = pgspGuestShare();
+    pgspBackdate($affiliate);
+
+    expect(fn () => app(GuestProfilePruner::class)->prune(retentionDays: 90, limit: $limit))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Affiliate::query()->withoutOwnerScope()->whereKey($affiliate->getKey())->exists())->toBeTrue();
+})->with([0, -1]);

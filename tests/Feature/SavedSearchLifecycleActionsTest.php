@@ -191,7 +191,7 @@ it('rolls back the entire owned-search deletion when a record deletion is vetoed
 
 it('restores distinct saved search snapshots and ignores malformed owner identifiers', function (): void {
     $search = SavedSearch::factory()->create();
-    $attributes = $search->getAttributes();
+    $attributes = $search->attributesToArray();
     $search->delete();
     $commands = app(SavedSearchCommands::class);
 
