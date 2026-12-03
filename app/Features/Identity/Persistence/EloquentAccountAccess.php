@@ -16,6 +16,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Features;
 use RuntimeException;
 
 final readonly class EloquentAccountAccess implements AccountAccess
@@ -52,13 +53,23 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
         return new AccountSession(
             accountId: (string) $user->getKey(),
-            accessToken: $this->settings->createToken((string) $user->getKey(), $deviceName),
+            accessToken: $this->issueToken((string) $user->getKey(), $deviceName),
         );
     }
 
     public function issueToken(string $accountId, string $deviceName): string
     {
-        return $this->settings->createToken($accountId, $deviceName);
+        return (new User)->getConnection()->transaction(function () use ($accountId, $deviceName): string {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+
+            if (Features::enabled(Features::twoFactorAuthentication()) && $user->hasEnabledTwoFactorAuthentication()) {
+                throw ValidationException::withMessages([
+                    'two_factor_required' => [__('Two-factor authentication is required.')],
+                ]);
+            }
+
+            return $this->settings->createToken($accountId, $deviceName);
+        });
     }
 
     public function dispatchRegistered(string $accountId): void

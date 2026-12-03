@@ -60,7 +60,7 @@ final readonly class AuthenticateSocialiteApiUserAction
         // The signup source and its attributed-or-unattributed receipt
         // freeze in one transaction: a failure after user creation must
         // never leave a receipt-less account open to late credit.
-        $result = DB::transaction(function () use ($provider, $socialUser, $request): array {
+        $result = DB::transaction(function () use ($provider, $socialUser, $request, $deviceName): array {
             $resolved = $this->resolveSocialiteUserAction->handle($provider, $socialUser);
 
             if ($resolved['created_account']) {
@@ -72,13 +72,16 @@ final readonly class AuthenticateSocialiteApiUserAction
                 $this->signupRecorder->recordSignup($resolved['profile']->id, ShareRequestContext::fromRequest($request));
             }
 
-            return $resolved;
+            return [
+                ...$resolved,
+                'access_token' => $this->accounts->issueToken($resolved['profile']->id, $deviceName),
+            ];
         });
 
         $profile = $result['profile'];
         $session = new AccountSession(
             accountId: $profile->id,
-            accessToken: $this->accounts->issueToken($profile->id, $deviceName),
+            accessToken: $result['access_token'],
         );
 
         $this->signals->record(

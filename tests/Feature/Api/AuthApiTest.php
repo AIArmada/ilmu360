@@ -424,3 +424,46 @@ it('returns success for session-authenticated logout without a bearer token', fu
 
     expect(PersonalAccessToken::query()->whereKey($token->accessToken->id)->exists())->toBeTrue();
 });
+
+it('refuses bearer issuance when confirmed two-factor authentication is enabled', function (): void {
+    $user = User::factory()->create(['password' => 'password']);
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $payload = [
+        'login' => $user->email,
+        'password' => 'password',
+        'device_name' => 'Phone',
+    ];
+
+    $this->postJson(route('api.auth.login'), [...$payload, 'password' => 'invalid'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['login']);
+
+    $this->postJson(route('api.auth.login'), $payload)
+        ->assertUnprocessable()->assertJsonValidationErrors(['two_factor_required']);
+
+    expect($user->tokens()->count())->toBe(0);
+
+    $provider = Mockery::mock();
+    $provider->shouldReceive('stateless')->once()->andReturnSelf();
+    $provider->shouldReceive('userFromToken')->once()->andReturn(
+        SocialiteUser::fake([
+            'id' => 'two-factor-google',
+            'name' => $user->name,
+            'email' => $user->email,
+            'email_verified' => true,
+            'hd' => 'example.test',
+        ])
+    );
+    Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
+
+    $this->postJson(route('api.auth.social.google'), [
+        'access_token' => 'google-access-token',
+        'device_name' => 'Phone',
+    ])->assertUnprocessable()->assertJsonValidationErrors(['two_factor_required']);
+
+    expect($user->tokens()->count())->toBe(0);
+    $this->assertDatabaseMissing('socialite', ['provider_id' => 'two-factor-google']);
+});
