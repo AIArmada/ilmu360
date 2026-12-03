@@ -327,7 +327,7 @@ it('refuses to issue an already expired membership invitation', function (): voi
 });
 
 it('does not deliver an email invitation before its transaction commits', function (): void {
-    $notification = new \App\Features\Membership\Notifications\MemberInvitationNotification(
+    $notification = new App\Features\Membership\Notifications\MemberInvitationNotification(
         'Inviter',
         'Institution',
         'Test Institution',
