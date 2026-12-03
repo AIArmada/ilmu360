@@ -214,3 +214,30 @@ it('normalizes direct institution name writes as a final persistence guard', fun
     expect($institution->fresh()->names()->where('is_primary', true)->pluck('id')->all())
         ->toBe([$second->getKey()]);
 });
+
+it('rolls back replacement institution names when a later row fails to persist', function (): void {
+    $institution = Institution::factory()->create();
+    $action = app(\App\Features\Institutions\Actions\SyncInstitutionNamesAction::class);
+    $action->handle($institution, [
+        ['full_name' => 'Original name', 'name_type' => InstitutionNameType::Nickname],
+    ]);
+
+    expect(fn () => $action->handle($institution, [
+        ['full_name' => 'Replacement', 'name_type' => InstitutionNameType::Nickname],
+        ['full_name' => 'Invalid', 'name_type' => 'invalid-name-type'],
+    ]))->toThrow(ValueError::class)
+        ->and($institution->names()->pluck('full_name')->all())->toBe(['Original name']);
+});
+
+it('does not create a replacement person name when the requested name belongs to another person', function (): void {
+    $person = Person::factory()->create();
+    $other = Person::factory()->create();
+    $action = app(\App\Features\Persons\Actions\SyncPersonNamesAction::class);
+    $nameId = $action->save($other, ['full_name' => 'Other name', 'name_type' => 'display', 'language_code' => 'ms']);
+
+    $before = $person->names()->count();
+
+    expect(fn () => $action->save($person, ['full_name' => 'Unexpected name', 'name_type' => 'display', 'language_code' => 'ms'], $nameId))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and($person->names()->count())->toBe($before);
+});

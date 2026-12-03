@@ -92,7 +92,7 @@ final readonly class SyncPersonNamesAction
 
         $personId = (string) $person->getKey();
         $existing = $nameId !== null
-            ? PersonName::query()->where('person_id', $personId)->find($nameId)
+            ? PersonName::query()->where('person_id', $personId)->findOrFail($nameId)
             : null;
 
         $writer = app(SavePersonName::class);

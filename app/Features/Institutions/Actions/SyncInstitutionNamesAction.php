@@ -28,29 +28,33 @@ final readonly class SyncInstitutionNamesAction
             $rows[$index] = $name;
         }
 
-        $institutionId = (string) $institution->getKey();
+        $institution->getConnection()->transaction(function () use ($institution, $rows): void {
+            $locked = $institution->newQuery()->whereKey($institution->getKey())->lockForUpdate()->firstOrFail();
+            $institutionId = (string) $locked->getKey();
 
-        InstitutionName::query()
-            ->where('institution_id', $institutionId)
-            ->delete();
+            InstitutionName::query()
+                ->where('institution_id', $institutionId)
+                ->delete();
 
-        $primarySelected = false;
+            $primarySelected = false;
 
-        foreach ($rows as $i => $name) {
-            $isPrimary = (bool) ($name['is_primary'] ?? $i === 0) && ! $primarySelected;
+            foreach ($rows as $i => $name) {
+                $isPrimary = (bool) ($name['is_primary'] ?? $i === 0) && ! $primarySelected;
 
-            if ($isPrimary) {
-                $primarySelected = true;
+                if ($isPrimary) {
+                    $primarySelected = true;
+                }
+
+                InstitutionName::query()->create([
+                    'institution_id' => $institutionId,
+                    'name_type' => $name['name_type'] ?? InstitutionNameType::Nickname,
+                    'full_name' => trim((string) ($name['full_name'] ?? '')),
+                    'language_code' => $name['language_code'] ?? 'ms',
+                    'is_primary' => $isPrimary,
+                ]);
             }
 
-            InstitutionName::query()->create([
-                'institution_id' => $institutionId,
-                'name_type' => $name['name_type'] ?? InstitutionNameType::Nickname,
-                'full_name' => trim((string) ($name['full_name'] ?? '')),
-                'language_code' => $name['language_code'] ?? 'ms',
-                'is_primary' => $isPrimary,
-            ]);
-        }
+        });
 
         $institution->unsetRelation('names');
     }
