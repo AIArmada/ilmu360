@@ -33,13 +33,19 @@ final class EventSearchFilterNormalizer implements SearchFilterNormalizer
             $this->normalizeUuidScalarFilter($normalizedFilters, $uuidFilter);
         }
 
+        $assignments = [];
         if (is_array($normalizedFilters['area_assignments'] ?? null)) {
             foreach ($normalizedFilters['area_assignments'] as $role => $areaId) {
-                if (is_string($role)) {
-                    $normalizedFilters['area_assignments'][$role] = Str::isUuid((string) $areaId) ? (string) $areaId : null;
+                if (is_string($role) && trim($role) !== '' && is_string($areaId) && Str::isUuid($areaId)) {
+                    $assignments[$role] = $areaId;
                 }
             }
-            $normalizedFilters['area_assignments'] = array_filter($normalizedFilters['area_assignments']);
+        }
+
+        if ($assignments === []) {
+            unset($normalizedFilters['area_assignments']);
+        } else {
+            $normalizedFilters['area_assignments'] = $assignments;
         }
 
         foreach ([

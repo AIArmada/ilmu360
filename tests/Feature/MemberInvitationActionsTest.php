@@ -144,8 +144,10 @@ it('rejects expired invitations', function () {
         $invitee->email,
         'viewer',
         $inviter,
-        now()->subMinute(),
+        now()->addMinute(),
     );
+
+    $this->travel(2)->minutes();
 
     expect(fn () => app(AcceptSubjectMemberInvitation::class)->handle($invitation, $invitee))
         ->toThrow(ValidationException::class);
@@ -307,4 +309,32 @@ it('rejects an unregistered invitation channel', function () {
         now()->addWeek(),
     ))->toThrow(InvalidArgumentException::class)
         ->and(MemberInvitation::query()->where('subject_id', $institution->getKey())->exists())->toBeFalse();
+});
+
+it('refuses to issue an already expired membership invitation', function (): void {
+    $institution = Institution::factory()->create();
+    $inviter = User::factory()->create();
+
+    expect(fn () => app(InviteSubjectMember::class)->handle(
+        $institution,
+        EmailInvitationChannel::CHANNEL,
+        'invitee@example.com',
+        'viewer',
+        $inviter,
+        now()->subMinute(),
+    ))->toThrow(InvalidArgumentException::class, 'The invitation expiry must be in the future.')
+        ->and(MemberInvitation::query()->where('subject_id', $institution->getKey())->exists())->toBeFalse();
+});
+
+it('does not deliver an email invitation before its transaction commits', function (): void {
+    $notification = new \App\Features\Membership\Notifications\MemberInvitationNotification(
+        'Inviter',
+        'Institution',
+        'Test Institution',
+        'Viewer',
+        'invitee@example.com',
+        'https://example.test/invite',
+    );
+
+    expect($notification->afterCommit)->toBeTrue();
 });
