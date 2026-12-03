@@ -1,5 +1,7 @@
 # Implementation queue
 
+**HOLD — Wave 1 audit in progress.** READY tickets are specifications only. No agent may claim or implement until comprehensive audit completion and Wave 2 release.
+
 Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed findings approved by the lead auditor become READY. Existing remediation history remains in REMEDIATIONS.md. Source-level review evidence is not a claim that tests ran.
 
 | ID | Agent | Severity | Finding | State | Specification |
@@ -7,6 +9,8 @@ Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed 
 | A09-001 | 09 | Medium | Reject vetoed saved-search creation before attribution | READY | [Specification](agents/09-findings.md#a09-001) |
 | A10-001 | 10 | Medium | Remove obsolete currency configuration branch from USD budget | READY | [Specification](agents/10-findings.md#a10-001) |
 | A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | READY | [Specification](agents/13-findings.md#a13-001) |
+
+| A09-002 | 09 | Medium | Reject vetoed administrative slug redirect creation | READY | [Specification](agents/09-findings.md#a09-002) |
 
 ## Workflow
 
@@ -18,4 +22,4 @@ This batch is a targeted source-level review, not a complete review of the three
 
 ## Implementation agent prompt
 
-Read this queue and the linked ticket specifications. Implement only the assigned READY ticket IDs in an isolated branch/worktree from the latest PR #8 head. Respect existing architecture and canonical APIs; no backward compatibility, legacy, workarounds, leftovers or backfill. Add specified regression tests and run targeted checks where possible. Report commit SHA, verification evidence and blockers; do not mark your own changes independently reviewed or merge PR #8. If a requested fix conflicts with newer code, return it to the lead auditor.
+After Wave 2 release, read this queue and the linked ticket specifications. Implement only the assigned READY ticket IDs in an isolated branch/worktree from the latest PR #8 head. Respect existing architecture and canonical APIs; no backward compatibility, legacy, workarounds, leftovers or backfill. Add specified regression tests and run targeted checks where possible. Report commit SHA, verification evidence and blockers; do not mark your own changes independently reviewed or merge PR #8. If a requested fix conflicts with newer code, return it to the lead auditor.

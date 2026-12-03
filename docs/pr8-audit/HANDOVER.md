@@ -2,6 +2,10 @@
 
 Continue existing PR #8 in AIArmada/ilmu360, target refactor, using the current remote PR head.
 
+## Mandatory wave gate
+
+Wave 1 is active: lead auditor alone reviews all applicable Ilmu360 code, records coverage and accumulates findings. Do not delegate, claim or implement tickets; do not modify production code. READY means a prepared specification, not permission to implement. Release Wave 2 only after Wave 1 coverage is complete and the owner directs implementation. Wave 3 is independent review and verification.
+
 ## Roles
 
 - Lead auditor (the reviewing assistant): inspect actual Ilmu360 code section by section, trace relevant callers and tests, identify confirmed defects, design minimal changes, specify regressions, maintain source review coverage, independently review delivered fixes. Do not spend routine implementation time on changes that can be delegated.

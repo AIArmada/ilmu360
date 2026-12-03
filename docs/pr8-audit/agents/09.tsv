@@ -68,36 +68,36 @@ app/Features/SavedSearches/Routes/web.php	ee676f5630a5797394ffca59e1931285dd596a
 app/Features/SavedSearches/Services/EventSavedSearchExecutor.php	b25af449a03d7fc4b7852f3da8892aa2f5206d68	SOURCE	NO	PENDING		
 app/Features/SavedSearches/Services/SavedSearchCommands.php	4f2be81406bd4df9065b039d5e739c0760e4f23f	SOURCE	YES	PENDING		
 app/Features/SavedSearches/Views/livewire/pages/saved-searches/index.blade.php	24cc79b75805c4729b1730bbf24ebf3a8e38db34	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Actions/CreateSlugRedirectAction.php	4bf8e705a41ef1a0684e6ba782b27fcf2755aefa	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Actions/DeleteSlugRedirectAction.php	18bfbce18441f260085512a87da9941230fb52af	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Actions/DeleteSlugRedirectsAction.php	ed92d7a7baef0e290f6c134808b2803f9cd1adf2	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Actions/MarkSlugRedirectUsedAction.php	9156cdc548bff280c3cb484bc4c6774a08030a37	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Actions/PrepareSlugRedirectInputAction.php	6d984d968528eead37d9fd4caff0710e8588db9c	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Actions/PurgeSlugRedirectsAction.php	ebb4463a91f8531edb50d1576d53563e86343d35	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Actions/RecordSlugRedirectAction.php	e97b82a6b50509ce910a042425f18dcd5abdbec3	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Actions/ResolvePublicSlugAction.php	121e9205774d4d1c5c5a1f0431754c4f01c87ca2	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Actions/UpdateSlugRedirectAction.php	d3ce366de38e7b7f690ca66fb1f2b44116921bf3	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/Api/PublicSlugLookup.php	90c3162646b8b368a515a6cebbddf867da045dbd	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Api/ResolvedPublicSlug.php	05d771bd6ce69c5c17963abdf736bc3409d78e64	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Api/SlugRedirectAdministration.php	acdc8998026f56db863431e8004d04dee11f84ba	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Api/SlugRedirectCommands.php	a1cbcd5e0495133df794ea1df98582426bb67fc6	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Api/SlugRedirectLookup.php	12248341503e48d04c2aefaed42abfc7e5bacbd6	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Api/SlugRedirectMatch.php	00fc22313e3fcfa30be65f2f5d5eee5c42e0dfb2	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Api/Admin/SlugRedirectResourceDefinition.php	0b3ed5ae57c07cf525673704a3f25798f5d10a57	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/CreateSlugRedirect.php	37352d1543f1cc99c6f17913249380f249f1a732	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/EditSlugRedirect.php	2ec8ef28b632054ec1db8e688da5b8d99cf52e62	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/ListSlugRedirects.php	0b82085f763b8ae8843758be8f979cfcc5fbb1b5	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/ViewSlugRedirect.php	d466fdbe4ebaf00f301ed8bdc391ce81db6d4e2e	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Schemas/SlugRedirectForm.php	66f08f2b9494196e638325fe974266c56c766fa0	SOURCE	YES	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Schemas/SlugRedirectInfolist.php	6c08c78dbd05db68977df73e53f0fa45e7d5ed07	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/SlugRedirectResource.php	c4dddc64d44ca69ac7e79c903157e2fe71b2ce8e	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Tables/SlugRedirectsTable.php	e00c9c357ac9fceec05e0e284dc172810038a9a8	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/EntryPoints/Http/Middleware/ResolvePublicSlugRedirect.php	b59497452d9c0e084ef00b9c2847699a54415765	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/feature.json	4d01f06b6a01b882d65eec5e86d7cb73c706bef4	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/FeatureServiceProvider.php	d1d9e1d762f367012dc44552b8744591d431f60d	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Integration/CanonicalSlugRedirectRecorder.php	618cf61a31c85bc553ec92b78d676bd7f3ca2d88	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Models/SlugRedirect.php	e23ed8efa711da10640dba21f329dc6a47d7963d	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Policies/SlugRedirectPolicy.php	79cea05ccf1a96809cef2bd7491c61d08156a79e	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Queries/DatabaseSlugRedirectLookup.php	cd71c25b0c6b3351130a3e8e0612d022ac223f42	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Services/SlugRedirectAdministrationService.php	94ae7402097f76e80871cc1fedae57dca3e35a2b	SOURCE	NO	PENDING		
-app/Features/SlugRedirects/Services/SlugRedirectCommandsService.php	c493445982d186d333fdc93b8b09e09ab4047c65	SOURCE	NO	PENDING		
+app/Features/SlugRedirects/Actions/CreateSlugRedirectAction.php	4bf8e705a41ef1a0684e6ba782b27fcf2755aefa	SOURCE	NO	IN_PROGRESS	4bf8e705a41ef1a0684e6ba782b27fcf2755aefa	A09-002: confirmed persistence veto; fix held until Wave 2
+app/Features/SlugRedirects/Actions/DeleteSlugRedirectAction.php	18bfbce18441f260085512a87da9941230fb52af	SOURCE	YES	REVIEWED	18bfbce18441f260085512a87da9941230fb52af	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Actions/DeleteSlugRedirectsAction.php	ed92d7a7baef0e290f6c134808b2803f9cd1adf2	SOURCE	YES	REVIEWED	ed92d7a7baef0e290f6c134808b2803f9cd1adf2	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Actions/MarkSlugRedirectUsedAction.php	9156cdc548bff280c3cb484bc4c6774a08030a37	SOURCE	YES	REVIEWED	9156cdc548bff280c3cb484bc4c6774a08030a37	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Actions/PrepareSlugRedirectInputAction.php	6d984d968528eead37d9fd4caff0710e8588db9c	SOURCE	YES	IN_PROGRESS	6d984d968528eead37d9fd4caff0710e8588db9c	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Actions/PurgeSlugRedirectsAction.php	ebb4463a91f8531edb50d1576d53563e86343d35	SOURCE	YES	REVIEWED	ebb4463a91f8531edb50d1576d53563e86343d35	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Actions/RecordSlugRedirectAction.php	e97b82a6b50509ce910a042425f18dcd5abdbec3	SOURCE	YES	IN_PROGRESS	e97b82a6b50509ce910a042425f18dcd5abdbec3	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Actions/ResolvePublicSlugAction.php	121e9205774d4d1c5c5a1f0431754c4f01c87ca2	SOURCE	YES	IN_PROGRESS	121e9205774d4d1c5c5a1f0431754c4f01c87ca2	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Actions/UpdateSlugRedirectAction.php	d3ce366de38e7b7f690ca66fb1f2b44116921bf3	SOURCE	YES	IN_PROGRESS	d3ce366de38e7b7f690ca66fb1f2b44116921bf3	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Api/PublicSlugLookup.php	90c3162646b8b368a515a6cebbddf867da045dbd	SOURCE	NO	REVIEWED	90c3162646b8b368a515a6cebbddf867da045dbd	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Api/ResolvedPublicSlug.php	05d771bd6ce69c5c17963abdf736bc3409d78e64	SOURCE	NO	REVIEWED	05d771bd6ce69c5c17963abdf736bc3409d78e64	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Api/SlugRedirectAdministration.php	acdc8998026f56db863431e8004d04dee11f84ba	SOURCE	NO	REVIEWED	acdc8998026f56db863431e8004d04dee11f84ba	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Api/SlugRedirectCommands.php	a1cbcd5e0495133df794ea1df98582426bb67fc6	SOURCE	NO	REVIEWED	a1cbcd5e0495133df794ea1df98582426bb67fc6	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Api/SlugRedirectLookup.php	12248341503e48d04c2aefaed42abfc7e5bacbd6	SOURCE	NO	REVIEWED	12248341503e48d04c2aefaed42abfc7e5bacbd6	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Api/SlugRedirectMatch.php	00fc22313e3fcfa30be65f2f5d5eee5c42e0dfb2	SOURCE	NO	REVIEWED	00fc22313e3fcfa30be65f2f5d5eee5c42e0dfb2	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/EntryPoints/Api/Admin/SlugRedirectResourceDefinition.php	0b3ed5ae57c07cf525673704a3f25798f5d10a57	SOURCE	NO	IN_PROGRESS	0b3ed5ae57c07cf525673704a3f25798f5d10a57	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/CreateSlugRedirect.php	37352d1543f1cc99c6f17913249380f249f1a732	SOURCE	NO	IN_PROGRESS	37352d1543f1cc99c6f17913249380f249f1a732	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/EditSlugRedirect.php	2ec8ef28b632054ec1db8e688da5b8d99cf52e62	SOURCE	NO	IN_PROGRESS	2ec8ef28b632054ec1db8e688da5b8d99cf52e62	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/ListSlugRedirects.php	0b82085f763b8ae8843758be8f979cfcc5fbb1b5	SOURCE	NO	IN_PROGRESS	0b82085f763b8ae8843758be8f979cfcc5fbb1b5	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Pages/ViewSlugRedirect.php	d466fdbe4ebaf00f301ed8bdc391ce81db6d4e2e	SOURCE	NO	IN_PROGRESS	d466fdbe4ebaf00f301ed8bdc391ce81db6d4e2e	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Schemas/SlugRedirectForm.php	66f08f2b9494196e638325fe974266c56c766fa0	SOURCE	YES	IN_PROGRESS	66f08f2b9494196e638325fe974266c56c766fa0	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Schemas/SlugRedirectInfolist.php	6c08c78dbd05db68977df73e53f0fa45e7d5ed07	SOURCE	NO	IN_PROGRESS	6c08c78dbd05db68977df73e53f0fa45e7d5ed07	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/SlugRedirectResource.php	c4dddc64d44ca69ac7e79c903157e2fe71b2ce8e	SOURCE	NO	IN_PROGRESS	c4dddc64d44ca69ac7e79c903157e2fe71b2ce8e	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Filament/Resources/SlugRedirects/Tables/SlugRedirectsTable.php	e00c9c357ac9fceec05e0e284dc172810038a9a8	SOURCE	NO	IN_PROGRESS	e00c9c357ac9fceec05e0e284dc172810038a9a8	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/EntryPoints/Http/Middleware/ResolvePublicSlugRedirect.php	b59497452d9c0e084ef00b9c2847699a54415765	SOURCE	NO	IN_PROGRESS	b59497452d9c0e084ef00b9c2847699a54415765	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/feature.json	4d01f06b6a01b882d65eec5e86d7cb73c706bef4	SOURCE	NO	REVIEWED	4d01f06b6a01b882d65eec5e86d7cb73c706bef4	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/FeatureServiceProvider.php	d1d9e1d762f367012dc44552b8744591d431f60d	SOURCE	NO	IN_PROGRESS	d1d9e1d762f367012dc44552b8744591d431f60d	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Integration/CanonicalSlugRedirectRecorder.php	618cf61a31c85bc553ec92b78d676bd7f3ca2d88	SOURCE	NO	REVIEWED	618cf61a31c85bc553ec92b78d676bd7f3ca2d88	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Models/SlugRedirect.php	e23ed8efa711da10640dba21f329dc6a47d7963d	SOURCE	NO	IN_PROGRESS	e23ed8efa711da10640dba21f329dc6a47d7963d	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Policies/SlugRedirectPolicy.php	79cea05ccf1a96809cef2bd7491c61d08156a79e	SOURCE	NO	IN_PROGRESS	79cea05ccf1a96809cef2bd7491c61d08156a79e	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Queries/DatabaseSlugRedirectLookup.php	cd71c25b0c6b3351130a3e8e0612d022ac223f42	SOURCE	NO	REVIEWED	cd71c25b0c6b3351130a3e8e0612d022ac223f42	Wave 1 source review: no additional local finding; integration verification pending
+app/Features/SlugRedirects/Services/SlugRedirectAdministrationService.php	94ae7402097f76e80871cc1fedae57dca3e35a2b	SOURCE	NO	IN_PROGRESS	94ae7402097f76e80871cc1fedae57dca3e35a2b	Wave 1 source inspected; cross-boundary checks pending
+app/Features/SlugRedirects/Services/SlugRedirectCommandsService.php	c493445982d186d333fdc93b8b09e09ab4047c65	SOURCE	NO	REVIEWED	c493445982d186d333fdc93b8b09e09ab4047c65	Wave 1 source review: no additional local finding; integration verification pending

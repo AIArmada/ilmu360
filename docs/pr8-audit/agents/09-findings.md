@@ -23,6 +23,18 @@ Tests: extend tests/Feature/SavedSearchLifecycleActionsTest.php with a scoped cr
 
 Implementation agent: record commit, commands/results and blockers here. Independent lead-auditor approval is pending.
 
+### A09-002
+
+**Reject vetoed administrative slug redirect creation** — Medium; specification READY, held until Wave 2. Source evidence at `331f1adfa9052a1138c1c64b3a1f71c450c692c8`.
+
+`app/Features/SlugRedirects/Actions/CreateSlugRedirectAction.php` — `handle`
+
+Root cause: the action calls Eloquent create and returns the model key without checking persistence. Eloquent can return a non-persisted instance after a creating/saving event veto. The public SlugRedirectAdministrationService::create contract reports an ID even though no redirect exists; the Filament caller then encounters an avoidable missing-record failure. The automatic RecordSlugRedirectAction already guards persistence and the edit action checks update success.
+
+Implementation: check the created model exists before returning the ID (or use an explicit checked save), throwing RuntimeException on veto. Preserve input preparation, model lifecycle events and existing tracking defaults. Do not add a compatibility path or bypass events.
+
+Regression: extend tests/Feature/SlugRedirectFeatureTest.php using a scoped model creating/saving veto; call the administrative create contract with valid subject and source, expect an explicit persistence failure and no stored redirect. Restore event listeners safely. Preserve normal creation and tracking defaults. No runtime test executed in Wave 1.
+
 ## Cross-agent requests
 
 | Request | Owning agent | Paths / contract | Status |
@@ -31,3 +43,7 @@ Implementation agent: record commit, commands/results and blockers here. Indepen
 ## Checkpoints
 
 Record actual reviewed coverage, commits, commands/results, blockers and remaining scope here. Keep file-level status in the TSV; do not mark all files reviewed based on a partial pass.
+
+### Wave 1 checkpoint — SlugRedirects
+
+All 33 files in app/Features/SlugRedirects were inspected at `331f1adfa9052a1138c1c64b3a1f71c450c692c8`, including actions, contracts, DTOs, Filament pages/form/table/infolist, middleware, policy, persistence, provider and ownership manifest. Also inspected PublicSlugRegistry and relevant regression test names. A09-002 is a new confirmed finding. Basic contracts and simple isolated operations marked REVIEWED; remaining source files marked IN_PROGRESS until cross-boundary authorization, route visibility, schema/uniqueness and generic admin API paths are checked. No runtime tests executed.
