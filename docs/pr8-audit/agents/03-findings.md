@@ -109,3 +109,75 @@ Password/Fortify and OAuth, token management, account contact and preference wri
 - Evidence and consequence. `app/Features/Membership/Models/MembershipApplication.php::registerMediaCollections` uses the generic media disk. The default disk in `config/media-library.php` is public. `MembershipValueMapper::applicationDetail` emits direct converted or original URLs, and `MembershipApplicationDetail::applicantPayload` publishes them in the applicant-facing response. The configured public disk serves those files without checking the applicant or reviewer. The media payload can contain private proofs submitted for membership review.
 - Implementation. Use the existing private evidence storage configuration for both originals and conversions. Route previews/downloads through an authenticated handler scoped to the application, evidence collection and owning media record. Use the existing feedback evidence controller as the access-pattern reference and reuse the membership applicant and review policies. Align applicant API/MCP links and Filament thumbnails with this handler. Preserve authorized preview and download, correct MIME and no-store headers for private content. Existing hosted evidence exposure requires separate operational review.
 - Regression. File and conversion stored on the private disk, applicant can access own evidence, authorized reviewer can review, unrelated/anonymous users and mismatched evidence IDs are denied, API and MCP return authorized URLs, and no original or conversion is exposed via the public disk. Coordinate A03-009 pagination and scope 13 media utilities. Deployment disk settings and runtime verification remain unverified.
+
+### A03-012 — Require update and super-admin target authorization for admin API token mutations
+
+**High · Privilege escalation and authorization · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/ViewUser.php::createApiToken` and `revokeApiToken` are public Livewire mutation methods exposed on a `ViewRecord` page (`UserResource::canView`), with no update or token-management authorization check inside either method and no permission guard in `resources/views/filament/resources/authz/user-resource/pages/view-user.blade.php`. Additionally, `app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource.php::checkAbility` returns `true` for any user with role `admin` without protecting `super_admin` target records. A read-only viewer with user-view access can mint or revoke Sanctum bearer tokens for any account, and a non-`super_admin` `admin` can mint a full Sanctum bearer token for a `super_admin` account, escalating directly to `super_admin`.
+- Implementation. Enforce explicit authorization inside `ViewUser::createApiToken()` and `ViewUser::revokeApiToken()` (e.g., requiring `UserResource::canEdit($target)` and rejecting non-`super_admin` actors when the target user holds `super_admin`), and hide token creation/revocation controls in `view-user.blade.php` when unauthorized. Restrict `UserResource` update, delete, impersonation, and role/permission mutations so non-`super_admin` `admin` users cannot modify, delete, impersonate, or issue tokens for `super_admin` accounts.
+- Regression. Cover a read-only viewer attempting `createApiToken` and `revokeApiToken`, an `admin` attempting to mint/revoke a token for or edit a `super_admin`, and a `super_admin` managing tokens normally. Assert 403 and zero persisted token mutations on denied requests. Source-confirmed. Runtime verification pending.
+
+### A03-013 — Capture account deletion lifecycle snapshot inside null owner context and reset on veto
+
+**Medium · Owner isolation and restoration · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Identity/Persistence/HasUserRestoration.php::delete` acquires `lockForUpdate()` on the user row and immediately calls `$this->captureDeletedRelationsSnapshot()` outside `OwnerContext::withOwner(null, ...)`. When `parent::delete()` subsequently fires the `deleting` hook, `bootHasUserRestoration()` wraps execution in `OwnerContext::withOwner(null, ...)` and skips capture because `$user->deletedRelationsSnapshot` is already non-empty, then detaches all contributors under global context. If `User::delete()` runs under a non-null ambient owner scope, snapshot capture runs in the wrong owner scope and omits rows that are then detached. Furthermore, if `parent::delete()` is vetoed (`false`) or rolls back, `$this->deletedRelationsSnapshot` remains populated on the in-memory model instance.
+- Implementation. Wrap `captureDeletedRelationsSnapshot()` inside `OwnerContext::withOwner(null, ...)` within `HasUserRestoration::delete()` after acquiring the row lock, and clear `$this->deletedRelationsSnapshot = []` if `parent::delete()` returns `false` or throws.
+- Regression. Exercise `User::delete()` under a non-null `OwnerContext::withOwner(...)` with owned records and verify the captured snapshot matches all detached relations on restore; also verify a vetoed `deleting` hook leaves `$deletedRelationsSnapshot` empty. Coordinate with A01-001. Source-confirmed. Runtime verification pending.
+
+### A03-014 — Validate UUIDs before PostgreSQL queries in signup attribution services
+
+**Medium · Input validation and SQL safety · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Identity/Services/SignupAttributionsService.php::findForAccount`, `lockForAccount`, and `confirmedReferralAccountIds` query PostgreSQL UUID columns (`user_id`, `referrer_user_id`) without checking `Str::isUuid(...)`. `app/Features/Identity/Services/SignupAttributionWorkflowService.php::matchingInvite` similarly passes unvalidated `$inviteId` directly to `ReferralInvite::query()->whereKey($inviteId)->first()`. Malformed non-UUID strings abort PostgreSQL transactions with SQLSTATE 22P02 (`InvalidTextRepresentation`) instead of returning `null` or `[]`.
+- Implementation. Guard `findForAccount`, `lockForAccount`, `confirmedReferralAccountIds`, and `matchingInvite` with `Str::isUuid(...)`, returning `null` (or `[]` for `confirmedReferralAccountIds`) before issuing SQL when the identifier is not a valid UUID.
+- Regression. Pass malformed non-UUID account and invite identifiers to `SignupAttributionsService` and `SignupAttributionWorkflowService::recordForNewAccount` on PostgreSQL and assert graceful `null`/`[]`/direct-attribution fallback without SQL errors. Source-confirmed. Runtime verification pending.
+
+### A03-015 — Fix protected scoped role mutation no-op success and multi-subject targeting in EditUser
+
+**Medium · Authorization and correctness · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Identity/EntryPoints/Filament/Resources/Authz/UserResource/Pages/EditUser.php::protectedScopedRoleManagers` includes `'' => 'No scoped role'` in `options` and displays all owned subjects in `membership_labels`, but `applyProtectedScopedRole` performs no mutation when `$selectedRoleId === ''` (`if ($role !== null)`) while still sending a success notification (`'protected role updated.'`). When a user owns multiple subjects of the same `MemberSubjectType`, `firstResolvedSubject()` only updates `$subjects[0]`. In addition, `applyProtectedScopedRole` does not re-check edit authorization or `super_admin` target protection before mutating roles.
+- Implementation. Re-verify `UserResource::canEdit($user)` (with `super_admin` protection from A03-012) inside `applyProtectedScopedRole`. Pass the explicit `subjectId` per owned subject instead of mutating only `$subjects[0]`, and either remove the empty `''` option or reject it with a validation/danger notification instead of reporting false success.
+- Regression. Cover empty role selection (must not report success), a user owning two subjects of the same type (mutating the selected subject only), and unauthorized/`admin`-on-`super_admin` calls. Source-confirmed. Runtime verification pending.
+
+### A03-016 — Eliminate N+1 reward prompt lookups and unbounded in-memory pagination in UserDashboard
+
+**Medium · Read performance · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Identity/EntryPoints/Livewire/Pages/Dashboard/UserDashboard.php::shareRewardEnrollmentPrompt` fetches all active global `RewardProgram`s and runs per-program `publishedVersion`, `hasBankedRewardOutcome`, and `RewardEnrollment::exists` queries in a loop. Inside `hasBankedRewardOutcome`, all `confirmedRegistrationIdsForAccount` and `checkInTransitionIdsForAccount` are materialized without bounds and passed in one array to `SourceReceiptReader::hasForSourceTransitions`. Additionally, `paginatedGoingEvents`, `paginatedSavedEvents`, `paginatedRegisteredEvents`, `paginatedSubmittedEvents`, `paginatedRecentCheckins`, and `paginatedAgenda` hydrate full unbounded account histories into PHP memory and slice via `paginateCollection()`, despite `paginatedMajlisCards` already demonstrating SQL-backed pagination (`plannerMajlisPage`).
+- Implementation. Batch enrollment/version checks for `shareRewardEnrollmentPrompt` and chunk or push existence checks for `hasBankedRewardOutcome` into SQL (at most 500 IDs per batch or an indexed exists query). Migrate dashboard planner buckets to bounded SQL-backed pagination queries matching `plannerMajlisPage`.
+- Regression. Add query-count and multi-page boundary tests for `UserDashboard` with >500 registrations/check-ins and multiple active reward programs, verifying bounded queries and stable pagination ordering. Source-confirmed. Runtime verification pending.
+
+### A03-017 — Bound phone input and handle profile phone persistence safely on membership application submission
+
+**Medium · Validation and transaction integrity · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Membership/EntryPoints/Livewire/Pages/MembershipApplications/Create.php::form` omits a maximum-length rule on `PhoneInput::make('phone')`. In `submit()`, `$accountAdministration->update($accountId, ['phone' => $phone])` runs after `$membershipApplications->submit(...)` outside any shared transaction or error handler. An overlong phone or concurrent uniqueness conflict throws after the membership application has already been persisted, skipping the success toast/redirect and leaving the user with an unhandled error.
+- Implementation. Align `phone` validation with the canonical Identity phone length contract (coordinate with A03-007). Persist the phone update cleanly (handling uniqueness/validation conflicts before or atomically with submission, or catching and surfacing a controlled warning without failing an already-created application).
+- Regression. Cover overlong phone rejection, concurrent duplicate phone conflict during submission, and valid first-time phone capture on membership claim submission. Source-confirmed. Runtime verification pending.
+
+### A03-018 — Validate UUIDs and bound member sync audit payloads in AppMembershipHook
+
+**Low · Defensive validation and resource limits · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Membership/Integrations/AppMembershipHook.php::resolve` passes `$identity->id` directly to `$model::query()->find($identity->id)` without checking `Str::isUuid($identity->id)`, risking PostgreSQL 22P02 errors on malformed identities. Additionally, `recordMemberSyncAudit()` loads `$subject->members()->get()` unbounded on every `onMemberAdded` call and serializes the entire member list into a single audit row.
+- Implementation. Guard `resolve()` with `Str::isUuid($identity->id)` returning `null` on invalid UUIDs. Record delta-based member additions (or bound the member audit snapshot) instead of hydrating and serializing the full roster on every addition.
+- Regression. Pass a malformed non-UUID `MembershipIdentity` to `AppMembershipHook` on PostgreSQL and assert a clean no-op without SQL errors; verify audit output stays bounded. Source-confirmed. Runtime verification pending.
+
+### A03-017 — Bound phone input and handle profile phone persistence safely on membership application submission
+
+**Medium · Validation and transaction integrity · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Membership/EntryPoints/Livewire/Pages/MembershipApplications/Create.php::form` omits a maximum-length rule on `PhoneInput::make('phone')`. In `submit()`, `$accountAdministration->update($accountId, ['phone' => $phone])` runs after `$membershipApplications->submit(...)` outside any shared transaction or error handler. An overlong phone or concurrent uniqueness conflict throws after the membership application has already been persisted, skipping the success toast/redirect and leaving the user with an unhandled error.
+- Implementation. Align `phone` validation with the canonical Identity phone length contract (coordinate with A03-007). Persist the phone update cleanly (handling uniqueness/validation conflicts before or atomically with submission, or catching and surfacing a controlled warning without failing an already-created application).
+- Regression. Cover overlong phone rejection, concurrent duplicate phone conflict during submission, and valid first-time phone capture on membership claim submission. Source-confirmed. Runtime verification pending.
+
+### A03-018 — Validate UUIDs and bound member sync audit payloads in AppMembershipHook
+
+**Low · Defensive validation and resource limits · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Membership/Integrations/AppMembershipHook.php::resolve` passes `$identity->id` directly to `$model::query()->find($identity->id)` without checking `Str::isUuid($identity->id)`, risking PostgreSQL 22P02 errors on malformed identities. Additionally, `recordMemberSyncAudit()` loads `$subject->members()->get()` unbounded on every `onMemberAdded` call and serializes the entire member list into a single audit row.
+- Implementation. Guard `resolve()` with `Str::isUuid($identity->id)` returning `null` on invalid UUIDs. Record delta-based member additions (or bound the member audit snapshot) instead of hydrating and serializing the full roster on every addition.
+- Regression. Pass a malformed non-UUID `MembershipIdentity` to `AppMembershipHook` on PostgreSQL and assert a clean no-op without SQL errors; verify audit output stays bounded. Source-confirmed. Runtime verification pending.

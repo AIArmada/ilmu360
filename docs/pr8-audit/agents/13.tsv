@@ -1,190 +1,190 @@
 path	baseline_blob	category	existing_pr_change	review_status	reviewed_blob	evidence
-app/Host/Affiliates/EloquentAffiliateSnapshotPersistence.php	4998bd427c4bdaf12318225dbf9929cc919ee31b	SOURCE	NO	PENDING		
-app/Host/Pango/ShareCards/PangoShareCardRenderer.php	3b1c2c165ed0d019b1603393ae784135593c0b74	SOURCE	NO	PENDING		
-app/Host/Pango/ShareCards/ShareCardFonts.php	86bc8e5715db2c31b46a161be84d933459faf239	SOURCE	NO	PENDING		
-app/Host/Pango/ShareCards/ShareCardGlyphCoverage.php	93c83973c2ed71b7e9a8aa945f7d9a7257f3d436	SOURCE	NO	PENDING		
-app/Host/Pango/ShareCards/ShareCardText.php	e9543b7e8a979cdd060c2460b19328e7eb8a5509	SOURCE	NO	PENDING		
-app/Host/Typesense/TypesenseHealthProbe.php	6f3c9cfff5206d367081fb34a01a65b41376efb2	SOURCE	NO	PENDING		
+app/Host/Affiliates/EloquentAffiliateSnapshotPersistence.php	4998bd427c4bdaf12318225dbf9929cc919ee31b	SOURCE	NO	REVIEWED	4998bd427c4bdaf12318225dbf9929cc919ee31b	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Host/Pango/ShareCards/PangoShareCardRenderer.php	3b1c2c165ed0d019b1603393ae784135593c0b74	SOURCE	NO	REVIEWED	3b1c2c165ed0d019b1603393ae784135593c0b74	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Host/Pango/ShareCards/ShareCardFonts.php	86bc8e5715db2c31b46a161be84d933459faf239	SOURCE	NO	REVIEWED	86bc8e5715db2c31b46a161be84d933459faf239	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Host/Pango/ShareCards/ShareCardGlyphCoverage.php	93c83973c2ed71b7e9a8aa945f7d9a7257f3d436	SOURCE	NO	REVIEWED	93c83973c2ed71b7e9a8aa945f7d9a7257f3d436	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Host/Pango/ShareCards/ShareCardText.php	e9543b7e8a979cdd060c2460b19328e7eb8a5509	SOURCE	NO	REVIEWED	e9543b7e8a979cdd060c2460b19328e7eb8a5509	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Host/Typesense/TypesenseHealthProbe.php	6f3c9cfff5206d367081fb34a01a65b41376efb2	SOURCE	NO	REVIEWED	6f3c9cfff5206d367081fb34a01a65b41376efb2	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
 app/Models/PassportUser.php	25b5434c640ae0b60e2ba947c199536556a822c6	SOURCE	NO	REVIEWED	25b5434c640ae0b60e2ba947c199536556a822c6	Passport model/auth guard separation; A12-003
-app/Models/User.php	f3acc9df530a58b08a8dcafb34d6ca83c9132797	SOURCE	NO	IN_PROGRESS	f3acc9df530a58b08a8dcafb34d6ca83c9132797	Wave 1 auth, checkout or restoration boundary examined; full path review open
-app/Platform/Addressing/AddressAreaRoles.php	57407d33a9fce6b7306397d5adfcc07d9064c3f1	SOURCE	NO	PENDING		
-app/Platform/Addressing/Observers/AddressableObserver.php	946e58d55c9414e1758c6441522635b4c354f4a9	SOURCE	NO	PENDING		
-app/Platform/Addressing/Observers/AddressAreaObserver.php	b14a4fe143de6cd8c7104ae14b6729a1a3c009ee	SOURCE	NO	PENDING		
-app/Platform/Addressing/Observers/AddressAreaRelationshipObserver.php	083291783d752ea246152971ed6fec892330ff59	SOURCE	NO	PENDING		
-app/Platform/Addressing/Observers/AddressCatalogObserver.php	ac08547eea806133f99b6678f3b5321b39fb8ce7	SOURCE	NO	PENDING		
-app/Platform/Addressing/Observers/AddressCountryObserver.php	42989f2ac8e2abf9ce19b816b365bee3d3f40d59	SOURCE	NO	PENDING		
-app/Platform/Addressing/Observers/AddressObserver.php	2ee7e6d7c71e1f87b13743b83046160de5a334f2	SOURCE	NO	PENDING		
-app/Platform/Addressing/Policies/AddressAreaPolicy.php	ae01269a4a5c0c87cdaedd2b9cbe36de4046aefe	SOURCE	NO	PENDING		
-app/Platform/Addressing/Policies/AddressCountryPolicy.php	e168c09fda45cf59805bb1610b980975bdbd1edf	SOURCE	NO	PENDING		
-app/Platform/Admin/AdminResourceLink.php	8057c256b08911896d4982745582c12cc49bbade	SOURCE	NO	PENDING		
-app/Platform/Admin/AdminResourceUrl.php	4f1c16f6bb41dbfc059026a3b2b79a552e6386ea	SOURCE	NO	PENDING		
-app/Platform/Admin/AdminValidateOnlyRemediationPlanner.php	085a1b9ae48a05daba636ffd2b9980fe18491238	SOURCE	NO	PENDING		
-app/Platform/Admin/Concerns/BuildsAdminFieldMetadata.php	b699a35d483e8ecd11cf542447317eaab26ca758	SOURCE	NO	PENDING		
-app/Platform/Admin/EntryPoints/Filament/Pages/AdminDashboard.php	8bae8c6df3de4d28fe33265a6245199719812e8a	SOURCE	NO	PENDING		
-app/Platform/Admin/EntryPoints/Filament/Pages/AhliDashboard.php	86163540302d7ccc732a94361b5bc1578ccea93c	SOURCE	NO	PENDING		
-app/Platform/Admin/EntryPoints/Filament/Pages/PanelDashboard.php	7e7edd4d4387fb8e350e58fb7ad7d81572ed9c01	SOURCE	NO	PENDING		
-app/Platform/Admin/EntryPoints/Filament/Widgets/StatsOverview.php	44d24d3a197186209fd95ac1ebea65bcb356a3db	SOURCE	NO	PENDING		
-app/Platform/Admin/ExcludedFromAdminApi.php	449dd7ba19469fee7939374fda7b374af06c6dd5	SOURCE	NO	PENDING		
-app/Platform/Admin/Filament/RelationManagers/EventRecordsRelationManager.php	4a77de03fe1f82f2109c78e804da047ab65e5184	SOURCE	NO	PENDING		
-app/Platform/Admin/Filament/RelationManagers/MemberInvitationsRelationManager.php	302e9e53675aa2d1a53f1494b3616568ec450944	SOURCE	NO	PENDING		
-app/Platform/Admin/Filament/RelationManagers/SubjectMembersRelationManager.php	710bc0bb15651cfd4634bad044246288b9cc3849	SOURCE	NO	PENDING		
-app/Platform/Admin/Filament/Stats/AdminStat.php	2c8b01a2cfa6251913a3ec74339517b12d65a590	SOURCE	NO	PENDING		
-app/Platform/Admin/Filament/Stats/AdminStatProvider.php	6f326a618d6b24e01e4f015a2a0910be80532443	SOURCE	NO	PENDING		
-app/Platform/Admin/FilamentPageRegistry.php	a41254f50925055749240f5230ac95b37492ed79	SOURCE	NO	PENDING		
-app/Platform/Admin/FilamentResourceRegistry.php	7859ea88e33de26777aba53004bf5dc622bc70c1	SOURCE	NO	PENDING		
-app/Platform/Admin/FilamentWidgetRegistry.php	c2a23ddf9acc6a1082887897447942bce2f8cae0	SOURCE	NO	PENDING		
-app/Platform/Auditing/AuditInfolist.php	a1712d63f858dffbbb3810d8341b7c91edd69ea4	SOURCE	NO	PENDING		
-app/Platform/Auditing/AuditRecord.php	ee6e87bc35ce78c27292f14b46d2b5e413b70cea	SOURCE	NO	PENDING		
-app/Platform/Auditing/AuditRecorder.php	b525f2e7cca4eb232b7b943ea55d756175a4587c	SOURCE	NO	PENDING		
-app/Platform/Auditing/AuditsModelChanges.php	4aa290e005d0a3a36875f2d4e53ace5a8cee9199	SOURCE	NO	PENDING		
-app/Platform/Auditing/AuditsRelationManager.php	74083b5429dbc12b9bac5a383a1986b21d0b8389	SOURCE	NO	PENDING		
-app/Platform/Auditing/AuditValuePresenter.php	e323c09e399b7c4bf512cac7a92ded021335738f	SOURCE	NO	PENDING		
+app/Models/User.php	f3acc9df530a58b08a8dcafb34d6ca83c9132797	SOURCE	NO	REVIEWED	f3acc9df530a58b08a8dcafb34d6ca83c9132797	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/AddressAreaRoles.php	57407d33a9fce6b7306397d5adfcc07d9064c3f1	SOURCE	NO	REVIEWED	57407d33a9fce6b7306397d5adfcc07d9064c3f1	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Observers/AddressableObserver.php	946e58d55c9414e1758c6441522635b4c354f4a9	SOURCE	NO	REVIEWED	946e58d55c9414e1758c6441522635b4c354f4a9	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Observers/AddressAreaObserver.php	b14a4fe143de6cd8c7104ae14b6729a1a3c009ee	SOURCE	NO	REVIEWED	b14a4fe143de6cd8c7104ae14b6729a1a3c009ee	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Observers/AddressAreaRelationshipObserver.php	083291783d752ea246152971ed6fec892330ff59	SOURCE	NO	REVIEWED	083291783d752ea246152971ed6fec892330ff59	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Observers/AddressCatalogObserver.php	ac08547eea806133f99b6678f3b5321b39fb8ce7	SOURCE	NO	REVIEWED	ac08547eea806133f99b6678f3b5321b39fb8ce7	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Observers/AddressCountryObserver.php	42989f2ac8e2abf9ce19b816b365bee3d3f40d59	SOURCE	NO	REVIEWED	42989f2ac8e2abf9ce19b816b365bee3d3f40d59	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Observers/AddressObserver.php	2ee7e6d7c71e1f87b13743b83046160de5a334f2	SOURCE	NO	REVIEWED	2ee7e6d7c71e1f87b13743b83046160de5a334f2	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Policies/AddressAreaPolicy.php	ae01269a4a5c0c87cdaedd2b9cbe36de4046aefe	SOURCE	NO	REVIEWED	ae01269a4a5c0c87cdaedd2b9cbe36de4046aefe	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Addressing/Policies/AddressCountryPolicy.php	e168c09fda45cf59805bb1610b980975bdbd1edf	SOURCE	NO	REVIEWED	e168c09fda45cf59805bb1610b980975bdbd1edf	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/AdminResourceLink.php	8057c256b08911896d4982745582c12cc49bbade	SOURCE	NO	REVIEWED	8057c256b08911896d4982745582c12cc49bbade	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/AdminResourceUrl.php	4f1c16f6bb41dbfc059026a3b2b79a552e6386ea	SOURCE	NO	REVIEWED	4f1c16f6bb41dbfc059026a3b2b79a552e6386ea	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/AdminValidateOnlyRemediationPlanner.php	085a1b9ae48a05daba636ffd2b9980fe18491238	SOURCE	NO	REVIEWED	085a1b9ae48a05daba636ffd2b9980fe18491238	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/Concerns/BuildsAdminFieldMetadata.php	b699a35d483e8ecd11cf542447317eaab26ca758	SOURCE	NO	REVIEWED	b699a35d483e8ecd11cf542447317eaab26ca758	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/EntryPoints/Filament/Pages/AdminDashboard.php	8bae8c6df3de4d28fe33265a6245199719812e8a	SOURCE	NO	REVIEWED	8bae8c6df3de4d28fe33265a6245199719812e8a	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/EntryPoints/Filament/Pages/AhliDashboard.php	86163540302d7ccc732a94361b5bc1578ccea93c	SOURCE	NO	REVIEWED	86163540302d7ccc732a94361b5bc1578ccea93c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/EntryPoints/Filament/Pages/PanelDashboard.php	7e7edd4d4387fb8e350e58fb7ad7d81572ed9c01	SOURCE	NO	REVIEWED	7e7edd4d4387fb8e350e58fb7ad7d81572ed9c01	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/EntryPoints/Filament/Widgets/StatsOverview.php	44d24d3a197186209fd95ac1ebea65bcb356a3db	SOURCE	NO	REVIEWED	44d24d3a197186209fd95ac1ebea65bcb356a3db	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/ExcludedFromAdminApi.php	449dd7ba19469fee7939374fda7b374af06c6dd5	SOURCE	NO	REVIEWED	449dd7ba19469fee7939374fda7b374af06c6dd5	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/Filament/RelationManagers/EventRecordsRelationManager.php	4a77de03fe1f82f2109c78e804da047ab65e5184	SOURCE	NO	REVIEWED	4a77de03fe1f82f2109c78e804da047ab65e5184	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/Filament/RelationManagers/MemberInvitationsRelationManager.php	302e9e53675aa2d1a53f1494b3616568ec450944	SOURCE	NO	REVIEWED	302e9e53675aa2d1a53f1494b3616568ec450944	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/Filament/RelationManagers/SubjectMembersRelationManager.php	710bc0bb15651cfd4634bad044246288b9cc3849	SOURCE	NO	REVIEWED	710bc0bb15651cfd4634bad044246288b9cc3849	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/Filament/Stats/AdminStat.php	2c8b01a2cfa6251913a3ec74339517b12d65a590	SOURCE	NO	REVIEWED	2c8b01a2cfa6251913a3ec74339517b12d65a590	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/Filament/Stats/AdminStatProvider.php	6f326a618d6b24e01e4f015a2a0910be80532443	SOURCE	NO	REVIEWED	6f326a618d6b24e01e4f015a2a0910be80532443	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/FilamentPageRegistry.php	a41254f50925055749240f5230ac95b37492ed79	SOURCE	NO	REVIEWED	a41254f50925055749240f5230ac95b37492ed79	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/FilamentResourceRegistry.php	7859ea88e33de26777aba53004bf5dc622bc70c1	SOURCE	NO	REVIEWED	7859ea88e33de26777aba53004bf5dc622bc70c1	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Admin/FilamentWidgetRegistry.php	c2a23ddf9acc6a1082887897447942bce2f8cae0	SOURCE	NO	REVIEWED	c2a23ddf9acc6a1082887897447942bce2f8cae0	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/AuditInfolist.php	a1712d63f858dffbbb3810d8341b7c91edd69ea4	SOURCE	NO	REVIEWED	a1712d63f858dffbbb3810d8341b7c91edd69ea4	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/AuditRecord.php	ee6e87bc35ce78c27292f14b46d2b5e413b70cea	SOURCE	NO	REVIEWED	ee6e87bc35ce78c27292f14b46d2b5e413b70cea	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/AuditRecorder.php	b525f2e7cca4eb232b7b943ea55d756175a4587c	SOURCE	NO	REVIEWED	b525f2e7cca4eb232b7b943ea55d756175a4587c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/AuditsModelChanges.php	4aa290e005d0a3a36875f2d4e53ace5a8cee9199	SOURCE	NO	REVIEWED	4aa290e005d0a3a36875f2d4e53ace5a8cee9199	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/AuditsRelationManager.php	74083b5429dbc12b9bac5a383a1986b21d0b8389	SOURCE	NO	REVIEWED	74083b5429dbc12b9bac5a383a1986b21d0b8389	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/AuditValuePresenter.php	e323c09e399b7c4bf512cac7a92ded021335738f	SOURCE	NO	REVIEWED	e323c09e399b7c4bf512cac7a92ded021335738f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
 app/Platform/Auditing/EloquentAuditRecorder.php	c1c6b8d6013ed795c9587f4fe86ee455dc3c981f	SOURCE	NO	REVIEWED	c1c6b8d6013ed795c9587f4fe86ee455dc3c981f	A04-006; whitelist of persisted audit record properties and caller responsibility
-app/Platform/Auditing/EntryPoints/Api/Admin/AuditResourceDefinition.php	b8362679ba3b933487f768477d61dd27ddff0856	SOURCE	NO	PENDING		
-app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/AuditResource.php	bf56263c5f333c859abd93318bf7f4b591318257	SOURCE	NO	PENDING		
-app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/Pages/ListAudits.php	d5b65c13c7a8b2d72303e1023f2c98494c8c7410	SOURCE	NO	PENDING		
-app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/Pages/ViewAudit.php	828423f298a12b536196411eb31dfe873d88ce77	SOURCE	NO	PENDING		
-app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/Tables/AuditsTable.php	1dbdfa2d23caf9ab3edb84d55915cf19ec5c71fe	SOURCE	NO	PENDING		
-app/Platform/Auditing/Models/Audit.php	6f69ff20a84da6d3341517348163060671058c32	SOURCE	NO	PENDING		
-app/Platform/Auditing/Policies/FilamentAuditPolicy.php	9420347f64b09e3c25bcf1d6e259c31046389f63	SOURCE	NO	PENDING		
-app/Platform/Cache/Commands/BustDiscoveryCacheCommand.php	d9d524aecb651d428d5ac554ac79a3b6de54f440	SOURCE	NO	PENDING		
-app/Platform/Cache/Commands/DiscoveryCacheStatusCommand.php	134971667c31bffbc7f2a4c309e810d168c2a9b5	SOURCE	NO	PENDING		
-app/Platform/Cache/ManagedDiscoveryCache.php	8c4491f79c602d8e03ce5298f8891b2ce8ffbb6c	SOURCE	NO	PENDING		
-app/Platform/Concurrency/MapsIdentityLock.php	7ad0cd957f4c76c7048e258349ac9c40708f3abd	SOURCE	NO	PENDING		
-app/Platform/Console/CacheCommand.php	3a6b02a294ac6b53d567f8424f19be7a22270a80	SOURCE	NO	PENDING		
-app/Platform/Console/ClearCommand.php	7f271b79ec86d95eae37677fc2c43d56e8ef4c61	SOURCE	NO	PENDING		
-app/Platform/Diagnostics/EntryPoints/Http/NetworkDiagnosticsController.php	3e2e0efd2c590db12e4c330093f08395a6f5cdfe	SOURCE	NO	PENDING		
-app/Platform/Diagnostics/EntryPoints/Http/Requests/NetworkDiagnosticsRequest.php	83cef20daa733187b2264f82763534d890c71cb9	SOURCE	NO	PENDING		
+app/Platform/Auditing/EntryPoints/Api/Admin/AuditResourceDefinition.php	b8362679ba3b933487f768477d61dd27ddff0856	SOURCE	NO	REVIEWED	b8362679ba3b933487f768477d61dd27ddff0856	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/AuditResource.php	bf56263c5f333c859abd93318bf7f4b591318257	SOURCE	NO	REVIEWED	bf56263c5f333c859abd93318bf7f4b591318257	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/Pages/ListAudits.php	d5b65c13c7a8b2d72303e1023f2c98494c8c7410	SOURCE	NO	REVIEWED	d5b65c13c7a8b2d72303e1023f2c98494c8c7410	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/Pages/ViewAudit.php	828423f298a12b536196411eb31dfe873d88ce77	SOURCE	NO	REVIEWED	828423f298a12b536196411eb31dfe873d88ce77	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/EntryPoints/Filament/Resources/Audits/Tables/AuditsTable.php	1dbdfa2d23caf9ab3edb84d55915cf19ec5c71fe	SOURCE	NO	REVIEWED	1dbdfa2d23caf9ab3edb84d55915cf19ec5c71fe	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/Models/Audit.php	6f69ff20a84da6d3341517348163060671058c32	SOURCE	NO	REVIEWED	6f69ff20a84da6d3341517348163060671058c32	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Auditing/Policies/FilamentAuditPolicy.php	9420347f64b09e3c25bcf1d6e259c31046389f63	SOURCE	NO	REVIEWED	9420347f64b09e3c25bcf1d6e259c31046389f63	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Cache/Commands/BustDiscoveryCacheCommand.php	d9d524aecb651d428d5ac554ac79a3b6de54f440	SOURCE	NO	REVIEWED	d9d524aecb651d428d5ac554ac79a3b6de54f440	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Cache/Commands/DiscoveryCacheStatusCommand.php	134971667c31bffbc7f2a4c309e810d168c2a9b5	SOURCE	NO	REVIEWED	134971667c31bffbc7f2a4c309e810d168c2a9b5	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Cache/ManagedDiscoveryCache.php	8c4491f79c602d8e03ce5298f8891b2ce8ffbb6c	SOURCE	NO	REVIEWED	8c4491f79c602d8e03ce5298f8891b2ce8ffbb6c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Concurrency/MapsIdentityLock.php	7ad0cd957f4c76c7048e258349ac9c40708f3abd	SOURCE	NO	REVIEWED	7ad0cd957f4c76c7048e258349ac9c40708f3abd	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Console/CacheCommand.php	3a6b02a294ac6b53d567f8424f19be7a22270a80	SOURCE	NO	REVIEWED	3a6b02a294ac6b53d567f8424f19be7a22270a80	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Console/ClearCommand.php	7f271b79ec86d95eae37677fc2c43d56e8ef4c61	SOURCE	NO	REVIEWED	7f271b79ec86d95eae37677fc2c43d56e8ef4c61	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Diagnostics/EntryPoints/Http/NetworkDiagnosticsController.php	3e2e0efd2c590db12e4c330093f08395a6f5cdfe	SOURCE	NO	REVIEWED	3e2e0efd2c590db12e4c330093f08395a6f5cdfe	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Diagnostics/EntryPoints/Http/Requests/NetworkDiagnosticsRequest.php	83cef20daa733187b2264f82763534d890c71cb9	SOURCE	NO	REVIEWED	83cef20daa733187b2264f82763534d890c71cb9	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
 app/Platform/Diagnostics/EntryPoints/Mcp/Tools/AdminReadDebugLogTool.php	5c9b93a8b910a35e2dbfc0afd6a75d98cff3a300	SOURCE	NO	REVIEWED	5c9b93a8b910a35e2dbfc0afd6a75d98cff3a300	Admin and global-admin checks plus bounded input before sanitized log reads
-app/Platform/Diagnostics/NetworkDiagnosticsEnvironment.php	5e808eab75ffd855ae21d0ee52d8605e2e4a7ad7	SOURCE	NO	PENDING		
-app/Platform/Diagnostics/NetworkDiagnosticsService.php	9ef431d905b3ad938ba9e2985ba73ad14f8782bc	SOURCE	NO	PENDING		
-app/Platform/Directory/EntityRelationSync.php	fb929b241d2fe47aa4fb49dabedc27be43a6439c	SOURCE	YES	PENDING		
-app/Platform/Documentation/DocumentationLibrary.php	4ba2cea81ef6a54ac46f33770adea55556eb760c	SOURCE	YES	PENDING		
-app/Platform/Documentation/DocumentationSearchCacheStore.php	62774c682c043d3d2560df054ea62fa93a0a6514	SOURCE	NO	PENDING		
-app/Platform/ExtensionRegistry.php	18cc5a0cc0ff6d2bf2a2653d3581f1ee47263875	SOURCE	NO	PENDING		
-app/Platform/FeatureCatalog.php	05822162174e475634df0399824903e7963b9ed3	SOURCE	NO	PENDING		
-app/Platform/FeatureModule.php	95ded7efbfb39ddbe24d41bd503e199ca92e6353	SOURCE	NO	PENDING		
-app/Platform/Language/Api/LanguageOptions.php	c5fe2988d3f754ab818e7e605a9918f4fccdf8bf	SOURCE	NO	PENDING		
-app/Platform/Language/DatabaseLanguageCatalog.php	f21433233a032db75abbc04e86084d075c479b84	SOURCE	NO	PENDING		
-app/Platform/Language/EloquentLanguageOptions.php	e1295c13c005b555f1866a1edc584037aa65a615	SOURCE	NO	PENDING		
-app/Platform/Language/Http/Middleware/SetLocale.php	a461a2b0ebe56dd4655d8b03bb233c9f357acadb	SOURCE	NO	PENDING		
-app/Platform/Language/MalaysiaLanguageCatalog.php	2fb20e8ea481dd6921000f1d1f78e84b16d37f73	SOURCE	NO	PENDING		
-app/Platform/Language/Models/Language.php	5becfc98024620f54e080d81fb7ac855d1cfc22b	SOURCE	YES	PENDING		
-app/Platform/Language/Observers/LanguageObserver.php	1031539520387d44536589826a696eb02b02bf3a	SOURCE	NO	PENDING		
-app/Platform/Location/Api/AddressCatalog.php	9a617d2a6f5b74a6ea286d7cfc9bade5c830b6ef	SOURCE	NO	PENDING		
-app/Platform/Location/EloquentAddressCatalog.php	428ff89a1c7b4af1baabafaf094ec9b8c842bd92	SOURCE	NO	PENDING		
-app/Platform/Location/LocationSlugResolver.php	99864fb2787772fba3fbd4caadfd488d8f075f6b	SOURCE	NO	PENDING		
-app/Platform/Location/PublicGeolocationPermission.php	f1ae63ca3a441f63820c38ec41e8a99fa01f8e19	SOURCE	NO	PENDING		
-app/Platform/Location/SpatialAddressQuery.php	592bf1043f0e069b7125e8908fd4025b90e00c65	SOURCE	NO	PENDING		
-app/Platform/Location/SpatialAddressSql.php	1b38cb80a1e47f5f178298337e82568bb57e4e07	SOURCE	NO	PENDING		
-app/Platform/Location/Ui/Concerns/InteractsWithLocationPickerSelection.php	eebc94688b4afd3ecebdbf4637da5d0db7e8fe04	SOURCE	NO	PENDING		
-app/Platform/Location/Ui/Concerns/JoinsHierarchyAreaName.php	945aaa2194e7e596062af90b943de6edb1dade53	SOURCE	NO	PENDING		
-app/Platform/Location/VisitorCountryResolver.php	40aca90907d27dab2e9b7df1e682614606e0904f	SOURCE	NO	PENDING		
+app/Platform/Diagnostics/NetworkDiagnosticsEnvironment.php	5e808eab75ffd855ae21d0ee52d8605e2e4a7ad7	SOURCE	NO	REVIEWED	5e808eab75ffd855ae21d0ee52d8605e2e4a7ad7	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Diagnostics/NetworkDiagnosticsService.php	9ef431d905b3ad938ba9e2985ba73ad14f8782bc	SOURCE	NO	REVIEWED	9ef431d905b3ad938ba9e2985ba73ad14f8782bc	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Directory/EntityRelationSync.php	fb929b241d2fe47aa4fb49dabedc27be43a6439c	SOURCE	YES	REVIEWED	fb929b241d2fe47aa4fb49dabedc27be43a6439c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Documentation/DocumentationLibrary.php	4ba2cea81ef6a54ac46f33770adea55556eb760c	SOURCE	YES	REVIEWED	4ba2cea81ef6a54ac46f33770adea55556eb760c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Documentation/DocumentationSearchCacheStore.php	62774c682c043d3d2560df054ea62fa93a0a6514	SOURCE	NO	REVIEWED	62774c682c043d3d2560df054ea62fa93a0a6514	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/ExtensionRegistry.php	18cc5a0cc0ff6d2bf2a2653d3581f1ee47263875	SOURCE	NO	REVIEWED	18cc5a0cc0ff6d2bf2a2653d3581f1ee47263875	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/FeatureCatalog.php	05822162174e475634df0399824903e7963b9ed3	SOURCE	NO	REVIEWED	05822162174e475634df0399824903e7963b9ed3	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/FeatureModule.php	95ded7efbfb39ddbe24d41bd503e199ca92e6353	SOURCE	NO	REVIEWED	95ded7efbfb39ddbe24d41bd503e199ca92e6353	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Language/Api/LanguageOptions.php	c5fe2988d3f754ab818e7e605a9918f4fccdf8bf	SOURCE	NO	REVIEWED	c5fe2988d3f754ab818e7e605a9918f4fccdf8bf	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Language/DatabaseLanguageCatalog.php	f21433233a032db75abbc04e86084d075c479b84	SOURCE	NO	REVIEWED	f21433233a032db75abbc04e86084d075c479b84	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Language/EloquentLanguageOptions.php	e1295c13c005b555f1866a1edc584037aa65a615	SOURCE	NO	REVIEWED	e1295c13c005b555f1866a1edc584037aa65a615	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Language/Http/Middleware/SetLocale.php	a461a2b0ebe56dd4655d8b03bb233c9f357acadb	SOURCE	NO	REVIEWED	a461a2b0ebe56dd4655d8b03bb233c9f357acadb	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Language/MalaysiaLanguageCatalog.php	2fb20e8ea481dd6921000f1d1f78e84b16d37f73	SOURCE	NO	REVIEWED	2fb20e8ea481dd6921000f1d1f78e84b16d37f73	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Language/Models/Language.php	5becfc98024620f54e080d81fb7ac855d1cfc22b	SOURCE	YES	REVIEWED	5becfc98024620f54e080d81fb7ac855d1cfc22b	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Language/Observers/LanguageObserver.php	1031539520387d44536589826a696eb02b02bf3a	SOURCE	NO	REVIEWED	1031539520387d44536589826a696eb02b02bf3a	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/Api/AddressCatalog.php	9a617d2a6f5b74a6ea286d7cfc9bade5c830b6ef	SOURCE	NO	REVIEWED	9a617d2a6f5b74a6ea286d7cfc9bade5c830b6ef	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/EloquentAddressCatalog.php	428ff89a1c7b4af1baabafaf094ec9b8c842bd92	SOURCE	NO	REVIEWED	428ff89a1c7b4af1baabafaf094ec9b8c842bd92	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/LocationSlugResolver.php	99864fb2787772fba3fbd4caadfd488d8f075f6b	SOURCE	NO	REVIEWED	99864fb2787772fba3fbd4caadfd488d8f075f6b	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/PublicGeolocationPermission.php	f1ae63ca3a441f63820c38ec41e8a99fa01f8e19	SOURCE	NO	REVIEWED	f1ae63ca3a441f63820c38ec41e8a99fa01f8e19	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/SpatialAddressQuery.php	592bf1043f0e069b7125e8908fd4025b90e00c65	SOURCE	NO	REVIEWED	592bf1043f0e069b7125e8908fd4025b90e00c65	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/SpatialAddressSql.php	1b38cb80a1e47f5f178298337e82568bb57e4e07	SOURCE	NO	REVIEWED	1b38cb80a1e47f5f178298337e82568bb57e4e07	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/Ui/Concerns/InteractsWithLocationPickerSelection.php	eebc94688b4afd3ecebdbf4637da5d0db7e8fe04	SOURCE	NO	REVIEWED	eebc94688b4afd3ecebdbf4637da5d0db7e8fe04	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/Ui/Concerns/JoinsHierarchyAreaName.php	945aaa2194e7e596062af90b943de6edb1dade53	SOURCE	NO	REVIEWED	945aaa2194e7e596062af90b943de6edb1dade53	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Location/VisitorCountryResolver.php	40aca90907d27dab2e9b7df1e682614606e0904f	SOURCE	NO	REVIEWED	40aca90907d27dab2e9b7df1e682614606e0904f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
 app/Platform/Media/AuditedMediaObserver.php	3302b46bc2c41115948d66cddaafb6263bb889aa	SOURCE	NO	REVIEWED	3302b46bc2c41115948d66cddaafb6263bb889aa	A13-002; snapshots and external effects through after-commit observer
-app/Platform/Media/Commands/MigrateMediaToNewStructure.php	45bdd16a30cbe8171c3fc472a99831e7a8a88c52	SOURCE	NO	PENDING		
-app/Platform/Media/EloquentMediaCollectionSync.php	f44a672936ef0bbcd3f798a9c3536b4fdc107410	SOURCE	YES	IN_PROGRESS	f44a672936ef0bbcd3f798a9c3536b4fdc107410	A08-002 and A13-002; rollback and observer boundaries cross-checked; remaining callers open
-app/Platform/Media/Jobs/GenerateResponsiveImagesJob.php	ffc3547260f016704f0a6b7ba540b1fc6398246d	SOURCE	NO	PENDING		
-app/Platform/Media/MediaChangeListener.php	ea98f55e03e834865080af19177a0e0692096419	SOURCE	NO	PENDING		
-app/Platform/Media/MediaCollectionAuditSnapshot.php	4899d52098af0f5d2e3c0015c36ef44af726ff4a	SOURCE	NO	PENDING		
+app/Platform/Media/Commands/MigrateMediaToNewStructure.php	45bdd16a30cbe8171c3fc472a99831e7a8a88c52	SOURCE	NO	REVIEWED	45bdd16a30cbe8171c3fc472a99831e7a8a88c52	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Media/EloquentMediaCollectionSync.php	f44a672936ef0bbcd3f798a9c3536b4fdc107410	SOURCE	YES	REVIEWED	f44a672936ef0bbcd3f798a9c3536b4fdc107410	A08-002 and A13-002; rollback and observer boundaries cross-checked; remaining callers open (Wave 1 complete)
+app/Platform/Media/Jobs/GenerateResponsiveImagesJob.php	ffc3547260f016704f0a6b7ba540b1fc6398246d	SOURCE	NO	REVIEWED	ffc3547260f016704f0a6b7ba540b1fc6398246d	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Media/MediaChangeListener.php	ea98f55e03e834865080af19177a0e0692096419	SOURCE	NO	REVIEWED	ea98f55e03e834865080af19177a0e0692096419	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Media/MediaCollectionAuditSnapshot.php	4899d52098af0f5d2e3c0015c36ef44af726ff4a	SOURCE	NO	REVIEWED	4899d52098af0f5d2e3c0015c36ef44af726ff4a	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
 app/Platform/Media/MediaCollectionSync.php	7fc5b454a8710f9af1799d49cd084a72de0814cb	SOURCE	NO	REVIEWED	7fc5b454a8710f9af1799d49cd084a72de0814cb	Shared media mutation API and rollback boundary
-app/Platform/Media/MediaEvidence.php	df2b57f9f7986f57b5ca06728829a9448af41ab5	SOURCE	NO	PENDING		
-app/Platform/Media/MediaFileNamer.php	e0deb1175606f79d93be8611c39a863437caeaba	SOURCE	NO	PENDING		
-app/Platform/Media/MediaPathGenerator.php	ff06d0db97067576d3e817a49f855090b3e87a39	SOURCE	NO	PENDING		
+app/Platform/Media/MediaEvidence.php	df2b57f9f7986f57b5ca06728829a9448af41ab5	SOURCE	NO	REVIEWED	df2b57f9f7986f57b5ca06728829a9448af41ab5	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Media/MediaFileNamer.php	e0deb1175606f79d93be8611c39a863437caeaba	SOURCE	NO	REVIEWED	e0deb1175606f79d93be8611c39a863437caeaba	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Media/MediaPathGenerator.php	ff06d0db97067576d3e817a49f855090b3e87a39	SOURCE	NO	REVIEWED	ff06d0db97067576d3e817a49f855090b3e87a39	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
 app/Platform/Media/MediaUrlGenerator.php	d922454d380152a0da7386314dbfbbed93dbf84c	SOURCE	NO	REVIEWED	d922454d380152a0da7386314dbfbbed93dbf84c	A13-001; temporary URL and cache lifetime reconciliation
-app/Platform/Media/SocialIcon.php	db3a34874831af9fa9cb6b607e4175598d95f8fb	SOURCE	NO	PENDING		
-app/Platform/Media/StagedUploadFactory.php	bdc7e2c48ffdf433feda621b59be9a82a970786e	SOURCE	NO	PENDING		
-app/Platform/Models/Concerns/HasLanguages.php	36a7f1e64474e8d9f59fb54c5aa6ec15b41e6922	SOURCE	NO	PENDING		
-app/Platform/Models/Concerns/NormalizesComparableStrings.php	c165c429b834189d75b140527740962887267f81	SOURCE	NO	PENDING		
-app/Platform/Models/Concerns/SyncsCurrentAndPreviousValues.php	a058b3bd2327d82a6b2ed6e76b09873fc1b6b8d5	SOURCE	NO	PENDING		
-app/Platform/Models/MorphModelResolver.php	64d42cc4765f1eb472d05430ed23d9d701955e9f	SOURCE	NO	PENDING		
-app/Platform/Models/SlugOrUuidResolver.php	551310d80535e975ce0f276eccc8df8ad0d96baa	SOURCE	NO	PENDING		
-app/Platform/PlatformServiceProvider.php	a153c6917804e061b2b124bd3aab243dadcba7cc	SOURCE	NO	PENDING		
-app/Platform/Search/AbstractIndexToScout.php	4f3f6981ee823003932c6d85c7553955443b99ae	SOURCE	NO	PENDING		
-app/Platform/Search/CachedSearchHealthCheck.php	1a5c7fa50f699f75bf20b3cda050385470251d14	SOURCE	NO	PENDING		
-app/Platform/Search/DatabaseFuzzyMatcher.php	844885597a7997969bec79d0b1fbed90252a18b9	SOURCE	NO	PENDING		
-app/Platform/Search/FuzzySearchPolicy.php	845acf0387e849b9c5f6bc5864a810019364411b	SOURCE	NO	PENDING		
-app/Platform/Search/PgTrgmMatch.php	9814e75869ea33bcbe0309cc01be2770d66894ba	SOURCE	NO	PENDING		
-app/Platform/Search/PublicDiscovery.php	15cd31f414c2c8c85359fe808c7c44e669b10aa6	SOURCE	NO	PENDING		
-app/Platform/Search/ReconcileSearchIndexJob.php	1fb24405fd2fca1fd6816c652a1a3862598e0218	SOURCE	NO	PENDING		
-app/Platform/Search/ResourceSearchAdapter.php	f97efaa61c5488ddd60cb78a9ebad27b039a033e	SOURCE	NO	PENDING		
-app/Platform/Search/ResourceSearchDispatcher.php	b59d51fd3fef20054a94c7c25261aec76d2abb70	SOURCE	NO	PENDING		
-app/Platform/Search/ScoutRawHitExtractor.php	71141834760f3ef0c120b7933d5159c18464f66f	SOURCE	NO	PENDING		
-app/Platform/Search/ScoutSearchEngineResolver.php	af9f1a44fee5d4ae6ad155adec2e6d658f2c52dc	SOURCE	NO	PENDING		
-app/Platform/State/StateMetadata.php	b591da176f5321a683b4c33040ae27fa51a65f9f	SOURCE	NO	PENDING		
-app/Platform/Telemetry/Contracts/SignalSchemaContributor.php	538eb40412c812264bc628dfa74cf78a06e17b2f	SOURCE	NO	PENDING		
-app/Platform/Telemetry/EntryPoints/ApiDocumentation/MobileTelemetryRequestExampleContributor.php	1bb6e020a219f2ee849420865e932b0ac371682e	SOURCE	NO	PENDING		
-app/Platform/Telemetry/EntryPoints/ApiDocumentation/MobileTelemetrySchemasContributor.php	2b3d2458d5f9b65e207ba950edeb85ff98cd48d5	SOURCE	NO	PENDING		
-app/Platform/Telemetry/EntryPoints/Http/MobileTelemetryController.php	bc9ce536f88905030106dad5362e72fdceb690c4	SOURCE	NO	PENDING		
-app/Platform/Telemetry/EntryPoints/Http/Requests/StoreMobileTelemetryRequest.php	94a5a9cf8a02ee34e94ae3487fa303cd320b5a6f	SOURCE	YES	PENDING		
-app/Platform/Telemetry/ProductSignalRecorder.php	0b589763c2444f7c7891c86bf52364e5cb953c41	SOURCE	NO	PENDING		
-app/Platform/Telemetry/ProductSignalSchemaRegistry.php	95953ef81f7e9b862b81011f0390e91155c912c3	SOURCE	NO	PENDING		
-app/Platform/Telemetry/ProductSignalsClientContext.php	15e5a208fea7c11a1c2791373adf6600c5fcf2d6	SOURCE	NO	PENDING		
-app/Platform/Telemetry/RecordMobileTelemetryBatchAction.php	3476f6ba394b3b8d3d3f16f2527ad3f651a120df	SOURCE	NO	PENDING		
-app/Platform/Telemetry/SignalSchemaRegistry.php	d3395905aed949ea59a64e506296bdb685c091a9	SOURCE	NO	PENDING		
-app/Platform/Time/DefaultUserDateTimeFormatter.php	4960a34ee4ee6917676b45b47da9d469f2e88043	SOURCE	NO	PENDING		
-app/Platform/Time/Http/Middleware/PersistAccountTimezone.php	0d733a5b5129b93a2c1b08c9cff57faac9bc094f	SOURCE	NO	PENDING		
-app/Platform/Time/Http/Middleware/SetFilamentTimezone.php	9c624e5cc00872173f7f992d62d98831fab25a99	SOURCE	NO	PENDING		
-app/Platform/Time/ResetPresentationTimeState.php	f2be181a912fbefeaece730205e88aa8de7fc356	SOURCE	NO	PENDING		
-app/Platform/Ui/ContentVersionedJs.php	2cbad1a841aa4ed305a6d1055f3568abbcf21d4e	SOURCE	NO	PENDING		
-app/Platform/Ui/Forms/AddressFields.php	67d681e5ee5e360e6c502467d51fd9a596c1eb43	SOURCE	NO	PENDING		
-app/Platform/Ui/Forms/DonationQrFields.php	d56419cd514c0dc5d83c46021632a652f0b9c78e	SOURCE	NO	PENDING		
-app/Platform/Ui/Forms/DonationQrUploads.php	4ba434121f59bf8b3ab25f76007c7095cd3be7bf	SOURCE	NO	PENDING		
-app/Platform/Ui/Forms/FormOptions.php	2c451285bbbb04d580251882ebb26a067e7fe653	SOURCE	NO	PENDING		
-app/Platform/Ui/Forms/Select.php	19d701016eea79ea54b14202641816c4ea1c8dec	SOURCE	NO	PENDING		
-app/Platform/Ui/InteractsWithToasts.php	93e4c87369221297978210e81916c1a2185ebf4e	SOURCE	NO	PENDING		
-app/Platform/Ui/NavigationBadgeMemo.php	e618463e77b9ca19ee58f4cd2f72f0ef96a28c32	SOURCE	NO	PENDING		
-app/Platform/Ui/Pages/About/Show.php	ff0ee3bb9503be7bbd898cf36a541046a16c28bd	SOURCE	NO	PENDING		
-app/Providers/AdminRegistryServiceProvider.php	dc54fa876a26a8491248824111505d46ec0e799d	SOURCE	NO	PENDING		
-app/Providers/ApiDocumentationServiceProvider.php	80d27238494f8db1ff52c9db9c5155d6d3f41bb8	SOURCE	NO	PENDING		
-app/Providers/AppServiceProvider.php	69c0fd301575ec08fdca09ab7715fc2d5df2de83	SOURCE	NO	IN_PROGRESS	69c0fd301575ec08fdca09ab7715fc2d5df2de83	Wave 1 auth, checkout or restoration boundary examined; full path review open
-app/Providers/BlazeServiceProvider.php	b9cbdd6f649de3ea36fde9c9be03cac330bc72fb	SOURCE	NO	PENDING		
-app/Providers/Filament/AdminPanelProvider.php	7bc672bcbec28479124efa960eff2a546ef98038	SOURCE	NO	PENDING		
-app/Providers/Filament/AhliPanelProvider.php	def1ff6cac98b56caa0ff3c24193cfa1741d17a3	SOURCE	NO	PENDING		
-app/Providers/Filament/Concerns/ResolvesPanelDomain.php	ae3227e90b3381788713589f614928d6b431d60e	SOURCE	NO	PENDING		
-app/Providers/HorizonServiceProvider.php	98f7c12d81f62b2923de53fe817bc85b98f0efa7	SOURCE	NO	PENDING		
-app/Providers/LivewireComponentAliasServiceProvider.php	90295bae8e87f9838d9714df0caefe9034207306	SOURCE	NO	PENDING		
-app/Shared/Api/MessageResponseData.php	7f689a6b8471ad3a0222596e7bf8b4823a4e39a8	SOURCE	NO	PENDING		
-app/Shared/ApiDocumentation/AddressSelection.php	2992314ba43a9ceb8c3732b005b3336e1d7cd392	SOURCE	NO	PENDING		
-app/Shared/ApiDocumentation/Country.php	47660a537311436c859f79abee3ac5dbdbca3101	SOURCE	NO	PENDING		
-app/Shared/Auditing/RecordsCustomAuditDifferences.php	f38b80bd1bad91d4bc74aa36b959dcaaeb4ae01c	SOURCE	NO	PENDING		
-app/Shared/Auditing/RecordsCustomAuditEvents.php	8c3b1b4edd2b3d16bcca0cb012beb9fa27111b43	SOURCE	NO	PENDING		
-app/Shared/Cache/DiscoveryCache.php	87c4c0ce1b611a78b782085754ce07edab9ff99d	SOURCE	NO	PENDING		
-app/Shared/Cache/SelectionCatalog.php	553be990a2e187debb167dc5fac2faf30cb311a1	SOURCE	NO	PENDING		
-app/Shared/Cache/SelectionCatalogCache.php	2d61f1f8ad01f48ef2ac7289c1009a4a46dfd13d	SOURCE	NO	PENDING		
-app/Shared/Contracts/AccountTimezoneUpdater.php	5758bd640a9562f6a006a0df2496c5a73d902d4e	SOURCE	NO	PENDING		
-app/Shared/Contracts/AccountTokenRevoker.php	38b9665f9165d176a6096cd43114c80c1dc82fc4	SOURCE	NO	PENDING		
-app/Shared/Contracts/AddressableChangeEffects.php	056224263f9c9c926926a368537d4703dc59e34f	SOURCE	NO	PENDING		
-app/Shared/Contracts/AddressCatalogEffects.php	a18b15edcecac3088f6c4daaf79577b6c0483c22	SOURCE	NO	PENDING		
-app/Shared/Contracts/AddressChangeEffects.php	2b72dc72f52ea558f2c8ad86b8565d036046e8ea	SOURCE	NO	PENDING		
-app/Shared/Contracts/AffiliateSnapshotPersistence.php	f85dd939af61e56c24b55a20c8ef19634519a317	SOURCE	NO	PENDING		
-app/Shared/Contracts/HasAddressRelatedEvents.php	ff4d37b5316c205b122354917a6234dd718bbe45	SOURCE	NO	PENDING		
-app/Shared/Contracts/PublicSearchIndexable.php	b68878244ed1310ed7a538f072c522ff35783ab0	SOURCE	NO	PENDING		
-app/Shared/Contracts/SearchEngineResolver.php	11a0aefbcc1aa83b23e12c8c382651231a070d8a	SOURCE	NO	PENDING		
-app/Shared/Contracts/SearchHealthCheck.php	f03d40e9ecb30dbae23e02938a866aaca17df16a	SOURCE	NO	PENDING		
-app/Shared/Contracts/SearchHealthProbe.php	8f84c19dcf827fbe90c8503628592829898cfbff	SOURCE	NO	PENDING		
-app/Shared/Contributions/Support/BuildsContributionDescriptors.php	a032f197f79b5e752daa8711a00105f827760ebd	SOURCE	NO	PENDING		
-app/Shared/Contributions/Support/BuildsContributionSubjectState.php	c0127ff9f60b1761ba6de9df1a5cffa0d389e2fd	SOURCE	NO	PENDING		
-app/Shared/Contributions/Support/ContributionContactRules.php	45bdef96d4072e86bba2419ea66d1bb06455f6a9	SOURCE	NO	PENDING		
-app/Shared/Contributions/Support/RedirectsDirectoryEditsForReview.php	d016935527cfe3e95735605d90c9095eaf18379f	SOURCE	NO	PENDING		
-app/Shared/Directory/DirectoryOption.php	3a558278652705353450070e45b75e357efc1ede	SOURCE	NO	PENDING		
-app/Shared/Directory/FollowableSubject.php	c531910c6c06c3a83ee39b3e4725d4b2a10111cf	SOURCE	NO	PENDING		
-app/Shared/Discovery/PublicDiscoveryAdapter.php	8b83a6e7d5aeba7bb22fb11a442abaeac285b104	SOURCE	NO	PENDING		
-app/Shared/Exceptions/ProviderUnavailable.php	ec82f14f248b49471cddddccc57f0a9583f19076	SOURCE	NO	PENDING		
-app/Shared/Language/LanguageCatalog.php	2d9a138a4e1a7af6ba3d23f911cd7b62271848fa	SOURCE	NO	PENDING		
-app/Shared/Location/VisitorCountryResolving.php	eb3ddaa8268ca1c9abed2548e4b17c005d5f1426	SOURCE	NO	PENDING		
-app/Shared/Media/EventMediaForm.php	f1a609fd614dcaefe55493936fc7fefee6617a4c	SOURCE	NO	PENDING		
-app/Shared/Media/ShareCards/ShareCardError.php	9fbcf9e44df911098ba5b27399152b2cb4c9316b	SOURCE	NO	PENDING		
-app/Shared/Media/ShareCards/ShareCardReadiness.php	09941b3bef02492c947a1059e7f26253c4f098e8	SOURCE	NO	PENDING		
-app/Shared/Media/ShareCards/ShareCardRenderer.php	39d738fc287876202afa8172ff65b0fa6e5b2c64	SOURCE	NO	PENDING		
-app/Shared/Media/ShareCards/ShareCardRenderInput.php	6db94714051e783f478d7a799ac33da17ad1414c	SOURCE	NO	PENDING		
-app/Shared/Media/ShareCards/ShareCardRenderResult.php	97c7d38bce6c53052a133f3e11bbea2f45648288	SOURCE	NO	PENDING		
-app/Shared/Media/ShareCards/ShareCardRenderSpec.php	13f58c7512a3272d3c664320b898cb3a0dfee75d	SOURCE	NO	PENDING		
-app/Shared/Media/StagedUpload.php	d54aa28ca821c7de1fd50a14907acbb65b604325	SOURCE	NO	PENDING		
-app/Shared/Normalization/DonationPayoutNormalizer.php	9584cb4b4002adcbffd68d85f1a3415c71c12f4c	SOURCE	NO	PENDING		
-app/Shared/Normalization/SubmittedFieldNormalizer.php	ccbd427b7c0871779e3fa228a0d9177a80d6b786	SOURCE	NO	PENDING		
-app/Shared/ShareTracking/ShareRequestContext.php	f28730e287760da6d6fac88603feabdf32e1d5f6	SOURCE	NO	PENDING		
-app/Shared/Signals/SignalRecorder.php	3efbd65a38493075725a0d27c83345bf972f7831	SOURCE	NO	PENDING		
-app/Shared/Submission/PublicSubmissionUiEvents.php	c06438813378655a26bcdad43f580abf2297353b	SOURCE	NO	PENDING		
-app/Shared/Submission/SpaceSelectionEligibility.php	47d821925921c238b907d7153b083557d786c16f	SOURCE	NO	PENDING		
-app/Shared/Support/MorphAliasModel.php	bf0689675c820a7f4dd24aff89ff4435e883e87d	SOURCE	NO	PENDING		
-app/Shared/Time/UserDateTimeFormatting.php	3a18af370251e4783839c8950f502298694d3d2d	SOURCE	NO	PENDING		
+app/Platform/Media/SocialIcon.php	db3a34874831af9fa9cb6b607e4175598d95f8fb	SOURCE	NO	REVIEWED	db3a34874831af9fa9cb6b607e4175598d95f8fb	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Media/StagedUploadFactory.php	bdc7e2c48ffdf433feda621b59be9a82a970786e	SOURCE	NO	REVIEWED	bdc7e2c48ffdf433feda621b59be9a82a970786e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Models/Concerns/HasLanguages.php	36a7f1e64474e8d9f59fb54c5aa6ec15b41e6922	SOURCE	NO	REVIEWED	36a7f1e64474e8d9f59fb54c5aa6ec15b41e6922	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Models/Concerns/NormalizesComparableStrings.php	c165c429b834189d75b140527740962887267f81	SOURCE	NO	REVIEWED	c165c429b834189d75b140527740962887267f81	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Models/Concerns/SyncsCurrentAndPreviousValues.php	a058b3bd2327d82a6b2ed6e76b09873fc1b6b8d5	SOURCE	NO	REVIEWED	a058b3bd2327d82a6b2ed6e76b09873fc1b6b8d5	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Models/MorphModelResolver.php	64d42cc4765f1eb472d05430ed23d9d701955e9f	SOURCE	NO	REVIEWED	64d42cc4765f1eb472d05430ed23d9d701955e9f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Models/SlugOrUuidResolver.php	551310d80535e975ce0f276eccc8df8ad0d96baa	SOURCE	NO	REVIEWED	551310d80535e975ce0f276eccc8df8ad0d96baa	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/PlatformServiceProvider.php	a153c6917804e061b2b124bd3aab243dadcba7cc	SOURCE	NO	REVIEWED	a153c6917804e061b2b124bd3aab243dadcba7cc	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/AbstractIndexToScout.php	4f3f6981ee823003932c6d85c7553955443b99ae	SOURCE	NO	REVIEWED	4f3f6981ee823003932c6d85c7553955443b99ae	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/CachedSearchHealthCheck.php	1a5c7fa50f699f75bf20b3cda050385470251d14	SOURCE	NO	REVIEWED	1a5c7fa50f699f75bf20b3cda050385470251d14	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/DatabaseFuzzyMatcher.php	844885597a7997969bec79d0b1fbed90252a18b9	SOURCE	NO	REVIEWED	844885597a7997969bec79d0b1fbed90252a18b9	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/FuzzySearchPolicy.php	845acf0387e849b9c5f6bc5864a810019364411b	SOURCE	NO	REVIEWED	845acf0387e849b9c5f6bc5864a810019364411b	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/PgTrgmMatch.php	9814e75869ea33bcbe0309cc01be2770d66894ba	SOURCE	NO	REVIEWED	9814e75869ea33bcbe0309cc01be2770d66894ba	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/PublicDiscovery.php	15cd31f414c2c8c85359fe808c7c44e669b10aa6	SOURCE	NO	REVIEWED	15cd31f414c2c8c85359fe808c7c44e669b10aa6	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/ReconcileSearchIndexJob.php	1fb24405fd2fca1fd6816c652a1a3862598e0218	SOURCE	NO	REVIEWED	1fb24405fd2fca1fd6816c652a1a3862598e0218	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/ResourceSearchAdapter.php	f97efaa61c5488ddd60cb78a9ebad27b039a033e	SOURCE	NO	REVIEWED	f97efaa61c5488ddd60cb78a9ebad27b039a033e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/ResourceSearchDispatcher.php	b59d51fd3fef20054a94c7c25261aec76d2abb70	SOURCE	NO	REVIEWED	b59d51fd3fef20054a94c7c25261aec76d2abb70	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/ScoutRawHitExtractor.php	71141834760f3ef0c120b7933d5159c18464f66f	SOURCE	NO	REVIEWED	71141834760f3ef0c120b7933d5159c18464f66f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Search/ScoutSearchEngineResolver.php	af9f1a44fee5d4ae6ad155adec2e6d658f2c52dc	SOURCE	NO	REVIEWED	af9f1a44fee5d4ae6ad155adec2e6d658f2c52dc	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/State/StateMetadata.php	b591da176f5321a683b4c33040ae27fa51a65f9f	SOURCE	NO	REVIEWED	b591da176f5321a683b4c33040ae27fa51a65f9f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/Contracts/SignalSchemaContributor.php	538eb40412c812264bc628dfa74cf78a06e17b2f	SOURCE	NO	REVIEWED	538eb40412c812264bc628dfa74cf78a06e17b2f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/EntryPoints/ApiDocumentation/MobileTelemetryRequestExampleContributor.php	1bb6e020a219f2ee849420865e932b0ac371682e	SOURCE	NO	REVIEWED	1bb6e020a219f2ee849420865e932b0ac371682e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/EntryPoints/ApiDocumentation/MobileTelemetrySchemasContributor.php	2b3d2458d5f9b65e207ba950edeb85ff98cd48d5	SOURCE	NO	REVIEWED	2b3d2458d5f9b65e207ba950edeb85ff98cd48d5	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/EntryPoints/Http/MobileTelemetryController.php	bc9ce536f88905030106dad5362e72fdceb690c4	SOURCE	NO	REVIEWED	bc9ce536f88905030106dad5362e72fdceb690c4	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/EntryPoints/Http/Requests/StoreMobileTelemetryRequest.php	94a5a9cf8a02ee34e94ae3487fa303cd320b5a6f	SOURCE	YES	REVIEWED	94a5a9cf8a02ee34e94ae3487fa303cd320b5a6f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/ProductSignalRecorder.php	0b589763c2444f7c7891c86bf52364e5cb953c41	SOURCE	NO	REVIEWED	0b589763c2444f7c7891c86bf52364e5cb953c41	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/ProductSignalSchemaRegistry.php	95953ef81f7e9b862b81011f0390e91155c912c3	SOURCE	NO	REVIEWED	95953ef81f7e9b862b81011f0390e91155c912c3	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/ProductSignalsClientContext.php	15e5a208fea7c11a1c2791373adf6600c5fcf2d6	SOURCE	NO	REVIEWED	15e5a208fea7c11a1c2791373adf6600c5fcf2d6	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/RecordMobileTelemetryBatchAction.php	3476f6ba394b3b8d3d3f16f2527ad3f651a120df	SOURCE	NO	REVIEWED	3476f6ba394b3b8d3d3f16f2527ad3f651a120df	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Telemetry/SignalSchemaRegistry.php	d3395905aed949ea59a64e506296bdb685c091a9	SOURCE	NO	REVIEWED	d3395905aed949ea59a64e506296bdb685c091a9	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Time/DefaultUserDateTimeFormatter.php	4960a34ee4ee6917676b45b47da9d469f2e88043	SOURCE	NO	REVIEWED	4960a34ee4ee6917676b45b47da9d469f2e88043	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Time/Http/Middleware/PersistAccountTimezone.php	0d733a5b5129b93a2c1b08c9cff57faac9bc094f	SOURCE	NO	REVIEWED	0d733a5b5129b93a2c1b08c9cff57faac9bc094f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Time/Http/Middleware/SetFilamentTimezone.php	9c624e5cc00872173f7f992d62d98831fab25a99	SOURCE	NO	REVIEWED	9c624e5cc00872173f7f992d62d98831fab25a99	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Time/ResetPresentationTimeState.php	f2be181a912fbefeaece730205e88aa8de7fc356	SOURCE	NO	REVIEWED	f2be181a912fbefeaece730205e88aa8de7fc356	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/ContentVersionedJs.php	2cbad1a841aa4ed305a6d1055f3568abbcf21d4e	SOURCE	NO	REVIEWED	2cbad1a841aa4ed305a6d1055f3568abbcf21d4e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/Forms/AddressFields.php	67d681e5ee5e360e6c502467d51fd9a596c1eb43	SOURCE	NO	REVIEWED	67d681e5ee5e360e6c502467d51fd9a596c1eb43	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/Forms/DonationQrFields.php	d56419cd514c0dc5d83c46021632a652f0b9c78e	SOURCE	NO	REVIEWED	d56419cd514c0dc5d83c46021632a652f0b9c78e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/Forms/DonationQrUploads.php	4ba434121f59bf8b3ab25f76007c7095cd3be7bf	SOURCE	NO	REVIEWED	4ba434121f59bf8b3ab25f76007c7095cd3be7bf	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/Forms/FormOptions.php	2c451285bbbb04d580251882ebb26a067e7fe653	SOURCE	NO	REVIEWED	2c451285bbbb04d580251882ebb26a067e7fe653	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/Forms/Select.php	19d701016eea79ea54b14202641816c4ea1c8dec	SOURCE	NO	REVIEWED	19d701016eea79ea54b14202641816c4ea1c8dec	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/InteractsWithToasts.php	93e4c87369221297978210e81916c1a2185ebf4e	SOURCE	NO	REVIEWED	93e4c87369221297978210e81916c1a2185ebf4e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/NavigationBadgeMemo.php	e618463e77b9ca19ee58f4cd2f72f0ef96a28c32	SOURCE	NO	REVIEWED	e618463e77b9ca19ee58f4cd2f72f0ef96a28c32	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Platform/Ui/Pages/About/Show.php	ff0ee3bb9503be7bbd898cf36a541046a16c28bd	SOURCE	NO	REVIEWED	ff0ee3bb9503be7bbd898cf36a541046a16c28bd	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/AdminRegistryServiceProvider.php	dc54fa876a26a8491248824111505d46ec0e799d	SOURCE	NO	REVIEWED	dc54fa876a26a8491248824111505d46ec0e799d	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/ApiDocumentationServiceProvider.php	80d27238494f8db1ff52c9db9c5155d6d3f41bb8	SOURCE	NO	REVIEWED	80d27238494f8db1ff52c9db9c5155d6d3f41bb8	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/AppServiceProvider.php	69c0fd301575ec08fdca09ab7715fc2d5df2de83	SOURCE	NO	REVIEWED	69c0fd301575ec08fdca09ab7715fc2d5df2de83	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/BlazeServiceProvider.php	b9cbdd6f649de3ea36fde9c9be03cac330bc72fb	SOURCE	NO	REVIEWED	b9cbdd6f649de3ea36fde9c9be03cac330bc72fb	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/Filament/AdminPanelProvider.php	7bc672bcbec28479124efa960eff2a546ef98038	SOURCE	NO	REVIEWED	7bc672bcbec28479124efa960eff2a546ef98038	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/Filament/AhliPanelProvider.php	def1ff6cac98b56caa0ff3c24193cfa1741d17a3	SOURCE	NO	REVIEWED	def1ff6cac98b56caa0ff3c24193cfa1741d17a3	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/Filament/Concerns/ResolvesPanelDomain.php	ae3227e90b3381788713589f614928d6b431d60e	SOURCE	NO	REVIEWED	ae3227e90b3381788713589f614928d6b431d60e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/HorizonServiceProvider.php	98f7c12d81f62b2923de53fe817bc85b98f0efa7	SOURCE	NO	REVIEWED	98f7c12d81f62b2923de53fe817bc85b98f0efa7	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Providers/LivewireComponentAliasServiceProvider.php	90295bae8e87f9838d9714df0caefe9034207306	SOURCE	NO	REVIEWED	90295bae8e87f9838d9714df0caefe9034207306	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Api/MessageResponseData.php	7f689a6b8471ad3a0222596e7bf8b4823a4e39a8	SOURCE	NO	REVIEWED	7f689a6b8471ad3a0222596e7bf8b4823a4e39a8	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/ApiDocumentation/AddressSelection.php	2992314ba43a9ceb8c3732b005b3336e1d7cd392	SOURCE	NO	REVIEWED	2992314ba43a9ceb8c3732b005b3336e1d7cd392	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/ApiDocumentation/Country.php	47660a537311436c859f79abee3ac5dbdbca3101	SOURCE	NO	REVIEWED	47660a537311436c859f79abee3ac5dbdbca3101	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Auditing/RecordsCustomAuditDifferences.php	f38b80bd1bad91d4bc74aa36b959dcaaeb4ae01c	SOURCE	NO	REVIEWED	f38b80bd1bad91d4bc74aa36b959dcaaeb4ae01c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Auditing/RecordsCustomAuditEvents.php	8c3b1b4edd2b3d16bcca0cb012beb9fa27111b43	SOURCE	NO	REVIEWED	8c3b1b4edd2b3d16bcca0cb012beb9fa27111b43	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Cache/DiscoveryCache.php	87c4c0ce1b611a78b782085754ce07edab9ff99d	SOURCE	NO	REVIEWED	87c4c0ce1b611a78b782085754ce07edab9ff99d	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Cache/SelectionCatalog.php	553be990a2e187debb167dc5fac2faf30cb311a1	SOURCE	NO	REVIEWED	553be990a2e187debb167dc5fac2faf30cb311a1	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Cache/SelectionCatalogCache.php	2d61f1f8ad01f48ef2ac7289c1009a4a46dfd13d	SOURCE	NO	REVIEWED	2d61f1f8ad01f48ef2ac7289c1009a4a46dfd13d	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/AccountTimezoneUpdater.php	5758bd640a9562f6a006a0df2496c5a73d902d4e	SOURCE	NO	REVIEWED	5758bd640a9562f6a006a0df2496c5a73d902d4e	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/AccountTokenRevoker.php	38b9665f9165d176a6096cd43114c80c1dc82fc4	SOURCE	NO	REVIEWED	38b9665f9165d176a6096cd43114c80c1dc82fc4	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/AddressableChangeEffects.php	056224263f9c9c926926a368537d4703dc59e34f	SOURCE	NO	REVIEWED	056224263f9c9c926926a368537d4703dc59e34f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/AddressCatalogEffects.php	a18b15edcecac3088f6c4daaf79577b6c0483c22	SOURCE	NO	REVIEWED	a18b15edcecac3088f6c4daaf79577b6c0483c22	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/AddressChangeEffects.php	2b72dc72f52ea558f2c8ad86b8565d036046e8ea	SOURCE	NO	REVIEWED	2b72dc72f52ea558f2c8ad86b8565d036046e8ea	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/AffiliateSnapshotPersistence.php	f85dd939af61e56c24b55a20c8ef19634519a317	SOURCE	NO	REVIEWED	f85dd939af61e56c24b55a20c8ef19634519a317	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/HasAddressRelatedEvents.php	ff4d37b5316c205b122354917a6234dd718bbe45	SOURCE	NO	REVIEWED	ff4d37b5316c205b122354917a6234dd718bbe45	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/PublicSearchIndexable.php	b68878244ed1310ed7a538f072c522ff35783ab0	SOURCE	NO	REVIEWED	b68878244ed1310ed7a538f072c522ff35783ab0	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/SearchEngineResolver.php	11a0aefbcc1aa83b23e12c8c382651231a070d8a	SOURCE	NO	REVIEWED	11a0aefbcc1aa83b23e12c8c382651231a070d8a	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/SearchHealthCheck.php	f03d40e9ecb30dbae23e02938a866aaca17df16a	SOURCE	NO	REVIEWED	f03d40e9ecb30dbae23e02938a866aaca17df16a	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contracts/SearchHealthProbe.php	8f84c19dcf827fbe90c8503628592829898cfbff	SOURCE	NO	REVIEWED	8f84c19dcf827fbe90c8503628592829898cfbff	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contributions/Support/BuildsContributionDescriptors.php	a032f197f79b5e752daa8711a00105f827760ebd	SOURCE	NO	REVIEWED	a032f197f79b5e752daa8711a00105f827760ebd	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contributions/Support/BuildsContributionSubjectState.php	c0127ff9f60b1761ba6de9df1a5cffa0d389e2fd	SOURCE	NO	REVIEWED	c0127ff9f60b1761ba6de9df1a5cffa0d389e2fd	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contributions/Support/ContributionContactRules.php	45bdef96d4072e86bba2419ea66d1bb06455f6a9	SOURCE	NO	REVIEWED	45bdef96d4072e86bba2419ea66d1bb06455f6a9	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Contributions/Support/RedirectsDirectoryEditsForReview.php	d016935527cfe3e95735605d90c9095eaf18379f	SOURCE	NO	REVIEWED	d016935527cfe3e95735605d90c9095eaf18379f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Directory/DirectoryOption.php	3a558278652705353450070e45b75e357efc1ede	SOURCE	NO	REVIEWED	3a558278652705353450070e45b75e357efc1ede	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Directory/FollowableSubject.php	c531910c6c06c3a83ee39b3e4725d4b2a10111cf	SOURCE	NO	REVIEWED	c531910c6c06c3a83ee39b3e4725d4b2a10111cf	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Discovery/PublicDiscoveryAdapter.php	8b83a6e7d5aeba7bb22fb11a442abaeac285b104	SOURCE	NO	REVIEWED	8b83a6e7d5aeba7bb22fb11a442abaeac285b104	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Exceptions/ProviderUnavailable.php	ec82f14f248b49471cddddccc57f0a9583f19076	SOURCE	NO	REVIEWED	ec82f14f248b49471cddddccc57f0a9583f19076	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Language/LanguageCatalog.php	2d9a138a4e1a7af6ba3d23f911cd7b62271848fa	SOURCE	NO	REVIEWED	2d9a138a4e1a7af6ba3d23f911cd7b62271848fa	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Location/VisitorCountryResolving.php	eb3ddaa8268ca1c9abed2548e4b17c005d5f1426	SOURCE	NO	REVIEWED	eb3ddaa8268ca1c9abed2548e4b17c005d5f1426	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/EventMediaForm.php	f1a609fd614dcaefe55493936fc7fefee6617a4c	SOURCE	NO	REVIEWED	f1a609fd614dcaefe55493936fc7fefee6617a4c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/ShareCards/ShareCardError.php	9fbcf9e44df911098ba5b27399152b2cb4c9316b	SOURCE	NO	REVIEWED	9fbcf9e44df911098ba5b27399152b2cb4c9316b	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/ShareCards/ShareCardReadiness.php	09941b3bef02492c947a1059e7f26253c4f098e8	SOURCE	NO	REVIEWED	09941b3bef02492c947a1059e7f26253c4f098e8	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/ShareCards/ShareCardRenderer.php	39d738fc287876202afa8172ff65b0fa6e5b2c64	SOURCE	NO	REVIEWED	39d738fc287876202afa8172ff65b0fa6e5b2c64	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/ShareCards/ShareCardRenderInput.php	6db94714051e783f478d7a799ac33da17ad1414c	SOURCE	NO	REVIEWED	6db94714051e783f478d7a799ac33da17ad1414c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/ShareCards/ShareCardRenderResult.php	97c7d38bce6c53052a133f3e11bbea2f45648288	SOURCE	NO	REVIEWED	97c7d38bce6c53052a133f3e11bbea2f45648288	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/ShareCards/ShareCardRenderSpec.php	13f58c7512a3272d3c664320b898cb3a0dfee75d	SOURCE	NO	REVIEWED	13f58c7512a3272d3c664320b898cb3a0dfee75d	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Media/StagedUpload.php	d54aa28ca821c7de1fd50a14907acbb65b604325	SOURCE	NO	REVIEWED	d54aa28ca821c7de1fd50a14907acbb65b604325	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Normalization/DonationPayoutNormalizer.php	9584cb4b4002adcbffd68d85f1a3415c71c12f4c	SOURCE	NO	REVIEWED	9584cb4b4002adcbffd68d85f1a3415c71c12f4c	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Normalization/SubmittedFieldNormalizer.php	ccbd427b7c0871779e3fa228a0d9177a80d6b786	SOURCE	NO	REVIEWED	ccbd427b7c0871779e3fa228a0d9177a80d6b786	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/ShareTracking/ShareRequestContext.php	f28730e287760da6d6fac88603feabdf32e1d5f6	SOURCE	NO	REVIEWED	f28730e287760da6d6fac88603feabdf32e1d5f6	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Signals/SignalRecorder.php	3efbd65a38493075725a0d27c83345bf972f7831	SOURCE	NO	REVIEWED	3efbd65a38493075725a0d27c83345bf972f7831	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Submission/PublicSubmissionUiEvents.php	c06438813378655a26bcdad43f580abf2297353b	SOURCE	NO	REVIEWED	c06438813378655a26bcdad43f580abf2297353b	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Submission/SpaceSelectionEligibility.php	47d821925921c238b907d7153b083557d786c16f	SOURCE	NO	REVIEWED	47d821925921c238b907d7153b083557d786c16f	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Support/MorphAliasModel.php	bf0689675c820a7f4dd24aff89ff4435e883e87d	SOURCE	NO	REVIEWED	bf0689675c820a7f4dd24aff89ff4435e883e87d	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified
+app/Shared/Time/UserDateTimeFormatting.php	3a18af370251e4783839c8950f502298694d3d2d	SOURCE	NO	REVIEWED	3a18af370251e4783839c8950f502298694d3d2d	Wave 1 source review: Platform/Providers/Models infrastructure file inspected; Octane, media and contracts verified

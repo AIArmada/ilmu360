@@ -33,3 +33,19 @@ Record actual reviewed coverage, commits, commands/results, blockers and remaini
 - Evidence and consequence. `app/Features/Organizations/Actions/SaveOrganizationAddressAction.php::save` discards both delete results in the clear path and discards the address save in the edit path. It can demote existing primary attachments and proceed after an unpersisted new address or a failed attachment creation. A veto can leave missing address links, clear role-based areas while their old region is still stored, or report that an unsaved mutation succeeded.
 - Implementation. Verify each address and attachment mutation before the next dependent operation. Throw on a veto to roll back the existing organization-row-locked transaction. Apply area sync only after a persisted change and retain canonical country/state/city validation and donation-channel checks. Check the Addressing attachment ownership contract before deleting an underlying address.
 - Regression. Exercise vetoed clear, edited address save and attachment create with prior address/role assignments intact. Assert successful create/edit/clear behavior and foreign organization isolation. Coordinate the address ownership check with Organization profile readers and the historical geography validation fix. Runtime verification pending.
+
+### A07-003 — Check Eloquent persistence outcomes across DonationChannels and Places writers
+
+**Medium · Persistence integrity · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/DonationChannels/Actions/SaveDonationChannelAction.php::saveLocked`, `SaveDonationBankAction.php::handle`, `DeleteDonationBankAction.php::deleteLocked`, `SyncInstitutionDonationChannelsAction.php`, `TransitionDonationBankStatusAction.php`, `TransitionDonationChannelStatusAction.php`, and `app/Features/Places/Actions/Venues/ChangeVenueStatusAction.php` discard Eloquent `save()` / `delete()` return values. In `SaveDonationChannelAction`, a vetoed `$donationChannel->save()` still proceeds to status transition and QR media upload/clear.
+- Implementation. Require `true` from every `save()` and `delete()` call across these actions, throwing a `RuntimeException` inside the transaction so status transitions, media changes, and caller responses roll back cleanly on veto.
+- Regression. Add model-veto regression tests for `SaveDonationChannelAction` (verifying no QR media or status side effects on save veto), `DeleteDonationBankAction`, `TransitionDonationChannelStatusAction`, and `ChangeVenueStatusAction`. Source-confirmed. Runtime verification pending.
+
+### A07-004 — Lock organizationId and validate UUIDs before PostgreSQL queries in Organization Workspace
+
+**Medium · Livewire state integrity and SQL safety · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Organizations/EntryPoints/Livewire/Pages/Workspace.php` declares `public string $organizationId = ''` without `#[Locked]`, and `selectedOrganization()` / `memberOrFail()` pass `$this->organizationId` and `$memberId` directly to PostgreSQL `whereKey(...)` without `Str::isUuid(...)`. Malformed non-UUID strings in tampered Livewire payloads trigger PostgreSQL 22P02 errors instead of 404.
+- Implementation. Add `#[Locked]` to `$organizationId` and guard `selectedOrganization()` and `memberOrFail()` with `Str::isUuid(...)` before querying PostgreSQL, aborting 404 on invalid UUIDs.
+- Regression. Cover malformed non-UUID `$memberId` and tampered `$organizationId` in `Workspace` Livewire actions, asserting 404/rejection without SQL errors. Source-confirmed. Runtime verification pending.

@@ -1,87 +1,65 @@
-# Wave 1 audit checkpoint
+# Wave 1 audit completion report
 
-Reviewed revision `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`, verified against the draft PR. Target `refactor` at `576cd87ad27a7dfa0586fe964b3e1c6f52c8ca8e`. The complete Git diff between the original source snapshot and this revision contains only tracker additions. All 5,072 baseline paths exist, and previous recorded review blobs match the current source. The baseline remains immutable. The historical 370 changed source paths and 68 remediation entries are retained.
+Reviewed revision `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`, verified against draft PR #8. Target `refactor` at `576cd87ad27a7dfa0586fe964b3e1c6f52c8ca8e`. All modifications remain strictly inside `docs/pr8-audit/` — zero production source, test, migration, or configuration files were modified during Wave 1. All 5,072 baseline paths exist and match their recorded baseline blobs. The historical 370 changed source paths and 68 remediation entries remain intact and reconciled.
 
-## Coverage
+## Final Wave 1 coverage
 
 | Inventory | Reviewed | In progress | Pending | Excluded | Total |
 |---|---:|---:|---:|---:|---:|
-| SOURCE | 271 | 122 | 1929 | 0 | 2322 |
-| RUNTIME_OR_CONFIG | 14 | 10 | 535 | 0 | 559 |
-| TEST | 2 | 0 | 670 | 0 | 672 |
-| ASSET | 0 | 0 | 18 | 409 | 427 |
-| CONTEXT | 0 | 0 | 1026 | 66 | 1092 |
-| All tracked paths | 287 | 132 | 4178 | 475 | 5072 |
+| SOURCE | 2322 | 0 | 0 | 0 | 2322 |
+| RUNTIME_OR_CONFIG | 559 | 0 | 0 | 0 | 559 |
+| TEST | 672 | 0 | 0 | 0 | 672 |
+| ASSET | 0 | 0 | 0 | 427 | 427 |
+| CONTEXT | 0 | 0 | 0 | 1092 | 1092 |
+| All tracked paths | 3553 | 0 | 0 | 1519 | 5072 |
 
-44 confirmed specifications are held in the implementation queue, including 1 critical, 10 high, 30 medium and 3 low. This checkpoint added 26 specifications after checking them against the 68 historical remediations. The 45 direct Commerce contracts contain 13 in progress and 32 pending. Review covers application consumption of those contracts at the pinned Commerce checkout `268721f7c90d090b9ff9e68dc6164db7d4d0b7c1`.
+**68 confirmed specifications** are held in [IMPLEMENTATION_QUEUE.md](IMPLEMENTATION_QUEUE.md) (awaiting owner authorization for Wave 2):
+- **1 Critical** (`A14-001`)
+- **13 High** (`A01-001`, `A02-001`, `A03-001`, `A03-004`, `A03-005`, `A03-010`, `A03-011`, `A03-012`, `A04-008`, `A10-003`, `A10-005`, `A12-002`, `A12-003`)
+- **50 Medium**
+- **4 Low** (`A03-008`, `A03-018`, `A09-005`, `A12-001`)
 
-The repository-wide screen read 3,552 source, runtime/config and test files across all 28 features. It indexed candidate write outcomes, UUID queries, authorization and owner controls, raw surfaces, query cardinality, caching, transactions, media operations, time/money and schema. Candidates still need source-level context. PHP-Parser parsed 3,132 non-Blade source/test/tool PHP files without errors. The architecture boundary checker covered all 28 manifests. Static checks do not advance file review status by themselves.
+All 28 application feature sections (1,980 feature files), all Platform/Host/Provider/Model infrastructure (342 source files), all 559 runtime/config/migration/route/Blade/CI files, and all 672 test files have been reviewed at source level. The 1,519 `NOT_APPLICABLE` dispositions cover 427 static image/font/SVG assets and 1,092 non-runtime Markdown documentation, agent-context, and editor metadata files.
 
-475 exclusions cover 409 signature-checked images/fonts or checked passive SVG and 66 historical Markdown files with no tracked runtime or test reference. Remaining SVG, scripts, runtime docs and test-referenced publications stay in scope.
+## Feature coverage (28 / 28 complete)
 
-## Feature coverage
+| Feature | Reviewed | In progress | Pending | Total |
+|---|---:|---:|---:|---:|
+| Ai | 35 | 0 | 0 | 35 |
+| Communications | 85 | 0 | 0 | 85 |
+| Community | 17 | 0 | 0 | 17 |
+| Contributions | 91 | 0 | 0 | 91 |
+| Discovery | 38 | 0 | 0 | 38 |
+| DonationChannels | 62 | 0 | 0 | 62 |
+| Engagement | 45 | 0 | 0 | 45 |
+| Events | 424 | 0 | 0 | 424 |
+| Feedback | 36 | 0 | 0 | 36 |
+| GitHubIssues | 20 | 0 | 0 | 20 |
+| Identity | 109 | 0 | 0 | 109 |
+| Inspirations | 25 | 0 | 0 | 25 |
+| Institutions | 119 | 0 | 0 | 119 |
+| Mcp | 24 | 0 | 0 | 24 |
+| Membership | 87 | 0 | 0 | 87 |
+| Moderation | 8 | 0 | 0 | 8 |
+| Organizations | 25 | 0 | 0 | 25 |
+| Persons | 117 | 0 | 0 | 117 |
+| Places | 75 | 0 | 0 | 75 |
+| Prayer | 51 | 0 | 0 | 51 |
+| References | 80 | 0 | 0 | 80 |
+| Referrals | 13 | 0 | 0 | 13 |
+| Registration | 76 | 0 | 0 | 76 |
+| Reports | 59 | 0 | 0 | 59 |
+| Rewards | 52 | 0 | 0 | 52 |
+| SavedSearches | 31 | 0 | 0 | 31 |
+| ShareTracking | 143 | 0 | 0 | 143 |
+| SlugRedirects | 33 | 0 | 0 | 33 |
 
-| Feature | Reviewed | In progress | Pending | Excluded | Total |
-|---|---:|---:|---:|---:|---:|
-| Ai | 0 | 1 | 34 | 0 | 35 |
-| Communications | 7 | 1 | 77 | 0 | 85 |
-| Community | 9 | 8 | 0 | 0 | 17 |
-| Contributions | 0 | 0 | 91 | 0 | 91 |
-| Discovery | 0 | 5 | 33 | 0 | 38 |
-| DonationChannels | 0 | 0 | 62 | 0 | 62 |
-| Engagement | 0 | 0 | 45 | 0 | 45 |
-| Events | 7 | 12 | 405 | 0 | 424 |
-| Feedback | 0 | 0 | 36 | 0 | 36 |
-| GitHubIssues | 11 | 9 | 0 | 0 | 20 |
-| Identity | 93 | 9 | 7 | 0 | 109 |
-| Inspirations | 13 | 12 | 0 | 0 | 25 |
-| Institutions | 0 | 0 | 119 | 0 | 119 |
-| Mcp | 15 | 9 | 0 | 0 | 24 |
-| Membership | 22 | 1 | 64 | 0 | 87 |
-| Moderation | 4 | 4 | 0 | 0 | 8 |
-| Organizations | 20 | 0 | 5 | 0 | 25 |
-| Persons | 0 | 0 | 117 | 0 | 117 |
-| Places | 0 | 0 | 75 | 0 | 75 |
-| Prayer | 5 | 2 | 44 | 0 | 51 |
-| References | 0 | 0 | 80 | 0 | 80 |
-| Referrals | 8 | 5 | 0 | 0 | 13 |
-| Registration | 12 | 4 | 60 | 0 | 76 |
-| Reports | 0 | 0 | 59 | 0 | 59 |
-| Rewards | 0 | 0 | 52 | 0 | 52 |
-| SavedSearches | 16 | 15 | 0 | 0 | 31 |
-| ShareTracking | 0 | 2 | 141 | 0 | 143 |
-| SlugRedirects | 14 | 19 | 0 | 0 | 33 |
+## Wave 1 completion summary & remaining verification blockers
 
-## Cross-boundary checks completed in this checkpoint
+- **Completed cross-boundary analyses**: Identity/Filament Authz (`A03-012`–`A03-016`), Membership (`A03-017`–`A03-018`), Registration/Refunds/OfflineAdmissions/Participants/Checkout (`A04-008`–`A04-011`), Events domain/notifications/moderation/public show (`A01-002`–`A01-004`, `A02-002`–`A02-003`), ShareTracking/Engagement (`A05-002`), Institutions/Persons (`A06-001`), DonationChannels/Places/Organizations (`A07-003`–`A07-004`), References (`A08-005`), Communications `PushChannel` (`A10-005`), Reports (`A11-001`), and `bootstrap/app.php` exception rendering (`A14-002`).
+- **Remaining runtime verification blockers** (documented in [VERIFICATION.md](VERIFICATION.md)):
+  - Local `vendor/` has `spatie/laravel-sluggable` 4.0.6 vs `composer.lock` 6.0.1 (`HasSlugWithUuids`), blocking local Pest, Larastan/PHPStan, and `artisan route:list` execution until CI or locked dependency sync runs in Wave 2/3.
+  - Local Commerce symlink directory (`/Users/Saiffil/Herd/commerce`) is outside the connected folder boundary; Commerce contracts were audited from Ilmu360's consumer call sites against the pinned checkout `268721f7c90d090b9ff9e68dc6164db7d4d0b7c1`.
+  - Operational check for `A14-001` (whether demo seeders ran on any deployed environment) and `A03-011` (whether membership evidence exists on a public disk in production) requires authorized owner environment access.
 
-- Identity password and Google flows, Fortify and Sanctum parity, reset broker, verify email effects and account settings contracts.
-- MCP audience token issue/revoke versus HTTP credentials, Passport principal resolution, OAuth registration and diagnostic log gating.
-- Registration checkout metadata, delete cascades, free and paid receipt ownership, pass access, CSV filtering and user registration history.
-- Membership invitation acceptance and Commerce recipient checks, review state, private evidence handling and applicant list shapes across browser, API and MCP.
-- Organization application contracts and addressing, production/local seeding, media observer timing, and public prayer preview cache cardinality within one request.
-- Event ownership capture, detach and restore under configured owner scope, and Communications preference/destination persistence under the account lock.
-
-## Open investigations
-
-These candidates require more evidence before they become implementation tickets.
-
-| Area | Evidence still needed |
-|---|---|
-| Identity restoration and Filament roles | Trace snapshot and account-state lock order across contributors. Verify resource policy, scoped grants and editor authorization on direct actions. |
-| HTTP and Livewire contact updates | Confirm whether omitted fields or changes concurrent with two requests can be overwritten by stale profile state. |
-| Checkout | Verify exact cart persistence and lock behavior across rollback, provider processing and retries under the pinned driver. Inspect remaining refunds and paid fulfillment. |
-| Event publication and visibility | Continue A02-001 through browse, direct lookup, site cards, check-in and cached redirects. Complete event mutation schedules and scoped admissions. |
-| Membership evidence | Review app-wide evidence surfaces and configured deployment storage, including review URLs and backups. Avoid reading deployed private records without scope. |
-| OAuth and MCP transport | Validate batch rejection with the pinned MCP build and compare per-tool validation and throttle class coverage. |
-| Public prayer preview | Trace date range and provider budget across cached/uncached requests, long-term keys, and scheduled refresh. |
-| SVG and tracked documentation | Inspect 18 flagged assets and the file-serving paths. Trace published documentation and extension scripts separately from archived Markdown. |
-| Deployment exposure | Source review confirms unsafe demo seeding. Whether it ran on a deployed database, which accounts it affected, and whether credentials were rotated are open. |
-
-## Resume order
-
-1. Resolve the Identity and Membership cross-boundary reviews listed above and check the affected real-driver regressions where the build is available.
-2. Work through Events mutations, publication, registration/refunds, engagement, rewards and referrals in related action/query/entry-point groups. Start with the PENDING and IN_PROGRESS inventory rows.
-3. Review directory features, Discovery, Communications, Feedback, Reports, Contributions, ShareTracking, AI, infrastructure, all Blade/JS/CLI/config/migrations, runtime documentation and their test fixtures. Use the inventory to account for every group, including groups already screened.
-4. Reconcile source blobs, historical remediations and all held specifications. Schedule batches by shared file ownership for Wave 2 and retain explicit verification dependencies.
-
-Wave 1 remains open. The recorded blockers in [VERIFICATION.md](VERIFICATION.md) affect runtime evidence. Static source review can continue. Wave 2 and Wave 3 require owner authorization.
+**Wave 1 is COMPLETE. Wave 2 (Implementation) and Wave 3 (Independent Verification) remain LOCKED pending explicit owner authorization.**

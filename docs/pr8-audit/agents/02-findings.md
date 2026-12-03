@@ -33,3 +33,19 @@ Record actual reviewed coverage, commits, commands/results, blockers and remaini
 ### Wave 1 checkpoint — public event discovery hydration (targeted)
 
 Examined EventCardsQuery, EventCards API, EventCardRelationshipProvider, SearchResultRelations, EventListPayloadPresenter, EventScheduleHydrator, EventDiscoveryPageProjector and EventSearchCacheStore; targeted excerpts from Event model, TypesenseEventDiscovery and EventFilterQueryBuilder. A02-001 confirmed. This is a focused review, not sign-off of Events or the large query classes.
+
+### A02-002 — Enforce holder morph type on public Event pass lookup and avoid redundant full-graph reload on Livewire hydrate
+
+**Medium · Morph isolation and read performance · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Events/EntryPoints/Livewire/Pages/Show.php::syncEngagementStates` checks `$this->event->passes()->whereHas('holder', fn ($q) => $q->where('holder_id', $user->id))->first()` without constraining the holder morph type (`holder_type`). Additionally, `Show::hydrate()` unconditionally invokes `loadEventPage($this->event)`, re-executing 40+ eager-load queries (occurrences, sessions, tickets, seat maps, inventory, references, persons, announcements) on every Livewire action round-trip such as toggling Save or Going.
+- Implementation. Constrain the pass holder lookup by canonical user morph type (`holder_type = $user->getMorphClass()`). Avoid reloading the full read-only page graph inside `hydrate()` when handling lightweight engagement actions, or load only the relations needed for the current render.
+- Regression. Assert a pass belonging to a different morph type with a colliding ID is not matched as the user's pass, and verify engagement toggle actions stay within a bounded query budget. Source-confirmed. Runtime verification pending.
+
+### A02-003 — Require moderator role in occurrence review action authorization and align ModerationQueue owner scope
+
+**Medium · Authorization and scope consistency · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Events/EntryPoints/Filament/Pages/ModerationQueue.php::canReviewOccurrence` only checks that the authenticated user is not the submission's submitter and omits `static::canAccess()` (`super_admin|admin|moderator` role check). Both `approve_occurrence` and `reject_occurrence` record actions rely solely on `canReviewOccurrence()` for `->authorize(...)`. Furthermore, `getNavigationBadge()` queries `Event::query()->withoutOwnerScope()` while `resolveTabs()` and `getTableQuery()` omit `withoutOwnerScope()`, producing inconsistent counts if an owner scope is active.
+- Implementation. Include `static::canAccess()` inside `canReviewOccurrence()` and align `resolveTabs()` / `getTableQuery()` with `withoutOwnerScope()` matching `getNavigationBadge()`.
+- Regression. Verify a non-moderator user cannot invoke `approve_occurrence` or `reject_occurrence` even when they are not the submitter, and verify badge and tab counts match under enabled owner scope. Source-confirmed. Runtime verification pending.

@@ -1,6 +1,6 @@
 # Implementation queue
 
-**HOLD — Wave 1 audit in progress.** READY tickets are specifications only. No agent may claim or implement until comprehensive audit completion and Wave 2 release.
+**HOLD — Wave 1 audit complete; awaiting explicit owner authorization to release Wave 2.** READY tickets are specifications only. No agent may claim or implement until Wave 2 is explicitly released by the owner.
 
 Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Only confirmed findings approved by the lead auditor become READY. Existing remediation history remains in REMEDIATIONS.md. Source-level review evidence is not a claim that tests ran.
 
@@ -50,24 +50,48 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A04-007 | 04 | Medium | Page user registration history directly in SQL | READY | [Specification](agents/04-findings.md#a04-007--page-user-registration-history-directly-in-sql) |
 | A01-001 | 01 | High | Restore event ownership through the correct account lifecycle scope | READY | [Specification](agents/01-findings.md#a01-001--restore-event-ownership-through-the-correct-account-lifecycle-scope) |
 | A10-004 | 10 | Medium | Require persisted notification preferences before cleanup and success | READY | [Specification](agents/10-findings.md#a10-004--require-persisted-notification-preferences-before-cleanup-and-success) |
+| A01-002 | 01 | Medium | Check Eloquent persistence outcomes across Events authoring, moderation, series, and escalation writers | READY | [Specification](agents/01-findings.md#a01-002--check-eloquent-persistence-outcomes-across-events-authoring-moderation-series-and-escalation-writers) |
+| A01-003 | 01 | Medium | Chunk recipient hydration, enforce morph scope, and bound saved-search fan-out in EventNotificationService | READY | [Specification](agents/01-findings.md#a01-003--chunk-recipient-hydration-enforce-morph-scope-and-bound-saved-search-fan-out-in-eventnotificationservice) |
+| A01-004 | 01 | Medium | Defer change-announcement notifications until outer commit and validate replacement chain UUIDs | READY | [Specification](agents/01-findings.md#a01-004--defer-change-announcement-notifications-until-outer-commit-and-validate-replacement-chain-uuids) |
+| A02-002 | 02 | Medium | Enforce holder morph type on public Event pass lookup and avoid redundant full-graph reload on Livewire hydrate | READY | [Specification](agents/02-findings.md#a02-002--enforce-holder-morph-type-on-public-event-pass-lookup-and-avoid-redundant-full-graph-reload-on-livewire-hydrate) |
+| A02-003 | 02 | Medium | Require moderator role in occurrence review action authorization and align ModerationQueue owner scope | READY | [Specification](agents/02-findings.md#a02-003--require-moderator-role-in-occurrence-review-action-authorization-and-align-moderationqueue-owner-scope) |
+| A03-012 | 03 | High | Require update and super-admin target authorization for admin API token mutations | READY | [Specification](agents/03-findings.md#a03-012--require-update-and-super-admin-target-authorization-for-admin-api-token-mutations) |
+| A03-013 | 03 | Medium | Capture account deletion lifecycle snapshot inside null owner context and reset on veto | READY | [Specification](agents/03-findings.md#a03-013--capture-account-deletion-lifecycle-snapshot-inside-null-owner-context-and-reset-on-veto) |
+| A03-014 | 03 | Medium | Validate UUIDs before PostgreSQL queries in signup attribution services | READY | [Specification](agents/03-findings.md#a03-014--validate-uuids-before-postgresql-queries-in-signup-attribution-services) |
+| A03-015 | 03 | Medium | Fix protected scoped role mutation no-op success and multi-subject targeting in EditUser | READY | [Specification](agents/03-findings.md#a03-015--fix-protected-scoped-role-mutation-no-op-success-and-multi-subject-targeting-in-edituser) |
+| A03-016 | 03 | Medium | Eliminate N+1 reward prompt lookups and unbounded in-memory pagination in UserDashboard | READY | [Specification](agents/03-findings.md#a03-016--eliminate-n1-reward-prompt-lookups-and-unbounded-in-memory-pagination-in-userdashboard) |
+| A03-017 | 03 | Medium | Bound phone input and handle profile phone persistence safely on membership application submission | READY | [Specification](agents/03-findings.md#a03-017--bound-phone-input-and-handle-profile-phone-persistence-safely-on-membership-application-submission) |
+| A03-018 | 03 | Low | Validate UUIDs and bound member sync audit payloads in AppMembershipHook | READY | [Specification](agents/03-findings.md#a03-018--validate-uuids-and-bound-member-sync-audit-payloads-in-appmembershiphook) |
+| A04-008 | 04 | High | Reauthorize organizer refunds on submit, validate UUIDs, and redact internal exceptions | READY | [Specification](agents/04-findings.md#a04-008--reauthorize-organizer-refunds-on-submit-validate-uuids-and-redact-internal-exceptions) |
+| A04-009 | 04 | Medium | Validate UUIDs and eliminate N+1 ticket queries in OfflineAdmissions | READY | [Specification](agents/04-findings.md#a04-009--validate-uuids-and-eliminate-n1-ticket-queries-in-offlineadmissions) |
+| A04-010 | 04 | Medium | Validate Livewire URL/action UUIDs and bound bulk attendance updates in Participants | READY | [Specification](agents/04-findings.md#a04-010--validate-livewire-urlaction-uuids-and-bound-bulk-attendance-updates-in-participants) |
+| A04-011 | 04 | Medium | Validate ticket/registration UUIDs and recheck event registration availability on Checkout submit | READY | [Specification](agents/04-findings.md#a04-011--validate-ticketregistration-uuids-and-recheck-event-registration-availability-on-checkout-submit) |
+| A05-002 | 05 | Medium | Check Eloquent persistence outcomes across ShareTracking and Engagement writers | READY | [Specification](agents/05-findings.md#a05-002--check-eloquent-persistence-outcomes-across-sharetracking-and-engagement-writers) |
+| A06-001 | 06 | Medium | Check Eloquent persistence outcomes in Institutions and Persons mutation actions | READY | [Specification](agents/06-findings.md#a06-001--check-eloquent-persistence-outcomes-in-institutions-and-persons-mutation-actions) |
+| A07-003 | 07 | Medium | Check Eloquent persistence outcomes across DonationChannels and Places writers | READY | [Specification](agents/07-findings.md#a07-003--check-eloquent-persistence-outcomes-across-donationchannels-and-places-writers) |
+| A07-004 | 07 | Medium | Lock organizationId and validate UUIDs before PostgreSQL queries in Organization Workspace | READY | [Specification](agents/07-findings.md#a07-004--lock-organizationid-and-validate-uuids-before-postgresql-queries-in-organization-workspace) |
+| A08-005 | 08 | Medium | Check Eloquent persistence outcomes in References mutation actions | READY | [Specification](agents/08-findings.md#a08-005--check-eloquent-persistence-outcomes-in-references-mutation-actions) |
+| A10-005 | 10 | High | Enforce timeout, redirect blocking, and connection error handling in PushChannel | READY | [Specification](agents/10-findings.md#a10-005--enforce-timeout-redirect-blocking-and-connection-error-handling-in-pushchannel) |
+| A11-001 | 11 | Medium | Check report persistence outcomes and validate UUIDs in ReportLifecycle | READY | [Specification](agents/11-findings.md#a11-001--check-report-persistence-outcomes-and-validate-uuids-in-reportlifecycle) |
+| A14-002 | 14 | Medium | Scope NoCurrentOwnerException JSON rendering to API requests and sanitize LockTimeoutException messages | READY | [Specification](agents/14-findings.md#a14-002--scope-nocurrentownerexception-json-rendering-to-api-requests-and-sanitize-locktimeoutexception-messages) |
 
 ## Held implementation batches
 
-One batch owns each shared file or test suite. These are planned groupings for the existing specifications. Wave 1 can still add findings or refine dependencies.
+One batch owns each shared file or test suite. These are planned non-overlapping groupings for all 68 Wave 1 specifications (1 critical, 13 high, 50 medium, 4 low), held until Wave 2 authorization.
 
 | Batch | Tickets | Shared ownership and sequencing |
 |---|---|---|
-| Authentication and credentials | A03-001–008, A12-001–004 | Identity, Fortify, Sanctum, Passport and MCP auth middleware. Own shared auth routes/providers, account settings transport and auth/MCP scope fixtures. Coordinate the account-settings notification call with delivery preferences. |
-| Membership workflows | A03-009–011 | Membership invites, applicant pagination and evidence routes. Own affected Membership tests and contributions membership tab. Consume the private evidence configuration and authorized download contract. |
-| Deployment fixtures | A14-001 | Production and demo seeders, seed tests and OpenAPI examples. Deployment exposure verification requires authorized environment access. |
-| Checkout and registration | A04-003–007 | Checkout writers, registration deletion/history and CSV export. One owner for registration tests and the export audit call. |
-| Events and public discovery | A01-001, A02-001 | Event restoration and visibility queries, with Registration lifecycle integration. |
+| Authentication, Identity & Filament Authz | A03-001–008, A03-012–016, A12-001–004 | Identity, Fortify, Sanctum, Passport, MCP auth middleware, Filament UserResource/ViewUser/EditUser, HasUserRestoration, SignupAttributions, and UserDashboard. Own shared auth routes/providers and auth/MCP scope fixtures. |
+| Membership workflows | A03-009–011, A03-017–018 | Membership invites, applicant pagination, evidence routes, Create page phone update, and AppMembershipHook. Coordinate private evidence storage with Platform media. |
+| Deployment & Platform bootstrap | A14-001–002 | Production/demo seeders, OpenAPI examples, and `bootstrap/app.php` exception rendering hygiene. |
+| Checkout, registration & refunds | A04-003–011 | Checkout, free registration, offline admissions, participants, refunds, registration deletion/history, and CSV export. One owner for registration tests. |
+| Events domain, notifications & moderation | A01-001–004, A02-001–003 | Event restoration, authoring/series/status persistence checks, EventNotificationService, change announcements, Show pass morph/hydrate, and ModerationQueue. |
 | Saved search and redirects | A09-001–006 | Shared saved-search execution and redirect contracts. Consume A02-001's current public-card hydration contract. |
-| Referral and community | A04-001–002, A05-001 | Referral revocation and bounded history, and verified community release timing. |
-| Organizations and addressing | A07-001–002 | Organization member projection and canonical Addressing transaction paths. |
-| Platform media and inspiration | A08-001–003, A13-001–002 | Shared media cache/timing first, then inspiration storage, locale scope and regressions. Coordinate the media helper with Membership. |
-| Prayer preview | A08-004 | Grouped resolution, cache read budget and UI/API/MCP output parity. |
-| Billing, GitHub reporting and notification preferences | A10-001–004 | AI USD budget, GitHub report handling and Communications updates. Coordinate the shared provider for issue-rate limits with authentication. |
+| Referral, ShareTracking, Engagement & Community | A04-001–002, A05-001–002 | Referral revocation/pagination, community release timing, and ShareTracking/Engagement persistence checks. |
+| Directory (Institutions, Persons, Places, Organizations, DonationChannels, References) | A06-001, A07-001–004, A08-005 | Organization member projection, Addressing, Workspace UUID/locking, and directory persistence checks. |
+| Platform media and inspiration | A08-001–003, A13-001–002 | Shared media cache/timing first, then inspiration storage, locale scope, and regressions. |
+| Prayer preview | A08-004 | Grouped resolution, cache read budget, and UI/API/MCP output parity. |
+| AI budget, GitHub reporting, Communications & Reports | A10-001–005, A11-001 | AI USD budget, GitHub report handling, PushChannel HTTP hardening, Communications persistence, and ReportLifecycle. |
 
 ## Workflow
 
@@ -75,7 +99,7 @@ READY → CLAIMED → IMPLEMENTED → REVIEWED → VERIFIED. BLOCKED or CHANGES_
 
 ## Audit checkpoint
 
-Wave 1 remains open. File-level inventories and dated section checkpoints are the coverage record. All tickets are source-level specifications held for Wave 2. Existing tests attempted in Wave 1 and their limitations are recorded in VERIFICATION.md.
+Wave 1 is complete (5,072/5,072 tracked paths accounted for: 3,553 REVIEWED, 1,519 NOT_APPLICABLE; 0 PENDING, 0 IN_PROGRESS). All 68 tickets are source-level specifications held for Wave 2. Existing tests attempted in Wave 1 and their limitations are recorded in VERIFICATION.md.
 
 ## Implementation agent prompt
 

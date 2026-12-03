@@ -33,3 +33,10 @@ Record actual reviewed coverage, commits, commands/results, blockers and remaini
 ### Wave 1 checkpoint — Community
 
 All 17 files in app/Features/Community inspected at `0b8c3c06b6390d72d0b9f8b4f5124cdf61ce94d6`. Read publish/immutability actions, role policy, command and HTTP paths, public reader/cache, model, Filament pages/resources, manifest and provider. Examined existing CommunityReleaseTest and CommunityReleaseDelayTest assertions. A05-001 confirmed. Cross-boundary generic admin writer permissions, evidence aggregation, release schema and role revocation/transaction interactions remain open. No runtime tests run.
+### A05-002 — Check Eloquent persistence outcomes across ShareTracking and Engagement writers
+
+**Medium · Persistence integrity · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/ShareTracking/Actions/MemberProfiles/EnsureMemberAffiliateProfileAction.php::refreshMarkedMemberSnapshot, createCanonicalAffiliateForOwner`, `CreateLandingAttributionAction.php`, `TouchPassiveNavigationAttributionAction.php`, `app/Features/ShareTracking/Services/AffiliatesShareTrackingService.php::revokeGuestCredentials, createOrReuseAffiliateLinkInTransaction, deleteUserTracking`, and `app/Features/Engagement/Actions/ManageEngagementAccountLifecycleAction.php::detach` discard Eloquent `save()` / `delete()` return values. A vetoed save in `revokeGuestCredentials()` silently leaves an active guest credential during account deletion; vetoed saves in profile/link/attribution writers report success without persisting state.
+- Implementation. Assert `save()` and `delete()` return `true` across these writers, throwing a `RuntimeException` inside the owning transaction to roll back cleanly on veto.
+- Regression. Add model-veto tests for `EnsureMemberAffiliateProfileAction`, `AffiliatesShareTrackingService::revokeGuestCredentials` and `deleteUserTracking`, and `ManageEngagementAccountLifecycleAction::detach`. Source-confirmed. Runtime verification pending.

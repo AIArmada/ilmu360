@@ -17,3 +17,11 @@ Status: not yet signed off. Previous implemented fixes are in [REMEDIATIONS.md](
 ## Checkpoints
 
 Record actual reviewed coverage, commits, commands/results, blockers and remaining scope here. Keep file-level status in the TSV; do not mark all files reviewed based on a partial pass.
+
+### A06-001 — Check Eloquent persistence outcomes in Institutions and Persons mutation actions
+
+**Medium · Persistence integrity · READY, held for Wave 2.** Reviewed at `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`.
+
+- Evidence and consequence. `app/Features/Institutions/Actions/ApplyInstitutionContributionAction.php::handle`, `app/Features/Persons/Actions/ApplyPersonContributionAction.php::handle`, `app/Features/Persons/Actions/DeletePersonAction.php::handle`, and `app/Features/Persons/Actions/SyncPersonTitleAssignmentsAction.php::handle` discard the boolean return values of `$institution->save()`, `$person->save()`, `$person->delete()`, and `$assignment->update($attributes)`. When a model lifecycle event vetoes persistence, downstream name/relation/slug sync or callers proceed and report success while the primary record was not updated or deleted.
+- Implementation. Assert every `save()`, `update()`, and `delete()` returns `true` (throwing a `RuntimeException` inside the owning transaction to roll back on veto). Ensure `ApplyInstitutionContributionAction` and `ApplyPersonContributionAction` execute their primary save and relation/name/slug syncs atomically.
+- Regression. Add model-veto tests for `ApplyInstitutionContributionAction`, `ApplyPersonContributionAction`, `DeletePersonAction`, and `SyncPersonTitleAssignmentsAction` asserting exception propagation and unchanged persisted state. Source-confirmed. Runtime verification pending.
