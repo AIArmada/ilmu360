@@ -15,7 +15,7 @@ it('derives generic titles without querying database schema for each record', fu
 
     try {
         expect($records->map(ResourceReadSupport::genericRecordTitle(...))->all())->toBe($records->pluck('name')->all())
-            ->and(DB::getQueryLog())->toBe([]);
+            ->and(DB::getQueryLog())->toBeEmpty();
     } finally {
         DB::disableQueryLog();
     }
