@@ -354,18 +354,13 @@ it('tracks every temporary path for multi-file normalization and removes staged 
 
     try {
         expect($result['temporary_paths'])->toHaveCount(2)
-            ->and($result['payload']['gallery'])->toHaveCount(2);
-
-        foreach ($result['temporary_paths'] as $path) {
-            expect(is_file($path))->toBeTrue();
-        }
+            ->and($result['payload']['gallery'])->toHaveCount(2)
+            ->and($result['temporary_paths'])->each->toBeFile();
     } finally {
         $normalizer->cleanup($result['temporary_paths']);
     }
 
-    foreach ($result['temporary_paths'] as $path) {
-        expect(is_file($path))->toBeFalse();
-    }
+    expect($result['temporary_paths'])->each->not->toBeFile();
 });
 
 it('cleans a staged file when a later descriptor in the same array fails', function (): void {

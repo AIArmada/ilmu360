@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Platform\Telemetry\EntryPoints\Http\Requests;
 
 use App\Models\User;
-use Closure;
 use App\Platform\Telemetry\ProductSignalsClientContext;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
