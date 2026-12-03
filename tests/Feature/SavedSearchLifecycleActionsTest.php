@@ -170,7 +170,7 @@ it('rejects deletion of a saved search using a stale owner snapshot', function (
     $newOwner = User::factory()->create();
     SavedSearch::query()->whereKey($search->getKey())->update(['user_id' => $newOwner->getKey()]);
 
-    expect(fn () => app(\App\Features\SavedSearches\Actions\DeleteSavedSearchAction::class)->handle($search))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+    expect(fn () => app(App\Features\SavedSearches\Actions\DeleteSavedSearchAction::class)->handle($search))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and($search->refresh()->user_id)->toBe($newOwner->getKey());
 });

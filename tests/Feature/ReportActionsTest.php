@@ -134,8 +134,8 @@ it('rejects malformed report updates rather than silently clearing stored values
         'status' => Report::STATUS_OPEN,
     ]);
 
-    expect(fn () => app(\App\Features\Reports\Actions\SaveReportAction::class)->handle([$field => $value], $report))
-        ->toThrow(\Illuminate\Validation\ValidationException::class)
+    expect(fn () => app(App\Features\Reports\Actions\SaveReportAction::class)->handle([$field => $value], $report))
+        ->toThrow(Illuminate\Validation\ValidationException::class)
         ->and($report->refresh()->description)->toBe('Preserve this description')
         ->and($report->resolution_note)->toBe('Preserve this resolution');
 })->with([

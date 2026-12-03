@@ -367,9 +367,9 @@ it('rejects malformed membership mutation identifiers before querying UUID colum
     $account = User::factory()->create();
 
     expect(fn () => $commands->assignOwner(MemberSubjectType::Person, 'invalid', (string) $account->getKey()))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $commands->assignOwner(MemberSubjectType::Person, (string) $person->getKey(), 'invalid'))
-        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $commands->removeAllMembers(MemberSubjectType::Person, 'invalid'))
         ->toThrow(InvalidArgumentException::class);
 });
