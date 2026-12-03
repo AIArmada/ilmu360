@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Features\Ai\Actions;
 
-use App\Features\Ai\Models\AiUsageLog;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 final readonly class ManageAiUsageAccountLifecycleAction
 {
     public function detach(string $accountId): void
     {
-        AiUsageLog::query()
+        DB::table('ai_usage_logs')
             ->where('user_id', $accountId)
-            ->toBase()
             ->update(['user_id' => null]);
     }
 
@@ -29,10 +28,9 @@ final readonly class ManageAiUsageAccountLifecycleAction
         $ids = array_filter($ids, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id));
 
         foreach (array_chunk(array_unique($ids), 500) as $batch) {
-            AiUsageLog::query()
-                ->whereKey($batch)
+            DB::table('ai_usage_logs')
+                ->whereIn('id', $batch)
                 ->whereNull('user_id')
-                ->toBase()
                 ->update(['user_id' => $accountId]);
         }
     }
