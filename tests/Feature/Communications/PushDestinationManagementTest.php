@@ -3,8 +3,8 @@
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Actions\FindPushDestinationByInstallationAction;
 use App\Features\Communications\Api\NotificationTransport;
-use App\Features\Communications\Api\PushDestinationManagement;
 use App\Features\Communications\Api\PushDestinationDetails;
+use App\Features\Communications\Api\PushDestinationManagement;
 use App\Features\Communications\Api\PushDestinationSnapshot;
 use App\Models\User;
 use Illuminate\Http\Client\Request;

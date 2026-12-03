@@ -7,8 +7,8 @@ namespace App\Features\Communications\Actions;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Api\NotificationChannel;
 use App\Features\Communications\Api\PushDestinationDetails;
-use App\Shared\Auth\UserMorphType;
 use App\Shared\Auth\AccountDirectory;
+use App\Shared\Auth\UserMorphType;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 

@@ -1417,7 +1417,7 @@ it('ignores malformed share profile and child snapshot identifiers', function ()
 
 it('preserves live communication destinations when restoring an older snapshot', function (): void {
     $user = User::factory()->create();
-    $destination = createTestRecord(\AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination::class, [
+    $destination = createTestRecord(CommunicationDestination::class, [
         'recipient_type' => $user->getMorphClass(),
         'recipient_id' => $user->getKey(),
         'channel' => 'push',
@@ -1425,7 +1425,7 @@ it('preserves live communication destinations when restoring an older snapshot',
         'external_id' => 'original-token',
         'status' => 'active',
     ]);
-    $action = app(\App\Features\Communications\Actions\ManageCommunicationsAccountLifecycleAction::class);
+    $action = app(ManageCommunicationsAccountLifecycleAction::class);
     $snapshot = $action->snapshot((string) $user->getKey());
     $destination->forceFill(['external_id' => 'live-token'])->save();
 
