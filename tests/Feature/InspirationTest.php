@@ -1,6 +1,7 @@
 <?php
 
 use App\Features\Events\Models\Event;
+use App\Features\Inspirations\Actions\DeleteInspirationsAction;
 use App\Features\Inspirations\Actions\SaveInspirationAction;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\InspirationResource;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\Pages\CreateInspiration;
@@ -409,4 +410,31 @@ it('authorizes every inspiration before toggling its status through the bulk act
 
     expect((string) $allowed->fresh()->status)->toBe('inactive')
         ->and((string) $denied->fresh()->status)->toBe('active');
+});
+
+it('rejects invalid direct inspiration mutations without changing persisted content', function (array $invalid): void {
+    $inspiration = Inspiration::factory()->create(['title' => 'Original', 'source' => 'Original source', 'status' => 'active']);
+    $original = $inspiration->getAttributes();
+
+    expect(fn () => app(SaveInspirationAction::class)->handle($invalid, $inspiration))
+        ->toThrow(ValidationException::class)
+        ->and($inspiration->fresh()->getAttributes())->toBe($original);
+})->with([
+    'unsupported status' => [['status' => 'unknown']],
+    'array status' => [['status' => ['active']]],
+    'array category' => [['category' => ['invalid']]],
+    'null title' => [['title' => null]],
+    'oversized title' => [['title' => str_repeat('a', 256)]],
+    'oversized source' => [['source' => str_repeat('a', 256)]],
+]);
+
+it('deletes only selected inspirations across ID batches even with malformed or duplicate IDs', function (): void {
+    $selected = Inspiration::factory()->count(501)->createQuietly();
+    $survivor = Inspiration::factory()->create();
+    $ids = $selected->map(static fn (Inspiration $inspiration): string => (string) $inspiration->getKey())->all();
+
+    app(DeleteInspirationsAction::class)->handle([...$ids, $ids[0], 'invalid-uuid']);
+
+    expect(Inspiration::query()->count())->toBe(1)
+        ->and(Inspiration::query()->whereKey($survivor->getKey())->exists())->toBeTrue();
 });

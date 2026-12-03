@@ -28,6 +28,20 @@ final readonly class SaveInspirationAction
         $creating = ! $inspiration instanceof Inspiration;
         $inspiration ??= new Inspiration;
 
+        $title = $this->normalizeRequiredString(array_key_exists('title', $data) ? $data['title'] : $inspiration->title, 'title');
+        $source = array_key_exists('source', $data) ? $this->normalizeOptionalString($data['source']) : $inspiration->source;
+        $status = array_key_exists('status', $data) ? $data['status'] : ($creating ? 'active' : $inspiration->status);
+
+        validator([
+            'title' => $title,
+            'source' => $source,
+            'status' => $status,
+        ], [
+            'title' => ['required', 'string', 'max:255'],
+            'source' => ['nullable', 'string', 'max:255'],
+            'status' => ['required', 'string', Rule::in(['active', 'inactive'])],
+        ])->validate();
+
         $inspiration->fill([
             'category' => array_key_exists('category', $data)
                 ? $this->normalizeCategory($data['category'])
@@ -35,16 +49,12 @@ final readonly class SaveInspirationAction
             'locale' => array_key_exists('locale', $data)
                 ? $this->normalizeLocale($data['locale'])
                 : $this->normalizeLocale($inspiration->locale ?? ($creating ? $this->defaultLocale() : null)),
-            'title' => $this->normalizeRequiredString($data['title'] ?? $inspiration->title, 'title'),
+            'title' => $title,
             'content' => array_key_exists('content', $data)
                 ? Inspiration::normalizeRichContent($data['content'])
                 : Inspiration::normalizeRichContent($inspiration->content ?? ''),
-            'source' => array_key_exists('source', $data)
-                ? $this->normalizeOptionalString($data['source'])
-                : $inspiration->source,
-            'status' => array_key_exists('status', $data)
-                ? (string) $data['status']
-                : ($creating ? 'active' : (string) $inspiration->status),
+            'source' => $source,
+            'status' => $status,
         ]);
 
         $inspiration->save();
@@ -66,7 +76,7 @@ final readonly class SaveInspirationAction
 
     private function normalizeCategory(mixed $value): string
     {
-        $category = $value instanceof InspirationCategory ? $value : InspirationCategory::tryFrom((string) $value);
+        $category = $value instanceof InspirationCategory ? $value : (is_string($value) ? InspirationCategory::tryFrom($value) : null);
 
         if (! $category instanceof InspirationCategory) {
             throw ValidationException::withMessages([
