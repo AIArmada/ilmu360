@@ -1,0 +1,21 @@
+# Implementation queue
+
+Lead audit snapshot: `188c4eceb5a7a9d6df4bbb73705820ae7f7a0517`. Only confirmed findings approved by the lead auditor become READY. Existing remediation history remains in REMEDIATIONS.md. Source-level review evidence is not a claim that tests ran.
+
+| ID | Agent | Severity | Finding | State | Specification |
+|---|---|---|---|---|---|
+| A09-001 | 09 | Medium | Reject vetoed saved-search creation before attribution | READY | [Specification](agents/09-findings.md#a09-001) |
+| A10-001 | 10 | Medium | Remove obsolete currency configuration branch from USD budget | READY | [Specification](agents/10-findings.md#a10-001) |
+| A13-001 | 13 | Medium | Make signed media URL expiration and cache lifetime consistent | READY | [Specification](agents/13-findings.md#a13-001) |
+
+## Workflow
+
+READY → CLAIMED → IMPLEMENTED → REVIEWED → VERIFIED. BLOCKED or CHANGES_REQUESTED may occur at any stage. Only the lead auditor sets REVIEWED; final verification requires actual CI/test evidence at the integrated revision. Implementation agents report the exact commit, touched paths, commands, pass/fail results and deviations. The coordinator integrates without overwriting concurrent work. Keep scope limited to the ticket. No speculative refactors or backward compatibility.
+
+## Audit checkpoint
+
+This batch is a targeted source-level review, not a complete review of the three files or their containing sections. No production edits or regression executions are included in this handoff. All other existing file statuses remain unchanged.
+
+## Implementation agent prompt
+
+Read this queue and the linked ticket specifications. Implement only the assigned READY ticket IDs in an isolated branch/worktree from the latest PR #8 head. Respect existing architecture and canonical APIs; no backward compatibility, legacy, workarounds, leftovers or backfill. Add specified regression tests and run targeted checks where possible. Report commit SHA, verification evidence and blockers; do not mark your own changes independently reviewed or merge PR #8. If a requested fix conflicts with newer code, return it to the lead auditor.

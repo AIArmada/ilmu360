@@ -13,12 +13,14 @@ Purpose: a temporary, versioned coordination ledger for parallel agents. This fo
 - 45 direct aiarmada/* runtime dependencies in composer.json.
 - Initial file-level review coverage is **not established**. No file is automatically signed off merely because it was changed or had a test added.
 
-## Start here
+## Operating model — lead auditor + implementation agents
 
-1. Read [HANDOVER.md](HANDOVER.md), then [REMEDIATIONS.md](REMEDIATIONS.md) for previous fixes.
-2. Select your agent inventory below. Review each applicable path and record evidence in your own TSV; keep historical change flags separate from review status.
-3. Record new confirmed findings in your own findings Markdown file and cross-owner requests there. Do not duplicate historical fixes.
-4. Coordinator checks [VERIFICATION.md](VERIFICATION.md), [COMMERCE.tsv](COMMERCE.tsv), [COMMITS.tsv](COMMITS.tsv) and [CHANGED_PATHS.tsv](CHANGED_PATHS.tsv) before sign-off.
+The lead auditor performs the code-level review and determines confirmed defects, root causes, severity, exact implementation requirements and regression expectations. Implementation agents execute only approved tickets, not independent full-codebase audits. The lead auditor independently checks their changes; Agent 15 coordinates integration and CI. Commerce review is limited to Ilmu360's actual integration boundaries, not a separate Commerce monorepo audit.
+
+1. Lead auditor reads [HANDOVER.md](HANDOVER.md), the historical [REMEDIATIONS.md](REMEDIATIONS.md), and source inventories, recording review coverage in the TSVs.
+2. Implementation agents start at [IMPLEMENTATION_QUEUE.md](IMPLEMENTATION_QUEUE.md), claim READY tickets and read the linked specification. Do not take a PENDING source inventory as an implementation assignment.
+3. Keep audit coverage and implementation state separate. Only the lead auditor marks review coverage or approves an implemented fix.
+4. Agent 15 coordinates integration and checks [VERIFICATION.md](VERIFICATION.md), [COMMERCE.tsv](COMMERCE.tsv), [COMMITS.tsv](COMMITS.tsv) and [CHANGED_PATHS.tsv](CHANGED_PATHS.tsv).
 
 ## Agent assignments
 

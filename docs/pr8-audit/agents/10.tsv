@@ -29,7 +29,7 @@ app/Features/Ai/Listeners/RecordAiUsage.php	6f2cc8d9a4b961a81d75d46f21138340f488
 app/Features/Ai/Models/AiModelPricing.php	0bc01e43afa940f8ca3acee2e256ae2cf0c0a443	SOURCE	NO	PENDING		
 app/Features/Ai/Models/AiUsageLog.php	c81eac0d515bda899c396cafbf7f23efabfcccc2	SOURCE	NO	PENDING		
 app/Features/Ai/Policies/AiModelPricingPolicy.php	fb7fbaea654a745b9c34d498613d47bf2915d0bf	SOURCE	NO	PENDING		
-app/Features/Ai/Services/AiBudgetPolicy.php	57292848d0ab914e9c716529cfb825429b0b0dff	SOURCE	NO	PENDING		
+app/Features/Ai/Services/AiBudgetPolicy.php	57292848d0ab914e9c716529cfb825429b0b0dff	SOURCE	NO	IN_PROGRESS	57292848d0ab914e9c716529cfb825429b0b0dff	A10-001: focused source review; full-file audit not signed off
 app/Features/Ai/Services/AiBudgetReservationContext.php	d7e3a1c22fda0be5c777298cc1c0d5dddb6fe796	SOURCE	NO	PENDING		
 app/Features/Ai/Services/AiCostResolver.php	2926bc565f27443dfd3d6e4cfde6485479a2148e	SOURCE	YES	PENDING		
 app/Features/Ai/Services/AiUsageLedger.php	333b832883714cb98050ee26be037cda6b925089	SOURCE	YES	PENDING		

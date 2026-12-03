@@ -38,7 +38,7 @@ app/Features/Discovery/Services/EventSearchService.php	b6a83a0eb1f765550ddc47a98
 app/Features/Discovery/Services/PublicListingsCache.php	484d5ff192911e70cdd0dfd22b9aa62523367bab	SOURCE	NO	PENDING		
 app/Features/Discovery/Support/Telemetry/DiscoverySignalSchemaContributor.php	f5339ebb44d6a55fd67a921c2a0d8dc321bad154	SOURCE	NO	PENDING		
 app/Features/SavedSearches/Actions/AssignSavedSearchUserMorphTypeAction.php	d4b61329057fd750e4430d9dd7b2c058f92390be	SOURCE	NO	PENDING		
-app/Features/SavedSearches/Actions/CreateSavedSearchAction.php	ad76022705a0bd941fb69cfbd0d7ce0bfe82952b	SOURCE	YES	PENDING		
+app/Features/SavedSearches/Actions/CreateSavedSearchAction.php	ad76022705a0bd941fb69cfbd0d7ce0bfe82952b	SOURCE	YES	IN_PROGRESS	ad76022705a0bd941fb69cfbd0d7ce0bfe82952b	A09-001: focused source review; full-file audit not signed off
 app/Features/SavedSearches/Actions/CreateSavedSearchWithAttributionAction.php	5677c08c5695d24e5c359eadcea38707c3f461fc	SOURCE	NO	PENDING		
 app/Features/SavedSearches/Actions/DeleteOwnerSavedSearchesAction.php	90523ecc36c456bcd217bae92e55ea0defe06816	SOURCE	YES	PENDING		
 app/Features/SavedSearches/Actions/DeleteSavedSearchAction.php	4be916fd443a8b71d05d7422e94190263824cc38	SOURCE	YES	PENDING		

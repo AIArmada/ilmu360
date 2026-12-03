@@ -90,7 +90,7 @@ app/Platform/Media/MediaCollectionSync.php	7fc5b454a8710f9af1799d49cd084a72de081
 app/Platform/Media/MediaEvidence.php	df2b57f9f7986f57b5ca06728829a9448af41ab5	SOURCE	NO	PENDING		
 app/Platform/Media/MediaFileNamer.php	e0deb1175606f79d93be8611c39a863437caeaba	SOURCE	NO	PENDING		
 app/Platform/Media/MediaPathGenerator.php	ff06d0db97067576d3e817a49f855090b3e87a39	SOURCE	NO	PENDING		
-app/Platform/Media/MediaUrlGenerator.php	d922454d380152a0da7386314dbfbbed93dbf84c	SOURCE	NO	PENDING		
+app/Platform/Media/MediaUrlGenerator.php	d922454d380152a0da7386314dbfbbed93dbf84c	SOURCE	NO	IN_PROGRESS	d922454d380152a0da7386314dbfbbed93dbf84c	A13-001: focused source review; full-file audit not signed off
 app/Platform/Media/SocialIcon.php	db3a34874831af9fa9cb6b607e4175598d95f8fb	SOURCE	NO	PENDING		
 app/Platform/Media/StagedUploadFactory.php	bdc7e2c48ffdf433feda621b59be9a82a970786e	SOURCE	NO	PENDING		
 app/Platform/Models/Concerns/HasLanguages.php	36a7f1e64474e8d9f59fb54c5aa6ec15b41e6922	SOURCE	NO	PENDING		
