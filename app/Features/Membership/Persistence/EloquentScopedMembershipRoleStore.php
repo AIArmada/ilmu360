@@ -59,8 +59,17 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
                 ->mapWithKeys(static fn (string $id): array => [$id => true])
                 ->all();
 
-            $this->restoreAssignments('model_has_roles', 'roles', app(PermissionRegistrar::class)->pivotRole, $roles, $scopes);
-            $this->restoreAssignments('model_has_permissions', 'permissions', app(PermissionRegistrar::class)->pivotPermission, $permissions, $scopes);
+            $registrar = app(PermissionRegistrar::class);
+            $roles = $this->restorableAssignments('roles', $registrar->pivotRole, $roles, $scopes);
+            $permissions = $this->restorableAssignments('permissions', $registrar->pivotPermission, $permissions, $scopes);
+
+            if ($roles !== []) {
+                DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))->insertOrIgnore($roles);
+            }
+
+            if ($permissions !== []) {
+                DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))->insertOrIgnore($permissions);
+            }
         });
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -102,8 +111,9 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
     /**
      * @param  list<array<string, mixed>>  $rows
      * @param  array<string, bool>  $scopes
+     * @return list<array<string, mixed>>
      */
-    private function restoreAssignments(string $pivotTable, string $definitionTable, string $definitionKey, array $rows, array $scopes): void
+    private function restorableAssignments(string $definitionTable, string $definitionKey, array $rows, array $scopes): array
     {
         $teamKey = $this->permissionTeamKey();
         $records = array_values(array_filter($rows, static function (array $row) use ($teamKey, $scopes): bool {
@@ -114,7 +124,7 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
         $ids = $this->identifiers($records, $definitionKey);
 
         if ($ids === []) {
-            return;
+            return [];
         }
 
         $columns = $definitionTable === 'roles' ? ['id', $teamKey] : ['id'];
@@ -125,7 +135,7 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
             ->get($columns)
             ->keyBy('id');
 
-        $records = array_values(array_filter($records, static function (array $row) use ($definitions, $definitionKey, $definitionTable, $teamKey): bool {
+        return array_values(array_filter($records, static function (array $row) use ($definitions, $definitionKey, $definitionTable, $teamKey): bool {
             $id = $row[$definitionKey] ?? null;
 
             if (! is_string($id)) {
@@ -137,10 +147,6 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
             return $definition !== null
                 && ($definitionTable !== 'roles' || $definition->{$teamKey} === null || $definition->{$teamKey} === $row[$teamKey]);
         }));
-
-        if ($records !== []) {
-            DB::table($this->permissionTable($pivotTable))->insertOrIgnore($records);
-        }
     }
 
     /**
