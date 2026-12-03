@@ -12,8 +12,10 @@ use App\Features\Institutions\Api\InstitutionWorkflow;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\References\Api\ReferenceWorkflow;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsAction;
 use Throwable;
@@ -53,6 +55,12 @@ class RejectContributionRequestAction
                 if (! $request->isPending()) {
                     throw new ContributionRequestNotPendingException('Only pending contribution requests can be rejected.');
                 }
+
+                if (! $reviewer instanceof Authenticatable) {
+                    throw new AuthorizationException;
+                }
+
+                Gate::forUser($reviewer)->authorize('review', $request);
 
                 if ($request->type === ContributionRequestType::Update
                     && (string) $request->proposer_id === (string) $reviewer->getKey()) {

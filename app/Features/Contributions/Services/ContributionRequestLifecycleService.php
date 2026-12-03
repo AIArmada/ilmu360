@@ -16,6 +16,8 @@ use App\Features\Contributions\Support\ContributionModel;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -120,6 +122,10 @@ final readonly class ContributionRequestLifecycleService implements Contribution
      */
     private function request(string $requestId): Model
     {
+        if (! Str::isUuid($requestId)) {
+            throw (new ModelNotFoundException)->setModel(ContributionModel::modelClass(), [$requestId]);
+        }
+
         return ContributionModel::query('contribution_request')->findOrFail($requestId);
     }
 
@@ -129,7 +135,7 @@ final readonly class ContributionRequestLifecycleService implements Contribution
             return null;
         }
 
-        if ($entityType === null || $entityType === '' || $entityId === null || $entityId === '') {
+        if ($entityType === null || ContributionSubjectType::tryFrom($entityType) === null || $entityId === null || ! Str::isUuid($entityId)) {
             throw new RuntimeException('A contribution entity type and identifier are required together.');
         }
 

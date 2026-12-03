@@ -24,8 +24,10 @@ use App\Features\References\Api\ReferenceWorkflow;
 use App\Platform\Concurrency\MapsIdentityLock;
 use App\Platform\Media\MediaCollectionSync;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -71,6 +73,12 @@ class ApproveContributionRequestAction
                 if (! $request->isPending()) {
                     throw new ContributionRequestNotPendingException('Only pending contribution requests can be approved.');
                 }
+
+                if (! $reviewer instanceof Authenticatable) {
+                    throw new AuthorizationException;
+                }
+
+                Gate::forUser($reviewer)->authorize('review', $request);
 
                 if ($request->type === ContributionRequestType::Update
                     && (string) $request->proposer_id === (string) $reviewer->getKey()) {
@@ -120,7 +128,13 @@ class ApproveContributionRequestAction
             });
         };
 
-        $runApproval = function () use ($request, $approve): void {
+        $runApproval = function () use ($request, $reviewer, $approve): void {
+            if (! $reviewer instanceof Authenticatable) {
+                throw new AuthorizationException;
+            }
+
+            Gate::forUser($reviewer)->authorize('review', $request);
+
             if ($request->subject_type !== ContributionSubjectType::Institution) {
                 $approve();
 

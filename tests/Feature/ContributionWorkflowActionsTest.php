@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Actions\CancelContributionRequestAction;
@@ -262,6 +263,7 @@ it('allows a new update request after an earlier request is no longer pending', 
 it('approves staged institution create requests through the action layer without duplication', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
     $institution = Institution::factory()->create([
         'name' => 'Masjid Action Pending',
         'status' => 'pending',
@@ -291,6 +293,7 @@ it('approves staged institution create requests through the action layer without
 it('approves staged create requests when the proposer relation is missing', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
     $institution = Institution::factory()->create([
         'name' => 'Masjid Missing Proposer',
         'status' => 'pending',
@@ -641,6 +644,7 @@ it('leaves verified staged records untouched when a create request is cancelled'
 it('notifies the proposer when an update request is approved', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
 
     $institution = Institution::factory()->create([
         'description' => 'Before update',
@@ -672,6 +676,7 @@ it('notifies the proposer when an update request is approved', function () {
 it('notifies the proposer when an update request is rejected', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
 
     $institution = Institution::factory()->create([
         'description' => 'Unchanged description',
@@ -714,3 +719,17 @@ it('rechecks cancellation ownership on the locked contribution row', function ()
         ->toThrow(RuntimeException::class, 'Only the original proposer can cancel this request.')
         ->and($request->fresh()->status)->toBe(ContributionRequestStatus::Pending);
 });
+
+it('rejects unauthorized direct contribution reviews without mutating the request', function (string $decision): void {
+    $reviewer = User::factory()->create();
+    $request = ContributionRequest::factory()->create([
+        'type' => ContributionRequestType::Create,
+        'status' => ContributionRequestStatus::Pending,
+    ]);
+
+    expect(fn () => match ($decision) {
+        'approve' => ApproveContributionRequestAction::run($request, $reviewer),
+        'reject' => RejectContributionRequestAction::run($request, $reviewer, 'duplicate'),
+    })->toThrow(\Illuminate\Auth\Access\AuthorizationException::class)
+        ->and($request->refresh()->status)->toBe(ContributionRequestStatus::Pending);
+})->with(['approve', 'reject']);

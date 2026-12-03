@@ -11,6 +11,7 @@ use App\Shared\Auth\AccountDirectory;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 final readonly class ContributionReviewAccessService implements ContributionReviewAccess
 {
@@ -65,6 +66,8 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
 
     public function reviewableRequestId(string $reviewerId, string $requestId): string
     {
+        abort_unless(Str::isUuid($requestId), 404);
+
         $actor = $this->reviewer($reviewerId);
         $request = ContributionModel::query('contribution_request')->with('entity')->findOrFail($requestId);
 
