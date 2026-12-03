@@ -432,7 +432,7 @@ it('ignores unrelated dirty attributes when updating a pricing snapshot', functi
     AiModelPricing::query()->whereKey($pricing->getKey())->update(['notes' => 'current note']);
     $pricing->notes = 'stale local change';
 
-    $updated = app(\App\Features\Ai\Actions\UpdateAiModelPricingAction::class)->handle($pricing, ['model_pattern' => 'updated']);
+    $updated = app(App\Features\Ai\Actions\UpdateAiModelPricingAction::class)->handle($pricing, ['model_pattern' => 'updated']);
 
     expect($updated->model_pattern)->toBe('updated')
         ->and($updated->notes)->toBe('current note');
@@ -443,8 +443,8 @@ it('does not report vetoed pricing writes as successful', function (): void {
     AiModelPricing::saving(static fn (): bool => false);
     AiModelPricing::deleting(static fn (): bool => false);
 
-    expect(fn () => app(\App\Features\Ai\Actions\CreateAiModelPricingAction::class)->handle(['model_pattern' => 'new']))->toThrow(RuntimeException::class, 'not created')
-        ->and(fn () => app(\App\Features\Ai\Actions\UpdateAiModelPricingAction::class)->handle($pricing, ['model_pattern' => 'updated']))->toThrow(RuntimeException::class, 'not updated')
-        ->and(fn () => app(\App\Features\Ai\Actions\DeleteAiModelPricingAction::class)->handle($pricing))->toThrow(RuntimeException::class, 'not deleted')
+    expect(fn () => app(App\Features\Ai\Actions\CreateAiModelPricingAction::class)->handle(['model_pattern' => 'new']))->toThrow(RuntimeException::class, 'not created')
+        ->and(fn () => app(App\Features\Ai\Actions\UpdateAiModelPricingAction::class)->handle($pricing, ['model_pattern' => 'updated']))->toThrow(RuntimeException::class, 'not updated')
+        ->and(fn () => app(App\Features\Ai\Actions\DeleteAiModelPricingAction::class)->handle($pricing))->toThrow(RuntimeException::class, 'not deleted')
         ->and($pricing->refresh()->model_pattern)->toBe('original');
 });

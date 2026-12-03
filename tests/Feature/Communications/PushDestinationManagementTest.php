@@ -189,9 +189,9 @@ it('rejects malformed account identifiers in push destination reads and removal'
     $management = app(PushDestinationManagement::class);
 
     expect(app(FindPushDestinationByInstallationAction::class)->handle('invalid', 'installation'))->toBeNull()
-        ->and($management->forNotification('invalid'))->toBe([])
-        ->and($management->forFallbackDelivery('invalid'))->toBe([])
-        ->and($management->removeById('invalid', (string) \Illuminate\Support\Str::uuid()))->toBeFalse();
+        ->and($management->forNotification('invalid'))->toBeEmpty()
+        ->and($management->forFallbackDelivery('invalid'))->toBeEmpty()
+        ->and($management->removeById('invalid', (string) Illuminate\Support\Str::uuid()))->toBeFalse();
 });
 
 it('does not report vetoed push destination mutations as successful', function (): void {
@@ -207,7 +207,6 @@ it('does not report vetoed push destination mutations as successful', function (
     expect(fn () => $management->register($accountId, 'new-installation', $details))->toThrow(RuntimeException::class, 'not saved')
         ->and(fn () => $management->update($accountId, 'installation', $details))->toThrow(RuntimeException::class, 'not saved')
         ->and($management->removeById($accountId, $destination->id))->toBeFalse()
-        ->and(fn () => $management->deleteByInstallation($accountId, 'installation'))->toThrow(RuntimeException::class, 'not deleted');
-
-    expect($management->forNotification($accountId))->toHaveCount(1);
+        ->and(fn () => $management->deleteByInstallation($accountId, 'installation'))->toThrow(RuntimeException::class, 'not deleted')
+        ->and($management->forNotification($accountId))->toHaveCount(1);
 });
