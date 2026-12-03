@@ -44,7 +44,6 @@ it('rejects unavailable space and venue replacements before removing current loc
         ->and(fn () => $event->syncLocation((string) $venue->getKey(), [(string) Str::uuid()]))
         ->toThrow(ValidationException::class)
         ->and(fn () => $event->syncLocation((string) Str::uuid()))
-        ->toThrow(ValidationException::class);
-
-    expect(EventLocation::query()->where('event_id', $event->getKey())->where('venue_space_id', $space->getKey())->exists())->toBeTrue();
+        ->toThrow(ValidationException::class)
+        ->and(EventLocation::query()->where('event_id', $event->getKey())->where('venue_space_id', $space->getKey())->exists())->toBeTrue();
 });
