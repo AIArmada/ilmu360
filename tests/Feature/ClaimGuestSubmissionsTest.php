@@ -2,6 +2,7 @@
 
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
+use App\Features\Events\Actions\Submission\ClaimGuestSubmissionsAction;
 use App\Features\Events\Api\GuestSubmissionClaims;
 use App\Features\Events\Models\EventSubmission;
 use App\Models\User;
@@ -177,4 +178,44 @@ it('claims on Google login', function () {
     $this->assertAuthenticated();
     expect((string) $submission->fresh()->submitter_id)->toBe((string) auth()->id());
     $response->assertSessionHas('toast.type', 'success');
+});
+
+it('does not claim submissions from a stale verified account model', function () {
+    $user = User::factory()->create(['email' => 'claimer@example.com']);
+    $submission = createGuestEventSubmissionForClaim('claimer@example.com');
+
+    $user->fresh()->forceFill(['email_verified_at' => null])->save();
+
+    expect(app(ClaimGuestSubmissionsAction::class)->handle($user))->toBe(0)
+        ->and($submission->fresh()->submitter_id)->toBeNull();
+});
+
+it('does not claim a submission with an existing submitter type', function () {
+    $user = User::factory()->create(['email' => 'claimer@example.com']);
+    $submission = createGuestEventSubmissionForClaim('claimer@example.com');
+    $submission->forceFill(['submitter_type' => $user->getMorphClass()])->save();
+
+    expect(app(GuestSubmissionClaims::class)->claimForAccount((string) $user->getKey()))->toBe(0)
+        ->and($submission->fresh()->submitter_id)->toBeNull();
+});
+
+it('claims more than one batch and is idempotent on replay', function () {
+    $user = User::factory()->create(['email' => 'claimer@example.com']);
+    $submissionIds = [];
+
+    for ($i = 0; $i < 101; $i++) {
+        $submissionIds[] = createGuestEventSubmissionForClaim('claimer@example.com')->getKey();
+    }
+
+    $unrelated = createGuestEventSubmissionForClaim('other@example.com');
+    $claims = app(GuestSubmissionClaims::class);
+
+    expect($claims->claimForAccount((string) $user->getKey()))->toBe(101)
+        ->and($claims->claimForAccount((string) $user->getKey()))->toBe(0)
+        ->and(EventSubmission::query()->whereKey($submissionIds)->where('submitter_id', $user->getKey())->count())->toBe(101)
+        ->and($unrelated->fresh()->submitter_id)->toBeNull();
+});
+
+it('rejects malformed account IDs before looking up guest submissions', function () {
+    expect(app(GuestSubmissionClaims::class)->claimForAccount('not-a-uuid'))->toBe(0);
 });
