@@ -7,6 +7,7 @@ namespace App\Features\SavedSearches\Actions;
 use App\Features\Discovery\Api\SearchFilterNormalizer;
 use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
 use App\Features\SavedSearches\Models\SavedSearch;
+use App\Shared\Auth\AccountDirectory;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -16,7 +17,10 @@ final readonly class CreateSavedSearchAction
 
     public const int MAX_SAVED_SEARCHES_PER_USER = 10;
 
-    public function __construct(private SearchFilterNormalizer $filterNormalizer) {}
+    public function __construct(
+        private SearchFilterNormalizer $filterNormalizer,
+        private AccountDirectory $accounts,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -24,6 +28,8 @@ final readonly class CreateSavedSearchAction
     public function handle(string $ownerType, string $ownerId, array $attributes): SavedSearch
     {
         return DB::transaction(function () use ($ownerType, $ownerId, $attributes): SavedSearch {
+            $this->accounts->lockForUpdate($ownerId);
+
             if (SavedSearch::query()->where('user_type', $ownerType)->where('user_id', $ownerId)->count() >= self::MAX_SAVED_SEARCHES_PER_USER) {
                 throw new SavedSearchLimitReachedException(self::MAX_SAVED_SEARCHES_PER_USER);
             }

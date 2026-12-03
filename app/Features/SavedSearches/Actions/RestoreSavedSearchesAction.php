@@ -16,7 +16,8 @@ final class RestoreSavedSearchesAction
     public function handle(string $ownerType, string $ownerId, array $records): void
     {
         foreach ($records as $attributes) {
-            if (($attributes['user_type'] ?? null) !== $ownerType
+            if (! is_array($attributes)
+                || ($attributes['user_type'] ?? null) !== $ownerType
                 || ($attributes['user_id'] ?? null) !== $ownerId
                 || ! is_string($attributes['id'] ?? null)
                 || ! Str::isUuid($attributes['id'])

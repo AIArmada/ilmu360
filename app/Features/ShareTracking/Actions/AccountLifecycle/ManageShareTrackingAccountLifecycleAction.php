@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Shared\Contracts\AffiliateSnapshotPersistence;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 final readonly class ManageShareTrackingAccountLifecycleAction
 {
@@ -110,7 +111,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
         $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
 
         if (($affiliateAttributes[$config->ownerTypeColumn] ?? null) !== $user->getMorphClass()
-            || (string) ($affiliateAttributes[$config->ownerIdColumn] ?? '') !== (string) $user->getKey()) {
+            || ($affiliateAttributes[$config->ownerIdColumn] ?? null) !== (string) $user->getKey()) {
             return false;
         }
 
@@ -127,15 +128,18 @@ final readonly class ManageShareTrackingAccountLifecycleAction
     }
 
     /**
-     * @param  array<int, mixed>  $records
      * @return list<array<string, mixed>>
      */
-    private function snapshotRowsForAffiliate(array $records, string $affiliateId): array
+    private function snapshotRowsForAffiliate(mixed $records, string $affiliateId): array
     {
+        if (! is_array($records)) {
+            return [];
+        }
+
         $rows = [];
 
         foreach ($records as $row) {
-            if (is_array($row) && (string) ($row['affiliate_id'] ?? '') === $affiliateId) {
+            if (is_array($row) && ($row['affiliate_id'] ?? null) === $affiliateId) {
                 $rows[] = $row;
             }
         }
@@ -149,7 +153,13 @@ final readonly class ManageShareTrackingAccountLifecycleAction
     private function restoreShareAffiliate(User $user, array $attributes): ?Affiliate
     {
         $primaryKey = (new Affiliate)->getKeyName();
-        $existing = Affiliate::query()->withoutOwnerScope()->find($attributes[$primaryKey] ?? null);
+        $id = $attributes[$primaryKey] ?? null;
+
+        if (! is_string($id) || ! Str::isUuid($id)) {
+            return null;
+        }
+
+        $existing = Affiliate::query()->withoutOwnerScope()->find($id);
 
         if ($existing instanceof Affiliate) {
             // A retained live finance/profile row is never overwritten from
@@ -198,7 +208,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
 
             $id = $attributes[$primaryKey] ?? null;
 
-            if ($id === null || $id === '') {
+            if (! is_string($id) || ! Str::isUuid($id)) {
                 continue;
             }
 

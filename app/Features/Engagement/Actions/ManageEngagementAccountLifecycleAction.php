@@ -6,6 +6,7 @@ namespace App\Features\Engagement\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Contracts\CanInteract;
+use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
@@ -15,6 +16,8 @@ use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Str;
 
 /**
  * Preserves an account's follow, save and going state across deletion and
@@ -112,8 +115,9 @@ final readonly class ManageEngagementAccountLifecycleAction
             return;
         }
 
-        foreach ($snapshot['user_venue'] ?? [] as $data) {
-            if (! is_array($data) || ! filled($data['followable_id'] ?? null)) {
+        foreach ($this->snapshotRows($snapshot['user_venue'] ?? null) as $data) {
+            if (! $this->validId($data['followable_id'] ?? null)
+                || ($data['followable_type'] ?? null) !== $this->modelMorphClass('venue')) {
                 continue;
             }
 
@@ -133,8 +137,8 @@ final readonly class ManageEngagementAccountLifecycleAction
             });
         }
 
-        foreach ($snapshot['event_saves'] ?? [] as $data) {
-            if (! is_array($data) || ! filled($data['bookmarkable_id'] ?? null)) {
+        foreach ($this->snapshotRows($snapshot['event_saves'] ?? null) as $data) {
+            if (! $this->validId($data['bookmarkable_id'] ?? null)) {
                 continue;
             }
 
@@ -154,8 +158,8 @@ final readonly class ManageEngagementAccountLifecycleAction
             });
         }
 
-        foreach ($snapshot['event_attendees'] ?? [] as $data) {
-            if (! is_array($data)) {
+        foreach ($this->snapshotRows($snapshot['event_attendees'] ?? null) as $data) {
+            if (! $this->validId($data['event_id'] ?? null) || ($data['response_type'] ?? null) !== 'going') {
                 continue;
             }
 
@@ -164,13 +168,16 @@ final readonly class ManageEngagementAccountLifecycleAction
                 $event = $eventClass::query()->find($data['event_id'] ?? null);
 
                 if ($event instanceof Model && $event instanceof Respondable) {
-                    $this->engagementManager->respond($user, $event, (string) ($data['response_type'] ?? 'going'));
+                    $this->engagementManager->respond($user, $event, 'going');
                 }
             });
         }
 
-        foreach ($snapshot['followings'] ?? [] as $data) {
-            if (! is_array($data)) {
+        foreach ($this->snapshotRows($snapshot['followings'] ?? null) as $data) {
+            $type = $data['followable_type'] ?? null;
+            $model = is_string($type) ? Relation::getMorphedModel($type) : null;
+
+            if (! $this->validId($data['followable_id'] ?? null) || $model === null || ! is_a($model, Followable::class, true)) {
                 continue;
             }
 
@@ -191,6 +198,17 @@ final readonly class ManageEngagementAccountLifecycleAction
                 );
             });
         }
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function snapshotRows(mixed $rows): array
+    {
+        return is_array($rows) ? array_values(array_filter($rows, is_array(...))) : [];
+    }
+
+    private function validId(mixed $id): bool
+    {
+        return is_string($id) && Str::isUuid($id);
     }
 
     /**

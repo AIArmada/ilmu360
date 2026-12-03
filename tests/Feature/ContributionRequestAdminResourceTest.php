@@ -504,7 +504,7 @@ it('deletes selected contribution requests across bounded batches only once', fu
     $other = ContributionRequest::factory()->create(['proposer_id' => $proposer->getKey()]);
     $ids = $requests->modelKeys();
 
-    expect(app(DeleteContributionRequestsAction::class)->handle([...$ids, $ids[0]]))->toBe(501)
+    expect(app(DeleteContributionRequestsAction::class)->handle([...$ids, $ids[0], 'invalid-uuid']))->toBe(501)
         ->and(ContributionRequest::query()->whereKey($ids)->count())->toBe(0);
     $this->assertModelExists($other);
 });

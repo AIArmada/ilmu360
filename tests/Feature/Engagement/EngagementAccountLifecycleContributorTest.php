@@ -77,3 +77,21 @@ it('restores follows only for the account being restored regardless of embedded 
     expect(Follow::query()->where('follower_id', $user->getKey())->where('followable_id', $venue->getKey())->exists())->toBeTrue()
         ->and(Follow::query()->where('follower_id', $other->getKey())->where('followable_id', $venue->getKey())->exists())->toBeFalse();
 });
+
+it('ignores malformed snapshot sections, identifiers and unsupported follow types', function (): void {
+    $user = User::factory()->create();
+    $venue = Venue::factory()->create();
+    $contributor = app(EngagementAccountLifecycleContributor::class);
+
+    $contributor->restore((string) $user->getKey(), [
+        'user_venue' => [
+            ['followable_type' => 'user', 'followable_id' => (string) $venue->getKey()],
+            ['followable_type' => 'venue', 'followable_id' => 'invalid-uuid'],
+        ],
+        'event_saves' => 'invalid',
+        'event_attendees' => [['event_id' => 'invalid-uuid', 'response_type' => 'going']],
+        'followings' => [['followable_type' => 'invalid-morph', 'followable_id' => (string) $venue->getKey()]],
+    ]);
+
+    expect(Follow::query()->where('follower_id', $user->getKey())->exists())->toBeFalse();
+});

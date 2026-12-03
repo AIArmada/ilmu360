@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Features\SavedSearches\Api\SavedSearchCommands;
+use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
 use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use Illuminate\Support\Arr;
@@ -60,7 +61,7 @@ it('restores the original attributes and timestamps without replaying creation e
     $eventName = 'eloquent.creating: '.SavedSearch::class;
     Event::fake([$eventName]);
 
-    app(SavedSearchCommands::class)->restore([$snapshot]);
+    app(SavedSearchCommands::class)->restore((string) $savedSearch->user_type, (string) $savedSearch->user_id, [$snapshot]);
 
     $restored = SavedSearch::query()->findOrFail($savedSearch->getKey());
     expect(Arr::except($restored->getRawOriginal(), ['created_at', 'updated_at']))
@@ -68,4 +69,17 @@ it('restores the original attributes and timestamps without replaying creation e
         ->and($restored->created_at?->toISOString())->toBe('2025-01-02T03:00:00.000000Z')
         ->and($restored->updated_at?->toISOString())->toBe('2025-02-03T04:00:00.000000Z');
     Event::assertNotDispatched($eventName);
+});
+
+it('enforces the saved search limit at the locked account boundary', function (): void {
+    $owner = User::factory()->create();
+    SavedSearch::factory()->count(9)->create(['user_id' => $owner->getKey(), 'user_type' => $owner->getMorphClass()]);
+    $commands = app(SavedSearchCommands::class);
+    $data = ['name' => 'Another search', 'notify' => 'daily'];
+
+    $commands->create($owner->getMorphClass(), (string) $owner->getKey(), $data);
+
+    expect(fn () => $commands->create($owner->getMorphClass(), (string) $owner->getKey(), $data))
+        ->toThrow(SavedSearchLimitReachedException::class)
+        ->and(SavedSearch::query()->where('user_id', $owner->getKey())->count())->toBe(10);
 });

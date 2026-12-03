@@ -1385,3 +1385,32 @@ it('restores registration attribution in bounded batches without replacing curre
     expect(Registration::query()->where('registrant_id', $user->getKey())->count())->toBe(501)
         ->and($retained->fresh()->registrant_id)->toBe($other->getKey());
 });
+
+it('ignores malformed share profile and child snapshot identifiers', function (): void {
+    $user = User::factory()->create();
+    $affiliate = new Affiliate([
+        'code' => 'snapshot-shape-test',
+        'name' => 'Snapshot Shape Test',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage->value,
+        'commission_rate' => 0,
+        'currency' => 'MYR',
+        'metadata' => ['share_tracking_profile' => true, 'profile_kind' => 'member'],
+        'activated_at' => now(),
+    ]);
+    $affiliate->assignOwner($user);
+    $affiliate->save();
+
+    $action = app(\App\Features\ShareTracking\Contributors\ShareTrackingAccountLifecycleContributor::class);
+    $snapshot = $action->snapshot((string) $user->getKey());
+    $malformed = $snapshot;
+    $malformed['affiliate']['id'] = 'invalid-uuid';
+    $action->restore((string) $user->getKey(), $malformed);
+
+    $snapshot['links'] = 'invalid-section';
+    $snapshot['attributions'] = [['id' => ['invalid'], 'affiliate_id' => $affiliate->getKey()]];
+    $snapshot['touchpoints'] = [['id' => 'invalid-uuid', 'affiliate_id' => $affiliate->getKey()]];
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    expect(Affiliate::query()->withoutOwnerScope()->where('code', 'snapshot-shape-test')->count())->toBe(1);
+});

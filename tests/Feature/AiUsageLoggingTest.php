@@ -421,7 +421,7 @@ it('deletes only selected AI pricing records across bounded batches', function (
 
     $other = AiModelPricing::query()->create(['model_pattern' => 'unselected']);
 
-    app(DeleteAiModelPricingsAction::class)->handle([...$ids, $ids[0]]);
+    app(DeleteAiModelPricingsAction::class)->handle([...$ids, $ids[0], 'invalid-uuid']);
 
     expect(AiModelPricing::query()->whereKey($ids)->exists())->toBeFalse();
     $this->assertModelExists($other);
