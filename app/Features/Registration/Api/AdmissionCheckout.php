@@ -18,13 +18,20 @@ namespace App\Features\Registration\Api;
 interface AdmissionCheckout
 {
     /**
-     * Merge the checkout batch id and agreement payload into every listed
-     * registration's metadata without replacing unrelated metadata.
+     * Register free checkout participants and persist their agreement atomically.
      *
-     * @param  list<string>  $registrationIds
-     * @param  array<string, mixed>  $agreement
+     * @param array<int, array<string, mixed>> $participants
+     * @param array<string, mixed> $agreement
+     * @return array{registrations: list<array{registration_id: string, created: bool}>, primary_registration_id: string|null}
      */
-    public function recordCheckoutMetadata(array $registrationIds, string $batchId, array $agreement): void;
+    public function registerFree(
+        string $eventId,
+        array $participants,
+        string $buyerId,
+        array $agreement,
+        string $idempotencyKey,
+        ?object $request = null,
+    ): array;
 
     /**
      * Prepare the package cart and checkout session for a paid admission.

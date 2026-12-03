@@ -17,7 +17,6 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Api\EventTicketing;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionCheckout;
-use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\Registration\Support\EventCommerceModes;
 use App\Features\Registration\Support\ParticipantIdentity;
 use App\Models\User;
@@ -167,7 +166,6 @@ final class Checkout extends Component
     }
 
     public function submit(
-        AdmissionRegistration $admissions,
         AdmissionCheckout $checkout,
         CheckoutServiceInterface $checkoutService,
         EventTicketing $ticketing,
@@ -205,31 +203,17 @@ final class Checkout extends Component
                 $checkoutService,
                 $event,
                 $participants,
-                $admissions,
                 $ticket,
                 $user,
             ): void {
                 if (! $ticket instanceof TicketType) {
-                    $result = $admissions->registerFree(
+                    $result = $checkout->registerFree(
                         eventId: (string) $event->getKey(),
                         participants: $participants,
-                        registrantId: (string) $user->getKey(),
-                        options: [
-                            'with_pass' => true,
-                            'idempotency_key' => $this->checkoutAttemptKey,
-                        ],
-                        request: request(),
-                    );
-
-                    $batchId = (string) str()->uuid();
-
-                    $checkout->recordCheckoutMetadata(
-                        registrationIds: array_map(
-                            static fn (array $registrationResult): string => $registrationResult['registration_id'],
-                            $result['registrations'],
-                        ),
-                        batchId: $batchId,
+                        buyerId: (string) $user->getKey(),
                         agreement: $agreement,
+                        idempotencyKey: $this->checkoutAttemptKey,
+                        request: request(),
                     );
 
                     $firstRegistrationId = $result['primary_registration_id'];

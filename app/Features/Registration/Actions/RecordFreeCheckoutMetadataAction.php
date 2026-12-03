@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Owns the free-checkout registration metadata write path.
@@ -47,14 +48,16 @@ final class RecordFreeCheckoutMetadataAction
                 $registration = $registrationClass::query()->whereKey($registrationId)->lockForUpdate()->firstOrFail();
                 $metadata = is_array($registration->metadata) ? $registration->metadata : [];
 
-                $registration->forceFill([
+                if (! $registration->forceFill([
                     'metadata' => array_replace_recursive($metadata, [
                         'event_checkout' => [
                             'batch_id' => $batchId,
                             'agreement' => $agreement,
                         ],
                     ]),
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Free checkout metadata could not be saved.');
+                }
             }
         }));
     }

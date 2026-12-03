@@ -31,7 +31,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | IMPLEMENTED | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
 | A12-002 | 12 | High | Enforce the MCP-only bearer token boundary on HTTP API routes | IMPLEMENTED | [Specification](agents/12-findings.md#a12-002--enforce-the-mcp-only-bearer-token-boundary-on-http-api-routes) |
 | A04-003 | 04 | Medium | Roll back registration deletion when a dependent delete is vetoed | IMPLEMENTED | [Specification](agents/04-findings.md#a04-003--roll-back-registration-deletion-when-a-dependent-delete-is-vetoed) |
-| A04-004 | 04 | Medium | Require persisted checkout metadata before returning success | READY | [Specification](agents/04-findings.md#a04-004--require-persisted-checkout-metadata-before-returning-success) |
+| A04-004 | 04 | Medium | Require persisted checkout metadata before returning success | IMPLEMENTED | [Specification](agents/04-findings.md#a04-004--require-persisted-checkout-metadata-before-returning-success) |
 | A03-006 | 03 | Medium | Reject vetoed account persistence before reporting success | IMPLEMENTED | [Specification](agents/03-findings.md#a03-006--reject-vetoed-account-persistence-before-reporting-success) |
 | A03-007 | 03 | Medium | Bound profile phone and prayer-institution inputs | IMPLEMENTED | [Specification](agents/03-findings.md#a03-007--bound-profile-phone-and-prayer-institution-inputs) |
 | A03-008 | 03 | Low | Remove unused Identity authentication request implementations | READY | [Specification](agents/03-findings.md#a03-008--remove-unused-identity-authentication-request-implementations) |
@@ -168,3 +168,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A12-001: reject conflicting, oversized or malformed explicit metadata session identities before tool dispatch; equivalent aliases resolve to one account-scoped key and no-session contexts retain existing behavior. Both audiences covered; runtime verification pending.
 
 - A04-009/A04-010/A04-011: validate UUIDs at admission, workspace, checkout and activity boundaries; lock pending order selection, retain confirmation action ownership validation, eager-load scoped ticket types, cap/deduplicate attendance selections and reject invalid write scopes; refresh event availability before public checkout. Regression scenarios added; CI pending, ticket-query scaling still requires independent measurement.
+
+- A04-004: the owning AdmissionCheckout action now registers free checkout and records newly created rows' batch/agreement inside one transaction, without overwriting replayed metadata. Both required metadata writes throw on save veto. Added free-batch and session preparation veto regressions; runtime and cart-cache behavior verification pending.
