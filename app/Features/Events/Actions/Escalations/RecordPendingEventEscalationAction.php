@@ -36,6 +36,8 @@ final readonly class RecordPendingEventEscalationAction
 
     public function markDispatched(EventEscalation $escalation, CarbonImmutable $now): void
     {
-        $escalation->update(['dispatched_at' => $now]);
+        if (! $escalation->update(['dispatched_at' => $now])) {
+            throw new \RuntimeException('Escalation dispatch marker was vetoed.');
+        }
     }
 }

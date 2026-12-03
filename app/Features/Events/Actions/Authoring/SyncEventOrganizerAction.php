@@ -40,7 +40,9 @@ final readonly class SyncEventOrganizerAction
             ->first();
 
         if ($organizerType === null || $organizerId === null) {
-            $involvement?->delete();
+            if ($involvement !== null && ! $involvement->delete()) {
+                throw new \RuntimeException('Organizer involvement deletion was vetoed.');
+            }
 
             return;
         }
@@ -65,7 +67,9 @@ final readonly class SyncEventOrganizerAction
             $involvement->fill($attributes);
 
             if ($involvement->isDirty()) {
-                $involvement->save();
+                if (! $involvement->save()) {
+                    throw new \RuntimeException('Organizer involvement save was vetoed.');
+                }
             }
 
             return;
@@ -73,6 +77,8 @@ final readonly class SyncEventOrganizerAction
 
         $involvement = new EventInvolvement($attributes);
         $involvement->{$involvement->getKeyName()} = (string) Str::uuid();
-        $involvement->save();
+        if (! $involvement->save()) {
+            throw new \RuntimeException('Organizer involvement save was vetoed.');
+        }
     }
 }

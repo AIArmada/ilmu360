@@ -27,36 +27,41 @@ final readonly class SaveSeriesAction
      */
     public function handle(array $data, ?string $seriesId = null): EventSeries
     {
-        $creating = $seriesId === null;
         $seriesClass = EventModel::series();
-        $series = $creating ? new $seriesClass : $seriesClass::query()->findOrFail($seriesId);
+        return (new $seriesClass)->getConnection()->transaction(function () use ($seriesClass, $seriesId, $data): EventSeries {
+            $creating = $seriesId === null;
+            $series = $creating ? new $seriesClass : $seriesClass::query()->lockForUpdate()->findOrFail($seriesId);
 
-        if (! $series instanceof EventSeries || ! $series instanceof HasMedia) {
-            throw new RuntimeException('Expected a media-capable event series model.');
-        }
+            if (! $series instanceof EventSeries || ! $series instanceof HasMedia) {
+                throw new RuntimeException('Expected a media-capable event series model.');
+            }
 
-        $series->fill([
-            'title' => $this->normalizeRequiredString($data['title'] ?? $series->title, 'Series'),
-            'slug' => $this->normalizeRequiredString($data['slug'] ?? $series->slug, 'slug'),
-            'description' => array_key_exists('description', $data)
-                ? $this->normalizeOptionalString($data['description'])
-                : $series->description,
-            'series_type' => $this->normalizeSeriesType($data['series_type'] ?? $series->series_type ?? 'recurring'),
-            'visibility' => array_key_exists('visibility', $data)
-                ? $this->normalizeVisibility($data['visibility'])
-                : $this->normalizeVisibility($series->visibility ?? ($creating ? 'public' : null)),
-            'status' => array_key_exists('status', $data)
-                ? (string) $data['status']
-                : ($creating ? 'active' : (string) $series->status),
-        ]);
+            $series->fill([
+                'title' => $this->normalizeRequiredString($data['title'] ?? $series->title, 'Series'),
+                'slug' => $this->normalizeRequiredString($data['slug'] ?? $series->slug, 'slug'),
+                'description' => array_key_exists('description', $data)
+                    ? $this->normalizeOptionalString($data['description'])
+                    : $series->description,
+                'series_type' => $this->normalizeSeriesType($data['series_type'] ?? $series->series_type ?? 'recurring'),
+                'visibility' => array_key_exists('visibility', $data)
+                    ? $this->normalizeVisibility($data['visibility'])
+                    : $this->normalizeVisibility($series->visibility ?? ($creating ? 'public' : null)),
+                'status' => array_key_exists('status', $data)
+                    ? (string) $data['status']
+                    : ($creating ? 'active' : (string) $series->status),
+            ]);
 
-        $this->ensureUniqueSlug($seriesClass, $series, (string) $series->slug);
-        $series->save();
+            $this->ensureUniqueSlug($seriesClass, $series, (string) $series->slug);
+            if (! $series->save()) {
+                throw new \RuntimeException('Event series save was vetoed.');
+            }
 
-        $this->syncLanguages($series, $data);
-        $this->syncMedia($series, $data);
+            $this->syncLanguages($series, $data);
+            $this->syncMedia($series, $data);
 
-        return $series->fresh(['languages', 'media']) ?? $series;
+            return $series->fresh(['languages', 'media']) ?? $series;
+        });
+
     }
 
     /**

@@ -42,168 +42,173 @@ final readonly class ApplyEventContributionAction
      */
     public function handle(string $eventId, array $payload): array
     {
-        $event = EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        return EventModel::new('event')->getConnection()->transaction(function () use ($eventId, $payload): array {
+            $event = EventModel::query('event')->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
 
-        if (! $event instanceof Event) {
-            throw new RuntimeException('Expected the resolved record to be an event.');
-        }
+            if (! $event instanceof Event) {
+                throw new RuntimeException('Expected the resolved record to be an event.');
+            }
 
-        $event->loadMissing(['primaryOccurrence', 'timeExpressions']);
-        $currentOccurrence = $event->primaryOccurrence;
-        $currentExpression = $event->timeExpressions->firstWhere('anchor_type', 'prayer');
+            $event->loadMissing(['primaryOccurrence', 'timeExpressions']);
+            $currentOccurrence = $event->primaryOccurrence;
+            $currentExpression = $event->timeExpressions->firstWhere('anchor_type', 'prayer');
 
-        $event->forceFill([
-            'title' => $payload['title'] ?? $event->title,
-            'description' => array_key_exists('description', $payload) ? $payload['description'] : $event->description,
-            'timezone' => array_key_exists('timezone', $payload) ? $payload['timezone'] : $event->timezone,
-            'gender' => array_key_exists('gender', $payload) ? $payload['gender'] : $event->gender,
-            'age_group' => array_key_exists('age_group', $payload) ? $this->normalizeStringArray($payload['age_group']) : $event->age_group,
-            'children_allowed' => array_key_exists('children_allowed', $payload) ? (bool) $payload['children_allowed'] : $event->children_allowed,
-            'is_muslim_only' => array_key_exists('is_muslim_only', $payload) ? (bool) $payload['is_muslim_only'] : $event->is_muslim_only,
-            'delivery_mode' => array_key_exists('event_format', $payload) ? $payload['event_format'] : $event->delivery_mode,
-            'visibility' => array_key_exists('visibility', $payload) ? $payload['visibility'] : $event->visibility,
-            'event_url' => array_key_exists('event_url', $payload) ? $this->normalizeOptionalString($payload['event_url']) : $event->event_url,
-            'live_url' => array_key_exists('live_url', $payload) ? $this->normalizeOptionalString($payload['live_url']) : $event->live_url,
-            'recording_url' => array_key_exists('recording_url', $payload) ? $this->normalizeOptionalString($payload['recording_url']) : $event->recording_url,
-            'institution_id' => array_key_exists('institution_id', $payload) ? $this->normalizeOptionalString($payload['institution_id']) : $event->institution_id,
-            'default_venue_id' => array_key_exists('venue_id', $payload) ? $this->normalizeOptionalString($payload['venue_id']) : $event->default_venue_id,
-        ]);
-        if (array_key_exists('space_ids', $payload) || $event->isDirty(['institution_id', 'default_venue_id'])) {
-            $this->syncLocation($event, $payload);
-        }
+            $event->forceFill([
+                'title' => $payload['title'] ?? $event->title,
+                'description' => array_key_exists('description', $payload) ? $payload['description'] : $event->description,
+                'timezone' => array_key_exists('timezone', $payload) ? $payload['timezone'] : $event->timezone,
+                'gender' => array_key_exists('gender', $payload) ? $payload['gender'] : $event->gender,
+                'age_group' => array_key_exists('age_group', $payload) ? $this->normalizeStringArray($payload['age_group']) : $event->age_group,
+                'children_allowed' => array_key_exists('children_allowed', $payload) ? (bool) $payload['children_allowed'] : $event->children_allowed,
+                'is_muslim_only' => array_key_exists('is_muslim_only', $payload) ? (bool) $payload['is_muslim_only'] : $event->is_muslim_only,
+                'delivery_mode' => array_key_exists('event_format', $payload) ? $payload['event_format'] : $event->delivery_mode,
+                'visibility' => array_key_exists('visibility', $payload) ? $payload['visibility'] : $event->visibility,
+                'event_url' => array_key_exists('event_url', $payload) ? $this->normalizeOptionalString($payload['event_url']) : $event->event_url,
+                'live_url' => array_key_exists('live_url', $payload) ? $this->normalizeOptionalString($payload['live_url']) : $event->live_url,
+                'recording_url' => array_key_exists('recording_url', $payload) ? $this->normalizeOptionalString($payload['recording_url']) : $event->recording_url,
+                'institution_id' => array_key_exists('institution_id', $payload) ? $this->normalizeOptionalString($payload['institution_id']) : $event->institution_id,
+                'default_venue_id' => array_key_exists('venue_id', $payload) ? $this->normalizeOptionalString($payload['venue_id']) : $event->default_venue_id,
+            ]);
+            if (array_key_exists('space_ids', $payload) || $event->isDirty(['institution_id', 'default_venue_id'])) {
+                $this->syncLocation($event, $payload);
+            }
 
-        $dirty = $event->getDirty();
-        $event->save();
+            $dirty = $event->getDirty();
+            if (! $event->save()) {
+                throw new \RuntimeException('Event contribution save was vetoed.');
+            }
 
-        $scheduleKind = $payload['schedule_kind'] ?? $event->schedule_kind;
-        $scheduleKind = $scheduleKind instanceof ScheduleKind
-            ? $scheduleKind
-            : (ScheduleKind::tryFrom((string) $scheduleKind) ?? ScheduleKind::Single);
-        $timingMode = $payload['timing_mode'] ?? ($currentExpression !== null ? TimingMode::PrayerRelative->value : TimingMode::Absolute->value);
-        $timingMode = $timingMode instanceof TimingMode
-            ? $timingMode
-            : TimingMode::tryFrom((string) $timingMode);
-        $currentSignedOffset = $currentExpression?->offset_minutes === null
-            ? null
-            : ($currentExpression->relation === 'before' ? -$currentExpression->offset_minutes : $currentExpression->offset_minutes);
-        $prayerOffset = $payload['prayer_offset'] ?? $currentSignedOffset;
-        $prayerOffset = $prayerOffset instanceof PrayerOffset
-            ? $prayerOffset->minutes()
-            : (is_numeric($prayerOffset)
-                ? (int) $prayerOffset
-                : PrayerOffset::tryFrom((string) $prayerOffset)?->minutes());
-
-        $scheduleTimezone = is_string($event->timezone) && $event->timezone !== ''
-            ? $event->timezone
-            : 'UTC';
-        // Persistence-state strings are UTC wall time: the contribution
-        // mapper stringifies UTC Carbons, and the package writer stores
-        // DateTime input as an absolute moment. Parsing them as schedule
-        // local time double-shifts by the UTC offset.
-        $startsAt = array_key_exists('starts_at', $payload) ? $payload['starts_at'] : $currentOccurrence?->starts_at;
-        $startsAt = $startsAt instanceof CarbonInterface
-            ? $startsAt
-            : (is_string($startsAt) && $startsAt !== '' ? Carbon::parse($startsAt, 'UTC') : null);
-        $endsAt = array_key_exists('ends_at', $payload) ? $payload['ends_at'] : $currentOccurrence?->ends_at;
-        $endsAt = $endsAt instanceof CarbonInterface
-            ? $endsAt
-            : (is_string($endsAt) && $endsAt !== '' ? Carbon::parse($endsAt, 'UTC') : null);
-
-        // An explicit null reference is a real change (Tarawih stores a null
-        // anchor); only an omitted key falls back to the current anchor.
-        $prayerReference = array_key_exists('prayer_reference', $payload)
-            ? $payload['prayer_reference']
-            : $currentExpression?->anchor_code;
-
-        $currentPrayerMeta = $currentExpression?->metadata['prayer'] ?? null;
-        $currentPrayerMeta = is_array($currentPrayerMeta) ? $currentPrayerMeta : [];
-
-        $this->syncSchedule->handle((string) $event->getKey(), new EventScheduleInput(
-            scheduleKind: $scheduleKind->value,
-            startsAt: $startsAt?->toIso8601String(),
-            endsAt: $endsAt?->toIso8601String(),
-            timezone: $scheduleTimezone,
-            timingMode: $timingMode?->value,
-            prayerReference: $prayerReference,
-            prayerOffset: $prayerOffset,
-            prayerDisplayText: array_key_exists('prayer_display_text', $payload)
-                ? $this->normalizeOptionalString($payload['prayer_display_text'])
-                : $currentExpression?->display_label,
-            prayerSource: array_key_exists('prayer_source', $payload)
-                ? $this->normalizeOptionalString($payload['prayer_source'])
-                : $this->normalizeMetaString($currentPrayerMeta['source'] ?? null),
-            prayerFetchedAt: array_key_exists('prayer_fetched_at', $payload)
-                ? $this->normalizeOptionalString($payload['prayer_fetched_at'])
-                : $this->normalizeMetaString($currentPrayerMeta['fetched_at'] ?? null),
-            prayerZone: array_key_exists('prayer_zone', $payload)
-                ? $this->normalizeOptionalString($payload['prayer_zone'])
-                : $this->normalizeMetaString($currentPrayerMeta['zone'] ?? null),
-            prayerDate: array_key_exists('prayer_date', $payload) && is_string($payload['prayer_date'])
-                ? $payload['prayer_date']
-                : $this->normalizeMetaString($currentPrayerMeta['prayer_date'] ?? null),
-            prayerLat: $this->resolveProvenanceFloat($payload['prayer_lat'] ?? null, $currentPrayerMeta['lat'] ?? null, array_key_exists('prayer_lat', $payload)),
-            prayerLng: $this->resolveProvenanceFloat($payload['prayer_lng'] ?? null, $currentPrayerMeta['lng'] ?? null, array_key_exists('prayer_lng', $payload)),
-            prayerVenueId: array_key_exists('prayer_venue_id', $payload)
-                ? $this->normalizeOptionalString($payload['prayer_venue_id'])
-                : $this->normalizeMetaString($currentPrayerMeta['venue_id'] ?? null),
-            prayerInstitutionId: array_key_exists('prayer_institution_id', $payload)
-                ? $this->normalizeOptionalString($payload['prayer_institution_id'])
-                : $this->normalizeMetaString($currentPrayerMeta['institution_id'] ?? null),
-            prayerCountry: array_key_exists('prayer_country', $payload)
-                ? $this->normalizeOptionalString($payload['prayer_country'])
-                : $this->normalizeMetaString($currentPrayerMeta['country'] ?? null),
-        ));
-
-        if (array_key_exists('primary_organizer_id', $payload)) {
-            $organizerId = $this->normalizeOptionalString($payload['primary_organizer_id']);
-
-            $organizer = $organizerId === null
+            $scheduleKind = $payload['schedule_kind'] ?? $event->schedule_kind;
+            $scheduleKind = $scheduleKind instanceof ScheduleKind
+                ? $scheduleKind
+                : (ScheduleKind::tryFrom((string) $scheduleKind) ?? ScheduleKind::Single);
+            $timingMode = $payload['timing_mode'] ?? ($currentExpression !== null ? TimingMode::PrayerRelative->value : TimingMode::Absolute->value);
+            $timingMode = $timingMode instanceof TimingMode
+                ? $timingMode
+                : TimingMode::tryFrom((string) $timingMode);
+            $currentSignedOffset = $currentExpression?->offset_minutes === null
                 ? null
-                : EventModel::query('institution')->find($organizerId)
-                    ?? EventModel::query('person')->find($organizerId);
+                : ($currentExpression->relation === 'before' ? -$currentExpression->offset_minutes : $currentExpression->offset_minutes);
+            $prayerOffset = $payload['prayer_offset'] ?? $currentSignedOffset;
+            $prayerOffset = $prayerOffset instanceof PrayerOffset
+                ? $prayerOffset->minutes()
+                : (is_numeric($prayerOffset)
+                    ? (int) $prayerOffset
+                    : PrayerOffset::tryFrom((string) $prayerOffset)?->minutes());
 
-            $event->setPrimaryOrganizer($organizer);
-        }
+            $scheduleTimezone = is_string($event->timezone) && $event->timezone !== ''
+                ? $event->timezone
+                : 'UTC';
+            // Persistence-state strings are UTC wall time: the contribution
+            // mapper stringifies UTC Carbons, and the package writer stores
+            // DateTime input as an absolute moment. Parsing them as schedule
+            // local time double-shifts by the UTC offset.
+            $startsAt = array_key_exists('starts_at', $payload) ? $payload['starts_at'] : $currentOccurrence?->starts_at;
+            $startsAt = $startsAt instanceof CarbonInterface
+                ? $startsAt
+                : (is_string($startsAt) && $startsAt !== '' ? Carbon::parse($startsAt, 'UTC') : null);
+            $endsAt = array_key_exists('ends_at', $payload) ? $payload['ends_at'] : $currentOccurrence?->ends_at;
+            $endsAt = $endsAt instanceof CarbonInterface
+                ? $endsAt
+                : (is_string($endsAt) && $endsAt !== '' ? Carbon::parse($endsAt, 'UTC') : null);
 
-        if (array_key_exists('language_ids', $payload)) {
-            $languageIds = $this->normalizeStringArray($payload['language_ids']);
-            $event->syncLanguages($languageIds);
-        }
+            // An explicit null reference is a real change (Tarawih stores a null
+            // anchor); only an omitted key falls back to the current anchor.
+            $prayerReference = array_key_exists('prayer_reference', $payload)
+                ? $payload['prayer_reference']
+                : $currentExpression?->anchor_code;
 
-        if (array_key_exists('reference_ids', $payload)) {
-            $referenceIds = $this->normalizeStringArray($payload['reference_ids']);
-            $this->syncAssociations->syncReferences($event, $referenceIds);
-        }
+            $currentPrayerMeta = $currentExpression?->metadata['prayer'] ?? null;
+            $currentPrayerMeta = is_array($currentPrayerMeta) ? $currentPrayerMeta : [];
 
-        if (array_key_exists('series_ids', $payload)) {
-            $seriesIds = $this->normalizeStringArray($payload['series_ids']);
-            $this->syncAssociations->syncSeries($event, $seriesIds);
-        }
+            $this->syncSchedule->handle((string) $event->getKey(), new EventScheduleInput(
+                scheduleKind: $scheduleKind->value,
+                startsAt: $startsAt?->toIso8601String(),
+                endsAt: $endsAt?->toIso8601String(),
+                timezone: $scheduleTimezone,
+                timingMode: $timingMode?->value,
+                prayerReference: $prayerReference,
+                prayerOffset: $prayerOffset,
+                prayerDisplayText: array_key_exists('prayer_display_text', $payload)
+                    ? $this->normalizeOptionalString($payload['prayer_display_text'])
+                    : $currentExpression?->display_label,
+                prayerSource: array_key_exists('prayer_source', $payload)
+                    ? $this->normalizeOptionalString($payload['prayer_source'])
+                    : $this->normalizeMetaString($currentPrayerMeta['source'] ?? null),
+                prayerFetchedAt: array_key_exists('prayer_fetched_at', $payload)
+                    ? $this->normalizeOptionalString($payload['prayer_fetched_at'])
+                    : $this->normalizeMetaString($currentPrayerMeta['fetched_at'] ?? null),
+                prayerZone: array_key_exists('prayer_zone', $payload)
+                    ? $this->normalizeOptionalString($payload['prayer_zone'])
+                    : $this->normalizeMetaString($currentPrayerMeta['zone'] ?? null),
+                prayerDate: array_key_exists('prayer_date', $payload) && is_string($payload['prayer_date'])
+                    ? $payload['prayer_date']
+                    : $this->normalizeMetaString($currentPrayerMeta['prayer_date'] ?? null),
+                prayerLat: $this->resolveProvenanceFloat($payload['prayer_lat'] ?? null, $currentPrayerMeta['lat'] ?? null, array_key_exists('prayer_lat', $payload)),
+                prayerLng: $this->resolveProvenanceFloat($payload['prayer_lng'] ?? null, $currentPrayerMeta['lng'] ?? null, array_key_exists('prayer_lng', $payload)),
+                prayerVenueId: array_key_exists('prayer_venue_id', $payload)
+                    ? $this->normalizeOptionalString($payload['prayer_venue_id'])
+                    : $this->normalizeMetaString($currentPrayerMeta['venue_id'] ?? null),
+                prayerInstitutionId: array_key_exists('prayer_institution_id', $payload)
+                    ? $this->normalizeOptionalString($payload['prayer_institution_id'])
+                    : $this->normalizeMetaString($currentPrayerMeta['institution_id'] ?? null),
+                prayerCountry: array_key_exists('prayer_country', $payload)
+                    ? $this->normalizeOptionalString($payload['prayer_country'])
+                    : $this->normalizeMetaString($currentPrayerMeta['country'] ?? null),
+            ));
 
-        if (
-            array_key_exists('person_ids', $payload)
-            || array_key_exists('other_key_people', $payload)
-        ) {
-            $this->syncKeyPeople->syncEvent(
-                $event,
-                array_key_exists('person_ids', $payload) ? $this->normalizeStringArray($payload['person_ids'] ?? []) : null,
-                array_key_exists('other_key_people', $payload) ? $this->normalizeKeyPeople($payload['other_key_people'] ?? []) : null,
-            );
-        }
+            if (array_key_exists('primary_organizer_id', $payload)) {
+                $organizerId = $this->normalizeOptionalString($payload['primary_organizer_id']);
 
-        $classifications = array_intersect_key($payload, array_flip([
-            'event_category_ids',
-            'domain_tags',
-            'discipline_tags',
-            'source_tags',
-            'issue_tags',
-        ]));
+                $organizer = $organizerId === null
+                    ? null
+                    : EventModel::query('institution')->find($organizerId)
+                        ?? EventModel::query('person')->find($organizerId);
 
-        if ($classifications !== []) {
-            $this->syncClassifications->handle($event, $classifications);
-        }
+                $event->setPrimaryOrganizer($organizer);
+            }
 
-        return $dirty;
+            if (array_key_exists('language_ids', $payload)) {
+                $languageIds = $this->normalizeStringArray($payload['language_ids']);
+                $event->syncLanguages($languageIds);
+            }
+
+            if (array_key_exists('reference_ids', $payload)) {
+                $referenceIds = $this->normalizeStringArray($payload['reference_ids']);
+                $this->syncAssociations->syncReferences($event, $referenceIds);
+            }
+
+            if (array_key_exists('series_ids', $payload)) {
+                $seriesIds = $this->normalizeStringArray($payload['series_ids']);
+                $this->syncAssociations->syncSeries($event, $seriesIds);
+            }
+
+            if (
+                array_key_exists('person_ids', $payload)
+                || array_key_exists('other_key_people', $payload)
+            ) {
+                $this->syncKeyPeople->syncEvent(
+                    $event,
+                    array_key_exists('person_ids', $payload) ? $this->normalizeStringArray($payload['person_ids'] ?? []) : null,
+                    array_key_exists('other_key_people', $payload) ? $this->normalizeKeyPeople($payload['other_key_people'] ?? []) : null,
+                );
+            }
+
+            $classifications = array_intersect_key($payload, array_flip([
+                'event_category_ids',
+                'domain_tags',
+                'discipline_tags',
+                'source_tags',
+                'issue_tags',
+            ]));
+
+            if ($classifications !== []) {
+                $this->syncClassifications->handle($event, $classifications);
+            }
+
+            return $dirty;
+        });
+
     }
 
     /**

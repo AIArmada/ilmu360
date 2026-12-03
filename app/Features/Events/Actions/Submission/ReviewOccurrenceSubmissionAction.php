@@ -73,18 +73,24 @@ final readonly class ReviewOccurrenceSubmissionAction
                 : Event::PUBLIC;
 
             $occurrence->status->transitionTo(Scheduled::class);
-            $occurrence->forceFill(['visibility' => $visibility])->save();
+            if (! $occurrence->forceFill(['visibility' => $visibility])->save()) {
+                throw new \RuntimeException('Occurrence approval save was vetoed.');
+            }
 
             if ($event->occurrences()->whereState('status', Scheduled::class)->count() > 1) {
-                $event->forceFill(['schedule_kind' => ScheduleKind::CustomChain])->save();
+                if (! $event->forceFill(['schedule_kind' => ScheduleKind::CustomChain])->save()) {
+                    throw new \RuntimeException('Event schedule change was vetoed.');
+                }
             }
         }
 
         $submission->status->transitionTo(SubmissionApproved::class);
-        $submission->forceFill([
+        if (! $submission->forceFill([
             'reviewed_at' => now(),
             'review_notes' => $note,
-        ])->save();
+        ])->save()) {
+            throw new \RuntimeException('Occurrence submission review save was vetoed.');
+        }
 
         $this->recordReview(
             $submission,
@@ -120,15 +126,19 @@ final readonly class ReviewOccurrenceSubmissionAction
             }
 
             $occurrence->status->transitionTo(Archived::class);
-            $occurrence->forceFill(['status_reason' => $note])->save();
+            if (! $occurrence->forceFill(['status_reason' => $note])->save()) {
+                throw new \RuntimeException('Occurrence rejection save was vetoed.');
+            }
         }
 
         $submission->status->transitionTo(SubmissionRejected::class);
-        $submission->forceFill([
+        if (! $submission->forceFill([
             'reviewed_at' => now(),
             'review_reason' => $reason,
             'review_notes' => $note,
-        ])->save();
+        ])->save()) {
+            throw new \RuntimeException('Occurrence submission review save was vetoed.');
+        }
 
         $this->recordReview(
             $submission,
@@ -246,7 +256,7 @@ final readonly class ReviewOccurrenceSubmissionAction
         ?string $note,
         ?string $reason = null,
     ): void {
-        OwnerContext::withOwner(null, fn (): EventSubmissionLog => EventSubmissionLog::query()->create([
+        $log = OwnerContext::withOwner(null, fn (): EventSubmissionLog => EventSubmissionLog::query()->create([
             'event_submission_id' => $submission->getKey(),
             'action' => $action,
             'performed_by_type' => $performedByType,
@@ -258,6 +268,10 @@ final readonly class ReviewOccurrenceSubmissionAction
                 'reason_code' => $reason,
             ], static fn (mixed $value): bool => $value !== null),
         ]));
+
+        if (! $log->exists) {
+            throw new \RuntimeException('Occurrence review log was vetoed.');
+        }
     }
 
     /**

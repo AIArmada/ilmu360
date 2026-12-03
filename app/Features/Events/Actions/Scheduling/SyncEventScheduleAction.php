@@ -120,7 +120,9 @@ final readonly class SyncEventScheduleAction
                     $expression->forceFill(['resolved_starts_at' => $startsAt]);
                 }
 
-                $expression->save();
+                if (! $expression->save()) {
+                    throw new \RuntimeException('Event prayer expression save was vetoed.');
+                }
             } else {
                 EventTimeExpression::query()
                     ->where('event_id', $event->getKey())

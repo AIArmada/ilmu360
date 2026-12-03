@@ -24,6 +24,8 @@ final readonly class SyncEventTermDomainMappingAction
         }
 
         $record->metadata = $metadata === [] ? null : $metadata;
-        $record->save();
+        if (! $record->save()) {
+            throw new \RuntimeException('Event term update was vetoed.');
+        }
     }
 }

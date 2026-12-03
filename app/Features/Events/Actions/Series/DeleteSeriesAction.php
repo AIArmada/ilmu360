@@ -42,7 +42,9 @@ final readonly class DeleteSeriesAction
                 ->where('event_series_id', $seriesId)
                 ->delete();
 
-            $series->delete();
+            if (! $series->delete()) {
+                throw new \RuntimeException('Event series deletion was vetoed.');
+            }
 
             return true;
         });
