@@ -45,8 +45,8 @@ class SyncEventResourceRelationsAction
     }
 
     /**
-     * @param \App\Features\Events\Models\Event $event
-     * @param array<string, mixed> $state
+     * @param  \App\Features\Events\Models\Event  $event
+     * @param  array<string, mixed>  $state
      * @return array{registration_mode: string, registration_mode_locked: bool}
      */
     private function syncLocked(PackageEvent $event, array $state, bool $lockRegistrationMode, bool $syncKeyPeople): array

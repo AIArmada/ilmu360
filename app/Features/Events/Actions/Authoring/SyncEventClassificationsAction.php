@@ -47,7 +47,7 @@ class SyncEventClassificationsAction
     }
 
     /**
-     * @param array{event_category_ids?: list<mixed>, domain_tags?: list<mixed>, source_tags?: list<mixed>, discipline_tags?: list<mixed>, issue_tags?: list<mixed>, taxonomy_term_ids?: list<mixed>} $validated
+     * @param  array{event_category_ids?: list<mixed>, domain_tags?: list<mixed>, source_tags?: list<mixed>, discipline_tags?: list<mixed>, issue_tags?: list<mixed>, taxonomy_term_ids?: list<mixed>}  $validated
      */
     private function syncLocked(PackageEvent|EventOccurrence|EventSession $scope, array $validated): int
     {

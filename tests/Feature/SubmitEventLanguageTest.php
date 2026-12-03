@@ -209,7 +209,7 @@ it('does not partially persist resource relations if a language is invalid', fun
     $event->syncLanguages([languageId('ms')]);
     $originalMode = $event->resolvedRegistrationMode();
 
-    expect(fn () => app(\App\Features\Events\Actions\Authoring\SyncEventResourceRelationsAction::class)->handle($event, [
+    expect(fn () => app(App\Features\Events\Actions\Authoring\SyncEventResourceRelationsAction::class)->handle($event, [
         'registration_required' => $originalMode->value === 'none',
         'languages' => [(string) Str::uuid()],
     ]))->toThrow(ValidationException::class)
