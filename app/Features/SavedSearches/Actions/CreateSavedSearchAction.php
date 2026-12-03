@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace App\Features\SavedSearches\Actions;
 
 use App\Features\Discovery\Api\SearchFilterNormalizer;
+use App\Features\SavedSearches\Enums\NotificationFrequency;
 use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
 use App\Features\SavedSearches\Models\SavedSearch;
 use App\Shared\Auth\AccountDirectory;
+use App\Shared\Auth\UserMorphType;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class CreateSavedSearchAction
@@ -20,6 +26,7 @@ final readonly class CreateSavedSearchAction
     public function __construct(
         private SearchFilterNormalizer $filterNormalizer,
         private AccountDirectory $accounts,
+        private UserMorphType $userMorphType,
     ) {}
 
     /**
@@ -27,6 +34,20 @@ final readonly class CreateSavedSearchAction
      */
     public function handle(string $ownerType, string $ownerId, array $attributes): SavedSearch
     {
+        if ($ownerType !== $this->userMorphType->morphClass() || ! Str::isUuid($ownerId)) {
+            throw ValidationException::withMessages(['owner' => __('The selected account is invalid.')]);
+        }
+
+        Validator::make($attributes, [
+            'name' => 'required|string|max:100',
+            'query' => 'nullable|string|max:255',
+            'filters' => 'nullable|array',
+            'radius_km' => 'nullable|integer|min:1|max:1000',
+            'lat' => 'nullable|required_with:radius_km|numeric|between:-90,90',
+            'lng' => 'nullable|required_with:radius_km|numeric|between:-180,180',
+            'notify' => ['required', Rule::enum(NotificationFrequency::class)],
+        ])->validate();
+
         return DB::transaction(function () use ($ownerType, $ownerId, $attributes): SavedSearch {
             $this->accounts->lockForUpdate($ownerId);
 

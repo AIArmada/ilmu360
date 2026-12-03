@@ -34,6 +34,7 @@ final readonly class SocialAccountsService implements SocialAccounts
             ->where('user_id', $accountId)
             ->whereNotNull('avatar_url')
             ->latest('updated_at')
+            ->orderByDesc('id')
             ->value('avatar_url');
 
         return is_string($avatarUrl) && $avatarUrl !== '' ? $avatarUrl : null;

@@ -375,3 +375,15 @@ it('supports concurrent sign-in attempts in the same browser', function () {
     $this->get(route('socialite.complete', ['provider' => 'google', 'token' => $tokenB]));
     $this->assertAuthenticatedAs(User::query()->where('email', 'tab-b@example.com')->firstOrFail());
 });
+
+it('hashes OAuth state cache keys and rejects malformed credentials', function (): void {
+    $issued = OAuthTransactionStore::issueState('google', null);
+    $state = $issued['state'];
+
+    expect(Cache::has('oauth-state:'.$state))->toBeFalse()
+        ->and(Cache::has('oauth-state:'.hash('sha256', $state)))->toBeTrue()
+        ->and(OAuthTransactionStore::consumeState(str_repeat('a', 4096), 'google'))->toBeNull()
+        ->and(OAuthTransactionStore::consumeHandoff(str_repeat('a', 4096), 'google'))->toBeNull()
+        ->and(OAuthTransactionStore::consumeState($state, 'google'))->not->toBeNull()
+        ->and(OAuthTransactionStore::consumeState($state, 'google'))->toBeNull();
+});

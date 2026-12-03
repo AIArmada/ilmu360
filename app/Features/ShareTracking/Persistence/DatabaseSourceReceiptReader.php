@@ -86,17 +86,11 @@ final class DatabaseSourceReceiptReader implements SourceReceiptReader
             return false;
         }
 
-        foreach (array_chunk(array_values(array_unique($sourceTransitionIds)), 500) as $ids) {
-            if (ShareTrackingModel::query('share_source_attribution_receipt')
-                ->where('namespace', ShareOutcomeBusinessKey::NAMESPACE)
-                ->where('outcome_type', $outcomeType)
-                ->whereIn('source_transition_id', $ids)
-                ->exists()) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any(array_chunk(array_values(array_unique($sourceTransitionIds)), 500), static fn (array $ids): bool => ShareTrackingModel::query('share_source_attribution_receipt')
+            ->where('namespace', ShareOutcomeBusinessKey::NAMESPACE)
+            ->where('outcome_type', $outcomeType)
+            ->whereIn('source_transition_id', $ids)
+            ->exists());
     }
 
     private function timestamp(mixed $value): string

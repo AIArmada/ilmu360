@@ -31,7 +31,9 @@ final readonly class SyncEventSeatMapsAction
         DB::transaction(function () use ($event, $seatMapIds): void {
             $event = $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
-            if (SeatMap::query()->whereIn('id', $seatMapIds)->orderBy('id')->lockForUpdate()->get(['id'])->count() !== count($seatMapIds)) {
+            $lockedIds = SeatMap::query()->whereIn('id', $seatMapIds)->orderBy('id')->lockForUpdate()->pluck('id')->all();
+
+            if (count($lockedIds) !== count($seatMapIds)) {
                 throw ValidationException::withMessages(['seat_map_ids' => 'One or more selected seat maps are unavailable.']);
             }
 

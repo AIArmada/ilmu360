@@ -6,21 +6,39 @@ namespace App\Features\Identity\Actions;
 
 use App\Features\Identity\Api\SocialAccountSnapshot;
 use App\Features\Identity\Models\SocialAccount;
+use App\Shared\Auth\AccountDirectory;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Link or refresh one provider identity for an account.
  */
-final class LinkSocialAccountAction
+final readonly class LinkSocialAccountAction
 {
+    public function __construct(private AccountDirectory $accounts) {}
+
     public function handle(string $accountId, string $provider, string $providerId, ?string $avatarUrl): SocialAccountSnapshot
     {
-        $account = SocialAccount::query()->updateOrCreate([
-            'user_id' => $accountId,
-            'provider' => $provider,
-        ], [
-            'provider_id' => $providerId,
-            'avatar_url' => $avatarUrl,
-        ]);
+        $account = DB::transaction(function () use ($accountId, $provider, $providerId, $avatarUrl): SocialAccount {
+            $this->accounts->lockForUpdate($accountId);
+
+            $account = SocialAccount::query()->firstOrNew([
+                'user_id' => $accountId,
+                'provider' => $provider,
+            ]);
+
+            if ($account->exists && $account->provider_id !== $providerId) {
+                throw ValidationException::withMessages(['provider' => __('A different identity is already linked to this account.')]);
+            }
+
+            $account->fill([
+                'provider_id' => $providerId,
+                'avatar_url' => $avatarUrl,
+            ]);
+            $account->save();
+
+            return $account;
+        });
 
         return new SocialAccountSnapshot(
             id: (string) $account->getKey(),

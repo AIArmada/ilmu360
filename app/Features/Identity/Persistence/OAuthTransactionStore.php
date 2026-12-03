@@ -66,7 +66,7 @@ final class OAuthTransactionStore
      */
     public static function consumeState(string $state, string $provider): ?array
     {
-        if ($state === '') {
+        if (preg_match('/^[A-Za-z0-9]{64}$/D', $state) !== 1) {
             return null;
         }
 
@@ -132,7 +132,7 @@ final class OAuthTransactionStore
      */
     public static function consumeHandoff(string $token, string $provider): ?array
     {
-        if ($token === '') {
+        if (preg_match('/^[A-Za-z0-9]{64}$/D', $token) !== 1) {
             return null;
         }
 
@@ -212,7 +212,7 @@ final class OAuthTransactionStore
 
     private static function stateKey(string $state): string
     {
-        return 'oauth-state:'.$state;
+        return 'oauth-state:'.hash('sha256', $state);
     }
 
     private static function handoffKey(string $token): string

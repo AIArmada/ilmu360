@@ -90,10 +90,8 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'unconfigured');
         }
 
-        $transaction = OAuthTransactionStore::consumeState(
-            (string) request()->input('state', ''),
-            $provider
-        );
+        $state = request()->input('state');
+        $transaction = is_string($state) ? OAuthTransactionStore::consumeState($state, $provider) : null;
 
         if ($transaction === null) {
             return $this->loginErrorRedirect($provider, 'expired', ['reason' => 'state_invalid']);
@@ -123,7 +121,6 @@ class SocialiteController extends Controller
         } catch (\Throwable $exception) {
             return $this->loginErrorRedirect($provider, 'failed', [
                 'exception' => $exception::class,
-                'message' => $exception->getMessage(),
             ]);
         }
 
@@ -184,10 +181,8 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'unconfigured');
         }
 
-        $handoff = OAuthTransactionStore::consumeHandoff(
-            (string) request()->input('token', ''),
-            $provider
-        );
+        $token = request()->input('token');
+        $handoff = is_string($token) ? OAuthTransactionStore::consumeHandoff($token, $provider) : null;
 
         if ($handoff === null) {
             return $this->loginErrorRedirect($provider, 'expired', ['reason' => 'handoff_invalid']);

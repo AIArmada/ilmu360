@@ -138,3 +138,29 @@ it('rejects invalid direct saved search updates without persisting any attribute
     'malformed filters' => [['name' => 'Changed', 'filters' => 'invalid']],
     'out of range radius' => [['name' => 'Changed', 'radius_km' => 1001]],
 ]);
+
+it('rejects invalid creation payloads before persisting saved searches', function (array $attributes): void {
+    $owner = User::factory()->create();
+
+    expect(fn () => app(SavedSearchCommands::class)->create(
+        $owner->getMorphClass(),
+        (string) $owner->getKey(),
+        array_replace(['name' => 'Valid search', 'notify' => 'daily'], $attributes),
+    ))->toThrow(ValidationException::class)
+        ->and(SavedSearch::query()->where('user_id', $owner->getKey())->exists())->toBeFalse();
+})->with([
+    'array name' => [['name' => ['invalid']]],
+    'invalid notify' => [['notify' => 'invalid']],
+    'array query' => [['query' => ['invalid']]],
+    'invalid filters' => [['filters' => 'invalid']],
+    'missing coordinates' => [['radius_km' => 20]],
+    'invalid latitude' => [['lat' => 91, 'lng' => 0]],
+]);
+
+it('rejects noncanonical saved search owner types at creation', function (): void {
+    $owner = User::factory()->create();
+
+    expect(fn () => app(SavedSearchCommands::class)->create('institution', (string) $owner->getKey(), ['name' => 'Invalid owner', 'notify' => 'daily']))
+        ->toThrow(ValidationException::class)
+        ->and(SavedSearch::query()->where('user_id', $owner->getKey())->exists())->toBeFalse();
+});

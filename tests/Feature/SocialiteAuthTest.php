@@ -1,9 +1,11 @@
 <?php
 
+use App\Features\Identity\Api\SocialAccounts;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Identity\Persistence\OAuthTransactionStore;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Symfony\Component\HttpFoundation\Cookie as SymfonyCookie;
@@ -286,4 +288,21 @@ it('does not verify a local email that differs from the verified email of the li
 
     expect($user->refresh()->email)->toBe('unverified-local@example.com')
         ->and($user->email_verified_at)->toBeNull();
+});
+
+it('does not replace an existing provider identity when linking another identity', function (): void {
+    $user = User::factory()->create();
+    $accounts = app(SocialAccounts::class);
+    $accountId = (string) $user->getKey();
+
+    $linked = $accounts->link($accountId, 'google', 'original-provider-id', null);
+
+    expect(fn () => $accounts->link($accountId, 'google', 'different-provider-id', null))
+        ->toThrow(ValidationException::class)
+        ->and($accounts->findByProvider('google', 'original-provider-id')?->id)->toBe($linked->id)
+        ->and($accounts->findByProvider('google', 'different-provider-id'))->toBeNull();
+
+    $updated = $accounts->link($accountId, 'google', 'original-provider-id', 'https://example.test/avatar.png');
+    expect($updated->id)->toBe($linked->id)
+        ->and($updated->avatarUrl)->toBe('https://example.test/avatar.png');
 });
