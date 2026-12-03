@@ -22,7 +22,14 @@ class PruneOrphanedEntities extends Command
         PruneOrphanedPersons $prunePersons,
         PruneOrphanedVenues $pruneVenues,
     ): int {
-        $hours = (int) $this->option('hours');
+        $hours = filter_var($this->option('hours'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+        if ($hours === false) {
+            $this->error('The --hours option must be a positive integer.');
+
+            return self::FAILURE;
+        }
+
         $dryRun = (bool) $this->option('dry-run');
 
         $this->info("Pruning orphaned entities older than {$hours} hours...");

@@ -64,3 +64,17 @@ it('retains old pending venues with child venues', function (): void {
             ->and(Venue::query()->whereKey([$parent->getKey(), $child->getKey()])->count())->toBe(2);
     });
 });
+
+it('rejects unsafe pruning ages at the action boundary', function (string $action, int $hours): void {
+    expect(fn () => app($action)($hours))->toThrow(InvalidArgumentException::class);
+})->with([
+    PruneOrphanedInstitutionsAction::class,
+    PruneOrphanedPersonsAction::class,
+    PruneOrphanedVenuesAction::class,
+])->with([0, -1]);
+
+it('rejects malformed pruning ages at the console boundary before deleting records', function (string $hours): void {
+    $this->artisan('app:prune-orphaned-entities', ['--hours' => $hours])
+        ->expectsOutput('The --hours option must be a positive integer.')
+        ->assertFailed();
+})->with(['0', '-1', 'abc', '1.5']);

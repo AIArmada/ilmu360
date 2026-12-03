@@ -8,6 +8,7 @@ use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use App\Features\Institutions\Models\Institution;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use InvalidArgumentException;
 
 final readonly class PruneOrphanedInstitutionsAction
 {
@@ -18,6 +19,10 @@ final readonly class PruneOrphanedInstitutionsAction
      */
     public function __invoke(int $hours, bool $dryRun = false): array
     {
+        if ($hours <= 0) {
+            throw new InvalidArgumentException('Pruning age must be a positive number of hours.');
+        }
+
         $threshold = Carbon::now()->subHours($hours);
         $query = $this->candidates($threshold);
         $found = 0;
