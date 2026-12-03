@@ -14,6 +14,10 @@ final readonly class RestoreDonationChannelVerifierAction
      */
     public function handle(string $accountId, array $channelIds): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         $channelIds = array_values(array_unique(array_filter($channelIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
         sort($channelIds);
 

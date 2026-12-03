@@ -13,8 +13,8 @@ use App\Features\DonationChannels\Models\DonationChannel;
  */
 final readonly class DeleteDonationChannelAction
 {
-    public function handle(DonationChannel $donationChannel): void
+    public function handle(DonationChannel $donationChannel): bool
     {
-        $donationChannel->delete();
+        return $donationChannel->delete() === true;
     }
 }

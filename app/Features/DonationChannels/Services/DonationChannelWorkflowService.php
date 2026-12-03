@@ -14,6 +14,8 @@ use App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction;
 use App\Features\DonationChannels\Api\DonationChannelWorkflow;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use LogicException;
 
 final readonly class DonationChannelWorkflowService implements DonationChannelWorkflow
@@ -30,6 +32,10 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     public function save(array $data, ?string $channelId = null): string
     {
+        if ($channelId !== null && ! Str::isUuid($channelId)) {
+            throw (new ModelNotFoundException)->setModel(DonationChannel::class, [$channelId]);
+        }
+
         $channel = $channelId !== null ? DonationChannel::query()->findOrFail($channelId) : null;
 
         $saved = $this->saveChannel->handle($data, $channel);
@@ -45,17 +51,13 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
             throw new LogicException('A new donation channel must be saved before it can transition.');
         }
 
-        if ($verifierId !== null && $channel->getAttribute('verified_by') === null) {
-            $channel->setAttribute('verified_by', $verifierId);
-        }
-
         $resolved = DonationChannelStatus::tryFrom($status);
 
         if (! $resolved instanceof DonationChannelStatus) {
             throw new LogicException("Unknown donation channel status [{$status}].");
         }
 
-        $this->transitionStatus->handle($channel, $resolved);
+        $this->transitionStatus->handle($channel, $resolved, $verifierId);
     }
 
     public function demoteDefault(string $channelId): void
@@ -74,6 +76,10 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     public function verifiedIdsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(DonationChannel::query()
             ->where('verified_by', $accountId)
             ->pluck('id')
@@ -93,15 +99,15 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     public function delete(array $channelIds): int
     {
+        $channelIds = array_values(array_unique(array_filter($channelIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
         $deleted = 0;
 
-        foreach (DonationChannel::query()->whereKey($channelIds)->get() as $channel) {
-            if (! $channel instanceof DonationChannel) {
-                throw new LogicException('The registered donation channel model must extend the Directory donation channel model.');
-            }
-
-            $this->deleteChannel->handle($channel);
-            $deleted++;
+        foreach (array_chunk($channelIds, 500) as $batch) {
+            DonationChannel::query()->whereKey($batch)->eachById(function (DonationChannel $channel) use (&$deleted): void {
+                if ($this->deleteChannel->handle($channel)) {
+                    $deleted++;
+                }
+            }, 100);
         }
 
         return $deleted;
@@ -109,7 +115,7 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
 
     private function findChannel(string $channelId): ?DonationChannel
     {
-        $channel = DonationChannel::query()->find($channelId);
+        $channel = Str::isUuid($channelId) ? DonationChannel::query()->find($channelId) : null;
 
         if ($channel === null) {
             return null;

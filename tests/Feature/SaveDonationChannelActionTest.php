@@ -260,3 +260,37 @@ it('does not restore stale payout details when editing a donation channel', func
         ->and(fn () => app(SaveDonationChannelAction::class)->handle(['is_default' => 'false'], $saved))
         ->toThrow(ValidationException::class);
 });
+
+it('preserves the current verifier when a stale channel snapshot is used for a repeated transition', function (): void {
+    $channel = DonationChannel::factory()->create();
+    $first = \App\Models\User::factory()->create();
+    $second = \App\Models\User::factory()->create();
+
+    $action = app(\App\Features\DonationChannels\Actions\TransitionDonationChannelStatusAction::class);
+    $action->handle($channel, DonationChannelStatus::Verified, (string) $first->getKey());
+    $verifiedAt = $channel->fresh()->verified_at;
+    $action->handle($channel, DonationChannelStatus::Verified, (string) $second->getKey());
+
+    expect($channel->refresh()->verified_by)->toBe($first->getKey())
+        ->and($channel->verified_at->equalTo($verifiedAt))->toBeTrue();
+});
+
+it('deletes distinct donation channels in bounded batches and ignores malformed identifiers', function (): void {
+    $channels = DonationChannel::factory()->count(3)->create();
+    $ids = $channels->modelKeys();
+    $missing = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+
+    expect(app(DonationChannelWorkflow::class)->delete([...$missing, $ids[0], 'invalid', $ids[0], $ids[1]]))->toBe(2)
+        ->and(DonationChannel::query()->whereKey($ids[2])->exists())->toBeTrue();
+});
+
+it('rejects malformed donation channel directory and report lookups', function (): void {
+    $directory = app(\App\Features\DonationChannels\Api\DonationChannelDirectory::class);
+    $lookup = app(\App\Features\DonationChannels\Api\DonationChannelLookup::class);
+    $channel = DonationChannel::factory()->create();
+
+    expect($directory->forOwner('institution', 'invalid'))->toBeEmpty()
+        ->and($directory->findForOwner('institution', (string) Str::uuid(), 'invalid'))->toBeNull()
+        ->and($lookup->findReportSubject('invalid'))->toBeNull()
+        ->and(array_keys($lookup->findReportSubjects(['invalid', (string) $channel->getKey()])))->toBe([(string) $channel->getKey()]);
+});
