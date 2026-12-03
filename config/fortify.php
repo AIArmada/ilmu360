@@ -38,6 +38,7 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
+        'verification' => 'account-verification',
     ],
 
     'views' => true,

@@ -25,7 +25,7 @@ Latest reviewed source revision: `b24c4fcc33ca76f957cae4dc9747b2e297020ce1`. Onl
 | A08-003 | 08 | Medium | Bound public inspiration locale cache cardinality | IMPLEMENTED | [Specification](agents/08-findings.md#a08-003--bound-public-inspiration-locale-cache-cardinality) |
 | A12-001 | 12 | Low | Reject ambiguous MCP documentation preflight session identities | IMPLEMENTED | [Specification](agents/12-findings.md#a12-001--reject-ambiguous-mcp-documentation-preflight-session-identities) |
 | A03-001 | 03 | High | Enforce the password second factor before mobile token issuance | IMPLEMENTED | [Specification](agents/03-findings.md#a03-001--enforce-the-password-second-factor-before-mobile-token-issuance) |
-| A03-002 | 03 | Medium | Bound verification-email resend requests | READY | [Specification](agents/03-findings.md#a03-002--bound-verification-email-resend-requests) |
+| A03-002 | 03 | Medium | Bound verification-email resend requests | IMPLEMENTED | [Specification](agents/03-findings.md#a03-002--bound-verification-email-resend-requests) |
 | A03-003 | 03 | Medium | Normalize limiter inputs before string operations | IMPLEMENTED | [Specification](agents/03-findings.md#a03-003--normalize-limiter-inputs-before-string-operations) |
 | A03-004 | 03 | High | Bind mobile Google credentials to the configured client | READY | [Specification](agents/03-findings.md#a03-004--bind-mobile-google-credentials-to-the-configured-client) |
 | A03-005 | 03 | High | Require authoritative email proof for automatic Google account linking | IMPLEMENTED | [Specification](agents/03-findings.md#a03-005--require-authoritative-email-proof-for-automatic-google-account-linking) |
@@ -172,3 +172,5 @@ A09-006: extract immutable page selection from the same default-cache/SQL/Typese
 - A04-004: the owning AdmissionCheckout action now registers free checkout and records newly created rows' batch/agreement inside one transaction, without overwriting replayed metadata. Both required metadata writes throw on save veto. Added free-batch and session preparation veto regressions; runtime and cart-cache behavior verification pending.
 
 - A03-001: deny password and Google API bearer issuance for confirmed Fortify 2FA accounts, including rollback of provisional social linking; native challenge completion requires a separately coordinated client contract. Regression added; CI pending.
+
+- A03-002: Fortify verification and API resend use the same named per-account limiter, with distinct signed verification-link budget; regression for combined requests, account isolation and expiry. CI pending.

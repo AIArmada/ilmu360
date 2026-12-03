@@ -105,6 +105,12 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
+        RateLimiter::for('account-verification', function (Request $request) {
+            $operation = $request->routeIs('verification.verify') ? 'verify' : 'resend';
+
+            return Limit::perMinute(6)->by($operation.'|'.$request->user()?->getAuthIdentifier());
+        });
+
         RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)->by($request->session()->get('login.id')));
 
         RateLimiter::for('login', function (Request $request) {
