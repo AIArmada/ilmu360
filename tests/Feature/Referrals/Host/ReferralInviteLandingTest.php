@@ -141,3 +141,8 @@ it('reports mismatch, expired, revoked, self-invite, already-claimed and missing
         ->assertSee('Sahkan e-mel atau nombor telefon anda sebelum menerima jemputan.');
     expect($unverifiedInvite->refresh()->status)->toBe(ReferralInviteStatus::Pending);
 });
+
+it('rejects malformed referral landing account identifiers before database lookup', function (): void {
+    expect(fn () => app(\App\Features\Referrals\Api\ReferralInvitations::class)->land('invalid-token', 'invalid-account'))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+});

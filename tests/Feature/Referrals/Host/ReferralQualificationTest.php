@@ -311,3 +311,26 @@ it('propagates referral job failures so the queue can retry them', function (): 
         ->and(fn () => new ReverseReferralRewardsForShareOutcomeJob('reversal-key', 'correction')->handle())
         ->toThrow(RuntimeException::class, 'reversal unavailable');
 });
+
+it('attempts both referral reversal source lookups before retrying a failed job', function (): void {
+    Queue::fake([QualifyReferralFromShareOutcomeJob::class]);
+    [$invite, , $invitee] = qualificationInviteFixture('referral-reversal-retry');
+    $this->travel(2)->seconds();
+    $registeredAt = CarbonImmutable::now('UTC')->subSecond();
+    $registration = Registration::factory()->forRegistrant($invitee)->create([
+        'status' => 'confirmed',
+        'registered_at' => $registeredAt,
+    ]);
+    $sourceKey = ShareOutcomeBusinessKey::eventRegistration((string) $registration->getKey());
+    app(AffiliatesShareTrackingService::class)->recordOutcome(ShareOutcomeType::EventRegistration, $sourceKey, actor: $invitee, occurredAt: $registeredAt);
+    new QualifyReferralFromShareOutcomeJob($sourceKey)->handle();
+
+    $reader = Mockery::mock(RewardSourceFactReader::class);
+    $reader->shouldReceive('read')->once()->with('referrals:qualified:'.$invite->getKey().':referrer')->andThrow(new RuntimeException('source unavailable'));
+    $reader->shouldReceive('read')->once()->with('referrals:qualified:'.$invite->getKey().':referee')->andThrow(new RuntimeException('source unavailable'));
+    $this->app->instance(RewardSourceFactReader::class, $reader);
+
+    expect(fn () => app(\App\Features\Referrals\Actions\ReverseReferralRewardsForShareOutcomeAction::class)->handle($sourceKey, 'correction'))
+        ->toThrow(RuntimeException::class, 'source unavailable')
+        ->and(ReferralReward::query()->where('invite_id', $invite->getKey())->where('status', ReferralRewardStatus::Fulfilled->value)->count())->toBe(2);
+});

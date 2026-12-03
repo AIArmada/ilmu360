@@ -44,13 +44,13 @@ final readonly class ReverseReferralRewardsForShareOutcomeAction
                 continue;
             }
 
-            $source = $this->sourceFactReader->read('referrals:qualified:'.$invite->getKey().':'.$reward->side->value);
-
-            if ($source instanceof RewardSourceFact && $source->isValid && ! $source->isCancelled) {
-                continue;
-            }
-
             try {
+                $source = $this->sourceFactReader->read('referrals:qualified:'.$invite->getKey().':'.$reward->side->value);
+
+                if ($source instanceof RewardSourceFact && $source->isValid && ! $source->isCancelled) {
+                    continue;
+                }
+
                 $this->reverseReferralReward->handle($reward, $reason);
             } catch (Throwable $exception) {
                 $failure ??= $exception;

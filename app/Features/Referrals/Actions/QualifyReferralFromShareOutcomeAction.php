@@ -19,6 +19,7 @@ use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use LogicException;
 use RuntimeException;
 use Throwable;
@@ -43,6 +44,7 @@ final readonly class QualifyReferralFromShareOutcomeAction
             || $source->isCancelled
             || ! $source->isClaimedIdentity
             || ! is_string($source->actorId)
+            || ! Str::isUuid($source->actorId)
             || ! $this->hasQualificationVerification($source->outcome, $source->verification)) {
             return;
         }
