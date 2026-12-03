@@ -48,7 +48,6 @@ use App\Features\Reports\Models\Report;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\DeletedModels\Models\DeletedModel;

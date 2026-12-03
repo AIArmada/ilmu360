@@ -134,9 +134,8 @@ it('removes newly synchronized files when their surrounding transaction rolls ba
 
             throw new RuntimeException('Rollback gallery sync.');
         });
-    })->toThrow(RuntimeException::class, 'Rollback gallery sync.');
-
-    expect($path)->not->toBeNull()
+    })->toThrow(RuntimeException::class, 'Rollback gallery sync.')
+        ->and($path)->not->toBeNull()
         ->and(Storage::disk('public')->exists($path))->toBeFalse()
         ->and($institution->fresh()->getMedia('gallery'))->toBeEmpty();
 });
@@ -154,9 +153,8 @@ it('removes a directly stored single file when its transaction rolls back', func
 
             throw new RuntimeException('Rollback single store.');
         });
-    })->toThrow(RuntimeException::class, 'Rollback single store.');
-
-    expect($path)->not->toBeNull()
+    })->toThrow(RuntimeException::class, 'Rollback single store.')
+        ->and($path)->not->toBeNull()
         ->and(Storage::disk('public')->exists($path))->toBeFalse()
         ->and($institution->fresh()->getMedia('logo'))->toBeEmpty();
 });

@@ -68,7 +68,7 @@ final readonly class PlanRewardGratitudeDigestAction
             throw new InvalidArgumentException('Gratitude digests address user recipients only.');
         }
 
-        if (! array_is_list($categories) || array_any($categories, static fn (mixed $category): bool => ! is_string($category))) {
+        if (array_any($categories, static fn (mixed $category): bool => ! is_string($category))) {
             throw new InvalidArgumentException('Digest categories must be a list of strings.');
         }
 

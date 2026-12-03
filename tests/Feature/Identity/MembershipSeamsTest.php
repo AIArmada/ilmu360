@@ -218,7 +218,7 @@ it('writes membership pivots through the command boundary', function (): void {
 it('rejects bulk detachment of package-owned organization memberships', function (): void {
     expect(fn () => app(MembershipCommands::class)->removeAllMembers(
         MemberSubjectType::Organization,
-        (string) \Illuminate\Support\Str::uuid(),
+        (string) Illuminate\Support\Str::uuid(),
     ))->toThrow(InvalidArgumentException::class, 'Organization membership is owned by the Organizations package.');
 });
 
@@ -284,9 +284,8 @@ it('submits, cancels and discards applications through the feature boundary', fu
 
     $cancelled = $applications->cancelForApplicant($applicantId, $submitted->application->id);
 
-    expect($cancelled?->application->status)->toBe('cancelled');
-
-    expect(fn () => $applications->discard($submitted->application->id))->toThrow(ValidationException::class)
+    expect($cancelled?->application->status)->toBe('cancelled')
+        ->and(fn () => $applications->discard($submitted->application->id))->toThrow(ValidationException::class)
         ->and($applications->find($submitted->application->id)?->application->status)->toBe('cancelled');
 
     $pending = $applications->submit(new SubmitMembershipApplicationInput(
