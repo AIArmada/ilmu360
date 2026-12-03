@@ -13,9 +13,26 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(
-        public Report $report,
-    ) {
+    private readonly string $reportId;
+
+    private readonly string $entityType;
+
+    private readonly string $entityId;
+
+    private readonly string $status;
+
+    private readonly string $category;
+
+    private readonly ?string $resolutionNote;
+
+    public function __construct(Report $report)
+    {
+        $this->reportId = (string) $report->getKey();
+        $this->entityType = (string) $report->entity_type;
+        $this->entityId = (string) $report->entity_id;
+        $this->status = (string) $report->status;
+        $this->category = (string) $report->category;
+        $this->resolutionNote = $report->resolution_note;
         $this->afterCommit();
     }
 
@@ -39,7 +56,7 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $status = $this->report->status === 'resolved' ? 'resolved' : 'dismissed';
+        $status = $this->status === 'resolved' ? 'resolved' : 'dismissed';
         $message = (new MailMessage)
             ->subject(__('notifications.reports.resolved.subject_'.$status))
             ->greeting($this->greeting($notifiable))
@@ -50,9 +67,9 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
                 'status' => __('notifications.reports.resolved.statuses.'.$status),
             ]));
 
-        if (is_string($this->report->resolution_note) && trim($this->report->resolution_note) !== '') {
+        if (is_string($this->resolutionNote) && trim($this->resolutionNote) !== '') {
             $message->line(__('notifications.reports.resolved.note', [
-                'note' => $this->report->resolution_note,
+                'note' => $this->resolutionNote,
             ]));
         }
 
@@ -73,11 +90,11 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'report_id' => $this->report->id,
-            'entity_type' => $this->report->entity_type,
-            'entity_id' => $this->report->entity_id,
-            'status' => $this->report->status,
-            'category' => $this->report->category,
+            'report_id' => $this->reportId,
+            'entity_type' => $this->entityType,
+            'entity_id' => $this->entityId,
+            'status' => $this->status,
+            'category' => $this->category,
             'action_url' => $this->actionUrl(),
         ];
     }
@@ -106,7 +123,7 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
 
     protected function entityLabel(): string
     {
-        return match ($this->report->entity_type) {
+        return match ($this->entityType) {
             'event' => __('Event'),
             'institution' => __('Institution'),
             'person' => __('Speaker'),
@@ -118,8 +135,8 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
     protected function actionUrl(): ?string
     {
         return app(ReportSubjectResolver::class)->find(
-            (string) $this->report->entity_type,
-            (string) $this->report->entity_id,
+            $this->entityType,
+            $this->entityId,
         )?->publicUrl;
     }
 }

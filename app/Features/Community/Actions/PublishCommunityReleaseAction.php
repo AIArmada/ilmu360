@@ -45,14 +45,14 @@ final readonly class PublishCommunityReleaseAction
 
         $publisherRole = $this->verifiedPublisherRole($actorType, $actorId);
 
-        $start = CarbonImmutable::parse($month.'-01')->startOfDay()->setTimezone('UTC');
+        $start = CarbonImmutable::parse($month.'-01', 'UTC')->startOfDay();
         $nextMonth = $start->addMonth();
         $end = $nextMonth->subSecond();
         $decided = $decidedAt instanceof CarbonInterface
             ? CarbonImmutable::parse($decidedAt)->setTimezone('UTC')
             : CarbonImmutable::now('UTC');
 
-        if ($end->addDays(self::DELAY_DAYS)->greaterThan($decided)) {
+        if ($nextMonth->addDays(self::DELAY_DAYS)->greaterThan($decided)) {
             throw new InvalidArgumentException('Community releases publish only for months ended at least '.self::DELAY_DAYS.' days ago.');
         }
 

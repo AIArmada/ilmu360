@@ -89,3 +89,25 @@ it('renders report resolved emails with localized copy and an action url', funct
         ->and($mail->actionText)->toBe(__('notifications.reports.resolved.action'))
         ->and($mail->actionUrl)->toBe(route('events.show', $event));
 });
+
+it('preserves the original report resolution when a queued notification is restored after reopening', function (): void {
+    $user = User::factory()->create();
+    $report = Report::factory()->create([
+        'reporter_id' => $user->getKey(),
+        'status' => Report::STATUS_RESOLVED,
+        'resolution_note' => 'Original resolution.',
+    ]);
+
+    $payload = serialize(new ReportResolvedNotification($report));
+    $report->forceFill([
+        'status' => Report::STATUS_OPEN,
+        'resolution_note' => null,
+    ])->saveQuietly();
+
+    $notification = unserialize($payload);
+
+    expect($notification)->toBeInstanceOf(ReportResolvedNotification::class)
+        ->and($notification->toArray($user)['status'])->toBe(Report::STATUS_RESOLVED)
+        ->and($notification->toMail($user)->subject)->toBe(__('notifications.reports.resolved.subject_resolved'))
+        ->and(implode("\n", $notification->toMail($user)->introLines))->toContain('Original resolution.');
+});
