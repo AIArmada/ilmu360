@@ -1,6 +1,12 @@
 {
   "schema": 1,
   "root_store_writers": {
+    "App\\Platform\\Documentation\\DocumentationSearchCacheStore": {
+      "adapter": "cache",
+      "resource": "store:infrastructure.documentation-search-cache",
+      "reason": "The platform documentation search cache stores immutable release-derived searchable text.",
+      "expires": "2027-06-30"
+    },
     "App\\Platform\\Media\\Commands\\MigrateMediaToNewStructure": {
       "adapter": "filesystem",
       "resource": "store:infrastructure.media-library-files",

@@ -328,8 +328,16 @@ class Registration extends PackageEventRegistration implements AuditableContract
             return null;
         }
 
-        $value = OwnerContext::withOwner(null, fn (): mixed => $participant->contactMethodsOfType($key)->where('is_primary', true)->value('value')
-            ?? $participant->contactMethodsOfType($key)->value('value'));
+        $value = OwnerContext::withOwner(null, function () use ($participant, $key): mixed {
+            if ($participant->relationLoaded('contactMethods')) {
+                $contacts = $participant->contactMethods->where('type', $key);
+
+                return $contacts->firstWhere('is_primary', true)->value ?? $contacts->first()?->value;
+            }
+
+            return $participant->contactMethodsOfType($key)->where('is_primary', true)->value('value')
+                ?? $participant->contactMethodsOfType($key)->value('value');
+        });
 
         return is_string($value) && $value !== '' ? $value : null;
     }

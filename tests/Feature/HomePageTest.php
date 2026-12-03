@@ -167,7 +167,7 @@ it('loads the stats component', function () {
     Institution::factory()->count(2)->create();
     Reference::factory()->count(4)->create();
 
-    Livewire::test('home.stats')
+    Livewire::withoutLazyLoading()->test('home.stats')
         ->assertSee('Majlis')
         ->assertSee('Penceramah')
         ->assertSee('Institusi')

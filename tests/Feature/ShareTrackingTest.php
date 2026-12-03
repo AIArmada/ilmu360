@@ -27,12 +27,14 @@ use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\SavedSearches\EntryPoints\Livewire\Pages\SavedSearchesIndex;
+use App\Features\ShareTracking\Api\BrowserSelectionWriter;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
 use App\Features\ShareTracking\Api\Enums\ShareSubjectType;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\EntryPoints\Livewire\Pages\DakwahIndex;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
+use App\Features\ShareTracking\Persistence\CommittedVisitLookup;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Services\ShareTrackingAnalyticsService;
 use App\Models\User;
@@ -40,6 +42,7 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 use Database\Seeders\PermissionSeeder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -1946,4 +1949,50 @@ test('share redirect route records outbound provider clicks without visitor visi
         'channel' => 'whatsapp',
         'touchpoint_type' => 'outbound_share',
     ]);
+});
+
+test('deduplicated passive navigation does not acquire browser selection locks', function (): void {
+    $cookie = shareLandingCookie($this, $this->sharer, route('events.index'));
+    $request = Request::create(route('institutions.index'), 'GET');
+    $request->cookies->set((string) config('share-tracking.cookie.name'), $cookie);
+    $request->setRouteResolver(fn () => app('router')->getRoutes()->match($request));
+    $context = ShareRequestContext::fromRequest($request);
+
+    $service = app(AffiliatesShareTrackingService::class);
+    $first = $service->captureRequest($context);
+    $visits = AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->count();
+
+    expect($first)->not->toBeNull()
+        ->and($visits)->toBe(2);
+
+    $browserSelections = Mockery::mock(BrowserSelectionWriter::class);
+    $browserSelections->shouldNotReceive('lockExisting');
+    $service = app()->make(AffiliatesShareTrackingService::class, ['browserSelections' => $browserSelections]);
+
+    expect($service->captureRequest($context))->toBe($first)
+        ->and(AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->count())->toBe($visits);
+});
+
+test('committed visit hints cannot suppress missing or expired database visits', function (): void {
+    shareLandingCookie($this, $this->sharer, route('events.index'));
+    config()->set('share-tracking.visit_cache_store', 'array');
+
+    $visit = AffiliateTouchpoint::query()->where('touchpoint_type', 'visit')->firstOrFail();
+    $browserKey = (string) $visit->visitor_key;
+    $linkId = (string) $visit->affiliate_link_id;
+    $url = (string) $visit->url;
+    $key = 'share:committed-visit:'.hash('sha256', serialize([$browserKey, $linkId, $url]));
+    $lookup = app(CommittedVisitLookup::class);
+
+    Cache::store('array')->put($key, 'invalid-uuid', 300);
+    expect($lookup->exists($browserKey, $linkId, $url))->toBeTrue();
+
+    Cache::store('array')->put($key, (string) $visit->getKey(), 300);
+    expect($lookup->exists($browserKey, $linkId, $url))->toBeTrue();
+
+    $visit->update(['touched_at' => now()->subMinutes(6)]);
+    expect($lookup->exists($browserKey, $linkId, $url))->toBeFalse();
+
+    $visit->delete();
+    expect($lookup->exists($browserKey, $linkId, $url))->toBeFalse();
 });

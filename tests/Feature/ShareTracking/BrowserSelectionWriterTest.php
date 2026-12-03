@@ -31,13 +31,14 @@ it('accepts and clears the browser selection through scalar ids', function (): v
     $selectionId = $action->lockOrCreate('browser-key');
     $attributionId = (string) Str::uuid();
 
-    $action->accept($selectionId, $attributionId);
+    $acceptedAt = now()->subMinute()->toImmutable()->startOfSecond();
+    $action->accept($selectionId, $attributionId, $acceptedAt);
 
     $selection = ShareBrowserSelection::query()->findOrFail($selectionId);
 
     expect($action->currentAttributionId($selectionId))->toBe($attributionId)
         ->and((string) $selection->current_attribution_id)->toBe($attributionId)
-        ->and($selection->accepted_at)->not->toBeNull();
+        ->and($selection->accepted_at->equalTo($acceptedAt))->toBeTrue();
 
     $action->clear($selectionId, 'browser-key');
 
@@ -52,7 +53,7 @@ it('clears a selection resolved by browser key', function (): void {
     $action = app(LockBrowserSelectionAction::class);
     $selectionId = $action->lockOrCreate('browser-key');
 
-    $action->accept($selectionId, (string) Str::uuid());
+    $action->accept($selectionId, (string) Str::uuid(), now()->toImmutable());
     $action->clear(browserKey: 'browser-key');
 
     $cleared = ShareBrowserSelection::query()->sole();

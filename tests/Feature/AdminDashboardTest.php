@@ -22,6 +22,8 @@ use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     $this->seed(PermissionSeeder::class);
@@ -45,6 +47,8 @@ function getDashboardStats(string $widgetClass): array
 it('renders the admin dashboard with moderation actions before event overview information', function () {
     $administrator = User::factory()->create();
     $administrator->assignRole('super_admin');
+
+    Livewire::withoutLazyLoading();
 
     $this->actingAs($administrator)
         ->get(AdminDashboard::getUrl(panel: 'admin'))
@@ -196,7 +200,17 @@ it('computes approval and event overview dashboard stats from the intended datas
     $featuredEvent->occurrences()->update(['is_featured' => true]);
 
     $approvalStats = getDashboardStats(StatsOverview::class);
-    $overviewStats = getDashboardStats(EventInventoryOverview::class);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $overviewStats = getDashboardStats(EventInventoryOverview::class);
+
+        expect(DB::getQueryLog())->toHaveCount(2);
+    } finally {
+        DB::disableQueryLog();
+    }
 
     expect(collect($approvalStats)->map(fn (Stat $stat): array => [
         'label' => (string) $stat->getLabel(),
@@ -246,4 +260,15 @@ it('computes approval and event overview dashboard stats from the intended datas
                 'value' => 1,
             ],
         ]);
+});
+
+it('returns zero event inventory counts when no public events are active', function (): void {
+    Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => EventVisibility::Private,
+        'starts_at' => now()->addDay(),
+    ]);
+
+    expect(collect(getDashboardStats(EventInventoryOverview::class))->map(fn (Stat $stat): int => (int) $stat->getValue())->all())
+        ->toBe([0, 0, 0]);
 });

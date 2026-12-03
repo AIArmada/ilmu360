@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\ContributionRequestResource;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Models\ContributionRequest;
@@ -17,11 +16,6 @@ class ListContributionRequests extends ListRecords
 {
     #[\Override]
     protected static string $resource = ContributionRequestResource::class;
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     #[\Override]
     protected function getHeaderActions(): array

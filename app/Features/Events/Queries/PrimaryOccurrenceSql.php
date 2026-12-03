@@ -24,6 +24,21 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return new self(self::column($column, $eventsTable));
     }
 
+    public static function forStartsAtSelect(?string $eventsTable = null): self
+    {
+        return new self(self::column('starts_at', $eventsTable).' as primary_starts_at');
+    }
+
+    public static function forPlannerStartsAt(?string $eventsTable = null): self
+    {
+        return new self(self::expression('starts_at', $eventsTable, planner: true));
+    }
+
+    public static function forPlannerStartsAtSelect(?string $eventsTable = null): self
+    {
+        return new self(self::expression('starts_at', $eventsTable, planner: true).' as planner_starts_at');
+    }
+
     public static function forEndInstant(?string $eventsTable = null): self
     {
         return new self(self::endInstant($eventsTable));
@@ -144,7 +159,7 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return "(case when {$groupKeyExists} then {$groupedEffectiveEnd} else {$primaryEffectiveEnd} end)";
     }
 
-    private static function expression(string $selectExpression, ?string $eventsTable = null): string
+    private static function expression(string $selectExpression, ?string $eventsTable = null, bool $planner = false): string
     {
         $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
         $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
@@ -157,7 +172,20 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $publicVisibilities = self::sqlStringList(Event::PUBLIC_SCHEDULE_VISIBILITIES);
         $nowUtc = now()->utc()->format('Y-m-d H:i:s');
         $selectExpression = str_replace('#', $occurrencesTable, $selectExpression);
-        $groupedOccurrence = "(select {$selectExpression} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.status in ({$upcomingStatuses}) and {$occurrencesTable}.visibility in ({$publicVisibilities}) and {$occurrencesTable}.starts_at >= '{$nowUtc}' order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
+        $eligibility = "{$occurrencesTable}.status in ({$upcomingStatuses}) and {$occurrencesTable}.visibility in ({$publicVisibilities})";
+
+        if ($planner) {
+            $excludedStatuses = self::sqlStringList([EventOccurrence::DRAFT, EventOccurrence::ARCHIVED, 'cancelled', 'completed']);
+            $publicParent = "({$eventsTable}.status = 'approved' and {$eventsTable}.visibility in ({$publicVisibilities}))";
+            $eligibility = "(case when {$publicParent} then ({$eligibility}) else {$occurrencesTable}.status not in ({$excludedStatuses}) end)";
+            $groupKeyExists = match ($connection->getDriverName()) {
+                'pgsql' => "jsonb_typeof(({$eventsTable}.metadata)::jsonb->'public_submission_group'->'key') = 'string'",
+                'sqlite' => "json_type({$eventsTable}.metadata, '$.public_submission_group.key') = 'text'",
+                default => throw new InvalidArgumentException('Unsupported event schedule database connection.'),
+            };
+        }
+
+        $groupedOccurrence = "(select {$selectExpression} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$eligibility} and {$occurrencesTable}.starts_at >= '{$nowUtc}' order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
         $managedOccurrence = "(select {$selectExpression} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
 
         return "(case when {$groupKeyExists} then {$groupedOccurrence} else {$managedOccurrence} end)";

@@ -75,11 +75,6 @@ final class Workspace extends Component
 
     public mixed $channelQr = null;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(Organization $organization): void
     {
         $user = auth()->user();

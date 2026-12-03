@@ -36,6 +36,16 @@ $customSchemes = array_values(array_unique($parseList(env('MCP_CUSTOM_SCHEMES'))
 
 return [
 
+    'rate_limits' => [
+        'admin' => ['requests' => 120, 'write' => 30, 'expensive' => 10],
+        'member' => ['requests' => 90, 'write' => 20, 'expensive' => 5],
+    ],
+
+    'image_prompts' => [
+        'max_embedded_bytes' => 6 * 1024 * 1024,
+        'max_image_bytes' => 2 * 1024 * 1024,
+    ],
+
     'redirect_domains' => $redirectDomains,
 
     'custom_schemes' => $customSchemes,

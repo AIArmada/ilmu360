@@ -15,6 +15,7 @@ use Database\Seeders\InspirationSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -383,4 +384,29 @@ it('denies bulk inspiration deletion to moderators and preserves the records', f
         ->assertTableBulkActionHidden('delete');
 
     $this->assertModelExists($inspiration);
+});
+
+it('authorizes every inspiration before toggling its status through the bulk action', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $this->seed(RoleSeeder::class);
+
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $allowed = Inspiration::factory()->create(['status' => 'active']);
+    $denied = Inspiration::factory()->create(['status' => 'active']);
+
+    Gate::before(static function (User $user, string $ability, array $arguments) use ($denied): ?bool {
+        $record = $arguments[0] ?? null;
+
+        return $ability === 'update' && $record instanceof Inspiration && $record->is($denied)
+            ? false
+            : null;
+    });
+
+    Livewire::actingAs($moderator)
+        ->test(ListInspirations::class)
+        ->callTableBulkAction('toggleStatus', [$allowed, $denied]);
+
+    expect((string) $allowed->fresh()->status)->toBe('inactive')
+        ->and((string) $denied->fresh()->status)->toBe('active');
 });

@@ -28,6 +28,8 @@ use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Contracts\HasAddressRelatedEvents;
+use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonInterface;
 use Database\Factories\InstitutionFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -57,7 +59,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, bool>|null $own_facilities
  * @property array<string, bool> $effective_facilities
  */
-class Institution extends Model implements AuditableContract, Followable, HasMedia
+class Institution extends Model implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, PublicSearchIndexable
 {
     public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_institutions_directory_seed';
 
@@ -146,6 +148,9 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
         ]);
     }
 
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = ['names', 'addresses'];
+
     /**
      * @param  Builder<Institution>  $query
      * @return Builder<Institution>
@@ -153,7 +158,21 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
+            ->with(self::SEARCH_INDEX_RELATIONS)
             ->whereIn('institutions.status', InstitutionStatus::publiclyVisibleValues());
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, self>  $models
+     * @return \Illuminate\Support\Collection<int, self>
+     */
+    public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
+    {
+        if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
+            $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
+        }
+
+        return $models;
     }
 
     /**
@@ -498,6 +517,18 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
             ->where('subject_type', $this->getMorphClass());
     }
 
+    /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
+    public function contributionRequests(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
+    }
+
+    /** @return MorphMany<\App\Features\Membership\Models\MembershipApplication, $this> */
+    public function membershipApplications(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('membership_application'), 'subject');
+    }
+
     /**
      * @return MorphMany<Model, $this>
      */
@@ -541,6 +572,11 @@ class Institution extends Model implements AuditableContract, Followable, HasMed
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('cover', 'logo', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('logo')
             ->fit(Fit::Max, 1080, 1080)

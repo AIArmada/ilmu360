@@ -18,7 +18,7 @@ final readonly class SyncEventSearchIndexAction
 
         if ($event->shouldBeSearchable()) {
             $event->searchable();
-        } elseif ($event->wasSearchableBeforeUpdate()) {
+        } else {
             $event->unsearchable();
         }
     }

@@ -44,11 +44,6 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
     use InteractsWithToasts;
     use RestrictsFileUploadsToSchemaComponents;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[Url(as: 'institution')]
     public ?string $institutionId = null;
 

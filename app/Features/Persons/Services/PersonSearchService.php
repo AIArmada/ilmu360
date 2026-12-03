@@ -232,9 +232,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 ->whereIn('status', ['verified', 'pending'])
                 ->select(['id', 'name', 'middle_name', 'family_name', 'searchable_name'])
                 ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch))
-                ->limit($this->engineResolver->resultLimit())
-                ->get();
+                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
 
             return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
         });
@@ -259,21 +257,22 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 $model->qualifyColumn('searchable_name'),
             ])
             ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch))
-            ->limit($this->engineResolver->resultLimit())
-            ->get();
+            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
 
         return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
     }
 
     /**
-     * @param  EloquentCollection<int, Person>  $rows
+     * @param  Builder<Person>  $query
      * @return list<string>
      */
-    private function scoreFuzzyCandidates(EloquentCollection $rows, string $normalizedSearch): array
+    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
     {
-        return array_values($rows
-            ->map(function (Person $person) use ($normalizedSearch): array {
+        return $this->fuzzyMatcher->rankCandidates(
+            $query,
+            min(200, $this->engineResolver->resultLimit()),
+            0.70,
+            fn (EloquentCollection $rows): iterable => $rows->map(function (Person $person) use ($normalizedSearch): array {
                 $candidate = $this->personCandidateSearchableName($person);
 
                 if ($candidate === '') {
@@ -288,12 +287,8 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                         enforceShortQuerySubstringOnTokens: true,
                     ),
                 ];
-            })
-            ->filter(static fn (array $candidate): bool => $candidate['score'] >= 0.70)
-            ->sortByDesc('score')
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+            }),
+        );
     }
 
     /**
@@ -355,12 +350,12 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
 
         if ($this->engineResolver->activeDriver() === 'database') {
             return array_values(Person::search($search)
-                ->query(static function (Builder $query) use ($options, $limit): Builder {
+                ->query(static function (Builder $query) use ($options): Builder {
                     if (($options['filter_by'] ?? null) === 'status:=[verified,pending]') {
                         $query->whereIn('status', ['verified', 'pending']);
                     }
 
-                    return $query->limit($limit);
+                    return $query;
                 })
                 ->get()
                 ->pluck('id')
@@ -375,6 +370,16 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 ...$options,
             ]
             : ['per_page' => $limit, ...$options];
+
+        if ($this->engineResolver->usesTypesense()) {
+            return $this->hitExtractor->collectTypesenseIds(
+                $limit,
+                static fn (int $perPage, int $page): array => Person::search($search)
+                    ->options([...$scoutOptions, 'per_page' => $perPage, 'page' => $page])
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+            );
+        }
 
         $rawResults = Person::search($search)
             ->options($scoutOptions)

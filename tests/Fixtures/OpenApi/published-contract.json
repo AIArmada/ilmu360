@@ -18,11 +18,7 @@
             "meta": {
               "properties": {
                 "request_id": {
-                  "type": [
-                    "string",
-                    "array",
-                    "null"
-                  ]
+                  "type": "string"
                 }
               },
               "required": [
@@ -495,11 +491,7 @@
             "meta": {
               "properties": {
                 "request_id": {
-                  "type": [
-                    "string",
-                    "array",
-                    "null"
-                  ]
+                  "type": "string"
                 }
               },
               "required": [
@@ -830,11 +822,7 @@
                   "type": "object"
                 },
                 "request_id": {
-                  "type": [
-                    "string",
-                    "array",
-                    "null"
-                  ]
+                  "type": "string"
                 }
               },
               "required": [
@@ -1235,11 +1223,7 @@
             "meta": {
               "properties": {
                 "request_id": {
-                  "type": [
-                    "string",
-                    "array",
-                    "null"
-                  ]
+                  "type": "string"
                 }
               },
               "required": [

@@ -1,6 +1,8 @@
 <?php
 
+use App\Features\Ai\EntryPoints\Filament\Resources\AiModelPricings\Tables\AiModelPricingsTable;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Pages\ListAiUsageLogs;
+use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Tables\AiUsageLogsTable;
 use App\Features\Ai\Models\AiModelPricing;
 use App\Features\Ai\Models\AiUsageLog;
 use App\Models\User;
@@ -259,7 +261,7 @@ it('loads the accounts for the AI usage log user column in one query', function 
         ]);
     }
 
-    $table = Livewire::actingAs($administrator)->test(ListAiUsageLogs::class);
+    $table = Livewire::actingAs($administrator)->test(ListAiUsageLogs::class)->call('loadTable');
     $columns = collect($table->get('tableColumns'))
         ->map(function (array $column): array {
             if ($column['label'] === 'User') {
@@ -283,6 +285,125 @@ it('loads the accounts for the AI usage log user column in one query', function 
         );
 
         expect($accountQueries)->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+    }
+});
+
+it('memoizes each AI usage filter independently within a request', function (): void {
+    AiUsageLog::query()->create([
+        'invocation_id' => 'filter-usage',
+        'operation' => 'agent_prompt',
+        'provider' => 'openai',
+        'model' => 'gpt-test',
+    ]);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        for ($iteration = 0; $iteration < 2; $iteration++) {
+            expect(AiUsageLogsTable::filterOptions('operation'))->toBe(['agent_prompt' => 'Agent Prompt'])
+                ->and(AiUsageLogsTable::filterOptions('provider'))->toBe(['openai' => 'openai'])
+                ->and(AiUsageLogsTable::filterOptions('model'))->toBe(['gpt-test' => 'gpt-test']);
+        }
+
+        expect(DB::getQueryLog())->toHaveCount(3);
+    } finally {
+        DB::disableQueryLog();
+    }
+});
+
+it('does not settle a partial price when a consumed token bucket is unpriced', function (): void {
+    AiModelPricing::query()->create([
+        'provider' => 'openai',
+        'model_pattern' => 'partial-price-test',
+        'operation' => 'agent_prompt',
+        'currency' => 'USD',
+        'input_per_million' => 2.0,
+        'status' => 'active',
+        'priority' => 10,
+    ]);
+
+    $resolution = app(App\Features\Ai\Services\AiCostResolver::class)->resolve(
+        'agent_prompt',
+        'openai',
+        'partial-price-test',
+        [
+            'input_tokens' => 100,
+            'output_tokens' => 100,
+            'cache_write_input_tokens' => null,
+            'cache_read_input_tokens' => null,
+            'reasoning_tokens' => null,
+        ],
+    );
+
+    expect($resolution['cost_usd'])->toBeNull();
+});
+
+it('does not interpret non-USD pricing as USD or settle invalid charges', function (): void {
+    $resolver = app(App\Features\Ai\Services\AiCostResolver::class);
+    $tokens = [
+        'input_tokens' => 100,
+        'output_tokens' => 100,
+        'cache_write_input_tokens' => null,
+        'cache_read_input_tokens' => null,
+        'reasoning_tokens' => null,
+    ];
+
+    AiModelPricing::query()->create([
+        'provider' => 'openai',
+        'model_pattern' => 'currency-price-test',
+        'operation' => 'agent_prompt',
+        'currency' => 'MYR',
+        'input_per_million' => 2.0,
+        'output_per_million' => 6.0,
+        'status' => 'active',
+    ]);
+
+    expect($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens)['cost_usd'])->toBeNull()
+        ->and($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens, ['cost' => -1])['cost_usd'])->toBeNull();
+
+    AiModelPricing::query()->create([
+        'provider' => 'openai',
+        'model_pattern' => 'currency-price-test',
+        'operation' => 'agent_prompt',
+        'currency' => 'USD',
+        'input_per_million' => 2.0,
+        'output_per_million' => 6.0,
+        'per_request' => -0.0001,
+        'status' => 'active',
+    ]);
+
+    expect($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens)['cost_usd'])->toBeNull();
+
+    AiModelPricing::query()->where('model_pattern', 'currency-price-test')->where('currency', 'USD')->update(['per_request' => 0]);
+
+    expect($resolver->resolve('agent_prompt', 'openai', 'currency-price-test', $tokens)['cost_usd'])->toBe(0.0008);
+});
+
+it('memoizes each AI pricing filter independently within a request', function (): void {
+    foreach (['gpt-one', 'gpt-two'] as $model) {
+        AiModelPricing::query()->create([
+            'provider' => 'openai',
+            'model_pattern' => $model,
+            'operation' => 'agent_prompt',
+            'currency' => 'USD',
+            'status' => 'active',
+            'priority' => 10,
+        ]);
+    }
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        for ($iteration = 0; $iteration < 2; $iteration++) {
+            expect(AiModelPricingsTable::filterOptions('provider'))->toBe(['openai' => 'openai'])
+                ->and(AiModelPricingsTable::filterOptions('operation'))->toBe(['agent_prompt' => 'Agent Prompt']);
+        }
+
+        expect(DB::getQueryLog())->toHaveCount(2);
     } finally {
         DB::disableQueryLog();
     }

@@ -686,3 +686,25 @@ function eventImageGenerationMemberContext(): array
 
     return [$member, $institution];
 }
+
+it('bounds embedded event image bytes while retaining reference asset links', function (): void {
+    [$event] = eventImageGenerationEventFixture();
+    config()->set('mcp.image_prompts.max_embedded_bytes', 1);
+
+    $harness = new class
+    {
+        use BuildsEventImagePrompt;
+
+        /** @return array<int, Response> */
+        public function messages(Event $event): array
+        {
+            return $this->buildEventImagePromptMessages($event, 'cover', ['max_reference_media' => 4]);
+        }
+    };
+
+    $responses = $harness->messages($event);
+    $text = $responses[0]->content()->toArray();
+
+    expect($responses)->toHaveCount(1)
+        ->and($text['text'])->toContain('fallback reference assets');
+});

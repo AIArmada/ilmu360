@@ -179,7 +179,6 @@ it('allows authenticated users to follow and unfollow a speaker from the directo
         ->assertSee('aria-label="Ikuti"', false)
         ->assertSee('wire:click.stop.prevent="toggleFollow(\''.$person->id.'\')"', false)
         ->call('toggleFollow', (string) $person->id)
-        ->assertSet('followingPersonIds', [(string) $person->id])
         ->assertSee('data-follow-state="following"', false)
         ->assertSee('aria-pressed="true"', false);
 
@@ -187,7 +186,6 @@ it('allows authenticated users to follow and unfollow a speaker from the directo
 
     $component
         ->call('toggleFollow', (string) $person->id)
-        ->assertSet('followingPersonIds', [])
         ->assertSee('data-follow-state="not-following"', false)
         ->assertSee('aria-pressed="false"', false);
 
@@ -205,7 +203,6 @@ it('hydrates an existing speaker follow in the directory card', function () {
 
     Livewire::actingAs($user)
         ->test('pages.persons.index')
-        ->assertSet('followingPersonIds', [(string) $person->id])
         ->assertSee('data-follow-state="following"', false)
         ->assertSee('aria-pressed="true"', false)
         ->assertSee('fill="currentColor"', false);

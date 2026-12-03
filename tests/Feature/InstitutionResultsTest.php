@@ -24,7 +24,6 @@ it('allows authenticated users to follow and unfollow an institution from the di
         ->assertSee('aria-label="Ikuti"', false)
         ->assertSee('wire:click.stop.prevent="toggleFollow(\''.$institution->id.'\')"', false)
         ->call('toggleFollow', (string) $institution->id)
-        ->assertSet('followingInstitutionIds', [(string) $institution->id])
         ->assertSee('data-follow-state="following"', false)
         ->assertSee('aria-pressed="true"', false)
         ->assertSee('fill="currentColor"', false);
@@ -33,7 +32,6 @@ it('allows authenticated users to follow and unfollow an institution from the di
 
     $component
         ->call('toggleFollow', (string) $institution->id)
-        ->assertSet('followingInstitutionIds', [])
         ->assertSee('data-follow-state="not-following"', false)
         ->assertSee('aria-pressed="false"', false);
 
@@ -51,7 +49,6 @@ it('hydrates an existing institution follow in the directory card', function () 
 
     Livewire::actingAs($user)
         ->test('pages.institutions.index')
-        ->assertSet('followingInstitutionIds', [(string) $institution->id])
         ->assertSee('data-follow-state="following"', false)
         ->assertSee('aria-pressed="true"', false)
         ->assertSee('fill="currentColor"', false);

@@ -111,3 +111,48 @@ it('supports fuzzy venue search in the public directory', function (): void {
         ->assertSuccessful()
         ->assertSee('Dewan Riyadhus Solihin');
 });
+
+it('keeps same-name venues in stable order across directory and search pages', function (): void {
+    $venues = collect(range(1, 3))->map(static fn (int $index): Venue => Venue::factory()->create([
+        'name' => 'Dewan Pagination Identical',
+        'slug' => 'dewan-pagination-identical-'.$index,
+        'venue_type' => VenueType::Dewan,
+        'status' => 'verified',
+    ]));
+    $expected = $venues->pluck('id')->sort()->values()->all();
+    $directory = app(VenueDirectoryQuery::class);
+
+    foreach ([[null, null], ['Pagination Identical', null], ['Pagination Identical', VenueType::Dewan->value]] as [$search, $type]) {
+        $actual = [];
+
+        foreach (range(1, 3) as $page) {
+            $result = $directory->paginate(
+                search: $search,
+                countryId: null,
+                stateId: null,
+                venueType: $type,
+                page: $page,
+                perPage: 1,
+            );
+
+            expect($result->total())->toBe(3);
+            $actual = array_merge($actual, collect($result->items())->pluck('id')->all());
+        }
+
+        expect($actual)->toBe($expected);
+    }
+});
+
+it('retains fuzzy venue matches beyond the configured search batch size', function (): void {
+    config()->set('discovery.search.result_limit', 50);
+
+    $venues = collect(range(1, 51))->map(static fn (int $index): Venue => Venue::factory()->create([
+        'name' => 'Dewan Samadx',
+        'slug' => 'dewan-samadx-'.$index,
+        'status' => 'verified',
+    ]));
+
+    $ids = app(VenueSearchService::class)->publicFuzzySearchIds('Dewan Samadx');
+
+    expect($ids)->toBe($venues->pluck('id')->sort()->values()->all());
+});

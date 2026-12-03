@@ -80,7 +80,7 @@
                     $cardInstitutionImageUrl = $institution->public_cover_url !== ''
                         ? $institution->public_cover_url
                         : ($institution->public_logo_url !== '' ? $institution->public_logo_url : null);
-                    $isFollowing = in_array((string) $institution->getKey(), $this->followingInstitutionIds, true);
+                    $isFollowing = isset($this->followingCardIds[(string) $institution->getKey()]);
                 @endphp
                 <article wire:key="institution-{{ $institution->id }}" class="living-majlis-card group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-emerald-200 transition-[border-color,background-color,box-shadow,transform] duration-300 hover:-translate-y-1.5 hover:border-amber-200 hover:bg-amber-100 hover:shadow-[0_22px_50px_-28px_rgba(217,165,20,0.40)]">
                     <a href="{{ route('institutions.show', $institution) }}" wire:navigate class="flex flex-1 flex-col after:absolute after:inset-0">
@@ -148,14 +148,7 @@
                             <flux:icon.calendar class="size-3.5 text-emerald-500" />
                             {{ $institution->events_count }} {{ __('Upcoming Events') }}
                         </span>
-                        <livewire:components.directory-card-follow
-                            subject-type="institution"
-                            :subject-id="(string) $institution->getKey()"
-                            :is-following="$isFollowing"
-                            :refresh-listing="(bool) $this->followed_only"
-                            :return-url="route('institutions.index', absolute: false)"
-                            :key="'directory-follow-institution-'.$institution->getKey().'-'.(int) $isFollowing.'-'.(int) $this->followed_only.'-'.md5(route('institutions.index', absolute: false))"
-                        />
+                        <x-directory-follow-button :subject-id="(string) $institution->getKey()" :is-following="$isFollowing" follow-icon="institution" />
                     </div>
                 </article>
             @endforeach

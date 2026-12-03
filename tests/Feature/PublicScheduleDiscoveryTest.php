@@ -5,12 +5,14 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
-use App\Features\Discovery\Services\EventSearchService;
+use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
+use App\Features\Events\EntryPoints\Livewire\Pages\Occurrence;
+use App\Features\Events\EntryPoints\Livewire\Pages\Session;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Queries\PostgresEventDiscovery;
@@ -592,7 +594,7 @@ it('does not render stale search ids from the discovery fallback or nearby path'
         total: 1,
     );
 
-    $this->mock(EventSearchService::class, function (MockInterface $mock) use ($hitIds): void {
+    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($hitIds): void {
         $mock->shouldReceive('searchIds')->once()->andReturn($hitIds);
         $mock->shouldReceive('searchNearbyIds')->once()->andReturn($hitIds);
     });
@@ -665,4 +667,71 @@ it('revalidates public state between fact selection and final hydration', functi
     $event->updateQuietly(['visibility' => 'private']);
 
     expect(app(PostgresEventDiscovery::class)->hydrateScheduleEvents($facts->eventIds))->toBeEmpty();
+});
+
+it('starts fallback candidate paging at page one and continues past stale search hits', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Complete Candidate Programme',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $id = (string) $event->getKey();
+
+    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($id): void {
+        $mock->shouldReceive('searchIds')->once()
+            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 1)
+            ->andReturn(new EventSearchHitIds([], total: 0, candidateTotal: 101));
+        $mock->shouldReceive('searchIds')->once()
+            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 2)
+            ->andReturn(new EventSearchHitIds([$id], total: 101, candidateTotal: 101));
+    });
+
+    request()->query->set('page', 2);
+
+    $page = app(PublicScheduleDiscoveryService::class)->search(
+        query: 'Zqxv Jkqz',
+        filters: ['time_scope' => 'all'],
+        perPage: 1,
+    );
+
+    expect($page->total())->toBe(1)
+        ->and($page->currentPage())->toBe(2)
+        ->and($page->items())->toBeEmpty();
+});
+
+it('denies occurrence and session Livewire actions when the selected public schedule becomes private', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Schedule Visibility Revocation',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $occurrence = $event->occurrences()->firstOrFail();
+    $occurrence->update(['slug' => 'revoked-date']);
+    $session = app(CreateEventSessionAction::class)->handle($occurrence, [
+        'title' => 'Revoked Session',
+        'slug' => 'revoked-session',
+        'starts_at' => now()->addDays(2)->addHour(),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    $datePage = Livewire::test(Occurrence::class, [
+        'event' => $event,
+        'occurrenceSlug' => 'revoked-date',
+    ])->assertStatus(200);
+    $sessionPage = Livewire::test(Session::class, [
+        'event' => $event,
+        'occurrenceSlug' => 'revoked-date',
+        'sessionSlug' => 'revoked-session',
+    ])->assertStatus(200);
+
+    $session->updateQuietly(['visibility' => 'private']);
+    $sessionPage->call('toggleGoing')->assertStatus(404);
+
+    $occurrence->updateQuietly(['visibility' => 'private']);
+    $datePage->call('toggleGoing')->assertStatus(404);
 });

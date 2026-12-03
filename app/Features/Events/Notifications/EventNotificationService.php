@@ -439,9 +439,9 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     {
         $now ??= CarbonImmutable::now('UTC');
 
-        $this->dispatchReminderWindow($now, NotificationTrigger::Reminder24Hours, $now->addHours(24), $now->addHours(24)->addMinutes(15));
-        $this->dispatchReminderWindow($now, NotificationTrigger::Reminder2Hours, $now->addHours(2), $now->addHours(2)->addMinutes(15));
-        $this->dispatchReminderWindow($now, NotificationTrigger::CheckinOpen, $now->addHours(2), $now->addHours(2)->addMinutes(15), checkinOpen: true);
+        $this->dispatchReminderWindow(NotificationTrigger::Reminder24Hours, $now->addHours(24), $now->addHours(24)->addMinutes(15));
+        $this->dispatchReminderWindow(NotificationTrigger::Reminder2Hours, $now->addHours(2), $now->addHours(2)->addMinutes(15));
+        $this->dispatchReminderWindow(NotificationTrigger::CheckinOpen, $now->addHours(2), $now->addHours(2)->addMinutes(15));
     }
 
     /**
@@ -904,11 +904,9 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     }
 
     protected function dispatchReminderWindow(
-        CarbonImmutable $now,
         NotificationTrigger $trigger,
         CarbonImmutable $windowStart,
         CarbonImmutable $windowEnd,
-        bool $checkinOpen = false,
     ): void {
         $events = Event::query()
             ->whereNotNull('published_at')
@@ -920,12 +918,12 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
                 $windowStart->utc()->toDateTimeString(),
                 $windowEnd->utc()->toDateTimeString(),
             ])
-            ->get();
+            ->lazyById(100);
 
         foreach ($events as $event) {
-            $users = $this->trackedReminderUsers($event, $checkinOpen);
+            $userIds = $this->trackedReminderUserIds($event);
 
-            if ($users->isEmpty()) {
+            if ($userIds === []) {
                 continue;
             }
 
@@ -941,34 +939,40 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
                 default => 'notifications.messages.checkin_open.body',
             };
 
-            $this->dispatchForUsers($users, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
-                user: $user,
-                trigger: $trigger,
-                titleKey: $titleKey,
-                titleParams: ['title' => $event->title],
-                bodyKey: $bodyKey,
-                bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
-                actionUrl: route('events.show', $event),
-                entityType: Event::class,
-                entityId: $event->id,
-                priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
-                fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$event->starts_at?->timestamp,
-                bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
-            ));
+            foreach (array_chunk($userIds, 200) as $chunk) {
+                $users = User::query()->whereKey($chunk)->get();
+
+                $this->dispatchForUsers($users, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
+                    user: $user,
+                    trigger: $trigger,
+                    titleKey: $titleKey,
+                    titleParams: ['title' => $event->title],
+                    bodyKey: $bodyKey,
+                    bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
+                    actionUrl: route('events.show', $event),
+                    entityType: Event::class,
+                    entityId: $event->id,
+                    priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
+                    fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$event->starts_at?->timestamp,
+                    bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
+                ));
+            }
         }
     }
 
-    /**
-     * @return Collection<int, User>
-     */
-    protected function trackedReminderUsers(Event $event, bool $checkinOpen = false): Collection
+    /** @return list<string> */
+    protected function trackedReminderUserIds(Event $event): array
     {
-        return collect()
-            ->merge($event->goingBy()->with('responder')->get()->pluck('responder'))
-            ->merge($this->registeredUsers($event))
-            ->filter(fn (mixed $user): bool => $user instanceof User)
-            ->unique('id')
-            ->values();
+        $goingIds = $event->goingBy()
+            ->where('responder_type', (new User)->getMorphClass())
+            ->pluck('responder_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
+
+        return array_values(array_unique([
+            ...$goingIds,
+            ...$this->registrationNotifications->activeRegistrantUserIds((string) $event->getKey()),
+        ]));
     }
 
     /**

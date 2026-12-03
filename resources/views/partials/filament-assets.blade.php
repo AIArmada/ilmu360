@@ -1,6 +1,6 @@
 @php
     $defaultStyles = ['app', 'filament/filament'];
-    $defaultScripts = ['app', 'filament/support', 'filament/schemas', 'filament/forms', 'filament/actions', 'filament/notifications'];
+    $defaultScripts = ['app', 'aiarmada/commerce-support', 'filament/support', 'filament/schemas', 'filament/forms', 'filament/actions', 'filament/notifications'];
 
     /** @var list<string> $styles */
     $styles = $styles ?? ['filament/filament'];
@@ -11,14 +11,14 @@
     $scriptPackages = array_values(array_diff(array_values(array_unique($scripts)), $defaultScripts));
 @endphp
 
-@if ($stylePackages !== [])
-    @push('head')
-        @filamentStyles($stylePackages)
-    @endpush
-@endif
+@foreach ($stylePackages as $package)
+    @pushOnce('head', 'filament-style-'.$package)
+        @filamentStyles([$package])
+    @endPushOnce
+@endforeach
 
-@if ($scriptPackages !== [])
-    @push('scripts')
-        @filamentScripts($scriptPackages)
-    @endpush
-@endif
+@foreach ($scriptPackages as $package)
+    @pushOnce('scripts', 'filament-script-'.$package)
+        @filamentScripts([$package])
+    @endPushOnce
+@endforeach

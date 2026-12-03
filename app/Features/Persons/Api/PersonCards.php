@@ -14,9 +14,10 @@ interface PersonCards
 {
     /**
      * @param  list<string>  $personIds
+     * @param  list<string>|null  $followingIds
      * @return array<string, array<string, mixed>> Card payloads keyed by person id.
      */
-    public function forIds(array $personIds, ?string $accountId = null): array;
+    public function forIds(array $personIds, ?string $accountId = null, ?array $followingIds = null): array;
 
     /**
      * @return array<string, mixed>|null

@@ -70,6 +70,7 @@ use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Language\Models\Language;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountActor;
+use App\Shared\Contracts\PublicSearchIndexable;
 use BackedEnum;
 use Carbon\CarbonInterface;
 use Database\Factories\EventFactory;
@@ -147,11 +148,12 @@ use Spatie\ModelStates\HasStates;
  * @property-read EventLocation|null $primaryLocation
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventClassification> $classifications
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventSubmission> $submissions
+ * @property-read EventSubmission|null $latestSubmission
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventEscalation> $escalations
  * @property Carbon|null $updated_at
  * @property Carbon|null $created_at
  */
-class Event extends PackageEvent implements AuditableContract, Bookmarkable, OwnerScopeConfigurable, Respondable
+class Event extends PackageEvent implements AuditableContract, Bookmarkable, OwnerScopeConfigurable, PublicSearchIndexable, Respondable
 {
     #[\Override]
     protected $table = 'events';
@@ -764,7 +766,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         app(EventLocations::class)->sync((string) $this->getKey(), $venueId, $spaceIds);
     }
 
-    private function isGroupedSubmission(): bool
+    public function isGroupedSubmission(): bool
     {
         return is_array($this->metadata['public_submission_group'] ?? null)
             && is_string($this->metadata['public_submission_group']['key'] ?? null);
@@ -1139,6 +1141,9 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'institution_id',
             'default_venue_id',
             'published_at',
+            'metadata',
+            'delivery_mode',
+            'timezone',
         ]);
     }
 
@@ -1239,6 +1244,28 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         return $endInstant instanceof CarbonInterface ? $endInstant : null;
     }
 
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = [
+        'institution',
+        'institution.addresses.areaAssignments.area',
+        'venue',
+        'venue.addresses.areaAssignments.area',
+        'primaryLocation',
+        'primaryLocationVenue.addresses.areaAssignments.area',
+        'persons',
+        'keyPeople.person',
+        'personKeyPeople.person',
+        'activeSearchReferences',
+        'classifications',
+        'primaryOccurrence',
+        'occurrences',
+        'displayOccurrence.media',
+        'timeExpressions',
+        'links',
+        'audiences',
+        'languages',
+    ];
+
     /**
      * @param  Builder<Event>  $query
      * @return Builder<Event>
@@ -1246,28 +1273,24 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
-            ->with([
-                'institution',
-                'institution.addresses',
-                'venue',
-                'venue.addresses',
-                'primaryLocation',
-                'primaryLocationVenue.addresses.areaAssignments.area',
-                'persons',
-                'keyPeople.person',
-                'references' => fn ($referenceQuery) => $referenceQuery->active(),
-                'classifications',
-                'primaryOccurrence',
-                'occurrences',
-                'displayOccurrence.media',
-                'timeExpressions',
-                'links',
-                'audiences',
-            ])
+            ->with(self::SEARCH_INDEX_RELATIONS)
             ->whereNotNull('events.published_at')
             ->whereIn('events.status', self::PUBLIC_STATUSES)
             ->where('events.visibility', EventVisibility::Public)
             ->whereHas('occurrences');
+    }
+
+    /**
+     * @param  Collection<int, self>  $models
+     * @return Collection<int, self>
+     */
+    public function makeSearchableUsing(Collection $models): Collection
+    {
+        if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
+            $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
+        }
+
+        return $models;
     }
 
     /**
@@ -1282,25 +1305,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return $this->toScoutDatabaseSearchableArray();
         }
 
-        $this->loadMissing([
-            'institution',
-            'institution.addresses.areaAssignments.area',
-            'venue',
-            'venue.addresses.areaAssignments.area',
-            'primaryLocation',
-            'primaryLocationVenue.addresses.areaAssignments.area',
-            'persons',
-            'keyPeople.person',
-            'classifications',
-            'primaryOccurrence',
-            'displayOccurrence.media',
-            'timeExpressions',
-            'links',
-            'audiences',
-        ]);
-        $this->load([
-            'references' => fn ($referenceQuery) => $referenceQuery->active(),
-        ]);
+        $this->loadMissing(self::SEARCH_INDEX_RELATIONS);
         $locationAddress = $this->resolvedLocationAddress();
         $institution = $this->institution;
         $venue = $this->venue;
@@ -1508,7 +1513,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'issue_tag_ids' => $issueTagIds,
             'taxonomy_term_ids' => $taxonomyTermIds,
             'taxonomy_codes' => $taxonomyCodes,
-            'reference_ids' => $this->references->pluck('id')->values()->all(),
+            'reference_ids' => $this->activeSearchReferences->pluck('id')->values()->all(),
             'person_ids' => $this->personKeyPeople
                 ->pluck('involveable_id')
                 ->filter(fn (mixed $personId): bool => is_string($personId) && $personId !== '')
@@ -1855,6 +1860,15 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             ->orderByPivot('sort_order');
     }
 
+    /** @return BelongsToMany<Reference, $this, EventReferencePivot, 'pivot'> */
+    public function activeSearchReferences(): BelongsToMany
+    {
+        $relation = $this->references();
+        $relation->getQuery()->active();
+
+        return $relation;
+    }
+
     /**
      * Raw package EventReference rows (includes non-catalog links).
      *
@@ -1888,6 +1902,15 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $relation = $this->hasMany(EventSubmission::class);
 
         return $relation;
+    }
+
+    /** @return HasOne<EventSubmission, $this> */
+    public function latestSubmission(): HasOne
+    {
+        return $this->hasOne(EventSubmission::class)
+            ->orderByRaw('created_at desc nulls last')
+            ->orderByDesc('id')
+            ->limit(1);
     }
 
     /**
@@ -2170,6 +2193,11 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('cover', 'poster', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('card')
             ->performOnCollections('cover')
             ->fit(Fit::Crop, 1280, 720)

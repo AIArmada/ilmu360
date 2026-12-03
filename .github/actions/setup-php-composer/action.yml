@@ -40,7 +40,12 @@ runs:
       if: inputs.include-commerce == 'true'
       shell: bash
       run: |
-        git clone --depth 1 https://github.com/AIArmada/commerce.git ../commerce
+        revision=$(cat .github/commerce-revision)
+        git init ../commerce
+        git -C ../commerce remote add origin https://github.com/AIArmada/commerce.git
+        git -C ../commerce fetch --depth 1 origin "$revision"
+        git -C ../commerce checkout --detach FETCH_HEAD
+        test "$(git -C ../commerce rev-parse HEAD)" = "$revision"
         test -f ../commerce/packages/commerce-support/composer.json
 
     - name: Setup PHP
@@ -63,7 +68,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
 
     - name: Restore Composer dependencies cache
@@ -71,7 +76,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock') }}
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
 
     - name: Install Composer dependencies

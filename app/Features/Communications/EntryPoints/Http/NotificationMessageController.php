@@ -2,7 +2,6 @@
 
 namespace App\Features\Communications\EntryPoints\Http;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Communications\Api\NotificationCatalog;
 use App\Features\Communications\Api\NotificationInboxManagement;
 use App\Features\Communications\Api\NotificationInboxMessageSnapshot;
@@ -18,11 +17,6 @@ use Illuminate\Http\Request;
 #[Group('Notification Inbox', 'Authenticated inbox endpoints for listing notification messages and marking them as read.')]
 class NotificationMessageController
 {
-    public function __construct()
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[Endpoint(
         title: 'List notification messages',
         description: 'Returns the authenticated user\'s inbox-visible notification messages with filtering and pagination support.',

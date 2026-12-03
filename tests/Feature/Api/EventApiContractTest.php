@@ -263,6 +263,19 @@ it('filters events by package area assignments', function () {
     expect($subdistrictEventIds)
         ->toContain($districtMatch->id)
         ->not()->toContain($subdistrictNonMatch->id);
+
+    $combined = $this->getJson('/api/v1/events?'.http_build_query([
+        'filter' => [
+            'area_assignments' => [
+                'administrative_district' => $district->getKey(),
+                'administrative_subdivision' => $subdistrictA->getKey(),
+            ],
+        ],
+    ]))->assertOk();
+
+    expect(collect($combined->json('data'))->pluck('id')->all())
+        ->toContain($districtMatch->id)
+        ->not()->toContain($subdistrictNonMatch->id);
 });
 
 it('interprets starts_after filter in the user timezone', function () {

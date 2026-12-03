@@ -3,8 +3,8 @@
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Platform\Search\ReconcileSearchIndexJob;
 use Illuminate\Support\Facades\Queue;
-use Laravel\Scout\Jobs\MakeSearchable;
 
 it('queues person reindexing when a person address changes', function () {
     Queue::fake();
@@ -21,9 +21,7 @@ it('queues person reindexing when a person address changes', function () {
         'line1' => 'Jalan Baru 1',
     ]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (Person $model): bool => $model->is($person)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($person));
 });
 
 it('queues institution and related event reindexing when an institution address changes', function () {
@@ -47,11 +45,7 @@ it('queues institution and related event reindexing when an institution address 
         'line1' => 'Jalan Baru 2',
     ]);
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Institution && $model->is($institution)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($institution));
 
-    Queue::assertPushed(MakeSearchable::class, fn (MakeSearchable $job): bool => $job->models->contains(
-        fn (mixed $model): bool => $model instanceof Event && $model->is($event)
-    ));
+    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($event));
 });

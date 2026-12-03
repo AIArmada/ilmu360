@@ -48,7 +48,7 @@ final readonly class VenueDirectoryQuery
 
         if ($normalizedSearch === null) {
             $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $parsedBounds, $normalizedPolygon)
-                ->orderBy('venues.name');
+                ->orderBy('venues.name')->orderBy('venues.id');
 
             $paginator = $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
             $this->attachEventCounts($paginator->items());
@@ -148,7 +148,7 @@ final readonly class VenueDirectoryQuery
 
         $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
         $query = $this->searchService->applyPublicSearch($query, $search)
-            ->orderBy('venues.name');
+            ->orderBy('venues.name')->orderBy('venues.id');
 
         return $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
     }
@@ -314,8 +314,10 @@ final readonly class VenueDirectoryQuery
     ): Builder {
         $morphType = (new Venue)->getMorphClass();
 
+        $columns = $withDistanceProjection ? ['venues.id', 'venues.parent_venue_id', 'venues.name', 'venues.slug', 'venues.venue_type', 'venues.status', 'venues.visibility', 'venues.verified_at', 'venues.verified_by'] : ['venues.id'];
+
         if ($withDistanceProjection) {
-            $query->select('venues.*');
+            $query->select($columns);
         }
 
         if ($bounds !== null) {
@@ -352,7 +354,7 @@ final readonly class VenueDirectoryQuery
                     $longitude,
                     $radiusKm,
                     'venue_spatial',
-                    $withDistanceProjection ? ['venues.*'] : ['venues.id'],
+                    $columns,
                 );
 
                 if (! $withDistanceProjection) {
@@ -367,7 +369,7 @@ final readonly class VenueDirectoryQuery
                     $latitude,
                     $longitude,
                     'venue_distance',
-                    ['venues.*'],
+                    $columns,
                 );
             }
         }
@@ -465,7 +467,7 @@ final readonly class VenueDirectoryQuery
             ->whereIn('venues.id', $orderedIds);
 
         if ($useDirectoryOrder) {
-            $scopedQuery->orderBy('venues.name');
+            $scopedQuery->orderBy('venues.name')->orderBy('venues.id');
         }
 
         $scopedIds = $scopedQuery

@@ -28,6 +28,7 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         ?float $latitude = null,
         ?float $longitude = null,
         ?float $radiusKm = null,
+        ?int $page = null,
     ): EventDiscoveryCriteria {
         $normalizedFilters = $this->normalizeFilters($filters);
         $normalizedText = $this->normalizeText($text);
@@ -61,7 +62,7 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             latitude: $latitude,
             longitude: $longitude,
             radiusKm: $radiusKm,
-            page: Paginator::resolveCurrentPage(),
+            page: max(1, $page ?? Paginator::resolveCurrentPage()),
             perPage: $perPage,
             requiresDatabaseFiltering: $this->requiresDatabaseFiltering($normalizedFilters),
             filters: $normalizedFilters,

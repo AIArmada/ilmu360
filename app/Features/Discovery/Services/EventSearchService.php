@@ -60,9 +60,10 @@ class EventSearchService implements EventSearchReader
         ?string $query = null,
         array $filters = [],
         int $perPage = 20,
-        string $sort = 'time'
+        string $sort = 'time',
+        ?int $page = null,
     ): EventSearchHitIds {
-        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort);
+        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, page: $page);
 
         return $this->dispatchDiscoveryReader(
             $criteria,
@@ -221,8 +222,9 @@ class EventSearchService implements EventSearchReader
         array $filters = [],
         int $perPage = 20,
         ?string $query = null,
+        ?int $page = null,
     ): EventSearchHitIds {
-        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, 'distance', $lat, $lng, $radiusKm);
+        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, 'distance', $lat, $lng, $radiusKm, $page);
         $normalizedQuery = $this->normalizeSearchQuery($criteria->text);
 
         if ($normalizedQuery === null) {

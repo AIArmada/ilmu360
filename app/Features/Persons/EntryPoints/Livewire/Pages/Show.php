@@ -63,26 +63,32 @@ class Show extends Component
      */
     private ?array $eventPageData = null;
 
-    public function boot(): void
+    public function mount(Person $person): void
     {
-        OwnerContext::setForRequest(null);
+        $this->person = $person;
+        $this->authorizePerson();
+        $this->loadPersonRelations();
+        $user = auth()->user();
+        $this->isFollowing = $user instanceof User && $user->isFollowing($person);
     }
 
-    public function mount(Person $person): void
+    public function hydrate(): void
+    {
+        $this->authorizePerson();
+        $this->person->unsetRelations();
+    }
+
+    private function authorizePerson(): void
     {
         $user = auth()->user();
         $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
 
         abort_unless(
             ($canBypassVisibility
-                || (in_array((string) $person->status, ['verified', 'pending'], true)
-                    && $person->speaker_status === SpeakerStatus::Active)),
+                || (in_array((string) $this->person->status, ['verified', 'pending'], true)
+                    && $this->person->speaker_status === SpeakerStatus::Active)),
             404
         );
-
-        $this->person = $person;
-        $this->loadPersonRelations();
-        $this->isFollowing = $user instanceof User && $user->isFollowing($person);
     }
 
     public function toggleFollow(): void
@@ -154,7 +160,7 @@ class Show extends Component
             return [];
         }
 
-        return app(EventEngagement::class)->goingEventIds((string) $user->getKey());
+        return app(EventEngagement::class)->goingEventIdsFor((string) $user->getKey(), $this->otherRoleEventIds());
     }
 
     /**
@@ -169,7 +175,15 @@ class Show extends Component
             return [];
         }
 
-        return app(EventEngagement::class)->savedEventIds((string) $user->getKey());
+        return app(EventEngagement::class)->savedEventIdsFor((string) $user->getKey(), $this->otherRoleEventIds());
+    }
+
+    /** @return list<string> */
+    private function otherRoleEventIds(): array
+    {
+        return array_values($this->eventPageData()['other']
+            ->map(static fn (EventKeyPerson $participation): string => (string) $participation->event_id)
+            ->unique()->all());
     }
 
     public function loadMoreUpcoming(): void
@@ -305,8 +319,7 @@ class Show extends Component
             pastLimit: $this->pastPerPage,
             rangeFrom: $range['from'] ?? null,
             rangeTo: $range['to'] ?? null,
-            savedEventIds: $this->savedEventIds(),
-            goingEventIds: $this->goingEventIds(),
+            viewerId: auth()->id() !== null ? (string) auth()->id() : null,
         );
 
         $upcoming = collect($schedule['upcoming']);

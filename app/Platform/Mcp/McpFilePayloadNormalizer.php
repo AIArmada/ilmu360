@@ -216,12 +216,28 @@ final class McpFilePayloadNormalizer
         $decoded = null;
 
         if ($base64 !== null) {
+            $maxEncodedBytes = 4 * (int) ceil($maxSizeBytes / 3);
+
+            if (strlen($base64) > $maxEncodedBytes * 2 + 1024) {
+                throw ValidationException::withMessages([
+                    $field => ['The MCP file descriptor exceeds the maximum upload size.'],
+                ]);
+            }
+
             if (preg_match('/^data:([^;]+);base64,(.*)$/s', $base64, $matches) === 1) {
                 $mimeType ??= $matches[1];
                 $base64 = $matches[2];
             }
 
-            $decoded = base64_decode((string) preg_replace('/\s+/', '', $base64), true);
+            $base64 = (string) preg_replace('/\s+/', '', $base64);
+
+            if (strlen($base64) > $maxEncodedBytes) {
+                throw ValidationException::withMessages([
+                    $field => ['The MCP file descriptor exceeds the maximum upload size.'],
+                ]);
+            }
+
+            $decoded = base64_decode($base64, true);
 
             if (! is_string($decoded)) {
                 Log::debug('mcp.image_upload: base64 decode failed', [

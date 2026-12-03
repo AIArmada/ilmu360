@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Persistence;
 
+use AIArmada\Authz\Features\Authorization\Models\AuthzScope;
 use App\Features\Membership\Api\ScopedMembershipRoleStore;
 use App\Shared\Auth\UserMorphType;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -39,8 +41,36 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
 
     public function restore(array $snapshot): void
     {
-        $this->restoreScopedRoleRows($snapshot['scoped_roles'] ?? []);
-        $this->restoreScopedPermissionRows($snapshot['scoped_permissions'] ?? []);
+        DB::transaction(function () use ($snapshot): void {
+            $roles = $this->rows($snapshot['scoped_roles'] ?? []);
+            $permissions = $this->rows($snapshot['scoped_permissions'] ?? []);
+            $teamKey = $this->permissionTeamKey();
+            $scopeIds = $this->identifiers([...$roles, ...$permissions], $teamKey);
+
+            if ($scopeIds === []) {
+                return;
+            }
+
+            $scopes = AuthzScope::query()
+                ->whereKey($scopeIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->pluck('id')
+                ->mapWithKeys(static fn (string $id): array => [$id => true])
+                ->all();
+
+            $registrar = app(PermissionRegistrar::class);
+            $roles = $this->restorableAssignments('roles', $registrar->pivotRole, $roles, $scopes);
+            $permissions = $this->restorableAssignments('permissions', $registrar->pivotPermission, $permissions, $scopes);
+
+            if ($roles !== []) {
+                DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))->insertOrIgnore($roles);
+            }
+
+            if ($permissions !== []) {
+                DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))->insertOrIgnore($permissions);
+            }
+        });
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
@@ -78,24 +108,64 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
             ->delete();
     }
 
-    private function restoreScopedRoleRows(mixed $rows): void
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, bool>  $scopes
+     * @return list<array<string, mixed>>
+     */
+    private function restorableAssignments(string $definitionTable, string $definitionKey, array $rows, array $scopes): array
     {
-        $records = $this->rows($rows);
+        $teamKey = $this->permissionTeamKey();
+        $records = array_values(array_filter($rows, static function (array $row) use ($teamKey, $scopes): bool {
+            $scopeId = $row[$teamKey] ?? null;
 
-        if ($records !== []) {
-            DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))
-                ->insertOrIgnore($records);
+            return is_string($scopeId) && isset($scopes[$scopeId]);
+        }));
+        $ids = $this->identifiers($records, $definitionKey);
+
+        if ($ids === []) {
+            return [];
         }
+
+        $columns = $definitionTable === 'roles' ? ['id', $teamKey] : ['id'];
+        $definitions = DB::table($this->permissionTable($definitionTable))
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get($columns)
+            ->keyBy('id');
+
+        return array_values(array_filter($records, static function (array $row) use ($definitions, $definitionKey, $definitionTable, $teamKey): bool {
+            $id = $row[$definitionKey] ?? null;
+
+            if (! is_string($id)) {
+                return false;
+            }
+
+            $definition = $definitions->get($id);
+
+            return $definition !== null
+                && ($definitionTable !== 'roles' || $definition->{$teamKey} === null || $definition->{$teamKey} === $row[$teamKey]);
+        }));
     }
 
-    private function restoreScopedPermissionRows(mixed $rows): void
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<string>
+     */
+    private function identifiers(array $rows, string $key): array
     {
-        $records = $this->rows($rows);
+        $ids = [];
 
-        if ($records !== []) {
-            DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))
-                ->insertOrIgnore($records);
+        foreach ($rows as $row) {
+            $id = $row[$key] ?? null;
+
+            if (is_string($id) && Str::isUuid($id)) {
+                $ids[] = $id;
+            }
         }
+
+        return array_values(array_unique($ids));
     }
 
     private function permissionTable(string $tableKey): string

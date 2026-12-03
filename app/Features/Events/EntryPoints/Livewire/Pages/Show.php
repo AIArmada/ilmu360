@@ -66,12 +66,11 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 #[Title('Event Details')]
 class Show extends Component
 {
-    public Event $event;
+    /** @var array<string, bool> */
+    private array $eventOwnership = [];
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
+    #[Locked]
+    public Event $event;
 
     public bool $isSaved = false;
 
@@ -107,7 +106,19 @@ class Show extends Component
 
     public function mount(Event $event): void
     {
+        $this->loadEventPage($event);
+    }
+
+    public function hydrate(): void
+    {
+        $this->loadEventPage($this->event);
+    }
+
+    protected function loadEventPage(Event $event): void
+    {
         $this->authorizeEventView($event);
+        $event->unsetRelations();
+        $this->singleOccurrence = null;
 
         OwnerContext::withOwner(null, function () use ($event): void {
             $publicScheduleScope = $this->publicScheduleScope($event);
@@ -118,8 +129,7 @@ class Show extends Component
             $publicMaterialScope = $this->publicMaterialScope();
             $capacityRegistrationScope = $this->capacityRegistrationScope();
 
-            $event->loadCount(['registrations' => $capacityRegistrationScope]);
-            $event->loadSum(['registrations' => $capacityRegistrationScope], 'total_participants');
+            $this->loadCapacityRegistrationTotals($event);
             $this->registrationsCount = $event->registrations_count;
             $event->load([
                 'media',
@@ -1132,6 +1142,20 @@ class Show extends Component
         };
     }
 
+    protected function loadCapacityRegistrationTotals(Event $event): void
+    {
+        $query = $event->registrations()->getQuery();
+        ($this->capacityRegistrationScope())($query);
+
+        $totals = $query->toBase()
+            ->selectRaw('count(*) as registrations_count, sum(total_participants) as registrations_sum_total_participants')
+            ->first();
+
+        $event->setAttribute('registrations_count', (int) ($totals->registrations_count ?? 0));
+        $event->setAttribute('registrations_sum_total_participants', $totals->registrations_sum_total_participants ?? null);
+        $event->syncOriginalAttributes(['registrations_count', 'registrations_sum_total_participants']);
+    }
+
     protected function capacityRegistrationScope(): \Closure
     {
         return static function (Builder $query): void {
@@ -1204,7 +1228,9 @@ class Show extends Component
             return false;
         }
 
-        return EventSubmission::where('event_id', $event->id)
+        $key = $event->getKey().':'.$user->getKey();
+
+        return $this->eventOwnership[$key] ??= EventSubmission::where('event_id', $event->id)
             ->where('submitter_type', $user->getMorphClass())
             ->where('submitter_id', $user->id)
             ->exists();

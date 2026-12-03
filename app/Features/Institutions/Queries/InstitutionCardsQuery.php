@@ -32,8 +32,9 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
     /**
      * @param  list<string>  $institutionIds
      * @param  array<string, float|int|string>  $distances
+     * @param  list<string>|null  $followingIds
      */
-    public function forIds(array $institutionIds, ?string $accountId = null, array $distances = []): array
+    public function forIds(array $institutionIds, ?string $accountId = null, array $distances = [], ?array $followingIds = null): array
     {
         $institutionIds = array_values(array_unique(array_filter(
             $institutionIds,
@@ -45,8 +46,9 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
         }
 
         $followingIds = $accountId !== null
-            ? $this->subjectFollows->followedSubjectIds($accountId, EngagementSubjectType::Institution)
+            ? ($followingIds ?? $this->subjectFollows->followedSubjectIds($accountId, EngagementSubjectType::Institution))
             : [];
+        $followingLookup = array_fill_keys($followingIds, true);
 
         return Institution::query()
             ->with(['addresses', 'media', 'names'])
@@ -56,7 +58,7 @@ final readonly class InstitutionCardsQuery implements InstitutionCards
             ->mapWithKeys(fn (Institution $institution): array => [
                 (string) $institution->id => $this->toArray(
                     $institution,
-                    in_array((string) $institution->id, $followingIds, true),
+                    isset($followingLookup[(string) $institution->id]),
                     isset($distances[(string) $institution->id]) ? (float) $distances[(string) $institution->id] : null,
                 ),
             ])

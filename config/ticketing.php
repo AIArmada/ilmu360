@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Features\Events\Models\Event;
+
 return [
+    'ticketable_types' => [Event::class],
     'database' => [
         'table_prefix' => env('TICKETING_TABLE_PREFIX', 'ticket_'),
         'json_column_type' => env('TICKETING_JSON_COLUMN_TYPE', 'json'),

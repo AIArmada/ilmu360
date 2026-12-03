@@ -16,6 +16,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Forms\Components\Select;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -328,4 +329,35 @@ it('links membership application evidence to the original file instead of the cr
     expect($html)
         ->toContain((string) $media?->getUrl())
         ->not->toContain('-thumb.webp');
+});
+
+it('batches membership application subjects and reuses their presentation', function (): void {
+    $institutions = Institution::factory()->count(3)->create();
+    $applications = $institutions->map(static fn (Institution $institution): MembershipApplication => MembershipApplication::factory()
+        ->for($institution, 'subject')
+        ->create());
+    $missing = new MembershipApplication;
+    $missing->forceFill(['subject_type' => MemberSubjectType::Institution, 'subject_id' => (string) Illuminate\Support\Str::uuid()]);
+    $applications->push($missing);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        app(MembershipApplicationAdminPresenter::class)->preload($applications);
+        $queries = DB::getQueryLog();
+
+        foreach ($applications as $application) {
+            MembershipApplicationAdminPresenter::subjectTitle($application);
+            MembershipApplicationAdminPresenter::subjectAdminUrl($application);
+            MembershipApplicationAdminPresenter::subjectPublicUrl($application);
+        }
+
+        expect(MembershipApplicationAdminPresenter::subjectTitle($missing))->toBe((string) $missing->subject_id)
+            ->and(MembershipApplicationAdminPresenter::subjectAdminUrl($missing))->toBeNull()
+            ->and(DB::getQueryLog())->toBe($queries)
+            ->and(collect($queries)->filter(static fn (array $query): bool => str_contains($query['query'], 'from "institutions"')))->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+    }
 });

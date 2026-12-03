@@ -14,12 +14,14 @@ Mcp::web('/mcp/admin', AdminServer::class)
     ->middleware([
         'auth:sanctum,api',
         EnsureAdminMcpAccess::class,
+        'throttle:mcp-admin',
     ]);
 
 Mcp::web('/mcp/member', MemberServer::class)
     ->middleware([
         'auth:sanctum,api',
         EnsureMemberMcpAccess::class,
+        'throttle:mcp-member',
     ]);
 
 if (app()->environment(['local', 'testing'])) {

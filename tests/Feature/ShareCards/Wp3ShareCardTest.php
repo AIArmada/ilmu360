@@ -20,6 +20,7 @@ use App\Host\Pango\ShareCards\PangoShareCardRenderer;
 use App\Shared\Media\ShareCards\ShareCardRenderer;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\ShareCards\Wp3ScThrowingPresenter;
@@ -65,7 +66,7 @@ function wp3scPngSize(string $bytes): array
     return [(int) $info[0], (int) $info[1], (string) $info['mime']];
 }
 
-it('publishes reads and removes invalid revision-pinned card files through the Events cache', function (): void {
+it('publishes and reads revision-pinned card files without deleting invalid cache entries', function (): void {
     $cache = app(EventShareCardCache::class);
     $revision = 'a1b2c3d4e5f60718';
     $path = 'share-cards/share-card-'.$revision.'.png';
@@ -79,20 +80,47 @@ it('publishes reads and removes invalid revision-pinned card files through the E
     Storage::disk('public')->put($path, 'invalid');
 
     expect($cache->read($revision))->toBeNull()
-        ->and(Storage::disk('public')->exists($path))->toBeFalse();
+        ->and(Storage::disk('public')->get($path))->toBe('invalid');
+
+    $cache->publish($revision, $bytes);
+
+    expect($cache->read($revision))->toBe($bytes);
 });
 
-it('removes a cached card when storage returns a null read', function (): void {
+it('does not delete a potentially replaced cached card when storage returns a null read', function (): void {
     $revision = 'a1b2c3d4e5f60718';
     $path = 'share-cards/share-card-'.$revision.'.png';
     $disk = Mockery::mock(FilesystemAdapter::class);
-    $disk->shouldReceive('exists')->once()->with($path)->andReturnTrue();
+    $disk->shouldNotReceive('exists');
     $disk->shouldReceive('get')->once()->with($path)->andReturnNull();
-    $disk->shouldReceive('delete')->once()->with($path)->andReturnTrue();
+    $disk->shouldNotReceive('delete');
 
     Storage::shouldReceive('disk')->once()->with('public')->andReturn($disk);
 
     expect(app(EventShareCardCache::class)->read($revision))->toBeNull();
+});
+
+it('falls back without rendering while another worker owns the revision lock', function (): void {
+    config()->set('share-cards.prewarm_on_save', false);
+    $event = wp3scEvent();
+    $occurrence = $this->cards->resolveOccurrence($event, null);
+    $timezone = $this->cards->resolveDisplayTimezone($event);
+    $revision = $this->cards->contentRevision($event, $occurrence, 'ms', $timezone);
+    $lock = Cache::lock("share-card:render:{$revision}", 300);
+
+    expect($lock->get())->toBeTrue();
+
+    $this->mock(ShareCardRenderer::class)->shouldNotReceive('render');
+
+    try {
+        $this->freezeTime(function () use ($event, $occurrence, $timezone, $revision): void {
+            expect($this->cards->renderForRequest($event, $occurrence, 'ms', $timezone))
+                ->toBe(['bytes' => null, 'revision' => $revision, 'cached' => false])
+                ->and(Cache::lock("share-card:render:{$revision}", 300)->get())->toBeFalse();
+        });
+    } finally {
+        $lock->release();
+    }
 });
 
 it('serves a reachable immutable 1200x630 card', function (): void {
@@ -511,26 +539,25 @@ it('uses converted cover art when available', function (): void {
 
 it('prunes stale card files without touching fresh ones', function (): void {
     $disk = Storage::disk('public');
-    $disk->put('share-cards/share-card-old.png', 'old-bytes');
-    $disk->put('share-cards/share-card-new.png', 'new-bytes');
-    // Crashed renders leave .tmp-<pid> partials with no .png suffix.
-    $disk->put('share-cards/share-card-stale.tmp-99999', 'partial-bytes');
-    $disk->put('share-cards/share-card-live.tmp-99998', 'live-bytes');
+    $disk->put('share-cards/share-card-0000000000000001.png', 'old-bytes');
+    $disk->put('share-cards/share-card-0000000000000002.png', 'new-bytes');
+    $disk->put('share-cards/share-card-0000000000000003.png.tmp-00000000-0000-4000-8000-000000000001', 'partial-bytes');
+    $disk->put('share-cards/share-card-0000000000000004.png.tmp-00000000-0000-4000-8000-000000000002', 'live-bytes');
 
-    $oldPath = $disk->path('share-cards/share-card-old.png');
+    $oldPath = $disk->path('share-cards/share-card-0000000000000001.png');
     touch($oldPath, now()->subDays(31)->getTimestamp());
-    touch($disk->path('share-cards/share-card-stale.tmp-99999'), now()->subDays(31)->getTimestamp());
+    touch($disk->path('share-cards/share-card-0000000000000003.png.tmp-00000000-0000-4000-8000-000000000001'), now()->subDays(31)->getTimestamp());
 
     $this->artisan('app:prune-share-cards', ['--dry-run' => true])->assertOk();
 
-    expect($disk->exists('share-cards/share-card-old.png'))->toBeTrue();
+    expect($disk->exists('share-cards/share-card-0000000000000001.png'))->toBeTrue();
 
     $this->artisan('app:prune-share-cards')->assertOk();
 
-    expect($disk->exists('share-cards/share-card-old.png'))->toBeFalse()
-        ->and($disk->exists('share-cards/share-card-new.png'))->toBeTrue()
-        ->and($disk->exists('share-cards/share-card-stale.tmp-99999'))->toBeFalse()
-        ->and($disk->exists('share-cards/share-card-live.tmp-99998'))->toBeTrue();
+    expect($disk->exists('share-cards/share-card-0000000000000001.png'))->toBeFalse()
+        ->and($disk->exists('share-cards/share-card-0000000000000002.png'))->toBeTrue()
+        ->and($disk->exists('share-cards/share-card-0000000000000003.png.tmp-00000000-0000-4000-8000-000000000001'))->toBeFalse()
+        ->and($disk->exists('share-cards/share-card-0000000000000004.png.tmp-00000000-0000-4000-8000-000000000002'))->toBeTrue();
 });
 
 it('pre-warms the default card after event writes', function (): void {
@@ -729,7 +756,7 @@ it('falls back honestly when the card cache read fails', function (): void {
     $url = (string) $this->cards->cardUrl($event);
 
     $disk = Mockery::mock(FilesystemAdapter::class);
-    $disk->shouldReceive('exists')->andThrow(new RuntimeException('wp3 card cache read probe'));
+    $disk->shouldReceive('get')->andThrow(new RuntimeException('wp3 card cache read probe'));
 
     Storage::shouldReceive('disk')->with('public')->andReturn($disk);
 
@@ -848,4 +875,29 @@ it('renders share-card meta urls escaped exactly once for browser parsing', func
 
     expect($ogUrl)->toBe(route('events.show', $event))
         ->and($ogUrl)->toBeUrl();
+});
+
+it('does not prune a share-card revision while it is being rendered', function (): void {
+    $revision = 'a1b2c3d4e5f60718';
+    $path = 'share-cards/share-card-'.$revision.'.png';
+    $disk = Storage::disk('public');
+    $disk->put($path, 'old');
+    $disk->put('share-cards/unrelated.png', 'unrelated');
+    $threshold = now()->subDays(30)->getTimestamp();
+    touch($disk->path($path), $threshold - 1);
+    touch($disk->path('share-cards/unrelated.png'), $threshold - 1);
+
+    $lock = Cache::lock('share-card:render:'.$revision, 300);
+    expect($lock->get())->toBeTrue();
+
+    try {
+        expect(app(EventShareCardCache::class)->pruneOlderThan($threshold, false)->count())->toBe(0)
+            ->and($disk->exists($path))->toBeTrue();
+    } finally {
+        $lock->release();
+    }
+
+    expect(app(EventShareCardCache::class)->pruneOlderThan($threshold, false)->files)->toBe([$path])
+        ->and($disk->exists($path))->toBeFalse()
+        ->and($disk->exists('share-cards/unrelated.png'))->toBeTrue();
 });

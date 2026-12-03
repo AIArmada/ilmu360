@@ -15,18 +15,18 @@ use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScope;
-use App\Features\ShareTracking\Api\FinancialObligationReader;
 use App\Features\ShareTracking\Api\GuestProfilePruner;
 use App\Features\ShareTracking\Api\TrackedShareLinkDetacher;
+use App\Features\ShareTracking\Queries\AffiliateFinancialObligationReader;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePruner
 {
     public function __construct(
-        private FinancialObligationReader $financialObligations,
+        private AffiliateFinancialObligationReader $financialObligations,
         private TrackedShareLinkDetacher $detachTrackedShareLink,
     ) {}
 
@@ -41,16 +41,14 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
 
         $cutoff = now()->subDays($retentionDays);
 
-        $candidates = Affiliate::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->whereNull('owner_type')
-            ->whereNull('owner_id')
+        $candidates = OwnerContext::withOwner(null, fn () => $this->eligibleCandidates(Affiliate::query()
+            ->globalOnly()
             ->where('purpose', ShareTrackingProfile::PURPOSE_SHARE_GUEST)
-            ->where('created_at', '<=', $cutoff)
+            ->where('created_at', '<=', $cutoff))
             ->orderBy('created_at')
             ->orderBy('id')
             ->limit(max(1, $limit))
-            ->get();
+            ->pluck((new Affiliate)->getQualifiedKeyName()));
 
         $pruned = 0;
         $skipped = 0;
@@ -58,8 +56,8 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         foreach ($candidates as $candidate) {
             $deletable = OwnerContext::withOwner(null, fn (): ?Affiliate => DB::transaction(function () use ($candidate, $cutoff, $dryRun): ?Affiliate {
                 $affiliate = Affiliate::query()
-                    ->withoutGlobalScope(OwnerScope::class)
-                    ->whereKey($candidate->getKey())
+                    ->withoutOwnerScope()
+                    ->whereKey($candidate)
                     ->lockForUpdate()
                     ->first();
 
@@ -88,24 +86,26 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         ];
     }
 
+    /**
+     * @param  Builder<Affiliate>  $query
+     * @return Builder<Affiliate>
+     */
+    private function eligibleCandidates(Builder $query): Builder
+    {
+        $affiliateKey = $query->getModel()->getQualifiedKeyName();
+        $claims = AffiliateClaim::query();
+        $conversions = AffiliateConversion::query()->withoutOwnerScope();
+        $fraudSignals = AffiliateFraudSignal::query();
+
+        return $this->financialObligations->withoutNonConversionFinancialRecords($query)
+            ->whereNotExists($claims->selectRaw('1')->whereColumn($claims->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
+            ->whereNotExists($conversions->selectRaw('1')->whereColumn($conversions->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
+            ->whereNotExists($fraudSignals->selectRaw('1')->whereColumn($fraudSignals->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase());
+    }
+
     private function isAbandonedGuestProfile(Affiliate $affiliate): bool
     {
-        if (AffiliateClaim::query()->where('affiliate_id', $affiliate->getKey())->exists()) {
-            return false;
-        }
-
-        if (AffiliateConversion::query()
-            ->withoutGlobalScope(OwnerScope::class)
-            ->where('affiliate_id', $affiliate->getKey())
-            ->exists()) {
-            return false;
-        }
-
-        if (AffiliateFraudSignal::query()->where('affiliate_id', $affiliate->getKey())->exists()) {
-            return false;
-        }
-
-        return ! $this->financialObligations->hasNonConversionFinancialRecords((string) $affiliate->getKey());
+        return $this->eligibleCandidates(Affiliate::query()->withoutOwnerScope()->whereKey($affiliate->getKey()))->exists();
     }
 
     private function deleteAbandonedGuestProfile(Affiliate $affiliate): void

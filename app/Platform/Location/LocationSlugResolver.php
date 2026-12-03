@@ -27,15 +27,13 @@ use Illuminate\Support\Str;
  */
 final class LocationSlugResolver
 {
-    private static ?string $cacheScope = null;
-
     /**
      * @var array<string, array{slugToId: array<string, string>, idToSlug: array<string, string>, options: array<string, string>}>
      */
-    private static array $maps = [];
+    private array $maps = [];
 
     /** @var array<string, array{?string, ?string}> */
-    private static array $slotRoles = [];
+    private array $slotRoles = [];
 
     public function __construct(private readonly SelectionCatalog $catalogCache) {}
 
@@ -354,12 +352,10 @@ final class LocationSlugResolver
     /** @return array{?string, ?string} */
     private function slotRolesForCountry(?string $countryId): array
     {
-        $this->ensureCacheScope();
-
         $key = $countryId ?? 'any';
 
-        if (isset(self::$slotRoles[$key])) {
-            return self::$slotRoles[$key];
+        if (isset($this->slotRoles[$key])) {
+            return $this->slotRoles[$key];
         }
 
         $roles = [null, null];
@@ -389,7 +385,7 @@ final class LocationSlugResolver
             }
         }
 
-        return self::$slotRoles[$key] = $roles;
+        return $this->slotRoles[$key] = $roles;
     }
 
     /**
@@ -451,10 +447,8 @@ final class LocationSlugResolver
      */
     private function mapsFor(string $key, callable $optionsResolver, ?callable $slugResolver = null): array
     {
-        $this->ensureCacheScope();
-
-        if (isset(self::$maps[$key])) {
-            return self::$maps[$key];
+        if (isset($this->maps[$key])) {
+            return $this->maps[$key];
         }
 
         /** @var array{slugToId: array<string, string>, idToSlug: array<string, string>, options: array<string, string>} $map */
@@ -501,23 +495,6 @@ final class LocationSlugResolver
             ];
         });
 
-        return self::$maps[$key] = $map;
-    }
-
-    /**
-     * Reset the per-request memo. Modelled on AddressFields::ensureCacheScope()
-     * so Octane workers do not leak one request's maps into the next.
-     */
-    private function ensureCacheScope(): void
-    {
-        $scope = spl_object_hash(app()).':'.(app()->bound('request') ? spl_object_hash(request()) : 'console');
-
-        if (self::$cacheScope === $scope) {
-            return;
-        }
-
-        self::$cacheScope = $scope;
-        self::$maps = [];
-        self::$slotRoles = [];
+        return $this->maps[$key] = $map;
     }
 }

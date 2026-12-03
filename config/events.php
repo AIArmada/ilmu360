@@ -100,10 +100,6 @@ return [
             ],
         ],
         'enforce_scope_capacity_on_paid_registrations' => (bool) env('EVENTS_ENFORCE_SCOPE_CAPACITY_PAID', false),
-        'inventory' => [
-            'default_location_id' => env('EVENTS_DEFAULT_INVENTORY_LOCATION', 'default'),
-            'auto_register_quotas_on_migrate' => env('EVENTS_AUTO_REGISTER_QUOTAS', true),
-        ],
     ],
 
     'notifications' => [
@@ -113,13 +109,6 @@ return [
             'from_name' => env('EVENTS_WELCOME_FROM_NAME', env('MAIL_FROM_NAME', $appName)),
             'event_name' => env('EVENTS_WELCOME_EVENT_NAME', $appName),
             'brand_name' => env('EVENTS_WELCOME_BRAND_NAME', $appName),
-        ],
-        'ticket' => [
-            'enabled' => (bool) env('EVENTS_TICKET_NOTIFICATION_ENABLED', true),
-            'from_address' => env('EVENTS_TICKET_FROM_ADDRESS', env('MAIL_FROM_ADDRESS', 'hello@example.com')),
-            'from_name' => env('EVENTS_TICKET_FROM_NAME', env('MAIL_FROM_NAME', $appName)),
-            'event_name' => env('EVENTS_TICKET_EVENT_NAME', $appName),
-            'brand_name' => env('EVENTS_TICKET_BRAND_NAME', $appName),
         ],
     ],
 

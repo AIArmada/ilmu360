@@ -8,7 +8,7 @@
     <div class="{{ $seriesCardMediaClass }} rounded-2xl bg-slate-100 relative overflow-hidden flex-shrink-0"
         data-cover-aspect="16:9">
         @if($event->card_image_url)
-            <img src="{{ $event->card_image_url }}"
+            <img src="{{ $event->card_image_url }}" alt="" loading="lazy" decoding="async"
                 class="w-full h-full group-hover:scale-105 transition-transform duration-500 object-cover {{ $isPast ? 'grayscale' : '' }}">
         @else
             <div

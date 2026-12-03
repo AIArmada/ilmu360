@@ -24,6 +24,9 @@ class RateLimitServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RateLimiter::for('mcp-admin', fn (Request $request): array => $this->mcpLimits($request, 'admin'));
+        RateLimiter::for('mcp-member', fn (Request $request): array => $this->mcpLimits($request, 'member'));
+
         // Public search: 30 per minute per IP
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
 
@@ -62,5 +65,64 @@ class RateLimitServiceProvider extends ServiceProvider
 
             return Limit::perMinute(120)->by($identifier);
         });
+    }
+
+    /** @return list<Limit> */
+    private function mcpLimits(Request $request, string $audience): array
+    {
+        $identity = (string) ($request->user()?->getAuthIdentifier() ?? $request->ip());
+        $key = $audience.':'.$identity;
+        $limits = [
+            Limit::perMinute(max(1, (int) config("mcp.rate_limits.{$audience}.requests", 120)))->by($key.':requests'),
+        ];
+        $payload = $request->json()->all();
+        $calls = array_is_list($payload) ? $payload : [$payload];
+        $groups = [];
+
+        foreach ($calls as $call) {
+            if (! is_array($call)) {
+                continue;
+            }
+
+            $params = $call['params'] ?? null;
+            $name = is_array($params) && is_string($params['name'] ?? null) ? $params['name'] : '';
+            $method = $call['method'] ?? null;
+
+            if ($method === 'prompts/get' && str_ends_with($name, '-image-prompt')) {
+                $groups['expensive'] = true;
+
+                continue;
+            }
+
+            if ($method !== 'tools/call') {
+                continue;
+            }
+            $operation = preg_replace('/^(admin|member)-/', '', $name) ?? '';
+            $group = match (true) {
+                str_starts_with($operation, 'batch-'),
+                str_starts_with($operation, 'upload-'),
+                str_contains($operation, 'extract'),
+                $operation === 'read-debug-log' => 'expensive',
+                in_array($operation, ['search', 'fetch'], true),
+                str_starts_with($operation, 'get-'),
+                str_starts_with($operation, 'list-'),
+                str_starts_with($operation, 'find-'),
+                str_starts_with($operation, 'search-'),
+                str_starts_with($operation, 'preview-'),
+                str_starts_with($operation, 'validate-') => 'read',
+                default => 'write',
+            };
+
+            if ($group !== 'read') {
+                $groups[$group] = true;
+            }
+        }
+
+        foreach (array_keys($groups) as $group) {
+            $default = $group === 'expensive' ? 10 : 30;
+            $limits[] = Limit::perMinute(max(1, (int) config("mcp.rate_limits.{$audience}.{$group}", $default)))->by($key.':'.$group);
+        }
+
+        return $limits;
     }
 }

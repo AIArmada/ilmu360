@@ -27,11 +27,6 @@ final readonly class EventObserver implements ShouldHandleEventsAfterCommit
         $this->effects->updated($event);
     }
 
-    public function saved(Event $event): void
-    {
-        $this->effects->saved($event);
-    }
-
     public function deleted(Event $event): void
     {
         $this->effects->deleted($event);

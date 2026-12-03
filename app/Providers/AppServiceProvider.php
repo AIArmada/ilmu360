@@ -28,6 +28,7 @@ use App\Platform\Language\DatabaseLanguageCatalog;
 use App\Platform\Language\EloquentLanguageOptions;
 use App\Platform\Location\Api\AddressCatalog;
 use App\Platform\Location\EloquentAddressCatalog;
+use App\Platform\Location\LocationSlugResolver;
 use App\Platform\Location\VisitorCountryResolver;
 use App\Platform\Mcp\EntryPoints\Http\OAuthRegisterController;
 use App\Platform\Mcp\McpSurfaceRegistry;
@@ -37,11 +38,14 @@ use App\Platform\Media\MediaFileNamer;
 use App\Platform\Models\SlugOrUuidResolver;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
+use App\Platform\Search\ReconcileSearchIndexJob;
 use App\Platform\Telemetry\EntryPoints\ApiDocumentation\MobileTelemetryRequestExampleContributor;
 use App\Platform\Telemetry\ProductSignalRecorder;
 use App\Platform\Telemetry\SignalSchemaRegistry;
 use App\Platform\Time\DefaultUserDateTimeFormatter;
 use App\Platform\Ui\ContentVersionedJs;
+use App\Platform\Ui\Forms\AddressFields;
+use App\Platform\Ui\NavigationBadgeMemo;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Cache\SelectionCatalogCache;
 use App\Shared\Captcha\CaptchaVerifier;
@@ -78,6 +82,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Mcp\Server\Http\Controllers\OAuthRegisterController as McpOAuthRegisterController;
 use Laravel\Passport\Passport;
+use Laravel\Scout\Scout;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use PhpParser\PrettyPrinter;
 use Spatie\MediaLibrary\HasMedia;
@@ -129,7 +134,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(McpSurfaceRegistry::class);
 
         $this->app->bind(SignalRecorder::class, ProductSignalRecorder::class);
-        $this->app->bind(VisitorCountryResolving::class, VisitorCountryResolver::class);
+        $this->app->scoped(\App\Platform\Mcp\McpAuthenticatedUserResolver::class);
+        $this->app->scoped(VisitorCountryResolver::class);
+        $this->app->alias(VisitorCountryResolver::class, VisitorCountryResolving::class);
+        $this->app->scoped(LocationSlugResolver::class);
+        $this->app->scoped(AddressFields::class);
+        $this->app->scoped(NavigationBadgeMemo::class);
         $this->app->bind(UserDateTimeFormatting::class, DefaultUserDateTimeFormatter::class);
         $this->app->bind(MediaCollectionSync::class, EloquentMediaCollectionSync::class);
         $this->app->bind(ApiErrorDetailsEnricher::class, AdminValidateOnlyRemediationEnricher::class);
@@ -154,7 +164,9 @@ class AppServiceProvider extends ServiceProvider
             },
         );
 
-        $this->registerPackageMigrations();
+        if ($this->app->runningInConsole()) {
+            $this->registerPackageMigrations();
+        }
     }
 
     /**
@@ -181,6 +193,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->app->make(RequestExampleRegistry::class)->register(new MobileTelemetryRequestExampleContributor);
+
+        Scout::makeSearchableUsing(ReconcileSearchIndexJob::class);
+        Scout::removeFromSearchUsing(ReconcileSearchIndexJob::class);
 
         PassportKeyProvisioner::ensure();
 

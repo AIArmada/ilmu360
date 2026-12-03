@@ -66,11 +66,6 @@ final class Participants extends Component
 
     public string $attendanceNote = '';
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     public function mount(Event $event): void
     {
         $user = $this->currentUser();

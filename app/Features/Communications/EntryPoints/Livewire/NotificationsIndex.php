@@ -2,7 +2,6 @@
 
 namespace App\Features\Communications\EntryPoints\Livewire;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Communications\Api\NotificationCatalog;
 use App\Features\Communications\Api\NotificationInboxManagement;
 use App\Features\Communications\Api\NotificationInboxMessageSnapshot;
@@ -31,11 +30,6 @@ class NotificationsIndex extends Component
 
     #[Url(as: 'status')]
     public string $status = 'unread';
-
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     public function mount(): void
     {

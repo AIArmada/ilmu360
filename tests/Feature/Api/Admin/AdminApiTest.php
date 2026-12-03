@@ -3979,6 +3979,19 @@ it('rejects batch operations on non-writable resources', function () {
     ])->assertNotFound();
 });
 
+it('rejects invalid admin batch sizes and shapes before processing', function (array $payload) {
+    Sanctum::actingAs(adminApiUser('super_admin'));
+
+    $this->postJson('/api/v1/admin/people/batch', $payload)->assertUnprocessable();
+    $this->putJson('/api/v1/admin/people/batch', $payload)->assertUnprocessable();
+})->with([
+    'missing items' => [[]],
+    'empty items' => [['items' => []]],
+    'oversized batch' => [['items' => array_fill(0, 101, ['payload' => []])]],
+    'non-list items' => [['items' => ['row' => ['payload' => []]]]],
+    'scalar row' => [['items' => ['invalid']]],
+]);
+
 it('rejects unauthenticated batch create requests', function () {
     $this->postJson('/api/v1/admin/people/batch', [
         'items' => [['payload' => ['name' => 'Test']]],

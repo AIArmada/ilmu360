@@ -6,7 +6,6 @@ namespace App\Features\ShareTracking\EntryPoints\Http;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Links\Models\Link;
 use App\Features\ShareTracking\Policies\ShareDestinationPolicy;
 use App\Features\ShareTracking\Services\ShareTrackingUrlService;
@@ -62,7 +61,7 @@ final class ShareRedirectController extends Controller
         }
 
         $shareLink = AffiliateLink::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutGlobalScope('affiliate_owner')
             ->whereKey($tracked->subject_id)
             ->firstOrFail();
 
@@ -132,7 +131,7 @@ final class ShareRedirectController extends Controller
         }
 
         $affiliate = Affiliate::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereKey($link->affiliate_id)
             ->first();
 

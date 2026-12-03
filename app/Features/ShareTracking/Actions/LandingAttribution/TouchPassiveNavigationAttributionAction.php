@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking\Actions\LandingAttribution;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use App\Features\ShareTracking\Api\PassiveNavigationAttributionWriter;
 
 /**
@@ -19,7 +18,7 @@ final readonly class TouchPassiveNavigationAttributionAction implements PassiveN
     public function touchPassiveNavigation(string $attributionId): void
     {
         $attribution = AffiliateAttribution::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereKey($attributionId)
             ->firstOrFail();
 

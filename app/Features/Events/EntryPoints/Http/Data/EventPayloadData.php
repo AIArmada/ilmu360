@@ -31,6 +31,7 @@ use BackedEnum;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
@@ -42,6 +43,15 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class EventPayloadData extends Data
 {
+    /** @var list<string> */
+    private const array REFERENCE_RELATIONS = [
+        'media',
+        'parentReference.parentReference',
+        'authors.titleAssignments.title.category',
+        'parentReference.authors.titleAssignments.title.category',
+        'parentReference.parentReference.authors.titleAssignments.title.category',
+    ];
+
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -210,7 +220,7 @@ class EventPayloadData extends Data
         }
 
         if ($event->relationLoaded('persons')) {
-            $event->persons->loadMissing('media');
+            $event->persons->loadMissing(['media', 'titleAssignments.title.category']);
 
             $payload['persons'] = $event->persons
                 ->map(fn (Person $person): array => EventPersonData::fromModel($person)->toArray())
@@ -238,6 +248,8 @@ class EventPayloadData extends Data
         }
 
         if ($event->relationLoaded('keyPeople')) {
+            $event->keyPeople->loadMissing(['person.media', 'person.titleAssignments.title.category']);
+
             $payload['key_people'] = $event->keyPeople
                 ->map(fn (EventKeyPerson $keyPerson): array => self::serializeKeyPerson($keyPerson))
                 ->values()
@@ -245,7 +257,7 @@ class EventPayloadData extends Data
         }
 
         if ($event->relationLoaded('references')) {
-            $event->references->loadMissing(['media', 'parentReference.parentReference', 'authors.titleAssignments.title.category', 'parentReference.authors.titleAssignments.title.category', 'parentReference.parentReference.authors.titleAssignments.title.category']);
+            $event->references->loadMissing(self::REFERENCE_RELATIONS);
 
             $payload['references'] = $event->references
                 ->values()
@@ -269,6 +281,13 @@ class EventPayloadData extends Data
             $languages = $languageCodes->isEmpty()
                 ? collect()
                 : Language::query()->whereIn('code', $languageCodes)->get();
+            $referenceModels = new EloquentCollection($displayOccurrence->references
+                ->map(static fn (EventReference $row) => $row->referenceable)
+                ->filter(static fn (mixed $reference): bool => $reference instanceof Reference)
+                ->values()
+                ->all());
+            $referenceModels->loadMissing(self::REFERENCE_RELATIONS);
+
             $occurrenceReferences = $displayOccurrence->references
                 ->map(fn (EventReference $row): ?array => self::serializeOccurrenceReference($row))
                 ->filter()
@@ -438,13 +457,6 @@ class EventPayloadData extends Data
     {
         if ($row->referenceable instanceof Reference) {
             $reference = $row->referenceable;
-            $reference->loadMissing([
-                'media',
-                'parentReference.parentReference',
-                'authors.titleAssignments.title.category',
-                'parentReference.authors.titleAssignments.title.category',
-                'parentReference.parentReference.authors.titleAssignments.title.category',
-            ]);
 
             return self::serializeReferencePayload($reference, $reference->toArray());
         }

@@ -23,9 +23,19 @@ final readonly class InstitutionSpaceLinkService implements InstitutionSpaceLink
         $this->attachLink->handle($institutionId, $spaceId, $capacity);
     }
 
+    public function attachMany(string $spaceId, array $links): void
+    {
+        $this->attachLink->handleMany($spaceId, $links);
+    }
+
     public function detach(string $institutionId, string $spaceId): void
     {
         $this->detachLink->handle($institutionId, $spaceId);
+    }
+
+    public function detachMany(string $spaceId, array $institutionIds): void
+    {
+        $this->detachLink->handleMany($spaceId, $institutionIds);
     }
 
     public function deleteForSpace(string $spaceId): void

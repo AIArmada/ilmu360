@@ -84,6 +84,17 @@ class AiCostResolver
                         'operation' => $matchedPricing->operation,
                         'tier' => $matchedPricing->tier,
                         'priority' => $matchedPricing->priority,
+                        'updated_at' => (string) $matchedPricing->updated_at,
+                        'rates' => [
+                            'input_per_million' => $matchedPricing->input_per_million,
+                            'output_per_million' => $matchedPricing->output_per_million,
+                            'cache_write_input_per_million' => $matchedPricing->cache_write_input_per_million,
+                            'cache_read_input_per_million' => $matchedPricing->cache_read_input_per_million,
+                            'reasoning_per_million' => $matchedPricing->reasoning_per_million,
+                            'per_request' => $matchedPricing->per_request,
+                            'per_image' => $matchedPricing->per_image,
+                            'per_audio_second' => $matchedPricing->per_audio_second,
+                        ],
                     ],
                 ];
             }
@@ -110,6 +121,7 @@ class AiCostResolver
                         'provider' => $provider,
                         'model' => $model,
                         'source' => 'config.ai.usage_tracking.pricing',
+                        'rates' => $fallbackPricing,
                     ],
                 ];
             }
@@ -150,7 +162,9 @@ class AiCostResolver
             }
 
             if (is_numeric($value)) {
-                return max((float) $value, 0.0);
+                $cost = (float) $value;
+
+                return is_finite($cost) && $cost >= 0 && $cost < 1_000_000 ? $cost : null;
             }
         }
 
@@ -183,10 +197,6 @@ class AiCostResolver
         array $tokenData,
         array $context = [],
     ): ?float {
-        $hasTokenValues = collect($tokenData)->contains(
-            fn (mixed $value): bool => is_int($value) && $value > 0
-        );
-
         $rateKeysByTokenType = [
             'input_tokens' => 'input_per_million',
             'output_tokens' => 'output_per_million',
@@ -207,12 +217,20 @@ class AiCostResolver
 
             $rate = $rates[$rateKey] ?? null;
 
-            if (! is_numeric($rate)) {
-                continue;
+            if (! is_numeric($rate) || ! is_finite((float) $rate) || (float) $rate < 0) {
+                return null;
             }
 
             $cost += ($tokens / 1_000_000) * (float) $rate;
             $usedAnyRate = true;
+        }
+
+        foreach (['per_request', 'per_image', 'per_audio_second'] as $rateKey) {
+            $rate = $rates[$rateKey] ?? null;
+
+            if ($rate !== null && (! is_numeric($rate) || ! is_finite((float) $rate) || (float) $rate < 0)) {
+                return null;
+            }
         }
 
         if (is_numeric($rates['per_request'] ?? null)) {
@@ -238,15 +256,7 @@ class AiCostResolver
             }
         }
 
-        if (! $usedAnyRate && ! $hasTokenValues) {
-            return null;
-        }
-
-        if (! $usedAnyRate && $hasTokenValues) {
-            return null;
-        }
-
-        return $cost;
+        return $usedAnyRate && is_finite($cost) && $cost >= 0 && $cost < 1_000_000 ? $cost : null;
     }
 
     protected function extractModelTier(?string $model): ?string
@@ -315,12 +325,14 @@ class AiCostResolver
         }
 
         $query = AiModelPricing::query()->activeAt(now())
+            ->where('currency', 'USD')
             ->whereIn('provider', array_filter([$normalizedProvider, '*']))
             ->whereIn('operation', [$operation, '*'])
-            ->orderBy('priority');
+            ->orderBy('priority')
+            ->orderBy('id');
 
         if ($tier !== null) {
-            $query->whereIn('tier', [$tier, '*', null]);
+            $query->where(fn ($nested) => $nested->whereIn('tier', [$tier, '*'])->orWhereNull('tier'));
         } else {
             $query->where(fn ($nested) => $nested->whereNull('tier')->orWhere('tier', '*'));
         }

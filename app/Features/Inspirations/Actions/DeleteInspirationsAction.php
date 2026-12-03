@@ -22,9 +22,8 @@ final readonly class DeleteInspirationsAction
     {
         Inspiration::query()
             ->whereKey($inspirationIds)
-            ->get()
-            ->each(function (Inspiration $inspiration): void {
+            ->eachById(function (Inspiration $inspiration): void {
                 $this->deleteInspiration->handle($inspiration);
-            });
+            }, 100);
     }
 }

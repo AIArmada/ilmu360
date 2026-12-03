@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Platform\Time\ResetPresentationTimeState;
 use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Octane\Events\RequestHandled;
 use Laravel\Octane\Events\RequestReceived;
@@ -81,6 +82,7 @@ return [
         ],
 
         OperationTerminated::class => [
+            ResetPresentationTimeState::class,
             FlushOnce::class,
             FlushTemporaryContainerInstances::class,
             DisconnectFromDatabases::class,

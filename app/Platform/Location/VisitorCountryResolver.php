@@ -22,9 +22,9 @@ use Illuminate\Http\Request;
  */
 final class VisitorCountryResolver implements VisitorCountryResolving
 {
-    private static ?string $cacheScope = null;
+    private ?Request $memoizedRequest = null;
 
-    private static bool $resolved = false;
+    private bool $resolved = false;
 
     /**
      * @var array{
@@ -33,7 +33,7 @@ final class VisitorCountryResolver implements VisitorCountryResolving
      *     source: 'edge_header'|'app_fallback'|'unresolved'
      * }
      */
-    private static array $memoized = [
+    private array $memoized = [
         'country_id' => null,
         'country_code' => null,
         'source' => 'unresolved',
@@ -43,27 +43,6 @@ final class VisitorCountryResolver implements VisitorCountryResolving
         private readonly SelectionCatalog $catalogCache,
         private readonly AddressCountryResolver $countryResolver,
     ) {}
-
-    /**
-     * Reset the per-request memo. Modelled on AddressFields::ensureCacheScope()
-     * so Octane workers do not leak one visitor's country into the next request.
-     */
-    private function ensureCacheScope(): void
-    {
-        $scope = spl_object_hash(app()).':'.(app()->bound('request') ? spl_object_hash(request()) : 'console');
-
-        if (self::$cacheScope === $scope) {
-            return;
-        }
-
-        self::$cacheScope = $scope;
-        self::$resolved = false;
-        self::$memoized = [
-            'country_id' => null,
-            'country_code' => null,
-            'source' => 'unresolved',
-        ];
-    }
 
     /**
      * The country UUID to scope address filters to, or null when no country
@@ -91,10 +70,15 @@ final class VisitorCountryResolver implements VisitorCountryResolving
      */
     public function resolveWithSource(?Request $request = null): array
     {
-        $this->ensureCacheScope();
+        $request ??= request();
 
-        if (self::$resolved) {
-            return self::$memoized;
+        if ($this->memoizedRequest !== $request) {
+            $this->forget();
+            $this->memoizedRequest = $request;
+        }
+
+        if ($this->resolved) {
+            return $this->memoized;
         }
 
         $headerCode = $this->headerCountryCode($request);
@@ -103,9 +87,9 @@ final class VisitorCountryResolver implements VisitorCountryResolving
             $countryId = $this->countryIdForCode($headerCode);
 
             if ($countryId !== null) {
-                self::$resolved = true;
+                $this->resolved = true;
 
-                return self::$memoized = [
+                return $this->memoized = [
                     'country_id' => $countryId,
                     'country_code' => $headerCode,
                     'source' => 'edge_header',
@@ -116,22 +100,22 @@ final class VisitorCountryResolver implements VisitorCountryResolving
         $fallbackCode = mb_strtoupper(mb_trim((string) config('location.default_country_code', 'MY')));
 
         if ($fallbackCode === '') {
-            self::$resolved = true;
+            $this->resolved = true;
 
-            return self::$memoized;
+            return $this->memoized;
         }
 
         $countryId = $this->countryIdForCode($fallbackCode);
 
         if ($countryId === null) {
-            self::$resolved = true;
+            $this->resolved = true;
 
-            return self::$memoized;
+            return $this->memoized;
         }
 
-        self::$resolved = true;
+        $this->resolved = true;
 
-        return self::$memoized = [
+        return $this->memoized = [
             'country_id' => $countryId,
             'country_code' => $fallbackCode,
             'source' => 'app_fallback',
@@ -143,9 +127,9 @@ final class VisitorCountryResolver implements VisitorCountryResolving
      */
     public function forget(): void
     {
-        self::$cacheScope = null;
-        self::$resolved = false;
-        self::$memoized = [
+        $this->memoizedRequest = null;
+        $this->resolved = false;
+        $this->memoized = [
             'country_id' => null,
             'country_code' => null,
             'source' => 'unresolved',

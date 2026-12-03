@@ -32,26 +32,25 @@ class ApiDocumentationServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(DocumentSchemaContributorRegistry::class);
+        $this->app->singleton(DocumentSchemaContributorRegistry::class, function (): DocumentSchemaContributorRegistry {
+            $registry = new DocumentSchemaContributorRegistry;
 
-        // This provider is the composition root for the OpenAPI documentation
-        // surface: Platform owns the neutral registry and feature owners supply
-        // their document schemas and operation patches here.
-        $registry = $this->app->make(DocumentSchemaContributorRegistry::class);
+            $registry->register($this->app->make(SharedSchemasContributor::class));
+            $registry->register($this->app->make(InstitutionsSchemasContributor::class));
+            $registry->register($this->app->make(PersonsSchemasContributor::class));
+            $registry->register($this->app->make(ReferencesSchemasContributor::class));
+            $registry->register($this->app->make(EventsSchemasContributor::class));
+            $registry->register($this->app->make(IdentitySchemasContributor::class));
+            $registry->register($this->app->make(ContributionsSchemasContributor::class));
+            $registry->register($this->app->make(ReportsSchemasContributor::class));
+            $registry->register($this->app->make(GitHubIssuesSchemasContributor::class));
+            $registry->register($this->app->make(MembershipSchemasContributor::class));
+            $registry->register($this->app->make(MobileTelemetrySchemasContributor::class));
+            $registry->register($this->app->make(GlobalDocumentMetadataContributor::class));
+            $registry->register($this->app->make(PublishedContractSchemasContributor::class));
 
-        $registry->register($this->app->make(SharedSchemasContributor::class));
-        $registry->register($this->app->make(InstitutionsSchemasContributor::class));
-        $registry->register($this->app->make(PersonsSchemasContributor::class));
-        $registry->register($this->app->make(ReferencesSchemasContributor::class));
-        $registry->register($this->app->make(EventsSchemasContributor::class));
-        $registry->register($this->app->make(IdentitySchemasContributor::class));
-        $registry->register($this->app->make(ContributionsSchemasContributor::class));
-        $registry->register($this->app->make(ReportsSchemasContributor::class));
-        $registry->register($this->app->make(GitHubIssuesSchemasContributor::class));
-        $registry->register($this->app->make(MembershipSchemasContributor::class));
-        $registry->register($this->app->make(MobileTelemetrySchemasContributor::class));
-        $registry->register($this->app->make(GlobalDocumentMetadataContributor::class));
-        $registry->register($this->app->make(PublishedContractSchemasContributor::class));
+            return $registry;
+        });
     }
 
     public function boot(): void

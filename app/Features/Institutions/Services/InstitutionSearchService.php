@@ -249,9 +249,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->with('names')
             ->select(['id', 'name'])
             ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch))
-            ->limit($this->engineResolver->resultLimit())
-            ->get();
+            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
 
         return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
     }
@@ -272,24 +270,25 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ])
             ->with(['names'])
             ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch))
-            ->limit($this->engineResolver->resultLimit())
-            ->get();
+            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
 
         return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
     }
 
     /**
-     * @param  EloquentCollection<int, Institution>  $rows
+     * @param  Builder<Institution>  $query
      * @return list<string>
      */
-    private function scoreFuzzyCandidates(EloquentCollection $rows, string $normalizedSearch): array
+    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
     {
         $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
         $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
 
-        return array_values($rows
-            ->map(function (Institution $institution) use ($normalizedSearch, $maximumDistance): array {
+        return $this->fuzzyMatcher->rankCandidates(
+            $query,
+            min(200, $this->engineResolver->resultLimit()),
+            $minimumScore,
+            fn (EloquentCollection $rows): iterable => $rows->map(function (Institution $institution) use ($normalizedSearch, $maximumDistance): array {
                 $candidates = [
                     (string) $institution->name,
                     ...$institution->names->map(static fn (InstitutionName $name): string => (string) $name->full_name)->all(),
@@ -299,12 +298,8 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
                     'id' => (string) $institution->id,
                     'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
                 ];
-            })
-            ->filter(static fn (array $candidate): bool => $candidate['score'] >= $minimumScore)
-            ->sortByDesc('score')
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+            }),
+        );
     }
 
     /**
@@ -395,7 +390,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
         if ($this->engineResolver->activeDriver() === 'database') {
             return array_values(Institution::search($search)
-                ->query(static fn (Builder $query): Builder => $query->limit($limit))
                 ->get()
                 ->pluck('id')
                 ->map(static fn (mixed $id): string => (string) $id)
@@ -409,6 +403,16 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
                 ...$options,
             ]
             : ['per_page' => $limit, ...$options];
+
+        if ($this->engineResolver->usesTypesense()) {
+            return $this->hitExtractor->collectTypesenseIds(
+                $limit,
+                static fn (int $perPage, int $page): array => Institution::search($search)
+                    ->options([...$scoutOptions, 'per_page' => $perPage, 'page' => $page])
+                    ->paginateRaw($perPage, 'page', $page)
+                    ->items(),
+            );
+        }
 
         $rawResults = Institution::search($search)
             ->options($scoutOptions)

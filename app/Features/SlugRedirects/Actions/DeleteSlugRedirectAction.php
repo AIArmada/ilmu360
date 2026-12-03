@@ -15,6 +15,11 @@ final class DeleteSlugRedirectAction
     {
         $slugRedirect = SlugRedirect::query()->findOrFail($redirectId);
 
+        return $this->deleteRecord($slugRedirect);
+    }
+
+    public function deleteRecord(SlugRedirect $slugRedirect): bool
+    {
         return (bool) $slugRedirect->delete();
     }
 }

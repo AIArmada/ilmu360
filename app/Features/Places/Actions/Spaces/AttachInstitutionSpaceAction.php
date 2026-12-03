@@ -11,21 +11,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Attach or update one institution↔space link with an optional capacity
- * override.
- *
- * The space row is locked for the duration so concurrent syncs of the same
- * space serialize.
- */
 final readonly class AttachInstitutionSpaceAction
 {
     public function handle(string $institutionId, string $spaceId, ?int $capacity = null): void
     {
-        if (! Str::isUuid($institutionId)) {
-            throw ValidationException::withMessages([
-                'institution_id' => __('The selected institution is invalid.'),
-            ]);
+        $this->handleMany($spaceId, [$institutionId => $capacity]);
+    }
+
+    /** @param array<string, int|null> $links */
+    public function handleMany(string $spaceId, array $links): void
+    {
+        if ($links === []) {
+            return;
         }
 
         if (! Str::isUuid($spaceId)) {
@@ -34,13 +31,23 @@ final readonly class AttachInstitutionSpaceAction
             ]);
         }
 
-        if ($capacity !== null && $capacity < 1) {
-            throw ValidationException::withMessages([
-                'capacity' => __('The capacity must be at least 1.'),
-            ]);
+        foreach ($links as $institutionId => $capacity) {
+            if (! Str::isUuid($institutionId)) {
+                throw ValidationException::withMessages([
+                    'institution_id' => __('The selected institution is invalid.'),
+                ]);
+            }
+
+            if ($capacity !== null && $capacity < 1) {
+                throw ValidationException::withMessages([
+                    'capacity' => __('The capacity must be at least 1.'),
+                ]);
+            }
         }
 
-        DB::transaction(function () use ($institutionId, $spaceId, $capacity): void {
+        ksort($links);
+
+        DB::transaction(function () use ($spaceId, $links): void {
             $space = Space::query()
                 ->whereKey($spaceId)
                 ->lockForUpdate()
@@ -59,43 +66,36 @@ final readonly class AttachInstitutionSpaceAction
             }
 
             $institutionModel = MorphModelResolver::resolve('institution');
-
-            $institution = $institutionModel::query()
-                ->whereKey($institutionId)
-                ->lockForUpdate()
-                ->first();
-
-            if (! $institution instanceof Model) {
-                throw ValidationException::withMessages([
-                    'institution_id' => __('The selected institution is invalid.'),
-                ]);
-            }
-
+            $key = (new $institutionModel)->getQualifiedKeyName();
             $now = now();
-            $exists = DB::table('institution_space')
-                ->where('institution_id', $institutionId)
-                ->where('space_id', $spaceId)
-                ->exists();
 
-            if ($exists) {
-                DB::table('institution_space')
-                    ->where('institution_id', $institutionId)
-                    ->where('space_id', $spaceId)
-                    ->update([
-                        'capacity' => $capacity,
-                        'updated_at' => $now,
+            foreach (array_chunk($links, 100, true) as $batch) {
+                $institutions = $institutionModel::query()
+                    ->whereKey(array_keys($batch))
+                    ->orderBy($key)
+                    ->lockForUpdate()
+                    ->get([$key]);
+
+                if ($institutions->count() !== count($batch)) {
+                    throw ValidationException::withMessages([
+                        'institution_id' => __('The selected institution is invalid.'),
                     ]);
+                }
 
-                return;
+                $rows = [];
+
+                foreach ($batch as $institutionId => $capacity) {
+                    $rows[] = [
+                        'institution_id' => $institutionId,
+                        'space_id' => $spaceId,
+                        'capacity' => $capacity,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                DB::table('institution_space')->upsert($rows, ['institution_id', 'space_id'], ['capacity', 'updated_at']);
             }
-
-            DB::table('institution_space')->insert([
-                'institution_id' => $institutionId,
-                'space_id' => $spaceId,
-                'capacity' => $capacity,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
         });
     }
 }

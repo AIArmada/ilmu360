@@ -15,6 +15,6 @@ final readonly class PgTrgmMatch implements Expression
     {
         $wrapped = $grammar->wrap($this->column);
 
-        return "(lower(coalesce({$wrapped}, '')) % ? or word_similarity(?, lower(coalesce({$wrapped}, ''))) >= ?)";
+        return "(lower({$wrapped}) % ? or coalesce(word_similarity(?, lower({$wrapped})), 0) >= ?)";
     }
 }

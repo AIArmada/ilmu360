@@ -168,7 +168,7 @@ final class InstitutionDirectoryController extends FrontendController
 
         if ($followingOnly) {
             $this->applyFollowingScope($baseQuery, $followingIds);
-        } elseif ($user instanceof User) {
+        } elseif ($followingIds !== []) {
             $followedInstitutionQuery = clone $baseQuery;
 
             $this->applyFollowingScope($followedInstitutionQuery, $followingIds);
@@ -197,6 +197,7 @@ final class InstitutionDirectoryController extends FrontendController
                 ])
                 ->filter(static fn (mixed $distance): bool => is_numeric($distance))
                 ->all(),
+            followingIds: $followingIds,
         );
 
         return response()->json([
@@ -346,8 +347,7 @@ final class InstitutionDirectoryController extends FrontendController
     ): Builder {
         $query = Institution::query()
             ->select('institutions.*')
-            ->active()
-            ->with(['addresses', 'media', 'names']);
+            ->active();
 
         if ($type instanceof InstitutionType) {
             $query->where('institutions.type', $type->value);

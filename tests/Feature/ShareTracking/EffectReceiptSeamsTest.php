@@ -212,7 +212,7 @@ it('leases pending effects for five minutes and fences other workers', function 
         ->and($settled->lease_expires_at)->toBeNull()
         ->and($settled->succeeded_at)->not->toBeNull()
         ->and($receipts->claimableBatch(['projection'], 10))->toBeEmpty()
-        ->and($receipts->claim($projection->id, ['projection'], 'worker-c', 'lease-c'))->toBeNull();
+        ->and($receipts->claim($projection->id, ['projection'], 'worker-c', '00000000-0000-7000-8000-0000000000c3'))->toBeNull();
 });
 
 it('writes failed, cancelled and pending releases through the lease fence', function (): void {
@@ -314,4 +314,34 @@ it('cancels only the non-terminal effects of a corrected source', function (): v
         ->and(ShareEffectReceipt::query()->whereKey($leased->id)->sole()->lease_token)->toBeNull()
         ->and(ShareEffectReceipt::query()->whereKey($succeeded->id)->sole()->status)->toBe(ShareEffectStatus::Succeeded)
         ->and(ShareEffectReceipt::query()->whereKey($other->id)->sole()->status)->toBe(ShareEffectStatus::Pending);
+});
+
+it('rejects malformed UUID lease identities without changing a receipt or aborting a transaction', function (): void {
+    $receipts = app(EffectReceipts::class);
+    $receipt = $receipts->ensureProjection(
+        businessKey: effectReceiptBusinessKey(),
+        conversionId: (string) Str::uuid(),
+        affiliateId: (string) Str::uuid(),
+        linkId: (string) Str::uuid(),
+    );
+    $token = (string) Str::uuid();
+    $worker = 'worker-invalid-identity';
+
+    expect($receipts->claim($receipt->id, ['projection'], $worker, $token))->not->toBeNull();
+
+    foreach ([[$receipt->id, 'invalid-token'], ['invalid-receipt', $token]] as [$id, $lease]) {
+        expect($receipts->claim($id, ['projection'], $worker, $lease))->toBeNull()
+            ->and($receipts->lockLease($id, $worker, $lease))->toBeNull();
+
+        $receipts->markSucceeded($id, $worker, $lease);
+        $receipts->markFailed($id, $worker, $lease);
+        $receipts->markCancelled($id, $worker, $lease);
+        $receipts->releaseToPending($id, $worker, $lease);
+    }
+
+    expect($receipts->lockLease($receipt->id, $worker, $token)?->status)->toBe(ShareEffectStatus::Leased->value);
+
+    $receipts->markSucceeded($receipt->id, $worker, $token);
+
+    expect(ShareEffectReceipt::query()->whereKey($receipt->id)->sole()->status)->toBe(ShareEffectStatus::Succeeded);
 });

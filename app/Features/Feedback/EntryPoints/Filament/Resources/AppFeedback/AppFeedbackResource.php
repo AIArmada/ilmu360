@@ -12,6 +12,7 @@ use App\Features\Feedback\EntryPoints\Filament\Resources\AppFeedback\Tables\AppF
 use App\Features\Feedback\Enums\AppFeedbackStatus;
 use App\Features\Feedback\Models\AppFeedback;
 use App\Platform\Admin\ExcludedFromAdminApi;
+use App\Platform\Ui\NavigationBadgeMemo;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -23,10 +24,6 @@ use UnitEnum;
 
 class AppFeedbackResource extends Resource implements ExcludedFromAdminApi
 {
-    private static ?string $navigationBadgeScope = null;
-
-    private static ?int $openNavigationCount = null;
-
     #[\Override]
     protected static ?string $model = AppFeedback::class;
 
@@ -80,21 +77,17 @@ class AppFeedbackResource extends Resource implements ExcludedFromAdminApi
 
     public static function getNavigationBadge(): ?string
     {
-        $scope = app()->bound('request') ? spl_object_hash(request()) : 'console';
-
-        if (self::$navigationBadgeScope !== $scope) {
-            self::$navigationBadgeScope = $scope;
-            self::$openNavigationCount = app(VersionedCache::class)->rememberInt(
+        $count = app(NavigationBadgeMemo::class)->remember(
+            static::class,
+            static fn (): int => app(VersionedCache::class)->rememberInt(
                 AppFeedback::OPEN_COUNT_VERSION_KEY,
                 'nav_badge:app_feedback:open:count',
                 30,
                 static fn (): int => AppFeedback::query()
                     ->whereIn('status', [AppFeedbackStatus::New->value, AppFeedbackStatus::Triaged->value])
                     ->count(),
-            );
-        }
-
-        $count = self::$openNavigationCount ?? 0;
+            ),
+        );
 
         return $count > 0 ? (string) $count : null;
     }
@@ -107,8 +100,7 @@ class AppFeedbackResource extends Resource implements ExcludedFromAdminApi
 
     public static function flushNavigationBadgeCache(): void
     {
-        self::$navigationBadgeScope = null;
-        self::$openNavigationCount = null;
+        app(NavigationBadgeMemo::class)->forget(static::class);
     }
 
     public static function canCreate(): bool

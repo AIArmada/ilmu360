@@ -42,7 +42,7 @@ interface EffectReceipts
     ): EffectReceiptSnapshot;
 
     /**
-     * Lock and return pending effects plus leased effects whose lease is
+     * Return candidate pending effects plus leased effects whose lease is
      * expired, restricted to the effect types the caller owns.
      *
      * @param  list<string>  $ownedEffectTypes

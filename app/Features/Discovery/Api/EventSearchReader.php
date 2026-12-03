@@ -33,7 +33,8 @@ interface EventSearchReader
         ?string $query = null,
         array $filters = [],
         int $perPage = 20,
-        string $sort = 'time'
+        string $sort = 'time',
+        ?int $page = null,
     ): EventSearchHitIds;
 
     /**
@@ -57,6 +58,7 @@ interface EventSearchReader
         array $filters = [],
         int $perPage = 20,
         ?string $query = null,
+        ?int $page = null,
     ): EventSearchHitIds;
 
     /**

@@ -43,8 +43,6 @@
         filled($reference->year) ? (string) $reference->year : null,
     ]);
     $upcomingEvents = $this->upcomingEvents;
-    $savedEventIds = $this->savedEventIds;
-    $goingEventIds = $this->goingEventIds;
     $upcomingTotal = $this->upcomingTotal;
     $upcomingOverallTotal = $this->upcomingOverallTotal;
     $pastOverallTotal = $this->pastOverallTotal;

@@ -31,6 +31,8 @@ use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auditing\RecordsCustomAuditDifferences;
 use App\Shared\Auditing\RecordsCustomAuditEvents;
 use App\Shared\Cache\DiscoveryCache;
+use App\Shared\Contracts\HasAddressRelatedEvents;
+use App\Shared\Contracts\PublicSearchIndexable;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -69,7 +71,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property Carbon|null $updated_at
  * @property SpeakerStatus $speaker_status
  */
-class Person extends \AIArmada\Persons\Models\Person implements AuditableContract, Followable, HasMedia, MembershipMutationGuard, RecordsCustomAuditDifferences, RecordsCustomAuditEvents
+class Person extends \AIArmada\Persons\Models\Person implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, MembershipMutationGuard, PublicSearchIndexable, RecordsCustomAuditDifferences, RecordsCustomAuditEvents
 {
     public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_persons_directory_seed';
 
@@ -332,6 +334,9 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         ]);
     }
 
+    /** @var list<string> */
+    private const array SEARCH_INDEX_RELATIONS = ['names', 'titleAssignments.title', 'addresses'];
+
     /**
      * @param  Builder<Person>  $query
      * @return Builder<Person>
@@ -339,8 +344,22 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     protected function makeAllSearchableUsing(Builder $query): Builder
     {
         return $query
+            ->with(self::SEARCH_INDEX_RELATIONS)
             ->whereIn('persons.status', ['verified', 'pending'])
             ->where('persons.speaker_status', SpeakerStatus::Active->value);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, self>  $models
+     * @return \Illuminate\Support\Collection<int, self>
+     */
+    public function makeSearchableUsing(\Illuminate\Support\Collection $models): \Illuminate\Support\Collection
+    {
+        if ($models instanceof \Illuminate\Database\Eloquent\Collection) {
+            $models->loadMissing(self::SEARCH_INDEX_RELATIONS);
+        }
+
+        return $models;
     }
 
     /**
@@ -539,6 +558,18 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         return $this->belongsTo(MorphModelResolver::resolve('user'), 'verified_by');
     }
 
+    /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
+    public function contributionRequests(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
+    }
+
+    /** @return MorphMany<\App\Features\Membership\Models\MembershipApplication, $this> */
+    public function membershipApplications(): MorphMany
+    {
+        return $this->morphMany(MorphModelResolver::resolve('membership_application'), 'subject');
+    }
+
     /**
      * @return MorphMany<Model, $this>
      */
@@ -635,6 +666,11 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
 
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('avatar', 'profile', 'square', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('avatar')
             ->width(1080)

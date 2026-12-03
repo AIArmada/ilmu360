@@ -9,7 +9,7 @@ use AIArmada\Affiliates\Features\Payouts\States\CancelledPayout;
 use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
 use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerScope;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration as PackageEventRegistration;
 use App\Features\Events\Api\TicketAffiliateReversals;
@@ -38,7 +38,7 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
     public function hasOpenPayoutReservation(string $conversionId): bool
     {
         $conversion = AffiliateConversion::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereKey($conversionId)
             ->first();
 
@@ -59,7 +59,7 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
         // followed by order/registration snapshot checks and owner-scoped
         // reversal; it does not expose a tenant-wide conversion query.
         $conversion = AffiliateConversion::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->where('external_reference', $externalReference)
             ->where('conversion_type', 'purchase')
             ->first();
@@ -76,15 +76,13 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
             return null;
         }
 
-        if ($conversion->owner_type === null && $conversion->owner_id === null) {
-            return $this->reverseAffiliateConversion->handle($conversion, $reason);
-        }
+        $tuple = OwnerTupleParser::fromRow($conversion, OwnerTupleColumns::forModelClass(AffiliateConversion::class), allowMalformed: true);
 
-        if (! is_string($conversion->owner_type) || ! is_string($conversion->owner_id)) {
+        if ($tuple->isUnresolved()) {
             return null;
         }
 
-        $owner = OwnerTupleParser::fromTypeAndId($conversion->owner_type, $conversion->owner_id)->toOwnerModel();
+        $owner = $tuple->toOwnerModel();
 
         /** @var AffiliateConversion $reversal */
         $reversal = OwnerContext::withOwner(
@@ -102,7 +100,7 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
         }
 
         $payout = AffiliatePayout::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereKey($conversion->affiliate_payout_id)
             ->first();
 

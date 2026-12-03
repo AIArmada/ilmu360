@@ -171,6 +171,11 @@ class Series extends PackageEventSeries implements AuditableContract, Followable
      */
     public function registerMediaConversions(?Media $media = null): void
     {
+        $this->addMediaConversion('ai_reference')
+            ->performOnCollections('cover', 'gallery')
+            ->fit(Fit::Max, 1600, 1600)
+            ->format('webp');
+
         $this->addMediaConversion('thumb')
             ->performOnCollections('cover')
             ->fit(Fit::Max, 1920, 1080)

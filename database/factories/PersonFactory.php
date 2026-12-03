@@ -133,10 +133,8 @@ class PersonFactory extends Factory
                     'purpose' => ContactPurpose::General->value,
                 ]);
 
-                if (class_exists(Language::class)) {
-                    $languages = Language::inRandomOrder()->limit(random_int(1, 3))->pluck('id');
-                    $person->languages()->attach($languages);
-                }
+                $languages = Language::inRandomOrder()->limit(random_int(1, 3))->pluck('id');
+                $person->languages()->attach($languages);
 
                 $person->refresh();
 

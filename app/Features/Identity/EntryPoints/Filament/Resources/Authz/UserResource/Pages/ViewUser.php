@@ -48,11 +48,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ViewUser extends ViewRecord
 {
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     protected static string $resource = UserResource::class;
 
@@ -70,8 +65,6 @@ class ViewUser extends ViewRecord
     public function mount(int|string $record): void
     {
         parent::mount($record);
-        OwnerContext::setForRequest(null);
-
         $this->reloadUserRecord();
     }
 

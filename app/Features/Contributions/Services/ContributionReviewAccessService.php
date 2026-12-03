@@ -24,10 +24,43 @@ final readonly class ContributionReviewAccessService implements ContributionRevi
             ->where('status', ContributionRequestStatus::Pending)
             ->with(['entity', 'proposer'])
             ->latest('created_at')
-            ->get()
+            ->orderByDesc('id')
+            ->lazy(100)
             ->filter(static fn (Model $request): bool => Gate::forUser($actor)->allows('review', $request))
             ->map(static fn (Model $request): string => (string) $request->getKey())
             ->all());
+    }
+
+    public function pendingRequestIdsPage(string $reviewerId, int $page, int $perPage): array
+    {
+        $actor = $this->reviewer($reviewerId);
+        $skip = ($page - 1) * $perPage;
+        $ids = [];
+
+        foreach (ContributionModel::query('contribution_request')
+            ->where('status', ContributionRequestStatus::Pending)
+            ->with(['entity', 'proposer'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->lazy(100) as $request) {
+            if (! Gate::forUser($actor)->allows('review', $request)) {
+                continue;
+            }
+
+            if ($skip > 0) {
+                $skip--;
+
+                continue;
+            }
+
+            if (count($ids) === $perPage) {
+                return ['ids' => $ids, 'has_more' => true];
+            }
+
+            $ids[] = (string) $request->getKey();
+        }
+
+        return ['ids' => $ids, 'has_more' => false];
     }
 
     public function reviewableRequestId(string $reviewerId, string $requestId): string

@@ -112,3 +112,23 @@ it('caches missing labels only for the current lifecycle', function (): void {
 
     expect(app(SearchFilterLabels::class)->label('person_ids', $id))->toBe('New Profile');
 });
+
+it('batch primes people across saved searches and roles including missing labels', function (): void {
+    $first = Person::factory()->create(['name' => 'First Speaker']);
+    $second = Person::factory()->create(['name' => 'Second Speaker']);
+    $missing = (string) Str::uuid();
+    $labels = app(SearchFilterLabels::class);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    $labels->prime([
+        ['person_ids' => [(string) $first->id, $missing]],
+        ['imam_ids' => [(string) $second->id, (string) $first->id], 'moderator_ids' => ['not-a-uuid']],
+    ]);
+
+    expect($labels->label('person_ids', (string) $first->id))->toBe('First Speaker')
+        ->and($labels->label('imam_ids', (string) $second->id))->toBe('Second Speaker')
+        ->and($labels->label('bilal_ids', $missing))->toBeNull()
+        ->and(DB::getQueryLog())->toHaveCount(1);
+});

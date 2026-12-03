@@ -17,8 +17,6 @@
     $addressLines = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::displayLines($address);
     $locationString = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::format($address);
     $upcomingEvents = $this->upcomingEvents;
-    $savedEventIds = $this->savedEventIds;
-    $goingEventIds = $this->goingEventIds;
     $upcomingTotal = $this->upcomingTotal;
     $upcomingOverallTotal = $this->upcomingOverallTotal;
     $pastOverallTotal = $this->pastOverallTotal;

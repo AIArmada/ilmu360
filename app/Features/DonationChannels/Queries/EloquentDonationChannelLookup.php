@@ -21,6 +21,12 @@ final readonly class EloquentDonationChannelLookup implements DonationChannelLoo
         if (! $channel instanceof DonationChannel) {
             return null;
         }
+
+        return $this->reportSubject($channel);
+    }
+
+    private function reportSubject(DonationChannel $channel): ReportSubject
+    {
         $key = (string) $channel->getKey();
 
         return new ReportSubject(
@@ -35,6 +41,21 @@ final readonly class EloquentDonationChannelLookup implements DonationChannelLoo
             adminUrl: AdminResourceUrl::edit('donation-channels', (string) $channel->getRouteKey()),
             imageUrl: null,
         );
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, ReportSubject>
+     */
+    public function findReportSubjects(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return DonationChannel::query()->whereKey($ids)->get()
+            ->mapWithKeys(fn (DonationChannel $entity): array => [(string) $entity->getKey() => $this->reportSubject($entity)])
+            ->all();
     }
 
     public function resolveReportSubject(string $identifier): ?ReportSubject

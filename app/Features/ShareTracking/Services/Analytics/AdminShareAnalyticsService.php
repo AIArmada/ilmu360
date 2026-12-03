@@ -9,7 +9,6 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
@@ -142,7 +141,7 @@ final readonly class AdminShareAnalyticsService
 
         // Marker scope: share analytics reads only marked share profiles.
         // Commercial profiles and their facts never enter this report.
-        $affiliates = Affiliate::query()->withoutGlobalScope(OwnerScope::class)->with('owner')->get()
+        $affiliates = Affiliate::query()->withoutOwnerScope()->with('owner')->get()
             ->filter(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarked($affiliate))
             ->values();
         $affiliateIds = array_values($affiliates->map(fn (Affiliate $affiliate): string => (string) $affiliate->id)->all());
@@ -509,7 +508,7 @@ final readonly class AdminShareAnalyticsService
             ->all();
 
         $links = AffiliateLink::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutGlobalScope('affiliate_owner')
             ->whereIn('affiliate_id', $affiliateIds)
             ->latest('updated_at')
             ->limit(500)
@@ -579,7 +578,7 @@ final readonly class AdminShareAnalyticsService
         $affiliatesById = $affiliates->keyBy('id');
 
         return array_values(AffiliateTouchpoint::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereIn('affiliate_id', $affiliateIds)
             ->where('touchpoint_type', 'visit')
             ->where('touched_at', '>=', $startedAt)
@@ -625,7 +624,7 @@ final readonly class AdminShareAnalyticsService
         $affiliatesById = $affiliates->keyBy('id');
 
         return array_values(AffiliateConversion::query()
-            ->withoutGlobalScope(OwnerScope::class)
+            ->withoutOwnerScope()
             ->whereIn('affiliate_id', $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
             ->where('occurred_at', '>=', $startedAt)

@@ -196,3 +196,13 @@ it('loads more upcoming events via Livewire', function () {
         ->call('loadMoreUpcoming')
         ->assertSee('Kuliah Siri 7');
 });
+
+it('denies further Livewire requests after reference publication is withdrawn', function (): void {
+    $reference = Reference::factory()->create();
+    $component = Livewire::test('pages.references.show', ['reference' => $reference])
+        ->assertStatus(200);
+
+    $reference->update(['published_at' => null]);
+
+    $component->call('loadMoreUpcoming')->assertStatus(404);
+});

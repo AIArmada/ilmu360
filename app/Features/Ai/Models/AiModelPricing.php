@@ -25,6 +25,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property numeric-string|null $per_image
  * @property numeric-string|null $per_audio_second
  * @property int $priority
+ * @property \Illuminate\Support\Carbon|null $updated_at
  */
 class AiModelPricing extends Model implements AuditableContract
 {

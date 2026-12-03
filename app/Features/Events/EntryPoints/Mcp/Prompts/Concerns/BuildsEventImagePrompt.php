@@ -37,7 +37,7 @@ trait BuildsEventImagePrompt
             ),
             new Argument(
                 name: 'max_reference_media',
-                description: 'Maximum number of reference images to include (0–8). Defaults to 4.',
+                description: 'Maximum number of reference images to include (0–8). Defaults to 4; embedded images are also subject to byte limits.',
                 required: false,
             ),
         ];
@@ -61,7 +61,7 @@ trait BuildsEventImagePrompt
         $result = $builder->build($event, [
             'target_collection' => $targetCollection,
             'creative_direction' => is_string($arguments['creative_direction'] ?? null) && trim($arguments['creative_direction']) !== ''
-                ? trim($arguments['creative_direction'])
+                ? mb_substr(trim($arguments['creative_direction']), 0, 2000)
                 : null,
             'include_existing_media' => $this->parseBoolArgument($arguments['include_existing_media'] ?? null, true),
             'max_reference_media' => $maxReferenceMedia,
@@ -79,8 +79,15 @@ trait BuildsEventImagePrompt
 
         $messages = [Response::text($promptText)];
 
+        $remaining = max(0, min(6 * 1024 * 1024, (int) config('mcp.image_prompts.max_embedded_bytes', 6 * 1024 * 1024)));
+        $perImageLimit = max(0, min(2 * 1024 * 1024, (int) config('mcp.image_prompts.max_image_bytes', 2 * 1024 * 1024)));
+
         foreach ($contentMedia as $mediaItem) {
-            $imageResponse = $this->imageResponseForMedia($mediaItem['media']);
+            if ($remaining === 0 || $perImageLimit === 0) {
+                break;
+            }
+
+            $imageResponse = $this->imageResponseForMedia($mediaItem['media'], $remaining, $perImageLimit);
 
             if ($imageResponse instanceof Response) {
                 $messages[] = $imageResponse;
@@ -210,53 +217,65 @@ trait BuildsEventImagePrompt
         return "\n\n".implode("\n", $lines);
     }
 
-    private function imageResponseForMedia(Media $media): ?Response
+    private function imageResponseForMedia(Media $media, int &$remaining, int $perImageLimit): ?Response
     {
-        $mimeType = is_string($media->mime_type) ? $media->mime_type : null;
+        $mimeType = $media->mime_type;
 
-        if ($mimeType === null || ! str_starts_with($mimeType, 'image/')) {
+        if (! is_string($mimeType) || ! str_starts_with($mimeType, 'image/')) {
             return null;
         }
 
-        $contents = $this->loadMediaContents($media);
+        $limit = min($remaining, $perImageLimit);
+        $conversion = $media->hasGeneratedConversion('ai_reference') ? 'ai_reference' : '';
+        $disk = $conversion === '' ? $media->disk : $media->conversions_disk;
+        $path = $media->getPathRelativeToRoot($conversion);
+
+        if ($path === '' || ! is_string($disk) || $disk === '') {
+            return null;
+        }
+
+        if ($conversion === '' && (int) $media->size > $limit) {
+            return null;
+        }
+
+        $contents = $this->readBoundedMedia($disk, $path, $limit);
 
         if ($contents === null) {
             return null;
         }
 
-        return Response::image($contents, $mimeType);
+        $dimensions = @getimagesizefromstring($contents);
+
+        if ($dimensions === false || ! in_array($dimensions['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)
+            || $dimensions[0] <= 0 || $dimensions[1] <= 0
+            || $dimensions[0] > intdiv(25_000_000, $dimensions[1])) {
+            return null;
+        }
+
+        $remaining -= strlen($contents);
+
+        return Response::image($contents, $dimensions['mime']);
     }
 
-    private function loadMediaContents(Media $media): ?string
+    private function readBoundedMedia(string $disk, string $path, int $limit): ?string
     {
-        $relativePath = $media->getPathRelativeToRoot();
-        $disk = is_string($media->disk) ? $media->disk : null;
+        try {
+            $stream = Storage::disk($disk)->readStream($path);
 
-        if ($relativePath !== '' && is_string($disk) && $disk !== '') {
+            if (! is_resource($stream)) {
+                return null;
+            }
+
             try {
-                if (Storage::disk($disk)->exists($relativePath)) {
-                    $contents = Storage::disk($disk)->get($relativePath);
+                $contents = stream_get_contents($stream, $limit + 1);
 
-                    if (is_string($contents) && $contents !== '') {
-                        return $contents;
-                    }
-                }
-            } catch (Throwable) {
-                // Fall through to local path fallback.
+                return is_string($contents) && $contents !== '' && strlen($contents) <= $limit ? $contents : null;
+            } finally {
+                fclose($stream);
             }
+        } catch (Throwable) {
+            return null;
         }
-
-        $path = $media->getPath();
-
-        if ($path !== '' && is_file($path)) {
-            $contents = file_get_contents($path);
-
-            if (is_string($contents) && $contents !== '') {
-                return $contents;
-            }
-        }
-
-        return null;
     }
 
     private function parseBoolArgument(mixed $value, bool $default): bool

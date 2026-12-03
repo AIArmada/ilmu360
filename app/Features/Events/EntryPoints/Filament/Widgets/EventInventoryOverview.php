@@ -2,15 +2,16 @@
 
 namespace App\Features\Events\EntryPoints\Filament\Widgets;
 
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Database\Eloquent\Builder;
 
 class EventInventoryOverview extends StatsOverviewWidget
 {
     #[\Override]
-    protected static bool $isLazy = false;
+    protected static bool $isLazy = true;
 
     #[\Override]
     protected static ?int $sort = 2;
@@ -27,23 +28,24 @@ class EventInventoryOverview extends StatsOverviewWidget
     #[\Override]
     protected function getStats(): array
     {
-        $upcomingEvents = Event::query()
-            ->active()
-            ->where('starts_at', '>=', now())
-            ->count();
+        $now = now();
+        $activeEvents = Event::query()->active();
+        $schedule = (clone $activeEvents)
+            ->select(PrimaryOccurrenceSql::forStartsAtSelect($activeEvents->getModel()->getTable()))
+            ->toBase();
 
-        $pastEvents = Event::query()
-            ->active()
-            ->where('starts_at', '<', now())
-            ->count();
+        $counts = $schedule->newQuery()
+            ->fromSub($schedule, 'active_event_schedule')
+            ->selectRaw('count(case when primary_starts_at >= ? then 1 end) as upcoming, count(case when primary_starts_at < ? then 1 end) as past', [$now, $now])
+            ->first();
 
-        $featuredOccurrences = Event::query()
-            ->active()
-            ->withCount([
-                'occurrences as featured_occurrences_count' => fn (Builder $query): Builder => $query->where('is_featured', true),
-            ])
-            ->get()
-            ->sum(fn (Event $event): int => (int) $event->getAttribute('featured_occurrences_count'));
+        $upcomingEvents = (int) ($counts->upcoming ?? 0);
+        $pastEvents = (int) ($counts->past ?? 0);
+
+        $featuredOccurrences = EventOccurrence::query()
+            ->where('is_featured', true)
+            ->whereIn('event_id', $activeEvents->select($activeEvents->getModel()->getQualifiedKeyName()))
+            ->count();
 
         return [
             Stat::make('Upcoming Events', $upcomingEvents)

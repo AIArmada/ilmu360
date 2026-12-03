@@ -17,6 +17,7 @@ class AiModelPricingsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->deferLoading()
             ->columns([
                 TextColumn::make('provider')
                     ->searchable()
@@ -68,21 +69,10 @@ class AiModelPricingsTable
             ])
             ->filters([
                 SelectFilter::make('provider')
-                    ->options(fn (): array => AiModelPricing::query()
-                        ->whereNotNull('provider')
-                        ->distinct()
-                        ->orderBy('provider')
-                        ->pluck('provider', 'provider')
-                        ->all()),
+                    ->options(fn (): array => self::filterOptions('provider')),
 
                 SelectFilter::make('operation')
-                    ->options(fn (): array => AiModelPricing::query()
-                        ->whereNotNull('operation')
-                        ->distinct()
-                        ->orderBy('operation')
-                        ->pluck('operation', 'operation')
-                        ->map(fn (string $value): string => str($value)->replace('_', ' ')->headline()->toString())
-                        ->all()),
+                    ->options(fn (): array => self::filterOptions('operation')),
 
                 SelectFilter::make('status')
                     ->options([
@@ -103,5 +93,25 @@ class AiModelPricingsTable
                         }),
                 ]),
             ]);
+    }
+
+    /** @return array<string, string> */
+    public static function filterOptions(string $column): array
+    {
+        if (! in_array($column, ['provider', 'operation'], true)) {
+            throw new \InvalidArgumentException('Unsupported AI pricing filter.');
+        }
+
+        return once(static fn (): array => AiModelPricing::query()
+            ->whereNotNull($column)
+            ->distinct()
+            ->orderBy($column)
+            ->pluck($column, $column)
+            ->mapWithKeys(static fn (string $value, string $key): array => [
+                $key => $column === 'operation'
+                    ? str($value)->replace('_', ' ')->headline()->toString()
+                    : $value,
+            ])
+            ->all());
     }
 }

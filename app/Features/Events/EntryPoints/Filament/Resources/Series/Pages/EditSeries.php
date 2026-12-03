@@ -22,11 +22,6 @@ class EditSeries extends EditRecord
     #[\Override]
     protected static string $resource = SeriesResource::class;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     public function mount(int|string $record): void
     {

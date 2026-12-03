@@ -350,6 +350,26 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
             return null;
         }
 
+        return $this->summary($entity);
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, InstitutionSummary>
+     */
+    public function summariesByIds(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Institution::query()->whereKey($ids)->with(['names', 'media'])->get()
+            ->mapWithKeys(fn (Institution $entity): array => [(string) $entity->getKey() => $this->summary($entity)])
+            ->all();
+    }
+
+    private function summary(Institution $entity): InstitutionSummary
+    {
         $fallback = (string) $entity->getKey();
         $status = $entity->getAttribute('status');
         $status = $status instanceof BackedEnum ? (string) $status->value : (filled($status) ? (string) $status : null);
@@ -446,6 +466,21 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
         $entity = Institution::query()->find($id);
 
         return $entity instanceof Institution ? $this->reportSubject($entity) : null;
+    }
+
+    /**
+     * @param  list<string>  $ids
+     * @return array<string, ReportSubject>
+     */
+    public function findReportSubjects(array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return Institution::query()->whereKey($ids)->get()
+            ->mapWithKeys(fn (Institution $entity): array => [(string) $entity->getKey() => $this->reportSubject($entity)])
+            ->all();
     }
 
     public function resolveReportSubject(string $identifier): ?ReportSubject

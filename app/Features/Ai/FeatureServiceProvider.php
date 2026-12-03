@@ -14,6 +14,7 @@ use App\Features\Ai\Listeners\RecordAiUsage;
 use App\Features\Ai\Models\AiModelPricing;
 use App\Features\Ai\Policies\AiModelPricingPolicy;
 use App\Features\Ai\Services\AiBudgetPolicy;
+use App\Features\Ai\Services\AiBudgetReservationContext;
 use App\Platform\Admin\FilamentResourceRegistry;
 use App\Platform\Api\Resources\ResourceDefinitionRegistry;
 use App\Platform\FeatureModule;
@@ -26,6 +27,7 @@ use Laravel\Ai\Events\AgentStreamed;
 use Laravel\Ai\Events\AudioGenerated;
 use Laravel\Ai\Events\EmbeddingsGenerated;
 use Laravel\Ai\Events\ImageGenerated;
+use Laravel\Ai\Events\PromptingAgent;
 use Laravel\Ai\Events\Reranked;
 use Laravel\Ai\Events\TranscriptionGenerated;
 
@@ -34,6 +36,8 @@ class FeatureServiceProvider extends FeatureModule
     public function register(): void
     {
         $this->app->bind(AiBudget::class, AiBudgetPolicy::class);
+        $this->app->scoped(AiBudgetReservationContext::class);
+        $this->commands([EntryPoints\Console\Commands\ReconcileAiBudgetReservationCommand::class]);
         $this->app->tag([
             AiAccountLifecycleContributor::class,
         ], AccountLifecycleContributor::TAG);
@@ -55,6 +59,7 @@ class FeatureServiceProvider extends FeatureModule
         ]);
 
         if (! $this->app->bound('ai.usage.listeners.registered')) {
+            Event::listen(PromptingAgent::class, [RecordAiUsage::class, 'starting']);
             Event::listen(AgentPrompted::class, [RecordAiUsage::class, 'handle']);
             Event::listen(AgentStreamed::class, [RecordAiUsage::class, 'handle']);
             Event::listen(ImageGenerated::class, [RecordAiUsage::class, 'handle']);

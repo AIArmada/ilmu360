@@ -59,9 +59,7 @@ final readonly class SyncInstitutionSpacesAction
                     ->delete();
             }
 
-            foreach ($normalized as $institutionId => $capacity) {
-                $this->attachLink->handle($institutionId, $spaceId, $capacity);
-            }
+            $this->attachLink->handleMany($spaceId, $normalized);
 
             $locked->unsetRelation('institutions');
             $after = $locked->institutions()

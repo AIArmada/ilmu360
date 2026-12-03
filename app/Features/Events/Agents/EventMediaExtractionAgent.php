@@ -4,11 +4,13 @@ namespace App\Features\Events\Agents;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\StringType;
+use Laravel\Ai\Attributes\MaxTokens;
 use Laravel\Ai\Contracts\Agent;
 use Laravel\Ai\Contracts\HasStructuredOutput;
 use Laravel\Ai\Promptable;
 use Stringable;
 
+#[MaxTokens(4096)]
 class EventMediaExtractionAgent implements Agent, HasStructuredOutput
 {
     use Promptable;

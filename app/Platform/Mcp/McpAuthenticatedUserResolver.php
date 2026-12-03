@@ -9,6 +9,9 @@ use App\Models\User;
 
 final class McpAuthenticatedUserResolver
 {
+    /** @var array<string, User> */
+    private array $resolved = [];
+
     public function resolve(mixed $actor): ?User
     {
         if ($actor instanceof User) {
@@ -19,12 +22,18 @@ final class McpAuthenticatedUserResolver
             return null;
         }
 
-        $user = User::query()->find($actor->getAuthIdentifier());
+        $identifier = (string) $actor->getAuthIdentifier();
+
+        if (isset($this->resolved[$identifier])) {
+            return $this->resolved[$identifier];
+        }
+
+        $user = User::query()->find($identifier);
 
         if (! $user instanceof User) {
             return null;
         }
 
-        return $user;
+        return $this->resolved[$identifier] = $user;
     }
 }

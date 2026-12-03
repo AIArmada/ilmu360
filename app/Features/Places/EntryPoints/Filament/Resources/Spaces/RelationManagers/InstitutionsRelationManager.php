@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Places\EntryPoints\Filament\Resources\Spaces\RelationManagers;
 
-use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Places\Api\InstitutionSpaceLinks;
 use App\Platform\Admin\AdminResourceLink;
 use Filament\Actions\AttachAction;
@@ -21,11 +20,6 @@ class InstitutionsRelationManager extends RelationManager
 {
     #[\Override]
     protected static string $relationship = 'institutions';
-
-    public function booted(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
 
     #[\Override]
     public static function getRelatedResource(): ?string
@@ -47,27 +41,25 @@ class InstitutionsRelationManager extends RelationManager
                 TextColumn::make('status')
                     ->badge()
                     ->sortable(),
-                TextColumn::make('status')
-                    ->badge(),
             ])
             ->headerActions([
                 AttachAction::make()
-                    ->preloadRecordSelect()
                     ->action(function (AttachAction $action, array $data): void {
                         $institutionIds = is_array($data['recordId'] ?? null)
                             ? $data['recordId']
                             : [$data['recordId'] ?? null];
+
+                        $links = [];
 
                         foreach ($institutionIds as $institutionId) {
                             if (! is_scalar($institutionId) || (string) $institutionId === '') {
                                 continue;
                             }
 
-                            app(InstitutionSpaceLinks::class)->attach(
-                                (string) $institutionId,
-                                (string) $this->getOwnerRecord()->getKey(),
-                            );
+                            $links[(string) $institutionId] = null;
                         }
+
+                        app(InstitutionSpaceLinks::class)->attachMany((string) $this->getOwnerRecord()->getKey(), $links);
 
                         $action->success();
                     }),
@@ -89,16 +81,15 @@ class InstitutionsRelationManager extends RelationManager
                         ->action(function (DetachBulkAction $action, Collection $records): void {
                             $spaceId = (string) $this->getOwnerRecord()->getKey();
 
-                            foreach ($records as $record) {
-                                if (! $record instanceof Model) {
-                                    continue;
-                                }
+                            $institutionIds = [];
 
-                                app(InstitutionSpaceLinks::class)->detach(
-                                    (string) $record->getKey(),
-                                    $spaceId,
-                                );
+                            foreach ($records as $record) {
+                                if ($record instanceof Model) {
+                                    $institutionIds[] = (string) $record->getKey();
+                                }
                             }
+
+                            app(InstitutionSpaceLinks::class)->detachMany($spaceId, $institutionIds);
 
                             $action->success();
                         }),

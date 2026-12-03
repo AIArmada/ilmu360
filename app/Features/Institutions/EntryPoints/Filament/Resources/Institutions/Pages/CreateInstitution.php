@@ -15,11 +15,6 @@ class CreateInstitution extends CreateRecord
     #[\Override]
     protected static string $resource = InstitutionResource::class;
 
-    public function boot(): void
-    {
-        OwnerContext::setForRequest(null);
-    }
-
     #[\Override]
     public function mount(): void
     {

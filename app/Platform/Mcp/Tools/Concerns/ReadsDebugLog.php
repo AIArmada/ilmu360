@@ -7,69 +7,145 @@ namespace App\Platform\Mcp\Tools\Concerns;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\File;
+use SplQueue;
 
 trait ReadsDebugLog
 {
-    /**
-     * Read recent log lines, optionally filtered by channel marker.
-     *
-     * Reads the application Laravel log file, returns only lines that contain
-     * the given `filter` string. If `all` is true, all matched lines are returned.
-     * Otherwise, the result is truncated to the most recent `lines` entries.
-     *
-     * @return array{lines: list<string>, total_matched: int, log_path: string, filter: string, all: bool, error?: string}
-     */
+    private const int MAX_SCAN_BYTES = 8 * 1024 * 1024;
+
+    private const int MAX_RESULT_BYTES = 256 * 1024;
+
+    private const int MAX_LINES = 1000;
+
+    private const int MAX_LINE_BYTES = 64 * 1024;
+
+    /** @return array{lines: list<string>, total_matched: int, log_path: string, filter: string, all: bool, scan_truncated: bool, truncated: bool, error?: string} */
     protected function readFilteredDebugLog(string $filter, int $lines, bool $all = false): array
     {
-        $logPath = config('logging.channels.single.path', storage_path('logs/laravel.log'));
+        $logPath = (string) config('logging.channels.single.path', storage_path('logs/laravel.log'));
         $normalizedFilter = trim($filter);
+        $result = [
+            'lines' => [],
+            'total_matched' => 0,
+            'log_path' => $logPath,
+            'filter' => $normalizedFilter,
+            'all' => $all,
+            'scan_truncated' => false,
+            'truncated' => false,
+        ];
 
         if (! File::exists($logPath)) {
-            return [
-                'lines' => [],
-                'total_matched' => 0,
-                'log_path' => $logPath,
-                'filter' => $normalizedFilter,
-                'all' => $all,
-            ];
+            return $result;
         }
 
-        /** @var list<string> $matched */
-        $matched = [];
-
-        $handle = fopen($logPath, 'r');
+        $handle = fopen($logPath, 'rb');
 
         if ($handle === false) {
-            return [
-                'lines' => [],
-                'total_matched' => 0,
-                'log_path' => $logPath,
-                'filter' => $normalizedFilter,
-                'all' => $all,
-                'error' => 'Could not open log file (check file permissions).',
-            ];
+            $result['error'] = 'Could not open log file (check file permissions).';
+
+            return $result;
         }
 
+        $limit = $all ? self::MAX_LINES : min(self::MAX_LINES, max(1, $lines));
+        /** @var SplQueue<string> $recent */
+        $recent = new SplQueue;
+        $retainedBytes = 0;
+        $totalMatched = 0;
+
         try {
-            while (($line = fgets($handle)) !== false) {
-                if ($normalizedFilter === '' || str_contains($line, $normalizedFilter)) {
-                    $matched[] = rtrim($line);
+            $stat = fstat($handle);
+
+            if ($stat === false) {
+                $result['error'] = 'Could not determine log file size.';
+
+                return $result;
+            }
+
+            $offset = max(0, $stat['size'] - self::MAX_SCAN_BYTES);
+            $remaining = $stat['size'] - $offset;
+            $result['scan_truncated'] = $offset > 0;
+
+            $discard = false;
+
+            if ($offset > 0) {
+                if (fseek($handle, $offset - 1) !== 0) {
+                    $result['error'] = 'Could not seek to the recent log window.';
+
+                    return $result;
+                }
+
+                $discard = fgetc($handle) !== "\n";
+            }
+
+            while ($remaining > 0 && ($line = fgets($handle, min($remaining, self::MAX_LINE_BYTES) + 1)) !== false) {
+                $remaining -= strlen($line);
+
+                if (! str_ends_with($line, "\n")) {
+                    $discard = true;
+                    $result['truncated'] = true;
+
+                    continue;
+                }
+
+                if ($discard) {
+                    $discard = false;
+
+                    continue;
+                }
+
+                $line = $this->safeDebugLogLine($line);
+
+                if ($line === null || ($normalizedFilter !== '' && ! str_contains($line, $normalizedFilter))) {
+                    continue;
+                }
+
+                $totalMatched++;
+                $recent->enqueue($line);
+                $retainedBytes += strlen($line) + 1;
+
+                while ($recent->count() > $limit || $retainedBytes > self::MAX_RESULT_BYTES) {
+                    $retainedBytes -= strlen($recent->dequeue()) + 1;
+                    $result['truncated'] = true;
                 }
             }
         } finally {
             fclose($handle);
         }
 
-        $totalMatched = count($matched);
-        $recent = $all ? $matched : array_slice($matched, -$lines);
+        $result['lines'] = iterator_to_array($recent, false);
+        $result['total_matched'] = $totalMatched;
+        $result['truncated'] = $result['truncated'] || $result['scan_truncated'];
+        $result['all'] = $all && ! $result['truncated'];
 
-        return [
-            'lines' => $recent,
-            'total_matched' => $totalMatched,
-            'log_path' => $logPath,
-            'filter' => $normalizedFilter,
-            'all' => $all,
-        ];
+        return $result;
+    }
+
+    private function safeDebugLogLine(string $line): ?string
+    {
+        if (preg_match('/\A(\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] [a-zA-Z0-9_-]{1,32}\.(?:DEBUG|INFO|NOTICE|WARNING|ERROR|CRITICAL|ALERT|EMERGENCY): )(mcp\.tool_execution\.(?:start|blocked|complete|failed)|mcp\.image_upload: (?:start|complete))(?=\s|$)(.*)\z/sD', rtrim($line), $matches) !== 1) {
+            return null;
+        }
+
+        $safe = [];
+        $context = json_decode(trim($matches[3]), true, 16);
+
+        if (is_array($context)) {
+            foreach (['duration_ms', 'attachments_count'] as $key) {
+                if (isset($context[$key]) && is_int($context[$key]) && $context[$key] >= 0) {
+                    $safe[$key] = $context[$key];
+                }
+            }
+
+            if (isset($context['streaming']) && is_bool($context['streaming'])) {
+                $safe['streaming'] = $context['streaming'];
+            }
+
+            if (isset($context['server']) && in_array($context['server'], ['admin', 'member'], true)) {
+                $safe['server'] = $context['server'];
+            }
+        }
+
+        return $matches[1].$matches[2].($safe === [] ? '' : ' '.json_encode($safe, JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -79,13 +155,14 @@ trait ReadsDebugLog
     {
         return [
             'filter' => $schema->string()
-                ->description('Optional string filter for log lines. Defaults to "mcp.tool_execution". Provide an empty string to disable filtering and scan all log lines.'),
+                ->max(256)
+                ->description('Optional filter for sanitized MCP diagnostic lines. Defaults to "mcp.tool_execution". Provide an empty string to include all supported diagnostic events.'),
             'lines' => $schema->integer()
                 ->min(1)
-                ->max(5000)
-                ->description('Maximum number of matching log lines to return (most recent first) when `all` is false. Defaults to 500.'),
+                ->max(1000)
+                ->description('Maximum number of matching log lines to return in chronological order. Defaults to 500.'),
             'all' => $schema->boolean()
-                ->description('When true, return all matching lines and ignore the `lines` limit.'),
+                ->description('When true, request up to 1000 matching lines within the scan and response byte limits.'),
         ];
     }
 
@@ -95,12 +172,14 @@ trait ReadsDebugLog
     protected function debugLogOutputSchema(JsonSchema $schema): array
     {
         return [
-            'lines' => $schema->array()->items($schema->string())->required()->description('Matching log lines in chronological order (most recent entry is last).'),
-            'total_matched' => $schema->integer()->required()->description('Total number of log lines matched before truncating to the requested limit.'),
+            'lines' => $schema->array()->items($schema->string())->required()->description('Sanitized MCP diagnostic lines in chronological order (most recent entry is last).'),
+            'total_matched' => $schema->integer()->required()->description('Number of matching lines in the scanned window before output truncation.'),
             'log_path' => $schema->string()->required()->description('Absolute path of the log file that was read.'),
             'filter' => $schema->string()->required()->description('Filter string that was applied. Empty string means no filtering.'),
             'all' => $schema->boolean()->required()->description('Whether all matching lines were returned without truncation.'),
-            'error' => $schema->string()->description('Present only when the log file could not be opened (e.g. permission denied).'),
+            'scan_truncated' => $schema->boolean()->required()->description('Whether the scan was limited to the latest 8 MiB of the log.'),
+            'truncated' => $schema->boolean()->required()->description('Whether scan or response limits omitted matching lines or bytes.'),
+            'error' => $schema->string()->description('Present when the log could not be read.'),
         ];
     }
 }

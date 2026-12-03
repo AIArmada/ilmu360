@@ -206,6 +206,7 @@ class FilamentResourceDefinition implements FilamentBackedResourceDefinition
         }
 
         if ($relatedResourceClass !== null) {
+            $builder->with($this->context->introspection->apiRelations($relatedModel));
             $this->context->queries->applyDefaultOrdering($builder, $relatedResourceClass);
         } else {
             $this->context->queries->applyDefaultOrderingForModel($builder, $relatedModel);

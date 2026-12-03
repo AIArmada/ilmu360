@@ -29,14 +29,12 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
 
         $ttl = max(1, (int) config('discovery.cache.ttls.health_check', 30));
 
-        $isHealthy = $this->cache->remember(
+        return $this->cache->rememberLastKnownBool(
             self::VERSION_KEY,
             self::CACHE_KEY,
             $ttl,
             fn (): bool => $this->probeHealth(),
         );
-
-        return (bool) $isHealthy;
     }
 
     public function bust(): void

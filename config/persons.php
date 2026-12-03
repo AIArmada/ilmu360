@@ -33,11 +33,4 @@ return [
         'institution' => Institution::class,
     ],
 
-    // Optional integration toggles.
-    'integrations' => [
-        'addressing' => [
-            'enabled' => (bool) env('PERSONS_ADDRESSING_ENABLED', true),
-        ],
-    ],
-
 ];

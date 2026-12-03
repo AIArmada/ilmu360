@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Actions;
 
-use App\Features\Institutions\Api\InstitutionWorkflow;
+use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use App\Features\Institutions\Models\Institution;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
 final readonly class PruneOrphanedInstitutionsAction
 {
-    public function __construct(private InstitutionWorkflow $institutionWorkflow) {}
+    public function __construct(private DeleteInstitutionAction $deleteInstitution) {}
 
     /**
      * @return array{found: int, pruned: int}
@@ -18,32 +19,56 @@ final readonly class PruneOrphanedInstitutionsAction
     public function __invoke(int $hours, bool $dryRun = false): array
     {
         $threshold = Carbon::now()->subHours($hours);
+        $query = $this->candidates($threshold);
+        $found = 0;
+        $pruned = 0;
 
-        $query = Institution::query()
-            ->where('status', 'pending')
-            ->where('created_at', '<', $threshold)
-            ->whereNotIn('id', function ($query): void {
-                $involvementsTable = config('events.database.tables.event_involvements', 'event_involvements');
-                $query->select('involveable_id')
-                    ->from($involvementsTable)
-                    ->where('involveable_type', (new Institution)->getMorphClass())
-                    ->where('role_code', 'organizer')
-                    ->where('is_primary', true);
-            });
-
-        $count = $query->count();
-
-        if ($count === 0 || $dryRun) {
-            return ['found' => $count, 'pruned' => 0];
+        if ($dryRun) {
+            return ['found' => $query->count(), 'pruned' => 0];
         }
 
-        /** @var list<string> $ids */
-        $ids = (clone $query)->pluck((new Institution)->getQualifiedKeyName())
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
+        $query->select((new Institution)->getQualifiedKeyName())
+            ->eachById(function (Institution $candidate) use ($threshold, &$found, &$pruned): void {
+                $found++;
 
-        $this->institutionWorkflow->delete($ids);
+                $pruned += $candidate->getConnection()->transaction(function () use ($candidate, $threshold): int {
+                    $record = Institution::query()->whereKey($candidate->getKey())->lockForUpdate()->first();
 
-        return ['found' => $count, 'pruned' => $count];
+                    if (! $record instanceof Institution || ! $this->candidates($threshold)->whereKey($record->getKey())->exists()) {
+                        return 0;
+                    }
+
+                    $this->deleteInstitution->handle($record);
+
+                    return $record->exists ? 0 : 1;
+                });
+            }, 100);
+
+        return ['found' => $found, 'pruned' => $pruned];
+    }
+
+    /** @return Builder<Institution> */
+    private function candidates(Carbon $threshold): Builder
+    {
+        $model = new Institution;
+        $key = $model->getQualifiedKeyName();
+        $involvements = EventInvolvement::query()
+            ->where('involveable_type', $model->getMorphClass())
+            ->whereColumn('involveable_id', $key);
+
+        return Institution::query()
+            ->where('status', 'pending')
+            ->where('created_at', '<', $threshold)
+            ->whereDoesntHave('events')
+            ->whereDoesntHave('members')
+            ->whereDoesntHave('memberInvitations')
+            ->whereDoesntHave('follows')
+            ->whereDoesntHave('media')
+            ->whereDoesntHave('venues')
+            ->whereDoesntHave('spaces')
+            ->whereDoesntHave('persons')
+            ->whereDoesntHave('contributionRequests')
+            ->whereDoesntHave('membershipApplications')
+            ->whereNotExists($involvements->toBase()->selectRaw('1'));
     }
 }

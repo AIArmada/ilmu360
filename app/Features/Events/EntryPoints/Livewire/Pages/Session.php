@@ -29,9 +29,22 @@ class Session extends Occurrence
 
     public function mount(Event $event, string $occurrenceSlug = '', string $sessionSlug = ''): void
     {
-        parent::mount($event, $occurrenceSlug);
+        $this->loadOccurrencePage($event, $occurrenceSlug);
+        $this->loadSessionPage($sessionSlug);
+    }
 
-        $session = app(PublicScheduleDetailResolver::class)->session($this->occurrence, $sessionSlug);
+    public function hydrate(): void
+    {
+        $sessionId = (string) $this->session->getKey();
+        parent::hydrate();
+        $this->loadSessionPage('', $sessionId);
+    }
+
+    private function loadSessionPage(string $sessionSlug, ?string $sessionId = null): void
+    {
+        $session = $sessionId === null
+            ? app(PublicScheduleDetailResolver::class)->session($this->occurrence, $sessionSlug)
+            : $this->occurrence->sessions->firstWhere('id', $sessionId);
 
         if (! $session instanceof EventSession || ! PublicSchedulePolicy::isMeaningfulSession($session)) {
             abort(404);
