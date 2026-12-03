@@ -93,6 +93,7 @@ final readonly class MobileTelemetryFormContractContributor implements FrontendF
                 'This endpoint is reserved for real native app sessions on iOS, iPadOS, and Android.',
                 'Do not use this endpoint for mobile web page views; browser sessions should keep using the web signals tracker.',
                 'Batch up to 50 events per request and send stable anonymous/session identifiers for guest sessions.',
+                'Each event properties object must not exceed 16,384 bytes when JSON encoded.',
             ],
         ];
     }

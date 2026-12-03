@@ -84,7 +84,7 @@ class McpTokenManager
         abort_unless(array_key_exists($server, $availableServers), 403);
 
         $normalizedName = trim($name);
-        abort_unless($normalizedName !== '', 422);
+        abort_unless($normalizedName !== '' && mb_strlen($normalizedName) <= 255, 422);
 
         $newToken = $user->createToken($normalizedName, [
             $availableServers[$server]['ability'],
@@ -104,7 +104,12 @@ class McpTokenManager
         $availableServers = $this->availableServers($user);
 
         return array_values($user->tokens()
+            ->where(function ($query): void {
+                $query->whereJsonContains('abilities', self::MEMBER_ABILITY)
+                    ->orWhereJsonContains('abilities', self::ADMIN_ABILITY);
+            })
             ->latest('created_at')
+            ->orderByDesc('id')
             ->get(['id', 'name', 'abilities', 'created_at', 'last_used_at'])
             ->map(function (PersonalAccessToken $token) use ($availableServers): ?array {
                 $server = $this->serverForToken($token);

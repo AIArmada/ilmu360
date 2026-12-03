@@ -130,11 +130,13 @@ final class McpFilePayloadNormalizer
             ]);
         }
 
-        return array_values(array_map(
-            fn (mixed $item, int $index): UploadedFile => $this->uploadedFileFromDescriptor("{$field}.{$index}", $item, $contract, $temporaryPaths),
-            $value,
-            array_keys($value),
-        ));
+        $files = [];
+
+        foreach ($value as $index => $item) {
+            $files[] = $this->uploadedFileFromDescriptor("{$field}.{$index}", $item, $contract, $temporaryPaths);
+        }
+
+        return $files;
     }
 
     /**
@@ -362,6 +364,10 @@ final class McpFilePayloadNormalizer
             ]);
         }
 
+        if ($decoded === '') {
+            throw ValidationException::withMessages([$field => ['The MCP file descriptor is empty.']]);
+        }
+
         if (strlen($decoded) > $maxSizeBytes) {
             Log::debug('mcp.image_upload: decoded file exceeds maximum size', [
                 'field' => $field,
@@ -434,10 +440,15 @@ final class McpFilePayloadNormalizer
 
         $extension = $this->extensionFromMimeType($mimeType);
         $extension = $extension !== '' ? $extension : strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        $extension = preg_match('/^[a-z0-9]{1,10}$/D', $extension) === 1 ? $extension : '';
         $safeName = $baseName.($extension !== '' ? ".{$extension}" : '');
         $path = $directory.'/'.(Str::uuid()).'-'.$safeName;
 
-        if (file_put_contents($path, $contents) === false) {
+        if (file_put_contents($path, $contents, LOCK_EX) !== strlen($contents)) {
+            if (is_file($path)) {
+                @unlink($path);
+            }
+
             throw ValidationException::withMessages([
                 'media' => ['The MCP file descriptor could not be staged for validation.'],
             ]);

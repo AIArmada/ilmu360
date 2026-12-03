@@ -119,3 +119,27 @@ it('keeps media files when a rolled-back transaction restores the media row', fu
     expect(Storage::disk($media->disk)->exists($path))->toBeTrue()
         ->and(Media::query()->whereKey($media->getKey())->exists())->toBeTrue();
 });
+
+it('removes newly synchronized files when their surrounding transaction rolls back', function (): void {
+    $institution = Institution::factory()->create(['name' => 'Rollback New Gallery']);
+    $sync = app(MediaCollectionSync::class);
+    $path = null;
+
+    try {
+        DB::transaction(function () use ($institution, $sync, &$path): void {
+            $sync->syncMultiple($institution, [fakeGeneratedImageUpload('new.png', 800, 800)], 'gallery');
+            $media = $institution->fresh()->getFirstMedia('gallery');
+            $path = $media->getPathRelativeToRoot();
+
+            expect(Storage::disk($media->disk)->exists($path))->toBeTrue();
+
+            throw new RuntimeException('Rollback gallery sync.');
+        });
+    } catch (RuntimeException $exception) {
+        expect($exception->getMessage())->toBe('Rollback gallery sync.');
+    }
+
+    expect($path)->not->toBeNull()
+        ->and(Storage::disk('public')->exists($path))->toBeFalse()
+        ->and($institution->fresh()->getMedia('gallery'))->toBeEmpty();
+});

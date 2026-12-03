@@ -21,14 +21,14 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
 
     public function cleanUpFailedWrites(HasMedia $model, Closure $write): void
     {
-        $mediaBefore = $model->media()->pluck('id')->all();
+        $mediaBefore = array_fill_keys($model->media()->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all(), true);
 
         try {
             $write();
         } catch (Throwable $exception) {
             try {
-                foreach ($model->media()->whereNotIn('id', $mediaBefore)->get() as $media) {
-                    if ($media instanceof Media) {
+                foreach ($model->media()->lazyById(100) as $media) {
+                    if ($media instanceof Media && ! isset($mediaBefore[(string) $media->getKey()])) {
                         $this->removeFiles($media);
                     }
                 }
@@ -39,8 +39,8 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
             throw $exception;
         }
 
-        foreach ($model->media()->whereNotIn('id', $mediaBefore)->get() as $media) {
-            if ($media instanceof Media) {
+        foreach ($model->media()->lazyById(100) as $media) {
+            if ($media instanceof Media && ! isset($mediaBefore[(string) $media->getKey()])) {
                 $this->removeFilesOnRollback($media);
             }
         }
@@ -73,7 +73,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
             return;
         }
 
-        $this->storeSingle($model, $file, $collection);
+        $this->removeFilesOnRollback($this->storeSingle($model, $file, $collection));
     }
 
     /**
@@ -105,7 +105,9 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
                     continue;
                 }
 
-                $added[] = $this->addMedia($model, $file, $collection);
+                $media = $this->addMedia($model, $file, $collection);
+                $this->removeFilesOnRollback($media);
+                $added[] = $media;
             }
         } catch (Throwable $exception) {
             foreach ($added as $media) {
@@ -147,7 +149,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
         $fileName ??= MediaFileNamer::generateStorageFileName($modelRecord, pathinfo($path, PATHINFO_EXTENSION));
         $name ??= MediaFileNamer::resolveDisplayNameFromModel($modelRecord, $collection, $originalFileName);
 
-        $model
+        $media = $model
             ->addMediaFromDisk($path, $disk)
             ->preservingOriginal()
             ->usingFileName($fileName)
@@ -158,6 +160,8 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
                 ...$customProperties,
             ])
             ->toMediaCollection($collection);
+
+        $this->removeFilesOnRollback($media);
     }
 
     /**

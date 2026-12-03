@@ -296,3 +296,19 @@ it('keys anonymous telemetry limits by trusted network identity instead of submi
     expect($limiter($first)->key)->toBe($limiter($other)->key)
         ->and($limiter($first)->key)->not->toBe($limiter($rotated)->key);
 });
+
+it('rejects oversized event property objects and non-list event batches', function (): void {
+    $headers = ['X-Ilmu360-Client-Origin' => 'iosapp'];
+
+    $this->withHeaders($headers)->postJson('/api/v1/mobile/telemetry/events', [
+        'anonymous_id' => 'audit-installation',
+        'events' => [['event_name' => 'audit.oversize', 'properties' => ['large' => str_repeat('x', 16384)]]],
+    ])->assertUnprocessable();
+
+    $this->withHeaders($headers)->postJson('/api/v1/mobile/telemetry/events', [
+        'anonymous_id' => 'audit-installation',
+        'events' => ['arbitrary-key' => ['event_name' => 'audit.non_list']],
+    ])->assertUnprocessable();
+
+    expect(SignalEvent::query()->whereIn('event_name', ['audit.oversize', 'audit.non_list'])->exists())->toBeFalse();
+});

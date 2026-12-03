@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Platform\Telemetry\EntryPoints\Http\Requests;
 
 use App\Models\User;
+use Closure;
 use App\Platform\Telemetry\ProductSignalsClientContext;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Validator;
 
 class StoreMobileTelemetryRequest extends FormRequest
 {
+    public const int MAX_PROPERTY_BYTES = 16384;
+
     public function authorize(): bool
     {
         return true;
@@ -26,7 +29,8 @@ class StoreMobileTelemetryRequest extends FormRequest
             'anonymous_id' => ['nullable', 'string', 'max:120'],
             'session_identifier' => ['nullable', 'string', 'max:120'],
             'session_started_at' => ['nullable', 'date'],
-            'events' => ['required', 'array', 'min:1', 'max:50'],
+            'events' => ['required', 'array', 'list', 'min:1', 'max:50'],
+            'events.*' => ['required', 'array'],
             'events.*.event_name' => ['required', 'string', 'max:120'],
             'events.*.event_category' => ['nullable', 'string', 'max:80'],
             'events.*.occurred_at' => ['nullable', 'date'],
@@ -42,7 +46,13 @@ class StoreMobileTelemetryRequest extends FormRequest
             'events.*.utm_campaign' => ['nullable', 'string', 'max:120'],
             'events.*.utm_content' => ['nullable', 'string', 'max:120'],
             'events.*.utm_term' => ['nullable', 'string', 'max:120'],
-            'events.*.properties' => ['nullable', 'array'],
+            'events.*.properties' => ['bail', 'nullable', 'array', function (string $attribute, mixed $value, Closure $fail): void {
+                $encoded = json_encode($value);
+
+                if (! is_string($encoded) || strlen($encoded) > self::MAX_PROPERTY_BYTES) {
+                    $fail('The '.$attribute.' field exceeds the maximum encoded size of '.self::MAX_PROPERTY_BYTES.' bytes.');
+                }
+            }],
         ];
     }
 
