@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Mcp\Services;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 
 final class McpDocumentationContext
@@ -20,16 +21,17 @@ final class McpDocumentationContext
 
         $actor = hash('sha256', strtolower($user::class)."\0".$user->getAuthIdentifier());
         $remaining = 256;
-        $sessionIds = self::sessionIds($request->meta() ?? [], '', $remaining);
+        $sessionIds = array_values(array_unique(self::sessionIds($request->meta() ?? [], '', $remaining)));
+
+        if (count($sessionIds) > 1) {
+            throw ValidationException::withMessages(['_meta' => 'Conflicting MCP session identifiers.']);
+        }
 
         if ($sessionIds === []) {
             return ['actor:'.$actor];
         }
 
-        return array_values(array_unique(array_map(
-            static fn (string $sessionId): string => 'session:'.$actor.':'.hash('sha256', $sessionId),
-            $sessionIds,
-        )));
+        return ['session:'.$actor.':'.hash('sha256', $sessionIds[0])];
     }
 
     /**
@@ -38,15 +40,15 @@ final class McpDocumentationContext
      */
     private static function sessionIds(array $meta, string $parent, int &$remaining, int $depth = 0): array
     {
-        if ($depth >= 8) {
-            return [];
+        if ($depth >= 8 && $meta !== []) {
+            throw ValidationException::withMessages(['_meta' => 'MCP metadata nesting exceeds the limit.']);
         }
 
         $ids = [];
 
         foreach ($meta as $key => $value) {
-            if ($remaining-- <= 0 || count($ids) >= 8) {
-                break;
+            if ($remaining-- <= 0) {
+                throw ValidationException::withMessages(['_meta' => 'MCP metadata exceeds the limit.']);
             }
 
             $segment = preg_replace('/[^a-z0-9]+/', '', strtolower((string) $key)) ?? '';
@@ -57,18 +59,18 @@ final class McpDocumentationContext
                 continue;
             }
 
-            if (! is_string($value) || strlen($value) > 256) {
+            if (! in_array($segment, ['sessionid', 'mcpsessionid'], true)
+                && ! ($segment === 'id' && in_array($parent, ['session', 'mcpsession'], true))) {
                 continue;
             }
 
-            $sessionId = trim($value);
-
-            if ($sessionId !== '' && (in_array($segment, ['sessionid', 'mcpsessionid'], true)
-                || ($segment === 'id' && in_array($parent, ['session', 'mcpsession'], true)))) {
-                $ids[] = $sessionId;
+            if (! is_string($value) || strlen($value) > 256 || trim($value) === '') {
+                throw ValidationException::withMessages(['_meta' => 'Invalid MCP session identifier.']);
             }
+
+            $ids[] = trim($value);
         }
 
-        return array_slice($ids, 0, 8);
+        return $ids;
     }
 }

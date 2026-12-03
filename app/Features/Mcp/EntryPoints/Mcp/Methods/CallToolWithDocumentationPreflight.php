@@ -6,10 +6,12 @@ namespace App\Features\Mcp\EntryPoints\Mcp\Methods;
 
 use App\Features\Mcp\Services\McpDocumentationPreflight;
 use App\Features\Mcp\Services\VerifiedDocumentationCatalog;
+use App\Features\Mcp\Services\McpDocumentationContext;
 use App\Platform\Mcp\Methods\Concerns\BuildsToolJsonRpcResponse;
 use App\Platform\Mcp\Methods\Concerns\LogsMcpToolExecution;
 use Generator;
 use Illuminate\Container\Container;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Exceptions\JsonRpcException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Contracts\Errable;
@@ -56,6 +58,12 @@ class CallToolWithDocumentationPreflight extends CallTool implements Errable, Me
 
         /** @var Request $mcpRequest */
         $mcpRequest = $container->make('mcp.request');
+
+        try {
+            McpDocumentationContext::keys($mcpRequest);
+        } catch (ValidationException) {
+            throw new JsonRpcException('Invalid or ambiguous MCP session metadata.', -32602, $request->id);
+        }
 
         /** @var McpDocumentationPreflight $documentationPreflight */
         $documentationPreflight = $container->make(McpDocumentationPreflight::class);

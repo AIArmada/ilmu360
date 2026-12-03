@@ -317,7 +317,7 @@ it('isolates documentation preflight between accounts and explicit sessions', fu
     $secondToken = $second->createToken('preflight-second', [$ability])->plainTextToken;
     $session = (string) Str::uuid();
 
-    $call = function (string $token, ?string $sessionId) use ($audience) {
+    $call = function (string $token, string|array|null $sessionId) use ($audience) {
         auth()->forgetGuards();
 
         return $this->withToken($token)->postJson('/mcp/'.$audience, [
@@ -327,17 +327,21 @@ it('isolates documentation preflight between accounts and explicit sessions', fu
             'params' => [
                 'name' => $audience.'-list-resources',
                 'arguments' => [],
-                ...($sessionId !== null ? ['_meta' => ['session' => ['id' => $sessionId]]] : []),
+                ...($sessionId !== null ? ['_meta' => is_array($sessionId) ? $sessionId : ['session' => ['id' => $sessionId]]] : []),
             ],
-        ])->assertOk();
+        ]);
     };
 
-    $call($firstToken, $session)->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
-    $call($firstToken, $session)->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
-    $call($secondToken, $session)->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
-    $call($firstToken, (string) Str::uuid())->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
-    $call($firstToken, null)->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
-    $call($firstToken, null)->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+    $call($firstToken, $session)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, $session)->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+    $newSession = (string) Str::uuid();
+    $call($firstToken, ['session' => ['id' => $session], 'session_id' => $newSession])->assertBadRequest()->assertOk()->assertJsonPath('error.code', -32602);
+    $call($firstToken, $newSession)->assertOk()->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, ['session' => ['id' => $newSession], 'session_id' => $newSession])->assertOk()->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+    $call($secondToken, $session)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, (string) Str::uuid())->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, null)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, null)->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
 })->with(['admin', 'member']);
 
 it('rejects oversized documentation searches for both MCP audiences', function (string $audience): void {
