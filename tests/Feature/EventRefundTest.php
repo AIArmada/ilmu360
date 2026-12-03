@@ -13,10 +13,12 @@ use AIArmada\Orders\Models\OrderRefund;
 use AIArmada\Orders\States\Processing;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionRefunds;
+use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\Refunds;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     config()->set('orders.owner.enabled', false);
@@ -355,3 +357,83 @@ it('rejects malformed admission refund identifiers at the command boundary', fun
     expect(fn () => app(AdmissionRefunds::class)->process($ids['event'], $ids['registration'], $ids['actor']))
         ->toThrow(InvalidArgumentException::class);
 })->with(['event', 'registration', 'actor']);
+
+it('rejects organizer refunds after admission management permission is revoked', function (): void {
+    $organizer = User::factory()->create();
+    $event = Event::factory()->create([
+        'metadata' => ['registration' => ['refunds_enabled' => true]],
+    ]);
+    $allowed = true;
+    Gate::before(function (User $user, string $ability) use (&$allowed): ?bool {
+        return $ability === 'manageAdmissions' ? $allowed : null;
+    });
+    $refunds = Mockery::mock(AdmissionRefunds::class);
+    $refunds->shouldNotReceive('process');
+    app()->instance(AdmissionRefunds::class, $refunds);
+
+    $component = Livewire::actingAs($organizer)->test(Refunds::class, ['event' => $event])
+        ->set('selectedRegistrationId', (string) str()->uuid())
+        ->set('reason', 'Organizer refund');
+    $allowed = false;
+
+    $component->call('submit')->assertForbidden();
+});
+
+it('validates organizer refund selection identifiers before querying registrations', function (): void {
+    $organizer = User::factory()->create();
+    $event = Event::factory()->create([
+        'metadata' => ['registration' => ['refunds_enabled' => true]],
+    ]);
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'manageAdmissions' ? true : null);
+
+    Livewire::actingAs($organizer)->test(Refunds::class, ['event' => $event])
+        ->call('selectRegistration', 'invalid')
+        ->assertHasErrors('registration')
+        ->set('selectedRegistrationId', 'invalid')
+        ->set('reason', 'Organizer refund')
+        ->call('submit')
+        ->assertHasErrors(['selectedRegistrationId' => 'uuid']);
+});
+
+it('does not disclose unexpected organizer refund exceptions', function (): void {
+    $organizer = User::factory()->create();
+    $event = Event::factory()->create([
+        'metadata' => ['registration' => ['refunds_enabled' => true]],
+    ]);
+    $order = Order::create([
+        'order_number' => 'ORD-EVENT-REFUND-'.str()->upper(str()->random(8)),
+        'status' => Processing::class,
+        'subtotal' => 5000,
+        'grand_total' => 5000,
+        'currency' => 'MYR',
+        'paid_at' => now(),
+    ]);
+    OrderPayment::create([
+        'order_id' => $order->getKey(),
+        'gateway' => 'chip',
+        'transaction_id' => 'chip-payment-organizer',
+        'amount' => 5000,
+        'currency' => 'MYR',
+        'status' => OrderPaymentStatus::Completed,
+        'paid_at' => now(),
+    ]);
+    $registration = Registration::factory()->for($event)->forRegistrant($organizer)->create([
+        'status' => 'confirmed',
+        'total_amount' => 5000,
+        'currency' => 'MYR',
+        'external_order_id' => $order->getKey(),
+        'external_order_type' => Order::class,
+    ]);
+    Gate::before(fn (User $user, string $ability): ?bool => $ability === 'manageAdmissions' ? true : null);
+    $refunds = Mockery::mock(AdmissionRefunds::class);
+    $refunds->shouldReceive('process')->once()->andThrow(new RuntimeException('Private provider diagnostic.'));
+    app()->instance(AdmissionRefunds::class, $refunds);
+
+    Livewire::actingAs($organizer)->test(Refunds::class, ['event' => $event])
+        ->call('selectRegistration', (string) $registration->getKey())
+        ->set('reason', 'Organizer refund')
+        ->call('submit')
+        ->assertHasErrors('refund')
+        ->assertSee(__('We could not process this refund. Please try again.'))
+        ->assertDontSee('Private provider diagnostic.');
+});

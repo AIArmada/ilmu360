@@ -15,6 +15,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -64,6 +65,12 @@ final class Refunds extends Component
 
     public function selectRegistration(string $registrationId): void
     {
+        if (! Str::isUuid($registrationId)) {
+            $this->addError('registration', __('This admission is no longer available for refund.'));
+
+            return;
+        }
+
         $registration = $this->registrationQuery()
             ->whereKey($registrationId)
             ->first();
@@ -90,17 +97,25 @@ final class Refunds extends Component
 
     public function submit(AdmissionRefunds $refunds): void
     {
+        if ($this->processing) {
+            return;
+        }
+
+        $actor = $this->currentUserOrAbort();
+        $event = $this->selectedEvent()->fresh();
+        abort_unless($event instanceof Event, 404);
+        abort_unless($actor->can('manageAdmissions', $event), 403);
+        abort_unless(app(EventRefundEligibility::class)->refundsEnabled((string) $event->getKey()), 404);
+
         $this->validate([
-            'selectedRegistrationId' => ['required', 'string'],
+            'selectedRegistrationId' => ['required', 'uuid'],
             'reason' => ['required', 'string', 'max:500'],
         ], [
             'selectedRegistrationId.required' => __('Select an admission first.'),
             'reason.required' => __('An organizer refund requires a reason.'),
         ]);
 
-        $event = $this->selectedEvent();
         $registration = $this->registrationQuery()->whereKey($this->selectedRegistrationId)->firstOrFail();
-        $actor = $this->currentUserOrAbort();
         $this->processing = true;
 
         try {
@@ -121,9 +136,7 @@ final class Refunds extends Component
             throw $exception;
         } catch (Throwable $exception) {
             report($exception);
-            $this->addError('refund', $exception->getMessage() !== ''
-                ? $exception->getMessage()
-                : __('We could not process this refund. Please try again.'));
+            $this->addError('refund', __('We could not process this refund. Please try again.'));
         } finally {
             $this->processing = false;
         }
@@ -142,7 +155,7 @@ final class Refunds extends Component
 
     public function selectedRegistration(): ?Registration
     {
-        if ($this->selectedRegistrationId === '') {
+        if (! Str::isUuid($this->selectedRegistrationId)) {
             return null;
         }
 

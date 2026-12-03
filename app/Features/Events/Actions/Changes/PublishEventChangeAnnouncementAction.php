@@ -60,7 +60,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             ? $type
             : EventChangeType::from($type);
 
-        $announcementId = DB::transaction(function () use ($eventId, $actor, $type, $publicMessage, $internalNote, $replacementEventId, $changes, $severity): string {
+        $announcementId = DB::transaction(function () use ($eventId, $actor, $type, $publicMessage, $internalNote, $replacementEventId, $changes, $severity, $notify): string {
             $ids = $replacementEventId === null ? [$eventId] : array_values(array_unique([$eventId, $replacementEventId]));
             $events = Event::query()->withoutOwnerScope()->whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $event = $events->get($eventId);
@@ -125,12 +125,12 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             $eventId = (string) $event->getKey();
             DB::afterCommit(static fn () => app(SyncEventSearchIndexAction::class)->handle($eventId));
 
+            if ($notify) {
+                DB::afterCommit(fn () => $this->notifier->notify($announcementId));
+            }
+
             return $announcementId;
         });
-
-        if ($notify) {
-            $this->notifier->notify($announcementId);
-        }
 
         return $announcementId;
     }
@@ -184,7 +184,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             $visited[(string) $current->getKey()] = true;
 
             $nextId = $current->latestPublishedReplacementAnnouncement()->value('replacement_event_id');
-            $nextReplacement = is_string($nextId)
+            $nextReplacement = is_string($nextId) && Str::isUuid($nextId)
                 ? Event::query()->withoutOwnerScope()->whereKey($nextId)->lockForUpdate()->first()
                 : null;
 

@@ -6,6 +6,7 @@ use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventChangeSeverity;
+use App\Features\Events\Contracts\EventChangeNoticeNotifier;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Notifications\EventNotificationService;
@@ -22,6 +23,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\ScopedMemberRolesSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
@@ -861,4 +863,26 @@ it('rejects linking an event into an already cyclic replacement chain', function
         notify: false,
     ))->toThrow(ValidationException::class)
         ->and(EventChangeAnnouncement::query()->where('event_id', $original->getKey())->exists())->toBeFalse();
+});
+
+it('does not notify recipients when an outer event change transaction rolls back', function (): void {
+    $administrator = eventChangeAdministrator();
+    $event = eventChangeApprovedEvent();
+    $notifier = Mockery::mock(EventChangeNoticeNotifier::class);
+    $notifier->shouldNotReceive('notify');
+    app()->instance(EventChangeNoticeNotifier::class, $notifier);
+
+    expect(fn () => DB::transaction(function () use ($event, $administrator): void {
+        publishEventChangeForTest(
+            event: $event,
+            actor: $administrator,
+            type: EventChangeType::Cancelled,
+            publicMessage: 'Rolled back cancellation.',
+        );
+
+        throw new RuntimeException('Rollback event change.');
+    }))->toThrow(RuntimeException::class, 'Rollback event change.');
+
+    expect((string) $event->fresh()->status)->toBe('approved')
+        ->and(EventChangeAnnouncement::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
 });
