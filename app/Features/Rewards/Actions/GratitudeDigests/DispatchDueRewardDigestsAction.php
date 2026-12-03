@@ -73,7 +73,9 @@ final readonly class DispatchDueRewardDigestsAction
         $due = RewardsModel::digestSlotQuery()
             ->where('status', RewardsModel::SLOT_PLANNED)
             ->where('due_at', '<=', $at)
+            ->orderBy('updated_at')
             ->orderBy('due_at')
+            ->orderBy('id')
             ->limit(max(1, $batch))
             ->pluck('id')
             ->all();
@@ -86,6 +88,7 @@ final readonly class DispatchDueRewardDigestsAction
         $sending = RewardsModel::digestSlotQuery()
             ->where('status', RewardsModel::SLOT_SENDING)
             ->orderBy('updated_at')
+            ->orderBy('id')
             ->limit(max(1, $batch))
             ->pluck('id')
             ->all();
@@ -132,6 +135,8 @@ final readonly class DispatchDueRewardDigestsAction
             }
 
             if ($this->inQuietHours($now, $policy->quietHoursStart, $policy->quietHoursEnd, $policy->timezone)) {
+                $slot->forceFill(['updated_at' => $now])->save();
+
                 return 'skipped';
             }
 
@@ -285,6 +290,8 @@ final readonly class DispatchDueRewardDigestsAction
                         'status' => RewardsModel::SLOT_PLANNED,
                         'payload' => $payload,
                     ])->save();
+                } else {
+                    $slot->forceFill(['updated_at' => $now])->save();
                 }
 
                 return 'skipped';

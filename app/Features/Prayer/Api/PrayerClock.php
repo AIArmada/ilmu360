@@ -21,14 +21,14 @@ final readonly class PrayerClock
 {
     public static function parseWallClock(mixed $clock, string $date, string $timezone): ?CarbonImmutable
     {
-        if (! is_string($clock) || preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', trim($clock), $matches) !== 1) {
+        if (! is_string($clock) || preg_match('/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/', trim($clock), $matches) !== 1) {
             return null;
         }
 
         $hour = (int) $matches[1];
         $minute = (int) $matches[2];
 
-        if ($hour > 23 || $minute > 59) {
+        if ($hour > 23 || $minute > 59 || (int) ($matches[3] ?? 0) > 59) {
             return null;
         }
 

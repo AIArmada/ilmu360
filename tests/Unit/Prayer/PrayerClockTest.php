@@ -24,6 +24,7 @@ it('returns null for out-of-range and malformed clocks', function () {
     expect(PrayerClock::parseWallClock('24:00', '2026-10-15', 'Asia/Kuala_Lumpur'))->toBeNull()
         ->and(PrayerClock::parseWallClock('25:00', '2026-10-15', 'Asia/Kuala_Lumpur'))->toBeNull()
         ->and(PrayerClock::parseWallClock('19:60', '2026-10-15', 'Asia/Kuala_Lumpur'))->toBeNull()
+        ->and(PrayerClock::parseWallClock('19:02:99', '2026-10-15', 'Asia/Kuala_Lumpur'))->toBeNull()
         ->and(PrayerClock::parseWallClock('bogus', '2026-10-15', 'Asia/Kuala_Lumpur'))->toBeNull()
         ->and(PrayerClock::parseWallClock(null, '2026-10-15', 'Asia/Kuala_Lumpur'))->toBeNull();
 });

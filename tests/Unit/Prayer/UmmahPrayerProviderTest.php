@@ -325,3 +325,11 @@ it('rolls clock-only overnight isha by local calendar across DST transitions', f
     'spring forward' => ['2026-03-08', '2026-03-09 04:30', '2026-03-09 00:30'],
     'fall back' => ['2026-11-01', '2026-11-02 05:30', '2026-11-02 00:30'],
 ]);
+
+it('rejects malformed monthly echoes with valid numeric prefixes', function (): void {
+    $payload = ummahMonthPayload();
+    $payload['data']['month'] = '10invalid';
+    Http::fake(['ummahapi.com/*' => Http::response($payload)]);
+
+    app(UmmahPrayerProvider::class)->monthlyPrayers(ummahQuery());
+})->throws(ProviderUnavailable::class);

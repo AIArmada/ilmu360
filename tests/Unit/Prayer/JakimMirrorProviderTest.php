@@ -243,3 +243,19 @@ it('reports unavailable for object-valued V1 date echoes', function () {
 
     app(JakimMirrorProvider::class)->dailyPrayers(jakimQuery());
 })->throws(ProviderUnavailable::class);
+
+it('skips malformed day numbers rather than coercing them into valid dates', function (): void {
+    $payload = jakimV2MonthPayload();
+    $payload['prayers'][0]['day'] = '14invalid';
+    Http::fake(['api.waktusolat.app/v2/solat/*' => Http::response($payload)]);
+
+    expect(array_keys(app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery())))->toBe(['2026-10-15']);
+});
+
+it('rejects a malformed month echo with a valid numeric prefix', function (): void {
+    $payload = jakimV2MonthPayload();
+    $payload['year'] = '2026invalid';
+    Http::fake(['api.waktusolat.app/v2/solat/*' => Http::response($payload)]);
+
+    app(JakimMirrorProvider::class)->monthlyPrayers(jakimQuery());
+})->throws(ProviderUnavailable::class);

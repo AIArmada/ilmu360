@@ -118,11 +118,11 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
                 continue;
             }
 
-            $day = (int) $row['day'];
+            $day = $this->integer($row['day']);
 
             // Provider day numbers are untrusted: an invalid day must not
             // mint an outside-month key that inflates coverage counts.
-            if ($day < 1 || ! checkdate($month, $day, $year)) {
+            if ($day === null || ! checkdate($month, $day, $year)) {
                 continue;
             }
 
@@ -302,12 +302,23 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
     {
         $rawZone = $payload['zone'] ?? null;
         $echoZone = is_string($rawZone) ? strtoupper($rawZone) : '';
-        $echoYear = (int) ($payload['year'] ?? 0);
-        $echoMonth = (int) ($payload['month_number'] ?? 0);
+        $echoYear = $this->integer($payload['year'] ?? null);
+        $echoMonth = $this->integer($payload['month_number'] ?? null);
 
         if ($echoZone !== $zone || $echoYear !== $year || $echoMonth !== $month) {
             throw new ProviderUnavailable("JAKIM month payload echo mismatch for {$zone} {$year}-{$month}.");
         }
+    }
+
+    private function integer(mixed $value): ?int
+    {
+        if (! is_int($value) && ! is_string($value)) {
+            return null;
+        }
+
+        $parsed = filter_var($value, FILTER_VALIDATE_INT);
+
+        return is_int($parsed) ? $parsed : null;
     }
 
     private function requireZone(PrayerQuery $query): string

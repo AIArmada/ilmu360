@@ -10,6 +10,8 @@ declare(strict_types=1);
 // record current behavior only — no behavior changes.
 
 use AIArmada\Rewards\Features\Entitlements\Actions\GrantRewardBadgeAction;
+use App\Features\Communications\Api\ManagedCommunicationSnapshot;
+use App\Features\Communications\Api\ManagedNotificationDelivery;
 use App\Features\Rewards\Actions\GratitudeDigests\DispatchDueRewardDigestsAction;
 use App\Features\Rewards\Actions\GratitudeDigests\PlanRewardGratitudeDigestAction;
 use App\Features\Rewards\Models\RewardDigestSlot;
@@ -271,4 +273,47 @@ it('keeps the calendar day frozen when the recipient timezone changes later', fu
         ->and($replay->local_day)->toBe($originalDay)
         ->and($replay->due_at?->toIso8601String())->toBe($originalDue)
         ->and($replay->timezone)->toBe('UTC');
+});
+
+it('rotates ambiguous deliveries instead of starving later reconciliation slots', function (): void {
+    $now = CarbonImmutable::parse('2026-06-16T12:00:00Z');
+    $this->travelTo($now->subHours(2));
+    $firstId = (string) Str::uuid();
+    $first = RewardCharacterizationFixtures::slot(RewardDigestSlot::STATUS_SENDING, ['communication_id' => $firstId]);
+    $this->travelTo($now->subHour());
+    $secondId = (string) Str::uuid();
+    $second = RewardCharacterizationFixtures::slot(RewardDigestSlot::STATUS_SENDING, ['communication_id' => $secondId]);
+
+    $delivery = Mockery::mock(ManagedNotificationDelivery::class);
+    $delivery->shouldReceive('snapshot')->once()->with($firstId)->andReturn(
+        new ManagedCommunicationSnapshot($firstId, $now->subHours(2), ['mail' => 'sending'], false, true, true, false),
+    );
+    $delivery->shouldReceive('snapshot')->once()->with($secondId)->andReturn(
+        new ManagedCommunicationSnapshot($secondId, $now->subHour(), ['mail' => 'sent'], true, false, false, false),
+    );
+    $this->app->instance(ManagedNotificationDelivery::class, $delivery);
+
+    $this->travelTo($now);
+    expect(DispatchDueRewardDigestsAction::run(1, $now)['skipped'])->toBe(1)
+        ->and(DispatchDueRewardDigestsAction::run(1, $now->addMinute())['reconciled'])->toBe(1)
+        ->and($first->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENDING)
+        ->and($second->refresh()->status)->toBe(RewardDigestSlot::STATUS_SENT);
+});
+
+it('rotates quiet-hour slots so other due recipients can be processed', function (): void {
+    $now = CarbonImmutable::parse('2026-06-16T23:00:00Z');
+    $this->travelTo($now->subHours(2));
+    $quiet = RewardCharacterizationFixtures::digestUser(['quiet_hours_start' => '22:00', 'quiet_hours_end' => '07:00', 'timezone' => 'UTC']);
+    $first = RewardCharacterizationFixtures::slot(RewardDigestSlot::STATUS_PLANNED, [
+        'recipient_id' => (string) $quiet->getKey(),
+        'plan_key' => 'gratitude:'.$quiet->getKey().':2026-06-16',
+    ]);
+    $this->travelTo($now->subHour());
+    $second = RewardCharacterizationFixtures::slot(RewardDigestSlot::STATUS_PLANNED);
+    $this->travelTo($now);
+
+    expect(DispatchDueRewardDigestsAction::run(1, $now)['skipped'])->toBe(1)
+        ->and(DispatchDueRewardDigestsAction::run(1, $now->addMinute())['cancelled'])->toBe(1)
+        ->and($first->refresh()->status)->toBe(RewardDigestSlot::STATUS_PLANNED)
+        ->and($second->refresh()->status)->toBe(RewardDigestSlot::STATUS_CANCELLED);
 });

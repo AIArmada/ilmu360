@@ -133,7 +133,8 @@ final readonly class UmmahPrayerProvider implements MonthlyPrayerTimesProvider
 
         $data = $this->data($payload, "Ummah month {$year}-{$month}");
 
-        if ((int) ($data['month'] ?? 0) !== $month || (int) ($data['year'] ?? 0) !== $year) {
+        if (! in_array($data['month'] ?? null, [$month, (string) $month], true)
+            || ! in_array($data['year'] ?? null, [$year, (string) $year], true)) {
             throw new ProviderUnavailable("Ummah month payload echo mismatch for {$year}-{$month}.");
         }
 
