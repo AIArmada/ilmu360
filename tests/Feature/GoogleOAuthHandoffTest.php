@@ -420,12 +420,12 @@ it('requires the confirmed second factor after a cross-domain Google handoff', f
         ->assertRedirect(route('two-factor.login'))
         ->assertSessionHas('login.id', $user->getKey());
     $this->assertGuest();
-    $signals->shouldHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login')->never();
+    $signals->shouldNotHaveReceived('record', fn (string $eventName): bool => $eventName === 'auth.login');
     expect($submission->fresh()->submitter_id)->toBeNull();
 
     $this->post('/two-factor-challenge', ['recovery_code' => 'bridge-recovery-code'])
         ->assertRedirect($target);
     $this->assertAuthenticatedAs($user);
-    $signals->shouldHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login')->once();
+    $signals->shouldHaveReceived('record', fn (string $eventName): bool => $eventName === 'auth.login')->once();
     expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey());
 });
