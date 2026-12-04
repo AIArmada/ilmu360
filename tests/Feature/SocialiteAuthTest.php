@@ -311,3 +311,31 @@ it('does not replace an existing provider identity when linking another identity
     expect($updated->id)->toBe($linked->id)
         ->and($updated->avatarUrl)->toBe('https://example.test/avatar.png');
 });
+
+it('requires the confirmed second factor before completing Google browser sign-in', function (): void {
+    $user = User::factory()->create(['email' => 'two-factor@example.com']);
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['test-recovery-code'], JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $target = route('persons.index', absolute: false);
+    $state = googleOAuthState(['redirect' => $target]);
+
+    Socialite::fake('google', SocialiteUser::fake([
+        'id' => 'google-two-factor',
+        'email' => $user->email,
+        'email_verified' => true,
+        'hd' => 'example.com',
+    ]));
+
+    $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
+        ->assertRedirect(route('two-factor.login'))
+        ->assertSessionHas('login.id', $user->getKey());
+    $this->assertGuest();
+
+    $this->post('/two-factor-challenge', ['recovery_code' => 'test-recovery-code'])
+        ->assertRedirect($target);
+    $this->assertAuthenticatedAs($user);
+    expect(session()->has('login.socialite'))->toBeFalse();
+});

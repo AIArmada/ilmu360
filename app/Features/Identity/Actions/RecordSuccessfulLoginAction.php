@@ -19,15 +19,15 @@ final readonly class RecordSuccessfulLoginAction
         private GuestEventSubmissionClaims $guestSubmissions,
     ) {}
 
-    public function handle(User $user, Request $request): int
+    public function handle(User $user, Request $request, string $method = 'password', bool $createdAccount = false): int
     {
         $this->signals->record(
             eventName: 'auth.login',
             eventCategory: 'auth',
             actorId: (string) $user->getKey(),
             properties: [
-                'method' => 'password',
-                'created_account' => false,
+                'method' => $method,
+                'created_account' => $createdAccount,
             ],
             request: $request,
         );

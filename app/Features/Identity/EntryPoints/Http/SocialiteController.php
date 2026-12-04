@@ -2,7 +2,7 @@
 
 namespace App\Features\Identity\EntryPoints\Http;
 
-use App\Features\Events\Api\GuestSubmissionClaims;
+use App\Features\Identity\Actions\RecordSuccessfulLoginAction;
 use App\Features\Identity\Actions\ResolveSocialiteUserAction;
 use App\Features\Identity\Api\AccountProfile;
 use App\Features\Identity\Api\GuestSubmissionNotice;
@@ -11,15 +11,17 @@ use App\Features\Identity\Api\SignupAttributionWorkflow;
 use App\Features\Identity\Persistence\OAuthTransactionStore;
 use App\Features\Identity\Support\SocialiteProviderConfiguration;
 use App\Features\ShareTracking\Api\SignupRecorder;
+use App\Models\User;
 use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\IntendedRedirect;
 use App\Shared\ShareTracking\ShareRequestContext;
-use App\Shared\Signals\SignalRecorder;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
+use Laravel\Fortify\Features;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider as OAuthTwoProvider;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -169,9 +171,7 @@ class SocialiteController extends Controller
             );
         }
 
-        $this->loginUser($profile, $provider, $createdAccount);
-
-        return redirect()->intended(route('home'));
+        return $this->loginUser($profile, $provider, $createdAccount);
     }
 
     /**
@@ -208,8 +208,6 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'failed', ['reason' => 'user_missing']);
         }
 
-        $this->loginUser($profile, $provider, $handoff['created_account']);
-
         $sessionIntended = session('url.intended');
         $sessionIntended = is_string($sessionIntended) ? $sessionIntended : null;
 
@@ -219,11 +217,9 @@ class SocialiteController extends Controller
             ?? IntendedRedirect::sanitize($sessionIntended)
             ?? route('home');
 
-        // Consume any intended URL left by the redirect step, mirroring
-        // redirect()->intended() in the same-host flow.
-        request()->session()->forget('url.intended');
+        request()->session()->put('url.intended', $intended);
 
-        return redirect()->to($intended);
+        return $this->loginUser($profile, $provider, $handoff['created_account']);
     }
 
     /**
@@ -290,27 +286,41 @@ class SocialiteController extends Controller
         };
     }
 
-    private function loginUser(AccountProfile $profile, string $provider, bool $createdAccount): void
+    private function loginUser(AccountProfile $profile, string $provider, bool $createdAccount): RedirectResponse
     {
-        Auth::loginUsingId($profile->id, remember: true);
-        app(SignalRecorder::class)->record(
-            eventName: 'auth.login',
-            eventCategory: 'auth',
-            actorId: $profile->id,
-            properties: [
-                'method' => $provider,
-                'created_account' => $createdAccount,
-            ],
-            request: request(),
-        );
+        $user = User::query()->findOrFail($profile->id);
+        $session = request()->session();
 
-        GuestSubmissionNotice::flash(
-            app(GuestSubmissionClaims::class)->claimForAccount($profile->id)
-        );
+        if (Features::enabled(Features::twoFactorAuthentication()) && $user->hasEnabledTwoFactorAuthentication()) {
+            if (Auth::check()) {
+                Auth::logout();
+            }
+
+            $session->regenerate();
+            $session->put([
+                'login.id' => $user->getKey(),
+                'login.remember' => true,
+            ]);
+
+            TwoFactorAuthenticationChallenged::dispatch($user);
+            $session->put('login.socialite', [
+                'account_id' => $profile->id,
+                'provider' => $provider,
+                'created_account' => $createdAccount,
+            ]);
+
+            return redirect()->route('two-factor.login');
+        }
+
+        $session->forget(['login.id', 'login.remember', 'login.socialite']);
+        Auth::login($user, remember: true);
+        GuestSubmissionNotice::flash(app(RecordSuccessfulLoginAction::class)->handle($user, request(), $provider, $createdAccount));
 
         Log::info('Socialite sign-in completed', [
             'provider' => $provider,
             'created_account' => $createdAccount,
         ]);
+
+        return redirect()->intended(route('home'));
     }
 }

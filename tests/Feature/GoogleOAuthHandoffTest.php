@@ -392,3 +392,23 @@ it('hashes OAuth state cache keys and rejects malformed credentials', function (
         ->and(OAuthTransactionStore::consumeState($state, 'google'))->not->toBeNull()
         ->and(OAuthTransactionStore::consumeState($state, 'google'))->toBeNull();
 });
+
+it('requires the confirmed second factor after a cross-domain Google handoff', function (): void {
+    $user = User::factory()->create(['email' => 'bridge-factor@example.com']);
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['bridge-recovery-code'], JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $target = route('persons.index', absolute: false);
+    $token = googleOAuthHandoffToken(['email' => $user->email, 'hd' => 'example.com'], ['redirect' => $target]);
+
+    $this->get(route('socialite.complete', ['provider' => 'google', 'token' => $token]))
+        ->assertRedirect(route('two-factor.login'))
+        ->assertSessionHas('login.id', $user->getKey());
+    $this->assertGuest();
+
+    $this->post('/two-factor-challenge', ['recovery_code' => 'bridge-recovery-code'])
+        ->assertRedirect($target);
+    $this->assertAuthenticatedAs($user);
+});

@@ -5,10 +5,12 @@ namespace App\Providers;
 use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\RecordSuccessfulLogin;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;
+use App\Features\Identity\EntryPoints\Fortify\TwoFactorLoginResponse;
 use App\Shared\Auth\AuthenticationThrottleIdentity;
 use App\Shared\Auth\IntendedRedirect;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -18,6 +20,8 @@ use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\LogoutResponse as LogoutResponseContract;
+use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 
@@ -29,6 +33,8 @@ class FortifyServiceProvider extends ServiceProvider
     #[\Override]
     public function register(): void
     {
+        $this->app->singleton(TwoFactorLoginResponseContract::class, TwoFactorLoginResponse::class);
+
         $this->app->instance(LogoutResponseContract::class, new class implements LogoutResponseContract
         {
             public function toResponse($request): mixed
@@ -47,6 +53,12 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Event::listen(TwoFactorAuthenticationChallenged::class, static function (): void {
+            if (request()->hasSession()) {
+                request()->session()->forget('login.socialite');
+            }
+        });
+
         $this->configureActions();
         $this->configureViews();
         $this->configureAuthenticationPipeline();
@@ -108,7 +120,7 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('account-verification', function (Request $request) {
             $operation = $request->routeIs('verification.verify') ? 'verify' : 'resend';
 
-            return Limit::perMinute(6)->by($operation.'|'.$request->user()?->getAuthIdentifier());
+            return Limit::perMinute(6)->by($operation.'|'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
         });
 
         RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)->by($request->session()->get('login.id')));
