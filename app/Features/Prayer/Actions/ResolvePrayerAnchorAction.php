@@ -127,7 +127,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
         // A failed live attempt still queues one refresh per negative window:
         // the preview runs first with live allowed, and must not suppress
         // the submit path's refresh by writing the negative marker alone.
-        if (! $this->cache->hasNegative($this->cache->monthlyKey($zone, $yearMonth, $query->countryCode))) {
+        if (! $this->readOnce('monthly:negative', fn (): bool => $this->cache->hasNegative($this->cache->monthlyKey($zone, $yearMonth, $query->countryCode)))) {
             if ($allowLive) {
                 $served = $this->fetchLiveZoned($query, $zone, $reference);
 
@@ -204,14 +204,17 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
             return $this->clock($fresh, $reference, $query->timezone, false);
         }
 
-        $negative = $this->cache->hasNegative($this->cache->dailyKey($provider->key(), $cell, $query->date));
+        $negative = $this->readOnce('daily:negative:'.$provider->key(), fn (): bool => $this->cache->hasNegative($this->cache->dailyKey($provider->key(), $cell, $query->date)));
 
         if ($allowLive && ! $negative) {
             $dto = $this->liveDaily($provider, $query, $cell);
 
             if ($dto instanceof PrayerTimesDTO) {
                 $this->cache->putDaily($provider->key(), $cell, $query->date, $dto);
-                unset($this->previewReads['daily:fresh:'.$provider->key()], $this->previewReads['daily:stale:'.$provider->key()]);
+                if ($this->previewReads !== null) {
+                    $this->previewReads['daily:fresh:'.$provider->key()] = $dto;
+                    $this->previewReads['daily:stale:'.$provider->key()] = $dto;
+                }
 
                 return $this->clock($dto, $reference, $query->timezone, false);
             }
@@ -259,6 +262,16 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
      */
     private function dispatchRefresh(string $kind, array $scope): void
     {
+        $key = 'refresh:'.$kind.':'.hash('sha256', json_encode($scope, JSON_THROW_ON_ERROR));
+
+        if ($this->previewReads !== null && isset($this->previewReads[$key])) {
+            return;
+        }
+
+        if ($this->previewReads !== null) {
+            $this->previewReads[$key] = true;
+        }
+
         try {
             Bus::dispatchAfterResponse(new RefreshPrayerTimes($kind, $scope));
         } catch (Throwable $exception) {
@@ -326,6 +339,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
         }
 
         $this->cache->putNegative($this->cache->monthlyKey($zone, $yearMonth, $query->countryCode));
+        unset($this->previewReads['monthly:negative']);
 
         return null;
     }

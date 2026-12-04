@@ -33,7 +33,6 @@ $app = Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([
         __DIR__.'/../app/Console/Commands',
-        App\Platform\Media\Commands\MigrateMediaToNewStructure::class,
         App\Platform\Mcp\Commands\IssueMcpToken::class,
         App\Features\ShareTracking\EntryPoints\Console\ActivateLocalShareExamples::class,
     ])

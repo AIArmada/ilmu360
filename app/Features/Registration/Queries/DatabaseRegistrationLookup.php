@@ -391,13 +391,18 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
         $table = $registration->getTable();
         $event = $registration->event()->getRelated();
         $start = app(\App\Features\Events\Api\EventScheduleSql::class)->plannerStartsAtSql($event->getTable());
-        $events = $event->newQuery()->whereNotNull('title')->select('id as planner_event_id')->selectSub('select '.$start, 'planner_starts_at');
-        $now = now('UTC');
-
-        $rows = Registration::query()
+        $registrations = Registration::query()
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $accountId)
-            ->active()
+            ->active();
+        $events = $event->newQuery()
+            ->whereIn('id', (clone $registrations)->select('event_id'))
+            ->whereNotNull('title')
+            ->select('id as planner_event_id')
+            ->selectSub('select '.$start, 'planner_starts_at');
+        $now = now('UTC');
+
+        $rows = $registrations
             ->joinSub($events, 'planner_events', 'planner_events.planner_event_id', '=', $table.'.event_id')
             ->select($table.'.*')
             ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))

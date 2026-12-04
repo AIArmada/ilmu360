@@ -425,3 +425,10 @@ it('rejects oversized and malformed account settings before modifying the profil
     'daily shape' => ['daily_prayer_institution_ids', ['first' => 'invalid']],
     'friday shape' => ['friday_prayer_institution_ids', ['first' => 'invalid']],
 ]);
+
+it('rejects persisted MCP credentials on the optional-auth web share endpoint', function (string $ability): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('MCP only', [$ability])->plainTextToken;
+
+    $this->withToken($token)->getJson('/kongsi/payload')->assertForbidden();
+})->with(['mcp:admin', 'mcp:member']);

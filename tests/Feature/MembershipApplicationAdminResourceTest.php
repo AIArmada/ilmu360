@@ -391,3 +391,12 @@ it('serves membership evidence only to the applicant or authorized reviewer', fu
     $detail = app(MembershipApplications::class)->find((string) $claim->getKey());
     expect($detail->evidence[0]->url)->toBe($url);
 });
+
+it('rejects persisted MCP credentials even for the membership evidence applicant', function (string $ability): void {
+    $applicant = User::factory()->create();
+    $claim = MembershipApplication::factory()->for(Institution::factory(), 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $media = $claim->addMedia(UploadedFile::fake()->image('mcp-private.png'))->toMediaCollection('evidence');
+    $token = $applicant->createToken('MCP only', [$ability])->plainTextToken;
+
+    $this->withToken($token)->getJson($media->getUrl())->assertForbidden();
+})->with(['mcp:admin', 'mcp:member']);

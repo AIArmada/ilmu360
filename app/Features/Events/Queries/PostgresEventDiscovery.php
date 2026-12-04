@@ -283,6 +283,15 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
         return $this->homepageAndCollectionQueries->plannerMajlisPage($savedIds, $goingIds, $page, $perPage, $upcomingFromUtc, $upcomingFirst, $skip);
     }
 
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     */
+    public function plannerMajlisCount(array $savedIds, array $goingIds, ?string $upcomingFromUtc = null): int
+    {
+        return $this->homepageAndCollectionQueries->plannerMajlisCount($savedIds, $goingIds, $upcomingFromUtc);
+    }
+
     /** @param list<string> $excludedEventIds */
     public function recommendedPlannerEventCard(array $excludedEventIds, string $fromUtc): ?PlannerEventCard
     {

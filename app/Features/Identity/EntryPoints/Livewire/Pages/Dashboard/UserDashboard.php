@@ -73,8 +73,8 @@ class UserDashboard extends Component
             $from = now('UTC')->toIso8601String();
 
             return [
-                'going_count' => $reader->plannerMajlisPage([], $ids['going'], 1, 1, $from)['total'],
-                'saved_count' => $reader->plannerMajlisPage($ids['saved'], [], 1, 1, $from)['total'],
+                'going_count' => $reader->plannerMajlisCount([], $ids['going'], $from),
+                'saved_count' => $reader->plannerMajlisCount($ids['saved'], [], $from),
             ];
         });
     }

@@ -25,6 +25,7 @@ use App\Features\Events\Models\Series;
 use App\Features\Events\Queries\EventCategoryPresenter;
 use App\Features\Events\Queries\EventListPayloadPresenter;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
+use App\Features\Events\Queries\PublicEventQuery;
 use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Places\Api\SpaceLocation;
@@ -388,12 +389,11 @@ final readonly class EventHomepageAndCollectionQueries
             ->where('role_code', '!=', EventKeyPersonRole::Speaker->value)
             ->where('visibility', 'public')
             ->whereHas('event', function (Builder $query) use ($now, $past): void {
-                $query
-                    ->whereNotNull('events.published_at')
-                    ->whereIn('events.status', Event::PUBLIC_STATUSES)
-                    ->where('events.visibility', EventVisibility::Public)
-                    ->whereHas('occurrences')
-                    ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now);
+                if ($query instanceof EventBuilder) {
+                    PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now);
+                } else {
+                    throw new \LogicException('Expected the configured event query builder.');
+                }
             });
 
         $total = (clone $query)->count();
@@ -553,12 +553,7 @@ final readonly class EventHomepageAndCollectionQueries
         );
 
         $public = $this->countByInstitution(
-            Event::query()
-                ->whereIn('institution_id', $institutionIds)
-                ->whereNotNull('events.published_at')
-                ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-                ->where('events.visibility', EventVisibility::Public->value)
-                ->whereHas('occurrences'),
+            PublicEventQuery::constrain(Event::query())->whereIn('institution_id', $institutionIds),
         );
 
         $facts = [];
@@ -911,15 +906,7 @@ final readonly class EventHomepageAndCollectionQueries
         }
 
         $goingLookup = array_fill_keys($goingIds, true);
-        $query = Event::query()
-            ->where(function (EventBuilder $query) use ($savedIds, $goingIds): void {
-                $query->whereKey($goingIds)
-                    ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
-            });
-
-        if ($upcomingFromUtc !== null) {
-            $query->where(PrimaryOccurrenceSql::forPlannerStartsAt(), '>=', CarbonImmutable::parse($upcomingFromUtc)->utc());
-        }
+        $query = $this->plannerMajlisQuery($savedIds, $goingIds, $upcomingFromUtc);
 
         $total = max(0, (clone $query)->count() - max(0, $skip));
         $query->select('events.id')->addSelect(PrimaryOccurrenceSql::forPlannerStartsAtSelect());
@@ -972,6 +959,34 @@ final readonly class EventHomepageAndCollectionQueries
         }
 
         return ['items' => $items, 'total' => $total];
+    }
+
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     */
+    public function plannerMajlisCount(array $savedIds, array $goingIds, ?string $upcomingFromUtc = null): int
+    {
+        return $savedIds === [] && $goingIds === [] ? 0 : $this->plannerMajlisQuery($savedIds, $goingIds, $upcomingFromUtc)->count();
+    }
+
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     */
+    private function plannerMajlisQuery(array $savedIds, array $goingIds, ?string $upcomingFromUtc): EventBuilder
+    {
+        $query = Event::query()
+            ->where(function (EventBuilder $query) use ($savedIds, $goingIds): void {
+                $query->whereKey($goingIds)
+                    ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
+            });
+
+        if ($upcomingFromUtc !== null) {
+            $query->where(PrimaryOccurrenceSql::forPlannerStartsAt(), '>=', CarbonImmutable::parse($upcomingFromUtc)->utc());
+        }
+
+        return $query;
     }
 
     /** @param list<string> $excludedEventIds */

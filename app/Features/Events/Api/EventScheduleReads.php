@@ -175,6 +175,12 @@ interface EventScheduleReads
      */
     public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage, ?string $upcomingFromUtc = null, bool $upcomingFirst = false, int $skip = 0): array;
 
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     */
+    public function plannerMajlisCount(array $savedIds, array $goingIds, ?string $upcomingFromUtc = null): int;
+
     /** @param list<string> $excludedEventIds */
     public function recommendedPlannerEventCard(array $excludedEventIds, string $fromUtc): ?PlannerEventCard;
 
