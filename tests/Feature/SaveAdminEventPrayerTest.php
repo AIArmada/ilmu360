@@ -725,3 +725,17 @@ it('does not retry a vetoed prayer expression write and rolls back event authori
         ->and($attempts)->toBe(1)
         ->and(Event::query()->withoutOwnerScope()->where('title', 'Vetoed Prayer Expression Event')->exists())->toBeFalse();
 });
+
+it('updates an existing prayer expression in one checked write', function (): void {
+    $event = Event::factory()->create();
+    $action = app(App\Features\Events\Actions\Scheduling\SyncEventScheduleAction::class);
+    $action->execute($event, $event->schedule_kind, timingMode: App\Features\Events\Api\Enums\TimingMode::PrayerRelative, prayerReference: 'maghrib', prayerOffset: 5);
+    $expression = EventTimeExpression::query()->where('event_id', $event->getKey())->where('anchor_type', 'prayer')->firstOrFail();
+
+    $action->execute($event, $event->schedule_kind, timingMode: App\Features\Events\Api\Enums\TimingMode::PrayerRelative, prayerReference: 'isha', prayerOffset: -30);
+
+    expect($expression->refresh()->anchor_code)->toBe('isha')
+        ->and($expression->relation)->toBe('before')
+        ->and($expression->offset_minutes)->toBe(30)
+        ->and(EventTimeExpression::query()->where('event_id', $event->getKey())->where('anchor_type', 'prayer')->count())->toBe(1);
+});

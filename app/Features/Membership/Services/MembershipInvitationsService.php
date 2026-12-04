@@ -121,6 +121,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         string $role,
         string $inviterId,
     ): MembershipInvitationDetail {
+        if (! Str::isUuid($subjectId) || ! Str::isUuid($inviterId)) {
+            throw ValidationException::withMessages(['invitation' => 'Invalid subject or inviter identifier.']);
+        }
+
         return MembershipValueMapper::invitation($this->inviteSubjectMember->handle(
             $this->subject($subjectType, $subjectId),
             $channel,
@@ -153,6 +157,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
 
     public function revoke(string $invitationId, string $actorId): void
     {
+        if (! Str::isUuid($invitationId) || ! Str::isUuid($actorId)) {
+            throw ValidationException::withMessages(['invitation' => 'This invitation is no longer valid.']);
+        }
+
         $invitation = $this->query()->findOrFail($invitationId);
 
         if (! $invitation instanceof MembershipInvitation) {

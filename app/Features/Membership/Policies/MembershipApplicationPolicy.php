@@ -17,11 +17,11 @@ class MembershipApplicationPolicy
 
     public function delete(User $user, MembershipApplication $application): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->globalRoles()->where('name', 'super_admin')->exists();
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->globalRoles()->where('name', 'super_admin')->exists();
     }
 }

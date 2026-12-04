@@ -9,7 +9,7 @@ use AIArmada\Membership\Actions\ApproveMembershipApplicationAction as PackageApp
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Membership\Api\MembershipApplicationFormRules;
 use App\Platform\Models\MorphModelResolver;
-use App\Shared\Auth\AccountActor;
+use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -54,7 +54,7 @@ final readonly class ApproveMembershipApplicationAction
 
             $reviewer = $this->accountClass()::query()->findOrFail($reviewerAccountId);
 
-            if (! $reviewer instanceof AccountActor || ! $reviewer->hasApplicationAdminAccess() || ! $reviewer->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+            if (! $reviewer instanceof User || ! $reviewer->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
                 throw new AuthorizationException('This action is unauthorized.');
             }
 

@@ -292,3 +292,35 @@ it('does not discard an application after it has been reviewed', function (): vo
     expect(fn () => $applications->discard((string) $claim->getKey()))->toThrow(ValidationException::class)
         ->and($claim->refresh()->status)->toBe(ApplicationStatus::Rejected);
 });
+
+it('requires a global reviewer role even when the reviewer has an unrelated scoped administrator role', function (): void {
+    $institution = Institution::factory()->create();
+    $otherInstitution = Institution::factory()->create();
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('viewer');
+    addTestMember($otherInstitution, $reviewer, MemberRole::Admin);
+    $application = submitMembershipApplicationClaim($institution, $claimant, 'I manage this institution.');
+    $applications = app(MembershipApplications::class);
+    $id = (string) $application->getKey();
+    $reviewerId = (string) $reviewer->getKey();
+
+    AIArmada\Authz\Facades\Authz::withScope($otherInstitution, function () use ($reviewer, $applications, $id, $reviewerId): void {
+        expect($reviewer->hasRole('admin'))->toBeTrue()
+            ->and($reviewer->hasApplicationAdminAccess())->toBeTrue()
+            ->and(fn () => $applications->approve($id, $reviewerId, MemberRole::Editor->value))->toThrow(AuthorizationException::class)
+            ->and(fn () => $applications->reject($id, $reviewerId))->toThrow(AuthorizationException::class);
+    });
+
+    expect($application->refresh()->status)->toBe(ApplicationStatus::Pending);
+});
+
+it('validates both invitation write identifiers before database access', function (): void {
+    $invitations = app(MembershipInvitations::class);
+    $id = (string) str()->uuid();
+
+    expect(fn () => $invitations->invite(MemberSubjectType::Institution, 'invalid', 'email', 'member@example.test', 'editor', $id))->toThrow(ValidationException::class)
+        ->and(fn () => $invitations->invite(MemberSubjectType::Institution, $id, 'email', 'member@example.test', 'editor', 'invalid'))->toThrow(ValidationException::class)
+        ->and(fn () => $invitations->revoke('invalid', $id))->toThrow(ValidationException::class)
+        ->and(fn () => $invitations->revoke($id, 'invalid'))->toThrow(ValidationException::class);
+});

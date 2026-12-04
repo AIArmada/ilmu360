@@ -7,7 +7,7 @@ namespace App\Features\Membership\Actions;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\RejectMembershipApplicationAction as PackageRejectMembershipApplicationAction;
 use App\Platform\Models\MorphModelResolver;
-use App\Shared\Auth\AccountActor;
+use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -46,7 +46,7 @@ final readonly class RejectMembershipApplicationAction
             $application = $this->applicationClass()::query()->findOrFail($applicationId);
             $reviewer = $this->accountClass()::query()->findOrFail($reviewerAccountId);
 
-            if (! $reviewer instanceof AccountActor || ! $reviewer->hasApplicationAdminAccess() || ! $reviewer->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+            if (! $reviewer instanceof User || ! $reviewer->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
                 throw new AuthorizationException('This action is unauthorized.');
             }
 
