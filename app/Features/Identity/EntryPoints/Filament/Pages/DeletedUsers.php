@@ -43,7 +43,7 @@ class DeletedUsers extends Page implements HasTable
     {
         $user = auth()->user();
 
-        return $user instanceof AccountActor && $user->hasRole('super_admin');
+        return $user instanceof AccountActor && $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function table(Table $table): Table

@@ -2,6 +2,10 @@
 
 use AIArmada\Authz\Facades\Authz;
 use AIArmada\Membership\Enums\MemberRole;
+use App\Features\Contributions\EntryPoints\Admin\AdminContributionRequestReviewService;
+use App\Features\Contributions\EntryPoints\Filament\Resources\ContributionRequests\ContributionRequestResource;
+use App\Features\Events\Api\AdminEventModeration;
+use App\Features\Events\EntryPoints\Filament\Pages\ModerationQueue;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\States\EventStatus\Approved;
@@ -361,6 +365,7 @@ it('never treats an unrelated scoped administrator as a global event or audit ad
     addTestMember($scope, $actor, MemberRole::Admin);
 
     Authz::withScope($scope, function () use ($actor, $event): void {
+        $this->actingAs($actor);
         expect($actor->hasRole('admin'))->toBeTrue()
             ->and($actor->globalRoles()->where('name', 'admin')->exists())->toBeFalse();
 
@@ -369,17 +374,26 @@ it('never treats an unrelated scoped administrator as a global event or audit ad
         }
 
         expect(app(FilamentAuditPolicy::class)->viewAny($actor))->toBeFalse()
-            ->and(Gate::forUser($actor)->allows('audit', $event))->toBeFalse();
+            ->and(Gate::forUser($actor)->allows('audit', $event))->toBeFalse()
+            ->and(app(AdminEventModeration::class)->canModerate($actor))->toBeFalse()
+            ->and(app(AdminContributionRequestReviewService::class)->canReview($actor))->toBeFalse()
+            ->and(ModerationQueue::canAccess())->toBeFalse()
+            ->and(ContributionRequestResource::canAccess())->toBeFalse();
     }, $actor);
 
     $moderator = User::factory()->create();
     $moderator->assignRole('moderator');
 
     Authz::withScope($scope, function () use ($moderator, $event): void {
+        $this->actingAs($moderator);
         expect($moderator->can('view', $event))->toBeTrue()
             ->and($moderator->can('moderate', $event))->toBeTrue()
             ->and($moderator->can('approve', $event))->toBeTrue()
             ->and(app(FilamentAuditPolicy::class)->viewAny($moderator))->toBeTrue()
-            ->and(Gate::forUser($moderator)->allows('audit', $event))->toBeTrue();
+            ->and(Gate::forUser($moderator)->allows('audit', $event))->toBeTrue()
+            ->and(app(AdminEventModeration::class)->canModerate($moderator))->toBeTrue()
+            ->and(app(AdminContributionRequestReviewService::class)->canReview($moderator))->toBeTrue()
+            ->and(ModerationQueue::canAccess())->toBeTrue()
+            ->and(ContributionRequestResource::canAccess())->toBeTrue();
     }, $moderator);
 });

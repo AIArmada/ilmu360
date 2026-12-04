@@ -300,8 +300,9 @@ it('routes space institution relation manager attach and detach through director
 });
 
 it('blocks deletion of spaces referenced by event locations', function (): void {
-    $user = Mockery::mock(User::class);
-    $user->shouldReceive('hasRole')->with('super_admin')->andReturnTrue();
+    $this->seed(RoleSeeder::class);
+    $user = User::factory()->create();
+    $user->assignRole('super_admin');
     $space = Space::factory()->create();
     $event = Event::factory()->create();
     $event->syncLocation(null, [(string) $space->getKey()]);

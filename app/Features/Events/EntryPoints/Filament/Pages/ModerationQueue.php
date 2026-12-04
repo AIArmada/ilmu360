@@ -719,6 +719,6 @@ class ModerationQueue extends Page implements HasTable
     {
         $user = auth()->user();
 
-        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user instanceof User && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 }
