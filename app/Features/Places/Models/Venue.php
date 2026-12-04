@@ -49,6 +49,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * @extends PackageVenue<Space>
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(VenueFactory::class)]
 class Venue extends PackageVenue implements AuditableContract, HasAddressRelatedEvents
 {
     /** @use HasFactory<VenueFactory> */
@@ -88,12 +89,6 @@ class Venue extends PackageVenue implements AuditableContract, HasAddressRelated
         return array_merge(parent::casts(), [
             'venue_type' => VenueType::class,
         ]);
-    }
-
-    #[\Override]
-    protected static function newFactory(): VenueFactory
-    {
-        return VenueFactory::new();
     }
 
     #[\Override]

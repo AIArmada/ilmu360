@@ -10,6 +10,7 @@ use Database\Factories\SavedSearchFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(SavedSearchFactory::class)]
 class SavedSearch extends BaseSavedSearch
 {
     /** @use HasFactory<SavedSearchFactory> */
@@ -40,10 +41,5 @@ class SavedSearch extends BaseSavedSearch
         static::creating(static function (self $savedSearch): void {
             app(AssignSavedSearchUserMorphTypeAction::class)->handle($savedSearch);
         });
-    }
-
-    protected static function newFactory(): SavedSearchFactory
-    {
-        return SavedSearchFactory::new();
     }
 }

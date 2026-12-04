@@ -69,6 +69,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, mixed>|null $metadata
  */
 #[RouteKey('slug')]
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ReferenceFactory::class)]
 class Reference extends PackageReference implements AuditableContract, Followable, PublicSearchIndexable
 {
     use AuditsModelChanges, HasSocialProfiles, KeepsDeletedModels, Searchable;
@@ -84,12 +85,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
 
     /** @use HasMembers<User> */
     use HasMembers;
-
-    #[\Override]
-    protected static function newFactory(): ReferenceFactory
-    {
-        return ReferenceFactory::new();
-    }
 
     #[\Override]
     public function getTable(): string

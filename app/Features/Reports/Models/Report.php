@@ -30,6 +30,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
     'description',
     'resolution_note',
 ])]
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ReportFactory::class)]
 class Report extends BaseReport implements AuditableContract, HasMedia
 {
     /** @use HasFactory<ReportFactory> */
@@ -164,11 +165,6 @@ class Report extends BaseReport implements AuditableContract, HasMedia
     public function handler(): BelongsTo
     {
         return $this->belongsTo($this->accountModelClass(), 'handled_by');
-    }
-
-    protected static function newFactory(): ReportFactory
-    {
-        return ReportFactory::new();
     }
 
     /**

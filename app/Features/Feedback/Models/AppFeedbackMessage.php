@@ -24,6 +24,7 @@ use RuntimeException;
  * @property-read AppFeedback|null $feedback
  * @property-read Model|null $author
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(AppFeedbackMessageFactory::class)]
 class AppFeedbackMessage extends Model
 {
     /** @use HasFactory<AppFeedbackMessageFactory> */
@@ -66,11 +67,6 @@ class AppFeedbackMessage extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo($this->accountModelClass(), 'author_id');
-    }
-
-    protected static function newFactory(): AppFeedbackMessageFactory
-    {
-        return AppFeedbackMessageFactory::new();
     }
 
     /**

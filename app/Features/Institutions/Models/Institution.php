@@ -59,6 +59,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, bool>|null $own_facilities
  * @property array<string, bool> $effective_facilities
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(InstitutionFactory::class)]
 class Institution extends Model implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, PublicSearchIndexable
 {
     public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_institutions_directory_seed';
@@ -726,10 +727,5 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     public function followersCount(): int
     {
         return $this->follows()->active()->count();
-    }
-
-    protected static function newFactory(): InstitutionFactory
-    {
-        return InstitutionFactory::new();
     }
 }

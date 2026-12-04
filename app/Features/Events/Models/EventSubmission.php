@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Events\Models;
 
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
@@ -11,19 +13,11 @@ use OwenIt\Auditing\Contracts\Auditable;
 /**
  * @property-read Event|null $event
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(EventSubmissionFactory::class)]
 class EventSubmission extends PackageEventSubmission implements Auditable
 {
     use AuditsModelChanges, HasContactMethods;
 
     #[\Override]
     protected $table = 'event_submissions';
-
-    /**
-     * The package factory builds package instances without the application
-     * traits, so resolve the application factory explicitly.
-     */
-    protected static function newFactory(): EventSubmissionFactory
-    {
-        return EventSubmissionFactory::new();
-    }
 }

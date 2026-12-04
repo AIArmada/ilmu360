@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** @property-read Registration|null $registration */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(EventCheckinFactory::class)]
 class EventCheckin extends EventAttendance
 {
     #[\Override]
@@ -66,11 +67,5 @@ class EventCheckin extends EventAttendance
     public function verifiedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by_user_id');
-    }
-
-    #[\Override]
-    protected static function newFactory(): EventCheckinFactory
-    {
-        return EventCheckinFactory::new();
     }
 }

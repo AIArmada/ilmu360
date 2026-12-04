@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $failed_at
  * @property CarbonImmutable|null $cancelled_at
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ShareEffectReceiptFactory::class)]
 class ShareEffectReceipt extends Model
 {
     /** @use HasFactory<ShareEffectReceiptFactory> */
@@ -89,10 +90,5 @@ class ShareEffectReceipt extends Model
         }
 
         return $expiresAt->lte(now());
-    }
-
-    protected static function newFactory(): ShareEffectReceiptFactory
-    {
-        return ShareEffectReceiptFactory::new();
     }
 }

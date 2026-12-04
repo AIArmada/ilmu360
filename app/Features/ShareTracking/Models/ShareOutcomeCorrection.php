@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ShareOutcomeCorrectionFactory::class)]
 class ShareOutcomeCorrection extends Model
 {
     /** @use HasFactory<ShareOutcomeCorrectionFactory> */
@@ -34,10 +35,5 @@ class ShareOutcomeCorrection extends Model
         return [
             'occurred_at' => 'immutable_datetime',
         ];
-    }
-
-    protected static function newFactory(): ShareOutcomeCorrectionFactory
-    {
-        return ShareOutcomeCorrectionFactory::new();
     }
 }

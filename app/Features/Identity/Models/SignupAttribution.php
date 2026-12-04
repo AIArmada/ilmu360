@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * intentionally does not declare User relationships so account facts cross
  * its boundary through AccountDirectory and the Identity API.
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(SignupAttributionFactory::class)]
 class SignupAttribution extends Model
 {
     /** @use HasFactory<SignupAttributionFactory> */
@@ -38,11 +39,6 @@ class SignupAttribution extends Model
 
     #[\Override]
     protected $hidden = ['invitee_contact_hash'];
-
-    protected static function newFactory(): SignupAttributionFactory
-    {
-        return SignupAttributionFactory::new();
-    }
 
     protected static function booted(): void
     {

@@ -55,6 +55,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property-read Model|null $handler
  * @property-read Collection<int, Media> $media
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(AppFeedbackFactory::class)]
 class AppFeedback extends Model implements HasMedia
 {
     /** @use HasFactory<AppFeedbackFactory> */
@@ -150,11 +151,6 @@ class AppFeedback extends Model implements HasMedia
         return $this->hasMany(AppFeedbackMessage::class, 'feedback_id')
             ->where('visibility', 'reporter')
             ->oldest('created_at');
-    }
-
-    protected static function newFactory(): AppFeedbackFactory
-    {
-        return AppFeedbackFactory::new();
     }
 
     /**

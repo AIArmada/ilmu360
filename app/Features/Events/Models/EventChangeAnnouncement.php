@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** @property-read Event|null $event */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(EventChangeAnnouncementFactory::class)]
 class EventChangeAnnouncement extends EventUpdate
 {
     #[\Override]
@@ -74,12 +75,6 @@ class EventChangeAnnouncement extends EventUpdate
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
-    }
-
-    #[\Override]
-    protected static function newFactory(): EventChangeAnnouncementFactory
-    {
-        return EventChangeAnnouncementFactory::new();
     }
 
     #[\Override]

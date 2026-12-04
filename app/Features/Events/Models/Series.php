@@ -39,6 +39,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, mixed>|null $dynamic_rule_json
  * @property array<string, mixed>|null $metadata
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(SeriesFactory::class)]
 class Series extends PackageEventSeries implements AuditableContract, Followable, HasMedia
 {
     #[\Override]
@@ -88,12 +89,6 @@ class Series extends PackageEventSeries implements AuditableContract, Followable
     public function defaultFollowNotificationLevel(): ?string
     {
         return null;
-    }
-
-    #[\Override]
-    protected static function newFactory(): SeriesFactory
-    {
-        return SeriesFactory::new();
     }
 
     /**

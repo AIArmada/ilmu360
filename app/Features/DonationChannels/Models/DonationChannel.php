@@ -26,6 +26,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property DonationChannelStatus $status
  * @property CarbonImmutable|null $inactive_at
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(DonationChannelFactory::class)]
 class DonationChannel extends Model implements AuditableContract, HasMedia
 {
     /** @use HasFactory<DonationChannelFactory> */
@@ -225,10 +226,5 @@ class DonationChannel extends Model implements AuditableContract, HasMedia
             ->performOnCollections('qr')
             ->fit(Fit::Max, 1080, 1080)
             ->format('webp');
-    }
-
-    protected static function newFactory(): DonationChannelFactory
-    {
-        return DonationChannelFactory::new();
     }
 }

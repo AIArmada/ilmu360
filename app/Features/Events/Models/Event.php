@@ -153,6 +153,7 @@ use Spatie\ModelStates\HasStates;
  * @property Carbon|null $updated_at
  * @property Carbon|null $created_at
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(EventFactory::class)]
 class Event extends PackageEvent implements AuditableContract, Bookmarkable, OwnerScopeConfigurable, PublicSearchIndexable, Respondable
 {
     #[\Override]
@@ -336,12 +337,6 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function newEloquentBuilder($query): EventBuilder
     {
         return new EventBuilder($query);
-    }
-
-    #[\Override]
-    protected static function newFactory(): EventFactory
-    {
-        return EventFactory::new();
     }
 
     #[\Override]
