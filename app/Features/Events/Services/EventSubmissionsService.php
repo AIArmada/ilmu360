@@ -20,12 +20,12 @@ use App\Features\Events\Actions\Submission\ValidateEventSubmissionInputAction;
 use App\Features\Events\Api\Data\EventSubmissionCard;
 use App\Features\Events\Api\Data\EventSubmissionPage;
 use App\Features\Events\Api\Data\EventSubmissionRewardFact;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventSubmissionInput;
 use App\Features\Events\Api\EventSubmissions;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Queries\EventSubmissionCardProjector;
+use App\Features\Events\Queries\PublicEventQuery;
 use App\Features\Events\Support\EventModel;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Models\User;
@@ -315,14 +315,17 @@ final readonly class EventSubmissionsService implements EventSubmissions
 
     public function searchPublicContributionTargets(string $search = '', int $limit = 12): array
     {
-        $query = Event::query()
+        $query = PublicEventQuery::constrain(Event::query())
             ->where('events.status', 'approved')
-            ->where('events.visibility', EventVisibility::Public)
-            ->whereNotNull('events.published_at')
-            ->whereHas('occurrences')
-            ->with(['institution.names', 'occurrences'])
+            ->with([
+                'institution.names',
+                'occurrences' => fn ($query) => $query
+                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES),
+            ])
             ->orderBy('events.title')
-            ->limit(max($limit, 1));
+            ->orderBy('events.id')
+            ->limit(max(1, min($limit, 100)));
 
         $term = trim($search);
 

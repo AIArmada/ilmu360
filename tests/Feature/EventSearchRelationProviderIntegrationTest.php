@@ -263,3 +263,38 @@ it('fails closed for an explicitly empty or malformed event matching constraint'
     $result = $search->searchIds(filters: ['matching_event_id' => (string) $event->getKey()], page: 1);
     expect($result->eventIds)->toBe([(string) $event->getKey()]);
 });
+
+it('uses only public occurrence dates when filtering public discovery and choosing contribution targets', function (): void {
+    config()->set('scout.driver', 'database');
+    $this->travelTo('2026-04-01 00:00:00');
+
+    $event = Event::factory()->create([
+        'title' => 'Public Scope Regression Visible',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDays(3),
+    ]);
+    AIArmada\Events\Features\Catalog\Models\EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(),
+        'starts_at' => now()->subDays(3),
+        'ends_at' => now()->subDays(3)->addHour(),
+        'status' => 'draft',
+        'visibility' => 'private',
+    ]);
+    $hidden = Event::factory()->create([
+        'title' => 'Public Scope Regression Hidden',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $hidden->occurrences()->update(['visibility' => 'private']);
+
+    $search = app(EventSearchService::class);
+    $hits = $search->searchIds(filters: ['matching_event_id' => [$event->getKey(), $hidden->getKey()]], page: 1);
+    expect($hits->eventIds)->toBe([(string) $event->getKey()]);
+
+    $targets = app(App\Features\Events\Api\EventSubmissions::class)->searchPublicContributionTargets('Public Scope Regression');
+    expect(array_column($targets, 'slug'))->toBe([(string) $event->slug]);
+});

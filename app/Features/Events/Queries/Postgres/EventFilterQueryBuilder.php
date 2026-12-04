@@ -208,9 +208,9 @@ final readonly class EventFilterQueryBuilder
 
         $queryBuilder = Event::query();
         $table = $queryBuilder->getModel()->getTable();
-        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $table);
-        $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table);
-        $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table);
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $table, publicOnly: true);
+        $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table, publicOnly: true);
+        $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table, publicOnly: true);
 
         PublicEventQuery::constrain($queryBuilder);
 
@@ -836,7 +836,7 @@ final readonly class EventFilterQueryBuilder
      */
     private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query): void
     {
-        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable());
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable(), publicOnly: true);
 
         if ($sort === 'relevance' && is_string($query) && $query !== '') {
             $operator = $this->databaseLikeOperator();
@@ -919,7 +919,7 @@ final readonly class EventFilterQueryBuilder
 
         if ($normalizedSearch === '') {
             $paginator = $this->buildDatabaseQuery(null, $filters)
-                ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable()))
+                ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable(), publicOnly: true))
                 ->orderBy('events.id')
                 ->paginate($perPage, ['events.id'], 'page', $currentPage);
 
@@ -1058,7 +1058,7 @@ final readonly class EventFilterQueryBuilder
         );
 
         return $queryBuilder
-            ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable))
+            ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true))
             ->orderBy("{$eventsTable}.id")
             ->paginate($perPage, page: $page);
     }
@@ -1312,7 +1312,7 @@ final readonly class EventFilterQueryBuilder
             return;
         }
 
-        $expression = PrimaryOccurrenceSql::forUserTime($this->userUtcOffsetMinutes());
+        $expression = PrimaryOccurrenceSql::forUserTime($this->userUtcOffsetMinutes(), publicOnly: true);
 
         if ($startsTimeFrom !== null && $startsTimeUntil !== null) {
             if ($startsTimeFrom <= $startsTimeUntil) {
