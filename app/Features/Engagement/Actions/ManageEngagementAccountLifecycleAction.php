@@ -42,6 +42,10 @@ final readonly class ManageEngagementAccountLifecycleAction
                     'followed_at' => $follow->followed_at?->toIso8601String(),
                     'unfollowed_at' => $follow->unfollowed_at?->toIso8601String(),
                     'notification_level' => $follow->notification_level,
+                    'notification_preferences' => $follow->notification_preferences,
+                    'muted_at' => $follow->muted_at?->toIso8601String(),
+                    'blocked_at' => $follow->blocked_at?->toIso8601String(),
+                    'metadata' => $follow->metadata,
                     'source' => $follow->source,
                     'created_at' => $follow->created_at?->toIso8601String(),
                     'updated_at' => $follow->updated_at?->toIso8601String(),
@@ -69,6 +73,9 @@ final readonly class ManageEngagementAccountLifecycleAction
                 ->map(fn (Response $response): array => [
                     'event_id' => $response->respondable_id,
                     'response_type' => $response->response_type,
+                    'visibility' => $response->visibility,
+                    'source' => $response->source,
+                    'metadata' => $response->metadata,
                     'created_at' => $response->created_at?->toIso8601String(),
                     'updated_at' => $response->updated_at?->toIso8601String(),
                 ])
@@ -86,6 +93,10 @@ final readonly class ManageEngagementAccountLifecycleAction
                     'followed_at' => $follow->followed_at?->toISOString(),
                     'unfollowed_at' => $follow->unfollowed_at?->toISOString(),
                     'notification_level' => $follow->notification_level,
+                    'notification_preferences' => $follow->notification_preferences,
+                    'muted_at' => $follow->muted_at?->toIso8601String(),
+                    'blocked_at' => $follow->blocked_at?->toIso8601String(),
+                    'metadata' => $follow->metadata,
                     'source' => $follow->source,
                 ])
                 ->all(),
@@ -154,7 +165,11 @@ final readonly class ManageEngagementAccountLifecycleAction
                         'status' => $data['status'] ?? 'active',
                         'followed_at' => $data['followed_at'] ?? now(),
                         'unfollowed_at' => $data['unfollowed_at'] ?? null,
-                        'notification_level' => $data['notification_level'] ?? 'all',
+                        'notification_level' => $data['notification_level'] ?? null,
+                        'notification_preferences' => $data['notification_preferences'] ?? null,
+                        'muted_at' => $data['muted_at'] ?? null,
+                        'blocked_at' => $data['blocked_at'] ?? null,
+                        'metadata' => $data['metadata'] ?? null,
                         'source' => $data['source'] ?? 'restore',
                     ],
                 );
@@ -191,17 +206,33 @@ final readonly class ManageEngagementAccountLifecycleAction
         }
 
         foreach ($this->snapshotRows($snapshot['event_attendees'] ?? null) as $data) {
-            if (! $this->validId($data['event_id'] ?? null) || ($data['response_type'] ?? null) !== 'going') {
+            $visibility = $data['visibility'] ?? null;
+
+            if (! $this->validId($data['event_id'] ?? null)
+                || ($data['response_type'] ?? null) !== 'going'
+                || ! is_string($visibility)
+                || trim($visibility) === ''
+                || mb_strlen($visibility) > 255) {
                 continue;
             }
 
-            OwnerContext::withOwner(null, function () use ($data, $user): void {
+            OwnerContext::withOwner(null, function () use ($data, $user, $visibility): void {
                 $eventClass = MorphModelResolver::resolve('event');
                 $event = $eventClass::query()->find($data['event_id'] ?? null);
 
-                if ($event instanceof Model && $event instanceof Respondable) {
-                    $this->engagementManager->respond($user, $event, 'going');
+                if (! $event instanceof Model || ! $event instanceof Respondable) {
+                    return;
                 }
+
+                if (Response::query()->forOwner()->forResponder($user)->forRespondable($event)->lockForUpdate()->first() instanceof Response) {
+                    return;
+                }
+
+                $this->engagementManager->respond($user, $event, 'going', [
+                    'visibility' => $visibility,
+                    'source' => $data['source'] ?? null,
+                    'metadata' => $data['metadata'] ?? null,
+                ]);
             });
         }
 
@@ -225,7 +256,11 @@ final readonly class ManageEngagementAccountLifecycleAction
                         'status' => $data['status'] ?? 'active',
                         'followed_at' => isset($data['followed_at']) ? CarbonImmutable::parse($data['followed_at']) : CarbonImmutable::now(),
                         'unfollowed_at' => $data['unfollowed_at'] ?? null,
-                        'notification_level' => $data['notification_level'] ?? 'all',
+                        'notification_level' => $data['notification_level'] ?? null,
+                        'notification_preferences' => $data['notification_preferences'] ?? null,
+                        'muted_at' => $data['muted_at'] ?? null,
+                        'blocked_at' => $data['blocked_at'] ?? null,
+                        'metadata' => $data['metadata'] ?? null,
                         'source' => $data['source'] ?? 'restore',
                     ],
                 );

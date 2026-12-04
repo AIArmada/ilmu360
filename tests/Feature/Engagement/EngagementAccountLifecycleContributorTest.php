@@ -24,7 +24,10 @@ it('snapshots, detaches and restores venue follows with the venue morph alias', 
         'status' => 'active',
         'followed_at' => now()->subDay()->startOfSecond(),
         'notification_level' => 'none',
+        'notification_preferences' => ['reminders' => false],
+        'muted_at' => now()->subHours(2)->startOfSecond(),
         'source' => 'account-test',
+        'metadata' => ['origin' => 'test'],
     ]));
 
     expect($follow->followable_type)->toBe('venue');
@@ -59,6 +62,9 @@ it('snapshots, detaches and restores venue follows with the venue morph alias', 
         ->and($restored->followable_type)->toBe('venue')
         ->and($restored->notification_level)->toBe('none')
         ->and($restored->source)->toBe('account-test')
+        ->and($restored->notification_preferences)->toBe(['reminders' => false])
+        ->and($restored->muted_at?->equalTo($follow->muted_at))->toBeTrue()
+        ->and($restored->metadata)->toBe(['origin' => 'test'])
         ->and(Follow::query()
             ->where('follower_id', $user->getKey())
             ->where('followable_id', $venue->getKey())
@@ -166,4 +172,52 @@ it('rolls back earlier restored interactions when a later creation is vetoed', f
     ]))->toThrow(RuntimeException::class, 'Bookmark restoration was vetoed.')
         ->and(Follow::query()->where('follower_id', $accountId)->exists())->toBeFalse()
         ->and(Bookmark::query()->where('bookmarker_id', $accountId)->exists())->toBeFalse();
+});
+
+it('preserves private responses and never overwrites existing attendance on restoration', function (): void {
+    $user = User::factory()->create();
+    $private = Event::factory()->create();
+    $changed = Event::factory()->create();
+    $accountId = (string) $user->getKey();
+    $contributor = app(EngagementAccountLifecycleContributor::class);
+    foreach ([$private, $changed] as $event) {
+        Response::query()->create([
+            'responder_type' => $user->getMorphClass(),
+            'responder_id' => $accountId,
+            'respondable_type' => $event->getMorphClass(),
+            'respondable_id' => $event->getKey(),
+            'response_type' => 'going',
+            'status' => 'active',
+            'visibility' => 'private',
+            'responded_at' => now(),
+            'source' => 'test',
+            'metadata' => ['preference' => 'private'],
+        ]);
+    }
+
+    $snapshot = $contributor->snapshot($accountId);
+    $contributor->detach($accountId);
+    $current = Response::query()->create([
+        'responder_type' => $user->getMorphClass(),
+        'responder_id' => $accountId,
+        'respondable_type' => $changed->getMorphClass(),
+        'respondable_id' => $changed->getKey(),
+        'response_type' => 'going',
+        'status' => 'cancelled',
+        'visibility' => 'public',
+    ]);
+    $contributor->restore($accountId, $snapshot);
+
+    $restored = Response::query()->forResponder($user)->forRespondable($private)->sole();
+    expect($restored->visibility)->toBe('private')
+        ->and($restored->source)->toBe('test')
+        ->and($restored->metadata)->toBe(['preference' => 'private'])
+        ->and($current->fresh()->isCancelled())->toBeTrue()
+        ->and($current->fresh()->visibility)->toBe('public')
+        ->and(Response::query()->forResponder($user)->forRespondable($private)->public()->exists())->toBeFalse();
+
+    $contributor->restore($accountId, ['event_attendees' => [
+        ['event_id' => (string) Event::factory()->create()->getKey(), 'response_type' => 'going'],
+    ]]);
+    expect(Response::query()->forResponder($user)->count())->toBe(2);
 });
