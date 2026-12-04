@@ -7,12 +7,6 @@
       "reason": "The platform documentation search cache stores immutable release-derived searchable text.",
       "expires": "2027-06-30"
     },
-    "App\\Platform\\Media\\Commands\\MigrateMediaToNewStructure": {
-      "adapter": "filesystem",
-      "resource": "store:infrastructure.media-library-files",
-      "reason": "The root media maintenance command moves files in configured media storage.",
-      "expires": "2027-06-30"
-    },
     "App\\Platform\\Media\\MediaUrlGenerator": {
       "adapter": "cache",
       "resource": "store:infrastructure.media-url-cache",
