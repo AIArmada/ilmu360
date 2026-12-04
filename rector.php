@@ -6,6 +6,7 @@ use Pest\Rector\Set\PestSetList;
 use Rector\Config\RectorConfig;
 use RectorLaravel\Rector\Class_\FillablePropertyToFillableAttributeRector;
 use RectorLaravel\Rector\Class_\HiddenPropertyToHiddenAttributeRector;
+use RectorLaravel\Rector\Class_\NewFactoryMethodToUseFactoryAttributeRector;
 use RectorLaravel\Rector\Class_\TablePropertyToTableAttributeRector;
 use RectorLaravel\Rector\Class_\WithoutIncrementingPropertyToWithoutIncrementingAttributeRector;
 use RectorLaravel\Set\LaravelSetList;
@@ -30,6 +31,21 @@ return RectorConfig::configure()
         FillablePropertyToFillableAttributeRector::class,
         HiddenPropertyToHiddenAttributeRector::class,
         WithoutIncrementingPropertyToWithoutIncrementingAttributeRector::class,
+        NewFactoryMethodToUseFactoryAttributeRector::class => [
+            __DIR__.'/app/Features/Events/Models/Event.php',
+            __DIR__.'/app/Features/Events/Models/EventChangeAnnouncement.php',
+            __DIR__.'/app/Features/Events/Models/EventSubmission.php',
+            __DIR__.'/app/Features/Events/Models/Series.php',
+            __DIR__.'/app/Features/Membership/Models/MembershipApplication.php',
+            __DIR__.'/app/Features/Moderation/Models/ModerationReview.php',
+            __DIR__.'/app/Features/Persons/Models/Person.php',
+            __DIR__.'/app/Features/Places/Models/Venue.php',
+            __DIR__.'/app/Features/References/Models/Reference.php',
+            __DIR__.'/app/Features/Registration/Models/EventCheckin.php',
+            __DIR__.'/app/Features/Registration/Models/Registration.php',
+            __DIR__.'/app/Features/Reports/Models/Report.php',
+            __DIR__.'/app/Features/SavedSearches/Models/SavedSearch.php',
+        ],
     ])
     ->withBootstrapFiles([
         __DIR__.'/vendor/autoload.php',
