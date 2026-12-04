@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "2a0528a7d47b3a3fd4c6cd024d989179",
+    "content-hash": "b3411e12491e5c941073e60fd7cba63f",
     "packages": [
         {
             "name": "aiarmada/addressing",
