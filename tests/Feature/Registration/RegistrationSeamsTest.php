@@ -400,7 +400,7 @@ it('records free checkout metadata through the registration metadata action', fu
     ]);
     $second = Registration::factory()->create(['event_id' => $event->id]);
 
-    app(App\Features\Registration\Actions\RecordFreeCheckoutMetadataAction::class)->recordCheckoutMetadata(
+    app(RecordFreeCheckoutMetadataAction::class)->recordCheckoutMetadata(
         registrationIds: [(string) $registration->getKey(), (string) $second->getKey()],
         batchId: 'batch-seam',
         agreement: [
