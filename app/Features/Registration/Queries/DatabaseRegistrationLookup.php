@@ -16,7 +16,6 @@ use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Str;
 
 final readonly class DatabaseRegistrationLookup implements RegistrationLookup, RegistrationNotificationAudience
@@ -392,7 +391,7 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
         $table = $registration->getTable();
         $event = $registration->event()->getRelated();
         $start = app(\App\Features\Events\Api\EventScheduleSql::class)->plannerStartsAtSql($event->getTable());
-        $events = $event->newQuery()->whereNotNull('title')->select('id as planner_event_id')->addSelect(new Expression($start.' as planner_starts_at'));
+        $events = $event->newQuery()->whereNotNull('title')->select('id as planner_event_id')->selectSub('select '.$start, 'planner_starts_at');
         $now = now('UTC');
 
         $rows = Registration::query()

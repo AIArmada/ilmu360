@@ -39,6 +39,27 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return new self(self::expression('starts_at', $eventsTable, planner: true).' as planner_starts_at');
     }
 
+    public static function plannerSortPriority(?string $eventsTable = null): self
+    {
+        $start = self::expression('starts_at', $eventsTable, planner: true);
+
+        return new self("case when ({$start}) >= ? then 0 when ({$start}) is not null then 1 else 2 end");
+    }
+
+    public static function plannerUpcomingSort(?string $eventsTable = null): self
+    {
+        $start = self::expression('starts_at', $eventsTable, planner: true);
+
+        return new self("case when ({$start}) >= ? then ({$start}) end");
+    }
+
+    public static function plannerPastSort(?string $eventsTable = null): self
+    {
+        $start = self::expression('starts_at', $eventsTable, planner: true);
+
+        return new self("case when ({$start}) < ? then ({$start}) end");
+    }
+
     public static function forEndInstant(?string $eventsTable = null): self
     {
         return new self(self::endInstant($eventsTable));

@@ -2,11 +2,11 @@
 
 namespace App\Features\Events\EntryPoints\Filament\Pages;
 
-use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Events\Data\EventEscalationType;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Filament\Support\EventModerationActions;
+use App\Features\Events\Models\Builders\EventBuilder;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Persistence\ModerationQueueBadgeCacheStore;
@@ -32,9 +32,11 @@ use Filament\Tables\Table;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
+use LogicException;
 use Spatie\ModelStates\Exceptions\CouldNotPerformTransition;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
 use UnitEnum;
@@ -372,7 +374,7 @@ class ModerationQueue extends Page implements HasTable
     {
         return $table
             ->query(fn (): Builder => $this->pendingOccurrenceSubmissionsQuery()
-                ->with(['event' => fn ($query) => $query->withoutGlobalScope(OwnerScope::class), 'occurrence', 'submitter']))
+                ->with(['event' => fn (BelongsTo $relation) => self::unscopedEventQuery($relation->getQuery()), 'occurrence', 'submitter']))
             ->defaultSort('submitted_at', 'desc')
             ->columns([
                 TextColumn::make('submission_kind')
@@ -576,6 +578,18 @@ class ModerationQueue extends Page implements HasTable
             ->poll('120s');
     }
 
+    /** @param Builder<*> $query */
+    private static function unscopedEventQuery(Builder $query): EventBuilder
+    {
+        if (! $query instanceof EventBuilder) {
+            throw new LogicException('Expected the configured event query builder.');
+        }
+
+        $query->withoutOwnerScope();
+
+        return $query;
+    }
+
     /**
      * @return Builder<EventSubmission>
      */
@@ -585,7 +599,7 @@ class ModerationQueue extends Page implements HasTable
             ->where('status', 'pending')
             ->whereNotNull('event_occurrence_id')
             ->whereNull('event_session_id')
-            ->whereHas('event', fn (Builder $query) => $query->withoutGlobalScope(OwnerScope::class)->where('status', Approved::$name))
+            ->whereHas('event', fn (Builder $query) => self::unscopedEventQuery($query)->whereState('status', Approved::class))
             ->where(fn (Builder $query) => $query
                 ->whereHas('occurrence', fn (Builder $occurrences) => $occurrences->where('status', 'draft'))
                 ->orWhereNotNull('submission_data->schedule_change'));
