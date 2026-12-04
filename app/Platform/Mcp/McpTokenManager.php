@@ -9,6 +9,7 @@ use App\Shared\Contracts\AccountTokenRevoker;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
 
 class McpTokenManager
 {
@@ -94,6 +95,10 @@ class McpTokenManager
         $newToken = $user->createToken($normalizedName, [
             $availableServers[$server]['ability'],
         ]);
+
+        if (! $newToken->accessToken->exists) {
+            throw new RuntimeException('MCP token creation was vetoed.');
+        }
 
         return [
             'token' => $newToken->plainTextToken,

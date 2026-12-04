@@ -23,34 +23,36 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
 
     public function updateProfile(string $accountId, AccountProfileUpdate $update): void
     {
-        $user = $this->user($accountId);
-        $emailChanged = $update->email !== $this->nullableString($user->getAttribute('email'));
-        $phoneChanged = $update->phone !== $this->nullableString($user->getAttribute('phone'));
+        (new User)->getConnection()->transaction(function () use ($accountId, $update): void {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+            $emailChanged = $update->email !== $this->nullableString($user->getAttribute('email'));
+            $phoneChanged = $update->phone !== $this->nullableString($user->getAttribute('phone'));
 
-        $attributes = [
-            'name' => $update->name,
-            'email' => $update->email,
-            'phone' => $update->phone,
-            'timezone' => $update->timezone,
-            'email_verified_at' => $emailChanged ? null : $user->getAttribute('email_verified_at'),
-            'phone_verified_at' => $phoneChanged ? null : $user->getAttribute('phone_verified_at'),
-        ];
+            $attributes = [
+                'name' => $update->name,
+                'email' => $update->email,
+                'phone' => $update->phone,
+                'timezone' => $update->timezone,
+                'email_verified_at' => $emailChanged ? null : $user->getAttribute('email_verified_at'),
+                'phone_verified_at' => $phoneChanged ? null : $user->getAttribute('phone_verified_at'),
+            ];
 
-        if ($update->genderProvided) {
-            $attributes['gender'] = $update->gender;
-        }
+            if ($update->genderProvided) {
+                $attributes['gender'] = $update->gender;
+            }
 
-        if ($update->dateOfBirthProvided) {
-            $attributes['date_of_birth'] = $update->dateOfBirth;
-        }
+            if ($update->dateOfBirthProvided) {
+                $attributes['date_of_birth'] = $update->dateOfBirth;
+            }
 
-        if ($update->password !== null) {
-            $attributes['password'] = $update->password;
-        }
+            if ($update->password !== null) {
+                $attributes['password'] = $update->password;
+            }
 
-        if (! $user->forceFill($attributes)->save()) {
-            throw new RuntimeException('Account save was vetoed.');
-        }
+            if (! $user->forceFill($attributes)->save()) {
+                throw new RuntimeException('Account save was vetoed.');
+            }
+        });
     }
 
     public function updateTimezone(string $accountId, string $timezone): void
@@ -113,7 +115,13 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
 
     public function createToken(string $accountId, string $name): string
     {
-        return $this->user($accountId)->createToken($name)->plainTextToken;
+        $token = $this->user($accountId)->createToken($name);
+
+        if (! $token->accessToken->exists) {
+            throw new RuntimeException('Account token creation was vetoed.');
+        }
+
+        return $token->plainTextToken;
     }
 
     public function revokeToken(string $accountId, int|string $tokenId): bool

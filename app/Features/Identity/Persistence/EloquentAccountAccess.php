@@ -29,7 +29,13 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function create(array $attributes): AccountProfile
     {
-        return $this->profileOrFail((string) User::query()->create($attributes)->getKey());
+        $user = new User($attributes);
+
+        if (! $user->save()) {
+            throw new RuntimeException('Account creation was vetoed.');
+        }
+
+        return $this->profileOrFail((string) $user->getKey());
     }
 
     public function findByEmail(string $email): ?AccountProfile
@@ -94,7 +100,11 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function markEmailVerified(string $accountId): void
     {
-        $this->user($accountId)->markEmailAsVerified();
+        $user = $this->user($accountId);
+
+        if (! $user->hasVerifiedEmail() && ! $user->markEmailAsVerified()) {
+            throw new RuntimeException('Email verification was not persisted.');
+        }
     }
 
     public function sendEmailVerification(string $accountId): void

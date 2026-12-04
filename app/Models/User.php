@@ -304,6 +304,33 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
     }
 
     #[\Override]
+    public function markEmailAsVerified(): bool
+    {
+        $email = $this->getEmailForVerification();
+
+        if (! is_string($email) || trim($email) === '') {
+            return false;
+        }
+
+        return $this->getConnection()->transaction(function () use ($email): bool {
+            $current = static::query()->lockForUpdate()->find($this->getKey());
+
+            if (! $current instanceof self || $current->getEmailForVerification() !== $email || $current->hasVerifiedEmail()) {
+                return false;
+            }
+
+            if (! $current->forceFill(['email_verified_at' => $current->freshTimestamp()])->save()) {
+                return false;
+            }
+
+            $this->setAttribute('email_verified_at', $current->getAttribute('email_verified_at'));
+            $this->syncOriginalAttribute('email_verified_at');
+
+            return true;
+        });
+    }
+
+    #[\Override]
     public function sendEmailVerificationNotification(): void
     {
         if (! is_string($this->email) || trim($this->email) === '') {
