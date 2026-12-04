@@ -11,7 +11,7 @@ class FilamentAuditPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists();
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function view(User $user, Audit $audit): bool

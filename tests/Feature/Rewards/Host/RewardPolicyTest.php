@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Facades\Authz;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
@@ -16,6 +17,7 @@ use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardFundingSource;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
+use App\Features\Institutions\Models\Institution;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -204,4 +206,28 @@ it('authorizes benefit recall and expiry only for staff', function (): void {
             ->and(Gate::forUser($member)->allows($ability, $grant))->toBeFalse()
             ->and(Gate::forUser($other)->allows($ability, $grant))->toBeFalse();
     }
+});
+
+it('isolates global rewards finance privileges from scoped institution administrators', function (): void {
+    [$program, , $actor, $staff, $award] = policySeed('policy-scope-isolation');
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $actor, 'admin');
+
+    Authz::withScope($institution, function () use ($actor, $program, $award): void {
+        expect($actor->hasRole('admin'))->toBeTrue()
+            ->and($actor->hasAnyGlobalRole(['super_admin', 'admin']))->toBeFalse()
+            ->and(Gate::forUser($actor)->allows('create', RewardProgram::class))->toBeFalse()
+            ->and(Gate::forUser($actor)->allows('update', $program))->toBeFalse()
+            ->and(Gate::forUser($actor)->allows('view', $award))->toBeFalse()
+            ->and(Gate::forUser($actor)->allows('approve', $award))->toBeFalse()
+            ->and(Gate::forUser($actor)->allows('viewAny', RewardFundingEntry::class))->toBeFalse()
+            ->and(Gate::forUser($actor)->allows('record', RewardFundingSource::class))->toBeFalse();
+    }, $actor);
+
+    Authz::withScope($institution, function () use ($staff, $program, $award): void {
+        expect($staff->hasAnyGlobalRole(['admin']))->toBeTrue()
+            ->and(Gate::forUser($staff)->allows('update', $program))->toBeTrue()
+            ->and(Gate::forUser($staff)->allows('approve', $award))->toBeTrue()
+            ->and(Gate::forUser($staff)->allows('viewAny', RewardFundingEntry::class))->toBeTrue();
+    }, $staff);
 });

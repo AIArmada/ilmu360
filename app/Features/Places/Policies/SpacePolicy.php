@@ -21,46 +21,46 @@ class SpacePolicy
         }
 
         return $user instanceof User
-            && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+            && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function create(User $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function update(User $user, Space $space): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function delete(User $user, Space $space): bool
     {
-        return $user->hasRole('super_admin') && ! $space->eventLocations()->exists();
+        return $user->hasAnyGlobalRole(['super_admin']) && ! $space->eventLocations()->exists();
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function restore(User $user, Space $space): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function restoreAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function forceDelete(User $user, Space $space): bool
     {
-        return $user->hasRole('super_admin') && ! $space->eventLocations()->exists();
+        return $user->hasAnyGlobalRole(['super_admin']) && ! $space->eventLocations()->exists();
     }
 
     public function forceDeleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 }

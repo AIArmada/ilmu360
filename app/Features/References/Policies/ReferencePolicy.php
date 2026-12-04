@@ -24,7 +24,7 @@ class ReferencePolicy
             return false;
         }
 
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -38,7 +38,7 @@ class ReferencePolicy
 
     public function update(User $user, Reference $reference): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -47,7 +47,7 @@ class ReferencePolicy
 
     public function delete(User $user, Reference $reference): bool
     {
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 
@@ -56,12 +56,12 @@ class ReferencePolicy
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function manageMembers(User $user, Reference $reference): bool
     {
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 
@@ -70,7 +70,7 @@ class ReferencePolicy
 
     public function approve(User $user, Reference $reference): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
 

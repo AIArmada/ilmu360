@@ -21,46 +21,46 @@ class InspirationPolicy
         }
 
         return $user instanceof AccountActor
-            && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+            && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function create(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function update(AccountActor $user, Inspiration $inspiration): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function delete(AccountActor $user, Inspiration $inspiration): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function deleteAny(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function restore(AccountActor $user, Inspiration $inspiration): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function restoreAny(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function forceDelete(AccountActor $user, Inspiration $inspiration): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function forceDeleteAny(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 }

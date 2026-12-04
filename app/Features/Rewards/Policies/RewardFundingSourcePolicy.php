@@ -10,6 +10,6 @@ final class RewardFundingSourcePolicy
 {
     public function record(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 }

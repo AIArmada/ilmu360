@@ -22,7 +22,7 @@ class RewardBenefitGrantPolicy
 
     public function view(AccountActor $user, RewardBenefitGrant $grant): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -31,7 +31,7 @@ class RewardBenefitGrantPolicy
 
     public function redeem(AccountActor $user, string $recipientId): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -40,7 +40,7 @@ class RewardBenefitGrantPolicy
 
     public function cancel(AccountActor $user, RewardBenefitGrant $grant): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -49,12 +49,12 @@ class RewardBenefitGrantPolicy
 
     public function fulfill(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function consume(AccountActor $user, RewardBenefitGrant $grant): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -63,17 +63,17 @@ class RewardBenefitGrantPolicy
 
     public function revoke(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function recordRecall(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function expire(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     private function isRecipient(AccountActor $user, RewardBenefitGrant $grant): bool

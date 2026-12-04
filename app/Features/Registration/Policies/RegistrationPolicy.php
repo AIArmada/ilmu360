@@ -17,7 +17,7 @@ class RegistrationPolicy
     public function viewAny(User $user): bool
     {
         // Admins, moderators can view all registrations
-        if ($user->hasAnyRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
 
@@ -33,7 +33,7 @@ class RegistrationPolicy
     public function view(User $user, Registration $registration): bool
     {
         // Admins can view any registration
-        if ($user->hasAnyRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
 
@@ -63,7 +63,7 @@ class RegistrationPolicy
     public function update(User $user, Registration $registration): bool
     {
         // Admins can update any
-        if ($user->hasAnyRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
 
@@ -89,7 +89,7 @@ class RegistrationPolicy
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     /**
@@ -114,7 +114,7 @@ class RegistrationPolicy
      */
     public function export(User $user): bool
     {
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 

@@ -258,7 +258,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(TrackedProperty::class, TrackedPropertyPolicy::class);
 
         Gate::define('audit', static fn (mixed $user, mixed $resource): bool => $user instanceof User
-            && $user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists());
+            && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']));
 
         Gate::define('restoreAudit', static fn (mixed $user, mixed $resource): bool => false);
 

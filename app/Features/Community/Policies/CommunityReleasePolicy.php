@@ -20,7 +20,7 @@ final class CommunityReleasePolicy
     public function viewAny(?AccountActor $user): bool
     {
         return $user instanceof AccountActor
-            && $user->hasAnyRole(['super_admin', 'admin', 'moderator', 'editor', 'viewer']);
+            && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator', 'editor', 'viewer']);
     }
 
     public function view(?AccountActor $user): bool
@@ -30,6 +30,6 @@ final class CommunityReleasePolicy
 
     public function publish(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 }

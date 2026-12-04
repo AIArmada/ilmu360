@@ -423,11 +423,15 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
         return $actor instanceof self && $this->canBeManagedBy($actor);
     }
 
+    /** @param list<string> $roles */
+    public function hasAnyGlobalRole(array $roles): bool
+    {
+        return $this->globalRoles()->whereIn('name', $roles)->exists();
+    }
+
     public function hasGlobalAdminAccess(): bool
     {
-        return $this->globalRoles()
-            ->whereIn('name', ['super_admin', 'admin'])
-            ->exists();
+        return $this->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function canPublishDirectoryUpdates(): bool

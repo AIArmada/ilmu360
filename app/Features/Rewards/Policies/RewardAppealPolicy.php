@@ -25,7 +25,7 @@ class RewardAppealPolicy
 
     public function view(AccountActor $user, RewardAppeal $appeal): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -41,7 +41,7 @@ class RewardAppealPolicy
 
     public function decide(AccountActor $user, RewardAppeal $appeal): bool
     {
-        if (! $user->hasAnyRole(['super_admin', 'admin'])) {
+        if (! $user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return false;
         }
 

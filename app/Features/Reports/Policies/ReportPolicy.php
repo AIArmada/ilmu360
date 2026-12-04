@@ -15,7 +15,7 @@ class ReportPolicy
      */
     public function viewAny(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     /**
@@ -23,7 +23,7 @@ class ReportPolicy
      */
     public function view(AccountActor $user, Report $report): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -36,7 +36,7 @@ class ReportPolicy
     public function create(?FeedbackActor $user): bool
     {
         return $user instanceof FeedbackActor
-            && ($user->hasAnyRole(['super_admin', 'admin', 'moderator']) || $user->canSubmitDirectoryFeedback());
+            && ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']) || $user->canSubmitDirectoryFeedback());
     }
 
     /**
@@ -44,7 +44,7 @@ class ReportPolicy
      */
     public function update(AccountActor $user, Report $report): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     /**
@@ -52,7 +52,7 @@ class ReportPolicy
      */
     public function resolve(AccountActor $user, Report $report): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     /**
@@ -60,11 +60,11 @@ class ReportPolicy
      */
     public function delete(AccountActor $user, Report $report): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function deleteAny(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin']);
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 }
