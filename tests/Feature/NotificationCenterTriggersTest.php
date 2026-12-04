@@ -2,6 +2,7 @@
 
 use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
@@ -212,4 +213,41 @@ it('creates registration and check-in confirmation notifications', function () {
     $this->assertDatabaseHas('notification_inboxes', [
         'recipient_id' => $user->id,
     ]);
+});
+
+it('selects the next public occurrence for reminders without notifying hidden schedules', function (): void {
+    $now = CarbonImmutable::parse('2026-03-08 00:00:00', 'UTC');
+    $this->travelTo($now);
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'title' => 'Public Reminder Schedule',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => $now->subDay(),
+        'starts_at' => $now->addHours(2),
+    ]);
+    EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(),
+        'starts_at' => $now->addHour(),
+        'ends_at' => $now->addHours(2),
+        'status' => 'scheduled',
+        'visibility' => 'private',
+    ]);
+    $hidden = Event::factory()->create([
+        'title' => 'Hidden Reminder Schedule',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => $now->subDay(),
+        'starts_at' => $now->addHours(2),
+    ]);
+    $hidden->occurrences()->update(['visibility' => 'private']);
+    foreach ([$event, $hidden] as $target) {
+        Registration::factory()->for($target)->forRegistrant($user)->create(['status' => 'confirmed']);
+    }
+
+    app(EventNotificationService::class)->dispatchDueReminderNotifications($now);
+
+    $titles = DB::table('notification_inboxes')->where('recipient_id', $user->getKey())->pluck('title')->implode(' ');
+    expect($titles)->toContain('Public Reminder Schedule')
+        ->not->toContain('Hidden Reminder Schedule');
 });

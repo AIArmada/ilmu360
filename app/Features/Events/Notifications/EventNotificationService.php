@@ -902,15 +902,21 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             ->whereNotNull('published_at')
             ->whereIn('status', Event::ENGAGEABLE_STATUSES)
             ->where('visibility', EventVisibility::Public)
-            ->whereHas('primaryOccurrence', fn ($query) => $query
-                ->whereNotIn('status', ['postponed', 'rescheduled']))
-            ->whereBetween('starts_at', [
-                $windowStart->utc()->toDateTimeString(),
-                $windowEnd->utc()->toDateTimeString(),
-            ])
+            ->whereHas('displayOccurrence', fn ($query) => $query
+                ->whereBetween('starts_at', [$windowStart->utc(), $windowEnd->utc()]))
+            ->with('displayOccurrence')
             ->lazyById(100);
 
         foreach ($events as $event) {
+            $occurrence = $event->displayOccurrence;
+            $startsAt = $occurrence?->starts_at;
+
+            if ($startsAt === null
+                || ! $startsAt->betweenIncluded($windowStart, $windowEnd)
+                || in_array((string) $occurrence->status, ['postponed', 'rescheduled'], true)) {
+                continue;
+            }
+
             $userIds = $this->trackedReminderUserIds($event);
 
             if ($userIds === []) {
@@ -938,12 +944,12 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
                     titleKey: $titleKey,
                     titleParams: ['title' => $event->title],
                     bodyKey: $bodyKey,
-                    bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($event->starts_at?->toIso8601String(), $event->timezone)],
+                    bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($startsAt->toIso8601String(), $event->timezone)],
                     actionUrl: route('events.show', $event),
                     entityType: Event::class,
                     entityId: $event->id,
                     priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
-                    fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$event->starts_at?->timestamp,
+                    fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$startsAt->timestamp,
                     bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
                 ));
             }
