@@ -256,7 +256,7 @@ it('fails closed for an explicitly empty or malformed event matching constraint'
     foreach ([null, '', [], [''], ['invalid']] as $invalid) {
         $result = $search->searchIds(filters: ['matching_event_id' => $invalid], page: 1);
 
-        expect($result->eventIds)->toBe([])
+        expect($result->eventIds)->toBeEmpty()
             ->and($result->total)->toBe(0);
     }
 
