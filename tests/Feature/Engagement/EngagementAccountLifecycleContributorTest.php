@@ -23,6 +23,8 @@ it('snapshots, detaches and restores venue follows with the venue morph alias', 
         'followable_id' => $venue->getKey(),
         'status' => 'active',
         'followed_at' => now()->subDay()->startOfSecond(),
+        'notification_level' => 'none',
+        'source' => 'account-test',
     ]));
 
     expect($follow->followable_type)->toBe('venue');
@@ -55,6 +57,8 @@ it('snapshots, detaches and restores venue follows with the venue morph alias', 
 
     expect($restored->status)->toBe(FollowStatus::Active)
         ->and($restored->followable_type)->toBe('venue')
+        ->and($restored->notification_level)->toBe('none')
+        ->and($restored->source)->toBe('account-test')
         ->and(Follow::query()
             ->where('follower_id', $user->getKey())
             ->where('followable_id', $venue->getKey())
@@ -142,4 +146,25 @@ it('does not resurrect cancelled attendance or removed bookmarks during account 
 
     expect(Response::query()->where('responder_id', $accountId)->active()->pluck('respondable_id')->all())->toBe([(string) $activeEvent->getKey()])
         ->and(Bookmark::query()->where('bookmarker_id', $accountId)->active()->pluck('bookmarkable_id')->all())->toBe([(string) $activeEvent->getKey()]);
+});
+
+it('rolls back earlier restored interactions when a later creation is vetoed', function (): void {
+    $user = User::factory()->create();
+    $venue = Venue::factory()->create();
+    $event = Event::factory()->create();
+    $accountId = (string) $user->getKey();
+
+    Bookmark::creating(static fn (): bool => false);
+
+    expect(fn () => app(EngagementAccountLifecycleContributor::class)->restore($accountId, [
+        'user_venue' => [[
+            'followable_type' => $venue->getMorphClass(),
+            'followable_id' => (string) $venue->getKey(),
+            'status' => 'active',
+        ]],
+        'event_saves' => [['bookmarkable_id' => (string) $event->getKey()]],
+    ]))->toThrow(RuntimeException::class, 'Bookmark restoration was vetoed.');
+
+    expect(Follow::query()->where('follower_id', $accountId)->exists())->toBeFalse()
+        ->and(Bookmark::query()->where('bookmarker_id', $accountId)->exists())->toBeFalse();
 });

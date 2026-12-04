@@ -40,6 +40,9 @@ final readonly class ManageEngagementAccountLifecycleAction
                     'followable_id' => $follow->followable_id,
                     'status' => $follow->status,
                     'followed_at' => $follow->followed_at?->toIso8601String(),
+                    'unfollowed_at' => $follow->unfollowed_at?->toIso8601String(),
+                    'notification_level' => $follow->notification_level,
+                    'source' => $follow->source,
                     'created_at' => $follow->created_at?->toIso8601String(),
                     'updated_at' => $follow->updated_at?->toIso8601String(),
                 ])
@@ -116,8 +119,18 @@ final readonly class ManageEngagementAccountLifecycleAction
     /** @param array<string, mixed> $snapshot */
     public function restore(string $accountId, array $snapshot): void
     {
+        if (! $this->validId($accountId)) {
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(fn () => $this->restoreSnapshot($accountId, $snapshot));
+    }
+
+    /** @param array<string, mixed> $snapshot */
+    private function restoreSnapshot(string $accountId, array $snapshot): void
+    {
         $userClass = MorphModelResolver::resolve('user');
-        $user = $userClass::query()->find($accountId);
+        $user = $userClass::query()->lockForUpdate()->find($accountId);
 
         if (! $user instanceof Model || ! $user instanceof CanInteract) {
             return;
@@ -130,7 +143,7 @@ final readonly class ManageEngagementAccountLifecycleAction
             }
 
             OwnerContext::withOwner(null, function () use ($data, $user): void {
-                Follow::query()->firstOrCreate(
+                $follow = Follow::query()->firstOrCreate(
                     [
                         'follower_type' => $user->getMorphClass(),
                         'follower_id' => $user->getKey(),
@@ -140,8 +153,15 @@ final readonly class ManageEngagementAccountLifecycleAction
                     [
                         'status' => $data['status'] ?? 'active',
                         'followed_at' => $data['followed_at'] ?? now(),
+                        'unfollowed_at' => $data['unfollowed_at'] ?? null,
+                        'notification_level' => $data['notification_level'] ?? 'all',
+                        'source' => $data['source'] ?? 'restore',
                     ],
                 );
+
+                if (! $follow->exists) {
+                    throw new \RuntimeException('Follow restoration was vetoed.');
+                }
             });
         }
 
@@ -151,7 +171,7 @@ final readonly class ManageEngagementAccountLifecycleAction
             }
 
             OwnerContext::withOwner(null, function () use ($data, $user): void {
-                Bookmark::query()->firstOrCreate(
+                $bookmark = Bookmark::query()->firstOrCreate(
                     [
                         'bookmarker_type' => $user->getMorphClass(),
                         'bookmarker_id' => $user->getKey(),
@@ -163,6 +183,10 @@ final readonly class ManageEngagementAccountLifecycleAction
                         'bookmarked_at' => $data['bookmarked_at'] ?? now(),
                     ],
                 );
+
+                if (! $bookmark->exists) {
+                    throw new \RuntimeException('Bookmark restoration was vetoed.');
+                }
             });
         }
 
@@ -190,7 +214,7 @@ final readonly class ManageEngagementAccountLifecycleAction
             }
 
             OwnerContext::withOwner(null, function () use ($data, $user): void {
-                Follow::query()->firstOrCreate(
+                $follow = Follow::query()->firstOrCreate(
                     [
                         'follower_type' => $user->getMorphClass(),
                         'follower_id' => $user->getKey(),
@@ -200,10 +224,15 @@ final readonly class ManageEngagementAccountLifecycleAction
                     [
                         'status' => $data['status'] ?? 'active',
                         'followed_at' => isset($data['followed_at']) ? CarbonImmutable::parse($data['followed_at']) : CarbonImmutable::now(),
+                        'unfollowed_at' => $data['unfollowed_at'] ?? null,
                         'notification_level' => $data['notification_level'] ?? 'all',
                         'source' => $data['source'] ?? 'restore',
                     ],
                 );
+
+                if (! $follow->exists) {
+                    throw new \RuntimeException('Follow restoration was vetoed.');
+                }
             });
         }
     }
