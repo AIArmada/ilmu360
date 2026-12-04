@@ -290,3 +290,17 @@ it('rolls back the new account when its signup attribution cannot be stored', fu
     $this->assertDatabaseMissing('users', ['email' => 'atomic-signup@example.test']);
     $this->assertDatabaseCount('signup_attributions', 0);
 });
+
+it('rolls back signup when creation of its attribution receipt is vetoed', function (): void {
+    SignupAttribution::creating(static fn (): bool => false);
+
+    expect(fn () => app(CreateNewUser::class)->create([
+        'name' => 'Vetoed Attribution Signup',
+        'email' => 'vetoed-attribution@example.test',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ]))->toThrow(RuntimeException::class, 'Signup attribution creation was vetoed.');
+
+    $this->assertDatabaseMissing('users', ['email' => 'vetoed-attribution@example.test']);
+    $this->assertDatabaseCount('signup_attributions', 0);
+});

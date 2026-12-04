@@ -536,12 +536,14 @@ it('does not expose evidence to other users or moderators', function () {
     $this->actingAs($other)->get($url)->assertNotFound();
     $this->actingAs($moderator)->get($url)->assertNotFound();
 
-    $malformedUrl = route('app-feedback.evidence.download', [
-        'feedback' => $feedback,
-        'mediaId' => 'not-a-number',
-    ]);
+    $this->actingAs($owner);
 
-    $this->actingAs($owner)->get($malformedUrl)->assertNotFound();
+    foreach (['not-a-number', '0', '9223372036854775808', str_repeat('9', 100)] as $invalidId) {
+        $this->get(route('app-feedback.evidence.download', [
+            'feedback' => $feedback,
+            'mediaId' => $invalidId,
+        ]))->assertNotFound();
+    }
 });
 
 it('shows only the authenticated member feedback history', function () {

@@ -18,7 +18,7 @@ final class MembershipEvidenceController
     public function __invoke(Request $request, string $applicationId, string $mediaId): StreamedResponse
     {
         $actor = $request->user();
-        abort_unless($actor instanceof User && Str::isUuid($applicationId) && ctype_digit($mediaId), 404);
+        abort_unless($actor instanceof User && Str::isUuid($applicationId) && MediaEvidence::isValidMediaId($mediaId), 404);
 
         $application = MembershipApplication::query()->withoutOwnerScope()->findOrFail($applicationId);
         abort_unless(app(MembershipApplicationPolicy::class)->downloadEvidence($actor, $application), 404);

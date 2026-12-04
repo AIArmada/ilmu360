@@ -391,6 +391,10 @@ it('serves membership evidence only to the applicant or authorized reviewer', fu
     $this->actingAs($reviewer)->get($url)->assertOk();
     $this->actingAs($applicant)->get($media->getAvailableUrl(['thumb']))->assertOk();
 
+    foreach (['not-a-number', '0', '9223372036854775808', str_repeat('9', 100)] as $invalidId) {
+        $this->get(route('membership-applications.evidence.download', ['applicationId' => $claim->getKey(), 'mediaId' => $invalidId]))->assertNotFound();
+    }
+
     $detail = app(MembershipApplications::class)->find((string) $claim->getKey());
     expect($detail->evidence[0]->url)->toBe($url);
 });

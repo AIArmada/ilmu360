@@ -26,7 +26,7 @@ class AppFeedbackEvidenceController
 
         Gate::authorize('downloadEvidence', $feedback);
 
-        abort_unless(ctype_digit($mediaId), 404);
+        abort_unless(MediaEvidence::isValidMediaId($mediaId), 404);
 
         $media = $feedback->media()
             ->whereKey($mediaId)
