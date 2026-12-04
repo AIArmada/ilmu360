@@ -26,14 +26,14 @@ final readonly class AcceptSubjectMemberInvitation
     {
         OwnerContext::withOwner(null, function () use ($invitation, $invitee, $token): void {
             $invitation->getConnection()->transaction(function () use ($invitation, $invitee, $token): void {
-                $actor = User::query()->whereKey($invitee->getKey())->lockForUpdate()->firstOrFail();
-                $subject = $invitation->subject;
+                $current = MemberInvitation::query()->whereKey($invitation->getKey())->firstOrFail();
+                $subject = $current->subject;
 
                 if (! $subject instanceof Model || ! $subject->exists) {
                     throw ValidationException::withMessages(['subject' => 'The invited subject no longer exists.']);
                 }
 
-                LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($invitation, $actor, $token): void {
+                LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($invitation, $invitee, $token): void {
                     $fresh = MemberInvitation::query()->whereKey($invitation->getKey())->lockForUpdate()->firstOrFail();
 
                     if ($fresh->getRawOriginal('subject_type') !== $locked->subject()->getMorphClass()
@@ -45,6 +45,8 @@ final readonly class AcceptSubjectMemberInvitation
                     if ($fresh->role === 'owner') {
                         throw ValidationException::withMessages(['role' => 'Ownership invitations cannot be accepted through the standard flow.']);
                     }
+
+                    $actor = User::query()->whereKey($invitee->getKey())->lockForUpdate()->firstOrFail();
 
                     if ($fresh->channel === EmailInvitationChannel::CHANNEL && (! $actor->hasVerifiedEmail() || blank($actor->email))) {
                         throw ValidationException::withMessages(['invitation' => 'Invitation recipient identity could not be verified.']);

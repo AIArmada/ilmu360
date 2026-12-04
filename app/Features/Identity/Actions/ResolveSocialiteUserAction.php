@@ -51,8 +51,8 @@ final readonly class ResolveSocialiteUserAction
                 ?? abort(404, 'The linked social account no longer exists.');
             $createdAccount = false;
         } else {
-            $providerEmail = $socialUser->getEmail();
-            $profile = is_string($providerEmail) && $providerEmail !== ''
+            $providerEmail = $this->normalizedEmail($socialUser->getEmail());
+            $profile = $providerEmail !== null
                 ? $this->accounts->findByEmail($providerEmail)
                 : null;
 
@@ -65,7 +65,7 @@ final readonly class ResolveSocialiteUserAction
                 $profile = $this->directory->profile($profile->id)
                     ?? abort(404, 'The account no longer exists.');
 
-                if ($profile->email !== $providerEmail) {
+                if ($this->normalizedEmail($profile->email) !== $providerEmail) {
                     throw ValidationException::withMessages(['provider' => __('The account email has changed. Please try again.')]);
                 }
             }
@@ -75,7 +75,7 @@ final readonly class ResolveSocialiteUserAction
             if (! $profile instanceof AccountProfile) {
                 $profile = $this->accounts->create([
                     'name' => $socialUser->getName() ?? $socialUser->getNickname() ?? 'User',
-                    'email' => $providerEmailIsVerified ? $socialUser->getEmail() : null,
+                    'email' => $providerEmailIsVerified ? $providerEmail : null,
                 ]);
                 $createdAccount = true;
             }
@@ -88,15 +88,15 @@ final readonly class ResolveSocialiteUserAction
             );
         }
 
-        $providerEmail = $socialUser->getEmail();
+        $providerEmail = $this->normalizedEmail($socialUser->getEmail());
 
-        if ($providerEmailIsVerified && ! $profile->emailVerified && is_string($providerEmail) && $providerEmail !== '' && $profile->email === $providerEmail) {
+        if ($providerEmailIsVerified && ! $profile->emailVerified && $providerEmail !== null && $this->normalizedEmail($profile->email) === $providerEmail) {
             $profile = DB::transaction(function () use ($profile, $providerEmail): AccountProfile {
                 $this->directory->lockForUpdate($profile->id);
                 $current = $this->directory->profile($profile->id)
                     ?? abort(404, 'The linked social account no longer exists.');
 
-                if (! $current->emailVerified && $current->email === $providerEmail) {
+                if (! $current->emailVerified && $this->normalizedEmail($current->email) === $providerEmail) {
                     $this->accounts->markEmailVerified($current->id);
 
                     return $this->directory->profile($current->id) ?? $current;
@@ -120,15 +120,21 @@ final readonly class ResolveSocialiteUserAction
 
         $rawUser = $socialUser->getRaw();
 
-        $email = $socialUser->getEmail();
+        $email = $this->normalizedEmail($socialUser->getEmail());
         $verified = ($rawUser['email_verified'] ?? null) === true
             || ($rawUser['verified_email'] ?? null) === true;
         $hostedDomain = $rawUser['hd'] ?? null;
 
         return $verified
-            && is_string($email)
+            && $email !== null
             && filter_var($email, FILTER_VALIDATE_EMAIL) !== false
-            && (str_ends_with(strtolower($email), '@gmail.com')
-                || (is_string($hostedDomain) && trim($hostedDomain) !== ''));
+            && (str_ends_with($email, '@gmail.com')
+                || str_ends_with($email, '@googlemail.com')
+                || (is_string($hostedDomain) && trim($hostedDomain) !== '' && str_ends_with($email, '@'.strtolower(trim($hostedDomain)))));
+    }
+
+    private function normalizedEmail(?string $email): ?string
+    {
+        return $email === null || trim($email) === '' ? null : strtolower(trim($email));
     }
 }

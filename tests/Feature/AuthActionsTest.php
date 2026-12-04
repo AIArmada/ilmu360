@@ -201,3 +201,30 @@ it('rejects an empty login string', function () {
         Request::create('/'),
     );
 })->throws(ValidationException::class);
+
+it('rejects mismatched hosted-domain authority and normalizes a matching mailbox', function (): void {
+    $user = User::factory()->unverified()->create(['email' => 'mixed@example.com']);
+    $socialUser = SocialiteUser::fake([
+        'id' => 'mixed-case-provider',
+        'email' => ' Mixed@Example.COM ',
+        'email_verified' => true,
+        'hd' => 'unrelated.example',
+    ]);
+
+    expect(fn () => app(ResolveSocialiteUserAction::class)->handle('google', $socialUser))
+        ->toThrow(ValidationException::class)
+        ->and($user->fresh()?->hasVerifiedEmail())->toBeFalse()
+        ->and(SocialAccount::query()->where('provider_id', 'mixed-case-provider')->exists())->toBeFalse();
+
+    $socialUser = SocialiteUser::fake([
+        'id' => 'mixed-case-provider',
+        'email' => ' Mixed@Example.COM ',
+        'email_verified' => true,
+        'hd' => ' EXAMPLE.COM ',
+    ]);
+    $result = app(ResolveSocialiteUserAction::class)->handle('google', $socialUser);
+
+    expect($result['profile']->id)->toBe((string) $user->getKey())
+        ->and($result['created_account'])->toBeFalse()
+        ->and($user->fresh()?->hasVerifiedEmail())->toBeTrue();
+});

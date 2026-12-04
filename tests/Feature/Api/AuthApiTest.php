@@ -312,7 +312,7 @@ it('logs in through google api token exchange and returns a bearer token', funct
             'email' => 'google-mobile@example.test',
             'avatar' => 'https://example.com/google-mobile.jpg',
             'email_verified' => true,
-            'hd' => 'example.com',
+            'hd' => 'example.test',
         ])
     );
 
@@ -351,7 +351,7 @@ it('links an existing user during google api token exchange', function () {
             'email' => 'existing-google@example.test',
             'avatar' => 'https://example.com/existing-google.jpg',
             'email_verified' => true,
-            'hd' => 'example.com',
+            'hd' => 'example.test',
         ])
     );
 
@@ -426,7 +426,7 @@ it('returns success for session-authenticated logout without a bearer token', fu
 });
 
 it('refuses bearer issuance when confirmed two-factor authentication is enabled', function (): void {
-    $user = User::factory()->create(['password' => 'password']);
+    $user = User::factory()->create(['password' => 'password', 'email' => 'two-factor@example.test']);
     $user->forceFill([
         'two_factor_secret' => encrypt('test-secret'),
         'two_factor_confirmed_at' => now(),

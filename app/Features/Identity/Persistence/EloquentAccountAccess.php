@@ -34,7 +34,7 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function findByEmail(string $email): ?AccountProfile
     {
-        $user = User::query()->where('email', $email)->first();
+        $user = User::query()->whereRaw('lower(trim(email)) = ?', [strtolower(trim($email))])->first();
 
         return $user instanceof User
             ? $this->accounts->profile((string) $user->getKey())

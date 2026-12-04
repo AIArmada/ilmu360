@@ -12,7 +12,7 @@ class MembershipApplicationPolicy
     public function downloadEvidence(User $user, MembershipApplication $application): bool
     {
         return (string) $application->applicant_id === (string) $user->getKey()
-            || ($user->hasApplicationAdminAccess() && $user->hasAnyRole(['super_admin', 'admin', 'moderator']));
+            || $user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists();
     }
 
     public function delete(User $user, MembershipApplication $application): bool

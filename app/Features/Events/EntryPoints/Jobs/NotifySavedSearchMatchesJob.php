@@ -11,6 +11,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Str;
 
 final class NotifySavedSearchMatchesJob implements ShouldQueue
 {
@@ -22,11 +23,15 @@ final class NotifySavedSearchMatchesJob implements ShouldQueue
 
     public function handle(EventNotificationService $notifications): void
     {
+        if (! Str::isUuid($this->eventId)) {
+            return;
+        }
+
         OwnerContext::withOwner(null, function () use ($notifications): void {
-            $event = Event::query()->find($this->eventId);
+            $event = Event::query()->withoutOwnerScope()->whereKey($this->eventId)->first();
 
             if ($event instanceof Event) {
-                $notifications->notifySavedSearchMatches($event);
+                OwnerContext::withOwner($event->owner, fn () => $notifications->notifySavedSearchMatches($event));
             }
         });
     }

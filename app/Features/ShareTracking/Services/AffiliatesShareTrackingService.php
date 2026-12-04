@@ -1211,7 +1211,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             AffiliateAttribution::query()
                 ->where('affiliate_id', $affiliate->getKey())
                 ->when($referencedAttributionIds !== [], fn ($query) => $query->whereNotIn('id', $referencedAttributionIds))
-                ->each(function (AffiliateAttribution $attribution): void {
+                ->eachById(function (AffiliateAttribution $attribution): void {
                     if (! $attribution->delete()) {
                         throw new \RuntimeException('Attribution deletion was vetoed.');
                     }
@@ -1228,7 +1228,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             AffiliateLink::query()
                 ->where('affiliate_id', $affiliate->getKey())
                 ->when($referencedLinkIds !== [], fn ($query) => $query->whereNotIn('id', $referencedLinkIds))
-                ->each(function (AffiliateLink $link): void {
+                ->eachById(function (AffiliateLink $link): void {
                     $this->trackedShareLinkDetacher->detachTrackedShareLink((string) $link->getKey());
 
                     if (! $link->delete()) {

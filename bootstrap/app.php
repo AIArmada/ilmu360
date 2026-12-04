@@ -57,6 +57,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
+            RejectMcpApiToken::class,
             SetLocale::class,
             TrackShareAttribution::class,
             SetFilamentTimezone::class,

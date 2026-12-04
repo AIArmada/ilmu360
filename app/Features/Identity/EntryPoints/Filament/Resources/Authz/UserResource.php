@@ -34,7 +34,7 @@ class UserResource extends BaseUserResource
     {
         $user = auth()->user();
 
-        if ($user instanceof User && $user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user instanceof User && $user->hasGlobalAdminAccess()) {
             return true;
         }
 
@@ -46,7 +46,7 @@ class UserResource extends BaseUserResource
     {
         $user = auth()->user();
 
-        if ($user instanceof User && $user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user instanceof User && $user->hasGlobalAdminAccess()) {
             return true;
         }
 
