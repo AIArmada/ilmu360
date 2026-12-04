@@ -237,11 +237,19 @@ it('isolates and sanitizes failed push destinations while continuing delivery', 
     Http::preventStrayRequests();
     Http::fake(function (Request $request) use ($failure, $allFail) {
         if (! $allFail && data_get($request->data(), 'message.token') === 'second') {
-            return Http::response(['name' => 'messages/second']);
+            return Http::response(['name' => 'messages/second', 'unexpected' => 'private-credential']);
         }
 
         if ($failure === 'connection') {
             throw new ConnectionException('private-credential');
+        }
+
+        if ($failure === 'malformed') {
+            return Http::response(['name' => ['private-credential']]);
+        }
+
+        if ($failure === 'missing') {
+            return Http::response(['unexpected' => 'private-credential']);
         }
 
         return Http::response(['error' => 'private-credential'], (int) $failure, ['Location' => 'https://redirect.test']);
@@ -256,9 +264,11 @@ it('isolates and sanitizes failed push destinations while continuing delivery', 
     };
 
     $channel = NotificationFacade::channel(NotificationTransport::Push->value);
-    $expectedFailure = $failure === 'connection'
-        ? ['reason' => 'transport_failure']
-        : ['reason' => 'provider_failure', 'http_status' => (int) $failure];
+    $expectedFailure = match ($failure) {
+        'connection' => ['reason' => 'transport_failure'],
+        'malformed', 'missing' => ['reason' => 'invalid_provider_response', 'http_status' => 200],
+        default => ['reason' => 'provider_failure', 'http_status' => (int) $failure],
+    };
 
     if ($allFail) {
         try {
@@ -275,7 +285,8 @@ it('isolates and sanitizes failed push destinations while continuing delivery', 
 
         expect(array_column($result['results'], 'status'))->toBe(['failed', 'delivered'])
             ->and($result['results'][0]['meta'])->toBe($expectedFailure)
-            ->and($result['results'][1]['provider_message_id'])->toBe('messages/second');
+            ->and($result['results'][1]['provider_message_id'])->toBe('messages/second')
+            ->and(json_encode($result, JSON_THROW_ON_ERROR))->not->toContain('private-credential');
     }
 
     Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'redirect.test'));
@@ -285,4 +296,8 @@ it('isolates and sanitizes failed push destinations while continuing delivery', 
     'connection failure' => ['connection', false],
     'all fail' => ['connection', true],
     'all redirect' => ['302', true],
+    'malformed success' => ['malformed', false],
+    'missing message ID' => ['missing', false],
+    'all malformed' => ['malformed', true],
+    'all missing' => ['missing', true],
 ]);

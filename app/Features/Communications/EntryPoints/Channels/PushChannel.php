@@ -140,12 +140,23 @@ class PushChannel
                 continue;
             }
 
+            $messageId = $response->json('name');
+
+            if (! is_string($messageId) || trim($messageId) === '') {
+                $results[] = [
+                    'destination_id' => $destination->id,
+                    'status' => 'failed',
+                    'meta' => ['reason' => 'invalid_provider_response', 'http_status' => $response->status()],
+                ];
+
+                continue;
+            }
+
             $delivered = true;
             $results[] = [
                 'destination_id' => $destination->id,
                 'status' => 'delivered',
-                'provider_message_id' => (string) ($response->json('name') ?? ''),
-                'meta' => ['response' => $response->json()],
+                'provider_message_id' => $messageId,
             ];
         }
 
