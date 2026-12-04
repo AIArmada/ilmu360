@@ -163,8 +163,7 @@ it('rolls back earlier restored interactions when a later creation is vetoed', f
             'status' => 'active',
         ]],
         'event_saves' => [['bookmarkable_id' => (string) $event->getKey()]],
-    ]))->toThrow(RuntimeException::class, 'Bookmark restoration was vetoed.');
-
-    expect(Follow::query()->where('follower_id', $accountId)->exists())->toBeFalse()
+    ]))->toThrow(RuntimeException::class, 'Bookmark restoration was vetoed.')
+        ->and(Follow::query()->where('follower_id', $accountId)->exists())->toBeFalse()
         ->and(Bookmark::query()->where('bookmarker_id', $accountId)->exists())->toBeFalse();
 });
