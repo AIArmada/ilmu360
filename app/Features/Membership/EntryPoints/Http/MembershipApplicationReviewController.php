@@ -106,7 +106,7 @@ class MembershipApplicationReviewController extends FrontendController
     private function requireAdmin(Request $request): AccountActor
     {
         $account = $this->requireAccountActor($request);
-        abort_unless($account->hasApplicationAdminAccess() && $account->hasAnyRole(['super_admin', 'admin', 'moderator']), 403);
+        abort_unless($account->hasApplicationAdminAccess() && $account->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']), 403);
 
         return $account;
     }

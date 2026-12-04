@@ -21,31 +21,31 @@ class AddressCountryPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function update(User $user, AddressCountry $addressCountry): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function delete(User $user, AddressCountry $addressCountry): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function restore(User $user, AddressCountry $addressCountry): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function forceDelete(User $user, AddressCountry $addressCountry): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 }

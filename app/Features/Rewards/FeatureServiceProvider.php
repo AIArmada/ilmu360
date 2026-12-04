@@ -185,10 +185,10 @@ class FeatureServiceProvider extends FeatureModule
         Gate::policy(RewardRecovery::class, RewardRecoveryPolicy::class);
 
         Gate::define('reward-platform', static fn (mixed $actor): bool => $actor instanceof AccountActor
-            && $actor->hasAnyRole(['super_admin', 'admin']));
+            && $actor->hasAnyGlobalRole(['super_admin', 'admin']));
 
         // Stewardship is an additional gate on staff-only fraud administration.
         Gate::define('reward-fraud-steward', static fn (mixed $actor): bool => $actor instanceof AccountActor
-            && $actor->hasAnyRole(['super_admin', 'moderator']));
+            && $actor->hasAnyGlobalRole(['super_admin', 'moderator']));
     }
 }

@@ -51,7 +51,7 @@ final readonly class MembershipApplicationRecordActionContributor implements Rec
      */
     private function membershipApplicationWorkflowActions(string $status, string $recordKey, ?User $actor = null): array
     {
-        if ($status !== ApplicationStatus::Pending->value || (! $actor instanceof User || ! $actor->hasAnyRole(['super_admin', 'admin', 'moderator']))) {
+        if ($status !== ApplicationStatus::Pending->value || (! $actor instanceof User || ! $actor->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']))) {
             return [];
         }
 
