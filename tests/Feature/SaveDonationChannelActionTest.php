@@ -313,3 +313,33 @@ it('rejects vetoed donation channel saves and status changes', function (string 
         ->toThrow(RuntimeException::class, 'vetoed')
         ->and($channel->fresh()->getAttributes())->toBe($original);
 })->with(['save', 'status']);
+
+it('binds owner-scoped donation channel mutations to the current locked owner', function (): void {
+    $original = Institution::factory()->create();
+    $replacement = Institution::factory()->create();
+    $channel = DonationChannel::factory()->bankAccount()->create([
+        'donatable_type' => $original->getMorphClass(),
+        'donatable_id' => $original->getKey(),
+        'bank_code' => 'MB2U0227',
+        'bank_name' => 'Malayan Banking Berhad',
+    ]);
+    $id = (string) $channel->getKey();
+    $originalId = (string) $original->getKey();
+    $replacementId = (string) $replacement->getKey();
+    $workflow = app(DonationChannelWorkflow::class);
+
+    app(SaveDonationChannelAction::class)->handle(['donatable_id' => $replacementId], $channel);
+    $attributes = $channel->fresh()->getAttributes();
+
+    expect(fn () => $workflow->saveForOwner('institution', $originalId, ['recipient' => 'Former owner'], $id))->toThrow(ModelNotFoundException::class)
+        ->and(fn () => $workflow->deleteForOwner('institution', $originalId, $id))->toThrow(ModelNotFoundException::class)
+        ->and($channel->fresh()->getAttributes())->toBe($attributes);
+
+    $workflow->saveForOwner('institution', $replacementId, ['label' => 'Current owner', 'donatable_id' => $originalId], $id);
+
+    expect($channel->fresh()->donatable_id)->toBe($replacementId)
+        ->and($channel->fresh()->label)->toBe('Current owner');
+
+    $workflow->deleteForOwner('institution', $replacementId, $id);
+    $this->assertModelMissing($channel);
+});

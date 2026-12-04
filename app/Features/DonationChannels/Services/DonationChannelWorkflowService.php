@@ -15,8 +15,10 @@ use App\Features\DonationChannels\Api\DonationChannelWorkflow;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use LogicException;
+use RuntimeException;
 
 final readonly class DonationChannelWorkflowService implements DonationChannelWorkflow
 {
@@ -41,6 +43,32 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
         $saved = $this->saveChannel->handle($data, $channel);
 
         return (string) $saved->getKey();
+    }
+
+    public function saveForOwner(string $ownerType, string $ownerId, array $data, ?string $channelId = null): string
+    {
+        $this->assertOwner($ownerType, $ownerId);
+
+        return DB::transaction(function () use ($ownerType, $ownerId, $data, $channelId): string {
+            $channel = $channelId === null ? null : $this->lockedChannelForOwner($ownerType, $ownerId, $channelId);
+            $saved = $this->saveChannel->handle(array_replace($data, [
+                'donatable_type' => $ownerType,
+                'donatable_id' => $ownerId,
+            ]), $channel);
+
+            return (string) $saved->getKey();
+        });
+    }
+
+    public function deleteForOwner(string $ownerType, string $ownerId, string $channelId): void
+    {
+        $this->assertOwner($ownerType, $ownerId);
+
+        DB::transaction(function () use ($ownerType, $ownerId, $channelId): void {
+            if (! $this->deleteChannel->handle($this->lockedChannelForOwner($ownerType, $ownerId, $channelId))) {
+                throw new RuntimeException('Donation channel deletion was vetoed.');
+            }
+        });
     }
 
     public function transition(string $channelId, string $status, ?string $verifierId = null): void
@@ -111,6 +139,27 @@ final readonly class DonationChannelWorkflowService implements DonationChannelWo
         }
 
         return $deleted;
+    }
+
+    private function assertOwner(string $ownerType, string $ownerId): void
+    {
+        if (! in_array($ownerType, ['institution', 'person', 'event', 'organization'], true) || ! Str::isUuid($ownerId)) {
+            throw (new ModelNotFoundException)->setModel(DonationChannel::class);
+        }
+    }
+
+    private function lockedChannelForOwner(string $ownerType, string $ownerId, string $channelId): DonationChannel
+    {
+        if (! Str::isUuid($channelId)) {
+            throw (new ModelNotFoundException)->setModel(DonationChannel::class, [$channelId]);
+        }
+
+        return DonationChannel::query()
+            ->where('donatable_type', $ownerType)
+            ->where('donatable_id', $ownerId)
+            ->whereKey($channelId)
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     private function findChannel(string $channelId): ?DonationChannel

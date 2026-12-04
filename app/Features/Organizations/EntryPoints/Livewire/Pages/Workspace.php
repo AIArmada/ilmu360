@@ -92,6 +92,11 @@ final class Workspace extends Component
         $this->syncAddressState();
     }
 
+    public function hydrate(): void
+    {
+        $this->selectedOrganization();
+    }
+
     public function invite(
         MembershipInvitations $membershipInvitations,
     ): void {
@@ -491,7 +496,7 @@ final class Workspace extends Component
             $payload['qr'] = $this->channelQr;
         }
 
-        $donationChannels->save($payload, $this->editingChannelId);
+        $donationChannels->saveForOwner('organization', (string) $organization->getKey(), $payload, $this->editingChannelId);
 
         $this->cancelChannel();
         $this->successToast($wasEditing ? __('Donation channel updated.') : __('Donation channel added.'));
@@ -506,7 +511,7 @@ final class Workspace extends Component
             404,
         );
 
-        $donationChannels->delete([$channelId]);
+        $donationChannels->deleteForOwner('organization', $this->organizationId, $channelId);
 
         if ($this->editingChannelId === $channelId) {
             $this->cancelChannel();
