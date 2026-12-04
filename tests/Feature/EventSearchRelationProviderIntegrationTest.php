@@ -8,8 +8,8 @@ use AIArmada\Events\Features\Search\Actions\UpsertEventSearchDocumentAction;
 use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchService;
-use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
+use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventSearchCache;
 use App\Features\Events\Models\Event;
@@ -233,7 +233,7 @@ it('does not hydrate private events or hidden schedules from a stale cached defa
     $events[1]->update(['visibility' => 'private']);
     $events[2]->occurrences()->update(['visibility' => 'private']);
 
-    $this->mock(EventSearchCache::class, function (\Mockery\MockInterface $mock) use ($ids): void {
+    $this->mock(EventSearchCache::class, function (Mockery\MockInterface $mock) use ($ids): void {
         $mock->shouldReceive('rememberDefaultSearch')->once()->andReturn(new DefaultEventSearchCacheResult($ids, count($ids)));
     });
 

@@ -1748,7 +1748,7 @@ it('shares the HTTP issue budget with the member MCP tool and maps malformed ups
         'platform' => 'chatgpt',
     ];
 
-    \Laravel\Sanctum\Sanctum::actingAs($member);
+    Laravel\Sanctum\Sanctum::actingAs($member);
     $this->postJson(route('api.client.github-issues.store'), $payload)->assertCreated();
     $this->postJson(route('api.client.github-issues.store'), $payload)->assertCreated();
 

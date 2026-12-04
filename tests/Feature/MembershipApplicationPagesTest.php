@@ -754,7 +754,7 @@ it('rolls back a claim if its initial profile phone conflicts at persistence', f
     User::factory()->create(['phone' => '+60123456789']);
     $person = Person::factory()->create(['status' => 'verified']);
 
-    expect(fn () => app(App\Features\Membership\Api\MembershipApplications::class)->submit(
+    expect(fn () => app(MembershipApplications::class)->submit(
         new App\Features\Membership\Api\SubmitMembershipApplicationInput(
             subjectType: MemberSubjectType::Person,
             subjectId: (string) $person->getKey(),
