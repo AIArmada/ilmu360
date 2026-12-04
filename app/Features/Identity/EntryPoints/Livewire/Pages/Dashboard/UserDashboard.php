@@ -114,7 +114,7 @@ class UserDashboard extends Component
         $outcomeResults = [];
 
         foreach ($programs->chunk(100) as $batch) {
-            $versions = $publishedVersions->publishedVersions($batch->map(static fn (RewardProgram $program): string => (string) $program->getKey())->values()->all());
+            $versions = $publishedVersions->publishedVersions(array_values($batch->map(static fn (RewardProgram $program): string => (string) $program->getKey())->all()));
 
             foreach ($batch as $program) {
                 if ($user->cannot('enroll', $program)) {
@@ -275,7 +275,6 @@ class UserDashboard extends Component
     #[Computed]
     public function recommendedEvent(): ?PlannerEventCard
     {
-        /** @var list<string> $excludedEventIds */
         $ids = $this->plannerEngagementIds();
         $excludedEventIds = array_values(array_unique([...$ids['saved'], ...$ids['going']]));
 
@@ -611,17 +610,17 @@ class UserDashboard extends Component
     }
 
     /**
-     * @return LengthAwarePaginator<int, array<string, mixed>>
+     * @return LengthAwarePaginator<int, array{event: array{id: string, title: string|null, url: string|null}, created_at: string|null, notes: string|null}>
      */
     #[Computed]
     public function paginatedSubmittedEvents(): LengthAwarePaginator
     {
         $result = app(EventSubmissions::class)->plannerSubmissionPage((string) $this->user()->getKey(), $this->getPage('submitted_page'), self::SUBMITTED_PER_PAGE);
-        $items = array_map(static fn (EventSubmissionCard $submission): array => [
+        $items = array_values(array_map(static fn (EventSubmissionCard $submission): array => [
             'event' => ['id' => $submission->eventId, 'title' => $submission->eventTitle, 'url' => $submission->eventUrl],
             'created_at' => $submission->createdAt,
             'notes' => $submission->notes,
-        ], $result['items']);
+        ], $result['items']));
 
         return $this->plannerPaginator($items, $result['total'], self::SUBMITTED_PER_PAGE, 'submitted_page');
     }
@@ -932,7 +931,7 @@ class UserDashboard extends Component
      */
     private function hasBankedRewardOutcome(User $user, array $outcomes): bool
     {
-        $summary = $this->dakwahSummary;
+        $summary = once(fn (): array => $this->dakwahSummary());
 
         if (in_array('signup', $outcomes, true) && $summary['signups'] > 0) {
             return true;
@@ -999,7 +998,10 @@ class UserDashboard extends Component
             ->appends(collect(request()->query())->except($pageName)->all());
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  list<string>  $roles
+     * @return array<string, mixed>
+     */
     private function agendaEntry(PlannerEventCard $event, array $roles): array
     {
         $entries = [];

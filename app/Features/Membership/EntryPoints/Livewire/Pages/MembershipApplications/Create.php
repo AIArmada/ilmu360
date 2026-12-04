@@ -162,7 +162,7 @@ class Create extends Component implements HasForms
                             ->initialCountry('MY')
                             ->displayNumberFormat(PhoneInputNumberType::INTERNATIONAL)
                             ->inputNumberFormat(PhoneInputNumberType::E164)
-                            ->maxLength(AccountInputLimits::PHONE_LENGTH)
+                            ->rule('max:'.AccountInputLimits::PHONE_LENGTH)
                             ->required()
                             ->visible(blank($accountProfile?->phone))
                             ->rule(Rule::unique('users', 'phone')->ignore($accountId))

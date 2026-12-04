@@ -200,7 +200,9 @@ final class OfflineAdmissions extends Component
     public function confirmPendingAdmission(
         AdmissionIssuance $admissions,
     ): void {
-        if ($this->processing || $this->confirmingOrderId === null) {
+        $orderId = $this->confirmingOrderId;
+
+        if ($this->processing || $orderId === null) {
             return;
         }
 
@@ -218,7 +220,7 @@ final class OfflineAdmissions extends Component
 
             $result = OwnerContext::withOwner(null, fn (): array => $admissions->confirm(
                 eventId: (string) $event->getKey(),
-                orderId: $this->confirmingOrderId,
+                orderId: $orderId,
                 actorId: (string) $actor->getKey(),
                 paymentMethod: $this->confirmationPaymentMethod,
                 paymentReference: $this->nullableText($this->confirmationPaymentReference),

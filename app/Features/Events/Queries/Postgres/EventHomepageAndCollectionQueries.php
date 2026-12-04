@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -920,7 +921,7 @@ final readonly class EventHomepageAndCollectionQueries
         $start = PrimaryOccurrenceSql::forPlannerStartsAt()->getValue($query->getQuery()->getGrammar());
 
         if ($upcomingFromUtc !== null) {
-            $query->whereRaw($start.' >= ?', [CarbonImmutable::parse($upcomingFromUtc)->utc()]);
+            $query->where(PrimaryOccurrenceSql::forPlannerStartsAt(), '>=', CarbonImmutable::parse($upcomingFromUtc)->utc());
         }
 
         $total = max(0, (clone $query)->count() - max(0, $skip));
@@ -928,9 +929,10 @@ final readonly class EventHomepageAndCollectionQueries
 
         if ($upcomingFirst) {
             $now = now('UTC');
-            $query->orderByRaw("case when ({$start}) >= ? then 0 when ({$start}) is not null then 1 else 2 end", [$now])
-                ->orderByRaw("case when ({$start}) >= ? then ({$start}) end asc", [$now])
-                ->orderByRaw("case when ({$start}) < ? then ({$start}) end desc", [$now]);
+            $query->orderBy(new Expression("case when ({$start}) >= ? then 0 when ({$start}) is not null then 1 else 2 end"))
+                ->orderBy(new Expression("case when ({$start}) >= ? then ({$start}) end"))
+                ->orderByDesc(new Expression("case when ({$start}) < ? then ({$start}) end"));
+            $query->getQuery()->addBinding([$now, $now, $now], 'order');
         } else {
             $query->orderByRaw('planner_starts_at asc nulls last');
         }

@@ -2,6 +2,7 @@
 
 namespace App\Features\Events\EntryPoints\Filament\Pages;
 
+use AIArmada\CommerceSupport\Support\OwnerScope;
 use AIArmada\Events\Data\EventEscalationType;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
@@ -371,7 +372,7 @@ class ModerationQueue extends Page implements HasTable
     {
         return $table
             ->query(fn (): Builder => $this->pendingOccurrenceSubmissionsQuery()
-                ->with(['event' => fn ($query) => $query->withoutOwnerScope(), 'occurrence', 'submitter']))
+                ->with(['event' => fn ($query) => $query->withoutGlobalScope(OwnerScope::class), 'occurrence', 'submitter']))
             ->defaultSort('submitted_at', 'desc')
             ->columns([
                 TextColumn::make('submission_kind')
@@ -584,7 +585,7 @@ class ModerationQueue extends Page implements HasTable
             ->where('status', 'pending')
             ->whereNotNull('event_occurrence_id')
             ->whereNull('event_session_id')
-            ->whereHas('event', fn (Builder $query) => $query->withoutOwnerScope()->whereState('status', Approved::class))
+            ->whereHas('event', fn (Builder $query) => $query->withoutGlobalScope(OwnerScope::class)->where('status', Approved::$name))
             ->where(fn (Builder $query) => $query
                 ->whereHas('occurrence', fn (Builder $occurrences) => $occurrences->where('status', 'draft'))
                 ->orWhereNotNull('submission_data->schedule_change'));

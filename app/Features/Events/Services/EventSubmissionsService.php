@@ -473,7 +473,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
             ->all());
     }
 
-    /** @return list<EventSubmissionCard> */
+    /** @return array{items: list<EventSubmissionCard>, total: int} */
     public function plannerSubmissionPage(string $accountId, int $page, int $perPage): array
     {
         $rows = EventSubmission::query()

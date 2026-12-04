@@ -203,7 +203,7 @@ class AccountSettings extends Component implements HasForms
                             ->displayNumberFormat(PhoneInputNumberType::INTERNATIONAL)
                             ->inputNumberFormat(PhoneInputNumberType::E164)
                             ->requiredWithout('email')
-                            ->maxLength(AccountInputLimits::PHONE_LENGTH)
+                            ->rule('max:'.AccountInputLimits::PHONE_LENGTH)
                             ->helperText(
                                 $profile->phoneVerified
                                     ? __('Verified phone number.')

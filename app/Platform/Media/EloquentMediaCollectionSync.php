@@ -191,7 +191,7 @@ final class EloquentMediaCollectionSync implements MediaCollectionSync
 
                 $replacement = $model->addMediaFromDisk($media->getPathRelativeToRoot(), $media->disk)
                     ->preservingOriginal()
-                    ->usingFileName(MediaFileNamer::generateStorageFileName($model, pathinfo($media->file_name, PATHINFO_EXTENSION)))
+                    ->usingFileName(MediaFileNamer::generateStorageFileName($model instanceof Model ? $model : null, pathinfo($media->file_name, PATHINFO_EXTENSION)))
                     ->toMediaCollection($field);
 
                 if ($isSingle) {
@@ -238,7 +238,13 @@ final class EloquentMediaCollectionSync implements MediaCollectionSync
 
         $model->media()->where('collection_name', $collection)
             ->whereNotIn('id', $ids)
-            ->eachById(fn (Media $media) => $this->deleteMedia($media));
+            ->eachById(function (Model $media): void {
+                if (! $media instanceof Media) {
+                    throw new RuntimeException('Unexpected media model.');
+                }
+
+                $this->deleteMedia($media);
+            });
 
         if ($model instanceof Model) {
             $model->unsetRelation('media');

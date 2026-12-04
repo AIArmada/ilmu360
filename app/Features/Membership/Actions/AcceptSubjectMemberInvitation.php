@@ -26,7 +26,7 @@ final readonly class AcceptSubjectMemberInvitation
     {
         OwnerContext::withOwner(null, function () use ($invitation, $invitee, $token): void {
             $invitation->getConnection()->transaction(function () use ($invitation, $invitee, $token): void {
-                $actor = User::query()->lockForUpdate()->findOrFail($invitee->getKey());
+                $actor = User::query()->whereKey($invitee->getKey())->lockForUpdate()->firstOrFail();
                 $subject = $invitation->subject;
 
                 if (! $subject instanceof Model || ! $subject->exists) {
@@ -34,7 +34,7 @@ final readonly class AcceptSubjectMemberInvitation
                 }
 
                 LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($invitation, $actor, $token): void {
-                    $fresh = MemberInvitation::query()->lockForUpdate()->findOrFail($invitation->getKey());
+                    $fresh = MemberInvitation::query()->whereKey($invitation->getKey())->lockForUpdate()->firstOrFail();
 
                     if ($fresh->getRawOriginal('subject_type') !== $locked->subject()->getMorphClass()
                         || (string) $fresh->subject_id !== (string) $locked->subject()->getKey()
