@@ -6,6 +6,7 @@ namespace App\Features\Events\Policies;
 
 use App\Features\Events\Api\EventTicketing;
 use App\Features\Events\Models\Event;
+use Illuminate\Support\Str;
 
 /**
  * Resolves whether an event admission must identify a concrete ticket.
@@ -16,6 +17,15 @@ use App\Features\Events\Models\Event;
  */
 final readonly class EventTicketingPolicy implements EventTicketing
 {
+    public function registrationIsAvailable(string $eventId): bool
+    {
+        if (! Str::isUuid($eventId)) {
+            return false;
+        }
+
+        return Event::query()->find($eventId)?->isRegistrationAvailable() === true;
+    }
+
     public function eventRequiresTicketSelection(string $eventId): bool
     {
         return $this->requiresTicketSelection(Event::query()->findOrFail($eventId));

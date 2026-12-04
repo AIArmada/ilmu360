@@ -486,3 +486,16 @@ it('rejects checkout session preparation when required intent metadata is vetoed
         ->and(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse()
         ->and(OwnerContext::withOwner(null, fn (): bool => CheckoutSession::query()->where('payment_data->event_checkout->event_id', $event->getKey())->exists()))->toBeFalse();
 });
+
+it('checks current event registration availability through the owning feature boundary', function (): void {
+    $event = checkoutEvent();
+    $ticketing = app(\App\Features\Events\Api\EventTicketing::class);
+
+    expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeTrue()
+        ->and($ticketing->registrationIsAvailable('not-a-uuid'))->toBeFalse()
+        ->and($ticketing->registrationIsAvailable((string) str()->uuid()))->toBeFalse();
+
+    $event->accessPolicy()->update(['closes_at' => now()->subMinute()]);
+
+    expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeFalse();
+});

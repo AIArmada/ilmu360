@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\Api;
 
-final class AccountInputLimits
+final readonly class AccountInputLimits
 {
     public const int PHONE_LENGTH = 20;
 

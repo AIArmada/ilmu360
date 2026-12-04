@@ -184,13 +184,11 @@ final class Checkout extends Component
 
         try {
             abort_unless(Str::isUuid($this->eventId) && (string) $this->event->getKey() === $this->eventId, 404);
-            $event = Event::query()->find($this->eventId);
-
-            if (! $event instanceof Event || ! $event->isRegistrationAvailable()) {
+            if (! $ticketing->registrationIsAvailable($this->eventId)) {
                 throw new \InvalidArgumentException(__('Registration is no longer available for this event.'));
             }
 
-            $this->event = $event;
+            $event = $this->event;
             $this->validate();
             $this->processing = true;
             $ticket = $this->resolveTicketForSubmit($event, $ticketing);
