@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\Client;
@@ -124,4 +125,26 @@ it('limits OAuth registration attempts by network identity before allocating cli
     $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
     $this->postJson('/oauth/mcp/register', $payload)->assertOk();
     expect(Client::query()->count())->toBe($before + 4);
+});
+
+it('returns a retryable error when the OAuth registration budget lock times out', function (): void {
+    $ip = '203.0.113.19';
+    $this->withServerVariables(['REMOTE_ADDR' => $ip]);
+    $store = config('cache.limiter');
+    $lock = Cache::store(is_string($store) ? $store : null)->lock('mcp-oauth-register:'.hash('sha256', $ip).':lock', 10);
+    expect($lock->get())->toBeTrue();
+    $before = Client::query()->count();
+
+    try {
+        $this->postJson('/oauth/mcp/register', [
+            'client_name' => 'Connector',
+            'redirect_uris' => ['https://chatgpt.com/callback'],
+        ])->assertStatus(503)
+            ->assertHeader('Retry-After', '3')
+            ->assertJsonPath('error', 'temporarily_unavailable');
+
+        expect(Client::query()->count())->toBe($before);
+    } finally {
+        $lock->release();
+    }
 });

@@ -939,7 +939,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
 
                 foreach (array_chunk($userIds, 200) as $chunk) {
                     $users = User::query()->whereKey($chunk)->get();
-    
+
                     $this->dispatchForUsers($users, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
                         user: $user,
                         trigger: $trigger,

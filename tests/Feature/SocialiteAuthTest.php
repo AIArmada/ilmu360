@@ -1,9 +1,13 @@
 <?php
 
+use AIArmada\Contacting\Enums\ContactMethodType;
+use AIArmada\Contacting\Enums\ContactPurpose;
+use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\Api\SocialAccounts;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Identity\Persistence\OAuthTransactionStore;
 use App\Models\User;
+use App\Shared\Signals\SignalRecorder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
@@ -319,6 +323,18 @@ it('requires the confirmed second factor before completing Google browser sign-i
         'two_factor_recovery_codes' => encrypt(json_encode(['test-recovery-code'], JSON_THROW_ON_ERROR)),
         'two_factor_confirmed_at' => now(),
     ])->save();
+    $submission = EventSubmission::factory()->create([
+        'submitter_type' => null,
+        'submitter_id' => null,
+    ]);
+    $submission->contactMethods()->create([
+        'type' => ContactMethodType::Email->value,
+        'purpose' => ContactPurpose::General->value,
+        'value' => $user->email,
+        'is_public' => false,
+        'sort_order' => 1,
+    ]);
+    $signals = $this->spy(SignalRecorder::class);
     $target = route('persons.index', absolute: false);
     $state = googleOAuthState(['redirect' => $target]);
 
@@ -333,9 +349,13 @@ it('requires the confirmed second factor before completing Google browser sign-i
         ->assertRedirect(route('two-factor.login'))
         ->assertSessionHas('login.id', $user->getKey());
     $this->assertGuest();
+    $signals->shouldNotHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login');
+    expect($submission->fresh()->submitter_id)->toBeNull();
 
     $this->post('/two-factor-challenge', ['recovery_code' => 'test-recovery-code'])
         ->assertRedirect($target);
     $this->assertAuthenticatedAs($user);
+    $signals->shouldHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login')->once();
+    expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey());
     expect(session()->has('login.socialite'))->toBeFalse();
 });

@@ -240,6 +240,13 @@ it('selects the next public occurrence for reminders without notifying hidden sc
         'status' => 'postponed',
         'visibility' => 'public',
     ]);
+    EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(),
+        'starts_at' => $now->addHours(2)->addMinutes(10),
+        'ends_at' => $now->addHours(3),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
     $hidden = Event::factory()->create([
         'title' => 'Hidden Reminder Schedule',
         'status' => 'approved',
@@ -254,7 +261,10 @@ it('selects the next public occurrence for reminders without notifying hidden sc
 
     app(EventNotificationService::class)->dispatchDueReminderNotifications($now);
 
-    $titles = DB::table('notification_inboxes')->where('recipient_id', $user->getKey())->pluck('title')->implode(' ');
+    $titles = DB::table('notification_inboxes')->where('recipient_id', $user->getKey())->pluck('title');
+    $matching = $titles->filter(fn (string $title): bool => str_contains($title, 'Public Reminder Schedule'));
+    expect($matching->count())->toBeGreaterThanOrEqual(2);
+    $titles = $titles->implode(' ');
     expect($titles)->toContain('Public Reminder Schedule')
         ->not->toContain('Hidden Reminder Schedule');
 });

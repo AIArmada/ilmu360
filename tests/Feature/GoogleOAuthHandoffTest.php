@@ -6,6 +6,7 @@ use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\Persistence\OAuthTransactionStore;
 use App\Features\Identity\Support\SocialiteProviderConfiguration;
 use App\Models\User;
+use App\Shared\Signals\SignalRecorder;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -400,6 +401,18 @@ it('requires the confirmed second factor after a cross-domain Google handoff', f
         'two_factor_recovery_codes' => encrypt(json_encode(['bridge-recovery-code'], JSON_THROW_ON_ERROR)),
         'two_factor_confirmed_at' => now(),
     ])->save();
+    $submission = EventSubmission::factory()->create([
+        'submitter_type' => null,
+        'submitter_id' => null,
+    ]);
+    $submission->contactMethods()->create([
+        'type' => ContactMethodType::Email->value,
+        'purpose' => ContactPurpose::General->value,
+        'value' => $user->email,
+        'is_public' => false,
+        'sort_order' => 1,
+    ]);
+    $signals = $this->spy(SignalRecorder::class);
     $target = route('persons.index', absolute: false);
     $token = googleOAuthHandoffToken(['email' => $user->email, 'hd' => 'example.com'], ['redirect' => $target]);
 
@@ -407,8 +420,12 @@ it('requires the confirmed second factor after a cross-domain Google handoff', f
         ->assertRedirect(route('two-factor.login'))
         ->assertSessionHas('login.id', $user->getKey());
     $this->assertGuest();
+    $signals->shouldNotHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login');
+    expect($submission->fresh()->submitter_id)->toBeNull();
 
     $this->post('/two-factor-challenge', ['recovery_code' => 'bridge-recovery-code'])
         ->assertRedirect($target);
     $this->assertAuthenticatedAs($user);
+    $signals->shouldHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login')->once();
+    expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey());
 });

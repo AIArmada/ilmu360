@@ -319,3 +319,31 @@ it('accepts the configured HTTPS enterprise issue origin and rejects mismatched 
     ['https://github.enterprise.test/AIArmada/ilmu360/issues/123', 201],
     ['https://github.com/AIArmada/ilmu360/issues/123', 502],
 ]);
+
+it('rejects invalid GitHub API origins before sending credentials or consuming the write budget', function (string $origin): void {
+    configureGitHubIssueReporting(['api_base' => $origin]);
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake();
+
+    for ($attempt = 0; $attempt < 4; $attempt++) {
+        $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'github_issue_reporting_not_configured');
+    }
+
+    Http::assertNothingSent();
+
+    configureGitHubIssueReporting();
+    Http::fake(['https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response([
+        'number' => 123,
+        'title' => 'Report',
+        'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123',
+        'html_url' => 'https://github.com/AIArmada/ilmu360/issues/123',
+    ], 201)]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())->assertCreated();
+})->with([
+    'http://github.enterprise.test/api/v3',
+    'https://github.enterprise.test/invalid',
+    'https://user:password@github.enterprise.test/api/v3',
+]);
