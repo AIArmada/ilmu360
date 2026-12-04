@@ -1106,7 +1106,7 @@ final readonly class EventHomepageAndCollectionQueries
             ->select('id')
             ->withCount('registrations');
 
-        return (int) $events->getQuery()->getConnection()->query()
+        return (int) $events->getQuery()->newQuery()
             ->fromSub($events, 'institution_events')
             ->sum('registrations_count');
     }
