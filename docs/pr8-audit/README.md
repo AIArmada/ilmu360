@@ -24,7 +24,7 @@ The lead auditor performs the code-level review and determines confirmed defects
 
 ## Wave gate
 
-**Current wave: 3 — independent verification in progress.** Wave 1.5 baseline passed; owner released Wave 2 and all 68 tickets are IMPLEMENTED. See [VERIFICATION.md](VERIFICATION.md) for exact-head CI evidence and [WAVE_3_PATHS.tsv](WAVE_3_PATHS.tsv) for current source drift. The historical inventory does not certify changed blobs. Operational, dependency and final CI gates remain open. SQLite explicitly waived, not executed. No merge.
+**Current wave: 3 — independent verification in progress.** Wave 1.5 baseline passed; owner released Wave 2 and all 68 tickets are IMPLEMENTED. See [VERIFICATION.md](VERIFICATION.md) for exact-head CI evidence and [WAVE_3_PATHS.tsv](WAVE_3_PATHS.tsv) for original Wave 3 drift and [WAVE_3_SOURCE_REVIEW.tsv](WAVE_3_SOURCE_REVIEW.tsv) for revision-bound scoped inspection evidence, subsequent changed paths and remaining rechecks. The historical inventory does not certify changed blobs. Operational, dependency and final CI gates remain open. SQLite explicitly waived, not executed. No merge.
 
 ## Agent assignments
 

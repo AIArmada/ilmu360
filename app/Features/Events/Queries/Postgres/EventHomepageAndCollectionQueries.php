@@ -1097,11 +1097,18 @@ final readonly class EventHomepageAndCollectionQueries
 
     public function institutionRegistrationCount(string $institutionId): int
     {
-        return (int) Event::query()
+        if (! Str::isUuid($institutionId)) {
+            return 0;
+        }
+
+        $events = Event::query()
             ->where('institution_id', $institutionId)
-            ->withCount('registrations')
-            ->get()
-            ->sum(fn (Event $event): int => (int) ($event->registrations_count ?? 0));
+            ->select('id')
+            ->withCount('registrations');
+
+        return (int) $events->getQuery()->getConnection()->query()
+            ->fromSub($events, 'institution_events')
+            ->sum('registrations_count');
     }
 
     /** @return array{total: int, upcoming: int, needs_attention: int} */

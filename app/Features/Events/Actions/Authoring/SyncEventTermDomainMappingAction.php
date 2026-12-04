@@ -30,7 +30,7 @@ final readonly class SyncEventTermDomainMappingAction
         $ids = array_values(array_unique($state));
 
         $record->getConnection()->transaction(function () use ($record, $ids): void {
-            $current = EventTerm::query()->lockForUpdate()->findOrFail($record->getKey());
+            $current = EventTerm::query()->whereKey($record->id)->lockForUpdate()->firstOrFail();
 
             if ($ids !== []) {
                 $taxonomyCode = $current->taxonomy()->value('code');
