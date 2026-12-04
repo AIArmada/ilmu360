@@ -165,7 +165,7 @@ it('rejects malformed or non-domain mapping values without clearing current meta
     $original = $discipline->fresh()->metadata;
 
     foreach (['invalid', ['invalid'], [[(string) $domain->getKey()]], ['key' => (string) $domain->getKey()], [(string) $discipline->getKey()], [(string) str()->uuid()]] as $invalid) {
-        expect(fn () => $action->handle($discipline, $invalid))->toThrow(\Illuminate\Validation\ValidationException::class)
+        expect(fn () => $action->handle($discipline, $invalid))->toThrow(Illuminate\Validation\ValidationException::class)
             ->and($discipline->fresh()->metadata)->toBe($original);
     }
 });

@@ -301,7 +301,6 @@ it('locks the invitation redirect destination against client tampering', functio
     expect(fn () => Livewire::actingAs($invitee)
         ->test(ShowInvitation::class, ['token' => $token])
         ->set('subjectPresentation.redirect_url', 'https://example.test'))
-        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
-
-    expect($invitation->fresh()->accepted_at)->toBeNull();
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class)
+        ->and($invitation->fresh()->accepted_at)->toBeNull();
 });

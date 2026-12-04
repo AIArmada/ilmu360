@@ -813,9 +813,8 @@ it('locks membership claim subject and relationship context against client tampe
             'subjectId' => $institution->getKey(),
         ])
         ->set($property, $value))
-        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
-
-    expect(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class)
+        ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
 })->with([
     ['subjectType', 'person'],
     ['subjectId', 'invalid'],
