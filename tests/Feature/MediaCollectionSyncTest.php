@@ -5,6 +5,7 @@ use App\Platform\Media\MediaCollectionSync;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\MediaCollections\Exceptions\FileUnacceptableForCollection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
@@ -176,4 +177,45 @@ it('cleans only the actual new media after a failed write and keeps committed fi
         ->and(Storage::disk('public')->exists($newPath))->toBeFalse()
         ->and(Storage::disk('public')->exists($existingPath))->toBeTrue()
         ->and($institution->fresh()->getMedia('gallery'))->toHaveCount(1);
+});
+
+it('keeps the last staged single replacement when several target the same collection', function (): void {
+    $holding = Institution::factory()->create();
+    $target = Institution::factory()->create();
+    $target->addMedia(fakeGeneratedImageUpload('old.png', 800, 800))->toMediaCollection('logo');
+    $first = $holding->addMedia(fakeGeneratedImageUpload('first.png', 800, 800))
+        ->withCustomProperties(['contribution_field' => 'logo', 'is_single' => true])
+        ->toMediaCollection('gallery');
+    $second = $holding->addMedia(fakeGeneratedImageUpload('second.png', 1000, 1000))
+        ->withCustomProperties(['contribution_field' => 'logo', 'is_single' => true])
+        ->toMediaCollection('gallery');
+    $expected = Storage::disk($second->disk)->get($second->getPathRelativeToRoot());
+
+    app(MediaCollectionSync::class)->applyStagedMedia($target, [$first, $second]);
+
+    $remaining = $target->fresh()->getMedia('logo');
+    expect($remaining)->toHaveCount(1)
+        ->and($holding->fresh()->getMedia('gallery'))->toBeEmpty();
+    $media = $remaining->first();
+    expect(Storage::disk($media->disk)->get($media->getPathRelativeToRoot()))->toBe($expected);
+});
+
+it('rolls back an applied staged replacement when a later collection is unsupported', function (): void {
+    $holding = Institution::factory()->create();
+    $target = Institution::factory()->create();
+    $original = $target->addMedia(fakeGeneratedImageUpload('old.png', 800, 800))->toMediaCollection('logo');
+    $first = $holding->addMedia(fakeGeneratedImageUpload('first.png', 800, 800))
+        ->withCustomProperties(['contribution_field' => 'logo', 'is_single' => true])
+        ->toMediaCollection('gallery');
+    $second = $holding->addMedia(fakeGeneratedImageUpload('second.png', 800, 800))
+        ->withCustomProperties(['contribution_field' => 'not-a-collection', 'is_single' => true])
+        ->toMediaCollection('gallery');
+
+    expect(fn () => app(MediaCollectionSync::class)->applyStagedMedia($target, [$first, $second]))
+        ->toThrow(ValidationException::class)
+        ->and($target->fresh()->getMedia('logo')->pluck('id')->all())->toBe([$original->getKey()])
+        ->and($holding->fresh()->getMedia('gallery'))->toHaveCount(2);
+    Storage::disk($original->disk)->assertExists($original->getPathRelativeToRoot());
+    Storage::disk($first->disk)->assertExists($first->getPathRelativeToRoot());
+    Storage::disk($second->disk)->assertExists($second->getPathRelativeToRoot());
 });

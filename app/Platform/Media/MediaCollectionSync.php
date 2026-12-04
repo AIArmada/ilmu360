@@ -72,7 +72,7 @@ interface MediaCollectionSync
     /**
      * Apply media staged on a holding record to its final collections.
      *
-     * Each staged file keeps its stored filename and is written to the
+     * Each staged file is copied under a unique storage filename to the
      * collection named by its `contribution_field` custom property (`cover`
      * by default). Single-file collections are cleared after storage unless
      * `is_single` is false; every staged row is deleted after it is applied.

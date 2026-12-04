@@ -173,15 +173,7 @@ final class EloquentMediaCollectionSync implements MediaCollectionSync
      */
     public function applyStagedMedia(HasMedia $model, iterable $stagedMedia, ?Closure $specialHandler = null): void
     {
-        if (! $model instanceof Model) {
-            throw new InvalidArgumentException('The media target must be a persisted model.');
-        }
-
-        $model->getConnection()->transaction(function () use ($model, $stagedMedia, $specialHandler): void {
-            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
-            $model->unsetRelation('media');
-            $copies = [];
-
+        $this->lockedWrite($model, function () use ($model, $stagedMedia, $specialHandler): void {
             foreach ($stagedMedia as $media) {
                 if ($specialHandler instanceof Closure && $specialHandler($media) === true) {
                     continue;
@@ -202,10 +194,6 @@ final class EloquentMediaCollectionSync implements MediaCollectionSync
                     ->usingFileName(MediaFileNamer::generateStorageFileName($model, pathinfo($media->file_name, PATHINFO_EXTENSION)))
                     ->toMediaCollection($field);
 
-                $copies[] = [$media, $field, $isSingle, $replacement];
-            }
-
-            foreach ($copies as [$media, $field, $isSingle, $replacement]) {
                 if ($isSingle) {
                     $this->clearExcept($model, $field, [$replacement]);
                 }
