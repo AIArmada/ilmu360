@@ -1,0 +1,50 @@
+name: PR 8 dependency remediation
+
+on:
+  pull_request:
+    branches: [refactor]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr8-dependency-remediation
+  cancel-in-progress: true
+
+jobs:
+  remediate:
+    if: github.event.pull_request.number == 8 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/feature-package-security-correctness-performance-audit' && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TARGET_REF: ${{ github.head_ref }}
+      EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.EXPECTED_SHA }}
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - name: Resolve supported security updates
+        run: npm audit fix --package-lock-only --ignore-scripts
+      - name: Verify the regenerated lockfile
+        run: |
+          npm audit --package-lock-only
+          npm ci --ignore-scripts
+      - name: Commit only the dependency lockfile
+        run: |
+          set -euo pipefail
+          git diff --exit-code -- package.json
+          if git diff --quiet -- package-lock.json; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- package-lock.json
+          git commit -m "fix(deps): resolve audited npm vulnerabilities"
+          git push origin "HEAD:refs/heads/${TARGET_REF}"
