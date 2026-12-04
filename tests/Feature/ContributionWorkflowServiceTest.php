@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Actions\CancelContributionRequestAction;
 use App\Features\Contributions\Actions\RejectContributionRequestAction;
@@ -93,6 +94,7 @@ it('creates staged pending person records with structured relation data', functi
 it('approves institution create requests without attaching proposer membership and notifies the proposer', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
 
     $request = ContributionRequest::factory()->create([
         'type' => ContributionRequestType::Create,
@@ -122,6 +124,7 @@ it('approves institution create requests without attaching proposer membership a
 it('approves staged institution create requests without creating a duplicate record', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
     $institution = Institution::factory()->create([
         'name' => 'Masjid Pending',
         'status' => 'pending',
@@ -149,6 +152,7 @@ it('approves staged institution create requests without creating a duplicate rec
 it('rejects institution create requests and notifies the proposer', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
 
     $request = ContributionRequest::factory()->create([
         'type' => ContributionRequestType::Create,
@@ -173,6 +177,7 @@ it('captures original data for update requests and applies approved reference up
 
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
     $reference = Reference::factory()->create([
         'title' => 'Original Title',
         'description' => 'Original description',
@@ -214,6 +219,7 @@ it('captures original data for update requests and applies approved reference up
 it('applies structured institution updates through approval', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
     $institution = Institution::factory()->create([
         'description' => 'Old description',
         'status' => 'verified',
@@ -264,6 +270,7 @@ it('applies structured event associations and languages through approval', funct
 
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
     $event = Event::factory()->create([
         'status' => 'approved',
         'visibility' => 'public',

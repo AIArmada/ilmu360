@@ -8,6 +8,7 @@ use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestin
 use App\Features\Communications\Api\NotificationChannel;
 use App\Shared\Auth\UserMorphType;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class ResolvePushDestinationsAction
@@ -23,6 +24,10 @@ final readonly class ResolvePushDestinationsAction
      */
     public function handle(string $accountId, bool $orderByLastSeen): Collection
     {
+        if (! Str::isUuid($accountId)) {
+            return new Collection;
+        }
+
         $query = CommunicationDestination::query()
             ->where('recipient_type', $this->userMorphType->morphClass())
             ->where('recipient_id', $accountId)
@@ -34,6 +39,6 @@ final readonly class ResolvePushDestinationsAction
             $query->orderByDesc('last_seen_at');
         }
 
-        return $query->get();
+        return $query->orderBy('id')->get();
     }
 }

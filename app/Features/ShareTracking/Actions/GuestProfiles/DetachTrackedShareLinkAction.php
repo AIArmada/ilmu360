@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Links\Actions\DetachLinkSubject;
 use AIArmada\Links\Models\Link;
 use App\Features\ShareTracking\Api\TrackedShareLinkDetacher;
+use Illuminate\Support\Str;
 
 final readonly class DetachTrackedShareLinkAction implements TrackedShareLinkDetacher
 {
@@ -17,6 +18,10 @@ final readonly class DetachTrackedShareLinkAction implements TrackedShareLinkDet
      */
     public function detachTrackedShareLink(string $affiliateLinkId): void
     {
+        if (! Str::isUuid($affiliateLinkId)) {
+            return;
+        }
+
         $link = new AffiliateLink;
         $link->setAttribute($link->getKeyName(), $affiliateLinkId);
 

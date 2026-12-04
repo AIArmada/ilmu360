@@ -6,6 +6,7 @@ use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\Persistence\OAuthTransactionStore;
 use App\Features\Identity\Support\SocialiteProviderConfiguration;
 use App\Models\User;
+use App\Shared\Signals\SignalRecorder;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -74,6 +75,7 @@ it('keeps user data out of the handoff URL', function () {
         'email' => 'bridge@example.com',
         'avatar' => 'https://example.com/bridge.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -167,6 +169,7 @@ it('rejects a reused state value', function () {
         'email' => 'replay@example.com',
         'avatar' => 'https://example.com/replay.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
@@ -247,6 +250,7 @@ it('rejects a callback without the browser verifier cookie', function () {
         'email' => 'no-cookie@example.com',
         'avatar' => 'https://example.com/no-cookie.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     // No redirect call, so the browser never received a verifier cookie.
@@ -354,6 +358,7 @@ it('supports concurrent sign-in attempts in the same browser', function () {
         'name' => 'Tab A',
         'email' => 'tab-a@example.com',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $tokenA = handoffTokenFromCallback($stateA);
@@ -363,6 +368,7 @@ it('supports concurrent sign-in attempts in the same browser', function () {
         'name' => 'Tab B',
         'email' => 'tab-b@example.com',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $tokenB = handoffTokenFromCallback($stateB);
@@ -374,4 +380,52 @@ it('supports concurrent sign-in attempts in the same browser', function () {
 
     $this->get(route('socialite.complete', ['provider' => 'google', 'token' => $tokenB]));
     $this->assertAuthenticatedAs(User::query()->where('email', 'tab-b@example.com')->firstOrFail());
+});
+
+it('hashes OAuth state cache keys and rejects malformed credentials', function (): void {
+    $issued = OAuthTransactionStore::issueState('google', null);
+    $state = $issued['state'];
+
+    expect(Cache::has('oauth-state:'.$state))->toBeFalse()
+        ->and(Cache::has('oauth-state:'.hash('sha256', $state)))->toBeTrue()
+        ->and(OAuthTransactionStore::consumeState(str_repeat('a', 4096), 'google'))->toBeNull()
+        ->and(OAuthTransactionStore::consumeHandoff(str_repeat('a', 4096), 'google'))->toBeNull()
+        ->and(OAuthTransactionStore::consumeState($state, 'google'))->not->toBeNull()
+        ->and(OAuthTransactionStore::consumeState($state, 'google'))->toBeNull();
+});
+
+it('requires the confirmed second factor after a cross-domain Google handoff', function (): void {
+    $user = User::factory()->create(['email' => 'bridge-factor@example.com']);
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['bridge-recovery-code'], JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $submission = EventSubmission::factory()->create([
+        'submitter_type' => null,
+        'submitter_id' => null,
+    ]);
+    $submission->contactMethods()->create([
+        'type' => ContactMethodType::Email->value,
+        'purpose' => ContactPurpose::General->value,
+        'value' => $user->email,
+        'is_public' => false,
+        'sort_order' => 1,
+    ]);
+    $signals = $this->spy(SignalRecorder::class);
+    $target = route('persons.index', absolute: false);
+    $token = googleOAuthHandoffToken(['email' => $user->email, 'hd' => 'example.com'], ['redirect' => $target]);
+
+    $this->get(route('socialite.complete', ['provider' => 'google', 'token' => $token]))
+        ->assertRedirect(route('two-factor.login'))
+        ->assertSessionHas('login.id', $user->getKey());
+    $this->assertGuest();
+    $signals->shouldNotHaveReceived('record', fn (string $eventName): bool => $eventName === 'auth.login');
+    expect($submission->fresh()->submitter_id)->toBeNull();
+
+    $this->post('/two-factor-challenge', ['recovery_code' => 'bridge-recovery-code'])
+        ->assertRedirect($target);
+    $this->assertAuthenticatedAs($user);
+    $signals->shouldHaveReceived('record', fn (string $eventName): bool => $eventName === 'auth.login')->once();
+    expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey());
 });

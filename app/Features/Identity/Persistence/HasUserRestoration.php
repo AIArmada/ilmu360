@@ -44,25 +44,37 @@ trait HasUserRestoration
     #[\Override]
     public function delete()
     {
-        // One canonical deletion boundary: the user-row lock is taken
-        // first and held through snapshot capture, the deletion-hook
-        // cleanup, and the physical row removal in a single transaction
-        // on this model's connection. A guest-claim racing this deletion
-        // takes the same first lock, so it either commits before (and is
-        // revoked inside the cleanup) or observes the deleted user —
-        // never a new active association on a removed claimant. The
-        // hook's own transactions nest as savepoints on the same
-        // connection; snapshot, restore, authentication, and financial
-        // behavior below is unchanged.
-        return DB::transaction(function (): mixed {
-            User::query()->whereKey($this->getKey())->lockForUpdate()->first();
+        $connection = $this->getConnection();
+        $level = $connection->transactionLevel();
+        $connection->beginTransaction();
 
-            if ($this->exists && $this->deletedRelationsSnapshot === []) {
-                $this->captureDeletedRelationsSnapshot();
+        try {
+            $result = OwnerContext::withOwner(null, function (): mixed {
+                $this->newQuery()->whereKey($this->getKey())->lockForUpdate()->first();
+
+                if ($this->exists) {
+                    $this->captureDeletedRelationsSnapshot();
+                }
+
+                return parent::delete();
+            });
+
+            if ($result === false) {
+                $connection->rollBack($level);
+            } else {
+                $connection->commit();
             }
 
-            return parent::delete();
-        });
+            return $result;
+        } catch (\Throwable $exception) {
+            if ($connection->transactionLevel() > $level) {
+                $connection->rollBack($level);
+            }
+
+            throw $exception;
+        } finally {
+            $this->deletedRelationsSnapshot = [];
+        }
     }
 
     /**
@@ -136,16 +148,9 @@ trait HasUserRestoration
         DB::table('oauth_auth_codes')->where('user_id', $this->id)->delete();
         DB::table('oauth_device_codes')->where('user_id', $this->id)->delete();
 
-        $passportAccessTokenIds = DB::table('oauth_access_tokens')
-            ->where('user_id', $this->id)
-            ->pluck('id')
-            ->all();
-
-        if ($passportAccessTokenIds !== []) {
-            DB::table('oauth_refresh_tokens')
-                ->whereIn('access_token_id', $passportAccessTokenIds)
-                ->delete();
-        }
+        DB::table('oauth_refresh_tokens')
+            ->whereIn('access_token_id', DB::table('oauth_access_tokens')->where('user_id', $this->id)->select('id'))
+            ->delete();
 
         DB::table('oauth_access_tokens')->where('user_id', $this->id)->delete();
     }
@@ -158,10 +163,13 @@ trait HasUserRestoration
      */
     protected function restoreGlobalPermissionRows(array $snapshot): void
     {
-        DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))
-            ->insertOrIgnore($this->snapshotRows($snapshot, 'model_has_roles'));
-        DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))
-            ->insertOrIgnore($this->snapshotRows($snapshot, 'model_has_permissions'));
+        foreach (array_chunk($this->snapshotRows($snapshot, 'model_has_roles'), 100) as $batch) {
+            DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))->insertOrIgnore($batch);
+        }
+
+        foreach (array_chunk($this->snapshotRows($snapshot, 'model_has_permissions'), 100) as $batch) {
+            DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))->insertOrIgnore($batch);
+        }
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }
@@ -178,7 +186,16 @@ trait HasUserRestoration
             return [];
         }
 
-        return array_values(array_filter($rows, is_array(...)));
+        $modelKey = $this->permissionModelKeyName();
+        $teamKey = $this->permissionTeamKey();
+        $accountId = (string) $this->getKey();
+        $morphType = $this->getMorphClass();
+
+        return array_values(array_filter($rows, static fn (mixed $row): bool => is_array($row)
+            && ($row[$modelKey] ?? null) === $accountId
+            && ($row['model_type'] ?? null) === $morphType
+            && array_key_exists($teamKey, $row)
+            && $row[$teamKey] === null));
     }
 
     /**

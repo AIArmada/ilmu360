@@ -4,19 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Support\Discovery;
 
-use App\Features\Discovery\Api\Data\EventSearchPage;
+use App\Features\Discovery\Api\Data\EventSearchSelection;
 use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Queries\EventListPayloadPresenter;
 
-/**
- * D0 characterization: EventNotificationService::savedSearchMatchesEvent()
- * currently performs one full EventSearchService query per saved-search
- * candidate, then checks whether the candidate event appears in the first 50
- * results. This records that N candidates cost N full searches.
- *
- * The targeted matcher belongs to D5; D0 must not change the search path.
- */
 final class D0CountingEventSearchService extends EventSearchService
 {
     public int $searchCalls = 0;
@@ -31,44 +22,28 @@ final class D0CountingEventSearchService extends EventSearchService
 
     public function __construct() {}
 
-    public function search(
+    public function selectPage(
         ?string $query = null,
         array $filters = [],
         int $perPage = 20,
-        string $sort = 'time'
-    ): EventSearchPage {
-        $this->searchCalls++;
-        $this->searchArguments[] = [
-            'query' => $query,
-            'filters' => $filters,
-            'perPage' => $perPage,
-        ];
+        string $sort = 'time',
+        ?float $lat = null,
+        ?float $lng = null,
+        ?int $radiusKm = null,
+        ?int $page = null,
+    ): EventSearchSelection {
+        if ($lat !== null && $lng !== null) {
+            $this->nearbyCalls++;
+        } else {
+            $this->searchCalls++;
+            $this->searchArguments[] = ['query' => $query, 'filters' => $filters, 'perPage' => $perPage];
+        }
 
-        return $this->page($perPage);
-    }
+        $ids = array_map(static fn (Event $event): string => (string) $event->getKey(), $this->results);
+        $total = count($ids);
 
-    public function searchNearby(
-        float $lat,
-        float $lng,
-        int $radiusKm = 50,
-        array $filters = [],
-        int $perPage = 20
-    ): EventSearchPage {
-        $this->nearbyCalls++;
-
-        return $this->page($perPage);
-    }
-
-    private function page(int $perPage): EventSearchPage
-    {
-        $items = array_map(
-            static fn (Event $event) => app(EventListPayloadPresenter::class)->forEvent($event),
-            $this->results,
-        );
-        $total = count($items);
-
-        return new EventSearchPage(
-            items: $items,
+        return new EventSearchSelection(
+            eventIds: $ids,
             distances: [],
             total: $total,
             perPage: $perPage,

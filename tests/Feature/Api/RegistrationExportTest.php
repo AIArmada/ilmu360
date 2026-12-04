@@ -3,8 +3,10 @@
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use App\Features\Events\Api\RegistrationExportAccess;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\Registration;
+use App\Features\Registration\Support\ParticipantIdentity;
 use App\Models\User;
 use App\Platform\Auditing\Models\Audit;
 use Illuminate\Support\Facades\Gate;
@@ -325,4 +327,76 @@ test('registration export rejects malformed search and UUID filters before recor
     'occurrence' => [['occurrence' => 'invalid'], 'occurrence'],
     'session' => [['session' => 'invalid'], 'session'],
     'ticket' => [['ticket' => 'invalid'], 'ticket'],
+    'nested occurrence' => [['occurrence' => [['invalid']]], 'occurrence'],
+    'session array' => [['session' => ['9c64be5e-b10b-4cf2-91bc-fc5fe7146f0a']], 'session'],
+    'ticket comma list' => [['ticket' => '9c64be5e-b10b-4cf2-91bc-fc5fe7146f0a,invalid'], 'ticket'],
+    'overlong search' => [['q' => str_repeat('a', 256)], 'q'],
 ]);
+
+it('rejects malformed export identifiers without querying a UUID column', function (): void {
+    expect(app(RegistrationExportAccess::class)->resolve('invalid'))->toBeNull();
+});
+
+it('filters only canonical nonempty agreement timestamps and excludes search terms from audit URLs', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create(['status' => 'approved', 'visibility' => 'public', 'starts_at' => now()->addDays(7)]);
+    $metadata = [
+        'Canonical' => ['event_checkout' => ['agreement' => ['accepted_at' => now()->toIso8601String()]]],
+        'Unrelated' => ['other' => ['accepted_at' => now()->toIso8601String()]],
+        'Null' => ['event_checkout' => ['agreement' => ['accepted_at' => null]]],
+        'Empty' => ['event_checkout' => ['agreement' => ['accepted_at' => '']]],
+        'Missing' => [],
+    ];
+
+    foreach ($metadata as $label => $value) {
+        $registration = Registration::factory()->withPrimaryParticipant('PrivateSearch '.$label)
+            ->create(['event_id' => $event->getKey(), 'status' => 'confirmed']);
+        $registration->participants()->firstOrFail()->forceFill(['metadata' => $value])->save();
+    }
+
+    Sanctum::actingAs($user);
+    Gate::shouldReceive('denies')->twice()->with('exportRegistrations', Mockery::type(Event::class))->andReturnFalse();
+
+    $url = route('api.registrations.export', $event);
+    $accepted = $this->get($url.'?q=PrivateSearch&agreement=accepted')->assertOk()->streamedContent();
+    $missing = $this->get($url.'?q=PrivateSearch&agreement=missing')->assertOk()->streamedContent();
+
+    expect($accepted)->toContain('PrivateSearch Canonical')
+        ->and($missing)->not->toContain('PrivateSearch Canonical');
+
+    foreach (['Unrelated', 'Null', 'Empty', 'Missing'] as $label) {
+        expect($accepted)->not->toContain('PrivateSearch '.$label)
+            ->and($missing)->toContain('PrivateSearch '.$label);
+    }
+
+    $audits = Audit::query()->where('event', 'export_registrations')->where('auditable_id', $event->getKey())->get();
+    expect($audits)->toHaveCount(2);
+    foreach ($audits as $audit) {
+        expect($audit->url)->toBe($url)
+            ->and(json_encode($audit->getAttributes()))->not->toContain('PrivateSearch');
+    }
+});
+
+it('matches only the canonical participant identity hash in registration exports', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create(['status' => 'approved', 'visibility' => 'public', 'starts_at' => now()->addDays(7)]);
+    $identity = ParticipantIdentity::protect('ic', '900101-14-5678');
+
+    foreach ([
+        'Canonical Identity' => ['event_checkout' => ['identity_document' => $identity]],
+        'Unrelated Metadata' => ['other' => ['lookup_hash' => $identity['lookup_hash']]],
+        'Partial Hash' => ['event_checkout' => ['identity_document' => ['lookup_hash' => 'prefix'.$identity['lookup_hash']]]],
+    ] as $name => $metadata) {
+        $registration = Registration::factory()->withPrimaryParticipant($name, 'participant@example.test')
+            ->create(['event_id' => $event->getKey(), 'status' => 'confirmed']);
+        $registration->participants()->firstOrFail()->forceFill(['metadata' => $metadata])->save();
+    }
+
+    Sanctum::actingAs($user);
+    Gate::shouldReceive('denies')->once()->with('exportRegistrations', Mockery::type(Event::class))->andReturnFalse();
+
+    $csv = $this->get(route('api.registrations.export', $event).'?q=900101145678')->assertOk()->streamedContent();
+
+    expect($csv)->toContain('Canonical Identity')
+        ->and($csv)->not->toContain('Unrelated Metadata', 'Partial Hash', '900101145678', $identity['lookup_hash']);
+});

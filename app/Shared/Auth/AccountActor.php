@@ -16,6 +16,9 @@ interface AccountActor
      */
     public function actorType(): string;
 
+    /** @param list<string> $roles */
+    public function hasAnyGlobalRole(array $roles): bool;
+
     public function hasGlobalAdminAccess(): bool;
 
     /** Whether the account has a global role assignment that grants app-admin API entry. */

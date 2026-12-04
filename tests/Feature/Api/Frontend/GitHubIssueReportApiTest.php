@@ -2,6 +2,7 @@
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Models\User;
+use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 
@@ -37,7 +38,7 @@ it('returns the github issue report form contract', function () {
         ->toContain('bug', 'docs_mismatch', 'proposal', 'feature_request', 'parameter_change', 'other');
 });
 
-it('creates a plain github issue for non-admin api reporters', function () {
+it('creates a plain github issue for non-admin api reporters', function (?string $header) {
     $user = User::factory()->create([
         'name' => 'API Reporter',
     ]);
@@ -53,7 +54,7 @@ it('creates a plain github issue for non-admin api reporters', function () {
         ], 201),
     ]);
 
-    $response = $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+    $response = $this->postJson(route('api.client.github-issues.store'), githubIssuePayload(), $header === null ? [] : ['X-Request-ID' => $header])
         ->assertCreated();
 
     expect($response->json('data.issue.assigned_to_copilot'))->toBeFalse()
@@ -62,7 +63,16 @@ it('creates a plain github issue for non-admin api reporters', function () {
         ->and($response->json('meta.request_id'))->toBeString();
 
     Http::assertSentCount(1);
-    Http::assertSent(function ($request) use ($user): bool {
+    $requestId = $response->json('meta.request_id');
+    $response->assertHeader('X-Request-ID', $requestId);
+
+    if ($header === 'client-request') {
+        expect($requestId)->toBe($header);
+    } else {
+        expect(Illuminate\Support\Str::isUuid($requestId))->toBeTrue();
+    }
+
+    Http::assertSent(function ($request) use ($user, $requestId): bool {
         $payload = $request->data();
 
         return $request->method() === 'POST'
@@ -70,11 +80,12 @@ it('creates a plain github issue for non-admin api reporters', function () {
             && data_get($payload, 'title') === '[Bug] Fix MCP connector issue creation'
             && str_contains((string) data_get($payload, 'body'), '- User ID: '.$user->getKey())
             && str_contains((string) data_get($payload, 'body'), '- Name: API Reporter')
+            && str_contains((string) data_get($payload, 'body'), '- Request ID: '.$requestId)
             && str_contains((string) data_get($payload, 'body'), '- Has application admin access: No')
             && data_get($payload, 'assignees') === null
             && data_get($payload, 'agent_assignment') === null;
     });
-});
+})->with([null, 'client-request', 'invalid request id']);
 
 it('assigns copilot for admin api reporters and falls back configured models', function () {
     $admin = apiGithubIssueAdminUser();
@@ -159,19 +170,23 @@ it('returns 422 for an unsupported category without contacting github', function
     Http::assertNothingSent();
 });
 
-it('preserves the github rejection status and error contract', function () {
+it('preserves the github rejection status without exposing upstream details', function () {
     Sanctum::actingAs(User::factory()->create());
     Http::fake([
         'https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response([
-            'message' => 'Issue creation was rejected.',
+            'message' => 'Upstream diagnostic message',
+            'errors' => [['message' => 'Internal account detail']],
         ], 422),
     ]);
 
     $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
         ->assertUnprocessable()
         ->assertJsonPath('error.code', 'github_issue_request_failed')
-        ->assertJsonPath('error.message', 'Issue creation was rejected.')
-        ->assertJsonPath('error.details.status', 422);
+        ->assertJsonPath('error.message', 'GitHub rejected the issue creation request.')
+        ->assertJsonPath('error.details.status', 422)
+        ->assertJsonMissingPath('error.details.response')
+        ->assertDontSee('Upstream diagnostic message')
+        ->assertDontSee('Internal account detail');
 
     Http::assertSentCount(1);
 });
@@ -231,3 +246,103 @@ function githubIssuePayload(): array
         'proposal' => 'Add a shared API and MCP GitHub issue reporting workflow.',
     ];
 }
+
+it('rejects blocked api reporters without contacting github', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $user = User::factory()->create();
+    $user->givePermissionTo('feedback.blocked');
+    Sanctum::actingAs($user);
+    Http::fake();
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())->assertForbidden();
+
+    Http::assertNothingSent();
+});
+
+it('reports an uncertain github connection failure without retrying issue creation', function (): void {
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake([
+        'https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::failedConnection(),
+    ]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+        ->assertStatus(503)
+        ->assertJsonPath('error.code', 'github_issue_connection_failed');
+});
+
+it('rejects upstream redirects rather than reporting successful creation', function (): void {
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake([
+        'https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response('', 302, ['Location' => 'https://example.test/other']),
+    ]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+        ->assertStatus(502)
+        ->assertJsonPath('error.code', 'github_issue_request_failed')
+        ->assertJsonPath('error.details.status', 302);
+
+    Http::assertSentCount(1);
+});
+
+it('rejects malformed successful github creation responses without retrying', function (int $status, array $payload, bool $admin): void {
+    Sanctum::actingAs($admin ? apiGithubIssueAdminUser() : User::factory()->create());
+    Http::fake(['https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response($payload, $status)]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+        ->assertStatus(502)
+        ->assertJsonPath('error.code', 'github_issue_response_invalid')
+        ->assertDontSee('https://untrusted.example');
+
+    Http::assertSentCount(1);
+})->with([
+    [204, [], false],
+    [201, [], true],
+    [201, ['number' => '123', 'title' => 'Title', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123', 'html_url' => 'https://github.com/AIArmada/ilmu360/issues/123'], false],
+    [201, ['number' => 123, 'title' => 'Title', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123', 'html_url' => 'https://untrusted.example/AIArmada/ilmu360/issues/123'], true],
+]);
+
+it('accepts the configured HTTPS enterprise issue origin and rejects mismatched origins', function (string $htmlUrl, int $status): void {
+    configureGitHubIssueReporting(['api_base' => 'https://github.enterprise.test/api/v3']);
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake([
+        'https://github.enterprise.test/api/v3/repos/AIArmada/ilmu360/issues' => Http::response([
+            'number' => 123,
+            'title' => 'Report',
+            'url' => 'https://github.enterprise.test/api/v3/repos/AIArmada/ilmu360/issues/123',
+            'html_url' => $htmlUrl,
+        ], 201),
+    ]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())->assertStatus($status);
+    Http::assertSentCount(1);
+})->with([
+    ['https://github.enterprise.test/AIArmada/ilmu360/issues/123', 201],
+    ['https://github.com/AIArmada/ilmu360/issues/123', 502],
+]);
+
+it('rejects invalid GitHub API origins before sending credentials or consuming the write budget', function (string $origin): void {
+    configureGitHubIssueReporting(['api_base' => $origin]);
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake(['https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::response([
+        'number' => 123,
+        'title' => 'Report',
+        'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123',
+        'html_url' => 'https://github.com/AIArmada/ilmu360/issues/123',
+    ], 201)]);
+
+    for ($attempt = 0; $attempt < 4; $attempt++) {
+        $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())
+            ->assertStatus(503)
+            ->assertJsonPath('error.code', 'github_issue_reporting_not_configured');
+    }
+
+    Http::assertNothingSent();
+
+    configureGitHubIssueReporting();
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())->assertCreated();
+})->with([
+    'http://github.enterprise.test/api/v3',
+    'https://github.enterprise.test/invalid',
+    'https://user:password@github.enterprise.test/api/v3',
+]);

@@ -36,68 +36,77 @@ final readonly class PersistEventAuthoringAction
      */
     public function handle(array $data, ?string $eventId = null): AdminEventSaveResult
     {
-        $creating = $eventId === null;
-        $event = $creating
-            ? EventModel::new('event')
-            : EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        return EventModel::new('event')->getConnection()->transaction(function () use ($data, $eventId): AdminEventSaveResult {
+            $creating = $eventId === null;
+            $event = $creating
+                ? EventModel::new('event')
+                : EventModel::query('event')->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
 
-        $input = $this->inputPreparer->prepare($data, $event, $creating);
-        $state = $input['state'];
-        $preparedSchedule = $this->scheduleResolver->resolve($data, $input, $event, $creating);
-        $requestedStatus = $this->inputPreparer->requestedStatus($state, $event, $creating);
-        $schedule = $preparedSchedule['schedule'];
-        $attributes = $this->inputPreparer->attributes($input, $event, $creating, $schedule['timezone'], $schedule['starts_at']);
+            $input = $this->inputPreparer->prepare($data, $event, $creating);
+            $state = $input['state'];
+            $preparedSchedule = $this->scheduleResolver->resolve($data, $input, $event, $creating);
+            $requestedStatus = $this->inputPreparer->requestedStatus($state, $event, $creating);
+            $schedule = $preparedSchedule['schedule'];
+            $attributes = $this->inputPreparer->attributes($input, $event, $creating, $schedule['timezone'], $schedule['starts_at']);
 
-        if ($creating) {
-            $event = EventModel::query('event')->create($attributes);
-        } else {
-            $event->fill($attributes);
-        }
+            if ($creating) {
+                $event = EventModel::query('event')->create($attributes);
 
-        // Sync before the event save so the location observer sees an already
-        // aligned row and leaves the explicit space selection untouched.
-        $event->syncLocation($input['venue_id'], $input['space_ids']);
+                if (! $event->exists) {
+                    throw new \RuntimeException('Event authoring creation was vetoed.');
+                }
+            } else {
+                $event->fill($attributes);
+            }
 
-        if (! $creating) {
-            $event->save();
-        }
+            // Sync before the event save so the location observer sees an already
+            // aligned row and leaves the explicit space selection untouched.
+            $event->syncLocation($input['venue_id'], $input['space_ids']);
 
-        $this->scheduleAction->execute(
-            $event,
-            $preparedSchedule['schedule_kind'],
-            startsAt: $schedule['starts_at'],
-            endsAt: $schedule['ends_at'],
-            timezone: $schedule['timezone'],
-            timingMode: isset($schedule['timing_mode']) ? TimingMode::tryFrom($schedule['timing_mode']) : null,
-            prayerReference: $schedule['prayer_reference'],
-            prayerOffset: $schedule['prayer_offset'] !== null
-                ? PrayerOffset::tryFrom((string) $schedule['prayer_offset'])?->minutes()
-                : null,
-            prayerDisplayText: $schedule['prayer_display_text'],
-            prayerSource: $schedule['prayer_source'],
-            prayerFetchedAt: $schedule['prayer_fetched_at'],
-            prayerZone: $schedule['prayer_zone'] ?? null,
-            prayerDate: AdminEventTimeMapper::normalizeEventDateString($state['event_date'] ?? null, $schedule['timezone']),
-            prayerLat: isset($schedule['prayer_lat']) && is_numeric($schedule['prayer_lat']) ? (float) $schedule['prayer_lat'] : null,
-            prayerLng: isset($schedule['prayer_lng']) && is_numeric($schedule['prayer_lng']) ? (float) $schedule['prayer_lng'] : null,
-            prayerVenueId: $preparedSchedule['prayer_venue_id'],
-            prayerInstitutionId: $preparedSchedule['prayer_institution_id'],
-            prayerCountry: $schedule['prayer_country'],
-        );
+            if (! $creating) {
+                if (! $event->save()) {
+                    throw new \RuntimeException('Event authoring save was vetoed.');
+                }
+            }
 
-        $this->syncEventOrganizer->handle(
-            (string) $event->getKey(),
-            $input['primary_organizer_kind'],
-            $input['organizer_id'],
-        );
-        $event->unsetRelation('primaryOrganizerInvolvement');
+            $this->scheduleAction->execute(
+                $event,
+                $preparedSchedule['schedule_kind'],
+                startsAt: $schedule['starts_at'],
+                endsAt: $schedule['ends_at'],
+                timezone: $schedule['timezone'],
+                timingMode: isset($schedule['timing_mode']) ? TimingMode::tryFrom($schedule['timing_mode']) : null,
+                prayerReference: $schedule['prayer_reference'],
+                prayerOffset: $schedule['prayer_offset'] !== null
+                    ? PrayerOffset::tryFrom((string) $schedule['prayer_offset'])?->minutes()
+                    : null,
+                prayerDisplayText: $schedule['prayer_display_text'],
+                prayerSource: $schedule['prayer_source'],
+                prayerFetchedAt: $schedule['prayer_fetched_at'],
+                prayerZone: $schedule['prayer_zone'] ?? null,
+                prayerDate: AdminEventTimeMapper::normalizeEventDateString($state['event_date'] ?? null, $schedule['timezone']),
+                prayerLat: isset($schedule['prayer_lat']) && is_numeric($schedule['prayer_lat']) ? (float) $schedule['prayer_lat'] : null,
+                prayerLng: isset($schedule['prayer_lng']) && is_numeric($schedule['prayer_lng']) ? (float) $schedule['prayer_lng'] : null,
+                prayerVenueId: $preparedSchedule['prayer_venue_id'],
+                prayerInstitutionId: $preparedSchedule['prayer_institution_id'],
+                prayerCountry: $schedule['prayer_country'],
+            );
 
-        $this->relationsSynchronizer->sync($event, $state, $data, $creating);
+            $this->syncEventOrganizer->handle(
+                (string) $event->getKey(),
+                $input['primary_organizer_kind'],
+                $input['organizer_id'],
+            );
+            $event->unsetRelation('primaryOrganizerInvolvement');
 
-        return new AdminEventSaveResult(
-            eventId: (string) $event->getKey(),
-            requestedStatus: $requestedStatus,
-            created: $creating,
-        );
+            $this->relationsSynchronizer->sync($event, $state, $data, $creating);
+
+            return new AdminEventSaveResult(
+                eventId: (string) $event->getKey(),
+                requestedStatus: $requestedStatus,
+                created: $creating,
+            );
+        });
+
     }
 }

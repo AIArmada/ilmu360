@@ -378,4 +378,128 @@ it('renders an authenticated paid checkout result with participant data', functi
         ->assertSee('Result Participant')
         ->assertSee($registration->registration_no)
         ->assertSee(route('checkout.receipt', ['session' => $session]), false);
+
+    $this->get(route('checkout.result', ['session' => 'invalid-id']))->assertNotFound();
+    $this->get(route('checkout.receipt', ['session' => 'invalid-id']))->assertNotFound();
+
+    $other = User::factory()->create();
+    $this->actingAs($other)->get(route('checkout.result', ['session' => $session]))->assertNotFound();
+    $this->get(route('checkout.receipt', ['session' => $session]))->assertNotFound();
+});
+
+it('rejects malformed ticket identifiers and a registration that closes after mount', function (): void {
+    $event = checkoutEvent();
+    $buyer = User::factory()->create();
+
+    Livewire::actingAs($buyer)
+        ->test(Checkout::class, ['event' => $event, 'ticket' => 'not-a-uuid'])
+        ->assertStatus(404);
+
+    $component = Livewire::actingAs($buyer)
+        ->test(Checkout::class, ['event' => $event])
+        ->set('participants', [['name' => 'Buyer', 'email' => 'buyer@example.com', 'phone' => '', 'is_purchaser' => true]])
+        ->set('agreementAccepted', true);
+
+    $event->accessPolicy()->update(['closes_at' => now()->subMinute()]);
+    $component->call('submit')->assertHasErrors('checkout');
+
+    expect(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});
+
+it('guards malformed identifiers at admission and registration activity seams', function (): void {
+    $action = app(App\Features\Registration\Api\AdmissionRegistration::class);
+    $valid = (string) str()->uuid();
+
+    expect($action->hasActiveForUser('invalid', $valid))->toBeFalse()
+        ->and($action->hasActiveForUser($valid, 'invalid'))->toBeFalse()
+        ->and(fn () => $action->registerFree('invalid', [], null))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $action->registerFree($valid, [], 'invalid'))->toThrow(InvalidArgumentException::class);
+
+    $lookup = app(App\Features\Registration\Api\RegistrationLookup::class);
+    $type = (new User)->getMorphClass();
+    expect($lookup->hasEarlierRegistrationActivity('invalid', $type, now(), $valid))->toBeFalse()
+        ->and($lookup->hasEarlierCheckInActivity($valid, $type, now(), 'invalid'))->toBeFalse();
+});
+
+it('rolls back all free checkout registrations if later agreement metadata is vetoed', function (): void {
+    $event = checkoutEvent();
+    $buyer = User::factory()->create();
+    $attempts = 0;
+
+    Registration::saving(static function (Registration $registration) use (&$attempts): ?bool {
+        if ($registration->exists && data_get($registration->metadata, 'event_checkout.batch_id') !== null) {
+            return ++$attempts === 2 ? false : null;
+        }
+
+        return null;
+    });
+
+    Livewire::actingAs($buyer)
+        ->test(Checkout::class, ['event' => $event])
+        ->set('quantity', 2)
+        ->set('participants', [
+            ['name' => 'Buyer', 'email' => 'buyer@example.com', 'phone' => '', 'is_purchaser' => true],
+            ['name' => 'Guest', 'email' => 'guest@example.com', 'phone' => '', 'is_purchaser' => false],
+        ])
+        ->set('agreementAccepted', true)
+        ->call('submit')
+        ->assertHasErrors('checkout');
+
+    expect($attempts)->toBe(2)
+        ->and(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});
+
+it('rejects checkout session preparation when required intent metadata is vetoed', function (): void {
+    $event = checkoutEvent();
+    $ticket = $event->ticketTypes()->create([
+        'name' => 'Free Admission',
+        'code' => 'VETO-METADATA',
+        'access_type' => 'general',
+        'seating_mode' => SeatingMode::None,
+        'price' => 0,
+        'currency' => 'MYR',
+        'status' => 'active',
+        'visibility' => 'public',
+    ]);
+    app(SetDefaultInventoryQuantity::class)->execute($ticket, 100);
+    $buyer = User::factory()->create();
+    $vetoed = false;
+
+    CheckoutSession::saving(static function (CheckoutSession $session) use (&$vetoed): ?bool {
+        if ($session->exists && data_get($session->payment_data, 'event_checkout.event_id') !== null) {
+            $vetoed = true;
+
+            return false;
+        }
+
+        return null;
+    });
+
+    Livewire::actingAs($buyer)
+        ->test(Checkout::class, ['event' => $event, 'ticket' => $ticket->getKey()])
+        ->set('participants', [['name' => 'Buyer', 'email' => 'buyer@example.com', 'phone' => '', 'is_purchaser' => true]])
+        ->set('agreementAccepted', true)
+        ->call('submit')
+        ->assertHasErrors('checkout');
+
+    expect($vetoed)->toBeTrue()
+        ->and(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse()
+        ->and(OwnerContext::withOwner(null, fn (): bool => CheckoutSession::query()->where('payment_data->event_checkout->event_id', $event->getKey())->exists()))->toBeFalse();
+});
+
+it('checks current event registration availability through the owning feature boundary', function (): void {
+    $event = checkoutEvent();
+    $ticketing = app(App\Features\Events\Api\EventTicketing::class);
+
+    expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeTrue()
+        ->and($ticketing->registrationIsAvailable('not-a-uuid'))->toBeFalse()
+        ->and($ticketing->registrationIsAvailable((string) str()->uuid()))->toBeFalse();
+
+    $event->accessPolicy()->update(['opens_at' => now()->addMinute()]);
+
+    expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeFalse();
+
+    $event->accessPolicy()->update(['opens_at' => now()->subDay(), 'closes_at' => now()->subMinute()]);
+
+    expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeFalse();
 });

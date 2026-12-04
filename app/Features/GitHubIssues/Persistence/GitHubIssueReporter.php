@@ -6,6 +6,7 @@ namespace App\Features\GitHubIssues\Persistence;
 
 use App\Features\GitHubIssues\Api\GitHubIssueReporterContract;
 use App\Features\GitHubIssues\Exceptions\GitHubIssueReportingException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -36,7 +37,8 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
         return $this->isEnabled()
             && filled($this->token())
             && filled($this->repositoryOwner())
-            && filled($this->repositoryName());
+            && filled($this->repositoryName())
+            && $this->webOrigin() !== null;
     }
 
     /**
@@ -46,7 +48,7 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
     {
         $this->ensureConfigured();
 
-        $response = $this->client()->post($this->issuesEndpoint(), [
+        $response = $this->postIssue([
             'title' => $title,
             'body' => $body,
         ]);
@@ -70,12 +72,11 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
         }
 
         $attemptedModels = [];
-        $modelErrors = [];
 
         foreach ($this->adminModelCandidates() as $candidateModel) {
             $attemptedModels[] = $candidateModel;
 
-            $response = $this->client()->post($this->issuesEndpoint(), [
+            $response = $this->postIssue([
                 'title' => $title,
                 'body' => $body,
                 'assignees' => [$this->copilotAssignee()],
@@ -87,8 +88,6 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
             }
 
             if ($this->shouldRetryWithNextModel($response)) {
-                $modelErrors[] = $this->responseErrorSummary($response);
-
                 continue;
             }
 
@@ -101,7 +100,6 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
             errorCode: 'github_issue_model_rejected',
             details: [
                 'attempted_models' => $attemptedModels,
-                'errors' => $modelErrors,
             ],
         );
     }
@@ -142,12 +140,28 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
         });
     }
 
+    /** @param array<string, mixed> $payload */
+    private function postIssue(array $payload): Response
+    {
+        try {
+            return $this->client()->post($this->issuesEndpoint(), $payload);
+        } catch (ConnectionException $exception) {
+            throw new GitHubIssueReportingException(
+                message: 'GitHub issue creation could not be confirmed. Check the repository before submitting again.',
+                status: 503,
+                errorCode: 'github_issue_connection_failed',
+                previous: $exception,
+            );
+        }
+    }
+
     private function client(): PendingRequest
     {
         return Http::baseUrl($this->apiBaseUrl())
             ->asJson()
             ->timeout(10)
             ->connectTimeout(5)
+            ->withoutRedirecting()
             ->withToken($this->token())
             ->withHeaders([
                 'Accept' => 'application/vnd.github+json',
@@ -191,13 +205,32 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
      */
     private function normalizeIssueResponse(Response $response, bool $assignedToCopilot, ?string $usedModel, array $attemptedModels): array
     {
+        $number = $response->json('number');
+        $title = $response->json('title');
+        $apiUrl = $response->json('url');
+        $htmlUrl = $response->json('html_url');
+        $webOrigin = $this->webOrigin();
+
+        if ($response->status() !== 201 || ! is_int($number) || $number < 1
+            || ! is_string($title) || trim($title) === ''
+            || ! is_string($apiUrl) || ! is_string($htmlUrl)
+            || $webOrigin === null
+            || strcasecmp($apiUrl, $this->apiBaseUrl().$this->issuesEndpoint().'/'.$number) !== 0
+            || strcasecmp($htmlUrl, $webOrigin.'/'.$this->repositoryFullName().'/issues/'.$number) !== 0) {
+            throw new GitHubIssueReportingException(
+                message: 'GitHub issue creation could not be confirmed. Check the repository before submitting again.',
+                status: 502,
+                errorCode: 'github_issue_response_invalid',
+            );
+        }
+
         return [
             'issue' => [
                 'repository' => $this->repositoryFullName(),
-                'number' => (int) $response->json('number'),
-                'title' => (string) $response->json('title'),
-                'api_url' => (string) $response->json('url'),
-                'html_url' => (string) $response->json('html_url'),
+                'number' => $number,
+                'title' => $title,
+                'api_url' => $apiUrl,
+                'html_url' => $htmlUrl,
                 'assigned_to_copilot' => $assignedToCopilot,
                 'copilot_model' => $usedModel,
                 'attempted_models' => $attemptedModels,
@@ -208,12 +241,11 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
     private function exceptionFromResponse(Response $response, string $fallbackMessage): GitHubIssueReportingException
     {
         return new GitHubIssueReportingException(
-            message: $this->responseMessage($response, $fallbackMessage),
-            status: $response->status(),
+            message: $fallbackMessage,
+            status: $response->clientError() || $response->serverError() ? $response->status() : 502,
             errorCode: 'github_issue_request_failed',
             details: [
                 'status' => $response->status(),
-                'response' => $response->json() ?? $response->body(),
             ],
         );
     }
@@ -258,6 +290,25 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
     private function apiBaseUrl(): string
     {
         return rtrim((string) config('services.github.issues.api_base', 'https://api.github.com'), '/');
+    }
+
+    private function webOrigin(): ?string
+    {
+        $base = $this->apiBaseUrl();
+
+        if ($base === 'https://api.github.com') {
+            return 'https://github.com';
+        }
+
+        $parts = parse_url($base);
+
+        if (! is_array($parts) || ($parts['scheme'] ?? null) !== 'https'
+            || ! isset($parts['host']) || ($parts['path'] ?? null) !== '/api/v3'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+            return null;
+        }
+
+        return 'https://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
     }
 
     private function apiVersion(): string

@@ -119,7 +119,7 @@ class FollowController extends FrontendController
             return $record;
         }
 
-        if (! $record->isPubliclyVisible && ! $user->hasAnyRole(['super_admin', 'moderator'])) {
+        if (! $record->isPubliclyVisible && ! $user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             abort(404);
         }
 

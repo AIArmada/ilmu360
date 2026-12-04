@@ -1,5 +1,9 @@
 <?php
 
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\Geography\Models\City;
+use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Actions\MakeOrganizationPublicAction;
@@ -409,4 +413,138 @@ it('renders verified donation channels on the public organization page', functio
         ->test(Workspace::class, ['organization' => $organization])
         ->assertSee(__('View public profile'))
         ->assertSee(route('organizations.show', $organization->slug), false);
+});
+
+it('rejects organization address geography outside the selected country and state', function (): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner, null);
+    $malaysia = ensureTestAddressCountry('MY', 'Malaysia');
+    $indonesia = ensureTestAddressCountry('ID', 'Indonesia');
+    $state = State::factory()->create(['country_id' => $malaysia->getKey()]);
+    $foreignState = State::factory()->create(['country_id' => $indonesia->getKey()]);
+    $city = City::factory()->create([
+        'country_id' => $malaysia->getKey(),
+        'state_id' => $state->getKey(),
+    ]);
+    $foreignCity = City::factory()->create([
+        'country_id' => $indonesia->getKey(),
+        'state_id' => $foreignState->getKey(),
+    ]);
+
+    $action = app(SaveOrganizationAddressAction::class);
+    $ownerId = (string) $owner->getKey();
+    $organizationId = (string) $organization->getKey();
+    $payload = [
+        'country_id' => $malaysia->getKey(),
+        'state_id' => $state->getKey(),
+        'city_id' => $city->getKey(),
+        'line1' => 'Original address',
+    ];
+
+    $action->handle($ownerId, $organizationId, $payload);
+
+    expect(fn () => $action->handle($ownerId, $organizationId, array_replace($payload, [
+        'state_id' => $foreignState->getKey(),
+        'city_id' => $foreignCity->getKey(),
+    ])))->toThrow(ValidationException::class)
+        ->and(fn () => $action->handle($ownerId, $organizationId, array_replace($payload, [
+            'city_id' => $foreignCity->getKey(),
+        ])))->toThrow(ValidationException::class)
+        ->and(fn () => $action->handle($ownerId, $organizationId, array_replace($payload, [
+            'state_id' => 'invalid',
+        ])))->toThrow(ValidationException::class);
+
+    $address = app(OrganizationProfileService::class)->addressStateFor($organizationId);
+
+    expect($address['country_id'])->toBe($malaysia->getKey())
+        ->and($address['state_id'])->toBe($state->getKey())
+        ->and($address['city_id'])->toBe($city->getKey())
+        ->and($address['line1'])->toBe('Original address');
+});
+
+it('refuses to clear an organization address while it has country-dependent donation channels', function (): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner);
+    $id = (string) $organization->getKey();
+    $channel = app(SaveDonationChannelAction::class)->handle([
+        'donatable_type' => 'organization',
+        'donatable_id' => $id,
+        'recipient' => 'Organization',
+        'method' => 'duitnow',
+        'duitnow_type' => 'mobile',
+        'duitnow_value' => '+60123456789',
+    ]);
+
+    $action = app(SaveOrganizationAddressAction::class);
+    $profiles = app(OrganizationProfileService::class);
+
+    expect(fn () => $action->handle((string) $owner->getKey(), $id, null))
+        ->toThrow(ValidationException::class)
+        ->and($profiles->primaryAddressFor($id))->not->toBeNull();
+
+    app(DonationChannelWorkflow::class)->delete([(string) $channel->getKey()]);
+    $action->handle((string) $owner->getKey(), $id, null);
+
+    expect($profiles->primaryAddressFor($id))->toBeNull();
+});
+
+it('rolls back organization address changes when a model mutation is vetoed', function (string $mutation): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner, $mutation === 'attachment' ? null : 'MY');
+    $other = organizationDonationFixture(User::factory()->create());
+    $profiles = app(OrganizationProfileService::class);
+    $id = (string) $organization->getKey();
+    $original = $profiles->addressStateFor($id);
+    $otherOriginal = $profiles->addressStateFor((string) $other->getKey());
+    $addressCount = Address::query()->count();
+    $attachmentCount = Addressable::query()->count();
+
+    match ($mutation) {
+        'clear' => Address::deleting(fn (): bool => false),
+        'detach' => Addressable::deleting(fn (): bool => false),
+        'edit' => Address::saving(fn (): bool => false),
+        'attachment' => Addressable::creating(fn (): bool => false),
+    };
+
+    $payload = in_array($mutation, ['clear', 'detach'], true) ? null : ['country_id' => testMalaysiaCountryId(), 'line1' => 'Changed address'];
+    expect(fn () => app(SaveOrganizationAddressAction::class)->handle((string) $owner->getKey(), $id, $payload))
+        ->toThrow(RuntimeException::class)
+        ->and($profiles->addressStateFor($id))->toBe($original)
+        ->and($profiles->addressStateFor((string) $other->getKey()))->toBe($otherOriginal)
+        ->and(Address::query()->count())->toBe($addressCount)
+        ->and(Addressable::query()->count())->toBe($attachmentCount);
+})->with(['clear', 'detach', 'edit', 'attachment']);
+
+it('refuses editing a shared organization address and detaches only the caller on clear', function (): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner);
+    $other = organizationDonationFixture(User::factory()->create(), null);
+    $profiles = app(OrganizationProfileService::class);
+    $id = (string) $organization->getKey();
+    $otherId = (string) $other->getKey();
+    $address = $profiles->primaryAddressFor($id);
+    expect($address)->not->toBeNull();
+
+    Addressable::query()->create([
+        'address_id' => $address->getKey(),
+        'addressable_type' => $profiles->addressableType(),
+        'addressable_id' => $otherId,
+        'type' => 'primary',
+        'is_primary' => true,
+    ]);
+    $original = $profiles->addressStateFor($id);
+    $action = app(SaveOrganizationAddressAction::class);
+
+    expect(fn () => $action->handle((string) $owner->getKey(), $id, [
+        'country_id' => testMalaysiaCountryId(),
+        'line1' => 'Forbidden shared edit',
+    ]))->toThrow(ValidationException::class)
+        ->and($profiles->addressStateFor($id))->toBe($original)
+        ->and($profiles->primaryAddressFor($otherId)?->getKey())->toBe($address->getKey());
+
+    $action->handle((string) $owner->getKey(), $id, null);
+
+    expect($profiles->primaryAddressFor($id))->toBeNull()
+        ->and($profiles->primaryAddressFor($otherId)?->getKey())->toBe($address->getKey());
+    $this->assertModelExists($address);
 });

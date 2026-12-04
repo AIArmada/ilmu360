@@ -30,7 +30,7 @@ class RewardProgramPolicy
             return false;
         }
 
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -47,27 +47,27 @@ class RewardProgramPolicy
 
     public function create(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function update(AccountActor $user, RewardProgram $program): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function publishVersion(AccountActor $user, RewardProgram $program): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function transitionStatus(AccountActor $user, RewardProgram $program): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function previewQualification(AccountActor $user, RewardProgram $program): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function enroll(AccountActor $user, RewardProgram $program): bool

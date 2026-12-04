@@ -14,6 +14,7 @@ use App\Platform\Models\SlugOrUuidResolver;
 use App\Shared\Directory\FollowableSubject;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final readonly class EloquentReferenceLookup implements ReferenceLookup
 {
@@ -76,7 +77,7 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
 
     public function exists(string $referenceId): bool
     {
-        return Reference::query()->whereKey($referenceId)->exists();
+        return Str::isUuid($referenceId) && Reference::query()->whereKey($referenceId)->exists();
     }
 
     private function followable(Reference $reference): FollowableSubject
@@ -105,7 +106,6 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
         $fallback = (string) $entity->getKey();
         $status = $entity->getAttribute('status');
         $status = $status instanceof BackedEnum ? (string) $status->value : (filled($status) ? (string) $status : null);
-        $entity->getAttribute('type');
         $slug = $entity->getAttribute('slug');
         $image = $entity->hasMedia('front_cover') ? $entity->getFirstMediaUrl('front_cover', 'thumb') : null;
 
@@ -122,7 +122,7 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
 
     public function findReportSubject(string $id): ?ReportSubject
     {
-        if (trim($id) === '') {
+        if (! Str::isUuid($id)) {
             return null;
         }
         $entity = Reference::query()->find($id);
@@ -136,6 +136,18 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
      */
     public function findReportSubjects(array $ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if (count($ids) > 500) {
+            $results = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $results += $this->findReportSubjects($batch);
+            }
+
+            return $results;
+        }
+
         if ($ids === []) {
             return [];
         }
@@ -247,12 +259,25 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
      */
     public function optionLabels(array $referenceIds): array
     {
+        $referenceIds = array_values(array_unique(array_filter($referenceIds, Str::isUuid(...))));
+
+        if (count($referenceIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($referenceIds, 500) as $batch) {
+                $results += $this->optionLabels($batch);
+            }
+
+            return $results;
+        }
+
         if ($referenceIds === []) {
             return [];
         }
 
         return Reference::query()
             ->active()
+            ->with('parentReference.parentReference')
             ->whereIn('id', $referenceIds)
             ->orderBy('title')
             ->limit(count($referenceIds))
@@ -291,6 +316,18 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
      */
     public function adminLabels(array $referenceIds): array
     {
+        $referenceIds = array_values(array_unique(array_filter($referenceIds, Str::isUuid(...))));
+
+        if (count($referenceIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($referenceIds, 500) as $batch) {
+                $results += $this->adminLabels($batch);
+            }
+
+            return $results;
+        }
+
         if ($referenceIds === []) {
             return [];
         }
@@ -307,9 +344,11 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
 
     public function followedReferences(array $referenceIds): array
     {
+        $referenceIds = array_values(array_unique(array_filter($referenceIds, Str::isUuid(...))));
+
         return array_values(Reference::query()
             ->whereKey($referenceIds)
-            ->with(['media'])
+            ->with(['media', 'parentReference.parentReference'])
             ->orderBy('title')
             ->get()
             ->map(fn (Reference $reference): ReferenceSummary => $this->summary($reference))
@@ -318,8 +357,11 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
 
     public function referencesByIds(array $referenceIds): array
     {
+        $referenceIds = array_values(array_unique(array_filter($referenceIds, Str::isUuid(...))));
+
         return array_values(Reference::query()
             ->whereKey($referenceIds)
+            ->with(['media', 'parentReference.parentReference'])
             ->orderBy('title')
             ->get()
             ->map(fn (Reference $reference): ReferenceSummary => $this->summary($reference))
@@ -328,6 +370,10 @@ final readonly class EloquentReferenceLookup implements ReferenceLookup
 
     public function title(string $referenceId): ?string
     {
+        if (! Str::isUuid($referenceId)) {
+            return null;
+        }
+
         $title = Reference::query()->whereKey($referenceId)->value('title');
 
         return is_string($title) ? $title : null;

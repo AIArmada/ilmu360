@@ -6,6 +6,7 @@ namespace App\Features\Membership\Actions;
 
 use App\Features\Membership\Api\MemberSubjectType;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -20,6 +21,10 @@ final readonly class DetachSubjectMembersAction
 {
     public function handle(MemberSubjectType $subjectType, string $subjectId): void
     {
+        if (! Str::isUuid($subjectId)) {
+            throw new InvalidArgumentException('Invalid membership subject identifier.');
+        }
+
         match ($subjectType) {
             MemberSubjectType::Institution => DB::table('institution_members')->where('institution_id', $subjectId)->delete(),
             MemberSubjectType::Person => DB::table('person_members')->where('person_id', $subjectId)->delete(),

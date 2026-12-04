@@ -15,6 +15,8 @@ use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\Api\SourceReceiptReader;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class EvaluatePreclaimShareOutcomesAction
@@ -30,8 +32,22 @@ final readonly class EvaluatePreclaimShareOutcomesAction
         string $recipientType,
         string $versionId,
     ): void {
+        if (! Str::isUuid($programId)) {
+            throw (new ModelNotFoundException)->setModel(RewardProgram::class, [$programId]);
+        }
+
+        if (! Str::isUuid($versionId)) {
+            throw (new ModelNotFoundException)->setModel(RewardProgramVersion::class, [$versionId]);
+        }
+
+        if (! Str::isUuid($memberId)) {
+            throw new InvalidArgumentException('Invalid reward member identifier.');
+        }
+
         $program = RewardProgram::query()->findOrFail($programId);
-        $version = RewardProgramVersion::query()->findOrFail($versionId);
+        $version = RewardProgramVersion::query()
+            ->where('program_id', $program->getKey())
+            ->findOrFail($versionId);
 
         $rules = $version->rules;
         $windows = is_array($rules) && is_array($rules['windows'] ?? null)

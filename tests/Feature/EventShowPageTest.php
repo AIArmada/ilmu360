@@ -286,7 +286,7 @@ describe('Event Show Page Going Feature', function () {
         $this->actingAs($user);
 
         OwnerContext::withOwner(null, fn () => Livewire::test('pages.events.show', ['event' => $event->fresh()]))
-            ->set('isGoing', true)
+            ->assertSet('isGoing', true)
             ->call('toggleGoing')
             ->assertSet('isGoing', false);
 

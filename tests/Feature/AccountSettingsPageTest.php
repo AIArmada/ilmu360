@@ -638,3 +638,16 @@ it('renders gender and date of birth fields in Malay', function () {
         ->assertSee('Lelaki')
         ->assertSee('Perempuan');
 });
+
+it('rejects an overlong account settings phone', function (): void {
+    $user = User::factory()->create();
+    $originalPhone = $user->phone;
+
+    Livewire::actingAs($user)
+        ->test(AccountSettings::class)
+        ->set('formData.phone', str_repeat('1', 21))
+        ->call('saveAccountSettings')
+        ->assertHasErrors(['formData.phone']);
+
+    expect($user->fresh()->phone)->toBe($originalPhone);
+});

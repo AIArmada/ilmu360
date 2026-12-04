@@ -6,6 +6,7 @@ namespace App\Features\Events\Actions\Series;
 
 use App\Features\Events\Support\EventModel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -21,9 +22,13 @@ final readonly class DeleteSeriesAction
 
     public function handle(string $seriesId): bool
     {
+        if (! Str::isUuid($seriesId)) {
+            return false;
+        }
+
         return DB::transaction(function () use ($seriesId): bool {
             $seriesClass = EventModel::series();
-            $series = $seriesClass::query()->find($seriesId);
+            $series = $seriesClass::query()->whereKey($seriesId)->lockForUpdate()->first();
 
             if ($series === null) {
                 return false;
@@ -37,7 +42,9 @@ final readonly class DeleteSeriesAction
                 ->where('event_series_id', $seriesId)
                 ->delete();
 
-            $series->delete();
+            if (! $series->delete()) {
+                throw new \RuntimeException('Event series deletion was vetoed.');
+            }
 
             return true;
         });

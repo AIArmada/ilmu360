@@ -32,14 +32,21 @@ class MembershipApplicationController extends FrontendController
     {
         $account = $this->requireAccountActor($request);
         $accountId = $account->actorId();
+        $validated = $request->validate(['page' => ['sometimes', 'integer', 'min:1'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $page = (int) ($validated['page'] ?? 1);
+        $perPage = (int) ($validated['per_page'] ?? 20);
+        $result = $membershipApplications->forApplicantPage($accountId, $page, $perPage);
 
         return response()->json([
             'data' => array_map(
                 static fn (MembershipApplicationDetail $application): array => $application->applicantPayload($accountId),
-                $membershipApplications->forApplicant($accountId),
+                $result['items'],
             ),
             'meta' => [
                 'request_id' => $this->requestId($request),
+                'page' => $page,
+                'per_page' => $perPage,
+                'has_more' => $result['has_more'],
             ],
         ]);
     }

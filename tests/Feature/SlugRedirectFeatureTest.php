@@ -36,6 +36,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 it('registers public slug route binders during app boot', function () {
     foreach (['event', 'institution', 'person', 'venue', 'reference'] as $parameter) {
@@ -747,7 +748,7 @@ function createSlugRedirectEvent(string $id, string $title, string $slug, Carbon
     ]);
 }
 
-it('deletes distinct existing redirects even when a requested redirect is missing', function (): void {
+it('deletes distinct existing redirects even when requested redirects are missing or malformed', function (): void {
     $institution = Institution::factory()->create();
     $ids = [];
 
@@ -766,6 +767,7 @@ it('deletes distinct existing redirects even when a requested redirect is missin
     $deleted = app(SlugRedirectAdministration::class)->deleteMany([
         $ids[0],
         (string) Illuminate\Support\Str::uuid(),
+        'invalid-uuid',
         $ids[1],
         $ids[0],
     ]);
@@ -773,4 +775,93 @@ it('deletes distinct existing redirects even when a requested redirect is missin
     expect($deleted)->toBe(2)
         ->and(SlugRedirect::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
         ->and(SlugRedirect::query()->whereKey($ids[2])->exists())->toBeTrue();
+});
+
+it('records redirect usage through one atomic update without loading the model', function (): void {
+    $reference = Reference::factory()->create();
+    $redirect = SlugRedirect::query()->create([
+        'redirectable_type' => $reference->getMorphClass(),
+        'redirectable_id' => $reference->getKey(),
+        'source_slug' => 'previous-reference',
+        'source_path' => '/references/previous-reference',
+        'destination_slug' => $reference->slug,
+        'destination_path' => route('references.show', $reference, false),
+        'redirect_count' => 7,
+    ]);
+
+    $connection = $redirect->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        app(App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle((string) $redirect->getKey());
+        $queries = $connection->getQueryLog();
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    expect($queries)->toHaveCount(1)
+        ->and(strtolower($queries[0]['query']))->toStartWith('update')
+        ->and($redirect->fresh()->redirect_count)->toBe(8)
+        ->and($redirect->fresh()->last_redirected_at)->not->toBeNull();
+});
+
+it('rejects malformed redirect subjects and overlong slugs at the administration boundary', function (): void {
+    $reference = Reference::query()->create([
+        'title' => 'Redirect validation subject',
+        'type' => 'book',
+        'status' => 'verified',
+    ]);
+    $administration = app(SlugRedirectAdministration::class);
+    $count = SlugRedirect::query()->count();
+
+    expect(fn () => $administration->create('reference', 'not-a-uuid', 'old-slug'))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $administration->create('reference', (string) $reference->getKey(), str_repeat('a', 256)))
+        ->toThrow(ValidationException::class)
+        ->and(SlugRedirect::query()->count())->toBe($count)
+        ->and(SlugRedirectForm::redirectableOptionLabel('reference', 'not-a-uuid'))->toBeNull()
+        ->and(SlugRedirectForm::redirectableOptionLabel('reference', [(string) $reference->getKey()]))->toBeNull();
+});
+
+it('rejects malformed single redirect mutation identifiers before database queries', function (): void {
+    $commands = app(SlugRedirectAdministration::class);
+
+    expect(fn () => $commands->delete('invalid'))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $commands->update('invalid', 'institution', null, 'old-slug'))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+    app(App\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction::class)->handle('institution', 'invalid');
+
+    expect(app(App\Features\SlugRedirects\Actions\RecordSlugRedirectAction::class)->handle('institution', 'invalid', 'new-slug', 'old-slug'))->toBeFalse();
+});
+
+it('ignores malformed redirect usage identifiers without querying the database', function (): void {
+    $connection = (new SlugRedirect)->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        app(App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle('invalid');
+        expect($connection->getQueryLog())->toBeEmpty();
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+});
+
+it('rejects vetoed administrative slug redirect creation', function (): void {
+    $reference = Reference::query()->create([
+        'title' => 'Redirect persistence subject',
+        'type' => 'book',
+        'status' => 'verified',
+    ]);
+    $count = SlugRedirect::query()->count();
+    Illuminate\Support\Facades\Event::listen('eloquent.creating: '.SlugRedirect::class, static fn (SlugRedirect $redirect): ?bool => $redirect->source_slug === 'vetoed-old-slug' ? false : null);
+
+    expect(fn () => app(SlugRedirectAdministration::class)->create('reference', (string) $reference->getKey(), 'vetoed-old-slug'))
+        ->toThrow(RuntimeException::class, 'Slug redirect creation was cancelled.')
+        ->and(SlugRedirect::query()->count())->toBe($count);
 });

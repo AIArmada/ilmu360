@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Feedback\Notifications;
 
+use App\Features\Feedback\Enums\AppFeedbackStatus;
 use App\Features\Feedback\Models\AppFeedback;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -45,7 +46,7 @@ class AppFeedbackTriagedNotification extends Notification implements ShouldQueue
             ->greeting($this->greeting($notifiable))
             ->line(__('notifications.app_feedback.triaged.intro'))
             ->line(__('notifications.app_feedback.triaged.status', [
-                'status' => $this->feedback->status->getLabel(),
+                'status' => AppFeedbackStatus::Triaged->getLabel(),
             ]));
 
         return $message

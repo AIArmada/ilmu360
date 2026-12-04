@@ -56,10 +56,14 @@ final class SyncInstitutionVenuesAction
                 ]);
             }
 
-            DB::table('institution_venue')
-                ->where('institution_id', $institutionId)
-                ->when($venueIds !== [], fn ($query) => $query->whereNotIn('venue_id', $venueIds))
-                ->delete();
+            $current = DB::table('institution_venue')->where('institution_id', $institutionId)->pluck('venue_id')->all();
+
+            foreach (array_chunk(array_values(array_diff($current, $venueIds)), 500) as $batch) {
+                DB::table('institution_venue')
+                    ->where('institution_id', $institutionId)
+                    ->whereIn('venue_id', $batch)
+                    ->delete();
+            }
 
             foreach ($normalized as $link) {
                 $this->addLink->handle(
@@ -101,13 +105,13 @@ final class SyncInstitutionVenuesAction
                 ]);
             }
 
-            if (in_array($venueId, $seenVenues, true)) {
+            if (isset($seenVenues[$venueId])) {
                 throw ValidationException::withMessages([
                     "venues.{$index}.venue_id" => __('The venue is linked more than once.'),
                 ]);
             }
 
-            $seenVenues[] = $venueId;
+            $seenVenues[$venueId] = true;
 
             $role = $link['role'] ?? null;
 
@@ -151,17 +155,14 @@ final class SyncInstitutionVenuesAction
 
         if ($seenVenues !== []) {
             $venueModel = MorphModelResolver::resolve('venue');
-            $existingIds = $venueModel::query()
-                ->whereKey($seenVenues)
-                ->pluck('id')
-                ->all();
+            foreach (array_chunk(array_keys($seenVenues), 500) as $batch) {
+                $existingIds = $venueModel::query()->whereKey($batch)->pluck('id')->all();
 
-            $missing = array_diff($seenVenues, array_map(strval(...), $existingIds));
-
-            if ($missing !== []) {
-                throw ValidationException::withMessages([
-                    'venues.0.venue_id' => __('The selected venue is invalid.'),
-                ]);
+                if (count($existingIds) !== count($batch)) {
+                    throw ValidationException::withMessages([
+                        'venues.0.venue_id' => __('The selected venue is invalid.'),
+                    ]);
+                }
             }
         }
 

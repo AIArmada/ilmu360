@@ -15,6 +15,7 @@ use App\Features\Persons\Api\PersonLookup;
 use App\Features\References\Api\ReferenceLookup;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Membership subject catalog root adapter.
@@ -60,6 +61,10 @@ final readonly class EloquentMembershipSubjectCatalog implements MembershipSubje
 
     public function find(MemberSubjectType $subjectType, string $subjectId): ?MembershipSubject
     {
+        if (! Str::isUuid($subjectId)) {
+            return null;
+        }
+
         return match ($subjectType) {
             MemberSubjectType::Institution => $this->fromSummary($subjectType, $this->institutions->find($subjectId)),
             MemberSubjectType::Person => $this->fromSummary($subjectType, $this->persons->find($subjectId)),
@@ -75,19 +80,22 @@ final readonly class EloquentMembershipSubjectCatalog implements MembershipSubje
      */
     public function applicationSubjects(MemberSubjectType $subjectType, array $ids): array
     {
-        $summaries = match ($subjectType) {
-            MemberSubjectType::Institution => $this->institutions->summariesByIds($ids),
-            MemberSubjectType::Person => $this->persons->summariesByIds($ids),
-            default => [],
-        };
-
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
         $subjects = [];
 
-        foreach ($summaries as $id => $summary) {
-            $subject = $this->fromSummary($subjectType, $summary);
+        foreach (array_chunk($ids, 500) as $batch) {
+            $summaries = match ($subjectType) {
+                MemberSubjectType::Institution => $this->institutions->summariesByIds($batch),
+                MemberSubjectType::Person => $this->persons->summariesByIds($batch),
+                default => [],
+            };
 
-            if ($subject instanceof MembershipSubject) {
-                $subjects[$id] = $subject;
+            foreach ($summaries as $id => $summary) {
+                $subject = $this->fromSummary($subjectType, $summary);
+
+                if ($subject instanceof MembershipSubject) {
+                    $subjects[$id] = $subject;
+                }
             }
         }
 
@@ -154,6 +162,10 @@ final readonly class EloquentMembershipSubjectCatalog implements MembershipSubje
 
     private function fromEvent(string $subjectId): ?MembershipSubject
     {
+        if (! Str::isUuid($subjectId)) {
+            return null;
+        }
+
         $modelClass = MorphModelResolver::resolve('event');
         $event = $modelClass::query()->find($subjectId);
 

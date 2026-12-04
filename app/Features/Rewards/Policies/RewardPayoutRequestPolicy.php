@@ -23,7 +23,7 @@ class RewardPayoutRequestPolicy
 
     public function view(AccountActor $user, RewardPayoutRequest $request): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -75,7 +75,7 @@ class RewardPayoutRequestPolicy
 
     private function canOperate(AccountActor $user, mixed $recipientType, mixed $recipientId): bool
     {
-        if (! $user->hasAnyRole(['super_admin', 'admin'])) {
+        if (! $user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return false;
         }
 

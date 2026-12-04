@@ -551,3 +551,18 @@ it('lets later warmers run when GPS returns a malformed zone', function () {
 
     Log::shouldHaveReceived('warning', ['GPS zone lookup returned a malformed zone.', Mockery::any()]);
 });
+
+it('does not send invalid GPS coordinates to the zone provider', function (float $latitude, float $longitude): void {
+    Http::fake();
+
+    new ResolveGpsZone($latitude, $longitude)->handle(app(Factory::class), app(JakimZoneResolver::class));
+
+    Http::assertNothingSent();
+})->with([
+    [91.0, 101.0],
+    [-91.0, 101.0],
+    [3.0, 181.0],
+    [3.0, -181.0],
+    [INF, 101.0],
+    [3.0, NAN],
+]);

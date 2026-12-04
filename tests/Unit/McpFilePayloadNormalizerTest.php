@@ -322,3 +322,57 @@ it('rejects oversized base64 inputs before decoding', function (): void {
         ],
     ))->toThrow(ValidationException::class, 'The MCP file descriptor exceeds the maximum upload size.');
 });
+
+it('rejects a remote response exceeding the upload limit even without content length', function (): void {
+    Http::fake([
+        'https://example.com/large.png' => Http::response(str_repeat('x', 1025), 200, [
+            'Content-Type' => 'image/png',
+        ]),
+    ]);
+
+    expect(fn () => app(McpFilePayloadNormalizer::class)->normalize(
+        payload: [
+            'avatar' => [
+                'filename' => 'large.png',
+                'content_url' => 'https://example.com/large.png',
+            ],
+        ],
+        mediaFieldContracts: [
+            'avatar' => ['type' => 'file', 'max_file_size_kb' => 1],
+        ],
+    ))->toThrow(ValidationException::class, 'The MCP file descriptor exceeds the maximum upload size.');
+});
+
+it('tracks every temporary path for multi-file normalization and removes staged files', function (): void {
+    $normalizer = app(McpFilePayloadNormalizer::class);
+    $result = $normalizer->normalize([
+        'gallery' => [
+            ['filename' => 'audit-one.png', 'content_base64' => base64_encode('first'), 'mime_type' => 'image/png'],
+            ['filename' => 'audit-two.png', 'content_base64' => base64_encode('second'), 'mime_type' => 'image/png'],
+        ],
+    ], ['gallery' => ['type' => 'array<file>', 'max_files' => 2, 'accepted_mime_types' => ['image/png']]]);
+
+    try {
+        expect($result['temporary_paths'])->toHaveCount(2)
+            ->and($result['payload']['gallery'])->toHaveCount(2)
+            ->and($result['temporary_paths'])->each->toBeFile();
+    } finally {
+        $normalizer->cleanup($result['temporary_paths']);
+    }
+
+    expect($result['temporary_paths'])->each->not->toBeFile();
+});
+
+it('cleans a staged file when a later descriptor in the same array fails', function (): void {
+    $directory = storage_path('app/tmp/mcp-uploads');
+    $before = glob($directory.'/*-audit-cleanup-regression.png') ?: [];
+
+    expect(fn () => app(McpFilePayloadNormalizer::class)->normalize([
+        'gallery' => [
+            ['filename' => 'audit-cleanup-regression.png', 'content_base64' => base64_encode('first'), 'mime_type' => 'image/png'],
+            ['filename' => 'invalid.png'],
+        ],
+    ], ['gallery' => ['type' => 'array<file>', 'max_files' => 2, 'accepted_mime_types' => ['image/png']]]))
+        ->toThrow(ValidationException::class)
+        ->and(glob($directory.'/*-audit-cleanup-regression.png') ?: [])->toBe($before);
+});

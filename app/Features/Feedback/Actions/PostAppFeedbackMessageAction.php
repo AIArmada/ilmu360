@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 class PostAppFeedbackMessageAction
@@ -52,6 +53,8 @@ class PostAppFeedbackMessageAction
                 ->whereKey($feedback->getKey())
                 ->firstOrFail();
 
+            Gate::forUser($author)->authorize('reply', $lockedFeedback);
+
             if (! in_array($lockedFeedback->status, [AppFeedbackStatus::New, AppFeedbackStatus::Triaged], true)) {
                 throw ValidationException::withMessages([
                     'body' => __('app-feedback.validation.invalid_transition'),
@@ -68,7 +71,9 @@ class PostAppFeedbackMessageAction
                 'feedback_id' => $lockedFeedback->getKey(),
                 'author_id' => $author->actorId(),
             ]);
-            $message->save();
+            if (! $message->save()) {
+                throw new RuntimeException('Feedback message could not be saved.');
+            }
 
             return [$message, $lockedFeedback];
         });

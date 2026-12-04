@@ -1064,6 +1064,7 @@
                             :schedule-leaf="$siblingLeaf"
                             :saved-event-ids="$siblingSavedEventIds"
                             :is-going="$isGoing"
+                            :reactive-engagement="true"
                             signal-component="event_detail_related"
                             testid-prefix="event-detail-related-card"
                             :wire-key="'event-detail-related-'.$siblingLeaf->entityType().'-'.$siblingLeaf->id()"

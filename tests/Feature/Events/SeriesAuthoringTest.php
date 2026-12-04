@@ -182,7 +182,8 @@ it('deletes one series and its item and rule rows through the authoring boundary
 
     expect(app(SeriesAuthoring::class)->delete((string) $selected->getKey()))->toBeTrue()
         ->and(app(SeriesAuthoring::class)->delete((string) $selected->getKey()))->toBeFalse()
-        ->and(app(SeriesAuthoring::class)->delete((string) Str::uuid()))->toBeFalse();
+        ->and(app(SeriesAuthoring::class)->delete((string) Str::uuid()))->toBeFalse()
+        ->and(app(SeriesAuthoring::class)->delete('invalid'))->toBeFalse();
 
     $this->assertModelMissing($selected);
     $this->assertModelExists($survivor);
@@ -402,3 +403,56 @@ function seriesAuthoringChildCount(Series $series, string $table): int
         ->where('event_series_id', (string) $series->getKey())
         ->count();
 }
+
+it('rolls back series deletion when the model vetoes it', function (): void {
+    $series = Series::factory()->create();
+    seriesAuthoringInsertRows($series, items: 2, rules: 1);
+    Series::deleting(static fn (): bool => false);
+
+    expect(fn () => app(SeriesAuthoring::class)->delete((string) $series->getKey()))->toThrow(RuntimeException::class, 'vetoed')
+        ->and(seriesAuthoringChildCount($series, 'event_series_items'))->toBe(2)
+        ->and(seriesAuthoringChildCount($series, 'event_series_rules'))->toBe(1);
+    $this->assertModelExists($series);
+});
+
+it('does not change series media or attributes on a vetoed save', function (): void {
+    $series = Series::factory()->create();
+    $cover = $series->addMedia(fakeGeneratedImageUpload('existing.png', 800, 800))->toMediaCollection('cover');
+    $title = $series->title;
+    Series::saving(static fn (): bool => false);
+
+    expect(fn () => app(SeriesAuthoring::class)->save(['title' => 'Vetoed title', 'clear_cover' => true], (string) $series->getKey()))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and($series->fresh()->title)->toBe($title)
+        ->and($series->fresh()->getFirstMedia('cover')?->getKey())->toBe($cover->getKey());
+    Storage::disk($cover->disk)->assertExists($cover->getPathRelativeToRoot());
+});
+
+it('rejects event status and contribution persistence vetoes', function (): void {
+    $event = Event::factory()->create();
+    $original = $event->fresh()->getAttributes();
+    Event::saving(static fn (): bool => false);
+
+    expect(fn () => app(App\Features\Events\Persistence\EventStatusWriter::class)->apply($event, 'cancelled'))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and(fn () => app(App\Features\Events\Actions\Authoring\ApplyEventContributionAction::class)->handle((string) $event->getKey(), ['title' => 'Vetoed title']))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and($event->fresh()->getAttributes())->toBe($original);
+});
+
+it('rejects malformed series identifiers and language assignments without changing the series', function (): void {
+    $language = seriesAuthoringLanguage('ms', 'Malay');
+    $series = Series::factory()->create();
+    $series->languages()->sync([$language->getKey()]);
+    $authoring = app(SeriesAuthoring::class);
+    $title = (string) $series->title;
+
+    expect(fn () => $authoring->save(['title' => 'Invalid series'], 'invalid'))->toThrow(ValidationException::class);
+
+    foreach (['invalid', ['invalid'], [null], [$language->getKey(), 'invalid']] as $languages) {
+        expect(fn () => $authoring->save(['title' => 'Invalid update', 'languages' => $languages], (string) $series->getKey()))->toThrow(ValidationException::class);
+    }
+
+    expect($series->fresh()->title)->toBe($title)
+        ->and($series->languages()->pluck('languages.id')->all())->toBe([$language->getKey()]);
+});

@@ -120,3 +120,15 @@ it('copies staged media from disk into the target collection', function (): void
         ->and($media?->getCustomProperty('is_single'))->toBeTrue()
         ->and(Storage::disk('public')->exists('holding/staged-logo.png'))->toBeTrue();
 });
+
+it('rejects malformed contribution identifiers without executing UUID predicates', function (): void {
+    $reader = app(ContributionRequestReader::class);
+    $user = User::factory()->create();
+    $id = (string) $user->getKey();
+
+    expect($reader->requestIdsForProposer('invalid'))->toBeEmpty()
+        ->and($reader->requestIdsForReviewer('invalid'))->toBeEmpty()
+        ->and($reader->findRequestIdForProposer($id, 'invalid'))->toBeNull()
+        ->and($reader->pendingRequestIdForProposerAndEntity('invalid', 'institution', $id))->toBeNull()
+        ->and($reader->pendingRequestIdForEntity('institution', 'invalid'))->toBeNull();
+});

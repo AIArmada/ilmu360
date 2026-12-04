@@ -11,10 +11,17 @@ use App\Features\Reports\Contracts\ReportLifecycle;
 use App\Features\Reports\Models\Report;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Media\MediaEvidence;
+use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Signals\SignalRecorder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -27,6 +34,7 @@ class SubmitReportAction
         private readonly SignalRecorder $signals,
         private readonly MediaCollectionSync $mediaCollectionSync,
         private readonly ReportLifecycle $lifecycle,
+        private readonly ResolveReportCategoryOptionsAction $categoryOptions,
     ) {}
 
     /**
@@ -41,10 +49,44 @@ class SubmitReportAction
         ?Request $request = null,
         ?array $evidence = null,
     ): Report {
+        if (! Str::isUuid($subject->id)) {
+            throw ValidationException::withMessages(['entity_id' => __('The selected report entity is invalid.')]);
+        }
+
+        Validator::make([
+            'category' => $category,
+            'description' => $description,
+            'evidence' => $evidence,
+        ], [
+            'category' => ['required', Rule::in($this->categoryOptions->validKeys($subject->type->value))],
+            'description' => ['required_if:category,other', 'nullable', 'string', 'max:2000'],
+            'evidence' => ['nullable', 'array', 'max:'.MediaEvidence::MAX_FILES],
+            'evidence.*' => ['file', MediaEvidence::mimeRule(), 'max:'.MediaEvidence::maxFileSizeKb()],
+        ])->validate();
+
+        return DB::transaction(function () use ($subject, $reporter, $reporterFingerprint, $category, $description, $request, $evidence): Report {
+            $subjectClass = MorphModelResolver::resolve($subject->type->value);
+            $subjectClass::query()->whereKey($subject->id)->lockForUpdate()->firstOrFail();
+
+            return $this->submitLocked($subject, $reporter, $reporterFingerprint, $category, $description, $request, $evidence);
+        });
+    }
+
+    /** @param array<int, UploadedFile>|null $evidence */
+    private function submitLocked(ReportSubject $subject, ?AccountActor $reporter, string $reporterFingerprint, string $category, ?string $description, ?Request $request, ?array $evidence): Report
+    {
         $existingReport = Report::query()
             ->where('entity_type', $subject->type->value)
             ->where('entity_id', $subject->id)
-            ->where('reporter_fingerprint', $reporterFingerprint)
+            ->where(function (Builder $query) use ($reporterFingerprint, $reporter): void {
+                $query->where('reporter_fingerprint', $reporterFingerprint);
+
+                if ($reporter instanceof AccountActor) {
+                    $query->orWhere(fn (Builder $account) => $account
+                        ->where('reporter_type', $reporter->actorType())
+                        ->where('reporter_id', $reporter->actorId()));
+                }
+            })
             ->where('created_at', '>=', now()->subDay())
             ->exists();
 
@@ -63,6 +105,7 @@ class SubmitReportAction
         ]);
 
         $this->lifecycle->persist($report);
+        $this->mediaCollectionSync->syncMultiple($report, $evidence, MediaEvidence::COLLECTION);
 
         $signalRequest = $request ?? request();
         $signalUser = $signalRequest->user();
@@ -88,8 +131,6 @@ class SubmitReportAction
 
         $this->checkEscalationThreshold($subject);
 
-        $this->mediaCollectionSync->syncMultiple($report, $evidence, MediaEvidence::COLLECTION);
-
         return $report;
     }
 
@@ -104,6 +145,10 @@ class SubmitReportAction
 
     private function checkEscalationThreshold(ReportSubject $subject): void
     {
+        if ($subject->type !== ReportSubjectType::Event) {
+            return;
+        }
+
         $recentReportCount = Report::query()
             ->where('entity_type', $subject->type->value)
             ->where('entity_id', $subject->id)
@@ -112,7 +157,7 @@ class SubmitReportAction
             ->distinct()
             ->count('reporter_fingerprint');
 
-        if ($recentReportCount < 2 || $subject->type !== ReportSubjectType::Event) {
+        if ($recentReportCount < 2) {
             return;
         }
 

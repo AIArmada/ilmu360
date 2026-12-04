@@ -13,6 +13,7 @@ use App\Features\Reports\Api\ReportSubject;
 use App\Features\Reports\Api\ReportSubjectPresentation;
 use App\Features\Reports\Api\ReportSubjectResolver;
 use App\Features\Reports\Api\ReportSubjectType;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /** Application adapter composing independently-owned report subjects. */
@@ -53,7 +54,7 @@ final readonly class CompositeReportSubjectResolver implements ReportSubjectReso
     public function find(string $typeKey, string $entityId): ?ReportSubject
     {
         $type = ReportSubjectType::tryFrom($typeKey);
-        if (! $type instanceof ReportSubjectType || trim($entityId) === '') {
+        if (! $type instanceof ReportSubjectType || ! Str::isUuid($entityId)) {
             return null;
         }
 
@@ -72,10 +73,20 @@ final readonly class CompositeReportSubjectResolver implements ReportSubjectReso
      */
     public function findMany(string $typeKey, array $ids): array
     {
-        $ids = array_values(array_unique(array_filter($ids, static fn (string $id): bool => \Illuminate\Support\Str::isUuid($id))));
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
 
         if ($ids === []) {
             return [];
+        }
+
+        if (count($ids) > 500) {
+            $subjects = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $subjects += $this->findMany($typeKey, $batch);
+            }
+
+            return $subjects;
         }
 
         return match (ReportSubjectType::tryFrom($typeKey)) {

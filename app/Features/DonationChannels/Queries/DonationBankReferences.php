@@ -23,6 +23,6 @@ final readonly class DonationBankReferences
 
     public function exists(DonationBank $bank): bool
     {
-        return $this->count($bank) > 0;
+        return $bank->referencedChannels()->exists();
     }
 }

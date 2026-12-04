@@ -2,6 +2,7 @@
 
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
@@ -15,7 +16,9 @@ use App\Features\Events\EntryPoints\Livewire\Pages\Occurrence;
 use App\Features\Events\EntryPoints\Livewire\Pages\Session;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
+use App\Features\Events\Queries\Postgres\EventHomepageAndCollectionQueries;
 use App\Features\Events\Queries\PostgresEventDiscovery;
+use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\EntryPoints\Livewire\Pages\Show;
@@ -734,4 +737,34 @@ it('denies occurrence and session Livewire actions when the selected public sche
 
     $occurrence->updateQuietly(['visibility' => 'private']);
     $datePage->call('toggleGoing')->assertStatus(404);
+});
+
+it('uses public occurrences for public end instants and institution counts', function (): void {
+    $institution = Institution::factory()->create();
+    $public = Event::factory()->create([
+        'institution_id' => $institution->getKey(),
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    EventOccurrence::factory()->create([
+        'event_id' => $public->getKey(),
+        'starts_at' => now()->subDays(2),
+        'ends_at' => now()->subDay(),
+        'status' => 'draft',
+        'visibility' => 'private',
+    ]);
+    $hidden = Event::factory()->create([
+        'institution_id' => $institution->getKey(),
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $hidden->occurrences()->update(['visibility' => 'private']);
+    $queries = app(EventHomepageAndCollectionQueries::class);
+
+    expect(Event::query()->whereKey([$public->getKey(), $hidden->getKey()])->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), '>=', now())->pluck('id')->all())->toBe([$public->getKey()])
+        ->and($queries->institutionEventStats([(string) $institution->getKey()])[(string) $institution->getKey()]['public'])->toBe(1);
 });

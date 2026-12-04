@@ -20,7 +20,6 @@ class ProductionSeeder extends Seeder
             RoleSeeder::class,
             ScopedMemberRolesSeeder::class,
             LanguageSeeder::class,
-            UserSeeder::class,
             FacilityTypeSeeder::class,
             VenueSpaceTypeSeeder::class,
             SpaceSeeder::class,

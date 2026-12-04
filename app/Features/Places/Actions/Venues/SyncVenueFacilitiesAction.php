@@ -63,6 +63,8 @@ final readonly class SyncVenueFacilitiesAction
         $synced = 0;
 
         DB::transaction(function () use ($venue, $facilities, $types, &$synced): void {
+            Venue::query()->whereKey($venue->getKey())->lockForUpdate()->firstOrFail();
+
             $existing = VenueFacility::query()
                 ->where('venue_id', $venue->getKey())
                 ->whereNull('venue_space_id')

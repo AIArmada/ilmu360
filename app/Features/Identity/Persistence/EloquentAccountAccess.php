@@ -16,6 +16,8 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Features;
+use RuntimeException;
 
 final readonly class EloquentAccountAccess implements AccountAccess
 {
@@ -27,12 +29,24 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function create(array $attributes): AccountProfile
     {
-        return $this->profileOrFail((string) User::query()->create($attributes)->getKey());
+        $user = new User($attributes);
+
+        if (! $user->save()) {
+            throw new RuntimeException('Account creation was vetoed.');
+        }
+
+        return $this->profileOrFail((string) $user->getKey());
     }
 
     public function findByEmail(string $email): ?AccountProfile
     {
-        $user = User::query()->where('email', $email)->first();
+        $matches = User::query()->whereRaw('lower(trim(email)) = ?', [strtolower(trim($email))])->limit(2)->get();
+
+        if ($matches->count() > 1) {
+            throw ValidationException::withMessages(['provider' => __('This email cannot be linked automatically. Sign in to your existing account and verify your email first.')]);
+        }
+
+        $user = $matches->first();
 
         return $user instanceof User
             ? $this->accounts->profile((string) $user->getKey())
@@ -51,13 +65,23 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
         return new AccountSession(
             accountId: (string) $user->getKey(),
-            accessToken: $this->settings->createToken((string) $user->getKey(), $deviceName),
+            accessToken: $this->issueToken((string) $user->getKey(), $deviceName),
         );
     }
 
     public function issueToken(string $accountId, string $deviceName): string
     {
-        return $this->settings->createToken($accountId, $deviceName);
+        return (new User)->getConnection()->transaction(function () use ($accountId, $deviceName): string {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+
+            if (Features::enabled(Features::twoFactorAuthentication()) && $user->hasEnabledTwoFactorAuthentication()) {
+                throw ValidationException::withMessages([
+                    'two_factor_required' => [__('Two-factor authentication is required.')],
+                ]);
+            }
+
+            return $this->settings->createToken($accountId, $deviceName);
+        });
     }
 
     public function dispatchRegistered(string $accountId): void
@@ -76,7 +100,11 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function markEmailVerified(string $accountId): void
     {
-        $this->user($accountId)->markEmailAsVerified();
+        $user = $this->user($accountId);
+
+        if (! $user->hasVerifiedEmail() && ! $user->markEmailAsVerified()) {
+            throw new RuntimeException('Email verification was not persisted.');
+        }
     }
 
     public function sendEmailVerification(string $accountId): void
@@ -93,21 +121,30 @@ final readonly class EloquentAccountAccess implements AccountAccess
     {
         $user = $this->user($accountId);
 
-        $this->persistResetPasswordForUser($user, $password);
-
-        $user->forceFill([
+        if (! $user->forceFill([
+            'password' => $password,
             'remember_token' => Str::random(60),
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Account password reset was vetoed.');
+        }
 
+        $this->recordPasswordReset($user);
         event(new PasswordReset($user));
     }
 
     private function persistResetPasswordForUser(User $user, string $password): void
     {
-        $user->forceFill([
+        if (! $user->forceFill([
             'password' => $password,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Account password reset was vetoed.');
+        }
 
+        $this->recordPasswordReset($user);
+    }
+
+    private function recordPasswordReset(User $user): void
+    {
         $this->signals->record(
             eventName: 'auth.password_reset.completed',
             eventCategory: 'auth',
@@ -141,6 +178,6 @@ final readonly class EloquentAccountAccess implements AccountAccess
     private function profileOrFail(string $accountId): AccountProfile
     {
         return $this->accounts->profile($accountId)
-            ?? throw new \RuntimeException('The registered account could not be loaded.');
+            ?? throw new RuntimeException('The registered account could not be loaded.');
     }
 }

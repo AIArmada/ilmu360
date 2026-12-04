@@ -24,8 +24,10 @@ use App\Features\References\Api\ReferenceWorkflow;
 use App\Platform\Concurrency\MapsIdentityLock;
 use App\Platform\Media\MediaCollectionSync;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -72,10 +74,16 @@ class ApproveContributionRequestAction
                     throw new ContributionRequestNotPendingException('Only pending contribution requests can be approved.');
                 }
 
+                if (! $reviewer instanceof Authenticatable) {
+                    throw new AuthorizationException;
+                }
+
                 if ($request->type === ContributionRequestType::Update
                     && (string) $request->proposer_id === (string) $reviewer->getKey()) {
                     throw new AuthorizationException(__('A different reviewer must approve this update.'));
                 }
+
+                Gate::forUser($reviewer)->authorize('review', $request);
 
                 if ($request->type === ContributionRequestType::Create) {
                     $entity = $this->approveCreateRequest($request);
@@ -120,7 +128,18 @@ class ApproveContributionRequestAction
             });
         };
 
-        $runApproval = function () use ($request, $approve): void {
+        $runApproval = function () use ($request, $reviewer, $approve): void {
+            if (! $reviewer instanceof Authenticatable) {
+                throw new AuthorizationException;
+            }
+
+            if ($request->type === ContributionRequestType::Update
+                && (string) $request->proposer_id === (string) $reviewer->getKey()) {
+                throw new AuthorizationException(__('A different reviewer must approve this update.'));
+            }
+
+            Gate::forUser($reviewer)->authorize('review', $request);
+
             if ($request->subject_type !== ContributionSubjectType::Institution) {
                 $approve();
 
@@ -169,14 +188,16 @@ class ApproveContributionRequestAction
 
         $freshRequest = $request->fresh(['entity', 'proposer', 'reviewer']) ?? $request;
 
-        try {
-            $this->contributionRequestNotifications->notifyRequestApproved($freshRequest);
-        } catch (Throwable $exception) {
-            Log::warning('Contribution approval notification failed after commit.', [
-                'contribution_request_id' => (string) $freshRequest->getKey(),
-                'exception' => $exception,
-            ]);
-        }
+        DB::afterCommit(function () use ($freshRequest): void {
+            try {
+                $this->contributionRequestNotifications->notifyRequestApproved($freshRequest);
+            } catch (Throwable $exception) {
+                Log::warning('Contribution approval notification failed after commit.', [
+                    'contribution_request_id' => (string) $freshRequest->getKey(),
+                    'exception' => $exception,
+                ]);
+            }
+        });
 
         return $freshRequest;
     }
@@ -377,14 +398,16 @@ class ApproveContributionRequestAction
     {
         $now = now();
 
-        $request->forceFill([
+        if (! $request->forceFill([
             'reviewer_id' => $reviewer->getKey(),
             'reviewer_note' => $reviewerNote,
             'status' => ContributionRequestStatus::Approved,
             'reviewed_at' => $now,
             'approved_at' => $now,
             'last_state_change_at' => $now,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Contribution request state could not be saved.');
+        }
     }
 
     /** @param \App\Features\Contributions\Models\ContributionRequest $request */

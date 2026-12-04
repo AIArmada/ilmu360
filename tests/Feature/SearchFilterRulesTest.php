@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Features\Discovery\Api\SearchFilterKeys;
+use App\Features\Discovery\Api\SearchFilterNormalizer;
 use App\Features\Discovery\Api\SearchFilterRules;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
 use Illuminate\Support\Facades\Validator;
@@ -38,4 +39,21 @@ it('validates category ids from the supplied primitive filters', function (): vo
 
     expect($valid->passes())->toBeTrue()
         ->and($invalid->errors()->keys())->toContain('filters.event_category_ids.0');
+});
+
+it('normalizes malformed area assignments without retaining invalid keys or values', function (): void {
+    $normalizer = app(SearchFilterNormalizer::class);
+    $areaId = (string) Str::uuid();
+
+    expect($normalizer->normalizeForStorage([
+        'area_assignments' => [
+            'administrative_district' => $areaId,
+            'malformed' => ['nested'],
+            'invalid' => 'not-a-uuid',
+            '' => $areaId,
+            0 => $areaId,
+        ],
+    ]))->toBe(['area_assignments' => ['administrative_district' => $areaId]])
+        ->and($normalizer->normalizeForStorage(['area_assignments' => 'invalid']))->toBeNull()
+        ->and($normalizer->normalizeForStorage(['area_assignments' => ['invalid' => []]]))->toBeNull();
 });

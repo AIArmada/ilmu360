@@ -10,7 +10,7 @@ final class EventTermPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function view(User $user): bool

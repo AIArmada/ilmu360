@@ -17,17 +17,17 @@ class RewardFundingEntryPolicy
 {
     public function viewAny(AccountActor $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function view(AccountActor $user, RewardFundingEntry $entry): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function record(AccountActor $user, string $programId): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin'])
+        return $user->hasAnyGlobalRole(['super_admin', 'admin'])
             && Str::isUuid($programId)
             && RewardProgram::query()->whereKey($programId)->exists();
     }

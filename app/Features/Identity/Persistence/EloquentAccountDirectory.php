@@ -14,12 +14,14 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final class EloquentAccountDirectory implements AccountDirectory
 {
     public function resolveNotifiable(string $accountId): ?Authenticatable
     {
-        return User::query()->whereKey($accountId)->first();
+        return $this->findAccount($accountId);
     }
 
     public function maintainers(): array
@@ -34,17 +36,22 @@ final class EloquentAccountDirectory implements AccountDirectory
 
     public function exists(string $accountId): bool
     {
-        return User::query()->whereKey($accountId)->exists();
+        return Str::isUuid($accountId) && User::query()->whereKey($accountId)->exists();
     }
 
     public function profile(string $accountId): ?AccountProfile
     {
-        $user = User::query()->whereKey($accountId)->first();
+        $user = $this->findAccount($accountId);
 
         if (! $user instanceof User) {
             return null;
         }
 
+        return $this->profileFor($user);
+    }
+
+    private function profileFor(User $user): AccountProfile
+    {
         $createdAt = $user->getAttribute('created_at');
         $dateOfBirth = $user->getAttribute('date_of_birth');
         $emailVerifiedAt = $user->getAttribute('email_verified_at');
@@ -78,15 +85,9 @@ final class EloquentAccountDirectory implements AccountDirectory
 
     public function record(string $accountId): ?AccountRecord
     {
-        $user = User::query()->whereKey($accountId)->first();
+        $user = $this->findAccount($accountId);
 
         if (! $user instanceof User) {
-            return null;
-        }
-
-        $profile = $this->profile($accountId);
-
-        if (! $profile instanceof AccountProfile) {
             return null;
         }
 
@@ -94,9 +95,9 @@ final class EloquentAccountDirectory implements AccountDirectory
         $attributes = $user->withoutRelations()->toArray();
 
         return new AccountRecord(
-            profile: $profile,
+            profile: $this->profileFor($user),
             attributes: $attributes,
-            roles: $this->roles($accountId),
+            roles: $this->rolesFor($user),
         );
     }
 
@@ -105,12 +106,18 @@ final class EloquentAccountDirectory implements AccountDirectory
      */
     public function roles(string $accountId): array
     {
-        $user = User::query()->whereKey($accountId)->first();
+        $user = $this->findAccount($accountId);
 
         if (! $user instanceof User) {
             return [];
         }
 
+        return $this->rolesFor($user);
+    }
+
+    /** @return list<string> */
+    private function rolesFor(User $user): array
+    {
         return Authz::withScope(
             null,
             fn (): array => $user->getRoleNames()->sort()->values()->all(),
@@ -125,6 +132,10 @@ final class EloquentAccountDirectory implements AccountDirectory
 
     public function lockForUpdate(string $accountId): void
     {
+        if (! Str::isUuid($accountId)) {
+            throw (new ModelNotFoundException)->setModel(User::class, [$accountId]);
+        }
+
         User::query()->whereKey($accountId)->lockForUpdate()->firstOrFail();
     }
 
@@ -145,6 +156,11 @@ final class EloquentAccountDirectory implements AccountDirectory
         );
 
         return $accounts;
+    }
+
+    private function findAccount(string $accountId): ?User
+    {
+        return Str::isUuid($accountId) ? User::query()->whereKey($accountId)->first() : null;
     }
 
     private function nullableString(mixed $value): ?string

@@ -82,7 +82,7 @@ abstract class SubjectMembersRelationManager extends MembersRelationManager
         $actor = Filament::auth()->user();
 
         return $actor instanceof User
-            && $actor->hasRole('super_admin')
+            && $actor->hasAnyGlobalRole(['super_admin'])
             && $this->canMutate()
             && ! $this->hasOwner($this->getOwnerRecord());
     }

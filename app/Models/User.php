@@ -304,6 +304,33 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
     }
 
     #[\Override]
+    public function markEmailAsVerified(): bool
+    {
+        $email = $this->getEmailForVerification();
+
+        if (! is_string($email) || trim($email) === '') {
+            return false;
+        }
+
+        return $this->getConnection()->transaction(function () use ($email): bool {
+            $current = static::query()->lockForUpdate()->find($this->getKey());
+
+            if (! $current instanceof self || $current->getEmailForVerification() !== $email || $current->hasVerifiedEmail()) {
+                return false;
+            }
+
+            if (! $current->forceFill(['email_verified_at' => $current->freshTimestamp()])->save()) {
+                return false;
+            }
+
+            $this->setAttribute('email_verified_at', $current->getAttribute('email_verified_at'));
+            $this->syncOriginalAttribute('email_verified_at');
+
+            return true;
+        });
+    }
+
+    #[\Override]
     public function sendEmailVerificationNotification(): void
     {
         if (! is_string($this->email) || trim($this->email) === '') {
@@ -383,11 +410,28 @@ class User extends Authenticatable implements AccountActor, AuditableContract, C
         return $this->hasAdminMcpAccess() || $this->hasMemberMcpAccess();
     }
 
+    public function canBeManagedBy(self $actor): bool
+    {
+        return ! $this->globalRoles()->where('name', 'super_admin')->exists()
+            || $actor->globalRoles()->where('name', 'super_admin')->exists();
+    }
+
+    public function canBeImpersonated(): bool
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof self && $this->canBeManagedBy($actor);
+    }
+
+    /** @param list<string> $roles */
+    public function hasAnyGlobalRole(array $roles): bool
+    {
+        return $this->globalRoles()->whereIn('name', $roles)->exists();
+    }
+
     public function hasGlobalAdminAccess(): bool
     {
-        return $this->globalRoles()
-            ->whereIn('name', ['super_admin', 'admin'])
-            ->exists();
+        return $this->hasAnyGlobalRole(['super_admin', 'admin']);
     }
 
     public function canPublishDirectoryUpdates(): bool

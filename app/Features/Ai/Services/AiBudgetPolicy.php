@@ -30,10 +30,6 @@ final readonly class AiBudgetPolicy implements AiBudget
             return new AiBudgetDecision('deny', 'usage_tracking_disabled');
         }
 
-        if (strtoupper((string) config('ai.usage_tracking.currency', 'USD')) !== 'USD') {
-            return new AiBudgetDecision('deny', 'unsupported_budget_currency');
-        }
-
         $reservedCost = AiBudgetAmount::reservationCost($estimatedCostUsd);
 
         if ($reservedCost === null) {

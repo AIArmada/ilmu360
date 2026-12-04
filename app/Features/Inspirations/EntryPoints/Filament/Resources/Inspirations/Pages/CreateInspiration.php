@@ -15,6 +15,9 @@ class CreateInspiration extends CreateRecord
     protected static string $resource = InspirationResource::class;
 
     #[\Override]
+    protected ?bool $hasDatabaseTransactions = true;
+
+    #[\Override]
     protected function handleRecordCreation(array $data): Model
     {
         return app(SaveInspirationAction::class)->handle($data);

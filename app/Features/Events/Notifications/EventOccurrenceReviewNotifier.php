@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Notifications;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Contacting\Enums\ContactMethodType;
-use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Contracts\OccurrenceReviewNotifier;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -27,27 +27,29 @@ final readonly class EventOccurrenceReviewNotifier implements OccurrenceReviewNo
         ?string $reason,
         ?string $note,
     ): void {
-        $submission = EventSubmission::query()->findOrFail($submissionId);
-        $event = Event::query()->findOrFail($eventId);
-        $occurrence = EventOccurrence::query()->findOrFail($occurrenceId);
-        $notification = new EventOccurrenceReviewedNotification($event, $occurrence, $approved, $reason, $note);
+        DB::afterCommit(function () use ($submissionId, $eventId, $occurrenceId, $approved, $reason, $note): void {
+            $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->firstOrFail();
 
-        DB::afterCommit(function () use ($submission, $notification): void {
-            $submitter = $submission->submitter;
+            OwnerContext::withOwner($event->owner, function () use ($event, $submissionId, $occurrenceId, $approved, $reason, $note): void {
+                $submission = EventSubmission::query()->where('event_id', $event->getKey())->findOrFail($submissionId);
+                $occurrence = $event->occurrences()->findOrFail($occurrenceId);
+                $notification = new EventOccurrenceReviewedNotification($event, $occurrence, $approved, $reason, $note);
+                $submitter = $submission->submitter;
 
-            if ($submitter instanceof User) {
-                $submitter->notify($notification);
+                if ($submitter instanceof User) {
+                    $submitter->notify($notification);
 
-                return;
-            }
+                    return;
+                }
 
-            $email = $submission->contactMethods()
-                ->where('type', ContactMethodType::Email->value)
-                ->value('value');
+                $email = $submission->contactMethods()
+                    ->where('type', ContactMethodType::Email->value)
+                    ->value('value');
 
-            if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
-                Notification::route('mail', $email)->notify($notification);
-            }
+                if (is_string($email) && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
+                    Notification::route('mail', $email)->notify($notification);
+                }
+            });
         });
     }
 }

@@ -19,6 +19,7 @@ use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 
 final readonly class MemberPermissionGate implements MemberPermissions, MembershipPermissionEvaluator
 {
@@ -177,7 +178,7 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
         MemberSubjectType $subjectType,
         string $subjectId,
     ): bool {
-        $account = User::query()->find($accountId);
+        $account = Str::isUuid($accountId) ? User::query()->find($accountId) : null;
 
         if (! $account instanceof User || ! $this->subjectExists($subjectType, $subjectId)) {
             return false;
@@ -196,10 +197,10 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
 
     public function canThroughPersonSubject(string $accountId, string $permission, string $eventId): bool
     {
-        $account = User::query()->find($accountId);
+        $account = Str::isUuid($accountId) ? User::query()->find($accountId) : null;
         $roles = $this->eligiblePersonScopeRoles($permission);
 
-        if (! $account instanceof User || $roles === []) {
+        if (! $account instanceof User || $roles === [] || ! Str::isUuid($eventId)) {
             return false;
         }
 
@@ -221,7 +222,7 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
         string $permission,
         MemberSubjectType $subjectType,
     ): bool {
-        $account = User::query()->find($accountId);
+        $account = Str::isUuid($accountId) ? User::query()->find($accountId) : null;
 
         if (! $account instanceof User) {
             return false;
@@ -318,6 +319,10 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
 
     private function subjectExists(MemberSubjectType $subjectType, string $subjectId): bool
     {
+        if (! Str::isUuid($subjectId)) {
+            return false;
+        }
+
         return match ($subjectType) {
             MemberSubjectType::Institution => $this->institutions()->exists($subjectId),
             MemberSubjectType::Person => $this->persons()->exists($subjectId),
@@ -384,7 +389,13 @@ final readonly class MemberPermissionGate implements MemberPermissions, Membersh
         }
 
         /** @var Collection<int, User> $members */
-        $members = User::query()->whereKey($accountIds)->get();
+        $members = new Collection;
+
+        foreach (array_chunk(array_unique($accountIds), 500) as $batch) {
+            foreach (User::query()->whereKey($batch)->get() as $member) {
+                $members->push($member);
+            }
+        }
 
         return $members;
     }

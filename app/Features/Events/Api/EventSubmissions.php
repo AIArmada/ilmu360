@@ -163,6 +163,9 @@ interface EventSubmissions
     /** @return list<EventSubmissionCard> */
     public function plannerSubmissionsForAccount(string $accountId): array;
 
+    /** @return array{items: list<EventSubmissionCard>, total: int} */
+    public function plannerSubmissionPage(string $accountId, int $page, int $perPage): array;
+
     public function existsForSubmitter(string $eventId, string $accountId): bool;
 
     /**

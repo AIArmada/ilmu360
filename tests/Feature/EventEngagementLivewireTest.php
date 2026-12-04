@@ -18,8 +18,15 @@ it('toggles event saves via livewire actions', function () {
         ->test('pages.events.show', ['event' => $event])
         ->assertSet('isSaved', false);
 
+    $queries = [];
+    Illuminate\Support\Facades\DB::listen(function ($query) use (&$queries): void {
+        $queries[] = strtolower($query->sql);
+    });
+
     $component->call('toggleSave')
         ->assertSet('isSaved', true);
+
+    expect(collect($queries)->contains(fn (string $sql) => str_contains($sql, 'event_materials')))->toBeFalse();
 
     $this->assertDatabaseHas('engagement_bookmarks', [
         'bookmarker_type' => $user->getMorphClass(),

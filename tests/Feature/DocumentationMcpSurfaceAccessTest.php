@@ -204,6 +204,16 @@ it('reads and completes verified documentation URLs within the allowed MCP audie
         ->assertBadRequest()
         ->assertJsonPath('error.code', -32602);
 
+    foreach ([
+        ['session_id' => ['invalid']],
+        ['session' => ['id' => ['invalid']]],
+        ['session_id' => 'first', 'session' => ['id' => 'second']],
+    ] as $metadata) {
+        $rpc('resources/read', ['uri' => 'file://docs/ilmu360_mcp_'.$audience.'_agent_guide.md', '_meta' => $metadata])
+            ->assertBadRequest()
+            ->assertJsonPath('error.code', -32602);
+    }
+
     $rpc('resources/read', ['uri' => 'file://docs/ilmu360_mcp_'.$audience.'_agent_guide.md'])
         ->assertOk();
     $rpc('tools/call', ['name' => $audience.'-list-resources'])
@@ -308,3 +318,52 @@ it('caches searchable documentation by immutable release without crossing audien
     expect($library->searchForAudience(DocumentationLibrary::AUDIENCE_MCP_ADMIN, $query))->toBe($first)
         ->and(Illuminate\Support\Facades\Cache::has('documentation:search-body:'.hash('sha256', 'documentation-search-test-two|'.$path)))->toBeTrue();
 });
+
+it('isolates documentation preflight between accounts and explicit sessions', function (string $audience): void {
+    $first = $audience === 'admin' ? documentationMcpAdminUser() : documentationMcpMemberUser();
+    $second = $audience === 'admin' ? documentationMcpAdminUser() : documentationMcpMemberUser();
+    $ability = $audience === 'admin' ? McpTokenManager::ADMIN_ABILITY : McpTokenManager::MEMBER_ABILITY;
+    $firstToken = $first->createToken('preflight-first', [$ability])->plainTextToken;
+    $secondToken = $second->createToken('preflight-second', [$ability])->plainTextToken;
+    $session = (string) Str::uuid();
+
+    $call = function (string $token, string|array|null $sessionId) use ($audience) {
+        auth()->forgetGuards();
+
+        return $this->withToken($token)->postJson('/mcp/'.$audience, [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => [
+                'name' => $audience.'-list-resources',
+                'arguments' => [],
+                ...($sessionId !== null ? ['_meta' => is_array($sessionId) ? $sessionId : ['session' => ['id' => $sessionId]]] : []),
+            ],
+        ]);
+    };
+
+    $call($firstToken, $session)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, $session)->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+    $newSession = (string) Str::uuid();
+    $call($firstToken, ['session' => ['id' => $session], 'session_id' => $newSession])->assertBadRequest()->assertJsonPath('error.code', -32602);
+    $call($firstToken, $newSession)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, ['session' => ['id' => $newSession], 'session_id' => $newSession])->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+    $call($secondToken, $session)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, (string) Str::uuid())->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, null)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, null)->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+})->with(['admin', 'member']);
+
+it('rejects oversized documentation searches for both MCP audiences', function (string $audience): void {
+    $query = str_repeat('a', 1025);
+    $user = $audience === 'admin' ? documentationMcpAdminUser() : documentationMcpMemberUser();
+    $server = $audience === 'admin' ? AdminServer::class : MemberServer::class;
+    $tool = $audience === 'admin' ? AdminDocumentationSearchTool::class : MemberDocumentationSearchTool::class;
+
+    $server::actingAs($user)->tool($tool, ['query' => $query])->assertHasErrors();
+
+    $library = app(DocumentationLibrary::class);
+    $catalogAudience = $audience === 'admin' ? DocumentationLibrary::AUDIENCE_MCP_ADMIN : DocumentationLibrary::AUDIENCE_MCP_MEMBER;
+
+    expect($library->searchForAudience($catalogAudience, $query))->toBe(['results' => []]);
+})->with(['admin', 'member']);

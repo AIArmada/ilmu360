@@ -46,9 +46,6 @@ class RateLimitServiceProvider extends ServiceProvider
         // Report submission: 3 per hour per user/IP
         RateLimiter::for('reports', fn (Request $request) => Limit::perHour(3)->by($request->user()?->id ?: $request->ip()));
 
-        // GitHub issue reporting: 3 per hour per user/IP
-        RateLimiter::for('github-issues', fn (Request $request) => Limit::perHour(3)->by($request->user()?->id ?: $request->ip()));
-
         // Share tracking payloads can create guest-scoped affiliate records.
         RateLimiter::for('share-tracking', fn (Request $request) => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));
 
@@ -58,10 +55,10 @@ class RateLimitServiceProvider extends ServiceProvider
 
         // Native mobile telemetry is batched and may be sent frequently by iOS/Android clients.
         RateLimiter::for('mobile-telemetry', function (Request $request) {
-            $identifier = $request->user()?->id
-                ?: trim((string) $request->input('anonymous_id'))
-                ?: trim((string) $request->input('session_identifier'))
-                ?: $request->ip();
+            $actor = $request->user('sanctum');
+            $identifier = $actor !== null
+                ? 'account:'.$actor->getAuthIdentifier()
+                : 'ip:'.$request->ip();
 
             return Limit::perMinute(120)->by($identifier);
         });

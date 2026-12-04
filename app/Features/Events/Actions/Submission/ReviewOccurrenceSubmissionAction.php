@@ -20,6 +20,8 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -45,58 +47,67 @@ final readonly class ReviewOccurrenceSubmissionAction
         ?string $note = null,
     ): array {
         [$submission, $event, $occurrence] = $this->lockedSubmission($submissionId);
-        $this->assertPendingForApprovedParent($submission, $event, $occurrence);
 
-        if ($submission->submitter_type === $performedByType
-            && (string) $submission->submitter_id === $performedById) {
-            throw new AuthorizationException(__('A different reviewer must approve this update.'));
-        }
+        return OwnerContext::withOwner($event->owner, function () use ($submission, $event, $occurrence, $performedByType, $performedById, $note): array {
+            $this->assertPendingForApprovedParent($submission, $event, $occurrence);
 
-        $change = data_get($submission->submission_data, 'schedule_change');
-
-        if (is_array($change)) {
-            $this->applyScheduleChange($event, $occurrence, $change);
-        } else {
-            if ((string) $occurrence->status !== EventOccurrence::DRAFT) {
-                throw ValidationException::withMessages([
-                    'submission' => __('This occurrence is no longer awaiting review.'),
-                ]);
+            if ($submission->submitter_type === $performedByType
+                && (string) $submission->submitter_id === $performedById) {
+                throw new AuthorizationException(__('A different reviewer must approve this update.'));
             }
 
-            $requestedVisibility = data_get(
-                $occurrence->metadata,
-                'public_submission.requested_visibility',
-                $event->visibility instanceof \BackedEnum ? $event->visibility->value : (string) $event->visibility,
+            $change = data_get($submission->submission_data, 'schedule_change');
+
+            if (is_array($change)) {
+                $this->applyScheduleChange($event, $occurrence, $change);
+            } else {
+                if ((string) $occurrence->status !== EventOccurrence::DRAFT) {
+                    throw ValidationException::withMessages([
+                        'submission' => __('This occurrence is no longer awaiting review.'),
+                    ]);
+                }
+
+                $requestedVisibility = data_get(
+                    $occurrence->metadata,
+                    'public_submission.requested_visibility',
+                    $event->visibility instanceof \BackedEnum ? $event->visibility->value : (string) $event->visibility,
+                );
+                $visibility = in_array($requestedVisibility, [Event::PUBLIC, Event::UNLISTED, Event::PRIVATE], true)
+                    ? $requestedVisibility
+                    : Event::PUBLIC;
+
+                $occurrence->status->transitionTo(Scheduled::class);
+                if (! $occurrence->forceFill(['visibility' => $visibility])->save()) {
+                    throw new \RuntimeException('Occurrence approval save was vetoed.');
+                }
+
+                if ($event->occurrences()->whereState('status', Scheduled::class)->count() > 1) {
+                    if (! $event->forceFill(['schedule_kind' => ScheduleKind::CustomChain])->save()) {
+                        throw new \RuntimeException('Event schedule change was vetoed.');
+                    }
+                }
+            }
+
+            $submission->status->transitionTo(SubmissionApproved::class);
+            if (! $submission->forceFill([
+                'reviewed_at' => now(),
+                'review_notes' => $note,
+            ])->save()) {
+                throw new \RuntimeException('Occurrence submission review save was vetoed.');
+            }
+
+            $this->recordReview(
+                $submission,
+                $event,
+                $occurrence,
+                $performedByType,
+                $performedById,
+                'occurrence_approved',
+                $note,
             );
-            $visibility = in_array($requestedVisibility, [Event::PUBLIC, Event::UNLISTED, Event::PRIVATE], true)
-                ? $requestedVisibility
-                : Event::PUBLIC;
 
-            $occurrence->status->transitionTo(Scheduled::class);
-            $occurrence->forceFill(['visibility' => $visibility])->save();
-
-            if ($event->occurrences()->whereState('status', Scheduled::class)->count() > 1) {
-                $event->forceFill(['schedule_kind' => ScheduleKind::CustomChain])->save();
-            }
-        }
-
-        $submission->status->transitionTo(SubmissionApproved::class);
-        $submission->forceFill([
-            'reviewed_at' => now(),
-            'review_notes' => $note,
-        ])->save();
-
-        $this->recordReview(
-            $submission,
-            $event,
-            $occurrence,
-            $performedByType,
-            $performedById,
-            'occurrence_approved',
-            $note,
-        );
-
-        return $this->result($submission, $event, $occurrence);
+            return $this->result($submission, $event, $occurrence);
+        });
     }
 
     /**
@@ -110,38 +121,50 @@ final readonly class ReviewOccurrenceSubmissionAction
         string $note,
     ): array {
         [$submission, $event, $occurrence] = $this->lockedSubmission($submissionId);
-        $this->assertPendingForApprovedParent($submission, $event, $occurrence);
 
-        if (! is_array(data_get($submission->submission_data, 'schedule_change'))) {
-            if ((string) $occurrence->status !== EventOccurrence::DRAFT) {
-                throw ValidationException::withMessages([
-                    'submission' => __('This occurrence is no longer awaiting review.'),
-                ]);
+        return OwnerContext::withOwner($event->owner, function () use ($submission, $event, $occurrence, $performedByType, $performedById, $reason, $note): array {
+            $this->assertPendingForApprovedParent($submission, $event, $occurrence);
+
+            if ($submission->submitter_type === $performedByType
+                && (string) $submission->submitter_id === $performedById) {
+                throw new AuthorizationException(__('A different reviewer must reject this update.'));
             }
 
-            $occurrence->status->transitionTo(Archived::class);
-            $occurrence->forceFill(['status_reason' => $note])->save();
-        }
+            if (! is_array(data_get($submission->submission_data, 'schedule_change'))) {
+                if ((string) $occurrence->status !== EventOccurrence::DRAFT) {
+                    throw ValidationException::withMessages([
+                        'submission' => __('This occurrence is no longer awaiting review.'),
+                    ]);
+                }
 
-        $submission->status->transitionTo(SubmissionRejected::class);
-        $submission->forceFill([
-            'reviewed_at' => now(),
-            'review_reason' => $reason,
-            'review_notes' => $note,
-        ])->save();
+                $occurrence->status->transitionTo(Archived::class);
+                if (! $occurrence->forceFill(['status_reason' => $note])->save()) {
+                    throw new \RuntimeException('Occurrence rejection save was vetoed.');
+                }
+            }
 
-        $this->recordReview(
-            $submission,
-            $event,
-            $occurrence,
-            $performedByType,
-            $performedById,
-            'occurrence_rejected',
-            $note,
-            $reason,
-        );
+            $submission->status->transitionTo(SubmissionRejected::class);
+            if (! $submission->forceFill([
+                'reviewed_at' => now(),
+                'review_reason' => $reason,
+                'review_notes' => $note,
+            ])->save()) {
+                throw new \RuntimeException('Occurrence submission review save was vetoed.');
+            }
 
-        return $this->result($submission, $event, $occurrence);
+            $this->recordReview(
+                $submission,
+                $event,
+                $occurrence,
+                $performedByType,
+                $performedById,
+                'occurrence_rejected',
+                $note,
+                $reason,
+            );
+
+            return $this->result($submission, $event, $occurrence);
+        });
     }
 
     /** @param array<string, mixed> $change */
@@ -187,36 +210,45 @@ final readonly class ReviewOccurrenceSubmissionAction
      */
     private function lockedSubmission(string $submissionId): array
     {
-        /** @var PackageEventSubmission|null $lockedSubmission */
-        $lockedSubmission = EventModel::query('event_submission')
-            ->whereKey($submissionId)
-            ->lockForUpdate()
-            ->first();
-
-        if (! $lockedSubmission instanceof PackageEventSubmission) {
-            throw ValidationException::withMessages([
-                'submission' => __('This submission is no longer available.'),
-            ]);
+        if (! Str::isUuid($submissionId)) {
+            throw ValidationException::withMessages(['submission' => __('This submission is no longer available.')]);
         }
 
-        /** @var Event|null $event */
-        $event = EventModel::query('event')
-            ->whereKey($lockedSubmission->event_id)
-            ->lockForUpdate()
-            ->first();
-        /** @var EventOccurrence|null $occurrence */
-        $occurrence = EventModel::query('event_occurrence')
-            ->whereKey($lockedSubmission->event_occurrence_id)
-            ->lockForUpdate()
-            ->first();
+        $eventId = DB::table(EventModel::new('event_submission')->getTable())
+            ->where('id', $submissionId)
+            ->whereNotNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->value('event_id');
 
-        if (! $event instanceof Event || ! $occurrence instanceof EventOccurrence) {
-            throw ValidationException::withMessages([
-                'submission' => __('The event occurrence for this submission is no longer available.'),
-            ]);
+        if (! is_string($eventId) || ! Str::isUuid($eventId)) {
+            throw ValidationException::withMessages(['submission' => __('This submission is no longer available.')]);
         }
 
-        return [$lockedSubmission, $event, $occurrence];
+        $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->first();
+
+        if (! $event instanceof Event) {
+            throw ValidationException::withMessages(['submission' => __('The event occurrence for this submission is no longer available.')]);
+        }
+
+        return OwnerContext::withOwner($event->owner, function () use ($event, $submissionId): array {
+            $submission = EventModel::query('event_submission')
+                ->whereKey($submissionId)
+                ->where('event_id', $event->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $submission instanceof PackageEventSubmission) {
+                throw ValidationException::withMessages(['submission' => __('This submission is no longer available.')]);
+            }
+
+            $occurrence = $event->occurrences()->whereKey($submission->event_occurrence_id)->lockForUpdate()->first();
+
+            if (! $occurrence instanceof EventOccurrence) {
+                throw ValidationException::withMessages(['submission' => __('The event occurrence for this submission is no longer available.')]);
+            }
+
+            return [$submission, $event, $occurrence];
+        });
     }
 
     private function assertPendingForApprovedParent(
@@ -246,7 +278,7 @@ final readonly class ReviewOccurrenceSubmissionAction
         ?string $note,
         ?string $reason = null,
     ): void {
-        OwnerContext::withOwner(null, fn (): EventSubmissionLog => EventSubmissionLog::query()->create([
+        $log = EventSubmissionLog::query()->create([
             'event_submission_id' => $submission->getKey(),
             'action' => $action,
             'performed_by_type' => $performedByType,
@@ -257,7 +289,11 @@ final readonly class ReviewOccurrenceSubmissionAction
                 'event_occurrence_id' => (string) $occurrence->getKey(),
                 'reason_code' => $reason,
             ], static fn (mixed $value): bool => $value !== null),
-        ]));
+        ]);
+
+        if (! $log->exists) {
+            throw new \RuntimeException('Occurrence review log was vetoed.');
+        }
     }
 
     /**

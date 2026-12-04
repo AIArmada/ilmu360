@@ -11,6 +11,7 @@ use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class EventPassController extends Controller
@@ -19,7 +20,7 @@ class EventPassController extends Controller
     {
         $user = $request->user();
 
-        if (! $user instanceof User) {
+        if (! $user instanceof User || ! Str::isUuid($passId)) {
             abort(404);
         }
 

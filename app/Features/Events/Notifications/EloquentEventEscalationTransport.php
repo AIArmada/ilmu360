@@ -16,7 +16,7 @@ final readonly class EloquentEventEscalationTransport implements EventEscalation
     public function forRole(string $role): Collection
     {
         /** @var Collection<int, Authenticatable> $recipients */
-        $recipients = User::role($role)->get();
+        $recipients = User::query()->whereHas('globalRoles', fn ($query) => $query->where('name', $role))->get();
 
         return $recipients;
     }

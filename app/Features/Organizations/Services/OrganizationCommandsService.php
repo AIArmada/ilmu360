@@ -17,6 +17,8 @@ use App\Features\Organizations\Api\OrganizationCommands;
 use App\Features\Organizations\Api\OrganizationSummary;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -110,12 +112,20 @@ final readonly class OrganizationCommandsService implements OrganizationCommands
 
     private function organization(string $organizationId): Organization
     {
+        if (! Str::isUuid($organizationId)) {
+            throw (new ModelNotFoundException)->setModel(Organization::class, [$organizationId]);
+        }
+
         return Organization::query()->findOrFail($organizationId);
     }
 
     private function account(string $accountId): Model
     {
         $modelClass = MorphModelResolver::resolve('user');
+
+        if (! Str::isUuid($accountId)) {
+            throw (new ModelNotFoundException)->setModel($modelClass, [$accountId]);
+        }
 
         return $modelClass::query()->findOrFail($accountId);
     }

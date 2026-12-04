@@ -17,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Spatie\ModelStates\Transition;
-use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Throwable;
 
 class RemoderateEvent extends Transition implements HasColor, HasIcon, HasLabel
@@ -73,15 +72,10 @@ class RemoderateEvent extends Transition implements HasColor, HasIcon, HasLabel
                 }
 
                 try {
-                    $moderators = User::role(['moderator', 'admin', 'super_admin'])->get();
+                    $moderators = User::query()->whereHas('globalRoles', fn ($query) => $query->whereIn('name', ['moderator', 'admin', 'super_admin']))->get();
                     if ($moderators->isNotEmpty()) {
                         Notification::send($moderators, new EventSubmittedNotification($event));
                     }
-                } catch (RoleDoesNotExist $exception) {
-                    Log::warning('Could not notify moderators: roles not found', [
-                        'event_id' => $event->id,
-                        'exception' => $exception,
-                    ]);
                 } catch (Throwable $exception) {
                     Log::warning('Moderator re-moderation notification failed.', [
                         'event_id' => (string) $event->getKey(),

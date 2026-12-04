@@ -24,6 +24,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property array<string, mixed>|null $proposed_data
  * @property array<string, mixed>|null $original_data
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ContributionRequestFactory::class)]
 class ContributionRequest extends Model implements AuditableContract, HasMedia
 {
     public const string PENDING_COUNT_VERSION_KEY = 'nav_badge:contribution_requests:pending:version:v1';
@@ -133,10 +134,5 @@ class ContributionRequest extends Model implements AuditableContract, HasMedia
 
         static::saved(static fn () => app(CacheVersionStore::class)->bump(self::PENDING_COUNT_VERSION_KEY));
         static::deleted(static fn () => app(CacheVersionStore::class)->bump(self::PENDING_COUNT_VERSION_KEY));
-    }
-
-    protected static function newFactory(): ContributionRequestFactory
-    {
-        return ContributionRequestFactory::new();
     }
 }

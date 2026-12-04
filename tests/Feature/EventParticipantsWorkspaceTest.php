@@ -2,7 +2,11 @@
 
 use AIArmada\Events\Contracts\EventRefundEligibility;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
+use AIArmada\Membership\Actions\RemoveMemberAction;
+use AIArmada\Ticketing\Features\Passes\Models\Pass;
+use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use App\Features\Events\Models\Event;
+use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\Participants;
 use App\Features\Registration\Models\EventCheckin;
@@ -201,10 +205,18 @@ it('allows later attendance correction and protects identity lookup', function (
         ],
     ])->save();
 
+    $unrelated = Registration::factory()->for($event)
+        ->withPrimaryParticipant('Unrelated Metadata', 'unrelated@example.test')
+        ->create(['status' => 'confirmed']);
+    $unrelated->participants()->firstOrFail()->forceFill([
+        'metadata' => ['other' => ['lookup_hash' => ParticipantIdentity::lookupHash('900101145678')]],
+    ])->save();
+
     $component = Livewire::actingAs($staff)
         ->test(Participants::class, ['event' => $event])
         ->set('search', '900101145678')
         ->assertSee('Hana Identity')
+        ->assertDontSee('Unrelated Metadata')
         ->call('markParticipantAttendance', (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value)
         ->call('markParticipantAttendance', (string) $participant->getKey(), EventAttendanceStatus::NotRecorded->value);
 
@@ -230,4 +242,128 @@ it('does not allow an unrelated user to open the participant workspace', functio
     $this->actingAs($user)
         ->get(route('dashboard.events.participants', $event))
         ->assertForbidden();
+});
+
+it('returns the same staff check-in identity for repeated event-level writes', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Repeat Staff', 'repeat-staff@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+    $commands = app(AttendanceCommands::class);
+
+    $first = $commands->recordParticipantCheckIn((string) $event->getKey(), (string) $participant->getKey(), (string) $staff->getKey());
+    $second = $commands->recordParticipantCheckIn((string) $event->getKey(), (string) $participant->getKey(), (string) $staff->getKey());
+
+    expect($first['status'])->toBe('created')
+        ->and($second)->toBe(['status' => 'duplicate', 'checkin_id' => $first['checkin_id']])
+        ->and(EventAttendanceLog::query()->where('event_attendance_id', $first['checkin_id'])->count())->toBe(1);
+});
+
+it('does not attach an occurrence-specific pass to event-wide attendance', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Scoped Participant', 'scoped@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+    $occurrenceId = (string) $event->primaryOccurrence()->value('id');
+
+    $pass = Pass::factory()->forHost($event)->create([
+        'registration_type' => $registration->getMorphClass(),
+        'registration_id' => $registration->getKey(),
+        'occurrence_id' => $occurrenceId,
+    ]);
+    PassHolder::factory()->create([
+        'pass_id' => $pass->getKey(),
+        'holder_type' => $participant->getMorphClass(),
+        'holder_id' => $participant->getKey(),
+    ]);
+
+    $commands = app(AttendanceCommands::class);
+    $id = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value, (string) $staff->getKey());
+
+    expect(EventCheckin::query()->findOrFail($id)->pass_id)->toBeNull();
+
+    $scopedId = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value, (string) $staff->getKey(), $occurrenceId);
+
+    expect(EventCheckin::query()->findOrFail($scopedId)->pass_id)->toBe($pass->getKey());
+});
+
+it('rejects staff check-in for an occurrence belonging to another event', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    $other = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Scoped Participant', 'scoped@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+
+    expect(fn () => app(AttendanceCommands::class)->recordParticipantCheckIn(
+        (string) $event->getKey(),
+        (string) $participant->getKey(),
+        (string) $staff->getKey(),
+        (string) $other->primaryOccurrence()->value('id'),
+    ))->toThrow(InvalidArgumentException::class)
+        ->and(EventCheckin::query()->where('event_registration_participant_id', $participant->getKey())->exists())->toBeFalse();
+});
+
+it('does not record attendance corrections or logs when saving the attendance is vetoed', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Participant', 'attendance-veto@example.test')->create(['status' => 'confirmed']);
+    $participant = $registration->participants()->firstOrFail();
+    $commands = app(AttendanceCommands::class);
+    $eventId = (string) $event->getKey();
+    $participantId = (string) $participant->getKey();
+    $staffId = (string) $staff->getKey();
+    $id = $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::Attended->value, $staffId);
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.EventCheckin::class, static fn (EventCheckin $checkin): ?bool => $checkin->getKey() === $id ? false : null);
+
+    expect(fn () => $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::DidNotAttend->value, $staffId))
+        ->toThrow(RuntimeException::class, 'Attendance update failed.')
+        ->and(fn () => $commands->clearAttendance($eventId, $participantId, $staffId))
+        ->toThrow(RuntimeException::class, 'Attendance clearing failed.')
+        ->and(EventCheckin::query()->findOrFail($id)->attendance_type)->toBe(EventAttendanceStatus::Attended->value)
+        ->and(EventAttendanceLog::query()->where('event_attendance_id', $id)->count())->toBe(1);
+});
+
+it('guards malformed scope and participant UUIDs and bounds attendance selections', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create(['metadata' => ['registration' => ['check_in_enabled' => true]]]);
+    addTestMember($event, $staff, 'viewer');
+
+    Livewire::actingAs($staff)
+        ->withQueryParams(['scope' => 'occurrence', 'occurrence' => 'invalid'])
+        ->test(Participants::class, ['event' => $event])
+        ->assertStatus(200);
+
+    Livewire::actingAs($staff)
+        ->withQueryParams(['scope' => 'session', 'session' => 'invalid'])
+        ->test(Participants::class, ['event' => $event])
+        ->assertStatus(200);
+
+    Livewire::actingAs($staff)
+        ->test(Participants::class, ['event' => $event])
+        ->call('checkInParticipant', 'invalid')
+        ->assertStatus(404);
+
+    Livewire::actingAs($staff)
+        ->test(Participants::class, ['event' => $event])
+        ->set('scope', 'event')
+        ->set('selectedParticipantIds', array_fill(0, 101, (string) str()->uuid()))
+        ->call('markSelectedAttendance', EventAttendanceStatus::Attended->value)
+        ->assertHasErrors('selectedParticipantIds');
+});
+
+it('reauthorizes participant workspace reads after membership is revoked', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    Registration::factory()->for($event)->withPrimaryParticipant('Revoked Access Participant', 'revoked-access@example.test')->create(['status' => 'confirmed']);
+
+    $component = Livewire::actingAs($staff)->test(Participants::class, ['event' => $event])->assertSee('Revoked Access Participant');
+
+    withGlobalOwnerContext(fn () => app(RemoveMemberAction::class)->handle($event, $staff));
+
+    $component->set('search', 'Revoked Access')->assertStatus(403);
 });

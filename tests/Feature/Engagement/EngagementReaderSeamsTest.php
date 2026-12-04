@@ -14,6 +14,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 it('binds the engagement read contracts to the root reader', function (): void {
     expect(app(EventEngagement::class))->toBeInstanceOf(EloquentEngagementReader::class)
@@ -235,4 +236,37 @@ it('detects earlier bookmark and follow activity for the same actor', function (
             now()->addMinute(),
             (string) $earlierFollow->getKey(),
         ))->toBeFalse();
+});
+
+it('bounds engagement state queries and preserves public counts for anonymous identifiers', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create();
+    $user->bookmark($event);
+    $user->respond($event, 'going');
+    $id = (string) $event->getKey();
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+    $reader = app(EventEngagement::class);
+    $states = $reader->statesFor('', [...$ids, $id, $id, 'invalid-uuid']);
+
+    expect($states)->toHaveCount(502)
+        ->and($states[$id]->savesCount)->toBe(1)
+        ->and($states[$id]->goingCount)->toBe(1)
+        ->and($states[$id]->isSaved)->toBeFalse()
+        ->and($states[$id]->isGoing)->toBeFalse()
+        ->and($reader->hasSavedEvent('invalid-id', $id))->toBeFalse()
+        ->and($reader->savedEventIdsFor((string) $user->getKey(), [...$ids, $id, 'invalid-uuid']))->toBe([$id]);
+});
+
+it('rejects malformed engagement mutation identifiers before querying UUID columns', function (): void {
+    $event = Event::factory()->create();
+    $user = User::factory()->create();
+    $saves = app(App\Features\Engagement\Api\EventSaveCommands::class);
+    $follows = app(App\Features\Engagement\Api\SubjectFollowCommands::class);
+
+    expect(fn () => $saves->save('invalid', (string) $user->getKey()))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $saves->save((string) $event->getKey(), 'invalid'))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $follows->unfollow('institution', 'invalid', (string) $user->getKey()))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });

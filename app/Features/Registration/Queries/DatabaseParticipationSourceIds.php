@@ -6,6 +6,7 @@ namespace App\Features\Registration\Queries;
 
 use App\Features\Registration\Api\ParticipationSourceIds;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class DatabaseParticipationSourceIds implements ParticipationSourceIds
@@ -30,8 +31,13 @@ final readonly class DatabaseParticipationSourceIds implements ParticipationSour
      */
     private function ids(string $modelClass, string $column, string $scopeId): array
     {
+        if (! Str::isUuid($scopeId)) {
+            return [];
+        }
+
         return array_values($modelClass::query()
             ->where($column, $scopeId)
+            ->orderBy('id')
             ->lockForUpdate()
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)

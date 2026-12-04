@@ -13,6 +13,7 @@ use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 it('binds the feature claim api and the shared recipient seam', function (): void {
     expect(app(GuestShareClaims::class))->toBeInstanceOf(ClaimGuestProfileAction::class)
@@ -111,6 +112,37 @@ it('claims and replays a guest history through the feature api', function (): vo
         true,
     ];
 
-    expect($claim->claim(...$arguments))->toBe(ShareGuestClaimResult::Claimed)
+    expect($claim->claim(
+        (string) $claimant->getKey(),
+        'institution',
+        (string) $payload['guest_claim_capability'],
+        true,
+    ))->toBe(ShareGuestClaimResult::ExpiredOrInvalid)
+        ->and($claim->claim(
+            'not-a-uuid',
+            $claimant->getMorphClass(),
+            (string) $payload['guest_claim_capability'],
+            true,
+        ))->toBe(ShareGuestClaimResult::ExpiredOrInvalid)
+        ->and($claim->claim(...$arguments))->toBe(ShareGuestClaimResult::Claimed)
         ->and($claim->claim(...$arguments))->toBe(ShareGuestClaimResult::AlreadyClaimedByYou);
+});
+
+it('rejects malformed claim and account identifiers before issuing SQL', function (): void {
+    $claims = app(GuestClaims::class);
+    $recipients = app(ClaimRecipients::class);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        expect($claims->activeClaimantId('invalid', true))->toBeNull()
+            ->and($claims->lockClaim('invalid'))->toBeNull()
+            ->and($claims->lockClaimant('invalid'))->toBeFalse()
+            ->and($claims->lockMarkedGuestAffiliate('invalid'))->toBeFalse()
+            ->and($claims->claimForAffiliate('invalid', true))->toBeNull()
+            ->and(fn () => $recipients->ensureForClaimant('invalid'))->toThrow(InvalidArgumentException::class)
+            ->and(DB::getQueryLog())->toBeEmpty();
+    } finally {
+        DB::disableQueryLog();
+    }
 });

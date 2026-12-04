@@ -13,6 +13,8 @@ use App\Features\Reports\Api\ReportSubjectResolver;
 use App\Features\Reports\Api\SaveReportInput;
 use App\Features\Reports\Models\Report;
 use App\Platform\Admin\Concerns\BuildsAdminFieldMetadata;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 final readonly class ReportAdmin implements ReportAdminContract
@@ -89,6 +91,10 @@ final readonly class ReportAdmin implements ReportAdminContract
 
     public function defaultsFor(string $reportId): array
     {
+        if (! Str::isUuid($reportId)) {
+            throw (new ModelNotFoundException)->setModel(Report::class, [$reportId]);
+        }
+
         $record = Report::query()->findOrFail($reportId);
 
         return [
@@ -106,7 +112,11 @@ final readonly class ReportAdmin implements ReportAdminContract
 
     public function normalize(array $payload, ?string $reportId = null): array
     {
-        $report = $reportId !== null ? Report::query()->find($reportId) : null;
+        if ($reportId !== null && ! Str::isUuid($reportId)) {
+            throw (new ModelNotFoundException)->setModel(Report::class, [$reportId]);
+        }
+
+        $report = $reportId !== null ? Report::query()->findOrFail($reportId) : null;
 
         return array_merge($payload, $this->saveReportAction->normalize($payload, $report));
     }

@@ -4,6 +4,22 @@ namespace App\Features\Communications\Api;
 
 final readonly class NotificationCatalog
 {
+    /** @return array{channels: list<array{value: string, label: string}>, cadences: array<string, string>} */
+    public static function options(): array
+    {
+        return [
+            'channels' => array_values(array_map(
+                static fn (NotificationChannel $channel): array => ['value' => $channel->value, 'label' => $channel->label()],
+                NotificationChannel::userSelectable(),
+            )),
+            'cadences' => [
+                NotificationCadence::Instant->value => __('notifications.options.cadence.instant'),
+                NotificationCadence::Daily->value => __('notifications.options.cadence.daily'),
+                NotificationCadence::Weekly->value => __('notifications.options.cadence.weekly'),
+            ],
+        ];
+    }
+
     /**
      * @return array<string, array{
      *     key: string,

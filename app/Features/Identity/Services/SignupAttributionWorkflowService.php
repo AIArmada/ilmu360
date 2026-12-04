@@ -24,6 +24,7 @@ use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\UserMorphType;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 final readonly class SignupAttributionWorkflowService implements SignupAttributionWorkflow
@@ -170,7 +171,7 @@ final readonly class SignupAttributionWorkflowService implements SignupAttributi
 
     private function matchingInvite(?string $inviteId, string $accountId, AccountProfile $profile): ?ReferralInvite
     {
-        if ($inviteId === null) {
+        if ($inviteId === null || ! Str::isUuid($inviteId)) {
             return null;
         }
 

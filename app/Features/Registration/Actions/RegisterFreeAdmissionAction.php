@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Registration\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Contracts\EventRegistrationScopeResolver;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
+use AIArmada\Events\Features\Registrations\Actions\LockEventRegistrationScopeAction;
 use AIArmada\Events\Features\Registrations\Actions\RegisterForFreeAction;
 use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
@@ -13,6 +15,8 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -31,10 +35,16 @@ final readonly class RegisterFreeAdmissionAction implements AdmissionRegistratio
     public function __construct(
         private RegisterForFreeAction $registerForFree,
         private ParticipationAttribution $attribution,
+        private EventRegistrationScopeResolver $scopeResolver,
+        private LockEventRegistrationScopeAction $lockScope,
     ) {}
 
     public function hasActiveForUser(string $eventId, string $registrantId): bool
     {
+        if (! Str::isUuid($eventId) || ! Str::isUuid($registrantId)) {
+            return false;
+        }
+
         $registrationClass = MorphModelResolver::resolve('registration');
         $userClass = MorphModelResolver::resolve('user');
         $user = new $userClass;
@@ -62,6 +72,10 @@ final readonly class RegisterFreeAdmissionAction implements AdmissionRegistratio
         array $options = [],
         ?object $request = null,
     ): array {
+        if (! Str::isUuid($eventId) || ($registrantId !== null && ! Str::isUuid($registrantId))) {
+            throw new InvalidArgumentException('Invalid free admission identifier.');
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $registrationClass = MorphModelResolver::resolve('registration');
         $userClass = MorphModelResolver::resolve('user');
@@ -80,7 +94,7 @@ final readonly class RegisterFreeAdmissionAction implements AdmissionRegistratio
         unset($options['attribution_metadata']);
 
         $idempotencyKey = isset($options['idempotency_key']) && is_string($options['idempotency_key'])
-            ? $options['idempotency_key']
+            ? mb_trim($options['idempotency_key'])
             : null;
 
         return DB::transaction(function () use (
@@ -94,28 +108,42 @@ final readonly class RegisterFreeAdmissionAction implements AdmissionRegistratio
             $userClass,
             $options,
         ): array {
-            // Idempotent replays return the rows recorded under the same key.
-            // Resolving the pre-existing ids first lets this call report
-            // created vs replayed rows without hydrating models.
-            $existingIds = $idempotencyKey === null
-                ? []
-                : array_flip($registrationClass::query()
-                    ->where('event_id', $event->getKey())
-                    ->whereNull('event_occurrence_id')
-                    ->whereNull('event_session_id')
-                    ->where('idempotency_key', $idempotencyKey)
-                    ->pluck('id')
-                    ->map(static fn (mixed $id): string => (string) $id)
-                    ->all());
+            [$existingIds, $createdIds] = OwnerContext::withOwner(null, function () use ($event, $idempotencyKey, $participants, $registrant, $registrationClass, $options): array {
+                $scope = $this->scopeResolver->resolve('event', (string) $event->getKey());
+                $this->lockScope->handle($scope);
 
-            $createdIds = OwnerContext::withOwner(null, fn (): array => $this->registerForFree->execute(
-                scopeType: 'event',
-                scopeId: (string) $event->getKey(),
-                participants: $participants,
-                registrantType: $registrant instanceof Model ? $registrant->getMorphClass() : null,
-                registrantId: $registrant instanceof Model ? (string) $registrant->getKey() : null,
-                options: $options,
-            ));
+                $registrantType = $registrant?->getMorphClass();
+                $registrantId = $registrant instanceof Model ? (string) $registrant->getKey() : null;
+                $existingIds = [];
+
+                if ($idempotencyKey !== null) {
+                    $existing = $registrationClass::query()
+                        ->where('event_id', $event->getKey())
+                        ->whereNull('event_occurrence_id')
+                        ->whereNull('event_session_id')
+                        ->where('idempotency_key', $idempotencyKey)
+                        ->limit(count($participants) + 1)
+                        ->get(['id', 'registrant_type', 'registrant_id']);
+
+                    foreach ($existing as $registration) {
+                        if ($registration->getAttribute('registrant_type') !== $registrantType
+                            || $registration->getAttribute('registrant_id') !== $registrantId) {
+                            throw new InvalidArgumentException('The registration idempotency key belongs to a different registrant.');
+                        }
+
+                        $existingIds[(string) $registration->getKey()] = true;
+                    }
+                }
+
+                return [$existingIds, $this->registerForFree->execute(
+                    scopeType: 'event',
+                    scopeId: (string) $event->getKey(),
+                    participants: $participants,
+                    registrantType: $registrantType,
+                    registrantId: $registrantId,
+                    options: $options,
+                )];
+            });
 
             $httpRequest = $request instanceof Request ? $request : request();
             $actor = $registrant instanceof $userClass ? $registrant : null;

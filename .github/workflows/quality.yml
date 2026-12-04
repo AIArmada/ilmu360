@@ -459,6 +459,9 @@ jobs:
             tests/Feature/InstitutionShowPageTest.php \
             tests/Feature/PersonShowEventSaveTest.php
 
+      - name: Audit locked Composer dependencies
+        run: composer audit --locked
+
       - name: Verify production-only Composer installation
         run: |
           composer validate --no-check-publish
@@ -624,6 +627,9 @@ jobs:
           verify/cli/verify-app doctor
           verify/cli/verify-app http GET /up
           verify/cli/verify-app http GET /majlis
+
+      - name: Audit locked frontend dependencies
+        run: npm audit
 
       - name: Upload runtime verification evidence
         if: always()

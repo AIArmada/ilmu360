@@ -12,7 +12,7 @@ use App\Models\User;
 use Tests\Support\Discovery\D0CountingEventSearchService;
 use Tests\Support\Discovery\D0SavedSearchNotificationRecorder;
 
-it('runs one full search per saved-search candidate and groups matching candidates', function (): void {
+it('selects IDs without card hydration per saved-search candidate and groups matching candidates', function (): void {
     config(['scout.driver' => 'database']);
     $this->travelTo('2026-04-01 00:00:00');
 
@@ -61,11 +61,12 @@ it('runs one full search per saved-search candidate and groups matching candidat
     $this->app->instance(EventSearchService::class, $fake);
 
     $service = app(D0SavedSearchNotificationRecorder::class);
-    $service->notifyPublication($event);
+    $service->notifySavedSearchMatches($event);
 
     expect($fake->searchCalls)->toBe(2)
         ->and($fake->nearbyCalls)->toBe(1)
-        ->and(collect($fake->searchArguments)->pluck('perPage')->unique()->all())->toBe([50])
+        ->and(collect($fake->searchArguments)->pluck('perPage')->unique()->all())->toBe([1])
+        ->and(collect($fake->searchArguments)->pluck('filters.matching_event_id')->unique()->all())->toBe([(string) $event->getKey()])
         ->and(collect($fake->searchArguments)->pluck('query')->all())->toEqualCanonicalizing(['kuliah tafsir', 'tauhid'])
         ->and($service->recorded)->toHaveCount(1);
     $notification = $service->recorded[0];

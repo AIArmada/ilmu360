@@ -52,6 +52,11 @@ class ResolveGpsZone implements ShouldQueue
 
     public function handle(HttpFactory $http, JakimZoneResolver $zones): void
     {
+        if (! is_finite($this->latitude) || ! is_finite($this->longitude)
+            || abs($this->latitude) > 90 || abs($this->longitude) > 180) {
+            return;
+        }
+
         if ($zones->memoizedZone($this->latitude, $this->longitude) !== null) {
             return;
         }
@@ -60,9 +65,9 @@ class ResolveGpsZone implements ShouldQueue
         $timeout = (int) config('prayer.http_timeout', 3);
 
         try {
-            $response = $http->timeout($timeout)->acceptJson()->get("{$base}/zones/{$this->latitude}/{$this->longitude}");
+            $response = $http->timeout($timeout)->withoutRedirecting()->acceptJson()->get("{$base}/zones/{$this->latitude}/{$this->longitude}");
         } catch (Throwable $exception) {
-            $this->scheduleRetry('GPS zone lookup failed; retry scheduled.', ['error' => $exception->getMessage()]);
+            $this->scheduleRetry('GPS zone lookup failed; retry scheduled.', ['exception_type' => $exception::class]);
 
             return;
         }
@@ -81,7 +86,7 @@ class ResolveGpsZone implements ShouldQueue
             // next lookup re-triggers resolution anyway, and throwing here
             // would abort the prayer warmers queued behind this job in the
             // after-response termination loop.
-            Log::warning('GPS zone lookup returned a malformed zone.', ['zone' => $rawZone]);
+            Log::warning('GPS zone lookup returned a malformed zone.', ['zone_type' => get_debug_type($rawZone)]);
 
             return;
         }
@@ -91,7 +96,7 @@ class ResolveGpsZone implements ShouldQueue
         if ($zone === '' || ! $zones->isKnownZone($zone)) {
             // Deterministic: retrying a well-formed unknown zone cannot
             // help, and the next lookup re-triggers resolution anyway.
-            Log::warning('GPS zone lookup returned an unknown zone.', ['zone' => $zone]);
+            Log::warning('GPS zone lookup returned an unknown zone.', []);
 
             return;
         }
@@ -122,7 +127,7 @@ class ResolveGpsZone implements ShouldQueue
         } catch (Throwable $exception) {
             Log::warning('GPS zone retry dispatch failed; the next lookup will re-trigger.', [
                 'attempt' => $this->attempt,
-                'error' => $exception->getMessage(),
+                'exception_type' => $exception::class,
             ]);
         }
     }

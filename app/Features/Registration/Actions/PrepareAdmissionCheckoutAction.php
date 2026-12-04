@@ -15,13 +15,16 @@ use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Ticketing\Features\TicketTypes\Actions\AddTicketTypeToCartAction;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Registration\Api\AdmissionCheckout;
+use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\Registration\Support\EventCommerceModes;
 use App\Features\ShareTracking\Api\ActiveAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Owns paid admission checkout preparation.
@@ -44,19 +47,46 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         private AttributionConversionReader $attributionConversions,
         private AffiliateProfileReader $affiliateProfiles,
         private RecordFreeCheckoutMetadataAction $freeCheckoutMetadata,
+        private AdmissionRegistration $admissions,
     ) {}
 
     /**
-     * @param  list<string>  $registrationIds
+     * @param  array<int, array<string, mixed>>  $participants
      * @param  array<string, mixed>  $agreement
+     * @return array{registrations: list<array{registration_id: string, created: bool}>, primary_registration_id: string|null}
      */
-    public function recordCheckoutMetadata(array $registrationIds, string $batchId, array $agreement): void
-    {
-        $this->freeCheckoutMetadata->recordCheckoutMetadata(
-            registrationIds: $registrationIds,
-            batchId: $batchId,
-            agreement: $agreement,
-        );
+    public function registerFree(
+        string $eventId,
+        array $participants,
+        string $buyerId,
+        array $agreement,
+        string $idempotencyKey,
+        ?object $request = null,
+    ): array {
+        return DB::transaction(function () use ($eventId, $participants, $buyerId, $agreement, $idempotencyKey, $request): array {
+            $result = $this->admissions->registerFree(
+                eventId: $eventId,
+                participants: $participants,
+                registrantId: $buyerId,
+                options: ['with_pass' => true, 'idempotency_key' => $idempotencyKey],
+                request: $request,
+            );
+
+            $createdIds = array_column(array_values(array_filter(
+                $result['registrations'],
+                static fn (array $registration): bool => $registration['created'],
+            )), 'registration_id');
+
+            if ($createdIds !== []) {
+                $this->freeCheckoutMetadata->recordCheckoutMetadata($createdIds, (string) Str::uuid(), $agreement);
+            }
+
+            if ($result['primary_registration_id'] === null) {
+                throw new RuntimeException('No registration was created.');
+            }
+
+            return $result;
+        });
     }
 
     /**
@@ -75,6 +105,12 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         ?string $idempotencyKey = null,
         ?object $request = null,
     ): array {
+        foreach ([$eventId, $ticketTypeId, $buyerId] as $id) {
+            if (! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Invalid checkout identifier.');
+            }
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $userClass = MorphModelResolver::resolve('user');
 
@@ -148,6 +184,11 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
                 $existing = $this->findExistingCheckout($buyer, $idempotencyKey);
 
                 if ($existing instanceof CheckoutSession) {
+                    if (data_get($existing->payment_data, 'event_checkout.event_id') !== (string) $event->getKey()
+                        || data_get($existing->payment_data, 'event_checkout.ticket_type_id') !== (string) $ticketType->getKey()) {
+                        throw new InvalidArgumentException('The checkout idempotency key belongs to a different event or ticket.');
+                    }
+
                     return $existing;
                 }
             }
@@ -291,7 +332,7 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
             'captured_at' => $occurredAt->toIso8601String(),
         ];
 
-        $session->forceFill([
+        if (! $session->forceFill([
             'currency' => $currency,
             'billing_data' => array_filter([
                 'name' => $buyer->getAttribute('name'),
@@ -303,7 +344,9 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
                 'cashier-chip',
             ),
             'payment_data' => $paymentData,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Checkout metadata could not be saved.');
+        }
 
         return $session;
     }
@@ -401,14 +444,10 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
     {
         return CheckoutSession::query()
             ->where('payment_data->event_checkout->idempotency_key', $idempotencyKey)
+            ->where('payment_data->checkout_actor->type', $buyer->getMorphClass())
+            ->where('payment_data->checkout_actor->id', (string) $buyer->getKey())
             ->latest('created_at')
-            ->get()
-            ->first(function (CheckoutSession $session) use ($buyer): bool {
-                $actor = data_get($session->payment_data ?? [], 'checkout_actor');
-
-                return is_array($actor)
-                    && ($actor['type'] ?? null) === $buyer->getMorphClass()
-                    && (string) ($actor['id'] ?? '') === (string) $buyer->getKey();
-            });
+            ->orderByDesc('id')
+            ->first();
     }
 }

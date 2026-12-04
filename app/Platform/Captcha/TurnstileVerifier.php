@@ -12,15 +12,20 @@ class TurnstileVerifier implements CaptchaVerifier
 {
     public function isEnabled(): bool
     {
-        return (bool) config('services.turnstile.enabled')
-            && filled(config('services.turnstile.site_key'))
-            && filled(config('services.turnstile.secret_key'));
+        return (bool) config('services.turnstile.enabled');
     }
 
     public function verify(?string $token, ?string $remoteIp = null): bool
     {
         if (! $this->isEnabled()) {
             return true;
+        }
+
+        $siteKey = config('services.turnstile.site_key');
+        $secretKey = config('services.turnstile.secret_key');
+
+        if (! is_string($siteKey) || trim($siteKey) === '' || ! is_string($secretKey) || trim($secretKey) === '') {
+            return false;
         }
 
         if (! is_string($token) || $token === '' || strlen($token) > 2048) {
@@ -38,7 +43,7 @@ class TurnstileVerifier implements CaptchaVerifier
             $response = Http::asForm()
                 ->timeout(10)
                 ->post((string) config('services.turnstile.verify_url'), [
-                    'secret' => config('services.turnstile.secret_key'),
+                    'secret' => $secretKey,
                     'response' => $token,
                     'remoteip' => $remoteIp,
                 ]);

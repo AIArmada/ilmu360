@@ -12,8 +12,10 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /** Publish one immutable, delayed, privacy-screened release for a calendar month. */
 final readonly class PublishCommunityReleaseAction
@@ -45,14 +47,19 @@ final readonly class PublishCommunityReleaseAction
 
         $publisherRole = $this->verifiedPublisherRole($actorType, $actorId);
 
-        $start = CarbonImmutable::parse($month.'-01')->startOfDay()->setTimezone('UTC');
+        $start = CarbonImmutable::parse($month.'-01', 'UTC')->startOfDay();
         $nextMonth = $start->addMonth();
         $end = $nextMonth->subSecond();
+        $now = CarbonImmutable::now('UTC');
         $decided = $decidedAt instanceof CarbonInterface
             ? CarbonImmutable::parse($decidedAt)->setTimezone('UTC')
-            : CarbonImmutable::now('UTC');
+            : $now;
 
-        if ($end->addDays(self::DELAY_DAYS)->greaterThan($decided)) {
+        if ($decided->greaterThan($now)) {
+            throw new InvalidArgumentException('Decision timestamp cannot be in the future.');
+        }
+
+        if ($nextMonth->addDays(self::DELAY_DAYS)->greaterThan($decided)) {
             throw new InvalidArgumentException('Community releases publish only for months ended at least '.self::DELAY_DAYS.' days ago.');
         }
 
@@ -88,7 +95,7 @@ final readonly class PublishCommunityReleaseAction
                     );
                 }
 
-                return CommunityRelease::query()->create([
+                $release = CommunityRelease::query()->create([
                     'release_key' => $releaseKey,
                     'period_start' => $start->toDateString(),
                     'period_end' => $end->toDateString(),
@@ -108,6 +115,12 @@ final readonly class PublishCommunityReleaseAction
                     'published_by_role' => $publisherRole,
                     'published_at' => $decided,
                 ]);
+
+                if (! $release->exists) {
+                    throw new RuntimeException('Community release was not persisted.');
+                }
+
+                return $release;
             });
         } catch (QueryException $exception) {
             // A concurrent publisher won the unique month insert. Resolve the
@@ -128,7 +141,7 @@ final readonly class PublishCommunityReleaseAction
 
     private function verifiedPublisherRole(string $actorType, ?string $actorId): string
     {
-        if ($actorType !== 'user' || $actorId === null || $actorId === '') {
+        if ($actorType !== 'user' || $actorId === null || ! Str::isUuid($actorId)) {
             throw new InvalidArgumentException('Community releases require a staff/admin user identity.');
         }
 

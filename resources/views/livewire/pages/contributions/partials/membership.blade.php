@@ -235,5 +235,6 @@
                 <p class="mt-1 text-sm text-[#3f3b37]">{{ __('Search above for the institution or speaker you represent to begin.') }}</p>
             </div>
         @endforelse
+            {{ $claims->links() }}
     </div>
 </section>

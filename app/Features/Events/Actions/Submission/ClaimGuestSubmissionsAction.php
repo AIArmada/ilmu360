@@ -12,75 +12,78 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
-/**
- * Events-owned claim of unowned guest submissions by verified email.
- *
- * Authentication code calls the GuestSubmissionClaims boundary instead of
- * writing event-submission or event attribution state itself.
- */
 final class ClaimGuestSubmissionsAction implements GuestEventSubmissionClaims, GuestSubmissionClaims
 {
     use AsAction;
 
     public function claimForAccount(string $accountId): int
     {
+        if (! Str::isUuid($accountId)) {
+            return 0;
+        }
+
         $user = EventModel::query('user')->find($accountId);
 
         return $user instanceof Model ? $this->handle($user) : 0;
     }
 
-    /**
-     * Link guest event submissions to the user once their email is verified.
-     *
-     * Only submissions nobody owns yet (null submitter) whose submitter email
-     * contact matches the user's verified address are claimed. Returns the
-     * number of submissions linked.
-     */
     public function handle(Model $user): int
     {
-        if (! $user instanceof MustVerifyEmail) {
+        if (! $user instanceof MustVerifyEmail || $user->getMorphClass() !== EventModel::new('user')->getMorphClass()) {
             return 0;
         }
 
-        $email = $user->getAttribute('email');
+        return DB::transaction(function () use ($user): int {
+            $account = EventModel::query('user')->whereKey($user->getKey())->lockForUpdate()->first();
 
-        if (! is_string($email) || trim($email) === '' || ! $user->hasVerifiedEmail()) {
-            return 0;
-        }
-
-        $submissions = EventModel::query('event_submission')
-            ->whereNull('submitter_id')
-            ->whereHas('contactMethods', function (Builder $query) use ($email): void {
-                $query->where('type', ContactMethodType::Email->value)
-                    ->whereRaw('LOWER("value") = ?', [mb_strtolower($email)]);
-            })
-            ->with('event')
-            ->get();
-
-        if ($submissions->isEmpty()) {
-            return 0;
-        }
-
-        DB::transaction(function () use ($submissions, $user): void {
-            foreach ($submissions as $submission) {
-                $submission->forceFill([
-                    'submitter_type' => $user->getMorphClass(),
-                    'submitter_id' => $user->getKey(),
-                ])->save();
-
-                $event = $submission->event;
-
-                if ($event instanceof Model && $event->getAttribute('created_by_id') === null) {
-                    $event->forceFill([
-                        'created_by_type' => $user->getMorphClass(),
-                        'created_by_id' => $user->getKey(),
-                    ])->save();
-                }
+            if (! $account instanceof Model || ! $account instanceof MustVerifyEmail || ! $account->hasVerifiedEmail()) {
+                return 0;
             }
-        });
 
-        return $submissions->count();
+            $email = $account->getAttribute('email');
+
+            if (! is_string($email) || trim($email) === '') {
+                return 0;
+            }
+
+            $claimed = 0;
+
+            EventModel::query('event_submission')
+                ->whereNull('submitter_type')
+                ->whereNull('submitter_id')
+                ->whereHas('contactMethods', function (Builder $query) use ($email): void {
+                    $query->where('type', ContactMethodType::Email->value)
+                        ->whereRaw('LOWER("value") = ?', [mb_strtolower($email)]);
+                })
+                ->with(['event' => static fn ($query) => $query->orderBy('id')->lockForUpdate()])
+                ->lockForUpdate()
+                ->eachById(function (Model $submission) use ($account, &$claimed): void {
+                    if (! $submission->forceFill([
+                        'submitter_type' => $account->getMorphClass(),
+                        'submitter_id' => $account->getKey(),
+                    ])->save()) {
+                        throw new RuntimeException('Unable to claim guest submission.');
+                    }
+
+                    $event = $submission->event;
+
+                    if ($event instanceof Model && $event->getAttribute('created_by_type') === null && $event->getAttribute('created_by_id') === null) {
+                        if (! $event->forceFill([
+                            'created_by_type' => $account->getMorphClass(),
+                            'created_by_id' => $account->getKey(),
+                        ])->save()) {
+                            throw new RuntimeException('Unable to assign event creator.');
+                        }
+                    }
+
+                    $claimed++;
+                }, 100);
+
+            return $claimed;
+        });
     }
 }

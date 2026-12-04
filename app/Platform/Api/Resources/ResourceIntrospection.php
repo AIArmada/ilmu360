@@ -8,7 +8,6 @@ use App\Models\User;
 use Filament\Resources\Resource;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use UnitEnum;
@@ -124,7 +123,7 @@ final class ResourceIntrospection
             throw new \LogicException('Resource model must be an Eloquent model.');
         }
 
-        $table = $model->getTable();
+        $columns = $model->getConnection()->getSchemaBuilder()->getColumnListing($model->getTable());
         $candidates = [
             $resourceClass::getRecordTitleAttribute(),
             $model->getRouteKeyName(),
@@ -150,7 +149,7 @@ final class ResourceIntrospection
 
         return $this->searchableColumnsCache[$resourceClass] = array_values(array_filter(
             $normalizedCandidates,
-            static fn (string $column): bool => Schema::hasColumn($table, $column),
+            static fn (string $column): bool => in_array($column, $columns, true),
         ));
     }
 

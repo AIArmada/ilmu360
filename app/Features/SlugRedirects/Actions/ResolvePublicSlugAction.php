@@ -11,6 +11,7 @@ use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final readonly class ResolvePublicSlugAction implements PublicSlugLookup
 {
@@ -77,7 +78,7 @@ final readonly class ResolvePublicSlugAction implements PublicSlugLookup
     {
         $resource = $this->publicSlugRegistry->resourceForType($slugRedirect->redirectableType);
 
-        if (! $resource instanceof PublicSlugResource) {
+        if (! $resource instanceof PublicSlugResource || ! Str::isUuid($slugRedirect->redirectableId)) {
             return null;
         }
 

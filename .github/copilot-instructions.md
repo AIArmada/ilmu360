@@ -330,14 +330,6 @@ Use this accessor for cards, previews, and social image fallback behavior.
 - Weekly regenerate missing derivatives:
   - `media-library:regenerate --only-missing --with-responsive-images --force`
 
-### Migration helper command
-- `app: media:migrate-structure`
-- File: `app/Platform/Media/Commands/MigrateMediaToNewStructure.php`
-- Supports:
-  - `--dry-run`
-  - `--force`
-- Moves legacy media paths into the sharded structure and renames files to the slug-based convention.
-
 ## Query and Storage Optimization Rules
 - Always eager-load media when rendering list/detail pages:
   - `->with('media')`, `load(['media', ...])`

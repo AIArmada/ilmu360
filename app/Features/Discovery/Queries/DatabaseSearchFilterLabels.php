@@ -127,15 +127,21 @@ final class DatabaseSearchFilterLabels implements SearchFilterLabels
             return;
         }
 
-        $names = $resolve($missing);
+        foreach (array_chunk($missing, 500) as $batch) {
+            $names = $resolve($batch);
 
-        foreach ($missing as $id) {
-            $memo[$id] = $names[$id] ?? null;
+            foreach ($batch as $id) {
+                $memo[$id] = $names[$id] ?? null;
+            }
         }
     }
 
     public function label(string $filterKey, string $id): ?string
     {
+        if (! Str::isUuid($id)) {
+            return null;
+        }
+
         return match ($filterKey) {
             'country_id' => $this->countryName($id),
             'state_id' => $this->stateName($id),

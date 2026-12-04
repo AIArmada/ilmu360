@@ -76,7 +76,10 @@ final class ShareProfileScope
             ->withoutOwnerScope()
             ->where($config->ownerTypeColumn, $user->getMorphClass())
             ->where($config->ownerIdColumn, $user->getKey())
-            ->get()
+            ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
+            ->where('metadata->'.ShareTrackingProfile::KIND_KEY, ShareTrackingProfile::KIND_MEMBER)
+            ->orderBy('id')
+            ->cursor()
             ->first(fn (Affiliate $candidate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
                 $candidate,
                 $user->getMorphClass(),

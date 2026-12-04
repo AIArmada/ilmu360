@@ -9,62 +9,81 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
 use Spatie\MediaLibrary\MediaCollections\MediaCollection;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Throwable;
+use WeakMap;
 
-final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
+final class EloquentMediaCollectionSync implements MediaCollectionSync
 {
-    public function __construct(private Filesystem $filesystem) {}
+    /** @var WeakMap<Media, true>|null */
+    private static ?WeakMap $rollbackRegistrations = null;
+
+    public function __construct(private readonly Filesystem $filesystem) {}
 
     public function cleanUpFailedWrites(HasMedia $model, Closure $write): void
     {
-        $mediaBefore = $model->media()->pluck('id')->all();
-
-        try {
-            $write();
-        } catch (Throwable $exception) {
-            try {
-                foreach ($model->media()->whereNotIn('id', $mediaBefore)->get() as $media) {
-                    if ($media instanceof Media) {
-                        $this->removeFiles($media);
-                    }
-                }
-            } catch (Throwable $cleanupException) {
-                report($cleanupException);
-            }
-
-            throw $exception;
-        }
-
-        foreach ($model->media()->whereNotIn('id', $mediaBefore)->get() as $media) {
-            if ($media instanceof Media) {
-                $this->removeFilesOnRollback($media);
-            }
-        }
+        $this->lockedWrite($model, $write);
     }
 
     public function removeFilesOnRollback(Media $media): void
     {
         $connection = $media->getConnection();
 
-        if ($connection->transactionLevel() > 0) {
-            $connection->afterRollBack(function () use ($media): void {
-                $this->removeFiles($media);
-            });
+        if ($connection->transactionLevel() === 0) {
+            return;
         }
+
+        $registrations = self::$rollbackRegistrations ??= new WeakMap;
+
+        if (isset($registrations[$media])) {
+            return;
+        }
+
+        $registrations[$media] = true;
+        $snapshot = clone $media;
+        $connection->afterRollBack(function () use ($media, $snapshot, $registrations): void {
+            unset($registrations[$media]);
+            $this->removeFiles($snapshot);
+        });
+        $connection->afterCommit(static function () use ($media, $registrations): void {
+            unset($registrations[$media]);
+        });
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $write
+     * @return T
+     */
+    private function lockedWrite(HasMedia $model, Closure $write): mixed
+    {
+        if (! $model instanceof Model || ! $model->exists) {
+            throw new InvalidArgumentException('The media target must be a persisted model.');
+        }
+
+        return $model->getConnection()->transaction(function () use ($model, $write): mixed {
+            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
+            $model->unsetRelation('media');
+
+            return $write();
+        });
     }
 
     public function deleteMedia(Media $media): void
     {
-        $media->delete();
+        if (! $media->delete()) {
+            throw new RuntimeException('Media deletion was cancelled.');
+        }
     }
 
     public function clearCollection(HasMedia $model, string $collection): void
     {
-        $model->clearMediaCollection($collection);
+        $this->lockedWrite($model, fn () => $this->clearExcept($model, $collection, []));
     }
 
     public function syncSingle(HasMedia $model, ?UploadedFile $file, string $collection): void
@@ -86,10 +105,12 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
         ?string $name = null,
         array $customProperties = [],
     ): Media {
-        $media = $this->addMedia($model, $file, $collection, $name, $customProperties);
-        $model->clearMediaCollectionExcept($collection, [$media]);
+        return $this->lockedWrite($model, function () use ($model, $file, $collection, $name, $customProperties): Media {
+            $media = $this->addMedia($model, $file, $collection, $name, $customProperties);
+            $this->clearExcept($model, $collection, [$media]);
 
-        return $media;
+            return $media;
+        });
     }
 
     /**
@@ -97,35 +118,21 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
      */
     public function syncMultiple(HasMedia $model, ?array $files, string $collection, bool $replace = false): void
     {
-        $added = [];
+        $this->lockedWrite($model, function () use ($model, $files, $collection, $replace): void {
+            $added = [];
 
-        try {
             foreach ($files ?? [] as $file) {
                 if (! $file instanceof UploadedFile) {
-                    continue;
+                    throw ValidationException::withMessages([$collection => __('The selected media file is invalid.')]);
                 }
 
                 $added[] = $this->addMedia($model, $file, $collection);
             }
-        } catch (Throwable $exception) {
-            foreach ($added as $media) {
-                $this->deleteMedia($media);
+
+            if ($replace) {
+                $this->clearExcept($model, $collection, $added);
             }
-
-            throw $exception;
-        }
-
-        if (! $replace) {
-            return;
-        }
-
-        if ($added === []) {
-            $model->clearMediaCollection($collection);
-
-            return;
-        }
-
-        $model->clearMediaCollectionExcept($collection, $added);
+        });
     }
 
     /**
@@ -140,24 +147,26 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
         ?string $name = null,
         array $customProperties = [],
     ): void {
-        $modelRecord = $model instanceof Model ? $model : null;
-        $originalFileName = is_string($customProperties['original_file_name'] ?? null)
-            ? $customProperties['original_file_name']
-            : ($fileName ?? basename($path));
-        $fileName ??= MediaFileNamer::generateStorageFileName($modelRecord, pathinfo($path, PATHINFO_EXTENSION));
-        $name ??= MediaFileNamer::resolveDisplayNameFromModel($modelRecord, $collection, $originalFileName);
+        $this->lockedWrite($model, function () use ($model, $path, $disk, $collection, $fileName, $name, $customProperties): void {
+            $modelRecord = $model instanceof Model ? $model : null;
+            $originalFileName = is_string($customProperties['original_file_name'] ?? null)
+                ? $customProperties['original_file_name']
+                : ($fileName ?? basename($path));
+            $fileName ??= MediaFileNamer::generateStorageFileName($modelRecord, pathinfo($path, PATHINFO_EXTENSION));
+            $name ??= MediaFileNamer::resolveDisplayNameFromModel($modelRecord, $collection, $originalFileName);
 
-        $model
-            ->addMediaFromDisk($path, $disk)
-            ->preservingOriginal()
-            ->usingFileName($fileName)
-            ->usingName($name)
-            ->withCustomProperties([
-                'collection' => $collection,
-                'original_file_name' => $originalFileName,
-                ...$customProperties,
-            ])
-            ->toMediaCollection($collection);
+            $model
+                ->addMediaFromDisk($path, $disk)
+                ->preservingOriginal()
+                ->usingFileName($fileName)
+                ->usingName($name)
+                ->withCustomProperties([
+                    'collection' => $collection,
+                    'original_file_name' => $originalFileName,
+                    ...$customProperties,
+                ])
+                ->toMediaCollection($collection);
+        });
     }
 
     /**
@@ -166,15 +175,7 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
      */
     public function applyStagedMedia(HasMedia $model, iterable $stagedMedia, ?Closure $specialHandler = null): void
     {
-        if (! $model instanceof Model) {
-            throw new InvalidArgumentException('The media target must be a persisted model.');
-        }
-
-        $model->getConnection()->transaction(function () use ($model, $stagedMedia, $specialHandler): void {
-            $model->newQuery()->whereKey($model->getKey())->lockForUpdate()->firstOrFail();
-            $model->unsetRelation('media');
-            $copies = [];
-
+        $this->lockedWrite($model, function () use ($model, $stagedMedia, $specialHandler): void {
             foreach ($stagedMedia as $media) {
                 if ($specialHandler instanceof Closure && $specialHandler($media) === true) {
                     continue;
@@ -192,16 +193,11 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
 
                 $replacement = $model->addMediaFromDisk($media->getPathRelativeToRoot(), $media->disk)
                     ->preservingOriginal()
-                    ->usingFileName($media->file_name)
+                    ->usingFileName(MediaFileNamer::generateStorageFileName($model instanceof Model ? $model : null, pathinfo($media->file_name, PATHINFO_EXTENSION)))
                     ->toMediaCollection($field);
 
-                $this->removeFilesOnRollback($replacement);
-                $copies[] = [$media, $field, $isSingle, $replacement];
-            }
-
-            foreach ($copies as [$media, $field, $isSingle, $replacement]) {
                 if ($isSingle) {
-                    $model->clearMediaCollectionExcept($field, [$replacement]);
+                    $this->clearExcept($model, $field, [$replacement]);
                 }
 
                 $this->deleteMedia($media);
@@ -235,6 +231,26 @@ final readonly class EloquentMediaCollectionSync implements MediaCollectionSync
                 ...$customProperties,
             ])
             ->toMediaCollection($collection);
+    }
+
+    /** @param list<Media> $keep */
+    private function clearExcept(HasMedia $model, string $collection, array $keep): void
+    {
+        $ids = array_map(static fn (Media $media) => $media->getKey(), $keep);
+
+        $model->media()->where('collection_name', $collection)
+            ->whereNotIn('id', $ids)
+            ->eachById(function (Model $media): void {
+                if (! $media instanceof Media) {
+                    throw new RuntimeException('Unexpected media model.');
+                }
+
+                $this->deleteMedia($media);
+            });
+
+        if ($model instanceof Model) {
+            $model->unsetRelation('media');
+        }
     }
 
     private function removeFiles(Media $media): void

@@ -25,6 +25,7 @@ use App\Features\Events\Models\Series;
 use App\Features\Events\Queries\EventCategoryPresenter;
 use App\Features\Events\Queries\EventListPayloadPresenter;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
+use App\Features\Events\Queries\PublicEventQuery;
 use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Places\Api\SpaceLocation;
@@ -212,7 +213,7 @@ final readonly class EventHomepageAndCollectionQueries
             Event::query()
                 ->where('institution_id', $institutionId)
                 ->active()
-                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
+                ->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution.media',
                     'venue.addresses.country',
@@ -246,7 +247,7 @@ final readonly class EventHomepageAndCollectionQueries
                 ->where('person_involvements.involveable_type', 'person')
                 ->where('person_involvements.involveable_id', $personId)
                 ->active()
-                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
+                ->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution',
                     'institution.media',
@@ -278,7 +279,7 @@ final readonly class EventHomepageAndCollectionQueries
             Event::query()
                 ->where('default_venue_id', $venueId)
                 ->active()
-                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
+                ->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution.media',
                     'institution.addresses.country',
@@ -316,7 +317,7 @@ final readonly class EventHomepageAndCollectionQueries
                     $this->publicReferenceConstraint->apply($referenceQuery)
                         ->whereIn('references.id', $referenceIds);
                 })
-                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
+                ->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution',
                     'institution.media',
@@ -351,7 +352,7 @@ final readonly class EventHomepageAndCollectionQueries
                 ->where('series_items.event_series_id', $seriesId)
                 ->where('series_items.seriesable_type', Event::class)
                 ->active()
-                ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now ?? now())
+                ->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now ?? now())
                 ->with([
                     'institution',
                     'institution.addresses.country',
@@ -388,12 +389,11 @@ final readonly class EventHomepageAndCollectionQueries
             ->where('role_code', '!=', EventKeyPersonRole::Speaker->value)
             ->where('visibility', 'public')
             ->whereHas('event', function (Builder $query) use ($now, $past): void {
-                $query
-                    ->whereNotNull('events.published_at')
-                    ->whereIn('events.status', Event::PUBLIC_STATUSES)
-                    ->where('events.visibility', EventVisibility::Public)
-                    ->whereHas('occurrences')
-                    ->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now);
+                if ($query instanceof EventBuilder) {
+                    PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now);
+                } else {
+                    throw new \LogicException('Expected the configured event query builder.');
+                }
             });
 
         $total = (clone $query)->count();
@@ -405,6 +405,8 @@ final readonly class EventHomepageAndCollectionQueries
                 $query->select("{$occurrencesTable}.starts_at")
                     ->from($occurrencesTable)
                     ->whereColumn("{$occurrencesTable}.event_id", "{$involvementsTable}.event_id")
+                    ->whereIn("{$occurrencesTable}.status", Event::PUBLIC_SCHEDULE_STATUSES)
+                    ->whereIn("{$occurrencesTable}.visibility", Event::PUBLIC_SCHEDULE_VISIBILITIES)
                     ->orderBy("{$occurrencesTable}.starts_at")
                     ->orderBy("{$occurrencesTable}.created_at")
                     ->orderBy("{$occurrencesTable}.id")
@@ -553,12 +555,7 @@ final readonly class EventHomepageAndCollectionQueries
         );
 
         $public = $this->countByInstitution(
-            Event::query()
-                ->whereIn('institution_id', $institutionIds)
-                ->whereNotNull('events.published_at')
-                ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-                ->where('events.visibility', EventVisibility::Public->value)
-                ->whereHas('occurrences'),
+            PublicEventQuery::constrain(Event::query())->whereIn('institution_id', $institutionIds),
         );
 
         $facts = [];
@@ -904,25 +901,33 @@ final readonly class EventHomepageAndCollectionQueries
      * @param  list<string>  $goingIds
      * @return array{items: list<array{event: PlannerEventCard, roles: list<string>}>, total: int}
      */
-    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage): array
+    public function plannerMajlisPage(array $savedIds, array $goingIds, int $page, int $perPage, ?string $upcomingFromUtc = null, bool $upcomingFirst = false, int $skip = 0): array
     {
         if ($savedIds === [] && $goingIds === []) {
             return ['items' => [], 'total' => 0];
         }
 
         $goingLookup = array_fill_keys($goingIds, true);
-        $pageIds = Event::query()
-            ->where(function (EventBuilder $query) use ($savedIds, $goingIds): void {
-                $query->whereKey($goingIds)
-                    ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
-            })
-            ->select('events.id')
-            ->addSelect(PrimaryOccurrenceSql::forPlannerStartsAtSelect())
-            ->orderByRaw('planner_starts_at asc nulls last')
-            ->orderBy('events.id')
-            ->paginate($perPage, ['events.id'], 'majlis_page', $page);
+        $query = $this->plannerMajlisQuery($savedIds, $goingIds, $upcomingFromUtc);
 
-        $ids = array_map(static fn (Event $event): string => (string) $event->getKey(), $pageIds->items());
+        $total = max(0, (clone $query)->count() - max(0, $skip));
+        $query->select('events.id')->addSelect(PrimaryOccurrenceSql::forPlannerStartsAtSelect());
+
+        if ($upcomingFirst) {
+            $now = now('UTC');
+            $query->orderBy(PrimaryOccurrenceSql::plannerSortPriority())
+                ->orderBy(PrimaryOccurrenceSql::plannerUpcomingSort())
+                ->orderByDesc(PrimaryOccurrenceSql::plannerPastSort());
+            $query->getQuery()->addBinding([$now, $now, $now], 'order');
+        } else {
+            $query->orderByRaw('planner_starts_at asc nulls last');
+        }
+
+        $pageIds = $query->orderBy('events.id')
+            ->offset(max(0, $skip) + (max(1, $page) - 1) * $perPage)
+            ->limit($perPage)->get();
+
+        $ids = array_values($pageIds->map(static fn (Event $event): string => (string) $event->getKey())->all());
         $savedPageIds = array_values(array_intersect($ids, $savedIds));
         $eligibleSavedIds = $savedPageIds === [] ? [] : Event::query()
             ->active()
@@ -955,7 +960,35 @@ final readonly class EventHomepageAndCollectionQueries
             $items[] = ['event' => $card, 'roles' => $roles];
         }
 
-        return ['items' => $items, 'total' => $pageIds->total()];
+        return ['items' => $items, 'total' => $total];
+    }
+
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     */
+    public function plannerMajlisCount(array $savedIds, array $goingIds, ?string $upcomingFromUtc = null): int
+    {
+        return $savedIds === [] && $goingIds === [] ? 0 : $this->plannerMajlisQuery($savedIds, $goingIds, $upcomingFromUtc)->count();
+    }
+
+    /**
+     * @param  list<string>  $savedIds
+     * @param  list<string>  $goingIds
+     */
+    private function plannerMajlisQuery(array $savedIds, array $goingIds, ?string $upcomingFromUtc): EventBuilder
+    {
+        $query = Event::query()
+            ->where(function (EventBuilder $query) use ($savedIds, $goingIds): void {
+                $query->whereKey($goingIds)
+                    ->orWhere(fn (EventBuilder $saved): EventBuilder => $saved->active()->whereKey($savedIds));
+            });
+
+        if ($upcomingFromUtc !== null) {
+            $query->where(PrimaryOccurrenceSql::forPlannerStartsAt(), '>=', CarbonImmutable::parse($upcomingFromUtc)->utc());
+        }
+
+        return $query;
     }
 
     /** @param list<string> $excludedEventIds */
@@ -1066,11 +1099,18 @@ final readonly class EventHomepageAndCollectionQueries
 
     public function institutionRegistrationCount(string $institutionId): int
     {
-        return (int) Event::query()
+        if (! Str::isUuid($institutionId)) {
+            return 0;
+        }
+
+        $events = Event::query()
             ->where('institution_id', $institutionId)
-            ->withCount('registrations')
-            ->get()
-            ->sum(fn (Event $event): int => (int) ($event->registrations_count ?? 0));
+            ->select('id')
+            ->withCount('registrations');
+
+        return (int) $events->getQuery()->newQuery()
+            ->fromSub($events, 'institution_events')
+            ->sum('registrations_count');
     }
 
     /** @return array{total: int, upcoming: int, needs_attention: int} */
@@ -1215,7 +1255,7 @@ final readonly class EventHomepageAndCollectionQueries
 
     public function institutionSpeakerCount(string $institutionId): int
     {
-        $endInstant = PrimaryOccurrenceSql::forEndInstant();
+        $endInstant = PrimaryOccurrenceSql::forEndInstant(publicOnly: true);
 
         $eventIds = Event::query()
             ->where('institution_id', $institutionId)

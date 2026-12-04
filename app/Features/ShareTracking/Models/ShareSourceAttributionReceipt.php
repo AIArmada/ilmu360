@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ShareSourceAttributionReceiptFactory::class)]
 class ShareSourceAttributionReceipt extends Model
 {
     /** @use HasFactory<ShareSourceAttributionReceiptFactory> */
@@ -51,10 +52,5 @@ class ShareSourceAttributionReceipt extends Model
     public function isAttributed(): bool
     {
         return $this->attribution_id !== null;
-    }
-
-    protected static function newFactory(): ShareSourceAttributionReceiptFactory
-    {
-        return ShareSourceAttributionReceiptFactory::new();
     }
 }

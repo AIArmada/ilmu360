@@ -27,6 +27,7 @@ use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\AttendanceState;
 use App\Features\Registration\Api\CheckInNotifier;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
+use App\Features\Registration\Api\RegistrationLookup;
 use App\Features\Registration\Contributors\RegistrationAccountLifecycleContributor;
 use App\Features\Registration\FeatureServiceProvider as RegistrationFeatureServiceProvider;
 use App\Features\Registration\Models\EventCheckin;
@@ -44,6 +45,7 @@ use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @return array{event: Event, registration: Registration, participant_id: string, contact_method_ids: list<string>, answer_id: string, item_id: string, attendance_ids: list<string>, log_ids: list<string>}
@@ -318,6 +320,27 @@ it('records staff participant attendance through the scalar boundary', function 
             ->where('event_attendance_id', $attendanceId)
             ->where('action', 'attendance_cleared')
             ->exists())->toBeTrue();
+
+    $commands->clearAttendance(
+        eventId: (string) $event->getKey(),
+        participantId: (string) $participant->getKey(),
+        actorId: (string) $staff->getKey(),
+    );
+
+    expect(EventAttendanceLog::query()
+        ->where('event_attendance_id', $attendanceId)
+        ->where('action', 'attendance_cleared')
+        ->count())->toBe(1);
+
+    $replacementId = $commands->setParticipantAttendance(
+        eventId: (string) $event->getKey(),
+        participantId: (string) $participant->getKey(),
+        status: EventAttendanceStatus::Attended->value,
+        actorId: (string) $staff->getKey(),
+    );
+
+    expect($replacementId)->not->toBe($attendanceId)
+        ->and(EventCheckin::query()->whereKey($replacementId)->whereNull('cancelled_at')->exists())->toBeTrue();
 });
 
 it('registers free admission through the scalar boundary', function (): void {
@@ -363,7 +386,7 @@ it('registers free admission through the scalar boundary', function (): void {
         ->and($receipt->isAttributed())->toBeFalse();
 });
 
-it('records free checkout metadata through the scalar checkout boundary', function (): void {
+it('records free checkout metadata through the registration metadata action', function (): void {
     $event = Event::factory()->create();
     $registration = Registration::factory()->create([
         'event_id' => $event->id,
@@ -377,7 +400,7 @@ it('records free checkout metadata through the scalar checkout boundary', functi
     ]);
     $second = Registration::factory()->create(['event_id' => $event->id]);
 
-    app(AdmissionCheckout::class)->recordCheckoutMetadata(
+    app(RecordFreeCheckoutMetadataAction::class)->recordCheckoutMetadata(
         registrationIds: [(string) $registration->getKey(), (string) $second->getKey()],
         batchId: 'batch-seam',
         agreement: [
@@ -434,4 +457,114 @@ it('leaves no registration orphans when a single registration is deleted', funct
     assertRegistrationSubtreeDeleted($fixture);
 
     expect(Event::query()->whereKey($eventId)->exists())->toBeTrue();
+});
+
+it('isolates account attendance reads and restoration snapshots by attendee morph type', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create();
+    $foreignEvent = Event::factory()->create();
+    $own = EventCheckin::factory()->create([
+        'event_id' => $event->getKey(),
+        'attendee_type' => $user->getMorphClass(),
+        'attendee_id' => $user->getKey(),
+    ]);
+    $foreign = EventCheckin::factory()->create([
+        'event_id' => $foreignEvent->getKey(),
+        'attendee_type' => 'person',
+        'attendee_id' => $user->getKey(),
+    ]);
+    $lookup = app(RegistrationLookup::class);
+    $id = (string) $user->getKey();
+
+    expect($lookup->hasCheckIn((string) $event->getKey(), $id))->toBeTrue()
+        ->and($lookup->hasCheckIn((string) $foreignEvent->getKey(), $id))->toBeFalse()
+        ->and($lookup->checkInIdsForAccount($id))->toBe([(string) $own->getKey()])
+        ->and(array_column($lookup->checkInsForAccount($id), 'id'))->toBe([(string) $own->getKey()])
+        ->and(array_column($lookup->plannerCheckInsForAccount($id), 'id'))->toBe([(string) $own->getKey()])
+        ->and($lookup->checkInFacts((string) $foreign->getKey()))->toBeNull()
+        ->and($lookup->findRegistration('invalid-uuid'))->toBeNull()
+        ->and($lookup->findCheckIn('invalid-uuid'))->toBeNull();
+});
+
+it('rejects a foreign registration at the self check-in write boundary', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->create();
+    $registration = Registration::factory()->forRegistrant($other)->create([
+        'event_id' => $event->getKey(),
+        'status' => 'confirmed',
+    ]);
+
+    expect(fn () => app(AttendanceCommands::class)->recordSelfCheckIn(
+        (string) $event->getKey(),
+        (string) $user->getKey(),
+        (string) $registration->getKey(),
+        'registered_self_checkin',
+    ))->toThrow(ValidationException::class)
+        ->and(EventCheckin::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});
+
+it('bounds planner registration lookups and ignores malformed and duplicate keys', function (): void {
+    $user = User::factory()->create();
+    $registration = Registration::factory()->forRegistrant($user)->create(['status' => 'confirmed']);
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+    $id = (string) $registration->getKey();
+
+    expect(array_column(app(RegistrationLookup::class)->plannerRegistrationsForIds([...$ids, $id, 'invalid-uuid', $id]), 'id'))->toBe([$id]);
+});
+
+it('binds free admission replays to the original registrant and normalized key', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+    ]);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $participants = [[
+        'name' => 'Replay Participant',
+        'email' => 'replay-participant@example.test',
+        'is_primary' => true,
+        'is_purchaser' => true,
+    ]];
+    $action = app(AdmissionRegistration::class);
+    $eventId = (string) $event->getKey();
+    $ownerId = (string) $owner->getKey();
+    $options = ['idempotency_key' => 'free-admission-replay'];
+
+    $first = $action->registerFree($eventId, $participants, $ownerId, $options);
+    $replay = $action->registerFree($eventId, $participants, $ownerId, ['idempotency_key' => ' free-admission-replay ']);
+
+    expect($first['registrations'][0]['created'])->toBeTrue()
+        ->and($replay['registrations'][0]['created'])->toBeFalse()
+        ->and($replay['primary_registration_id'])->toBe($first['primary_registration_id'])
+        ->and(fn () => $action->registerFree($eventId, $participants, (string) $other->getKey(), $options))->toThrow(InvalidArgumentException::class, 'different registrant')
+        ->and(fn () => $action->registerFree($eventId, $participants, null, $options))->toThrow(InvalidArgumentException::class, 'different registrant')
+        ->and(Registration::query()->where('event_id', $eventId)->count())->toBe(1);
+});
+
+it('rejects changed participant counts and blank free admission replay keys without writing registrations', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+    ]);
+    $user = User::factory()->create();
+    $participants = array_map(static fn (int $index): array => [
+        'name' => 'Replay Participant '.$index,
+        'email' => 'replay-'.$index.'@example.test',
+        'is_primary' => true,
+        'is_purchaser' => $index === 1,
+    ], range(1, 3));
+    $action = app(AdmissionRegistration::class);
+    $eventId = (string) $event->getKey();
+    $userId = (string) $user->getKey();
+    $options = ['idempotency_key' => 'strict-free-admission-batch'];
+
+    $first = $action->registerFree($eventId, $participants, $userId, $options);
+
+    expect($first['registrations'])->toHaveCount(3)
+        ->and(fn () => $action->registerFree($eventId, [$participants[0]], $userId, $options))->toThrow(RuntimeException::class, 'incomplete registration batch')
+        ->and(fn () => $action->registerFree($eventId, [$participants[0]], $userId, ['idempotency_key' => '   ']))->toThrow(InvalidArgumentException::class, 'non-empty string')
+        ->and(Registration::query()->where('event_id', $eventId)->count())->toBe(3);
 });

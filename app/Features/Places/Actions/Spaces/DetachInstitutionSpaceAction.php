@@ -6,6 +6,7 @@ namespace App\Features\Places\Actions\Spaces;
 
 use App\Features\Places\Models\Space;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Remove institution↔space bridge rows without touching either side's row.
@@ -20,7 +21,9 @@ final readonly class DetachInstitutionSpaceAction
     /** @param list<string> $institutionIds */
     public function handleMany(string $spaceId, array $institutionIds): void
     {
-        if ($institutionIds === []) {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+
+        if (! Str::isUuid($spaceId) || $institutionIds === []) {
             return;
         }
 
@@ -30,7 +33,7 @@ final readonly class DetachInstitutionSpaceAction
                 ->lockForUpdate()
                 ->first();
 
-            foreach (array_chunk(array_values(array_unique($institutionIds)), 100) as $batch) {
+            foreach (array_chunk($institutionIds, 100) as $batch) {
                 DB::table('institution_space')
                     ->whereIn('institution_id', $batch)
                     ->where('space_id', $spaceId)
@@ -44,6 +47,10 @@ final readonly class DetachInstitutionSpaceAction
      */
     public function forSpace(string $spaceId): void
     {
+        if (! Str::isUuid($spaceId)) {
+            return;
+        }
+
         DB::table('institution_space')
             ->where('space_id', $spaceId)
             ->delete();
@@ -54,6 +61,10 @@ final readonly class DetachInstitutionSpaceAction
      */
     public function forInstitution(string $institutionId): void
     {
+        if (! Str::isUuid($institutionId)) {
+            return;
+        }
+
         DB::table('institution_space')
             ->where('institution_id', $institutionId)
             ->delete();

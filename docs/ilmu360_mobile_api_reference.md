@@ -339,14 +339,14 @@ Request body:
 
 ```json
 {
-  "access_token": "google-oauth-access-token",
+  "id_token": "google-signed-id-token",
   "device_name": "Pixel 9"
 }
 ```
 
 Notes:
 
-- `access_token` must be a Google OAuth access token obtained by the client.
+- `id_token` must be a signed Google OpenID Connect ID token issued for the configured Ilmu360 client. OAuth access tokens are rejected.
 - `device_name` is required and is used as the Sanctum token name.
 - Response includes `access_token`, `token_type`, and `user`.
 

@@ -72,5 +72,6 @@
         @empty
             <p class="mt-2 text-sm text-slate-500">Belum ada jemputan.</p>
         @endforelse
+        {{ $this->myInvites->links() }}
     </section>
 </div>

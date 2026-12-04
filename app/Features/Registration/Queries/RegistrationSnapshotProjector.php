@@ -31,7 +31,7 @@ final readonly class RegistrationSnapshotProjector
                 $type = $this->scalar($participant->getAttribute('participant_type'));
                 $id = $this->scalar($participant->getAttribute('participant_id'));
 
-                if ($type !== null && $id !== null && in_array($type, [(new User)->getMorphClass(), User::class], true)) {
+                if ($type !== null && $id !== null && $type === (new User)->getMorphClass()) {
                     $primaryParticipantId = $id;
                 }
             }

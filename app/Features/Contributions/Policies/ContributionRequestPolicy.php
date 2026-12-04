@@ -18,7 +18,7 @@ class ContributionRequestPolicy
             return false;
         }
 
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -32,11 +32,11 @@ class ContributionRequestPolicy
 
     public function delete(User $user, ContributionRequest $request): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 }

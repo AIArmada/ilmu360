@@ -11,6 +11,8 @@ use App\Features\Inspirations\Enums\InspirationCategory;
 use App\Features\Inspirations\Models\Inspiration;
 use App\Platform\Admin\Concerns\BuildsAdminFieldMetadata;
 use BackedEnum;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 final readonly class InspirationAdmin implements InspirationAdminContract
@@ -77,6 +79,10 @@ final readonly class InspirationAdmin implements InspirationAdminContract
 
     public function defaultsFor(string $inspirationId): array
     {
+        if (! Str::isUuid($inspirationId)) {
+            throw (new ModelNotFoundException)->setModel(Inspiration::class, [$inspirationId]);
+        }
+
         $record = Inspiration::query()->findOrFail($inspirationId);
         $category = $record->category;
 
@@ -105,6 +111,10 @@ final readonly class InspirationAdmin implements InspirationAdminContract
 
     public function save(array $payload, ?string $inspirationId = null): InspirationSnapshot
     {
+        if ($inspirationId !== null && ! Str::isUuid($inspirationId)) {
+            throw (new ModelNotFoundException)->setModel(Inspiration::class, [$inspirationId]);
+        }
+
         $inspiration = $inspirationId !== null
             ? Inspiration::query()->findOrFail($inspirationId)
             : null;

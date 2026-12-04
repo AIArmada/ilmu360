@@ -23,6 +23,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 /**
  * Plan a calm delayed gratitude digest for one recipient.
@@ -55,7 +56,7 @@ final readonly class PlanRewardGratitudeDigestAction
     ) {}
 
     /**
-     * @param  list<string>  $categories
+     * @param  array<array-key, mixed>  $categories
      */
     public function handle(
         string $recipientType,
@@ -67,7 +68,21 @@ final readonly class PlanRewardGratitudeDigestAction
             throw new InvalidArgumentException('Gratitude digests address user recipients only.');
         }
 
-        $merged = array_values(array_unique($categories));
+        if (! array_is_list($categories)) {
+            throw new InvalidArgumentException('Digest categories must be a list of strings.');
+        }
+
+        $validated = [];
+
+        foreach ($categories as $category) {
+            if (! is_string($category)) {
+                throw new InvalidArgumentException('Digest categories must be a list of strings.');
+            }
+
+            $validated[] = $category;
+        }
+
+        $merged = array_values(array_unique($validated));
 
         if ($merged === [] || count($merged) > 3) {
             throw new InvalidArgumentException('Digest categories must be an explicit list of 1..3 entries.');
@@ -192,7 +207,7 @@ final readonly class PlanRewardGratitudeDigestAction
             return $this->mergeInto($existing, $categories, $decided);
         }
 
-        return RewardsModel::digestSlotQuery()->create([
+        $slot = RewardsModel::digestSlotQuery()->make([
             'recipient_type' => $recipientType,
             'recipient_id' => $recipientId,
             'local_day' => $localDay,
@@ -203,6 +218,12 @@ final readonly class PlanRewardGratitudeDigestAction
             'timezone' => $timezone,
             'due_at' => $dueAt,
         ]);
+
+        if (! $slot->save()) {
+            throw new RuntimeException('Reward digest slot could not be created.');
+        }
+
+        return $slot;
     }
 
     /**
@@ -242,10 +263,12 @@ final readonly class PlanRewardGratitudeDigestAction
             $payload['delivery'] = $delivery;
         }
 
-        $slot->forceFill([
+        if (! $slot->forceFill([
             'categories' => $merged,
             'payload' => $payload,
-        ])->save();
+        ])->save()) {
+            throw new RuntimeException('Reward digest state could not be saved.');
+        }
 
         return $slot->refresh();
     }

@@ -77,8 +77,8 @@ it('reads membership applications and contribution requests for their owner', fu
     $contribution = ContributionRequest::factory()->create(['proposer_id' => $user->id]);
 
     $applications = app(MembershipApplications::class);
-    expect($applications->forApplicant((string) $user->getKey()))->toHaveCount(1)
-        ->and($applications->forApplicant((string) $user->getKey())[0]->application->id)->toBe((string) $application->id)
+    expect($applications->forApplicantPage((string) $user->getKey(), 1, 20)['items'])->toHaveCount(1)
+        ->and($applications->forApplicantPage((string) $user->getKey(), 1, 20)['items'][0]->application->id)->toBe((string) $application->id)
         ->and($applications->cancelForApplicant((string) $user->getKey(), (string) $otherApplication->id))->toBeNull();
 
     $contributions = app(ContributionRequestReader::class);

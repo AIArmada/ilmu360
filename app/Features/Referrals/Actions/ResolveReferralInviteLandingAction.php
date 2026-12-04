@@ -14,6 +14,8 @@ use App\Features\Referrals\Api\ReferralInvitations;
 use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 /** Accepts a referral only when its invitee lands and presents a verified matching contact. */
 final readonly class ResolveReferralInviteLandingAction implements ReferralInvitations
@@ -25,7 +27,13 @@ final readonly class ResolveReferralInviteLandingAction implements ReferralInvit
 
     public function land(string $token, string $actorId): array
     {
-        $user = MorphModelResolver::resolve('user')::query()->findOrFail($actorId);
+        $userClass = MorphModelResolver::resolve('user');
+
+        if (! Str::isUuid($actorId)) {
+            throw (new ModelNotFoundException)->setModel($userClass, [$actorId]);
+        }
+
+        $user = $userClass::query()->findOrFail($actorId);
         $result = $this->handle($token, $user);
         $invite = $result['invite'];
 

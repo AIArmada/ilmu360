@@ -6,6 +6,7 @@ namespace App\Features\Inspirations\Actions;
 
 use App\Features\Inspirations\Models\Inspiration;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class DeleteInspirationAction
 {
@@ -13,6 +14,8 @@ final readonly class DeleteInspirationAction
 
     public function handle(Inspiration $inspiration): void
     {
-        $inspiration->delete();
+        if ($inspiration->delete() !== true) {
+            throw new RuntimeException('Inspiration was not deleted.');
+        }
     }
 }

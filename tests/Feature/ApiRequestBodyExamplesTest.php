@@ -38,10 +38,10 @@ it('serializes route examples while preserving native request and media metadata
     expect($serialized['description'])->toBe('Login payload')
         ->and($serialized['required'])->toBeTrue()
         ->and($serialized['x-audit-policy'])->toBe('retained')
-        ->and($serialized['content'][$mediaType]['example']['login'])->toBe('superadmin@ilmu360.com')
+        ->and($serialized['content'][$mediaType]['example']['login'])->toBe('user@example.test')
         ->and($serialized['content'][$mediaType]['examples']['retained']['value'])->toBe(['marker' => 'kept'])
         ->and($serialized['content'][$mediaType]['x-client-policy'])->toBe('retained')
-        ->and($serialized['content'][$mediaType]['schema']['examples'][0]['login'])->toBe('superadmin@ilmu360.com')
+        ->and($serialized['content'][$mediaType]['schema']['examples'][0]['login'])->toBe('user@example.test')
         ->and($content->example)->toBeInstanceOf(MissingValue::class);
 })->with([
     'OpenAPI 3.1' => ['serializeAs31'],

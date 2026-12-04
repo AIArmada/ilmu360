@@ -112,7 +112,6 @@ return [
 
     'usage_tracking' => [
         'enabled' => (bool) env('AI_USAGE_TRACKING_ENABLED', true),
-        'currency' => env('AI_USAGE_TRACKING_CURRENCY', 'USD'),
         'pricing' => [
             'openai' => [
                 'gpt-image-2*' => [

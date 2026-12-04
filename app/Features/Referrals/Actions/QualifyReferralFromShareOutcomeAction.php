@@ -9,6 +9,7 @@ use AIArmada\Referrals\Actions\QualifyReferral;
 use AIArmada\Referrals\Enums\ReferralInviteStatus;
 use AIArmada\Referrals\Enums\ReferralRewardStatus;
 use AIArmada\Referrals\Models\ReferralInvite;
+use AIArmada\Referrals\Models\ReferralReward;
 use AIArmada\Rewards\Contracts\RewardSourceFactReader;
 use AIArmada\Rewards\Data\RewardSourceFact;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
@@ -18,6 +19,9 @@ use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use LogicException;
+use RuntimeException;
 use Throwable;
 
 /** Qualifies accepted invitees from the authoritative registration/check-in outcome path. */
@@ -40,6 +44,7 @@ final readonly class QualifyReferralFromShareOutcomeAction
             || $source->isCancelled
             || ! $source->isClaimedIdentity
             || ! is_string($source->actorId)
+            || ! Str::isUuid($source->actorId)
             || ! $this->hasQualificationVerification($source->outcome, $source->verification)) {
             return;
         }
@@ -47,6 +52,21 @@ final readonly class QualifyReferralFromShareOutcomeAction
         $invitee = MorphModelResolver::resolve('user')::query()->whereKey($source->actorId)->first();
 
         if (! $invitee instanceof Model) {
+            return;
+        }
+
+        $existing = ReferralInvite::query()
+            ->where('qualification_business_key', $businessKey)
+            ->with('rewards')
+            ->first();
+
+        if ($existing instanceof ReferralInvite) {
+            if ($existing->status === ReferralInviteStatus::Qualified
+                && $existing->accepted_by_type === $invitee->getMorphClass()
+                && (string) $existing->accepted_by_id === (string) $invitee->getKey()) {
+                $this->fulfillRewards($existing->rewards, $businessKey);
+            }
+
             return;
         }
 
@@ -62,7 +82,7 @@ final readonly class QualifyReferralFromShareOutcomeAction
             ->with('program')
             ->orderBy('created_at')
             ->orderBy('id')
-            ->get();
+            ->lazy(100);
 
         foreach ($invites as $invite) {
             $program = $invite->program;
@@ -79,7 +99,7 @@ final readonly class QualifyReferralFromShareOutcomeAction
                     $businessKey,
                     $source->occurredAt,
                 );
-            } catch (Throwable $exception) {
+            } catch (LogicException $exception) {
                 Log::warning('Referral qualification was isolated from the committed share outcome.', [
                     'invite_id' => (string) $invite->getKey(),
                     'business_key' => $businessKey,
@@ -89,28 +109,48 @@ final readonly class QualifyReferralFromShareOutcomeAction
                 continue;
             }
 
-            foreach ($qualification->rewards as $reward) {
-                try {
-                    $fulfilledReward = $this->fulfillReferralReward->handle($reward);
+            if ($qualification->invite->qualification_business_key === $businessKey) {
+                $this->fulfillRewards($qualification->rewards, $businessKey);
 
-                    if ($fulfilledReward->status !== ReferralRewardStatus::Fulfilled) {
-                        Log::warning('Referral reward fulfillment did not complete after qualification.', [
-                            'invite_id' => (string) $invite->getKey(),
-                            'reward_id' => (string) $fulfilledReward->getKey(),
-                            'status' => $fulfilledReward->status->value,
-                            'failure' => data_get($fulfilledReward->metadata, 'fulfillment_failure'),
-                            'business_key' => $businessKey,
-                        ]);
-                    }
-                } catch (Throwable $exception) {
-                    Log::warning('Referral reward fulfilment failed after qualification.', [
-                        'invite_id' => (string) $invite->getKey(),
-                        'reward_id' => (string) $reward->getKey(),
-                        'business_key' => $businessKey,
-                        'exception' => $exception,
-                    ]);
-                }
+                return;
             }
+        }
+    }
+
+    /** @param iterable<ReferralReward> $rewards */
+    private function fulfillRewards(iterable $rewards, string $businessKey): void
+    {
+        $failure = null;
+
+        foreach ($rewards as $reward) {
+            if (! in_array($reward->status, [ReferralRewardStatus::Pending, ReferralRewardStatus::Failed], true)) {
+                continue;
+            }
+
+            try {
+                $source = $this->sourceFactReader->read('referrals:qualified:'.$reward->invite_id.':'.$reward->side->value);
+
+                if (! $source instanceof RewardSourceFact || ! $source->isValid || $source->isCancelled) {
+                    continue;
+                }
+
+                $fulfilled = $this->fulfillReferralReward->handle($reward);
+
+                if ($fulfilled->status !== ReferralRewardStatus::Fulfilled) {
+                    throw new RuntimeException('Referral reward fulfilment did not complete.');
+                }
+            } catch (Throwable $exception) {
+                $failure ??= $exception;
+                Log::warning('Referral reward fulfilment failed after qualification.', [
+                    'reward_id' => (string) $reward->getKey(),
+                    'business_key' => $businessKey,
+                    'exception' => $exception,
+                ]);
+            }
+        }
+
+        if ($failure instanceof Throwable) {
+            throw $failure;
         }
     }
 

@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         OwnerContext::withOwner(null, function (): void {
-            if (app()->isProduction()) {
+            if (! app()->environment(['local', 'testing'])) {
                 $this->call([ProductionSeeder::class]);
 
                 return;

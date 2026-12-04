@@ -281,3 +281,26 @@ it('shows invalid messaging when the invitation references a subject that never 
         ->assertSee('This invitation is no longer valid.')
         ->assertSee(route('home'), false);
 });
+
+it('locks the invitation redirect destination against client tampering', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $inviter = User::factory()->create();
+    $invitee = User::factory()->create();
+    $token = 'member-invite-locked-redirect';
+    $invitation = new MemberInvitation;
+    $invitation->fill([
+        'subject_type' => 'institution',
+        'subject_id' => $institution->getKey(),
+        'channel' => EmailInvitationChannel::CHANNEL,
+        'recipient' => $invitee->email,
+        'role' => 'viewer',
+        'invited_by' => $inviter->getKey(),
+    ]);
+    $invitation->issue($token)->save();
+
+    expect(fn () => Livewire::actingAs($invitee)
+        ->test(ShowInvitation::class, ['token' => $token])
+        ->set('subjectPresentation.redirect_url', 'https://example.test'))
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class)
+        ->and($invitation->fresh()->accepted_at)->toBeNull();
+});

@@ -8,11 +8,13 @@ use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Models\Event as EventModel;
 use App\Features\Institutions\Actions\AddInstitutionVenueLinkAction;
+use App\Features\Institutions\Actions\CreateInstitutionAction;
 use App\Features\Institutions\Actions\DeleteInstitutionAction;
 use App\Features\Institutions\Actions\GenerateInstitutionSlugAction;
 use App\Features\Institutions\Actions\RemoveInstitutionVenueLinkAction;
 use App\Features\Institutions\Actions\SaveInstitutionAction;
 use App\Features\Institutions\Actions\SetInstitutionVenuePrimaryAction;
+use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Actions\SyncInstitutionVenuesAction;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
@@ -653,4 +655,37 @@ it('starts a fresh inactivity cycle with a new timestamp and reset stale flag', 
         Carbon::setTestNow();
         CarbonImmutable::setTestNow();
     }
+});
+
+it('rejects malformed institution names without deleting existing names', function (array $invalid): void {
+    $institution = Institution::factory()->create();
+    $action = app(SyncInstitutionNamesAction::class);
+    $action->handle($institution, [['full_name' => 'Existing name', 'is_primary' => true]]);
+    $before = $institution->names()->pluck('id')->all();
+
+    expect(fn () => $action->handle($institution, [$invalid]))
+        ->toThrow(ValidationException::class)
+        ->and($institution->names()->pluck('id')->all())->toBe($before);
+})->with([
+    'empty name' => [['full_name' => ' ']],
+    'array name' => [['full_name' => ['invalid']]],
+    'invalid type' => [['full_name' => 'Name', 'name_type' => 'invalid']],
+    'oversized language' => [['full_name' => 'Name', 'language_code' => 'language-code-too-long']],
+]);
+
+it('rolls back a newly created institution when its names are invalid', function (): void {
+    expect(fn () => app(CreateInstitutionAction::class)->handle([
+        'name' => 'Atomic institution',
+        'names' => [['full_name' => ['invalid']]],
+    ]))->toThrow(ValidationException::class)
+        ->and(Institution::query()->where('name', 'Atomic institution')->exists())->toBeFalse();
+});
+
+it('rejects vetoed institution edits', function (): void {
+    $actor = User::factory()->create();
+    $institution = Institution::factory()->create(['name' => 'Original institution']);
+    Institution::saving(static fn (): bool => false);
+
+    expect(fn () => SaveInstitutionAction::run(['name' => 'Changed institution'], $actor, $institution))->toThrow(RuntimeException::class, 'not saved')
+        ->and($institution->refresh()->name)->toBe('Original institution');
 });

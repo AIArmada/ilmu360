@@ -17,6 +17,7 @@ class AiUsageLedger
 
         $recorded = AiUsageLog::query()
             ->where('created_at', '>=', $start)
+            ->where('currency', 'USD')
             ->whereNotExists(DB::table('ai_budget_reservations')
                 ->selectRaw('1')
                 ->whereColumn('ai_budget_reservations.invocation_id', 'ai_usage_logs.invocation_id'))

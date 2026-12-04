@@ -5,10 +5,14 @@ use AIArmada\Events\Data\EventEscalationType;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Governance\Models\EventEscalation;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
+use App\Features\Events\Actions\Submission\ModerateEventOccurrenceSubmissionAction;
+use App\Features\Events\Actions\Submission\ReviewOccurrenceSubmissionAction;
 use App\Features\Events\Api\EventModeration;
+use App\Features\Events\Contracts\OccurrenceReviewNotifier;
 use App\Features\Events\EntryPoints\Filament\Pages\ModerationQueue;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ViewEvent;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Notifications\EventOccurrenceReviewedNotification;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -16,10 +20,13 @@ use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
 use App\Features\Reports\Models\Report;
 use App\Models\User;
+use App\Shared\Signals\SignalRecorder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
@@ -567,4 +574,145 @@ it('counts distinct reported events without retrieving the report identifiers an
     } finally {
         DB::disableQueryLog();
     }
+});
+
+it('requires the moderator role and denies self-review at the occurrence action boundary', function (): void {
+    $member = User::factory()->create();
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+
+    $submission = new App\Features\Events\Models\EventSubmission;
+    $submission->submitter_type = $member->getMorphClass();
+    $submission->submitter_id = $member->getKey();
+
+    $queue = app(ModerationQueue::class);
+    $canReview = new ReflectionMethod($queue, 'canReviewOccurrence');
+
+    $this->actingAs($member);
+    expect($canReview->invoke($queue, $submission))->toBeFalse();
+
+    $this->actingAs($moderator);
+    expect($canReview->invoke($queue, $submission))->toBeTrue();
+
+    $submission->submitter_id = $moderator->getKey();
+    expect($canReview->invoke($queue, $submission))->toBeFalse();
+});
+
+it('uses the same platform-wide event scope for moderation badges tabs and records', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+
+    $event = Event::factory()->create(['status' => 'pending']);
+
+    config()->set([
+        'events.owner.enabled' => true,
+        'events.owner.include_global' => false,
+    ]);
+
+    $this->actingAs($moderator);
+    ModerationQueue::flushNavigationBadgeCache();
+
+    OwnerContext::withOwner($moderator, function () use ($event): void {
+        $queue = app(ModerationQueue::class);
+        $query = new ReflectionMethod($queue, 'getTableQuery');
+
+        expect($queue->getTabs()['pending']['count'])->toBe(1)
+            ->and(ModerationQueue::getNavigationBadge())->toBe('1')
+            ->and($query->invoke($queue)->pluck('id')->all())->toBe([$event->getKey()]);
+    });
+});
+
+it('reviews a foreign owned occurrence under its actual owner and rejects self review', function (): void {
+    config()->set(['events.owner.enabled' => true, 'events.owner.include_global' => false]);
+    $owner = User::factory()->create();
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+
+    [$occurrence, $submission] = OwnerContext::withOwner($owner, function () use ($owner): array {
+        $event = Event::factory()->create([
+            'owner_type' => $owner->getMorphClass(),
+            'owner_id' => $owner->getKey(),
+            'status' => 'approved',
+        ]);
+        $occurrence = EventOccurrence::factory()->create([
+            'event_id' => $event->getKey(),
+            'status' => 'draft',
+            'visibility' => 'private',
+        ]);
+        $submission = EventSubmission::query()->create([
+            'event_id' => $event->getKey(),
+            'event_occurrence_id' => $occurrence->getKey(),
+            'event_session_id' => null,
+            'submitter_type' => $owner->getMorphClass(),
+            'submitter_id' => $owner->getKey(),
+            'status' => 'pending',
+            'submitted_at' => now(),
+        ]);
+
+        return [$occurrence, $submission];
+    });
+
+    Notification::fake();
+    $action = app(ReviewOccurrenceSubmissionAction::class);
+    expect(fn () => OwnerContext::withOwner($owner, fn () => DB::transaction(fn () => $action->reject(
+        (string) $submission->getKey(),
+        $owner->getMorphClass(),
+        (string) $owner->getKey(),
+        'other',
+        'Self review',
+    ))))->toThrow(AuthorizationException::class);
+
+    OwnerContext::withOwner($owner, function () use ($submission, $occurrence): void {
+        expect((string) $submission->fresh()->status)->toBe('pending')
+            ->and((string) $occurrence->fresh()->status)->toBe('draft');
+    });
+
+    OwnerContext::withOwner($moderator, fn () => app(ModerateEventOccurrenceSubmissionAction::class)->approve(
+        (string) $submission->getKey(),
+        $moderator->getMorphClass(),
+        (string) $moderator->getKey(),
+        'Approved across owner scopes',
+    ));
+
+    Notification::assertSentTo($owner, EventOccurrenceReviewedNotification::class);
+
+    OwnerContext::withOwner($owner, function () use ($submission, $occurrence): void {
+        expect((string) $submission->fresh()->status)->toBe('approved')
+            ->and((string) $occurrence->fresh()->status)->toBe('scheduled');
+    });
+});
+
+it('does not emit occurrence moderation effects when the outer transaction rolls back', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $event = Event::factory()->create(['status' => 'approved']);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(),
+        'status' => 'draft',
+        'visibility' => 'private',
+    ]);
+    $submission = EventSubmission::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'status' => 'pending',
+        'submitted_at' => now(),
+    ]);
+    $this->mock(OccurrenceReviewNotifier::class)->shouldNotReceive('notify');
+    $this->mock(SignalRecorder::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('record')->withArgs(fn (string $name): bool => $name !== 'moderation.event.occurrence_approved')->andReturnNull();
+        $mock->shouldNotReceive('record')->withArgs(fn (string $name): bool => $name === 'moderation.event.occurrence_approved');
+    });
+
+    expect(fn () => DB::transaction(function () use ($submission, $moderator): never {
+        app(ModerateEventOccurrenceSubmissionAction::class)->approve(
+            (string) $submission->getKey(),
+            $moderator->getMorphClass(),
+            (string) $moderator->getKey(),
+            'Approved',
+        );
+
+        throw new RuntimeException('Force outer rollback.');
+    }))->toThrow(RuntimeException::class, 'Force outer rollback.')
+        ->and((string) $submission->fresh()->status)->toBe('pending')
+        ->and((string) $occurrence->fresh()->status)->toBe('draft');
 });

@@ -27,6 +27,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Forms\Components\Select;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 
@@ -233,4 +234,35 @@ it('coerces stringified numeric cache values into strict integers in homepage st
         ->and(app(InstitutionHomepageStatsCacheStore::class)->activeInstitutionCount())->toBe(9)
         ->and(app(ReferenceHomepageStatsCacheStore::class)->rootReferenceCount())->toBe(5)
         ->and(app(VersionedCache::class)->rememberInt('test.int.version', 'test.int.key', 60, static fn (): int => 0))->toBe(88);
+});
+
+it('never returns an inactive inspiration from stale cached candidate ids', function (): void {
+    $inspiration = Inspiration::factory()->create([
+        'locale' => 'ms',
+        'status' => 'active',
+    ]);
+
+    $reader = app(InspirationReader::class);
+
+    expect($reader->random('ms')?->id)->toBe((string) $inspiration->getKey());
+
+    DB::table('inspirations')->where('id', $inspiration->getKey())->update(['status' => 'inactive']);
+
+    expect($reader->random('ms'))->toBeNull();
+});
+
+it('revalidates cached inspiration locale before publishing the card', function (): void {
+    $inspiration = Inspiration::factory()->create([
+        'locale' => 'ms',
+        'status' => 'active',
+    ]);
+
+    $reader = app(InspirationReader::class);
+
+    expect($reader->random('ms')?->id)->toBe((string) $inspiration->getKey());
+
+    DB::table('inspirations')->where('id', $inspiration->getKey())->update(['locale' => 'en']);
+
+    expect($reader->random('ms'))->toBeNull()
+        ->and($reader->random('en')?->id)->toBe((string) $inspiration->getKey());
 });

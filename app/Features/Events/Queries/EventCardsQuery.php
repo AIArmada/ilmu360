@@ -28,9 +28,8 @@ final readonly class EventCardsQuery implements EventCards
             return [];
         }
 
-        $events = Event::query()
+        $events = PublicEventQuery::constrain(Event::query())
             ->with($this->cardRelations())
-            ->whereHas('occurrences')
             ->whereKey($eventIds)
             ->get();
 
@@ -63,9 +62,8 @@ final readonly class EventCardsQuery implements EventCards
             return [];
         }
 
-        $events = Event::query()
+        $events = PublicEventQuery::constrain(Event::query())
             ->with($this->relationProvider->relations())
-            ->whereHas('occurrences')
             ->whereKey($eventIds)
             ->get()
             ->keyBy('id');

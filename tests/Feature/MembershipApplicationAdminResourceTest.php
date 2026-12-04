@@ -1,6 +1,9 @@
 <?php
 
+use AIArmada\Authz\Facades\Authz;
 use AIArmada\Membership\Enums\ApplicationStatus;
+use AIArmada\Membership\Enums\MemberRole;
+use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipApplications;
 use App\Features\Membership\Api\MemberSubjectType;
@@ -22,6 +25,7 @@ use Mockery\MockInterface;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 beforeEach(function (): void {
+    Illuminate\Support\Facades\Storage::fake(App\Platform\Media\MediaEvidence::PRIVATE_DISK);
     $this->seed(RoleSeeder::class);
     $this->seed(PermissionSeeder::class);
 });
@@ -360,4 +364,67 @@ it('batches membership application subjects and reuses their presentation', func
     } finally {
         DB::disableQueryLog();
     }
+});
+
+it('serves membership evidence only to the applicant or authorized reviewer', function (): void {
+    $disk = App\Platform\Media\MediaEvidence::PRIVATE_DISK;
+    Illuminate\Support\Facades\Storage::fake('public');
+    $applicant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('moderator');
+    $stranger = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $claim = MembershipApplication::factory()->for($institution, 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $otherClaim = MembershipApplication::factory()->for(Institution::factory(), 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $media = $claim->addMedia(UploadedFile::fake()->image('private.png'))->toMediaCollection('evidence');
+
+    expect($media->disk)->toBe($disk)->and($media->conversions_disk)->toBe($disk);
+    Illuminate\Support\Facades\Storage::disk($disk)->assertExists($media->getPathRelativeToRoot());
+    Illuminate\Support\Facades\Storage::disk('public')->assertMissing($media->getPathRelativeToRoot());
+
+    $url = $media->getUrl();
+    expect($url)->toContain('/bukti/')->not->toContain('/storage/');
+    $this->getJson($url)->assertUnauthorized();
+    $this->actingAs($stranger)->get($url)->assertNotFound();
+    $this->actingAs($applicant)->get($url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    $this->actingAs($applicant)->get(route('membership-applications.evidence.download', ['applicationId' => $otherClaim->getKey(), 'mediaId' => $media->getKey()]))->assertNotFound();
+    $this->actingAs($reviewer)->get($url)->assertOk();
+    $this->actingAs($applicant)->get($media->getAvailableUrl(['thumb']))->assertOk();
+
+    foreach (['not-a-number', '0', '9223372036854775808', str_repeat('9', 100)] as $invalidId) {
+        $this->get(route('membership-applications.evidence.download', ['applicationId' => $claim->getKey(), 'mediaId' => $invalidId]))->assertNotFound();
+    }
+
+    $detail = app(MembershipApplications::class)->find((string) $claim->getKey());
+    expect($detail->evidence[0]->url)->toBe($url);
+});
+
+it('rejects persisted MCP credentials even for the membership evidence applicant', function (string $ability): void {
+    $applicant = User::factory()->create();
+    $claim = MembershipApplication::factory()->for(Institution::factory(), 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $media = $claim->addMedia(UploadedFile::fake()->image('mcp-private.png'))->toMediaCollection('evidence');
+    $token = $applicant->createToken('MCP only', [$ability])->plainTextToken;
+
+    $this->withToken($token)->getJson($media->getUrl())->assertForbidden();
+})->with(['mcp:admin', 'mcp:member']);
+
+it('does not grant global evidence or directory access to a scoped institution administrator', function (): void {
+    $actor = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $actor, MemberRole::Admin);
+    $claim = MembershipApplication::factory()->for($institution, 'subject')->create([
+        'applicant_id' => User::factory()->create()->getKey(),
+    ]);
+    $media = $claim->addMedia(UploadedFile::fake()->image('scoped-private.png'))->toMediaCollection('evidence');
+    $url = $media->getUrl();
+
+    Authz::withScope($institution, function () use ($actor, $url): void {
+        $this->actingAs($actor);
+        expect($actor->hasRole('admin'))->toBeTrue()
+            ->and($actor->hasGlobalAdminAccess())->toBeFalse()
+            ->and(MembershipApplicationResource::canAccess())->toBeFalse()
+            ->and(UserResource::canAccess())->toBeFalse();
+
+        $this->get($url)->assertNotFound();
+    }, $actor);
 });

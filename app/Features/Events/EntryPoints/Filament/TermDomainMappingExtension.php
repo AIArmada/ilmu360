@@ -13,6 +13,7 @@ use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\Str;
 
 final class TermDomainMappingExtension implements TermFormExtension
 {
@@ -45,7 +46,7 @@ final class TermDomainMappingExtension implements TermFormExtension
 
     private function supportsDomainMapping(mixed $taxonomyId): bool
     {
-        if (! is_string($taxonomyId) || $taxonomyId === '') {
+        if (! is_string($taxonomyId) || ! Str::isUuid($taxonomyId)) {
             return false;
         }
 

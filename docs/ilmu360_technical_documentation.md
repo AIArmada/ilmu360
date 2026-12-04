@@ -306,7 +306,6 @@ Job classes:
 Additional operational commands:
 - `app:prune-orphaned-entities`
 - `search:index-events`
-- `app:media:migrate-structure` (media structure migration)
 
 ---
 

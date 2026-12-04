@@ -5,6 +5,7 @@ namespace App\Platform\Media;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Database\Eloquent\Model;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
+use RuntimeException;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\MediaLibrary\MediaCollections\Models\Observers\MediaObserver;
 use WeakMap;
@@ -24,7 +25,11 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     public function created(Media $media): void
     {
         $this->notifyMediaChanged($media, 'created');
+    }
 
+    public function auditCreated(Media $media): void
+    {
+        app(MediaCollectionSync::class)->removeFilesOnRollback($media);
         $owner = $this->resolveAuditableOwner($this->resolveCurrentOwner($media));
 
         if (! $owner instanceof Model) {
@@ -44,32 +49,19 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     #[\Override]
     public function updating(Media $media): void
     {
-        if ($this->mediaUpdateAffectsAudit($media)) {
-            $sourceOwner = MediaCollectionAuditSnapshot::resolveOwner(
-                (string) $media->getOriginal('model_type'),
-                $media->getOriginal('model_id')
-            );
+        if ($media->isDirty(['file_name', 'model_type', 'model_id', 'collection_name', 'disk', 'conversions_disk'])) {
+            throw new RuntimeException('Replace media instead of changing its storage identity.');
+        }
 
-            $sourceCollection = (string) $media->getOriginal('collection_name');
-            $sourceField = MediaCollectionAuditSnapshot::field($sourceCollection);
+        unset($this->pendingUpdateSnapshots()[$media]);
 
-            $destinationOwner = $this->resolveCurrentOwner($media);
-            $destinationCollection = (string) $media->collection_name;
-            $destinationField = MediaCollectionAuditSnapshot::field($destinationCollection);
+        $owner = $this->resolveAuditableOwner($this->resolveCurrentOwner($media));
 
-            $sameContext = $this->sameAuditContext($sourceOwner, $destinationOwner, $sourceField, $destinationField);
-
+        if ($this->mediaUpdateAffectsAudit($media) && $owner instanceof Model) {
             $this->pendingUpdateSnapshots()[$media] = [
-                'source_owner' => $sourceOwner,
-                'source_field' => $sourceField,
-                'source_before' => $this->canAuditOwner($sourceOwner)
-                    ? MediaCollectionAuditSnapshot::forOwner($sourceOwner, $sourceCollection)
-                    : [],
-                'destination_owner' => $sameContext ? null : $destinationOwner,
-                'destination_field' => $sameContext ? null : $destinationField,
-                'destination_before' => $sameContext || ! $this->canAuditOwner($destinationOwner)
-                    ? null
-                    : MediaCollectionAuditSnapshot::forOwner($destinationOwner, $destinationCollection),
+                'owner' => $owner,
+                'field' => MediaCollectionAuditSnapshot::field($media->collection_name),
+                'before' => MediaCollectionAuditSnapshot::forOwner($owner, $media->collection_name),
             ];
         }
 
@@ -81,7 +73,10 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     {
         parent::updated($media);
         $this->notifyMediaChanged($media, 'updated');
+    }
 
+    public function auditUpdated(Media $media): void
+    {
         $pendingSnapshots = $this->pendingUpdateSnapshots();
         $snapshot = $pendingSnapshots[$media] ?? null;
 
@@ -91,55 +86,23 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
             return;
         }
 
-        $sourceOwner = $snapshot['source_owner'];
-        $sourceField = $snapshot['source_field'];
-        $sourceBefore = $snapshot['source_before'];
-        $destinationOwner = $snapshot['destination_owner'];
-        $destinationField = $snapshot['destination_field'];
-        $destinationBefore = $snapshot['destination_before'];
+        $owner = $this->resolveAuditableOwner($this->resolveCurrentOwner($media));
 
-        $currentOwner = $this->resolveAuditableOwner($this->resolveCurrentOwner($media));
-        $currentField = MediaCollectionAuditSnapshot::field($media->collection_name);
-
-        if (
-            $this->sameAuditContext($sourceOwner, $currentOwner, $sourceField, $currentField)
-            && $currentOwner instanceof Model
-        ) {
+        if ($owner instanceof Model && $owner->is($snapshot['owner'])) {
+            $field = $snapshot['field'];
             $this->recordOwnerAuditDifferences(
-                $currentOwner,
+                $owner,
                 'media_updated',
-                [$sourceField => $sourceBefore],
-                [$currentField => MediaCollectionAuditSnapshot::forOwner($currentOwner, $media->collection_name)],
-            );
-
-            return;
-        }
-
-        $sourceOwner = $this->resolveAuditableOwner($sourceOwner);
-
-        if ($sourceOwner instanceof Model) {
-            $this->recordOwnerAuditDifferences(
-                $sourceOwner,
-                'media_updated',
-                [$sourceField => $sourceBefore],
-                [$sourceField => MediaCollectionAuditSnapshot::forOwner($sourceOwner, (string) $media->getOriginal('collection_name'))],
-            );
-        }
-
-        $destinationOwner = $this->resolveAuditableOwner($destinationOwner);
-
-        if ($destinationField !== null && is_array($destinationBefore) && $destinationOwner instanceof Model) {
-            $this->recordOwnerAuditDifferences(
-                $destinationOwner,
-                'media_updated',
-                [$destinationField => $destinationBefore],
-                [$currentField => MediaCollectionAuditSnapshot::forOwner($destinationOwner, $media->collection_name)],
+                [$field => $snapshot['before']],
+                [$field => MediaCollectionAuditSnapshot::forOwner($owner, $media->collection_name)],
             );
         }
     }
 
     public function deleting(Media $media): void
     {
+        unset($this->pendingDeleteSnapshots()[$media]);
+
         $owner = $this->resolveCurrentOwner($media);
 
         if (! $this->canAuditOwner($owner)) {
@@ -158,7 +121,10 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     {
         parent::deleted($media);
         $this->notifyMediaChanged($media, 'deleted');
+    }
 
+    public function auditDeleted(Media $media): void
+    {
         $pendingSnapshots = $this->pendingDeleteSnapshots();
         $snapshot = $pendingSnapshots[$media] ?? null;
 
@@ -194,14 +160,10 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
     private function mediaUpdateAffectsAudit(Media $media): bool
     {
         return $media->isDirty([
-            'collection_name',
             'name',
-            'file_name',
             'order_column',
             'custom_properties',
             'manipulations',
-            'model_id',
-            'model_type',
         ]);
     }
 
@@ -240,15 +202,6 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
         }
 
         $callback($event, $before, $after);
-    }
-
-    private function sameAuditContext(?Model $sourceOwner, ?Model $destinationOwner, string $sourceField, string $destinationField): bool
-    {
-        if (! $sourceOwner instanceof Model || ! $destinationOwner instanceof Model) {
-            return false;
-        }
-
-        return $sourceOwner->is($destinationOwner) && $sourceField === $destinationField;
     }
 
     /**

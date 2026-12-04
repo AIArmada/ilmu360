@@ -12,9 +12,13 @@ use App\Features\Membership\Actions\InviteSubjectMember;
 use App\Features\Membership\Api\MembershipInvitationDetail;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
+use App\Features\Membership\Models\MemberInvitation;
+use App\Models\User;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
@@ -35,6 +39,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
 
     public function find(string $invitationId): ?MembershipInvitationDetail
     {
+        if (! Str::isUuid($invitationId)) {
+            return null;
+        }
+
         $invitation = $this->query()->find($invitationId);
 
         return $invitation instanceof Model
@@ -58,6 +66,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         MemberSubjectType $subjectType,
         string $subjectId,
     ): array {
+        if (! Str::isUuid($subjectId)) {
+            return [];
+        }
+
         return array_values($this->pendingQuery($subjectType, $subjectId)
             ->latest('created_at')
             ->get()
@@ -70,11 +82,16 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         string $subjectId,
         int $limit = 20,
     ): array {
+        if (! Str::isUuid($subjectId)) {
+            return [];
+        }
+
         return array_values($this->query()
             ->where('subject_type', $subjectType->value)
             ->where('subject_id', $subjectId)
             ->latest('created_at')
-            ->limit(max(0, $limit))
+            ->orderByDesc('id')
+            ->limit(max(0, min(100, $limit)))
             ->get()
             ->map(static fn (Model $invitation): MembershipInvitationDetail => MembershipValueMapper::invitation($invitation))
             ->all());
@@ -86,6 +103,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         string $channel,
         string $recipient,
     ): bool {
+        if (! Str::isUuid($subjectId)) {
+            return false;
+        }
+
         return $this->pendingQuery($subjectType, $subjectId)
             ->where('channel', $channel)
             ->where('recipient', $recipient)
@@ -100,6 +121,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         string $role,
         string $inviterId,
     ): MembershipInvitationDetail {
+        if (! Str::isUuid($subjectId) || ! Str::isUuid($inviterId)) {
+            throw ValidationException::withMessages(['invitation' => 'Invalid subject or inviter identifier.']);
+        }
+
         return MembershipValueMapper::invitation($this->inviteSubjectMember->handle(
             $this->subject($subjectType, $subjectId),
             $channel,
@@ -109,17 +134,22 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         ));
     }
 
-    public function accept(string $invitationId, string $accountId): MembershipInvitationDetail
+    public function accept(string $invitationId, string $accountId, string $token): MembershipInvitationDetail
     {
+        if (! Str::isUuid($invitationId) || ! Str::isUuid($accountId)) {
+            throw ValidationException::withMessages(['invitation' => 'This invitation is no longer valid.']);
+        }
+
         $invitation = $this->query()->findOrFail($invitationId);
 
-        if (! $invitation instanceof MembershipInvitation) {
+        if (! $invitation instanceof MemberInvitation) {
             throw new RuntimeException('The member invitation model must extend the package invitation.');
         }
 
         $this->acceptSubjectMemberInvitation->handle(
             $invitation,
-            $this->account($accountId),
+            User::query()->findOrFail($accountId),
+            $token,
         );
 
         return MembershipValueMapper::invitation($this->query()->findOrFail($invitationId));
@@ -127,6 +157,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
 
     public function revoke(string $invitationId, string $actorId): void
     {
+        if (! Str::isUuid($invitationId) || ! Str::isUuid($actorId)) {
+            throw ValidationException::withMessages(['invitation' => 'This invitation is no longer valid.']);
+        }
+
         $invitation = $this->query()->findOrFail($invitationId);
 
         if (! $invitation instanceof MembershipInvitation) {
@@ -151,7 +185,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
     }
 
     /**
-     * @return Builder<\App\Features\Membership\Models\MemberInvitation>
+     * @return Builder<MemberInvitation>
      */
     private function pendingQuery(
         MemberSubjectType $subjectType,
@@ -167,7 +201,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
     }
 
     /**
-     * @return Builder<\App\Features\Membership\Models\MemberInvitation>
+     * @return Builder<MemberInvitation>
      */
     private function query(): Builder
     {

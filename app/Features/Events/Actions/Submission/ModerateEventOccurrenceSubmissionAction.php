@@ -30,28 +30,27 @@ final readonly class ModerateEventOccurrenceSubmissionAction implements Occurren
 
     public function approve(string $submissionId, string $moderatorType, string $moderatorId, ?string $note = null): void
     {
-        $result = DB::transaction(fn (): array => $this->eventSubmissions->approveOccurrenceSubmission(
-            $submissionId,
-            $moderatorType,
-            $moderatorId,
-            $note,
-        ));
+        DB::transaction(function () use ($submissionId, $moderatorType, $moderatorId, $note): void {
+            $result = $this->eventSubmissions->approveOccurrenceSubmission($submissionId, $moderatorType, $moderatorId, $note);
 
-        $this->recordOccurrenceModerationSignal(
-            $result,
-            'approved',
-            $moderatorId,
-            SubmissionPending::name(),
-            SubmissionApproved::name(),
-            note: $note,
-        );
+            DB::afterCommit(function () use ($result, $moderatorId, $note): void {
+                $this->recordOccurrenceModerationSignal(
+                    $result,
+                    'approved',
+                    $moderatorId,
+                    SubmissionPending::name(),
+                    SubmissionApproved::name(),
+                    note: $note,
+                );
 
-        $this->notifier->notify($result['submission_id'], $result['event_id'], $result['occurrence_id'], true, null, $note);
+                $this->notifier->notify($result['submission_id'], $result['event_id'], $result['occurrence_id'], true, null, $note);
+            });
+        });
     }
 
     public function reject(string $submissionId, string $moderatorType, string $moderatorId, string $reason, string $note): void
     {
-        $result = DB::transaction(function () use ($submissionId, $moderatorType, $moderatorId, $reason, $note): array {
+        DB::transaction(function () use ($submissionId, $moderatorType, $moderatorId, $reason, $note): void {
             $result = $this->eventSubmissions->rejectOccurrenceSubmission(
                 $submissionId,
                 $moderatorType,
@@ -66,20 +65,20 @@ final readonly class ModerateEventOccurrenceSubmissionAction implements Occurren
                 $moderatorId,
             );
 
-            return $result;
+            DB::afterCommit(function () use ($result, $moderatorId, $reason, $note): void {
+                $this->recordOccurrenceModerationSignal(
+                    $result,
+                    'rejected',
+                    $moderatorId,
+                    SubmissionPending::name(),
+                    SubmissionRejected::name(),
+                    reasonCode: $reason,
+                    note: $note,
+                );
+
+                $this->notifier->notify($result['submission_id'], $result['event_id'], $result['occurrence_id'], false, $reason, $note);
+            });
         });
-
-        $this->recordOccurrenceModerationSignal(
-            $result,
-            'rejected',
-            $moderatorId,
-            SubmissionPending::name(),
-            SubmissionRejected::name(),
-            reasonCode: $reason,
-            note: $note,
-        );
-
-        $this->notifier->notify($result['submission_id'], $result['event_id'], $result['occurrence_id'], false, $reason, $note);
     }
 
     /**

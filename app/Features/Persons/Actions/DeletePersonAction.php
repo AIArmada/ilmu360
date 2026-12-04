@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Persons\Actions;
 
 use App\Features\Persons\Models\Person;
+use RuntimeException;
 
 /**
  * Delete a person through the owning feature.
@@ -16,6 +17,8 @@ final readonly class DeletePersonAction
 {
     public function handle(Person $person): void
     {
-        $person->delete();
+        if (! $person->delete()) {
+            throw new RuntimeException('Person deletion was vetoed.');
+        }
     }
 }

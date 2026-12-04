@@ -4,9 +4,11 @@ namespace App\Features\SavedSearches\EntryPoints\Livewire\Pages;
 
 use AIArmada\Addressing\Support\LocationLevelLabels;
 use App\Features\Discovery\Api\SearchFilterCatalog;
+use App\Features\Discovery\Api\SearchFilterKeys;
 use App\Features\Discovery\Api\SearchFilterLabels;
 use App\Features\Discovery\Api\SearchFilterRules;
 use App\Features\SavedSearches\Api\CreateSavedSearchWithAttribution;
+use App\Features\SavedSearches\Api\DeleteSavedSearchWithAttributionReversal;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
@@ -19,6 +21,7 @@ use App\Shared\Time\UserDateTimeFormatting;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -133,7 +136,10 @@ class SavedSearchesIndex extends Component
             abort(403);
         }
 
-        app(SavedSearchCommands::class)->delete($user->resourceOwnerType(), $user->resourceOwnerId(), $savedSearchId);
+        $savedSearch = app(SavedSearchReader::class)->findForOwner($user->resourceOwnerType(), $user->resourceOwnerId(), $savedSearchId);
+        abort_if($savedSearch === null, 404);
+
+        app(DeleteSavedSearchWithAttributionReversal::class)->handle($savedSearch);
 
         $this->successToast(__('Saved search deleted.'));
     }
@@ -250,14 +256,14 @@ class SavedSearchesIndex extends Component
                 continue;
             }
 
-            $valueLabel = $this->capturedFilterValue($filterKey, $filterValue);
+            $valueLabel = $this->capturedFilterValue($filterKey, $filterValue, $filters);
 
             if (! filled($valueLabel)) {
                 continue;
             }
 
             $formatted[] = [
-                'label' => $this->capturedFilterLabel($filterKey),
+                'label' => $this->capturedFilterLabel($filterKey, $filters),
                 'value' => $valueLabel,
             ];
         }
@@ -274,12 +280,23 @@ class SavedSearchesIndex extends Component
 
     protected function prefillFromRequest(): void
     {
-        $this->query = request()->filled('search') ? (string) request('search') : null;
-        $this->lat = request()->filled('lat') ? (string) request('lat') : null;
-        $this->lng = request()->filled('lng') ? (string) request('lng') : null;
-        $this->radius_km = ($this->lat !== null && $this->lng !== null && request()->filled('radius_km'))
-            ? (int) request('radius_km')
-            : null;
+        $coordinates = request()->only(['search', 'lat', 'lng', 'radius_km']);
+        if (! filled($coordinates['lat'] ?? null) || ! filled($coordinates['lng'] ?? null)) {
+            unset($coordinates['radius_km']);
+        }
+
+        $validator = Validator::make($coordinates, [
+            'search' => ['nullable', 'string', 'max:255'],
+            'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+            'radius_km' => ['nullable', 'integer', 'min:1', 'max:1000'],
+        ]);
+        abort_if($validator->fails(), 422);
+        $values = $validator->validated();
+        $this->query = isset($values['search']) ? (string) $values['search'] : null;
+        $this->lat = isset($values['lat']) ? (string) $values['lat'] : null;
+        $this->lng = isset($values['lng']) ? (string) $values['lng'] : null;
+        $this->radius_km = isset($values['radius_km']) ? (int) $values['radius_km'] : null;
 
         $this->filters = $this->extractRequestFilters();
 
@@ -293,117 +310,56 @@ class SavedSearchesIndex extends Component
      */
     protected function extractRequestFilters(): array
     {
-        $filterKeys = [
-            'country_id',
-            'state_id',
-            'city_id',
-            'area_assignments',
-            'event_category_ids',
-            'event_format',
-            'gender',
-            'institution_id',
-            'venue_id',
-            'key_person_roles',
-            'person_in_charge_search',
-            'person_name_search',
-            'moderator_ids',
-            'imam_ids',
-            'khatib_ids',
-            'bilal_ids',
-            'starts_after',
-            'starts_before',
-            'time_scope',
-            'prayer_time',
-            'timing_mode',
-            'starts_time_from',
-            'starts_time_until',
-            'children_allowed',
-            'is_muslim_only',
-            'has_event_url',
-            'has_live_url',
-            'has_end_time',
+        $filters = array_filter(request()->only(SearchFilterKeys::all()), filled(...));
+        $listKeys = [
+            'age_group', 'discipline_tag_ids', 'domain_tag_ids', 'source_tag_ids',
+            'issue_tag_ids', 'reference_ids', 'person_ids', 'key_person_roles',
+            'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids',
+            'event_category_ids', 'event_format', 'language_codes',
         ];
 
-        $filters = [];
+        foreach ($filters as $key => $value) {
+            if (in_array($key, $listKeys, true)) {
+                $value = is_array($value) ? $value : [$value];
+                abort_unless(array_is_list($value) && array_all($value, static fn (mixed $item): bool => $item === null || is_string($item)), 422);
+                $filters[$key] = array_values(array_filter($value, filled(...)));
 
-        foreach ($filterKeys as $filterKey) {
-            if (request()->filled($filterKey)) {
-                $filters[$filterKey] = request()->input($filterKey);
+                if ($filters[$key] === []) {
+                    unset($filters[$key]);
+                }
+
+                continue;
             }
-        }
 
-        $ageGroups = array_values(array_filter((array) request()->input('age_group', [])));
+            if ($key === 'area_assignments') {
+                abort_unless(is_array($value) && array_all($value, static fn (mixed $item): bool => $item === null || is_string($item)), 422);
+                $filters[$key] = array_filter($value, filled(...));
 
-        if ($ageGroups !== []) {
-            $filters['age_group'] = $ageGroups;
-        }
+                if ($filters[$key] === []) {
+                    unset($filters[$key]);
+                }
 
-        $disciplineTagIds = array_values(array_filter((array) request()->input('discipline_tag_ids', [])));
-
-        if ($disciplineTagIds !== []) {
-            $filters['discipline_tag_ids'] = $disciplineTagIds;
-        }
-
-        $domainTagIds = array_values(array_filter((array) request()->input('domain_tag_ids', [])));
-
-        if ($domainTagIds !== []) {
-            $filters['domain_tag_ids'] = $domainTagIds;
-        }
-
-        $sourceTagIds = array_values(array_filter((array) request()->input('source_tag_ids', [])));
-
-        if ($sourceTagIds !== []) {
-            $filters['source_tag_ids'] = $sourceTagIds;
-        }
-
-        $issueTagIds = array_values(array_filter((array) request()->input('issue_tag_ids', [])));
-
-        if ($issueTagIds !== []) {
-            $filters['issue_tag_ids'] = $issueTagIds;
-        }
-
-        $referenceIds = array_values(array_filter((array) request()->input('reference_ids', [])));
-
-        if ($referenceIds !== []) {
-            $filters['reference_ids'] = $referenceIds;
-        }
-
-        $personIds = array_values(array_filter((array) request()->input('person_ids', [])));
-
-        if ($personIds !== []) {
-            $filters['person_ids'] = $personIds;
-        }
-
-        $keyPersonRoles = array_values(array_filter((array) request()->input('key_person_roles', [])));
-
-        if ($keyPersonRoles !== []) {
-            $filters['key_person_roles'] = $keyPersonRoles;
-        }
-
-        foreach (['person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids'] as $filterKey) {
-            $roleSpecificIds = array_values(array_filter((array) request()->input($filterKey, [])));
-
-            if ($roleSpecificIds !== []) {
-                $filters[$filterKey] = $roleSpecificIds;
+                continue;
             }
-        }
 
-        $eventType = array_values(array_filter((array) request()->input('event_category_ids', [])));
+            if ($key === 'bbox') {
+                abort_unless(is_string($value) || (is_array($value) && array_all($value, static fn (mixed $item): bool => is_numeric($item))), 422);
 
-        if ($eventType !== []) {
-            $filters['event_category_ids'] = $eventType;
-        }
+                continue;
+            }
 
-        $eventFormat = array_values(array_filter((array) request()->input('event_format', [])));
+            if (in_array($key, ['prayer_time', 'reference_author_search'], true) && is_array($value)) {
+                abort_unless(array_is_list($value) && array_all($value, static fn (mixed $item): bool => $item === null || is_string($item)), 422);
+                $filters[$key] = array_values(array_filter($value, filled(...)));
 
-        if ($eventFormat !== []) {
-            $filters['event_format'] = $eventFormat;
-        }
+                if ($filters[$key] === []) {
+                    unset($filters[$key]);
+                }
 
-        $languageCodes = array_values(array_filter((array) request()->input('language_codes', [])));
+                continue;
+            }
 
-        if ($languageCodes !== []) {
-            $filters['language_codes'] = $languageCodes;
+            abort_unless(is_scalar($value), 422);
         }
 
         return $filters;
@@ -579,10 +535,11 @@ class SavedSearchesIndex extends Component
         return Str::limit(trim($name), 100, '');
     }
 
-    private function capturedFilterLabel(string $filterKey): string
+    /** @param array<string, mixed> $filters */
+    private function capturedFilterLabel(string $filterKey, array $filters): string
     {
         if ($filterKey === 'state_id') {
-            return LocationLevelLabels::label($this->filters['country_id'] ?? null, 'state_id', __('State / Province'));
+            return LocationLevelLabels::label($filters['country_id'] ?? null, 'state_id', __('State / Province'));
         }
 
         return match ($filterKey) {
@@ -609,6 +566,7 @@ class SavedSearchesIndex extends Component
             'event_category_ids' => __('Event Category'),
             'event_format' => __('Event Format'),
             'gender' => __('Gender'),
+            'starts_on_local_date' => __('Date'),
             'starts_after' => __('Starts After'),
             'starts_before' => __('Starts Before'),
             'time_scope' => __('Time Scope'),
@@ -626,7 +584,8 @@ class SavedSearchesIndex extends Component
         };
     }
 
-    private function capturedFilterValue(string $filterKey, mixed $filterValue): ?string
+    /** @param array<string, mixed> $filters */
+    private function capturedFilterValue(string $filterKey, mixed $filterValue, array $filters): ?string
     {
         if ($filterKey === 'area_assignments' && is_array($filterValue)) {
             $values = [];
@@ -637,10 +596,10 @@ class SavedSearchesIndex extends Component
                 }
 
                 $label = LocationLevelLabels::label(
-                    $this->filters['country_id'] ?? null,
+                    $filters['country_id'] ?? null,
                     $role,
                     Str::headline($role),
-                    $this->filters['state_id'] ?? null,
+                    $filters['state_id'] ?? null,
                     $filterValue,
                 );
                 $values[] = $label.': '.(app(SearchFilterLabels::class)->label('area_assignments', (string) $areaId) ?? (string) $areaId);
@@ -651,14 +610,14 @@ class SavedSearchesIndex extends Component
 
         if (is_array($filterValue)) {
             $values = array_values(array_filter(
-                array_map(fn (mixed $value): ?string => $this->capturedFilterValue($filterKey, $value), $filterValue),
+                array_map(fn (mixed $value): ?string => $this->capturedFilterValue($filterKey, $value, $filters), $filterValue),
                 filled(...)
             ));
 
             return $values === [] ? null : implode(', ', $values);
         }
 
-        $value = trim((string) $filterValue);
+        $value = is_bool($filterValue) ? ($filterValue ? '1' : '0') : trim((string) $filterValue);
 
         if ($value === '') {
             return null;
@@ -680,7 +639,7 @@ class SavedSearchesIndex extends Component
             'event_format' => app(SearchFilterCatalog::class)->label('event_format', $value) ?? $value,
             'gender' => app(SearchFilterCatalog::class)->label('gender', $value) ?? $value,
             'age_group' => app(SearchFilterCatalog::class)->label('age_group', $value) ?? $value,
-            'starts_after', 'starts_before' => $this->dateLabel($value) ?? $value,
+            'starts_on_local_date', 'starts_after', 'starts_before' => $this->dateLabel($value) ?? $value,
             'time_scope' => app(SearchFilterCatalog::class)->label('time_scope', $value) ?? $value,
             'prayer_time' => app(SearchFilterCatalog::class)->label('prayer_time', $value) ?? $value,
             'timing_mode' => app(SearchFilterCatalog::class)->label('timing_mode', $value) ?? $value,

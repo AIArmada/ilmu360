@@ -21,11 +21,14 @@ use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Communications\Api\ResolvedNotificationPolicy;
 use App\Features\Communications\Support\Normalization\NotificationPreferenceNormalizer;
 use App\Features\Communications\Support\Recipient\NotificationRecipientSnapshot;
+use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\UserMorphType;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final readonly class NotificationSettingsService implements AccountNotificationPreferences
 {
@@ -37,6 +40,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
         private SyncSystemEmailDestinationAction $syncEmailDestination,
         private UpdateNotificationLocaleAction $updateLocaleAction,
         private UserMorphType $userMorphType,
+        private AccountDirectory $accounts,
     ) {}
 
     /**
@@ -51,8 +55,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
      */
     public function stateFor(string $accountId): array
     {
-        $recipient = $this->resolveAccount->handle($accountId);
-        $this->ensurePreferences->handle($recipient);
+        $recipient = $this->ensureAccount($accountId);
 
         $setting = $this->basePreferenceQuery($recipient)->firstOrFail();
         $rules = $this->scopePreferencesFor($recipient)->get();
@@ -113,20 +116,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
             'triggers' => $triggers,
             'grouped_triggers' => $groupedTriggers,
             'destinations' => $this->destinationState($recipient),
-            'options' => [
-                'channels' => collect(NotificationChannel::userSelectable())
-                    ->map(static fn (NotificationChannel $channel): array => [
-                        'value' => $channel->value,
-                        'label' => $channel->label(),
-                    ])
-                    ->values()
-                    ->all(),
-                'cadences' => [
-                    NotificationCadence::Instant->value => __('notifications.options.cadence.instant'),
-                    NotificationCadence::Daily->value => __('notifications.options.cadence.daily'),
-                    NotificationCadence::Weekly->value => __('notifications.options.cadence.weekly'),
-                ],
-            ],
+            'options' => NotificationCatalog::options(),
         ];
     }
 
@@ -136,25 +126,37 @@ final readonly class NotificationSettingsService implements AccountNotificationP
      */
     public function save(string $accountId, array $payload): array
     {
-        $recipient = $this->resolveAccount->handle($accountId);
-        $this->savePreferences->handle($recipient, $payload);
+        return DB::transaction(function () use ($accountId, $payload): array {
+            $this->accounts->lockForUpdate($accountId);
+            $recipient = $this->resolveAccount->handle($accountId);
+            $this->savePreferences->handle($recipient, $payload);
 
-        return $this->stateFor($accountId);
+            return $this->stateFor($accountId);
+        });
     }
 
     public function syncProfileSettings(string $accountId): void
     {
-        $this->syncProfileSettings->handle($this->resolveAccount->handle($accountId));
+        DB::transaction(function () use ($accountId): void {
+            $this->accounts->lockForUpdate($accountId);
+            $this->syncProfileSettings->handle($this->resolveAccount->handle($accountId));
+        });
     }
 
     public function syncSystemEmailDestination(string $accountId): void
     {
-        $this->syncEmailDestination->handle($this->resolveAccount->handle($accountId));
+        DB::transaction(function () use ($accountId): void {
+            $this->accounts->lockForUpdate($accountId);
+            $this->syncEmailDestination->handle($this->resolveAccount->handle($accountId));
+        });
     }
 
     public function updateLocale(string $accountId, string $locale): void
     {
-        $this->updateLocaleAction->handle($accountId, $locale);
+        DB::transaction(function () use ($accountId, $locale): void {
+            $this->accounts->lockForUpdate($accountId);
+            $this->updateLocaleAction->handle($accountId, $locale);
+        });
     }
 
     public function preferredLocale(string $accountId): string
@@ -181,8 +183,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
 
     public function resolvePolicy(string $accountId, NotificationTrigger $trigger): ResolvedNotificationPolicy
     {
-        $recipient = $this->resolveAccount->handle($accountId);
-        $this->ensurePreferences->handle($recipient);
+        $recipient = $this->ensureAccount($accountId);
 
         $setting = $this->basePreferenceQuery($recipient)->firstOrFail();
         $triggerDefinition = NotificationCatalog::triggerDefinition($trigger);
@@ -220,6 +221,17 @@ final readonly class NotificationSettingsService implements AccountNotificationP
         );
     }
 
+    private function ensureAccount(string $accountId): NotificationRecipientSnapshot
+    {
+        return DB::transaction(function () use ($accountId): NotificationRecipientSnapshot {
+            $this->accounts->lockForUpdate($accountId);
+            $recipient = $this->resolveAccount->handle($accountId);
+            $this->ensurePreferences->handle($recipient);
+
+            return $recipient;
+        });
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -229,6 +241,7 @@ final readonly class NotificationSettingsService implements AccountNotificationP
         $destinations = CommunicationDestination::query()
             ->where('recipient_type', $recipient->recipientType)
             ->where('recipient_id', $recipient->id)
+            ->where('channel', NotificationChannel::Push->value)
             ->get();
 
         return [
@@ -238,7 +251,6 @@ final readonly class NotificationSettingsService implements AccountNotificationP
                 'address' => $recipient->email,
             ],
             'push' => $destinations
-                ->where('channel', NotificationChannel::Push->value)
                 ->values()
                 ->map(fn (CommunicationDestination $destination): array => [
                     'id' => $destination->id,
@@ -266,6 +278,10 @@ final readonly class NotificationSettingsService implements AccountNotificationP
 
     private function basePreferenceForAccount(string $accountId): ?CommunicationPreference
     {
+        if (! Str::isUuid($accountId)) {
+            return null;
+        }
+
         return CommunicationPreference::query()
             ->where('recipient_type', $this->userMorphType->morphClass())
             ->where('recipient_id', $accountId)

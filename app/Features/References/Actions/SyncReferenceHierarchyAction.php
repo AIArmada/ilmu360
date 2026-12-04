@@ -53,8 +53,9 @@ final readonly class SyncReferenceHierarchyAction
         $children = Reference::query()->withoutOwnerScope()
             ->where('parent_id', (string) $reference->getKey())
             ->orderBy('title')
+            ->orderBy('id')
             ->with('parentReference.parentReference')
-            ->get();
+            ->lazy(100);
 
         foreach ($children as $child) {
             if (! $child instanceof Model) {

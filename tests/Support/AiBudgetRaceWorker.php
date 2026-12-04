@@ -35,7 +35,6 @@ RealDriverFixture::useWorkerDatabase($database, 'ai_budget_race_worker');
 config([
     'ai.budget.monthly_limit_usd' => 1.0,
     'ai.usage_tracking.enabled' => true,
-    'ai.usage_tracking.currency' => 'USD',
     'cache.default' => 'array',
     'queue.default' => 'sync',
     'session.driver' => 'array',

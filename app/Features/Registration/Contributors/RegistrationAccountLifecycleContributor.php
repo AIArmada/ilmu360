@@ -124,13 +124,26 @@ final readonly class RegistrationAccountLifecycleContributor implements AccountL
     {
         $checkinClass = MorphModelResolver::resolve('checkin');
 
-        return [
+        $counts = [
             'registrations' => count($registrationIds),
-            'participants' => $registrationIds === [] ? 0 : EventRegistrationParticipant::query()->whereIn('event_registration_id', $registrationIds)->count(),
-            'answers' => $registrationIds === [] ? 0 : EventRegistrationAnswer::query()->whereIn('event_registration_id', $registrationIds)->count(),
-            'items' => $registrationIds === [] ? 0 : EventRegistrationItem::query()->whereIn('event_registration_id', $registrationIds)->count(),
-            'checkins' => $checkinIds === [] ? 0 : $checkinClass::query()->whereKey($checkinIds)->count(),
-            'attendance_logs' => $checkinIds === [] ? 0 : EventAttendanceLog::query()->whereIn('event_attendance_id', $checkinIds)->count(),
+            'participants' => 0,
+            'answers' => 0,
+            'items' => 0,
+            'checkins' => 0,
+            'attendance_logs' => 0,
         ];
+
+        foreach (array_chunk($registrationIds, 500) as $batch) {
+            $counts['participants'] += EventRegistrationParticipant::query()->whereIn('event_registration_id', $batch)->count();
+            $counts['answers'] += EventRegistrationAnswer::query()->whereIn('event_registration_id', $batch)->count();
+            $counts['items'] += EventRegistrationItem::query()->whereIn('event_registration_id', $batch)->count();
+        }
+
+        foreach (array_chunk($checkinIds, 500) as $batch) {
+            $counts['checkins'] += $checkinClass::query()->whereKey($batch)->count();
+            $counts['attendance_logs'] += EventAttendanceLog::query()->whereIn('event_attendance_id', $batch)->count();
+        }
+
+        return $counts;
     }
 }

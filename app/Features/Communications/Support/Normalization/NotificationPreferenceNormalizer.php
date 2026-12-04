@@ -17,15 +17,10 @@ final class NotificationPreferenceNormalizer
     {
         $fallback = self::defaultChannels();
         $channels = collect(is_array($value) ? $value : $fallback)
-            ->map(static fn (mixed $channel): string => (string) $channel)
-            ->filter(static fn (string $channel): bool => in_array($channel, NotificationCatalog::supportedChannels(), true))
+            ->filter(static fn (mixed $channel): bool => is_string($channel) && in_array($channel, NotificationCatalog::supportedChannels(), true))
             ->unique()
             ->values()
             ->all();
-
-        if ($channels === []) {
-            $channels = $fallback;
-        }
 
         if (! in_array(NotificationChannel::InApp->value, $channels, true)) {
             array_unshift($channels, NotificationChannel::InApp->value);
@@ -74,10 +69,10 @@ final class NotificationPreferenceNormalizer
             return null;
         }
 
-        if (preg_match('/^\\d{2}:\\d{2}$/', $trimmed) === 1) {
+        if (preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/D', $trimmed) === 1) {
             return $trimmed.':00';
         }
 
-        return preg_match('/^\\d{2}:\\d{2}:\\d{2}$/', $trimmed) === 1 ? $trimmed : null;
+        return preg_match('/^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$/D', $trimmed) === 1 ? $trimmed : null;
     }
 }

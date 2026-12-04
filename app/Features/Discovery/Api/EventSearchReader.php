@@ -6,6 +6,7 @@ namespace App\Features\Discovery\Api;
 
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Discovery\Api\Data\EventSearchPage;
+use App\Features\Discovery\Api\Data\EventSearchSelection;
 
 /**
  * Public event-search boundary.
@@ -29,6 +30,18 @@ interface EventSearchReader
     /**
      * @param  array<string, mixed>  $filters
      */
+    public function selectPage(
+        ?string $query = null,
+        array $filters = [],
+        int $perPage = 20,
+        string $sort = 'time',
+        ?float $lat = null,
+        ?float $lng = null,
+        ?int $radiusKm = null,
+        ?int $page = null,
+    ): EventSearchSelection;
+
+    /** @param array<string, mixed> $filters */
     public function searchIds(
         ?string $query = null,
         array $filters = [],

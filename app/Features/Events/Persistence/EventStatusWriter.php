@@ -27,6 +27,8 @@ final readonly class EventStatusWriter
             $event->setAttribute($attribute, $value);
         }
 
-        $event->save();
+        if (! $event->save()) {
+            throw new \RuntimeException('Event status update was vetoed.');
+        }
     }
 }

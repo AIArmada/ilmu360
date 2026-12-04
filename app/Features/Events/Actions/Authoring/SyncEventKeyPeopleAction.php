@@ -10,6 +10,8 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Key-person vocabulary adapter over the package involvement synchronizer.
@@ -97,8 +99,8 @@ final readonly class SyncEventKeyPeopleAction
         $rows = [];
 
         foreach ($personIds as $personId) {
-            if (! is_string($personId) || $personId === '') {
-                continue;
+            if (! is_string($personId) || ! Str::isUuid($personId)) {
+                throw ValidationException::withMessages(['persons' => __('Select valid people.')]);
             }
 
             $rows[] = [
@@ -128,10 +130,19 @@ final readonly class SyncEventKeyPeopleAction
             }
 
             $personId = $entry['involveable_id'] ?? null;
+
+            if ($personId !== null && $personId !== '' && (! is_string($personId) || ! Str::isUuid($personId))) {
+                throw ValidationException::withMessages(['other_key_people' => __('Select valid people.')]);
+            }
+
             $personId = is_string($personId) && $personId !== '' ? $personId : null;
             $displayName = isset($entry['display_name']) && is_string($entry['display_name']) ? trim($entry['display_name']) : '';
             $notes = isset($entry['notes']) && is_string($entry['notes']) ? trim($entry['notes']) : '';
             $visibility = $entry['visibility'] ?? 'public';
+
+            if (! in_array($visibility, ['public', 'private'], true)) {
+                throw ValidationException::withMessages(['other_key_people' => __('Select a valid visibility.')]);
+            }
 
             if ($personId === null && $displayName === '') {
                 continue;
@@ -142,7 +153,7 @@ final readonly class SyncEventKeyPeopleAction
                 'involveable_type' => $personId === null ? null : 'person',
                 'involveable_id' => $personId,
                 'display_name' => $displayName !== '' ? $displayName : null,
-                'visibility' => $visibility === 'private' ? 'private' : 'public',
+                'visibility' => $visibility,
                 'status' => 'active',
                 'notes' => $notes !== '' ? $notes : null,
             ];

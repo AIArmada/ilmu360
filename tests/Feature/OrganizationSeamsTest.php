@@ -189,3 +189,43 @@ it('transfers organization ownership through the command boundary', function ():
     expect($roles->get($newOwnerId))->toBe(MemberRole::Owner->spatieRoleName())
         ->and($roles->get($ownerId))->toBe(MemberRole::Admin->spatieRoleName());
 });
+
+it('resolves organization slugs without sending non-UUID values to the primary key query', function (): void {
+    $owner = User::factory()->create();
+    $ownerId = (string) $owner->getKey();
+    $organization = app(OrganizationCommands::class)->create($ownerId, ['name' => 'Slug Boundary Organization']);
+    $access = app(OrganizationAccess::class);
+
+    expect($access->find($organization->slug)?->id)->toBe($organization->id)
+        ->and($access->findForAccount($ownerId, $organization->slug)?->id)->toBe($organization->id)
+        ->and($access->find('nonexistent-slug'))->toBeNull()
+        ->and($access->findForAccount('invalid-id', $organization->slug))->toBeNull()
+        ->and($access->can($ownerId, 'invalid-id', 'organization.view'))->toBeFalse()
+        ->and(app(OrganizationWorkspace::class)->membersFor('invalid-id'))->toBeEmpty();
+});
+
+it('rejects malformed organization mutation and profile identifiers', function (): void {
+    $commands = app(OrganizationCommands::class);
+    $account = User::factory()->create();
+
+    expect(fn () => $commands->makePublic('invalid', (string) $account->getKey()))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $commands->create('invalid', ['name' => 'Invalid actor']))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(app(App\Features\Organizations\Services\OrganizationProfileService::class)->primaryAddressFor('invalid'))->toBeNull();
+});
+
+it('serializes organization member subject statuses using their enum values', function (): void {
+    $owner = User::factory()->create();
+    $commands = app(OrganizationCommands::class);
+    $ownerId = (string) $owner->getKey();
+    $active = $commands->create($ownerId, ['name' => 'Active Organization']);
+    $suspended = $commands->create($ownerId, ['name' => 'Suspended Organization']);
+    $commands->suspend($suspended->id, $ownerId);
+
+    $reader = app(App\Features\Organizations\Extensions\OrganizationMemberSubjectReader::class);
+    $records = $reader->forIds([$suspended->id, $active->id], 'name', 'asc');
+
+    expect(array_map(static fn ($record) => $record->id, $records))->toBe([$active->id, $suspended->id])
+        ->and(array_map(static fn ($record) => $record->status, $records))->toBe(['active', 'suspended']);
+});

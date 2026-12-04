@@ -11,6 +11,7 @@ use App\Features\Organizations\Api\OrganizationMember;
 use App\Features\Organizations\Api\OrganizationSummary;
 use App\Features\Organizations\Api\OrganizationWorkspace;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Organization workspace reader over the package aggregate.
@@ -45,6 +46,10 @@ final readonly class OrganizationWorkspaceService implements OrganizationWorkspa
 
     public function membersFor(string $organizationId, int $limit = 100): array
     {
+        if (! Str::isUuid($organizationId) || $limit <= 0) {
+            return [];
+        }
+
         $organization = Organization::query()->find($organizationId);
 
         if (! $organization instanceof Organization) {
@@ -53,7 +58,8 @@ final readonly class OrganizationWorkspaceService implements OrganizationWorkspa
 
         return array_values($organization->members()
             ->orderBy('name')
-            ->limit(max(0, $limit))
+            ->orderBy('users.id')
+            ->limit($limit)
             ->get()
             ->map(fn (Model $member): OrganizationMember => new OrganizationMember(
                 accountId: (string) $member->getKey(),

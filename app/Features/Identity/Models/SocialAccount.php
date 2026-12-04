@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Identity\Models;
 
 use Database\Factories\SocialAccountFactory;
@@ -14,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * intentionally does not declare a User relationship: conventional account
  * facts cross this boundary through AccountDirectory and the Identity API.
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(SocialAccountFactory::class)]
 class SocialAccount extends Model
 {
     /** @use HasFactory<SocialAccountFactory> */
@@ -27,11 +30,6 @@ class SocialAccount extends Model
 
     #[\Override]
     protected $table = 'socialite';
-
-    protected static function newFactory(): SocialAccountFactory
-    {
-        return SocialAccountFactory::new();
-    }
 
     /**
      * @var list<string>

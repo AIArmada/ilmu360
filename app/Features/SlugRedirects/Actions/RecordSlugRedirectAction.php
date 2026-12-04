@@ -10,7 +10,9 @@ use App\Features\SlugRedirects\Models\SlugRedirect;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class RecordSlugRedirectAction
 {
@@ -25,56 +27,62 @@ final readonly class RecordSlugRedirectAction
         $resource = $this->publicSlugRegistry->resourceForType($redirectableType);
         $currentSlug = $this->normalizeSlug($currentSlug);
 
-        if (! $resource instanceof PublicSlugResource || $currentSlug === null) {
+        if (! $resource instanceof PublicSlugResource || ! Str::isUuid($redirectableId) || $currentSlug === null || mb_strlen($currentSlug) > 255) {
             return false;
         }
 
-        $destinationPath = $resource->pathForSlug($currentSlug);
+        return (new SlugRedirect)->getConnection()->transaction(function () use ($resource, $redirectableType, $redirectableId, $currentSlug, $previousSlug): bool {
+            $destinationPath = $resource->pathForSlug($currentSlug);
 
-        SlugRedirect::query()
-            ->where('source_path', $destinationPath)
-            ->delete();
+            SlugRedirect::query()
+                ->where('source_path', $destinationPath)
+                ->delete();
 
-        $didChange = SlugRedirect::query()
-            ->where('redirectable_type', $redirectableType)
-            ->where('redirectable_id', $redirectableId)
-            ->update([
-                'destination_slug' => $currentSlug,
-                'destination_path' => $destinationPath,
-                'updated_at' => now(),
-            ]) > 0;
+            $didChange = SlugRedirect::query()
+                ->where('redirectable_type', $redirectableType)
+                ->where('redirectable_id', $redirectableId)
+                ->update([
+                    'destination_slug' => $currentSlug,
+                    'destination_path' => $destinationPath,
+                    'updated_at' => now(),
+                ]) > 0;
 
-        $previousSlug = $this->normalizeSlug($previousSlug);
+            $previousSlug = $this->normalizeSlug($previousSlug);
 
-        if ($previousSlug === null || $previousSlug === $currentSlug) {
-            return $didChange;
-        }
+            if ($previousSlug === null || mb_strlen($previousSlug) > 255 || $previousSlug === $currentSlug) {
+                return $didChange;
+            }
 
-        $sourcePath = $resource->pathForSlug($previousSlug);
+            $sourcePath = $resource->pathForSlug($previousSlug);
 
-        if ($sourcePath === $destinationPath) {
-            return $didChange;
-        }
+            if ($sourcePath === $destinationPath) {
+                return $didChange;
+            }
 
-        $firstVisitedAt = $this->firstVisitedAt($sourcePath);
+            $firstVisitedAt = $this->firstVisitedAt($sourcePath);
 
-        if ($resource->requiresVisitedSource && ! ($firstVisitedAt instanceof CarbonImmutable)) {
-            return $didChange;
-        }
+            if ($resource->requiresVisitedSource && ! ($firstVisitedAt instanceof CarbonImmutable)) {
+                return $didChange;
+            }
 
-        SlugRedirect::query()->updateOrCreate(
-            ['source_path' => $sourcePath],
-            [
-                'redirectable_type' => $redirectableType,
-                'redirectable_id' => $redirectableId,
-                'source_slug' => $previousSlug,
-                'destination_slug' => $currentSlug,
-                'destination_path' => $destinationPath,
-                'first_visited_at' => $firstVisitedAt,
-            ],
-        );
+            $redirect = SlugRedirect::query()->updateOrCreate(
+                ['source_path' => $sourcePath],
+                [
+                    'redirectable_type' => $redirectableType,
+                    'redirectable_id' => $redirectableId,
+                    'source_slug' => $previousSlug,
+                    'destination_slug' => $currentSlug,
+                    'destination_path' => $destinationPath,
+                    'first_visited_at' => $firstVisitedAt,
+                ],
+            );
 
-        return true;
+            if (! $redirect->exists || $redirect->isDirty()) {
+                throw new RuntimeException('Slug redirect could not be saved.');
+            }
+
+            return true;
+        });
     }
 
     private function firstVisitedAt(string $path): ?CarbonImmutable

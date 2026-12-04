@@ -9,6 +9,7 @@ use App\Shared\Contracts\AccountTokenRevoker;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
 
 class McpTokenManager
 {
@@ -50,6 +51,11 @@ class McpTokenManager
         return $servers;
     }
 
+    public function isMcpToken(PersonalAccessToken $token): bool
+    {
+        return $this->serverForToken($token) !== null;
+    }
+
     public function canManageTokens(User $user): bool
     {
         return $this->availableServers($user) !== [];
@@ -84,11 +90,15 @@ class McpTokenManager
         abort_unless(array_key_exists($server, $availableServers), 403);
 
         $normalizedName = trim($name);
-        abort_unless($normalizedName !== '', 422);
+        abort_unless($normalizedName !== '' && mb_strlen($normalizedName) <= 255, 422);
 
         $newToken = $user->createToken($normalizedName, [
             $availableServers[$server]['ability'],
         ]);
+
+        if (! $newToken->accessToken->exists) {
+            throw new RuntimeException('MCP token creation was vetoed.');
+        }
 
         return [
             'token' => $newToken->plainTextToken,
@@ -104,7 +114,12 @@ class McpTokenManager
         $availableServers = $this->availableServers($user);
 
         return array_values($user->tokens()
+            ->where(function ($query): void {
+                $query->whereJsonContains('abilities', self::MEMBER_ABILITY)
+                    ->orWhereJsonContains('abilities', self::ADMIN_ABILITY);
+            })
             ->latest('created_at')
+            ->orderByDesc('id')
             ->get(['id', 'name', 'abilities', 'created_at', 'last_used_at'])
             ->map(function (PersonalAccessToken $token) use ($availableServers): ?array {
                 $server = $this->serverForToken($token);

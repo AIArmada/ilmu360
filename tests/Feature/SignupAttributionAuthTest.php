@@ -51,7 +51,7 @@ function signupAuthGoogleToken(SocialiteUser $socialUser): void
 {
     $provider = Mockery::mock();
     $provider->shouldReceive('stateless')->once()->andReturnSelf();
-    $provider->shouldReceive('userFromToken')->once()->with('signup-google-token')->andReturn($socialUser);
+    $provider->shouldReceive('userFromToken')->once()->with('eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature')->andReturn($socialUser);
 
     Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
 }
@@ -109,6 +109,7 @@ it('confirms the captured invitation when google creates a verified web account'
         'name' => 'Google Web Signup',
         'email' => 'google-web-signup@example.test',
         'email_verified' => true,
+        'hd' => 'example.test',
     ]));
 
     $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
@@ -134,6 +135,7 @@ it('does not create signup credit when google links an existing web account', fu
         'name' => 'Existing Google Web',
         'email' => 'existing-google-web@example.test',
         'email_verified' => true,
+        'hd' => 'example.test',
     ]));
 
     $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
@@ -151,10 +153,11 @@ it('confirms the invitation when google token exchange creates a verified api ac
         'name' => 'Google API Signup',
         'email' => 'google-api-signup@example.test',
         'email_verified' => true,
+        'hd' => 'example.test',
     ]));
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'signup-google-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'Signup Test Phone',
         'referral_invite_token' => $token,
     ])->assertOk()->assertJsonPath('data.user.email', 'google-api-signup@example.test');
@@ -176,10 +179,11 @@ it('does not create signup credit when google token exchange links an existing a
         'name' => 'Existing Google API',
         'email' => 'existing-google-api@example.test',
         'email_verified' => true,
+        'hd' => 'example.test',
     ]));
 
     $this->postJson(route('api.auth.social.google'), [
-        'access_token' => 'signup-google-token',
+        'id_token' => 'eyJhbGciOiJSUzI1NiJ9.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.signature',
         'device_name' => 'Signup Test Phone',
         'referral_invite_token' => $token,
     ])->assertOk()->assertJsonPath('data.user.id', (string) $user->getKey());
@@ -199,6 +203,7 @@ it('retains the origin invitation through an oauth bridge despite a different ca
         'name' => 'Google Bridge Signup',
         'email' => 'google-bridge-signup@example.test',
         'email_verified' => true,
+        'hd' => 'example.test',
     ]));
 
     $response = $this->get(config('services.google.redirect').'?'.http_build_query([
@@ -230,6 +235,7 @@ it('keeps a direct oauth origin direct when an invitation appears only at callba
         'name' => 'Google Bridge Direct',
         'email' => 'google-bridge-direct@example.test',
         'email_verified' => true,
+        'hd' => 'example.test',
     ]));
 
     $response = $this->get(config('services.google.redirect').'?'.http_build_query([
@@ -252,7 +258,7 @@ it('keeps a direct oauth origin direct when an invitation appears only at callba
 
 it('rejects oauth state with missing or malformed signup context instead of recapturing callback evidence', function (mixed $context): void {
     $issued = OAuthTransactionStore::issueState('google', null);
-    $key = 'oauth-state:'.$issued['state'];
+    $key = 'oauth-state:'.hash('sha256', $issued['state']);
     $payload = Cache::get($key);
     $payload['signup_attribution_context'] = $context;
     Cache::put($key, $payload, 600);
@@ -282,5 +288,19 @@ it('rolls back the new account when its signup attribution cannot be stored', fu
     ]))->toThrow(RuntimeException::class, 'Signup attribution storage failed.');
 
     $this->assertDatabaseMissing('users', ['email' => 'atomic-signup@example.test']);
+    $this->assertDatabaseCount('signup_attributions', 0);
+});
+
+it('rolls back signup when creation of its attribution receipt is vetoed', function (): void {
+    SignupAttribution::creating(static fn (): bool => false);
+
+    expect(fn () => app(CreateNewUser::class)->create([
+        'name' => 'Vetoed Attribution Signup',
+        'email' => 'vetoed-attribution@example.test',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ]))->toThrow(RuntimeException::class, 'Signup attribution creation was vetoed.');
+
+    $this->assertDatabaseMissing('users', ['email' => 'vetoed-attribution@example.test']);
     $this->assertDatabaseCount('signup_attributions', 0);
 });

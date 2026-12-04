@@ -14,6 +14,7 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use SplMinHeap;
 
 /**
  * Deletes event registrations followed by remaining event check-ins.
@@ -64,14 +65,18 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
 
             EventRegistrationParticipant::query()
                 ->where('event_registration_id', $registrationId)
-                ->each(function (EventRegistrationParticipant $participant): void {
+                ->eachById(function (EventRegistrationParticipant $participant): void {
                     EventRegistrationAnswer::query()
                         ->where('event_registration_participant_id', $participant->getKey())
-                        ->each(fn (EventRegistrationAnswer $answer): bool => (bool) $answer->delete());
+                        ->eachById(function (EventRegistrationAnswer $answer): void {
+                            $this->deleteDependent($answer);
+                        });
                     EventCheckin::query()
                         ->where('event_registration_participant_id', $participant->getKey())
-                        ->each(fn (EventCheckin $attendance): bool => (bool) $attendance->delete());
-                    $participant->delete();
+                        ->eachById(function (EventCheckin $attendance): void {
+                            $this->deleteDependent($attendance);
+                        });
+                    $this->deleteDependent($participant);
                 });
         });
     }
@@ -98,15 +103,19 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
                 }
             }
 
-            $checkinClass = MorphModelResolver::resolve('checkin');
-
-            $checkinClass::query()
+            EventCheckin::query()
                 ->where('event_id', $eventId)
-                ->get()
-                ->each(static function (Model $checkin): void {
-                    $checkin->delete();
+                ->eachById(function (EventCheckin $checkin): void {
+                    $this->deleteDependent($checkin);
                 });
         });
+    }
+
+    private function deleteDependent(EventRegistrationAnswer|EventRegistrationParticipant|EventCheckin $model): void
+    {
+        if ($model->delete() !== true) {
+            throw new LogicException('A registration dependent could not be deleted.');
+        }
     }
 
     /**
@@ -128,40 +137,45 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
         /** @var array<string, string> $parentByChildId */
         $parentByChildId = [];
 
-        while (($currentRegistrationId = array_pop($pendingRegistrationIds)) !== null) {
-            if (isset($registrationIds[$currentRegistrationId])) {
+        while ($pendingRegistrationIds !== []) {
+            $batch = array_slice($pendingRegistrationIds, -500);
+            array_splice($pendingRegistrationIds, -count($batch));
+            $batch = array_values(array_filter(array_unique($batch), static fn (string $id): bool => ! isset($registrationIds[$id])));
+
+            if ($batch === []) {
                 continue;
             }
 
-            $registrationIds[$currentRegistrationId] = true;
-
-            $parentRegistration = $registrationClass::query()
-                ->whereKey($currentRegistrationId)
-                ->first(['id', 'event_id']);
-            $childRegistrations = $registrationClass::query()
-                ->where('parent_registration_id', $currentRegistrationId)
-                ->orderBy('id')
-                ->get(['id', 'event_id']);
-
-            if (! $parentRegistration instanceof Model && $childRegistrations->isNotEmpty()) {
-                throw new LogicException('A registration with descendants could not be resolved.');
+            foreach ($batch as $registrationId) {
+                $registrationIds[$registrationId] = true;
+                $childrenByParentId[$registrationId] = [];
             }
 
-            $childRegistrationIds = [];
+            $parents = $registrationClass::query()
+                ->whereKey($batch)
+                ->pluck('event_id', 'id');
+            $children = $registrationClass::query()
+                ->whereIn('parent_registration_id', $batch)
+                ->get(['id', 'event_id', 'parent_registration_id']);
 
-            foreach ($childRegistrations as $childRegistration) {
-                if ($childRegistration->getAttribute('event_id') !== $parentRegistration?->getAttribute('event_id')) {
+            foreach ($children as $child) {
+                $parentId = (string) $child->getAttribute('parent_registration_id');
+                $childId = (string) $child->getKey();
+
+                if (! $parents->has($parentId)) {
+                    throw new LogicException('A registration with descendants could not be resolved.');
+                }
+
+                if ($child->getAttribute('event_id') !== $parents->get($parentId)) {
                     throw new LogicException('A child registration belongs to a different event than its parent.');
                 }
 
-                $childRegistrationIds[] = (string) $childRegistration->getKey();
-            }
+                $childrenByParentId[$parentId][] = $childId;
+                $parentByChildId[$childId] = $parentId;
 
-            $childrenByParentId[$currentRegistrationId] = $childRegistrationIds;
-
-            foreach ($childRegistrationIds as $childRegistrationId) {
-                $parentByChildId[$childRegistrationId] = $currentRegistrationId;
-                $pendingRegistrationIds[] = $childRegistrationId;
+                if (! isset($registrationIds[$childId])) {
+                    $pendingRegistrationIds[] = $childId;
+                }
             }
         }
 
@@ -172,23 +186,19 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
             $remainingChildCount[$parentRegistrationId] = count($childRegistrationIds);
         }
 
-        $readyRegistrationIds = [];
+        /** @var SplMinHeap<string> $readyRegistrationIds */
+        $readyRegistrationIds = new SplMinHeap;
 
         foreach ($remainingChildCount as $registrationId => $childCount) {
             if ($childCount === 0) {
-                $readyRegistrationIds[] = $registrationId;
+                $readyRegistrationIds->insert($registrationId);
             }
         }
 
         $leafFirstRegistrationIds = [];
 
-        while ($readyRegistrationIds !== []) {
-            sort($readyRegistrationIds, SORT_STRING);
-            $registrationId = array_shift($readyRegistrationIds);
-
-            if (! is_string($registrationId)) {
-                continue;
-            }
+        while (! $readyRegistrationIds->isEmpty()) {
+            $registrationId = $readyRegistrationIds->extract();
 
             $leafFirstRegistrationIds[] = $registrationId;
             $parentRegistrationId = $parentByChildId[$registrationId] ?? null;
@@ -200,7 +210,7 @@ final readonly class DeleteEventRegistrationsAction implements EventRegistration
             $remainingChildCount[$parentRegistrationId]--;
 
             if ($remainingChildCount[$parentRegistrationId] === 0) {
-                $readyRegistrationIds[] = $parentRegistrationId;
+                $readyRegistrationIds->insert($parentRegistrationId);
             }
         }
 

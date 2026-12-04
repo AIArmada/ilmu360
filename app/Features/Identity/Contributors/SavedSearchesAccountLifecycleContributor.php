@@ -56,7 +56,7 @@ final readonly class SavedSearchesAccountLifecycleContributor implements Account
             return;
         }
 
-        $this->commands->restore(array_values(array_filter(
+        $this->commands->restore($this->ownerType(), $accountId, array_values(array_filter(
             $records,
             is_array(...),
         )));

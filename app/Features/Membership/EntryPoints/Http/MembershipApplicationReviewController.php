@@ -67,7 +67,7 @@ class MembershipApplicationReviewController extends FrontendController
         $validated = $request->validate([
             'action' => ['required', 'string', Rule::in(['approve', 'reject'])],
             'granted_role' => [
-                Rule::requiredIf(fn (): bool => (string) $request->input('action') === 'approve'),
+                Rule::requiredIf(fn (): bool => $request->input('action') === 'approve'),
                 'nullable',
                 'string',
                 Rule::in(array_keys(MembershipApplicationFormRules::roleOptions($application->application->subjectType))),
@@ -106,7 +106,7 @@ class MembershipApplicationReviewController extends FrontendController
     private function requireAdmin(Request $request): AccountActor
     {
         $account = $this->requireAccountActor($request);
-        abort_unless($account->hasAnyRole(['super_admin', 'admin', 'moderator']), 403);
+        abort_unless($account->hasApplicationAdminAccess() && $account->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']), 403);
 
         return $account;
     }

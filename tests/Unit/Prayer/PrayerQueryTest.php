@@ -25,3 +25,11 @@ it('rejects an invalid date', function (string $date) {
 it('rejects a missing timezone', function () {
     new PrayerQuery('MY', '2026-10-15', '  ');
 })->throws(InvalidArgumentException::class);
+
+it('rejects nonalphabetic ISO2 country codes', function (string $country): void {
+    new PrayerQuery($country, '2026-10-15', 'UTC');
+})->with(['1A', 'M.', '00'])->throws(InvalidArgumentException::class);
+
+it('rejects nonfinite and out-of-range prayer query coordinates', function (float $latitude, float $longitude): void {
+    new PrayerQuery('MY', '2026-10-15', 'UTC', $latitude, $longitude);
+})->with([[91.0, 0.0], [0.0, -181.0], [INF, 0.0], [0.0, NAN]])->throws(InvalidArgumentException::class);

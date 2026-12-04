@@ -10,6 +10,7 @@ use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
+use App\Features\Registration\Support\ParticipantAttendancePass;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonImmutable;
@@ -18,7 +19,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * Owns the staff attendance decision for one participant and scope.
@@ -55,8 +58,12 @@ final readonly class UpdateEventParticipantAttendanceAction
 
         $this->assertParticipantBelongsToEvent($event, $participant);
 
+        if (($sessionId !== null && ! Str::isUuid($sessionId)) || ($occurrenceId !== null && ! Str::isUuid($occurrenceId))) {
+            throw new InvalidArgumentException('Invalid attendance scope identifier.');
+        }
+
         if ($sessionId !== null) {
-            $this->assertSessionBelongsToScope($event, $occurrenceId, $sessionId);
+            $occurrenceId = $this->resolveSessionOccurrence($event, $occurrenceId, $sessionId);
         } elseif ($occurrenceId !== null) {
             $this->assertOccurrenceBelongsToEvent($event, $occurrenceId);
         }
@@ -71,14 +78,8 @@ final readonly class UpdateEventParticipantAttendanceAction
             $sessionId,
             $source,
         ): string {
-            /** @var class-string<EventRegistration> $registrationClass */
-            $registrationClass = MorphModelResolver::resolve('registration');
-
-            $registration = $registrationClass::query()
-                ->whereKey($participant->event_registration_id)
-                ->where('event_id', $event->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
+            $participant = $this->lockParticipant($event, $participant);
+            $registration = $this->lockRegistration($event, $participant);
             $attendance = $this->findCurrentAttendance($event, $participant, $occurrenceId, $sessionId);
             $previousStatus = $attendance instanceof EventAttendance
                 ? $this->resolveStatusValue($attendance)
@@ -87,7 +88,7 @@ final readonly class UpdateEventParticipantAttendanceAction
             $metadata = $this->attendanceMetadata($attendance, $attendanceStatus, $actor, $now);
 
             if ($attendance instanceof EventAttendance) {
-                $attendance->forceFill([
+                if (! $attendance->forceFill([
                     'attendance_type' => $attendanceStatus->value,
                     'checked_in_at' => $attendanceStatus === EventAttendanceStatus::Attended
                         ? ($attendance->checked_in_at ?? $now)
@@ -96,7 +97,9 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'verified_by_user_id' => (string) $actor->getKey(),
                     'notes' => $note,
                     'metadata' => $metadata,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Attendance update failed.');
+                }
             } else {
                 /** @var class-string<EventAttendance> $checkinClass */
                 $checkinClass = MorphModelResolver::resolve('checkin');
@@ -107,7 +110,7 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'event_session_id' => $sessionId,
                     'event_registration_id' => (string) $registration->getKey(),
                     'event_registration_participant_id' => (string) $participant->getKey(),
-                    'pass_id' => $this->resolvePassId($participant, $occurrenceId, $sessionId),
+                    'pass_id' => ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId),
                     'attendance_type' => $attendanceStatus->value,
                     'checked_in_at' => $attendanceStatus === EventAttendanceStatus::Attended ? $now : null,
                     'check_in_source' => $source,
@@ -117,7 +120,11 @@ final readonly class UpdateEventParticipantAttendanceAction
                 ]);
             }
 
-            EventAttendanceLog::query()->create([
+            if (! $attendance->exists) {
+                throw new RuntimeException('Attendance creation failed.');
+            }
+
+            $log = EventAttendanceLog::query()->create([
                 'event_attendance_id' => (string) $attendance->getKey(),
                 'action' => 'attendance_updated',
                 'source' => $source,
@@ -133,6 +140,10 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'new_status' => $attendanceStatus->value,
                 ],
             ]);
+
+            if (! $log->exists) {
+                throw new RuntimeException('Attendance log creation failed.');
+            }
 
             // A correction from a recorded attendance to did-not-attend
             // invalidates the check-in outcome in the same transaction.
@@ -170,8 +181,12 @@ final readonly class UpdateEventParticipantAttendanceAction
 
         $this->assertParticipantBelongsToEvent($event, $participant);
 
+        if (($sessionId !== null && ! Str::isUuid($sessionId)) || ($occurrenceId !== null && ! Str::isUuid($occurrenceId))) {
+            throw new InvalidArgumentException('Invalid attendance scope identifier.');
+        }
+
         if ($sessionId !== null) {
-            $this->assertSessionBelongsToScope($event, $occurrenceId, $sessionId);
+            $occurrenceId = $this->resolveSessionOccurrence($event, $occurrenceId, $sessionId);
         } elseif ($occurrenceId !== null) {
             $this->assertOccurrenceBelongsToEvent($event, $occurrenceId);
         }
@@ -185,6 +200,8 @@ final readonly class UpdateEventParticipantAttendanceAction
             $sessionId,
             $source,
         ): void {
+            $participant = $this->lockParticipant($event, $participant);
+            $this->lockRegistration($event, $participant);
             $attendance = $this->findCurrentAttendance($event, $participant, $occurrenceId, $sessionId);
 
             if (! $attendance instanceof EventAttendance) {
@@ -197,16 +214,18 @@ final readonly class UpdateEventParticipantAttendanceAction
             Arr::set($metadata, 'attendance.cleared_at', $now->toIso8601String());
             Arr::set($metadata, 'attendance.cleared_by_id', (string) $actor->getKey());
 
-            $attendance->forceFill([
+            if (! $attendance->forceFill([
                 'cancelled_at' => $now,
                 'corrected_at' => $now,
                 'check_in_source' => $source,
                 'verified_by_user_id' => (string) $actor->getKey(),
                 'notes' => $note,
                 'metadata' => $metadata,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Attendance clearing failed.');
+            }
 
-            EventAttendanceLog::query()->create([
+            $log = EventAttendanceLog::query()->create([
                 'event_attendance_id' => (string) $attendance->getKey(),
                 'action' => 'attendance_cleared',
                 'source' => $source,
@@ -222,6 +241,10 @@ final readonly class UpdateEventParticipantAttendanceAction
                     'new_status' => EventAttendanceStatus::NotRecorded->value,
                 ],
             ]);
+
+            if (! $log->exists) {
+                throw new RuntimeException('Attendance log creation failed.');
+            }
 
             // Clearing a recorded attendance invalidates its check-in
             // outcome in the same transaction. Clearing a did-not-attend
@@ -244,6 +267,12 @@ final readonly class UpdateEventParticipantAttendanceAction
         string $participantId,
         string $actorId,
     ): array {
+        foreach ([$eventId, $participantId, $actorId] as $id) {
+            if (! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Invalid attendance identifier.');
+            }
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $participantClass = MorphModelResolver::resolve('event_registration_participant');
         $userClass = MorphModelResolver::resolve('user');
@@ -291,15 +320,38 @@ final readonly class UpdateEventParticipantAttendanceAction
         }
     }
 
-    private function assertSessionBelongsToScope(PackageEvent $event, ?string $occurrenceId, string $sessionId): void
+    private function resolveSessionOccurrence(PackageEvent $event, ?string $occurrenceId, string $sessionId): string
     {
         $session = $event->sessions()
             ->whereKey($sessionId)
             ->first();
 
-        if ($session === null || ($occurrenceId !== null && (string) $session->event_occurrence_id !== $occurrenceId)) {
+        if ($session === null || ! Str::isUuid((string) $session->event_occurrence_id) || ($occurrenceId !== null && (string) $session->event_occurrence_id !== $occurrenceId)) {
             throw new InvalidArgumentException('The selected session does not belong to this event occurrence.');
         }
+
+        return (string) $session->event_occurrence_id;
+    }
+
+    private function lockParticipant(PackageEvent $event, EventRegistrationParticipant $participant): EventRegistrationParticipant
+    {
+        return $participant->newQuery()
+            ->whereKey($participant->getKey())
+            ->where('event_id', $event->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    private function lockRegistration(PackageEvent $event, EventRegistrationParticipant $participant): EventRegistration
+    {
+        /** @var class-string<EventRegistration> $registrationClass */
+        $registrationClass = MorphModelResolver::resolve('registration');
+
+        return $registrationClass::query()
+            ->whereKey($participant->event_registration_id)
+            ->where('event_id', $event->getKey())
+            ->lockForUpdate()
+            ->firstOrFail();
     }
 
     private function findCurrentAttendance(
@@ -326,6 +378,8 @@ final readonly class UpdateEventParticipantAttendanceAction
                 fn ($query) => $query->where('event_session_id', $sessionId),
             )
             ->latest('created_at')
+            ->orderByDesc('id')
+            ->lockForUpdate()
             ->first();
     }
 
@@ -364,23 +418,5 @@ final readonly class UpdateEventParticipantAttendanceAction
         Arr::set($metadata, 'attendance.updated_by_id', (string) $actor->getKey());
 
         return $metadata;
-    }
-
-    private function resolvePassId(
-        EventRegistrationParticipant $participant,
-        ?string $occurrenceId,
-        ?string $sessionId,
-    ): ?string {
-        $query = $participant->passes();
-
-        if ($sessionId !== null) {
-            $query->where('session_id', $sessionId);
-        } elseif ($occurrenceId !== null) {
-            $query->where('occurrence_id', $occurrenceId);
-        }
-
-        $pass = $query->first();
-
-        return $pass?->getKey() !== null ? (string) $pass->getKey() : null;
     }
 }

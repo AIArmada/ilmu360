@@ -90,7 +90,7 @@
         "ysfkaya/filament-phone-input": "^4.2"
     },
     "require-dev": {
-        "driftingly/rector-laravel": "^2.5",
+        "driftingly/rector-laravel": "dev-main#6f77a4649796bfadd76aa31ba4302cec18cc22be",
         "fakerphp/faker": "^1.24",
         "filament/blueprint": "^2.2",
         "itsgoingd/clockwork": "^5.3",

@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\References\Models\ReferenceContributor;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
@@ -492,6 +493,7 @@ it('exposes selectable authors through the reference authors catalog', function 
 it('applies contribution author updates through approval', function (): void {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('admin', 'web'));
     $author = referenceAuthorPerson('Contribution Author');
 
     $reference = Reference::factory()->create([
@@ -725,4 +727,29 @@ it('covers new author strings in the en, ms, ms_MY, and id catalogs', function (
                 ->and(trim((string) $translations[$key]))->not->toBeEmpty();
         }
     }
+});
+
+it('preserves existing authors when a direct contributor synchronization payload is malformed', function (): void {
+    $author = referenceAuthorPerson('Preserved Author');
+    $reference = Reference::factory()->withAuthors([(string) $author->getKey()])->create();
+    $workflow = app(ReferenceWorkflow::class);
+
+    foreach (['invalid', false, [123], [['nested']], ['not-a-uuid']] as $payload) {
+        expect(fn () => $workflow->syncContributors((string) $reference->getKey(), $payload))
+            ->toThrow(ValidationException::class)
+            ->and($reference->fresh()->authorIdsValue())->toBe([(string) $author->getKey()]);
+    }
+
+    $workflow->syncContributors((string) $reference->getKey(), null);
+    expect($reference->fresh()->authorIdsValue())->toBeEmpty();
+});
+
+it('rejects vetoed reference edits before syncing contributors', function (): void {
+    $author = referenceAuthorPerson('Original contributor');
+    $reference = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Original reference']);
+    Reference::saving(static fn (): bool => false);
+
+    expect(fn () => app(App\Features\References\Actions\SaveReferenceAction::class)->handle(['title' => 'Changed reference', 'author_ids' => []], $reference))->toThrow(RuntimeException::class, 'not saved')
+        ->and($reference->refresh()->title)->toBe('Original reference')
+        ->and($reference->authorIdsValue())->toBe([(string) $author->getKey()]);
 });

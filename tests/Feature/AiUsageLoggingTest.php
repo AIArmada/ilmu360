@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Ai\Actions\DeleteAiModelPricingsAction;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiModelPricings\Tables\AiModelPricingsTable;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Pages\ListAiUsageLogs;
 use App\Features\Ai\EntryPoints\Filament\Resources\AiUsageLogs\Tables\AiUsageLogsTable;
@@ -84,6 +85,7 @@ it('records token usage and cost for prompted agents using pricing catalog', fun
         ->and($usageLog->cache_read_input_tokens)->toBe(50)
         ->and($usageLog->reasoning_tokens)->toBe(25)
         ->and($usageLog->total_tokens)->toBe(1675)
+        ->and($usageLog->currency)->toBe('USD')
         ->and($usageLog->cost_usd)->toBe('0.00520000')
         ->and($usageLog->meta)->toMatchArray([
             'event_class' => AgentPrompted::class,
@@ -407,4 +409,43 @@ it('memoizes each AI pricing filter independently within a request', function ()
     } finally {
         DB::disableQueryLog();
     }
+});
+
+it('deletes only selected AI pricing records across bounded batches', function (): void {
+    $ids = [];
+
+    for ($i = 0; $i < 501; $i++) {
+        $ids[] = (string) AiModelPricing::query()->create([
+            'model_pattern' => 'bulk-delete-'.$i,
+        ])->getKey();
+    }
+
+    $other = AiModelPricing::query()->create(['model_pattern' => 'unselected']);
+
+    app(DeleteAiModelPricingsAction::class)->handle([...$ids, $ids[0], 'invalid-uuid']);
+
+    expect(AiModelPricing::query()->whereKey($ids)->exists())->toBeFalse();
+    $this->assertModelExists($other);
+});
+
+it('ignores unrelated dirty attributes when updating a pricing snapshot', function (): void {
+    $pricing = AiModelPricing::query()->create(['model_pattern' => 'original', 'notes' => 'original note']);
+    AiModelPricing::query()->whereKey($pricing->getKey())->update(['notes' => 'current note']);
+    $pricing->notes = 'stale local change';
+
+    $updated = app(App\Features\Ai\Actions\UpdateAiModelPricingAction::class)->handle($pricing, ['model_pattern' => 'updated']);
+
+    expect($updated->model_pattern)->toBe('updated')
+        ->and($updated->notes)->toBe('current note');
+});
+
+it('does not report vetoed pricing writes as successful', function (): void {
+    $pricing = AiModelPricing::query()->create(['model_pattern' => 'original']);
+    AiModelPricing::saving(static fn (): bool => false);
+    AiModelPricing::deleting(static fn (): bool => false);
+
+    expect(fn () => app(App\Features\Ai\Actions\CreateAiModelPricingAction::class)->handle(['model_pattern' => 'new']))->toThrow(RuntimeException::class, 'not created')
+        ->and(fn () => app(App\Features\Ai\Actions\UpdateAiModelPricingAction::class)->handle($pricing, ['model_pattern' => 'updated']))->toThrow(RuntimeException::class, 'not updated')
+        ->and(fn () => app(App\Features\Ai\Actions\DeleteAiModelPricingAction::class)->handle($pricing))->toThrow(RuntimeException::class, 'not deleted')
+        ->and($pricing->refresh()->model_pattern)->toBe('original');
 });

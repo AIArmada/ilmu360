@@ -54,6 +54,7 @@ use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -69,19 +70,27 @@ class Show extends Component
     /** @var array<string, bool> */
     private array $eventOwnership = [];
 
+    protected bool $pageGraphLoaded = false;
+
     #[Locked]
     public Event $event;
 
+    #[Locked]
     public bool $isSaved = false;
 
+    #[Locked]
     public bool $isGoing = false;
 
+    #[Locked]
     public bool $isCheckedIn = false;
 
+    #[Locked]
     public bool $hasPass = false;
 
+    #[Locked]
     public ?string $passId = null;
 
+    #[Locked]
     public int $goingCount = 0;
 
     public int $registrationsCount = 0;
@@ -95,6 +104,7 @@ class Show extends Component
 
     public function render(): View
     {
+        $this->ensurePageGraph();
         $occurrence = $this->selectedOccurrence();
 
         if ($occurrence instanceof EventOccurrence) {
@@ -107,9 +117,34 @@ class Show extends Component
     public function mount(Event $event): void
     {
         $this->loadEventPage($event);
+        $this->pageGraphLoaded = true;
     }
 
     public function hydrate(): void
+    {
+        $this->authorizeEventView($this->event);
+        $this->event->unsetRelations();
+        $this->hydrateEngagementScope();
+        $this->syncEngagementStates();
+    }
+
+    protected function hydrateEngagementScope(): void
+    {
+        $occurrences = $this->event->occurrences();
+        ($this->publicScheduleScope($this->event))($occurrences);
+        $dates = $occurrences->limit(2)->get();
+        $this->singleOccurrence = $dates->count() === 1 ? $dates->first() : null;
+    }
+
+    protected function ensurePageGraph(): void
+    {
+        if (! $this->pageGraphLoaded) {
+            $this->reloadPageGraph();
+            $this->pageGraphLoaded = true;
+        }
+    }
+
+    protected function reloadPageGraph(): void
     {
         $this->loadEventPage($this->event);
     }
@@ -805,11 +840,17 @@ class Show extends Component
         );
     }
 
-    public function toggleSave(): void
+    #[Renderless]
+    public function toggleSave(?string $eventId = null): void
     {
+        if ($eventId !== null && $eventId !== (string) $this->event->getKey()) {
+            return;
+        }
+
         $this->toggleEngagement('savedEvents', 'isSaved', 'saves_count');
     }
 
+    #[Renderless]
     public function toggleGoing(?string $eventId = null): void
     {
         if ($eventId !== null && $eventId !== (string) $this->event->getKey()) {
@@ -1008,6 +1049,8 @@ class Show extends Component
             $this->isSaved = false;
             $this->isGoing = false;
             $this->isCheckedIn = false;
+            $this->hasPass = false;
+            $this->passId = null;
 
             return;
         }
@@ -1025,7 +1068,7 @@ class Show extends Component
             (string) $user->getKey(),
         );
         $pass = $this->event->passes()
-            ->whereHas('holder', fn ($q) => $q->where('holder_id', $user->id))
+            ->whereHas('holder', fn ($q) => $q->where('holder_type', $user->getMorphClass())->where('holder_id', $user->id))
             ->first();
         $this->hasPass = $pass !== null;
         $this->passId = $pass?->id;

@@ -12,6 +12,7 @@ use Carbon\CarbonInterface;
 use DateTimeImmutable;
 use Generator;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 
 final class DatabaseSourceReceiptReader implements SourceReceiptReader
 {
@@ -20,24 +21,39 @@ final class DatabaseSourceReceiptReader implements SourceReceiptReader
      */
     public function keysBetween(DateTimeImmutable $from, DateTimeImmutable $to): iterable
     {
-        $receipts = ShareTrackingModel::query('share_source_attribution_receipt')
+        $query = ShareTrackingModel::query('share_source_attribution_receipt')
             ->where('namespace', ShareOutcomeBusinessKey::NAMESPACE)
             ->whereBetween('occurred_at', [$from, $to])
             ->orderBy('occurred_at')
             ->orderBy('id')
             ->toBase()
-            ->select('business_key')
-            ->cursor();
+            ->select(['id', 'occurred_at', 'business_key']);
 
-        foreach ($receipts as $receipt) {
-            $businessKey = $receipt->business_key;
+        $last = null;
 
-            if (! is_string($businessKey) || $businessKey === '') {
-                continue;
+        do {
+            $page = clone $query;
+
+            if ($last !== null) {
+                $page->where(function (Builder $cursor) use ($last): void {
+                    $cursor->where('occurred_at', '>', $last->occurred_at)
+                        ->orWhere(fn (Builder $tie) => $tie
+                            ->where('occurred_at', $last->occurred_at)
+                            ->where('id', '>', $last->id));
+                });
             }
 
-            yield $businessKey;
-        }
+            $receipts = $page->limit(500)->get();
+
+            foreach ($receipts as $receipt) {
+                $last = $receipt;
+                $businessKey = $receipt->business_key;
+
+                if (is_string($businessKey) && $businessKey !== '') {
+                    yield $businessKey;
+                }
+            }
+        } while ($receipts->count() === 500);
     }
 
     public function findByBusinessKey(string $businessKey): ?SourceAttributionReceiptSnapshot
@@ -70,11 +86,11 @@ final class DatabaseSourceReceiptReader implements SourceReceiptReader
             return false;
         }
 
-        return ShareTrackingModel::query('share_source_attribution_receipt')
+        return array_any(array_chunk(array_values(array_unique($sourceTransitionIds)), 500), static fn (array $ids): bool => ShareTrackingModel::query('share_source_attribution_receipt')
             ->where('namespace', ShareOutcomeBusinessKey::NAMESPACE)
             ->where('outcome_type', $outcomeType)
-            ->whereIn('source_transition_id', $sourceTransitionIds)
-            ->exists();
+            ->whereIn('source_transition_id', $ids)
+            ->exists());
     }
 
     private function timestamp(mixed $value): string

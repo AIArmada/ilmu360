@@ -9,6 +9,7 @@ use AIArmada\Organizations\Models\Organization;
 use App\Features\Membership\Api\MemberSubjectReader;
 use App\Features\Membership\Api\MemberSubjectRecord;
 use App\Features\Membership\Api\MemberSubjectType;
+use BackedEnum;
 use InvalidArgumentException;
 
 final readonly class OrganizationMemberSubjectReader implements MemberSubjectReader
@@ -34,12 +35,20 @@ final readonly class OrganizationMemberSubjectReader implements MemberSubjectRea
             ->whereKey($subjectIds)
             ->orderBy($orderColumn, $direction)
             ->get()
-            ->map(static fn (Organization $model): MemberSubjectRecord => new MemberSubjectRecord(
-                type: MemberSubjectType::Organization,
-                id: (string) $model->getKey(),
-                name: (string) $model->name,
-                status: (string) ($model->getAttribute('status') ?? ''),
-            ))
+            ->map(static function (Organization $model): MemberSubjectRecord {
+                $status = $model->getAttribute('status');
+
+                if (! $status instanceof BackedEnum) {
+                    throw new \LogicException('Expected the configured organization status enum.');
+                }
+
+                return new MemberSubjectRecord(
+                    type: MemberSubjectType::Organization,
+                    id: (string) $model->getKey(),
+                    name: (string) $model->name,
+                    status: (string) $status->value,
+                );
+            })
             ->values()
             ->all());
     }

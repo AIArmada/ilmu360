@@ -256,3 +256,32 @@ it('does not let older financial obligations exhaust the pruning candidate limit
         ->and(AffiliateBalance::query()->where('affiliate_id', $protected->id)->exists())->toBeTrue()
         ->and(Affiliate::query()->withoutOwnerScope()->whereKey($abandoned->id)->exists())->toBeFalse();
 });
+
+it('prunes all attribution rows across keyset deletion batches', function (): void {
+    ['affiliate' => $affiliate, 'link' => $link] = pgspGuestShare();
+    pgspBackdate($affiliate);
+
+    $attribution = pgspAttribution($affiliate, $link);
+
+    OwnerContext::withOwner(null, function () use ($attribution): void {
+        for ($index = 0; $index < 1000; $index++) {
+            $copy = $attribution->replicate();
+            $copy->forceFill([
+                'cookie_value' => 'batch-cookie-'.$index,
+                'visitor_key' => 'batch-visitor-'.$index,
+            ])->save();
+        }
+    });
+
+    expect(app(GuestProfilePruner::class)->prune(retentionDays: 90)['pruned'])->toBe(1)
+        ->and(AffiliateAttribution::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeFalse();
+});
+
+it('rejects nonpositive pruning limits rather than deleting one guest profile', function (int $limit): void {
+    ['affiliate' => $affiliate] = pgspGuestShare();
+    pgspBackdate($affiliate);
+
+    expect(fn () => app(GuestProfilePruner::class)->prune(retentionDays: 90, limit: $limit))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Affiliate::query()->withoutOwnerScope()->whereKey($affiliate->getKey())->exists())->toBeTrue();
+})->with([0, -1]);

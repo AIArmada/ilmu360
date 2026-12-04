@@ -35,6 +35,7 @@ Route::middleware(['api', 'auth:sanctum'])->prefix('api/v1')->group(function ():
 
     Route::post('/auth/logout', [AuthController::class, 'logout'])->name('api.auth.logout');
     Route::post('/auth/email/verification-notification', [AuthController::class, 'resendVerificationEmail'])
+        ->middleware('throttle:account-verification')
         ->name('api.auth.verification-notification');
 
     Route::get('/user', CurrentUserController::class)->name('api.user.show');

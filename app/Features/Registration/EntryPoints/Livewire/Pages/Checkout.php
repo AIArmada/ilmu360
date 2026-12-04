@@ -17,12 +17,12 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Api\EventTicketing;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionCheckout;
-use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\Registration\Support\EventCommerceModes;
 use App\Features\Registration\Support\ParticipantIdentity;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -72,6 +72,8 @@ final class Checkout extends Component
         }
 
         if ($ticket !== null) {
+            abort_unless(Str::isUuid($ticket), 404);
+
             $ticketType = TicketType::query()
                 ->with('ticketable')
                 ->find($ticket);
@@ -164,7 +166,6 @@ final class Checkout extends Component
     }
 
     public function submit(
-        AdmissionRegistration $admissions,
         AdmissionCheckout $checkout,
         CheckoutServiceInterface $checkoutService,
         EventTicketing $ticketing,
@@ -181,12 +182,16 @@ final class Checkout extends Component
             return;
         }
 
+        abort_unless(Str::isUuid($this->eventId) && (string) $this->event->getKey() === $this->eventId, 404);
+
         try {
-            $this->validate();
-            $this->processing = true;
+            if (! $ticketing->registrationIsAvailable($this->eventId)) {
+                throw new \InvalidArgumentException(__('Registration is no longer available for this event.'));
+            }
 
             $event = $this->event;
-            abort_unless((string) $event->getKey() === $this->eventId, 404);
+            $this->validate();
+            $this->processing = true;
             $ticket = $this->resolveTicketForSubmit($event, $ticketing);
             $agreement = $this->agreementPayload($user);
             $participants = $this->normalizeParticipants($user, $agreement);
@@ -197,31 +202,17 @@ final class Checkout extends Component
                 $checkoutService,
                 $event,
                 $participants,
-                $admissions,
                 $ticket,
                 $user,
             ): void {
                 if (! $ticket instanceof TicketType) {
-                    $result = $admissions->registerFree(
+                    $result = $checkout->registerFree(
                         eventId: (string) $event->getKey(),
                         participants: $participants,
-                        registrantId: (string) $user->getKey(),
-                        options: [
-                            'with_pass' => true,
-                            'idempotency_key' => $this->checkoutAttemptKey,
-                        ],
-                        request: request(),
-                    );
-
-                    $batchId = (string) str()->uuid();
-
-                    $checkout->recordCheckoutMetadata(
-                        registrationIds: array_map(
-                            static fn (array $registrationResult): string => $registrationResult['registration_id'],
-                            $result['registrations'],
-                        ),
-                        batchId: $batchId,
+                        buyerId: (string) $user->getKey(),
                         agreement: $agreement,
+                        idempotencyKey: $this->checkoutAttemptKey,
+                        request: request(),
                     );
 
                     $firstRegistrationId = $result['primary_registration_id'];
@@ -384,6 +375,10 @@ final class Checkout extends Component
             }
 
             return null;
+        }
+
+        if (! Str::isUuid($this->ticketId)) {
+            throw new \InvalidArgumentException('The selected ticket is no longer available.');
         }
 
         $ticket = TicketType::query()->with('ticketable')->find($this->ticketId);
@@ -618,7 +613,7 @@ final class Checkout extends Component
         // The ticket model is display state and can be stale after Livewire
         // hydration. Resolve the target from the locked ticket id so the
         // question rules always match the ticket that will be submitted.
-        $ticket = $this->ticketId !== null
+        $ticket = $this->ticketId !== null && Str::isUuid($this->ticketId)
             ? TicketType::query()->with('ticketable')->find($this->ticketId)
             : null;
 

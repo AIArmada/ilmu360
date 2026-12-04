@@ -19,6 +19,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 use ValueError;
@@ -45,31 +46,38 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
         bool $notify = true,
         ?string $severity = null,
     ): string {
+        if (! Str::isUuid($eventId) || ! Str::isUuid($actorId) || ($replacementEventId !== null && ! Str::isUuid($replacementEventId))) {
+            throw ValidationException::withMessages(['event_id' => __('The selected event or actor is invalid.')]);
+        }
+
         $event = Event::query()->withoutOwnerScope()->findOrFail($eventId);
         $actor = MorphModelResolver::resolve('user')::query()->findOrFail($actorId);
         abort_unless($actor instanceof Authenticatable, 404);
         if (! Gate::forUser($actor)->allows('publishChange', $event)) {
             throw new AuthorizationException;
         }
-        $replacementEvent = $replacementEventId !== null
-            ? Event::query()->withoutOwnerScope()->findOrFail($replacementEventId)
-            : null;
-
         $type = $type instanceof EventChangeType
             ? $type
             : EventChangeType::from($type);
 
-        $severity = is_string($severity) && $severity !== ''
-            ? $severity
-            : $this->defaultSeverity($event, $type, $changes);
-        if (! in_array($severity, ['info', 'high', 'urgent'], true)) {
-            throw new ValueError("Invalid event change severity [{$severity}].");
-        }
+        return DB::transaction(function () use ($eventId, $actor, $type, $publicMessage, $internalNote, $replacementEventId, $changes, $severity, $notify): string {
+            $ids = $replacementEventId === null ? [$eventId] : array_values(array_unique([$eventId, $replacementEventId]));
+            $events = Event::query()->withoutOwnerScope()->whereKey($ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $event = $events->get($eventId);
+            $replacementEvent = $replacementEventId === null ? null : $events->get($replacementEventId);
 
-        $this->validateReplacementEvent($event, $replacementEvent);
+            abort_unless($event instanceof Event && ($replacementEventId === null || $replacementEvent instanceof Event), 404);
+            Gate::forUser($actor)->authorize('publishChange', $event);
+            $this->validateReplacementEvent($event, $replacementEvent);
 
-        $announcementId = DB::transaction(function () use ($event, $actor, $type, $publicMessage, $internalNote, $replacementEvent, $changes, $severity): string {
-            $event->refresh();
+            $severity = is_string($severity) && $severity !== ''
+                ? $severity
+                : $this->defaultSeverity($event, $type, $changes);
+
+            if (! in_array($severity, ['info', 'high', 'urgent'], true)) {
+                throw new ValueError("Invalid event change severity [{$severity}].");
+            }
+
             $event->loadMissing($this->snapshotRelations());
 
             $beforeSnapshot = $this->snapshot($event);
@@ -117,14 +125,12 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             $eventId = (string) $event->getKey();
             DB::afterCommit(static fn () => app(SyncEventSearchIndexAction::class)->handle($eventId));
 
+            if ($notify) {
+                DB::afterCommit(fn () => $this->notifier->notify($announcementId));
+            }
+
             return $announcementId;
         });
-
-        if ($notify) {
-            $this->notifier->notify($announcementId);
-        }
-
-        return $announcementId;
     }
 
     /**
@@ -175,11 +181,10 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
 
             $visited[(string) $current->getKey()] = true;
 
-            $nextAnnouncement = $current->latestPublishedReplacementAnnouncement()
-                ->with('replacementEvent')
-                ->first();
-
-            $nextReplacement = $nextAnnouncement?->replacementEvent;
+            $nextId = $current->latestPublishedReplacementAnnouncement()->value('replacement_event_id');
+            $nextReplacement = is_string($nextId) && Str::isUuid($nextId)
+                ? Event::query()->withoutOwnerScope()->whereKey($nextId)->lockForUpdate()->first()
+                : null;
 
             if (! $nextReplacement instanceof Event) {
                 return false;
@@ -188,7 +193,7 @@ final readonly class PublishEventChangeAnnouncementAction implements EventChange
             $current = $nextReplacement;
         }
 
-        return false;
+        return true;
     }
 
     /**

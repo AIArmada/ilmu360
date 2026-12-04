@@ -23,7 +23,7 @@ class NotificationSettingsController
     )]
     public function catalog(Request $request): JsonResponse
     {
-        $state = $this->notificationPreferences->stateFor($this->currentAccountId($request));
+        $this->currentAccountId($request);
 
         return response()->json([
             'data' => [
@@ -46,7 +46,7 @@ class NotificationSettingsController
                     ])
                     ->values()
                     ->all(),
-                'options' => $state['options'],
+                'options' => NotificationCatalog::options(),
             ],
         ]);
     }
@@ -75,19 +75,10 @@ class NotificationSettingsController
         ]);
 
         $accountId = $this->currentAccountId($request);
-        $currentState = $this->notificationPreferences->stateFor($accountId);
-        $payload = array_replace_recursive(
-            [
-                'settings' => $currentState['settings'],
-                'families' => $currentState['families'],
-                'triggers' => $currentState['triggers'],
-            ],
-            $validated,
-        );
 
         return response()->json([
             'message' => __('notifications.flash.updated'),
-            'data' => $this->notificationPreferences->save($accountId, $payload),
+            'data' => $this->notificationPreferences->save($accountId, $validated),
         ]);
     }
 

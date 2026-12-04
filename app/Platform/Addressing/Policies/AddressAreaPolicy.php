@@ -21,31 +21,31 @@ class AddressAreaPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function update(User $user, AddressArea $addressArea): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     public function delete(User $user, AddressArea $addressArea): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function restore(User $user, AddressArea $addressArea): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function forceDelete(User $user, AddressArea $addressArea): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 }

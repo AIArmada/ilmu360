@@ -9,6 +9,7 @@ use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestin
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Shared\Auth\UserMorphType;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 /**
  * Preserves account communication preferences, destinations and inboxes
@@ -59,14 +60,29 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     /** @param array<string, mixed> $snapshot */
     public function restore(string $accountId, array $snapshot): void
     {
-        $this->restorePreference($snapshot['notification_setting'] ?? null);
+        $preference = $snapshot['notification_setting'] ?? null;
 
-        foreach ($snapshot['notification_destinations'] ?? [] as $attributes) {
-            $this->restoreDestination($attributes);
+        if (is_array($preference) && $this->belongsToAccount($preference, $accountId)
+            && ($preference['channel'] ?? null) === null
+            && ($preference['category'] ?? null) === null
+            && ($preference['scope_type'] ?? null) === null
+            && ! $this->basePreferenceQuery($accountId)->exists()) {
+            $this->restorePreference($preference);
         }
 
-        foreach ($snapshot['notification_inboxes'] ?? [] as $attributes) {
-            $this->restoreInbox($attributes);
+        $destinations = $snapshot['notification_destinations'] ?? [];
+        $inboxes = $snapshot['notification_inboxes'] ?? [];
+
+        foreach (is_array($destinations) ? $destinations : [] as $attributes) {
+            if (is_array($attributes) && $this->belongsToAccount($attributes, $accountId)) {
+                $this->restoreDestination($attributes);
+            }
+        }
+
+        foreach (is_array($inboxes) ? $inboxes : [] as $attributes) {
+            if (is_array($attributes) && $this->belongsToAccount($attributes, $accountId)) {
+                $this->restoreInbox($attributes);
+            }
         }
     }
 
@@ -88,9 +104,10 @@ final readonly class ManageCommunicationsAccountLifecycleAction
             ->whereNull('scope_type');
     }
 
-    private function restorePreference(mixed $attributes): void
+    /** @param array<string, mixed> $attributes */
+    private function restorePreference(array $attributes): void
     {
-        if (! is_array($attributes)) {
+        if (CommunicationPreference::query()->whereKey($attributes['id'])->exists()) {
             return;
         }
 
@@ -100,9 +117,10 @@ final readonly class ManageCommunicationsAccountLifecycleAction
         $preference->saveQuietly();
     }
 
-    private function restoreDestination(mixed $attributes): void
+    /** @param array<string, mixed> $attributes */
+    private function restoreDestination(array $attributes): void
     {
-        if (! is_array($attributes)) {
+        if (CommunicationDestination::query()->whereKey($attributes['id'])->exists()) {
             return;
         }
 
@@ -112,9 +130,10 @@ final readonly class ManageCommunicationsAccountLifecycleAction
         $destination->saveQuietly();
     }
 
-    private function restoreInbox(mixed $attributes): void
+    /** @param array<string, mixed> $attributes */
+    private function restoreInbox(array $attributes): void
     {
-        if (! is_array($attributes)) {
+        if (NotificationInbox::query()->whereKey($attributes['id'])->exists()) {
             return;
         }
 
@@ -122,6 +141,15 @@ final readonly class ManageCommunicationsAccountLifecycleAction
         $inbox->timestamps = false;
         $inbox->forceFill($attributes);
         $inbox->saveQuietly();
+    }
+
+    /** @param array<string, mixed> $attributes */
+    private function belongsToAccount(array $attributes, string $accountId): bool
+    {
+        return is_string($attributes['id'] ?? null)
+            && Str::isUuid($attributes['id'])
+            && ($attributes['recipient_type'] ?? null) === $this->userMorphClass()
+            && ($attributes['recipient_id'] ?? null) === $accountId;
     }
 
     private function userMorphClass(): string

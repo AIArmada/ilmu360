@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Features\Membership\Api\MembershipApplicationSubjectType;
+use App\Features\Membership\EntryPoints\Http\MembershipEvidenceController;
 use Illuminate\Support\Facades\Route;
 
 // Membership web transport.
@@ -19,3 +20,6 @@ Route::middleware(['web', 'auth'])->group(function (): void {
         ->whereIn('subjectType', MembershipApplicationSubjectType::routeSegments())
         ->name('membership-applications.create');
 });
+
+Route::middleware(['web', 'auth:sanctum'])->get('/permohonan-keahlian/{applicationId}/bukti/{mediaId}', MembershipEvidenceController::class)
+    ->name('membership-applications.evidence.download');

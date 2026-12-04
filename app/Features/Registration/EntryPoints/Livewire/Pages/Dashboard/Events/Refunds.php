@@ -11,11 +11,15 @@ use AIArmada\Orders\Models\OrderPayment;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionRefunds;
 use App\Features\Registration\Models\Registration;
+use App\Features\Registration\Queries\RefundExternalOrderId;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -64,6 +68,14 @@ final class Refunds extends Component
 
     public function selectRegistration(string $registrationId): void
     {
+        $this->authorizeRefundAccess();
+
+        if (! Str::isUuid($registrationId)) {
+            $this->addError('registration', __('This admission is no longer available for refund.'));
+
+            return;
+        }
+
         $registration = $this->registrationQuery()
             ->whereKey($registrationId)
             ->first();
@@ -90,17 +102,25 @@ final class Refunds extends Component
 
     public function submit(AdmissionRefunds $refunds): void
     {
+        if ($this->processing) {
+            return;
+        }
+
+        $actor = $this->currentUserOrAbort();
+        $event = $this->selectedEvent()->fresh();
+        abort_unless($event instanceof Event, 404);
+        abort_unless($actor->can('manageAdmissions', $event), 403);
+        abort_unless(app(EventRefundEligibility::class)->refundsEnabled((string) $event->getKey()), 404);
+
         $this->validate([
-            'selectedRegistrationId' => ['required', 'string'],
+            'selectedRegistrationId' => ['required', 'uuid'],
             'reason' => ['required', 'string', 'max:500'],
         ], [
             'selectedRegistrationId.required' => __('Select an admission first.'),
             'reason.required' => __('An organizer refund requires a reason.'),
         ]);
 
-        $event = $this->selectedEvent();
         $registration = $this->registrationQuery()->whereKey($this->selectedRegistrationId)->firstOrFail();
-        $actor = $this->currentUserOrAbort();
         $this->processing = true;
 
         try {
@@ -119,11 +139,24 @@ final class Refunds extends Component
             $this->successMessage = $message;
         } catch (ValidationException $exception) {
             throw $exception;
+        } catch (InvalidArgumentException $exception) {
+            $message = match ($exception->getMessage()) {
+                'Invalid refund actor identifier.', 'Invalid admission refund identifier.' => __('This admission is no longer available for refund.'),
+                'The selected registration does not belong to the selected event.' => __('The selected registration does not belong to the selected event.'),
+                'This admission is not eligible for an organizer refund.' => __('This admission is not eligible for an organizer refund.'),
+                'This order has no completed payment to refund.' => __('This order has no completed payment to refund.'),
+                'An organizer refund requires a reason.' => __('An organizer refund requires a reason.'),
+                default => null,
+            };
+
+            if ($message === null) {
+                report($exception);
+            }
+
+            $this->addError('refund', $message ?? __('We could not process this refund. Please try again.'));
         } catch (Throwable $exception) {
             report($exception);
-            $this->addError('refund', $exception->getMessage() !== ''
-                ? $exception->getMessage()
-                : __('We could not process this refund. Please try again.'));
+            $this->addError('refund', __('We could not process this refund. Please try again.'));
         } finally {
             $this->processing = false;
         }
@@ -142,7 +175,7 @@ final class Refunds extends Component
 
     public function selectedRegistration(): ?Registration
     {
-        if ($this->selectedRegistrationId === '') {
+        if (! Str::isUuid($this->selectedRegistrationId)) {
             return null;
         }
 
@@ -162,6 +195,8 @@ final class Refunds extends Component
 
     public function render(): View
     {
+        $this->authorizeRefundAccess();
+
         return view('livewire.pages.dashboard.events.refunds', [
             'event' => $this->selectedEvent(),
             'registrations' => $this->registrationRows(),
@@ -172,6 +207,8 @@ final class Refunds extends Component
     /** @return Builder<Registration> */
     private function registrationQuery(): Builder
     {
+        $this->authorizeRefundAccess();
+
         $query = Registration::query()
             ->where('event_id', $this->eventId)
             ->where('external_order_type', Order::class)
@@ -182,16 +219,16 @@ final class Refunds extends Component
         // provider flow. Do not present them as refundable here: creating an
         // online refund record for cash or bank-transfer money would claim a
         // provider-side refund that never happened.
-        $registrationTable = $query->getModel()->getTable();
         $paymentTable = (new OrderPayment)->getTable();
+        $externalOrderId = new RefundExternalOrderId($query->getModel()->getTable());
 
-        $query->whereExists(function (Builder $paymentQuery) use ($paymentTable, $registrationTable): void {
+        $query->whereExists(function (QueryBuilder $paymentQuery) use ($paymentTable, $externalOrderId): void {
             $paymentQuery
                 ->selectRaw('1')
-                ->from($paymentTable)
-                ->whereColumn("{$paymentTable}.order_id", "{$registrationTable}.external_order_id")
-                ->where("{$paymentTable}.status", OrderPaymentStatus::Completed)
-                ->whereNotLike("{$paymentTable}.gateway", 'offline_%');
+                ->from($paymentTable, 'refund_payments')
+                ->where('refund_payments.order_id', '=', $externalOrderId)
+                ->where('refund_payments.status', OrderPaymentStatus::Completed->value)
+                ->whereNotLike('refund_payments.gateway', 'offline\\_%');
         });
 
         $term = trim($this->search);
@@ -200,7 +237,7 @@ final class Refunds extends Component
             return $query;
         }
 
-        $like = '%'.$term.'%';
+        $like = '%'.addcslashes($term, '\\%_').'%';
 
         return $query->where(function (Builder $searchQuery) use ($like): void {
             $searchQuery
@@ -213,6 +250,14 @@ final class Refunds extends Component
                             ->orWhereLike('normalized_value', $like));
                 });
         });
+    }
+
+    private function authorizeRefundAccess(): void
+    {
+        $event = $this->selectedEvent()->fresh();
+        abort_unless($event instanceof Event, 404);
+        abort_unless($this->currentUserOrAbort()->can('manageAdmissions', $event), 403);
+        abort_unless(app(EventRefundEligibility::class)->refundsEnabled((string) $event->getKey()), 404);
     }
 
     private function selectedEvent(): Event

@@ -118,11 +118,11 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
                 continue;
             }
 
-            $day = (int) $row['day'];
+            $day = $this->integer($row['day']);
 
             // Provider day numbers are untrusted: an invalid day must not
             // mint an outside-month key that inflates coverage counts.
-            if ($day < 1 || ! checkdate($month, $day, $year)) {
+            if ($day === null || ! checkdate($month, $day, $year)) {
                 continue;
             }
 
@@ -302,12 +302,23 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
     {
         $rawZone = $payload['zone'] ?? null;
         $echoZone = is_string($rawZone) ? strtoupper($rawZone) : '';
-        $echoYear = (int) ($payload['year'] ?? 0);
-        $echoMonth = (int) ($payload['month_number'] ?? 0);
+        $echoYear = $this->integer($payload['year'] ?? null);
+        $echoMonth = $this->integer($payload['month_number'] ?? null);
 
         if ($echoZone !== $zone || $echoYear !== $year || $echoMonth !== $month) {
             throw new ProviderUnavailable("JAKIM month payload echo mismatch for {$zone} {$year}-{$month}.");
         }
+    }
+
+    private function integer(mixed $value): ?int
+    {
+        if (! is_int($value) && ! is_string($value)) {
+            return null;
+        }
+
+        $parsed = filter_var($value, FILTER_VALIDATE_INT);
+
+        return is_int($parsed) ? $parsed : null;
     }
 
     private function requireZone(PrayerQuery $query): string
@@ -316,7 +327,13 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
             throw new ProviderUnavailable('JAKIM provider requires a zone code.');
         }
 
-        return strtoupper(trim($query->zone));
+        $zone = strtoupper(trim($query->zone));
+
+        if (preg_match('/\A[A-Z]{3}[0-9]{2}\z/', $zone) !== 1) {
+            throw new ProviderUnavailable('JAKIM provider requires a valid zone code.');
+        }
+
+        return $zone;
     }
 
     /**
@@ -340,17 +357,17 @@ final readonly class JakimMirrorProvider implements MonthlyPrayerTimesProvider
         $timeout = (int) config('prayer.http_timeout', 3);
 
         try {
-            $response = $this->http->timeout($timeout)->acceptJson()->get($base.$path, $params);
-        } catch (Throwable $exception) {
+            $response = $this->http->timeout($timeout)->withoutRedirecting()->acceptJson()->get($base.$path, $params);
+        } catch (Throwable) {
             $this->breaker->recordFailure($this->key());
 
-            throw new ProviderUnavailable("JAKIM mirror request failed: {$exception->getMessage()}", code: 0, previous: $exception);
+            throw new ProviderUnavailable('JAKIM mirror request failed.');
         }
 
         // Unpublished-month 404s are routine negative-cache input, not
         // provider failures; rate limits, auth failures, and server errors
         // trip the breaker.
-        if (in_array($response->status(), [401, 403, 429], true) || $response->serverError()) {
+        if (in_array($response->status(), [401, 403, 429], true) || $response->redirect() || $response->serverError()) {
             $this->breaker->recordFailure($this->key());
         } else {
             $this->breaker->recordSuccess($this->key());

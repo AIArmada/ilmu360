@@ -16,6 +16,7 @@ final readonly class RecordSuccessfulLogin
 
     public function __invoke(Request $request, Closure $next): mixed
     {
+        $request->session()->forget('login.socialite');
         $response = $next($request);
         $user = $request->user();
 

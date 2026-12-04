@@ -6,8 +6,12 @@ namespace App\Features\Membership\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\RejectMembershipApplicationAction as PackageRejectMembershipApplicationAction;
+use App\Models\User;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -30,9 +34,21 @@ final readonly class RejectMembershipApplicationAction
         string $reviewerAccountId,
         ?string $note = null,
     ): Model {
+        if (! Str::isUuid($applicationId) || ! Str::isUuid($reviewerAccountId)) {
+            throw ValidationException::withMessages(['application' => 'Invalid application or reviewer identifier.']);
+        }
+
+        if ($note !== null && mb_strlen($note) > 2000) {
+            throw ValidationException::withMessages(['reviewer_note' => 'The reviewer note must not exceed 2000 characters.']);
+        }
+
         return OwnerContext::withOwner(null, function () use ($applicationId, $note, $reviewerAccountId): Model {
             $application = $this->applicationClass()::query()->findOrFail($applicationId);
             $reviewer = $this->accountClass()::query()->findOrFail($reviewerAccountId);
+
+            if (! $reviewer instanceof User || ! $reviewer->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
+                throw new AuthorizationException('This action is unauthorized.');
+            }
 
             $this->rejectApplication->handle($application, $reviewer, $note);
 

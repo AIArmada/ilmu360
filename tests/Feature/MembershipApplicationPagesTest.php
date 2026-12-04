@@ -5,6 +5,7 @@ use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\Index as ContributionsIndex;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Api\MembershipApplications;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Support\MembershipApplicationAdminPresenter;
 use App\Features\Membership\EntryPoints\Livewire\Pages\MembershipApplications\Create as CreateMembershipApplicationPage;
@@ -22,6 +23,7 @@ use Ysfkaya\FilamentPhoneInput\PhoneInputNumberType;
 
 beforeEach(function (): void {
     Storage::fake('public');
+    Storage::fake(App\Platform\Media\MediaEvidence::PRIVATE_DISK);
     config()->set('media-library.disk_name', 'public');
 });
 
@@ -725,3 +727,97 @@ it('keeps membership claim call to action visible to other visitors when a profi
         ->assertSee($personClaimUrl, false)
         ->assertSee('Tuntut Pengurusan');
 });
+
+it('rejects an overlong phone before submitting a membership claim', function (): void {
+    $user = User::factory()->emailOnly()->create();
+    $person = Person::factory()->create(['status' => 'verified']);
+
+    Livewire::actingAs($user)
+        ->test(CreateMembershipApplicationPage::class, [
+            'subjectType' => MemberSubjectType::Person->publicRouteSegment(),
+            'subjectId' => $person->slug,
+        ])
+        ->fillForm([
+            'applied_role' => MemberRole::Owner->value,
+            'phone' => str_repeat('1', 21),
+            'evidence' => [UploadedFile::fake()->image('proof.png')],
+        ])
+        ->call('submit')
+        ->assertHasErrors(['data.phone']);
+
+    expect($user->fresh()->phone)->toBeNull()
+        ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+});
+
+it('rolls back a claim if its initial profile phone conflicts at persistence', function (): void {
+    $user = User::factory()->emailOnly()->create();
+    User::factory()->create(['phone' => '+60123456789']);
+    $person = Person::factory()->create(['status' => 'verified']);
+
+    expect(fn () => app(MembershipApplications::class)->submit(
+        new App\Features\Membership\Api\SubmitMembershipApplicationInput(
+            subjectType: MemberSubjectType::Person,
+            subjectId: (string) $person->getKey(),
+            accountId: (string) $user->getKey(),
+            justification: 'Owner claim',
+            meta: ['applied_role' => MemberRole::Owner->value],
+            profilePhone: '+60123456789',
+        ),
+    ))->toThrow(Illuminate\Validation\ValidationException::class)
+        ->and($user->fresh()->phone)->toBeNull()
+        ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+});
+
+it('paginates claimant history and cancels a pending claim on the second page', function (): void {
+    $user = User::factory()->create();
+    $first = MembershipApplication::factory()->for(Institution::factory()->state(['name' => 'Second page claimant fixture']), 'subject')->create([
+        'applicant_id' => $user->getKey(),
+        'status' => ApplicationStatus::Pending,
+        'created_at' => now()->subDays(2),
+    ]);
+
+    foreach (range(1, 20) as $index) {
+        MembershipApplication::factory()->for(Institution::factory(), 'subject')->create([
+            'applicant_id' => $user->getKey(),
+            'status' => ApplicationStatus::Pending,
+            'created_at' => now()->subMinutes($index),
+        ]);
+    }
+    $otherClaim = MembershipApplication::factory()->for(Institution::factory(), 'subject')->create();
+
+    $applications = app(MembershipApplications::class);
+    $page = $applications->forApplicantPage((string) $user->getKey(), 1, 20);
+
+    expect($page['items'])->toHaveCount(20)
+        ->and($page['has_more'])->toBeTrue()
+        ->and($applications->forApplicantPage((string) $user->getKey(), 2, 20)['items'][0]->application->id)->toBe($first->getKey());
+
+    Livewire::actingAs($user)->test(MembershipApplicationsIndex::class)
+        ->assertDontSee('Second page claimant fixture')
+        ->call('setPage', 2, 'claims_page')
+        ->assertSee('Second page claimant fixture')
+        ->call('cancel', (string) $first->getKey())
+        ->assertHasNoErrors();
+
+    expect($first->fresh()->status)->toBe(ApplicationStatus::Cancelled)
+        ->and($otherClaim->fresh()->status)->toBe($otherClaim->status);
+});
+
+it('locks membership claim subject and relationship context against client tampering', function (string $property, mixed $value): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create(['status' => 'verified', 'type' => 'masjid']);
+
+    expect(fn () => Livewire::actingAs($user)
+        ->test(CreateMembershipApplicationPage::class, [
+            'subjectType' => MemberSubjectType::Institution->publicRouteSegment(),
+            'subjectId' => $institution->getKey(),
+        ])
+        ->set($property, $value))
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class)
+        ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+})->with([
+    ['subjectType', 'person'],
+    ['subjectId', 'invalid'],
+    ['institutionTypeValue', 'sekolah'],
+    ['context.redirect_url', 'https://example.test'],
+]);

@@ -115,3 +115,30 @@ it('resets passwords through the api password broker flow', function () {
 
     expect(Hash::check('new-password', (string) $user->fresh()->password))->toBeTrue();
 });
+
+it('shares the verification resend budget across bearer tokens and Fortify sessions', function (): void {
+    Notification::fake();
+    $user = User::factory()->unverified()->create();
+    $token = $user->createToken('Phone')->plainTextToken;
+
+    for ($i = 0; $i < 3; $i++) {
+        $this->withToken($token)->postJson(route('api.auth.verification-notification'))->assertOk();
+    }
+
+    $this->flushHeaders()->actingAs($user, 'web');
+
+    for ($i = 0; $i < 3; $i++) {
+        $this->post(route('verification.send'))->assertRedirect();
+    }
+
+    $this->post(route('verification.send'))->assertTooManyRequests();
+    Notification::assertSentToTimes($user, VerifyEmailNotification::class, 6);
+
+    $other = User::factory()->unverified()->create();
+    $this->actingAs($other, 'web')->post(route('verification.send'))->assertRedirect();
+    Notification::assertSentToTimes($other, VerifyEmailNotification::class, 1);
+
+    $this->travel(61)->seconds();
+    $this->actingAs($user, 'web')->post(route('verification.send'))->assertRedirect();
+    Notification::assertSentToTimes($user, VerifyEmailNotification::class, 7);
+});

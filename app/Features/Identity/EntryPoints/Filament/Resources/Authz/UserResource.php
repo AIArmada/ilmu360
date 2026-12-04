@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\EntryPoints\Filament\Resources\Authz;
 
+use AIArmada\Authz\Facades\Authz;
+use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
 use AIArmada\FilamentAuthz\Resources\UserResource as BaseUserResource;
 use AIArmada\FilamentAuthz\Support\UserAuthzForm;
 use AIArmada\FilamentAuthz\Tables\Actions\ImpersonateTableAction;
@@ -21,6 +23,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Ysfkaya\FilamentPhoneInput\Forms\PhoneInput;
 use Ysfkaya\FilamentPhoneInput\PhoneInputNumberType;
@@ -33,11 +36,12 @@ class UserResource extends BaseUserResource
     {
         $user = auth()->user();
 
-        if ($user instanceof User && $user->hasAnyRole(['super_admin', 'admin'])) {
-            return true;
-        }
-
-        return parent::hasAuthzDirectoryAccess();
+        return $user instanceof User && (
+            $user->hasGlobalAdminAccess()
+            || Authz::userCanInScope($user, 'role.viewAny', null)
+            || Authz::userCanInScope($user, 'permission.viewAny', null)
+            || Authz::userCanInScope($user, 'settings.manage', null)
+        );
     }
 
     #[\Override]
@@ -45,11 +49,29 @@ class UserResource extends BaseUserResource
     {
         $user = auth()->user();
 
-        if ($user instanceof User && $user->hasAnyRole(['super_admin', 'admin'])) {
-            return true;
-        }
+        return $user instanceof User && (
+            $user->hasGlobalAdminAccess()
+            || Authz::userCanInScope($user, FilamentAuthz::buildPermissionKey('User', $action), null)
+        );
+    }
 
-        return parent::checkAbility($action);
+    #[\Override]
+    public static function canEdit(Model $record): bool
+    {
+        return parent::canEdit($record) && self::canManageTarget($record);
+    }
+
+    #[\Override]
+    public static function canDelete(Model $record): bool
+    {
+        return parent::canDelete($record) && self::canManageTarget($record);
+    }
+
+    private static function canManageTarget(Model $record): bool
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof User && $record instanceof User && $record->canBeManagedBy($actor);
     }
 
     #[\Override]
@@ -109,10 +131,18 @@ class UserResource extends BaseUserResource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->actions([
-                ImpersonateTableAction::make(),
+                ImpersonateTableAction::make()
+                    ->authorize(fn (Model $record): bool => self::canManageTarget($record)),
                 Actions\ViewAction::make()
                     ->url(fn (Model $record): string => static::getUrl('view', ['record' => $record])),
                 Actions\EditAction::make(),
+            ])
+            ->bulkActions([
+                Actions\DeleteBulkAction::make()
+                    ->authorize(fn (): bool => static::hasAuthzDirectoryAccess() && static::checkAbility('delete'))
+                    ->before(function (Collection $records): void {
+                        abort_unless($records->every(fn (Model $record): bool => static::canDelete($record)), 403);
+                    }),
             ]);
     }
 

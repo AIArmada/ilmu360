@@ -32,70 +32,75 @@ final readonly class ApplyChangeAnnouncementMutationsAction
      */
     public function handle(string $eventId, string $type, array $changes): array
     {
-        /** @var Event $event */
-        $event = EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        return EventModel::new('event')->getConnection()->transaction(function () use ($eventId, $type, $changes): array {
+            /** @var Event $event */
+            $event = EventModel::query('event')->withoutOwnerScope()->lockForUpdate()->findOrFail($eventId);
 
-        $eventType = EventChangeType::from($type);
-        $changedFields = [];
+            $eventType = EventChangeType::from($type);
+            $changedFields = [];
 
-        foreach ($this->supportedScalarFields() as $field) {
-            if (! array_key_exists($field, $changes)) {
-                continue;
+            foreach ($this->supportedScalarFields() as $field) {
+                if (! array_key_exists($field, $changes)) {
+                    continue;
+                }
+
+                $event->{$field} = $changes[$field];
+                $changedFields[] = $field;
             }
 
-            $event->{$field} = $changes[$field];
-            $changedFields[] = $field;
-        }
+            $changedFields = array_merge($changedFields, $this->applyLocationChanges($event, $changes));
 
-        $changedFields = array_merge($changedFields, $this->applyLocationChanges($event, $changes));
+            $occurrence = $event->primaryOccurrence;
 
-        $occurrence = $event->primaryOccurrence;
+            if ($eventType === EventChangeType::Cancelled) {
+                if ((string) $event->status !== 'cancelled') {
+                    $cancelledAt = now();
+                    $event->status = PackageEvent::CANCELLED;
+                    $event->cancelled_at = $cancelledAt;
+                    $event->last_state_change_at = $cancelledAt;
+                }
 
-        if ($eventType === EventChangeType::Cancelled) {
-            if ((string) $event->status !== 'cancelled') {
-                $cancelledAt = now();
-                $event->status = PackageEvent::CANCELLED;
-                $event->cancelled_at = $cancelledAt;
-                $event->last_state_change_at = $cancelledAt;
+                $changedFields[] = 'status';
+
+                if ($occurrence && (string) $occurrence->status !== 'cancelled') {
+                    $occurrence->cancel();
+                    $changedFields[] = 'occurrence_status';
+                } elseif ($occurrence) {
+                    $changedFields[] = 'occurrence_status';
+                }
             }
 
-            $changedFields[] = 'status';
-
-            if ($occurrence && (string) $occurrence->status !== 'cancelled') {
-                $occurrence->cancel();
-                $changedFields[] = 'occurrence_status';
-            } elseif ($occurrence) {
-                $changedFields[] = 'occurrence_status';
-            }
-        }
-
-        if ($eventType === EventChangeType::Postponed && $occurrence) {
-            $occurrence->postpone();
-            $changedFields[] = 'occurrence_status';
-        }
-
-        if (in_array($eventType, [
-            EventChangeType::RescheduledEarlier,
-            EventChangeType::RescheduledLater,
-            EventChangeType::ScheduleChanged,
-        ], true)) {
-            $startsAt = $this->resolveChangeInstant($event, $changes['starts_at'] ?? null);
-            $endsAt = $this->resolveChangeInstant($event, $changes['ends_at'] ?? null);
-
-            if ($occurrence && $startsAt instanceof DateTimeInterface && $endsAt instanceof DateTimeInterface) {
-                $this->eventLifecycleWorkflow->reschedule(
-                    'occurrence',
-                    (string) $occurrence->getKey(),
-                    $startsAt,
-                    $endsAt,
-                );
+            if ($eventType === EventChangeType::Postponed && $occurrence) {
+                $occurrence->postpone();
                 $changedFields[] = 'occurrence_status';
             }
-        }
 
-        $event->save();
+            if (in_array($eventType, [
+                EventChangeType::RescheduledEarlier,
+                EventChangeType::RescheduledLater,
+                EventChangeType::ScheduleChanged,
+            ], true)) {
+                $startsAt = $this->resolveChangeInstant($event, $changes['starts_at'] ?? null);
+                $endsAt = $this->resolveChangeInstant($event, $changes['ends_at'] ?? null);
 
-        return $changedFields;
+                if ($occurrence && $startsAt instanceof DateTimeInterface && $endsAt instanceof DateTimeInterface) {
+                    $this->eventLifecycleWorkflow->reschedule(
+                        'occurrence',
+                        (string) $occurrence->getKey(),
+                        $startsAt,
+                        $endsAt,
+                    );
+                    $changedFields[] = 'occurrence_status';
+                }
+            }
+
+            if (! $event->save()) {
+                throw new \RuntimeException('Event change announcement save was vetoed.');
+            }
+
+            return $changedFields;
+        });
+
     }
 
     /**

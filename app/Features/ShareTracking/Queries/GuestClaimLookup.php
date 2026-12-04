@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Shared\Auth\UserMorphType;
 use DateTimeImmutable;
 use DateTimeInterface;
+use Illuminate\Support\Str;
 
 final readonly class GuestClaimLookup implements GuestClaims
 {
@@ -21,6 +22,10 @@ final readonly class GuestClaimLookup implements GuestClaims
 
     public function activeClaimantId(string $affiliateId, bool $lockAffiliate = false): ?string
     {
+        if (! Str::isUuid($affiliateId)) {
+            return null;
+        }
+
         if ($lockAffiliate) {
             Affiliate::query()->withoutOwnerScope()
                 ->whereKey($affiliateId)->lockForUpdate()->first();
@@ -34,6 +39,7 @@ final readonly class GuestClaimLookup implements GuestClaims
 
         if (! $claim instanceof AffiliateClaim
             || $claim->claimant_type !== $this->userMorphType->morphClass()
+            || ! Str::isUuid($claim->claimant_id)
             || ! User::query()->whereKey($claim->claimant_id)->exists()) {
             return null;
         }
@@ -43,6 +49,10 @@ final readonly class GuestClaimLookup implements GuestClaims
 
     public function lockClaim(string $claimId): ?GuestClaimSnapshot
     {
+        if (! Str::isUuid($claimId)) {
+            return null;
+        }
+
         $claim = ShareProfileScope::guestClaims()
             ->whereKey($claimId)
             ->lockForUpdate()
@@ -53,11 +63,19 @@ final readonly class GuestClaimLookup implements GuestClaims
 
     public function lockClaimant(string $claimantId): bool
     {
+        if (! Str::isUuid($claimantId)) {
+            return false;
+        }
+
         return User::query()->whereKey($claimantId)->lockForUpdate()->first() instanceof User;
     }
 
     public function lockMarkedGuestAffiliate(string $affiliateId): bool
     {
+        if (! Str::isUuid($affiliateId)) {
+            return false;
+        }
+
         $affiliate = Affiliate::query()
             ->withoutOwnerScope()
             ->whereKey($affiliateId)
@@ -69,6 +87,10 @@ final readonly class GuestClaimLookup implements GuestClaims
 
     public function claimForAffiliate(string $affiliateId, bool $lock = false): ?GuestClaimSnapshot
     {
+        if (! Str::isUuid($affiliateId)) {
+            return null;
+        }
+
         $query = ShareProfileScope::guestClaims()
             ->where('affiliate_id', $affiliateId);
 

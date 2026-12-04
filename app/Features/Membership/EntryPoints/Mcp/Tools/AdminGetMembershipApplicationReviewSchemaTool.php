@@ -33,6 +33,7 @@ class AdminGetMembershipApplicationReviewSchemaTool extends AbstractAdminTool
     {
         return $this->structuredResponse(function () use ($request): array {
             $actor = $this->authorizeAdmin($request);
+            abort_unless($actor->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']), 403);
 
             $validated = $this->validateArguments($request, [
                 'record_key' => ['required', 'string'],
@@ -98,6 +99,6 @@ class AdminGetMembershipApplicationReviewSchemaTool extends AbstractAdminTool
     {
         $user = app(McpAuthenticatedUserResolver::class)->resolve($request->user());
 
-        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user instanceof User && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 }

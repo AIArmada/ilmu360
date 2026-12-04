@@ -45,7 +45,7 @@ class RewardInsightController extends FrontendController
     {
         $user = $this->requireAccountActor($request);
 
-        abort_unless($user->hasAnyRole(['super_admin', 'admin']), 403);
+        abort_unless($user->hasAnyGlobalRole(['super_admin', 'admin']), 403);
 
         $validated = $request->validate([
             'weeks' => ['nullable', 'integer', 'min:1', 'max:52'],

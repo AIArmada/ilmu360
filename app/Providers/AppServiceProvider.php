@@ -201,13 +201,13 @@ class AppServiceProvider extends ServiceProvider
 
         Passport::authorizationView('mcp.authorize');
 
-        RateLimiter::for('api-auth-login', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s|%s', $request->ip(), $request->path(), strtolower(trim((string) $request->input('login'))))));
+        RateLimiter::for('api-auth-login', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s|%s', $request->ip(), $request->path(), \App\Shared\Auth\AuthenticationThrottleIdentity::normalize($request->input('login')))));
 
-        RateLimiter::for('api-auth-register', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s|%s|%s', $request->ip(), $request->path(), strtolower(trim((string) $request->input('email'))), strtolower(trim((string) $request->input('phone'))))));
+        RateLimiter::for('api-auth-register', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s|%s|%s', $request->ip(), $request->path(), \App\Shared\Auth\AuthenticationThrottleIdentity::normalize($request->input('email')), \App\Shared\Auth\AuthenticationThrottleIdentity::normalize($request->input('phone')))));
 
         RateLimiter::for('api-auth-social', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s', $request->ip(), $request->path())));
 
-        RateLimiter::for('api-auth-password', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s|%s', $request->ip(), $request->path(), strtolower(trim((string) $request->input('email'))))));
+        RateLimiter::for('api-auth-password', static fn (Request $request): Limit => Limit::perMinute(5)->by(sprintf('%s|%s|%s', $request->ip(), $request->path(), \App\Shared\Auth\AuthenticationThrottleIdentity::normalize($request->input('email')))));
 
         // Register custom scripts
         FilamentAsset::register([
@@ -258,7 +258,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(TrackedProperty::class, TrackedPropertyPolicy::class);
 
         Gate::define('audit', static fn (mixed $user, mixed $resource): bool => $user instanceof User
-            && $user->hasAnyRole(['super_admin', 'admin', 'moderator']));
+            && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']));
 
         Gate::define('restoreAudit', static fn (mixed $user, mixed $resource): bool => false);
 

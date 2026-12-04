@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Create or update one country-scoped bank catalog entry.
@@ -40,6 +41,18 @@ final readonly class SaveDonationBankAction
 
         Gate::authorize($creating ? 'create' : 'update', $creating ? DonationBank::class : $bank);
 
+        return DB::transaction(function () use ($data, $bank, $creating): DonationBank {
+            if (! $creating) {
+                $bank = DonationBank::query()->whereKey($bank->getKey())->lockForUpdate()->firstOrFail();
+            }
+
+            return $this->saveLocked($data, $bank, $creating);
+        });
+    }
+
+    /** @param array<string, mixed> $data */
+    private function saveLocked(array $data, DonationBank $bank, bool $creating): DonationBank
+    {
         $countryId = $this->countryId($data, $bank);
         $code = $this->code($data, $bank);
         $name = $this->name($data, $bank);
@@ -61,22 +74,22 @@ final readonly class SaveDonationBankAction
 
         $this->assertUniqueCode($countryId, $code, $bank);
 
-        return DB::transaction(function () use ($bank, $countryId, $code, $name, $sourceUrl, $creating): DonationBank {
-            $bank->fill([
-                'country_id' => $countryId,
-                'code' => $code,
-                'name' => $name,
-                'source_url' => $sourceUrl,
-            ]);
+        $bank->fill([
+            'country_id' => $countryId,
+            'code' => $code,
+            'name' => $name,
+            'source_url' => $sourceUrl,
+        ]);
 
-            if ($creating) {
-                $bank->setAttribute('status', DonationBankStatus::Active);
-            }
+        if ($creating) {
+            $bank->setAttribute('status', DonationBankStatus::Active);
+        }
 
-            $bank->save();
+        if (! $bank->save()) {
+            throw new RuntimeException('Donation bank save was vetoed.');
+        }
 
-            return $bank->refresh();
-        });
+        return $bank->refresh();
     }
 
     /**

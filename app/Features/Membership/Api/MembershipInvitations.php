@@ -67,7 +67,7 @@ interface MembershipInvitations
      * Delegates the lifecycle transition and membership grant to the canonical
      * package action after app-side expiry, status, email and owner-role guards.
      */
-    public function accept(string $invitationId, string $accountId): MembershipInvitationDetail;
+    public function accept(string $invitationId, string $accountId, string $token): MembershipInvitationDetail;
 
     /**
      * Revoke one pending invitation on behalf of an actor.

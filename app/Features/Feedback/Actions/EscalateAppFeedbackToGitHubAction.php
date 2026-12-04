@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 class EscalateAppFeedbackToGitHubAction
@@ -43,11 +44,13 @@ class EscalateAppFeedbackToGitHubAction
             ]);
         }
 
-        $feedback = DB::transaction(function () use ($feedback): AppFeedback {
+        $feedback = DB::transaction(function () use ($actor, $feedback): AppFeedback {
             $feedback = AppFeedback::query()
                 ->lockForUpdate()
                 ->whereKey($feedback->getKey())
                 ->firstOrFail();
+
+            Gate::forUser($actor)->authorize('escalateToGitHub', $feedback);
 
             if ($feedback->github_escalation_status !== AppFeedbackGitHubStatus::NotRequested) {
                 throw ValidationException::withMessages([
@@ -55,7 +58,7 @@ class EscalateAppFeedbackToGitHubAction
                 ]);
             }
 
-            $feedback->forceFill([
+            if (! $feedback->forceFill([
                 'github_escalation_status' => AppFeedbackGitHubStatus::Pending,
                 'github_escalation_token' => (string) str()->uuid(),
                 'github_requested_at' => now(),
@@ -63,7 +66,9 @@ class EscalateAppFeedbackToGitHubAction
                 'github_created_at' => null,
                 'github_issue_number' => null,
                 'github_issue_url' => null,
-            ])->save();
+            ])->save()) {
+                throw new RuntimeException('Feedback escalation could not be reserved.');
+            }
 
             return $feedback;
         });
@@ -89,7 +94,7 @@ class EscalateAppFeedbackToGitHubAction
 
             Log::warning('Unable to create a GitHub issue for app feedback.', [
                 'feedback_id' => (string) $feedback->getKey(),
-                'error' => $exception->getMessage(),
+                'exception' => $exception::class,
             ]);
 
             throw ValidationException::withMessages([
@@ -113,7 +118,9 @@ class EscalateAppFeedbackToGitHubAction
 
             if ($current->github_escalation_status === AppFeedbackGitHubStatus::Pending
                 && $current->github_escalation_token === $feedback->github_escalation_token) {
-                $current->forceFill($attributes)->save();
+                if (! $current->forceFill($attributes)->save()) {
+                    throw new RuntimeException('Feedback escalation result could not be saved.');
+                }
             }
 
             return $current;

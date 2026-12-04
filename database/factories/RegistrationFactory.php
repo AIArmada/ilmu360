@@ -9,6 +9,7 @@ use AIArmada\Events\Database\Factories\EventRegistrationFactory as PackageEventR
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 class RegistrationFactory extends PackageEventRegistrationFactory
 {
@@ -24,11 +25,10 @@ class RegistrationFactory extends PackageEventRegistrationFactory
     public function definition(): array
     {
         return [
+            ...parent::definition(),
             'event_id' => Event::factory(),
-            'registration_type' => 'individual',
+            'registration_no' => 'REG-'.strtoupper((string) Str::ulid()),
             'status' => fake()->randomElement(['confirmed', 'cancelled', 'completed', 'no_show']),
-            'source' => 'website',
-            'total_participants' => 1,
         ];
     }
 

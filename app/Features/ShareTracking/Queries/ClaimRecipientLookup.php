@@ -8,6 +8,7 @@ use App\Features\ShareTracking\Contracts\ClaimRecipients;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Support\ClaimRecipientSnapshot;
 use App\Models\User;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -25,6 +26,10 @@ final readonly class ClaimRecipientLookup implements ClaimRecipients
 
     public function ensureForClaimant(string $claimantId): ClaimRecipientSnapshot
     {
+        if (! Str::isUuid($claimantId)) {
+            throw new InvalidArgumentException('Claim recipient account does not exist.');
+        }
+
         $claimant = User::query()->whereKey($claimantId)->first();
 
         if (! $claimant instanceof User) {

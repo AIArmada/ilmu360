@@ -22,6 +22,7 @@ use App\Shared\Directory\FollowableSubject;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Str;
 
 final readonly class EloquentInstitutionLookup implements InstitutionLookup
 {
@@ -53,6 +54,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function contributionResponseById(string $institutionId): ?array
     {
+        if (! Str::isUuid($institutionId)) {
+            return null;
+        }
+
         $institution = Institution::query()->find($institutionId, ['id', 'slug', 'name', 'status']);
 
         if (! $institution instanceof Institution) {
@@ -71,6 +76,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function findMemberInstitution(string $institutionId, string $accountId): ?InstitutionDirectoryRecord
     {
+        if (! Str::isUuid($institutionId) || ! Str::isUuid($accountId)) {
+            return null;
+        }
+
         $institution = Institution::query()
             ->whereKey($institutionId)
             ->whereHas('members', fn (Builder $query): Builder => $query->whereKey($accountId))
@@ -81,6 +90,8 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function institutionsByIds(array $institutionIds): array
     {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+
         return array_values(Institution::query()
             ->whereKey($institutionIds)
             ->orderBy('name')
@@ -91,6 +102,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function institutionsForMember(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(Institution::query()
             ->whereHas('members', fn (Builder $query): Builder => $query->whereKey($accountId))
             ->withCount('members')
@@ -166,6 +181,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function membershipApplicationLabel(string $institutionId): ?string
     {
+        if (! Str::isUuid($institutionId)) {
+            return null;
+        }
+
         $institution = Institution::query()
             ->where('status', InstitutionStatus::Verified->value)
             ->whereIn('status', InstitutionStatus::publiclyVisibleValues())
@@ -216,6 +235,8 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function followedInstitutions(array $institutionIds): array
     {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+
         return array_values(Institution::query()
             ->whereKey($institutionIds)
             ->orderBy('name')
@@ -255,6 +276,18 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function displayNamesByIds(array $institutionIds): array
     {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+
+        if (count($institutionIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($institutionIds, 500) as $batch) {
+                $results += $this->displayNamesByIds($batch);
+            }
+
+            return $results;
+        }
+
         return Institution::query()
             ->whereKey($institutionIds)
             ->with('names:id,institution_id,full_name,is_primary')
@@ -321,6 +354,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function primaryAddressId(string $institutionId): ?string
     {
+        if (! Str::isUuid($institutionId)) {
+            return null;
+        }
+
         $address = Institution::query()->find($institutionId)?->primaryAddress();
 
         return $address !== null ? (string) $address->getKey() : null;
@@ -331,6 +368,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function institutionSpaceCapacity(string $institutionId, string $venueSpaceId): array
     {
+        if (! Str::isUuid($institutionId) || ! Str::isUuid($venueSpaceId)) {
+            return ['found' => false, 'capacity' => null];
+        }
+
         $space = Institution::query()
             ->find($institutionId)
             ?->spaces()
@@ -359,6 +400,18 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function summariesByIds(array $ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if (count($ids) > 500) {
+            $results = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $results += $this->summariesByIds($batch);
+            }
+
+            return $results;
+        }
+
         if ($ids === []) {
             return [];
         }
@@ -412,6 +465,18 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function prayerInstitutionLabels(array $institutionIds): array
     {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+
+        if (count($institutionIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($institutionIds, 500) as $batch) {
+                $results += $this->prayerInstitutionLabels($batch);
+            }
+
+            return $results;
+        }
+
         if ($institutionIds === []) {
             return [];
         }
@@ -433,6 +498,8 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function selectablePrayerInstitutionIds(array $institutionIds): array
     {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+
         if ($institutionIds === []) {
             return [];
         }
@@ -448,6 +515,18 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function rawNamesByIds(array $institutionIds): array
     {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+
+        if (count($institutionIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($institutionIds, 500) as $batch) {
+                $results += $this->rawNamesByIds($batch);
+            }
+
+            return $results;
+        }
+
         if ($institutionIds === []) {
             return [];
         }
@@ -460,7 +539,7 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function findReportSubject(string $id): ?ReportSubject
     {
-        if (trim($id) === '') {
+        if (! Str::isUuid($id)) {
             return null;
         }
         $entity = Institution::query()->find($id);
@@ -474,6 +553,18 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function findReportSubjects(array $ids): array
     {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if (count($ids) > 500) {
+            $results = [];
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $results += $this->findReportSubjects($batch);
+            }
+
+            return $results;
+        }
+
         if ($ids === []) {
             return [];
         }
@@ -528,7 +619,7 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function exists(string $institutionId): bool
     {
-        return Institution::query()->whereKey($institutionId)->exists();
+        return Str::isUuid($institutionId) && Institution::query()->whereKey($institutionId)->exists();
     }
 
     public function assertExists(string $institutionId): void
@@ -540,6 +631,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function visibleDisplayName(string $institutionId): ?string
     {
+        if (! Str::isUuid($institutionId)) {
+            return null;
+        }
+
         return Institution::query()
             ->whereIn('institutions.status', InstitutionStatus::publiclyVisibleValues())
             ->whereKey($institutionId)
@@ -550,6 +645,10 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
 
     public function displayName(string $institutionId): ?string
     {
+        if (! Str::isUuid($institutionId)) {
+            return null;
+        }
+
         return Institution::query()
             ->whereKey($institutionId)
             ->with('names')
@@ -638,6 +737,18 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
      */
     public function namesByIds(array $institutionIds): array
     {
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, Str::isUuid(...))));
+
+        if (count($institutionIds) > 500) {
+            $results = [];
+
+            foreach (array_chunk($institutionIds, 500) as $batch) {
+                $results += $this->namesByIds($batch);
+            }
+
+            return $results;
+        }
+
         if ($institutionIds === []) {
             return [];
         }

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Platform\Mcp\EntryPoints\Http;
 
+use App\Shared\Cache\WriteAttemptBudget;
 use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -17,18 +19,42 @@ class OAuthRegisterController extends BaseOAuthRegisterController
     #[\Override]
     public function __invoke(Request $request): JsonResponse
     {
+        try {
+            $retryAfter = app(WriteAttemptBudget::class)->consume('mcp-oauth-register:'.hash('sha256', (string) $request->ip()), max(1, (int) config('mcp.rate_limits.oauth_registration', 10)), 60);
+        } catch (LockTimeoutException) {
+            return response()->json([
+                'error' => 'temporarily_unavailable',
+                'error_description' => 'Client registration is temporarily unavailable.',
+            ], 503, ['Retry-After' => '3']);
+        }
+
+        if ($retryAfter !== null) {
+            return response()->json([
+                'error' => 'temporarily_unavailable',
+                'error_description' => 'Too many client registration attempts.',
+            ], 429, ['Retry-After' => (string) $retryAfter]);
+        }
+
         $validator = Validator::make($request->all(), [
             'client_name' => ['nullable', 'string', 'min:1', 'max:255', 'required_without:name'],
             'name' => ['nullable', 'string', 'min:1', 'max:255', 'required_without:client_name'],
-            'redirect_uris' => ['required', 'array', 'min:1'],
-            'redirect_uris.*' => ['required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
+            'redirect_uris' => ['required', 'array', 'list', 'min:1', 'max:20'],
+            'redirect_uris.*' => ['bail', 'required', 'string', 'max:2048', 'distinct', function (string $attribute, mixed $value, Closure $fail): void {
                 if (! is_string($value) || ! $this->isValidRedirectUri($value)) {
                     $fail($attribute.' is not a valid URL.');
 
                     return;
                 }
 
-                if (! in_array(parse_url($value, PHP_URL_SCHEME), ['http', 'https'], true)) {
+                $parts = parse_url($value);
+
+                if (! is_array($parts) || isset($parts['fragment']) || isset($parts['user']) || isset($parts['pass'])) {
+                    $fail($attribute.' must not contain a fragment or user information.');
+
+                    return;
+                }
+
+                if (! in_array($parts['scheme'] ?? null, ['http', 'https'], true)) {
                     return;
                 }
 

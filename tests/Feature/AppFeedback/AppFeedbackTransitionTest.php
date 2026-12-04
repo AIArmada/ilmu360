@@ -224,3 +224,18 @@ it('opens older feedback from reporter notification emails', function (string $n
     'received' => AppFeedbackReceivedNotification::class,
     'closed' => AppFeedbackClosedNotification::class,
 ]);
+
+it('renders a triage notification as triaged even if feedback has subsequently closed', function (): void {
+    $reporter = User::factory()->create();
+    $feedback = AppFeedback::factory()->triaged()->create(['reporter_id' => $reporter->getKey()]);
+    $payload = serialize(new AppFeedbackTriagedNotification($feedback));
+
+    $feedback->forceFill(['status' => AppFeedbackStatus::Resolved])->saveQuietly();
+
+    $notification = unserialize($payload);
+
+    expect($notification)->toBeInstanceOf(AppFeedbackTriagedNotification::class)
+        ->and($notification->toMail($reporter)->introLines)->toContain(__('notifications.app_feedback.triaged.status', [
+            'status' => AppFeedbackStatus::Triaged->getLabel(),
+        ]));
+});

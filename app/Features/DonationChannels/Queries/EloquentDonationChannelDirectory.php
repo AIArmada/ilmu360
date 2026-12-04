@@ -9,11 +9,16 @@ use App\Features\DonationChannels\Api\DonationChannelDirectory;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final readonly class EloquentDonationChannelDirectory implements DonationChannelDirectory
 {
     public function forOwner(string $ownerType, string $ownerId): array
     {
+        if (! Str::isUuid($ownerId)) {
+            return [];
+        }
+
         return array_values($this->queryForOwner($ownerType, $ownerId)
             ->with('media')
             ->orderByDesc('is_default')
@@ -25,6 +30,10 @@ final readonly class EloquentDonationChannelDirectory implements DonationChannel
 
     public function findForOwner(string $ownerType, string $ownerId, string $channelId): ?DonationChannelSummary
     {
+        if (! Str::isUuid($ownerId) || ! Str::isUuid($channelId)) {
+            return null;
+        }
+
         $channel = $this->queryForOwner($ownerType, $ownerId)
             ->with('media')
             ->whereKey($channelId)

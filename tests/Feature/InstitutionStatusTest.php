@@ -1,12 +1,15 @@
 <?php
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Features\Institutions\Actions\VerifyPendingInstitutionsAction;
+use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\Pages\EditInstitution;
 use App\Features\Institutions\Models\Institution;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Forms\Components\Select;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 it('exposes only supported institution lifecycle statuses in the admin form', function (): void {
@@ -31,4 +34,18 @@ it('exposes only supported institution lifecycle statuses in the admin form', fu
                 return true;
             });
     });
+});
+
+it('verifies only selected pending institutions across bounded ID batches', function (): void {
+    $pending = Institution::factory()->create(['status' => 'pending']);
+    $rejected = Institution::factory()->create(['status' => 'rejected']);
+    $unselected = Institution::factory()->create(['status' => 'pending']);
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+
+    app(VerifyPendingInstitutionsAction::class)->handle([...$ids, (string) $pending->getKey(), (string) $pending->getKey(), (string) $rejected->getKey(), 'invalid-uuid']);
+
+    expect($pending->refresh()->status)->toBe(InstitutionStatus::Verified)
+        ->and($pending->verified_at)->not->toBeNull()
+        ->and($rejected->refresh()->status)->toBe(InstitutionStatus::Rejected)
+        ->and($unselected->refresh()->status)->toBe(InstitutionStatus::Pending);
 });

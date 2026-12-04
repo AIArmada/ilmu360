@@ -13,12 +13,20 @@ use Laravel\Sanctum\Sanctum;
 
 function registrationReadyEvent(array $eventOverrides = []): Event
 {
-    return Event::factory()
+    $event = Event::factory()
         ->create(array_merge([
             'status' => 'approved',
             'visibility' => EventVisibility::Public,
             'published_at' => now(),
         ], $eventOverrides));
+
+    $event->accessPolicy()->create([
+        'registration_required' => true,
+        'opens_at' => now()->subDay(),
+        'closes_at' => now()->addDay(),
+    ]);
+
+    return $event;
 }
 
 it('allows an authenticated user to register through the api', function () {
@@ -138,6 +146,7 @@ it('returns current user event state for approved unlisted events', function () 
         'name' => 'Unlisted State User',
     ]);
 
+    $registrationResponse->assertCreated();
     $registrationId = (string) $registrationResponse->json('data.id');
 
     $this->getJson(route('api.events.me.show', $event))

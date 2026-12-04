@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
 use AIArmada\Events\Features\Search\Actions\UpsertEventSearchDocumentAction;
 use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
+use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
+use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventSearchCache;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventCardsQuery;
 use App\Features\Events\Queries\EventCategoryPresenter;
@@ -172,4 +176,125 @@ it('builds an event search document through the configured relation provider', f
     expect($document)->not->toBeNull()
         ->and($document->title)->toBe((string) $event->title)
         ->and($document->event_id)->toBe((string) $event->getKey());
+});
+
+it('revalidates public parent and occurrence state when hydrating previously selected cards', function (): void {
+    $public = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $private = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $hiddenSchedule = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $unpublished = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $ids = [$private->getKey(), $public->getKey(), $hiddenSchedule->getKey(), $unpublished->getKey()];
+    $private->update(['visibility' => 'private']);
+    $hiddenSchedule->occurrences()->update(['visibility' => 'private']);
+    $unpublished->newQuery()->whereKey($unpublished->getKey())->update(['published_at' => null]);
+
+    $cards = app(App\Features\Events\Api\EventCards::class);
+
+    expect(array_column($cards->forIds($ids), 'id'))->toBe([$public->getKey()])
+        ->and(array_column($cards->fullArraysForIds($ids), 'id'))->toBe([$public->getKey()]);
+});
+
+it('does not expose hidden occurrences in a full public event array', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved', 'visibility' => 'public', 'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $hidden = AIArmada\Events\Features\Catalog\Models\EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(), 'status' => 'draft', 'visibility' => 'private',
+    ]);
+
+    $payload = app(App\Features\Events\Api\EventCards::class)->fullArraysForIds([$event->getKey()]);
+
+    expect($payload)->toHaveCount(1)
+        ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $hidden->getKey());
+});
+
+it('does not hydrate private events or hidden schedules from a stale cached default page', function (): void {
+    $events = Event::factory()->count(3)->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $ids = $events->modelKeys();
+    $events[1]->update(['visibility' => 'private']);
+    $events[2]->occurrences()->update(['visibility' => 'private']);
+
+    $this->mock(EventSearchCache::class, function (Mockery\MockInterface $mock) use ($ids): void {
+        $mock->shouldReceive('rememberDefaultSearch')->once()->andReturn(new DefaultEventSearchCacheResult($ids, count($ids)));
+    });
+
+    $page = OwnerContext::withOwner(null, fn () => app(EventSearchService::class)->search());
+
+    expect(array_column($page->items, 'id'))->toBe([$ids[0]]);
+});
+
+it('fails closed for an explicitly empty or malformed event matching constraint', function (): void {
+    config()->set('scout.driver', 'database');
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $search = app(EventSearchService::class);
+
+    foreach ([null, '', [], [''], ['invalid']] as $invalid) {
+        $result = $search->searchIds(filters: ['matching_event_id' => $invalid], page: 1);
+
+        expect($result->eventIds)->toBeEmpty()
+            ->and($result->total)->toBe(0);
+    }
+
+    $result = $search->searchIds(filters: ['matching_event_id' => (string) $event->getKey()], page: 1);
+    expect($result->eventIds)->toBe([(string) $event->getKey()]);
+});
+
+it('uses only public occurrence dates when filtering public discovery and choosing contribution targets', function (): void {
+    config()->set('scout.driver', 'database');
+    $this->travelTo('2026-04-01 00:00:00');
+
+    $event = Event::factory()->create([
+        'title' => 'Public Scope Regression Visible',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDays(3),
+    ]);
+    AIArmada\Events\Features\Catalog\Models\EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(),
+        'starts_at' => now()->subDays(3),
+        'ends_at' => now()->subDays(3)->addHour(),
+        'status' => 'draft',
+        'visibility' => 'private',
+    ]);
+    $hidden = Event::factory()->create([
+        'title' => 'Public Scope Regression Hidden',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $hidden->occurrences()->update(['visibility' => 'private']);
+
+    $search = app(EventSearchService::class);
+    $hits = $search->searchIds(filters: ['matching_event_id' => [$event->getKey(), $hidden->getKey()]], page: 1);
+    expect($hits->eventIds)->toBe([(string) $event->getKey()]);
+
+    $targets = app(App\Features\Events\Api\EventSubmissions::class)->searchPublicContributionTargets('Public Scope Regression');
+    expect(array_column($targets, 'slug'))->toBe([(string) $event->slug]);
 });

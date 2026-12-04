@@ -6,11 +6,10 @@ namespace App\Features\Events\Queries\Postgres;
 
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
 use AIArmada\Persons\Enums\AssignmentStatus;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Models\Builders\EventBuilder;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Queries\PublicEventQuery;
 use App\Platform\Models\MorphModelResolver;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -91,15 +90,7 @@ final readonly class EventScheduleHydrator
      */
     public function constrainCurrentPublicEventState(EventBuilder $query): EventBuilder
     {
-        return $query
-            ->whereNotNull('events.published_at')
-            ->whereIn('events.status', Event::PUBLIC_STATUSES)
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereHas('occurrences', function (Builder $occurrences): void {
-                $occurrences
-                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
-            });
+        return PublicEventQuery::constrain($query);
     }
 
     /**

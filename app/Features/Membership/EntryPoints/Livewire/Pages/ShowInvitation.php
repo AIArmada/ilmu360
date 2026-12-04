@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use RuntimeException;
 
@@ -30,18 +31,25 @@ class ShowInvitation extends Component
 
     public MemberInvitation $invitation;
 
+    #[Locked]
+    public string $acceptanceCapability = '';
+
     public \Illuminate\Database\Eloquent\Model $subject;
 
     /** @var array{subject_label: string, redirect_url: string} */
+    #[Locked]
     public array $subjectPresentation = [
         'subject_label' => '',
         'redirect_url' => '',
     ];
 
+    #[Locked]
     public string $subjectName = '';
 
+    #[Locked]
     public string $roleLabel = '';
 
+    #[Locked]
     public bool $subjectUnavailable = false;
 
     public function mount(
@@ -50,6 +58,12 @@ class ShowInvitation extends Component
         abort_unless(auth()->user() instanceof User, 403);
 
         $this->invitation = $this->resolveInvitationByToken($token);
+        $this->acceptanceCapability = (string) str()->uuid();
+        session()->put('membership.invitation.'.$this->acceptanceCapability, [
+            'account' => (string) auth()->id(),
+            'invitation' => (string) $this->invitation->getKey(),
+            'token' => $token,
+        ]);
 
         $subjectType = $this->invitation->subject_type;
 
@@ -102,7 +116,17 @@ class ShowInvitation extends Component
         }
 
         try {
-            $membershipInvitations->accept((string) $this->invitation->getKey(), (string) $user->getKey());
+            $key = 'membership.invitation.'.$this->acceptanceCapability;
+            $capability = session()->get($key);
+
+            if (! is_array($capability) || ($capability['account'] ?? null) !== (string) $user->getKey()
+                || ($capability['invitation'] ?? null) !== (string) $this->invitation->getKey()
+                || ! is_string($capability['token'] ?? null)) {
+                throw ValidationException::withMessages(['invitation' => 'This invitation is no longer valid.']);
+            }
+
+            $membershipInvitations->accept((string) $this->invitation->getKey(), (string) $user->getKey(), $capability['token']);
+            session()->forget($key);
         } catch (ValidationException $exception) {
             $this->errorToast((string) (collect($exception->errors())->flatten()->first() ?: __('This invitation is no longer valid.')));
 
@@ -167,6 +191,10 @@ class ShowInvitation extends Component
 
     private function recipientIsVerified(User $user): bool
     {
+        if ($this->invitation->channel === 'email' && ! $user->hasVerifiedEmail()) {
+            return false;
+        }
+
         return app(InvitationChannelManager::class)->verifyRecipient(
             (string) $this->invitation->channel,
             (string) $this->invitation->recipient,

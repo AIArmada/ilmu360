@@ -85,8 +85,8 @@ it('restores only assignments with surviving managed scopes and definitions', fu
     $administration->deleteRoleDefinition($role->id);
     $administration->deletePermissionDefinition((string) $removedPermission->getKey());
 
-    $store->restore($snapshot);
-    $store->restore($snapshot);
+    $store->restore((string) $user->getKey(), $snapshot);
+    $store->restore((string) $user->getKey(), $snapshot);
 
     expect(DB::table($rolesTable)->where($modelKey, $user->getKey())->pluck($teamKey)->all())->toBe([$survivingScope->id])
         ->and(DB::table($permissionsTable)->where($modelKey, $user->getKey())->pluck($teamKey)->all())->toBe([$survivingScope->id])

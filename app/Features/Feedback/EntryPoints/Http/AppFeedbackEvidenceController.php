@@ -26,7 +26,7 @@ class AppFeedbackEvidenceController
 
         Gate::authorize('downloadEvidence', $feedback);
 
-        abort_unless(ctype_digit($mediaId), 404);
+        abort_unless(MediaEvidence::isValidMediaId($mediaId), 404);
 
         $media = $feedback->media()
             ->whereKey($mediaId)
@@ -35,17 +35,18 @@ class AppFeedbackEvidenceController
 
         abort_unless($media->disk === MediaEvidence::PRIVATE_DISK, 404);
 
-        if ($request->query('preview') && str_starts_with((string) $media->mime_type, 'image/')) {
-            $path = $media->hasGeneratedConversion(MediaEvidence::THUMB_CONVERSION)
-                ? $media->getPath(MediaEvidence::THUMB_CONVERSION)
-                : $media->getPath();
+        $disk = Storage::disk(MediaEvidence::PRIVATE_DISK);
+        $original = $media->getPathRelativeToRoot();
 
-            abort_unless(is_string($path) && $path !== '' && is_file($path), 404);
+        if ($request->boolean('preview') && str_starts_with((string) $media->mime_type, 'image/')) {
+            $path = $media->conversions_disk === MediaEvidence::PRIVATE_DISK && $media->hasGeneratedConversion(MediaEvidence::THUMB_CONVERSION)
+                ? $media->getPathRelativeToRoot(MediaEvidence::THUMB_CONVERSION)
+                : $original;
 
-            return Storage::disk(MediaEvidence::PRIVATE_DISK)->response(
-                $media->hasGeneratedConversion(MediaEvidence::THUMB_CONVERSION)
-                    ? $media->getPathRelativeToRoot(MediaEvidence::THUMB_CONVERSION)
-                    : $media->getPathRelativeToRoot(),
+            abort_unless($disk->exists($path), 404);
+
+            return $disk->response(
+                $path,
                 $media->file_name,
                 [
                     'Cache-Control' => 'private, no-store',
@@ -54,8 +55,10 @@ class AppFeedbackEvidenceController
             );
         }
 
-        return Storage::disk(MediaEvidence::PRIVATE_DISK)->download(
-            $media->getPathRelativeToRoot(),
+        abort_unless($disk->exists($original), 404);
+
+        return $disk->download(
+            $original,
             $media->file_name,
             [
                 'Cache-Control' => 'private, no-store',

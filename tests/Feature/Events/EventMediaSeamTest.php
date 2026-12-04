@@ -70,6 +70,8 @@ it('applies staged single and gallery media with the exact platform chain', func
         'is_single' => false,
     ]);
 
+    $expectedHashes = collect([$cover, $poster, $galleryOne, $galleryTwo])->mapWithKeys(fn (Media $media): array => [pathinfo($media->file_name, PATHINFO_FILENAME) => hash('sha256', Storage::disk($media->disk)->get($media->getPathRelativeToRoot()))]);
+
     app(EventMedia::class)->applyStagedMedia(
         (string) $event->getKey(),
         $request->getMorphClass(),
@@ -82,25 +84,28 @@ it('applies staged single and gallery media with the exact platform chain', func
     $appliedPoster = $event->getFirstMedia('poster');
     $appliedGallery = $event->getMedia('gallery');
 
+    foreach (collect([$appliedCover, $appliedPoster])->concat($appliedGallery)->filter(fn (?Media $media): bool => $media instanceof Media && $expectedHashes->has($media->name)) as $media) {
+        expect(hash('sha256', Storage::disk($media->disk)->get($media->getPathRelativeToRoot())))->toBe($expectedHashes->get($media->name));
+    }
+
     expect($event->getMedia('cover'))->toHaveCount(1)
         ->and($appliedCover)->not->toBeNull()
-        ->and($appliedCover?->file_name)->toBe($cover->file_name)
+        ->and($appliedCover?->file_name)->not->toBe($cover->file_name)
         ->and($appliedCover?->name)->toBe(pathinfo($cover->file_name, PATHINFO_FILENAME))
         ->and($appliedCover?->getCustomProperty('collection'))->toBeNull()
         ->and($appliedCover?->getCustomProperty('original_file_name'))->toBeNull()
         ->and($appliedCover?->getCustomProperty('contribution_field'))->toBeNull()
         ->and($appliedCover?->getCustomProperty('is_single'))->toBeNull()
         ->and(Media::query()->whereKey($oldCover->getKey())->exists())->toBeFalse()
-        ->and($appliedPoster?->file_name)->toBe($poster->file_name)
+        ->and($appliedPoster?->file_name)->not->toBe($poster->file_name)
+        ->and($appliedPoster?->name)->toBe(pathinfo($poster->file_name, PATHINFO_FILENAME))
         ->and($appliedPoster?->getCustomProperty('collection'))->toBeNull()
         ->and($appliedPoster?->getCustomProperty('original_file_name'))->toBeNull()
         ->and($appliedPoster?->getCustomProperty('contribution_field'))->toBeNull()
         ->and($appliedGallery)->toHaveCount(3)
-        ->and($appliedGallery->pluck('file_name')->all())->toContain(
-            $existingGallery->file_name,
-            $galleryOne->file_name,
-            $galleryTwo->file_name,
-        )
+        ->and($appliedGallery->pluck('file_name')->all())->toContain($existingGallery->file_name)
+        ->and($appliedGallery->pluck('file_name')->all())->not->toContain($galleryOne->file_name, $galleryTwo->file_name)
+        ->and($appliedGallery->pluck('name')->all())->toContain(pathinfo($galleryOne->file_name, PATHINFO_FILENAME), pathinfo($galleryTwo->file_name, PATHINFO_FILENAME))
         ->and(Media::query()->whereKey($existingGallery->getKey())->exists())->toBeTrue()
         ->and($request->fresh()->getMedia('pending_media'))->toBeEmpty();
 });

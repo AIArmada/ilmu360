@@ -10,6 +10,8 @@ use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
+use AIArmada\Membership\Support\LockedMembershipSubject;
+use AIArmada\Membership\Support\MembershipUserModel;
 use App\Features\Membership\Notifications\MemberInvitationNotification;
 use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonInterface;
@@ -20,6 +22,7 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use RuntimeException;
 
 /**
  * App-side member invitation writer.
@@ -44,6 +47,8 @@ final readonly class InviteSubjectMember
         Model $inviter,
         ?CarbonInterface $expiresAt = null,
     ): MembershipInvitation {
+        MembershipUserModel::assertPersisted($inviter);
+
         if ($role === MemberRole::Owner->value) {
             throw new InvalidArgumentException('Ownership invitations are not allowed through the standard invitation flow.');
         }
@@ -56,62 +61,82 @@ final readonly class InviteSubjectMember
             throw new InvalidArgumentException('The normalized invitation recipient must contain 1 to 255 characters.');
         }
 
-        $this->assertNoPendingInvitation($subject, $channel, $recipient);
-
-        $rawToken = Str::random(64);
         $expiresAt ??= now()->addDays(
             (int) config('membership.invitations.default_expiry_days', 14)
         );
 
-        $invitationClass = MorphModelResolver::resolve('member_invitation');
-
-        $invitation = new $invitationClass;
-        $invitation->fill([
-            'subject_type' => $subject->getMorphClass(),
-            'subject_id' => $subject->getKey(),
-            'channel' => $channel,
-            'recipient' => $recipient,
-            'role' => $memberRole->spatieRoleName(),
-            'invited_by' => $inviter->getKey(),
-        ]);
-        $invitation->issue($rawToken, $expiresAt)->save();
-
-        if ($channel !== EmailInvitationChannel::CHANNEL) {
-            $delivery = new InvitationDeliveryData(
-                invitationId: (string) $invitation->getKey(),
-                channel: $channel,
-                recipient: $recipient,
-                subjectType: $subject->getMorphClass(),
-                subjectId: (string) $subject->getKey(),
-                role: $memberRole->spatieRoleName(),
-                token: $rawToken,
-                expiresAt: $invitation->expires_at,
-            );
-
-            $invitation->getConnection()->afterCommit(fn () => $channelDriver->deliver($delivery));
-
-            return $invitation;
+        if ($expiresAt->lessThanOrEqualTo(now())) {
+            throw new InvalidArgumentException('The invitation expiry must be in the future.');
         }
 
-        $acceptUrl = route('member-invitations.show', ['token' => $rawToken]);
+        return LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($channel, $channelDriver, $recipient, $memberRole, $inviter, $expiresAt): MembershipInvitation {
+            $subject = $locked->subject();
+            $this->assertNoPendingInvitation($subject, $channel, $recipient);
 
-        $inviterName = (string) ($inviter->getAttribute('name') ?? '');
-        $subjectName = (string) ($subject->getAttribute('name') ?? $subject->getAttribute('title') ?? '');
+            if ($expiresAt->lessThanOrEqualTo(now())) {
+                throw new InvalidArgumentException('The invitation expiry must be in the future.');
+            }
 
-        $notifiable = new AnonymousNotifiable;
-        $notifiable->route('mail', $recipient);
+            $rawToken = Str::random(max(32, (int) config('membership.invitations.token_length', 64)));
 
-        $this->notifications->send($notifiable, new MemberInvitationNotification(
-            inviterName: $inviterName,
-            subjectLabel: $subject->getMorphClass(),
-            subjectName: $subjectName,
-            roleLabel: $memberRole->label(),
-            invitedEmail: $recipient,
-            acceptUrl: $acceptUrl,
-            expiresAt: $expiresAt,
-        ));
+            $invitationClass = MorphModelResolver::resolve('member_invitation');
 
-        return $invitation;
+            $invitation = new $invitationClass;
+            $invitation->fill([
+                'subject_type' => $subject->getMorphClass(),
+                'subject_id' => $subject->getKey(),
+                'channel' => $channel,
+                'recipient' => $recipient,
+                'role' => $memberRole->spatieRoleName(),
+                'invited_by' => $inviter->getKey(),
+            ]);
+            if ($invitation->getConnection() !== $subject->getConnection()) {
+                throw new InvalidArgumentException('Membership invitations and their subject must share a database connection.');
+            }
+
+            $invitation->issue($rawToken, $expiresAt);
+
+            if (! $invitation->save()) {
+                throw new RuntimeException('Membership invitation save was cancelled.');
+            }
+
+            if ($channel !== EmailInvitationChannel::CHANNEL) {
+                $delivery = new InvitationDeliveryData(
+                    invitationId: (string) $invitation->getKey(),
+                    channel: $channel,
+                    recipient: $recipient,
+                    subjectType: $subject->getMorphClass(),
+                    subjectId: (string) $subject->getKey(),
+                    role: $memberRole->spatieRoleName(),
+                    token: $rawToken,
+                    expiresAt: $invitation->expires_at,
+                );
+
+                $invitation->getConnection()->afterCommit(fn () => $channelDriver->deliver($delivery));
+
+                return $invitation;
+            }
+
+            $acceptUrl = route('member-invitations.show', ['token' => $rawToken]);
+
+            $inviterName = (string) ($inviter->getAttribute('name') ?? '');
+            $subjectName = (string) ($subject->getAttribute('name') ?? $subject->getAttribute('title') ?? '');
+
+            $notifiable = new AnonymousNotifiable;
+            $notifiable->route('mail', $recipient);
+
+            $this->notifications->send($notifiable, new MemberInvitationNotification(
+                inviterName: $inviterName,
+                subjectLabel: $subject->getMorphClass(),
+                subjectName: $subjectName,
+                roleLabel: $memberRole->label(),
+                invitedEmail: $recipient,
+                acceptUrl: $acceptUrl,
+                expiresAt: $expiresAt,
+            ));
+
+            return $invitation;
+        });
     }
 
     private function assertNoPendingInvitation(Model $subject, string $channel, string $recipient): void

@@ -743,3 +743,12 @@ it('leaves sent and cancelled days untouched on replan', function () {
         ->and($replay->categories)->toBe(['awards'])
         ->and($replay->status)->toBe(RewardDigestSlot::STATUS_SENT);
 });
+
+it('rejects non-list or non-string digest categories before resolving recipients', function (array $categories): void {
+    expect(fn () => PlanRewardGratitudeDigestAction::run('user', (string) Str::uuid(), $categories))
+        ->toThrow(InvalidArgumentException::class, 'Digest categories must be a list of strings.');
+})->with([
+    'nested' => [[['awards']]],
+    'associative' => [['category' => 'awards']],
+    'integer' => [[1]],
+]);

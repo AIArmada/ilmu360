@@ -6,6 +6,7 @@ namespace App\Features\Registration\Queries;
 
 use App\Features\Registration\Api\AdmissionFacts;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Support\Str;
 
 /**
  * Read-side admission facts from the package registration records.
@@ -20,7 +21,7 @@ final readonly class DatabaseAdmissionFacts implements AdmissionFacts
     {
         $registration = MorphModelResolver::resolve('registration');
 
-        return $registration::query()
+        return Str::isUuid($eventId) && $registration::query()
             ->where('event_id', $eventId)
             ->exists();
     }

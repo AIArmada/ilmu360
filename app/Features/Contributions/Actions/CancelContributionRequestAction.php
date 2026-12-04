@@ -39,30 +39,34 @@ class CancelContributionRequestAction
 
             $now = now();
 
-            DB::transaction(function () use ($request, $now): void {
+            DB::transaction(function () use ($request, $proposer, $now): void {
                 ContributionModel::query('contribution_request')->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
                 $request->refresh();
+
+                if ((string) $request->proposer_id !== (string) $proposer->getKey()) {
+                    throw new RuntimeException('Only the original proposer can cancel this request.');
+                }
 
                 if (! $request->isPending()) {
                     throw new ContributionRequestNotPendingException('Only pending contribution requests can be cancelled.');
                 }
 
-                $request->forceFill([
+                if (! $request->forceFill([
                     'status' => ContributionRequestStatus::Cancelled,
                     'cancelled_at' => $now,
                     'last_state_change_at' => $now,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Contribution request state could not be saved.');
+                }
 
                 if ($request->type === ContributionRequestType::Create) {
                     $this->deactivateStagedEntity($request->entity);
                 }
+
+                $request->unsetRelation('media');
+                $request->clearMediaCollection('pending_media');
             });
         });
-
-        // Staged uploads never took effect, so drop them with the request.
-        // Media file deletion is immediate and cannot be rolled back, so it
-        // runs after the row transition commits.
-        $request->clearMediaCollection('pending_media');
 
         return $request->fresh(['entity', 'proposer', 'reviewer']) ?? $request;
     }

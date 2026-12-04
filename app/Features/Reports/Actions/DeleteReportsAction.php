@@ -6,6 +6,7 @@ namespace App\Features\Reports\Actions;
 
 use App\Features\Reports\Contracts\ReportLifecycle;
 use App\Features\Reports\Models\Report;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class DeleteReportsAction
@@ -21,7 +22,7 @@ final readonly class DeleteReportsAction
      */
     public function handle(array $reportIds): void
     {
-        $ids = array_values(array_unique(array_map(strval(...), $reportIds)));
+        $ids = array_values(array_unique(array_filter($reportIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
 
         foreach (array_chunk($ids, 100) as $batch) {
             $reports = Report::query()->whereKey($batch)->get()->keyBy('id');

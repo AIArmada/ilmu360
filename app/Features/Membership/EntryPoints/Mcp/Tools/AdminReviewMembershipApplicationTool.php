@@ -41,6 +41,7 @@ class AdminReviewMembershipApplicationTool extends AbstractAdminTool
     {
         return $this->structuredResponse(function () use ($request): array {
             $actor = $this->authorizeAdmin($request);
+            abort_unless($actor->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']), 403);
             $requiresGrantedRole = ($request->all()['action'] ?? null) === 'approve';
 
             $record = $request->validate([
@@ -107,6 +108,6 @@ class AdminReviewMembershipApplicationTool extends AbstractAdminTool
     {
         $user = app(McpAuthenticatedUserResolver::class)->resolve($request->user());
 
-        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user instanceof User && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 }

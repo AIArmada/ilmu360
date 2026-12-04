@@ -85,6 +85,18 @@ final readonly class BuildPrayerPreviewAction implements BuildPrayerPreviewActio
         $fetchedAt = null;
         $stale = false;
 
+        $references = [];
+
+        foreach (EventPrayerTime::cases() as $label) {
+            $reference = $label->toPrayerReference();
+
+            if (! $label->isCustomTime() && $label !== EventPrayerTime::SelepasTarawih && $reference instanceof PrayerReference) {
+                $references[$reference->value] = $reference;
+            }
+        }
+
+        $anchors = $this->anchors->handleMany($query, array_values($references), $allowLive);
+
         foreach (EventPrayerTime::cases() as $label) {
             if ($label->isCustomTime()) {
                 continue;
@@ -99,7 +111,7 @@ final readonly class BuildPrayerPreviewAction implements BuildPrayerPreviewActio
             }
 
             $reference = $label->toPrayerReference();
-            $anchor = $reference instanceof PrayerReference ? $this->anchors->handle($query, $reference, $allowLive) : null;
+            $anchor = $reference instanceof PrayerReference ? ($anchors[$reference->value] ?? null) : null;
 
             if ($anchor === null) {
                 $starts[$label->value] = $fallbackClock;

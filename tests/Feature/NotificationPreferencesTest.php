@@ -5,6 +5,7 @@ use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
+use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
@@ -232,4 +233,112 @@ it('lists notifications and marks them as read through the api', function () {
 
     expect($unread->fresh()->read_at)->not->toBeNull()
         ->and($read->fresh()->read_at)->not->toBeNull();
+});
+
+it('replaces channel lists and preserves omitted notification settings', function (): void {
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $this->putJson('/api/v1/notification-settings', [
+        'settings' => ['channels' => ['in_app', 'email', 'push'], 'quiet_hours_start' => '22:30'],
+        'families' => ['event_updates' => ['enabled' => false, 'cadence' => 'weekly']],
+    ])->assertOk();
+
+    $this->putJson('/api/v1/notification-settings', [
+        'settings' => ['channels' => ['in_app']],
+        'families' => ['event_updates' => ['cadence' => 'daily']],
+    ])->assertOk()
+        ->assertJsonPath('data.settings.channels', ['in_app'])
+        ->assertJsonPath('data.settings.quiet_hours_start', '22:30:00')
+        ->assertJsonPath('data.families.event_updates.enabled', false)
+        ->assertJsonPath('data.families.event_updates.cadence', 'daily');
+
+    $this->putJson('/api/v1/notification-settings', ['settings' => ['channels' => []]])
+        ->assertOk()
+        ->assertJsonPath('data.settings.channels', ['in_app']);
+});
+
+it('rejects malformed nested notification preferences before persisting changes', function (array $payload, string $field): void {
+    $user = User::factory()->create();
+    Sanctum::actingAs($user);
+
+    $this->putJson('/api/v1/notification-settings', [
+        'settings' => ['channels' => ['in_app'], 'quiet_hours_start' => '21:00'],
+    ])->assertOk();
+
+    $this->putJson('/api/v1/notification-settings', $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors([$field]);
+
+    $this->getJson('/api/v1/notification-settings')
+        ->assertOk()
+        ->assertJsonPath('data.settings.channels', ['in_app'])
+        ->assertJsonPath('data.settings.quiet_hours_start', '21:00:00');
+})->with([
+    'invalid clock' => [['settings' => ['quiet_hours_start' => '29:99']], 'settings.quiet_hours_start'],
+    'invalid channel' => [['settings' => ['channels' => ['unsupported']]], 'settings.channels.0'],
+    'invalid flag' => [['families' => ['event_updates' => ['enabled' => 'false']]], 'families.event_updates.enabled'],
+    'invalid cadence' => [['families' => ['event_updates' => ['cadence' => 'invalid']]], 'families.event_updates.cadence'],
+]);
+
+it('keeps one system email destination synchronized with the current account address', function (): void {
+    $user = User::factory()->create(['email' => 'old-address@example.test']);
+    $settings = app(AccountNotificationPreferences::class);
+    $accountId = (string) $user->getKey();
+    $settings->stateFor($accountId);
+
+    $user->forceFill(['email' => 'new-address@example.test', 'email_verified_at' => null])->save();
+    $settings->syncProfileSettings($accountId);
+    $settings->syncSystemEmailDestination($accountId);
+
+    $destinations = CommunicationDestination::query()
+        ->where('recipient_type', $user->getMorphClass())
+        ->where('recipient_id', $accountId)
+        ->where('channel', 'email')
+        ->get();
+
+    expect($destinations)->toHaveCount(1)
+        ->and($destinations->first()?->address)->toBe('new-address@example.test')
+        ->and($destinations->first()?->status)->toBe('inactive');
+});
+
+it('fails closed for malformed notification preference account identifiers', function (): void {
+    $preferences = app(AccountNotificationPreferences::class);
+
+    expect($preferences->preferredLocale('invalid-account'))->toBe((string) config('app.locale'))
+        ->and($preferences->preferredTimezone('invalid-account', 'UTC'))->toBe('UTC');
+
+    app(App\Features\Communications\Actions\UpdateNotificationLocaleAction::class)->handle('invalid-account', 'en');
+});
+
+it('rolls back notification settings when a family preference write is vetoed', function (): void {
+    $user = User::factory()->create();
+    $settings = app(AccountNotificationPreferences::class);
+    $id = (string) $user->getKey();
+    $settings->save($id, ['settings' => ['quiet_hours_start' => '21:00']]);
+
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference::class, static fn ($preference): ?bool => $preference->scope_key === 'event_updates' ? false : null);
+
+    expect(fn () => $settings->save($id, [
+        'settings' => ['quiet_hours_start' => '22:00'],
+        'families' => ['event_updates' => ['enabled' => false]],
+    ]))->toThrow(RuntimeException::class, 'Notification preference was not persisted.')
+        ->and($settings->stateFor($id)['settings']['quiet_hours_start'])->toBe('21:00:00');
+});
+
+it('retains the previous email destination when its replacement is vetoed', function (): void {
+    $user = User::factory()->create(['email' => 'original@example.test']);
+    $settings = app(AccountNotificationPreferences::class);
+    $id = (string) $user->getKey();
+    $settings->stateFor($id);
+    $user->forceFill(['email' => 'replacement@example.test'])->saveQuietly();
+
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.CommunicationDestination::class, static fn (): bool => false);
+
+    expect(fn () => $settings->syncSystemEmailDestination($id))
+        ->toThrow(RuntimeException::class, 'System email destination was not persisted.');
+
+    $destinations = CommunicationDestination::query()->where('recipient_id', $id)->where('channel', 'email')->get();
+    expect($destinations)->toHaveCount(1)
+        ->and($destinations->first()?->address)->toBe('original@example.test');
 });

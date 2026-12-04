@@ -12,34 +12,43 @@ class MediaUrlGenerator extends DefaultUrlGenerator
     #[\Override]
     public function getUrl(): string
     {
+        if ($this->media?->model_type === 'membership_application' && $this->media->collection_name === MediaEvidence::COLLECTION) {
+            return route('membership-applications.evidence.download', [
+                'applicationId' => $this->media->model_id,
+                'mediaId' => $this->media->getKey(),
+                'preview' => $this->conversion instanceof \Spatie\MediaLibrary\Conversions\Conversion ? 1 : 0,
+            ]);
+        }
+
+        $lifetimeMinutes = max(1, (int) config('media-library.temporary_url_default_lifetime', 5));
+
         if (! $this->shouldUseTemporaryUrl()) {
-            return $this->resolveUrl();
+            return $this->resolveUrl($lifetimeMinutes);
         }
 
         $mediaKey = $this->media?->getKey();
 
         if ($mediaKey === null) {
-            return $this->resolveUrl();
+            return $this->resolveUrl($lifetimeMinutes);
         }
 
-        $lifetimeMinutes = max(1, (int) config('media-library.temporary_url_default_lifetime', 5));
-
         $cacheKey = sprintf(
-            'media-library:url:%s:%s:%s:%s',
+            'media-library:url:%s:%s:%s:%s:%d',
             $mediaKey,
             $this->conversion?->getName() ?? 'original',
             $this->getDiskName(),
             $this->media?->updated_at?->getTimestamp() ?? 0,
+            $lifetimeMinutes,
         );
 
         return Cache::remember(
             $cacheKey,
-            now()->addMinutes(max(1, $lifetimeMinutes - 1)),
-            fn (): string => $this->resolveUrl(),
+            now()->addMinutes($lifetimeMinutes)->subSeconds(30),
+            fn (): string => $this->resolveUrl($lifetimeMinutes),
         );
     }
 
-    private function resolveUrl(): string
+    private function resolveUrl(int $lifetimeMinutes): string
     {
         if ($this->mediaFileIsMissing()) {
             return $this->resolveFallbackUrl();
@@ -50,7 +59,7 @@ class MediaUrlGenerator extends DefaultUrlGenerator
         } else {
             try {
                 $url = $this->getTemporaryUrl(
-                    now()->addMinutes((int) config('media-library.temporary_url_default_lifetime', 5)),
+                    now()->addMinutes($lifetimeMinutes),
                 );
             } catch (Throwable) {
                 $url = parent::getUrl();

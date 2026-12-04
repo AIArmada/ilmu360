@@ -6,12 +6,11 @@ namespace App\Features\GitHubIssues\EntryPoints\Http;
 
 use App\Features\GitHubIssues\Actions\SubmitGitHubIssueReportAction;
 use App\Features\GitHubIssues\Exceptions\GitHubIssueReportingException;
+use App\Platform\Api\ApiResponseFactory;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Str;
 
 #[Group('GitHub Issue Reporting', 'Authenticated feedback endpoints that create GitHub issues in the ilmu360 repository for maintainers to triage. Use the paired form-contract endpoint first.')]
 class GitHubIssueController extends Controller
@@ -24,37 +23,40 @@ class GitHubIssueController extends Controller
         StoreGitHubIssueReportRequest $request,
         SubmitGitHubIssueReportAction $submitGitHubIssueReportAction,
     ): JsonResponse {
+        $requestId = ApiResponseFactory::requestId($request);
+
         try {
             $result = $submitGitHubIssueReportAction->handle(
                 actor: $request->actor(),
                 submission: $request->submissionData(),
                 transport: 'api',
-                requestId: $this->requestId($request),
+                requestId: $requestId,
             );
         } catch (GitHubIssueReportingException $exception) {
-            return response()->json([
+            $response = response()->json([
                 'error' => [
                     'code' => $exception->errorCode,
                     'message' => $exception->getMessage(),
                     'details' => $exception->details,
                 ],
                 'meta' => [
-                    'request_id' => $this->requestId($request),
+                    'request_id' => $requestId,
                 ],
             ], $exception->status);
+
+            if ($exception->status === 429 && is_int($exception->details['retry_after'] ?? null)) {
+                $response->header('Retry-After', (string) $exception->details['retry_after']);
+            }
+
+            return $response;
         }
 
         return response()->json([
             'message' => 'GitHub issue created successfully.',
             'data' => $result,
             'meta' => [
-                'request_id' => $this->requestId($request),
+                'request_id' => $requestId,
             ],
         ], 201);
-    }
-
-    private function requestId(Request $request): string
-    {
-        return $request->header('X-Request-ID', (string) Str::uuid());
     }
 }

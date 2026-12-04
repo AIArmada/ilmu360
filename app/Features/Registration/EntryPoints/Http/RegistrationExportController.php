@@ -78,7 +78,7 @@ class RegistrationExportController
             actorType: $actor::class,
             actorId: (string) $actor->getAttribute('id'),
             count: (clone $registrationsQuery)->count(),
-            url: $request->fullUrl(),
+            url: $request->url(),
             ipAddress: $request->ip(),
             userAgent: $request->userAgent(),
         );
@@ -178,18 +178,22 @@ class RegistrationExportController
      */
     private function applyFilters(Builder $query, Request $request): void
     {
-        $request->validate(['q' => ['nullable', 'string']]);
+        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
         $term = trim((string) $request->input('q', ''));
 
         if ($term !== '') {
-            $identityHash = ParticipantIdentity::lookupHash(ParticipantIdentity::normalize($term));
+            $normalizedIdentity = ParticipantIdentity::normalize($term);
+            $identityHash = $normalizedIdentity === '' ? null : ParticipantIdentity::lookupHash($normalizedIdentity);
 
             $query->where(function (Builder $searchQuery) use ($identityHash, $term): void {
                 $this->whereEscapedLike($searchQuery, 'registration_no', $term);
                 $this->whereEscapedLike($searchQuery, 'external_order_id', $term, 'or');
                 $searchQuery->orWhereHas('participants', function (Builder $participantQuery) use ($identityHash, $term): void {
                     $this->whereEscapedLike($participantQuery, 'name', $term);
-                    $this->whereEscapedLike($participantQuery, 'metadata', $identityHash, 'or');
+                    if ($identityHash !== null) {
+                        $participantQuery->orWhere('metadata->event_checkout->identity_document->lookup_hash', $identityHash);
+                    }
+
                     $participantQuery->orWhereHas('contactMethods', function (Builder $contactQuery) use ($term): Builder {
                         $this->whereEscapedLike($contactQuery, 'value', $term);
                         $this->whereEscapedLike($contactQuery, 'normalized_value', $term, 'or');
@@ -262,10 +266,12 @@ class RegistrationExportController
 
         if ($agreement === 'accepted') {
             $query->whereHas('participants', fn (Builder $participantQuery): Builder => $participantQuery
-                ->whereLike('metadata', '%"accepted_at"%'));
+                ->whereNotNull('metadata->event_checkout->agreement->accepted_at')
+                ->where('metadata->event_checkout->agreement->accepted_at', '!=', ''));
         } elseif ($agreement === 'missing') {
             $query->whereDoesntHave('participants', fn (Builder $participantQuery): Builder => $participantQuery
-                ->whereLike('metadata', '%"accepted_at"%'));
+                ->whereNotNull('metadata->event_checkout->agreement->accepted_at')
+                ->where('metadata->event_checkout->agreement->accepted_at', '!=', ''));
         }
     }
 
@@ -323,7 +329,6 @@ class RegistrationExportController
             'registration_no' => '"registration_no"',
             'external_order_id' => '"external_order_id"',
             'name' => '"name"',
-            'metadata' => '"metadata"',
             'value' => '"value"',
             'normalized_value' => '"normalized_value"',
             default => throw new \InvalidArgumentException('Unsupported registration export search column.'),
@@ -360,9 +365,13 @@ class RegistrationExportController
 
     private function uuidInputValue(Request $request, string $field): ?string
     {
-        $value = $this->singleInputValue($request->input($field));
+        $value = $request->input($field);
 
-        if ($value !== null && ! Str::isUuid($value)) {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_string($value) || ! Str::isUuid($value)) {
             throw ValidationException::withMessages([$field => ['The filter must be a valid UUID.']]);
         }
 

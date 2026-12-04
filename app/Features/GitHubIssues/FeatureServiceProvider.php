@@ -12,7 +12,6 @@ use App\Features\GitHubIssues\EntryPoints\ApiDocumentation\GitHubIssuesRequestEx
 use App\Features\GitHubIssues\EntryPoints\Mcp\Tools\AdminCreateGitHubIssueTool;
 use App\Features\GitHubIssues\EntryPoints\Mcp\Tools\MemberCreateGitHubIssueTool;
 use App\Features\GitHubIssues\Persistence\GitHubIssueReporter;
-use App\Features\GitHubIssues\Services\NullGitHubIssueReporter;
 use App\Platform\Api\Frontend\FrontendFormContractRegistry;
 use App\Platform\ApiDocumentation\RequestExampleRegistry;
 use App\Platform\FeatureModule;
@@ -23,13 +22,7 @@ class FeatureServiceProvider extends FeatureModule
     public function register(): void
     {
         $this->app->bind(SubmitGitHubIssueReport::class, SubmitGitHubIssueReportAction::class);
-        $this->app->singleton(function ($app): GitHubIssueReporterContract {
-            $reporter = $app->make(GitHubIssueReporter::class);
-
-            return $reporter->isConfigured()
-                ? $reporter
-                : $app->make(NullGitHubIssueReporter::class);
-        });
+        $this->app->singleton(GitHubIssueReporterContract::class, GitHubIssueReporter::class);
     }
 
     public function boot(): void

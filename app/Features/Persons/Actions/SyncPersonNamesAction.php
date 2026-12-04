@@ -10,6 +10,8 @@ use App\Features\Persons\Models\Person;
 use App\Features\Persons\Models\PersonName;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Synchronize a person's alternate names and their single-primary invariant.
@@ -33,6 +35,10 @@ final readonly class SyncPersonNamesAction
 
     private function syncLocked(Person $person, mixed $namesPayload): void
     {
+        if (! is_array($namesPayload)) {
+            throw ValidationException::withMessages(['names' => __('The names must be a list.')]);
+        }
+
         $personId = (string) $person->getKey();
         $existing = PersonName::query()
             ->where('person_id', $personId)
@@ -41,42 +47,55 @@ final readonly class SyncPersonNamesAction
         $retainedIds = [];
         $primarySelected = false;
 
-        foreach (is_array($namesPayload) ? $namesPayload : [] as $namePayload) {
+        $writer = app(SavePersonName::class);
+
+        foreach ($namesPayload as $index => $namePayload) {
             if (! is_array($namePayload)) {
-                continue;
+                throw ValidationException::withMessages(["names.{$index}" => __('The name is invalid.')]);
             }
 
-            $fullName = trim((string) ($namePayload['full_name'] ?? ''));
+            $fullName = $namePayload['full_name'] ?? null;
 
-            if ($fullName === '') {
-                continue;
+            if (! is_string($fullName) || trim($fullName) === '' || mb_strlen(trim($fullName)) > 255) {
+                throw ValidationException::withMessages(["names.{$index}.full_name" => __('The name is invalid.')]);
             }
+
+            $fullName = trim($fullName);
 
             $nameType = $namePayload['name_type'] ?? PersonNameType::Display->value;
-            $nameType = $nameType instanceof PersonNameType ? $nameType->value : (string) $nameType;
+            $nameType = $nameType instanceof PersonNameType ? $nameType : (is_string($nameType) ? PersonNameType::tryFrom($nameType) : null);
+            $language = $namePayload['language_code'] ?? 'ms';
+
+            if ($nameType === null || ! is_string($language) || trim($language) === '' || mb_strlen(trim($language)) > 10) {
+                throw ValidationException::withMessages(["names.{$index}" => __('The name type or language is invalid.')]);
+            }
             $isPrimary = (bool) ($namePayload['is_primary'] ?? false) && ! $primarySelected;
 
             if ($isPrimary) {
                 $primarySelected = true;
             }
 
-            $nameId = is_string($namePayload['id'] ?? null) ? $namePayload['id'] : null;
-            $name = $nameId !== null ? $existing->get($nameId) : null;
+            $nameId = $namePayload['id'] ?? null;
+
+            if ($nameId !== null && (! is_string($nameId) || ! Str::isUuid($nameId) || ! $existing->has($nameId) || isset($retainedIds[$nameId]))) {
+                throw ValidationException::withMessages(["names.{$index}.id" => __('The selected name is invalid or duplicated.')]);
+            }
+
+            $name = is_string($nameId) ? $existing->get($nameId) : null;
             $attributes = [
-                'name_type' => $nameType,
+                'name_type' => $nameType->value,
                 'full_name' => $fullName,
-                'language_code' => trim((string) ($namePayload['language_code'] ?? 'ms')) ?: 'ms',
+                'language_code' => trim($language),
                 'is_primary' => $isPrimary,
             ];
 
-            $writer = app(SavePersonName::class);
             $saved = $name instanceof PersonName
                 ? $writer->update($person, $name, $attributes)
                 : $writer->create($person, $attributes);
-            $retainedIds[] = (string) $saved->getKey();
+            $retainedIds[(string) $saved->getKey()] = true;
         }
 
-        $this->deleteMissing($person, $existing, $retainedIds);
+        $this->deleteMissing($person, $existing, array_keys($retainedIds));
     }
 
     /**
@@ -92,7 +111,7 @@ final readonly class SyncPersonNamesAction
 
         $personId = (string) $person->getKey();
         $existing = $nameId !== null
-            ? PersonName::query()->where('person_id', $personId)->find($nameId)
+            ? PersonName::query()->where('person_id', $personId)->findOrFail($nameId)
             : null;
 
         $writer = app(SavePersonName::class);
@@ -108,6 +127,8 @@ final readonly class SyncPersonNamesAction
      */
     public function delete(Model $person, array $nameIds): int
     {
+        $nameIds = array_values(array_unique(array_filter($nameIds, Str::isUuid(...))));
+
         if ($nameIds === []) {
             return 0;
         }
@@ -118,14 +139,19 @@ final readonly class SyncPersonNamesAction
 
         return $person->getConnection()->transaction(function () use ($person, $nameIds): int {
             $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
-            $names = PersonName::query()->where('person_id', (string) $locked->getKey())->whereKey($nameIds)->get();
             $writer = app(SavePersonName::class);
+            $count = 0;
 
-            foreach ($names as $name) {
-                $writer->delete($locked, $name);
+            foreach (array_chunk($nameIds, 100) as $batch) {
+                $names = PersonName::query()->where('person_id', (string) $locked->getKey())->whereKey($batch)->get();
+
+                foreach ($names as $name) {
+                    $writer->delete($locked, $name);
+                    $count++;
+                }
             }
 
-            return $names->count();
+            return $count;
         });
     }
 

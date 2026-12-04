@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(MediaLinkFactory::class)]
 class MediaLink extends Model implements AuditableContract
 {
     /** @use HasFactory<MediaLinkFactory> */
@@ -51,10 +52,5 @@ class MediaLink extends Model implements AuditableContract
     public function mediable(): MorphTo
     {
         return $this->morphTo();
-    }
-
-    protected static function newFactory(): MediaLinkFactory
-    {
-        return MediaLinkFactory::new();
     }
 }

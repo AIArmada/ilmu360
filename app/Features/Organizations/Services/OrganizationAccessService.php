@@ -16,6 +16,7 @@ use App\Platform\Models\MorphModelResolver;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * Organization access adapter over the canonical package aggregate.
@@ -44,7 +45,11 @@ final readonly class OrganizationAccessService implements OrganizationAccess
     {
         $organization = $this->query()
             ->where(function (Builder $query) use ($identifier): void {
-                $query->whereKey($identifier)->orWhere('slug', $identifier);
+                if (Str::isUuid($identifier)) {
+                    $query->whereKey($identifier)->orWhere('slug', $identifier);
+                } else {
+                    $query->where('slug', $identifier);
+                }
             })
             ->withCount('members')
             ->first();
@@ -56,9 +61,17 @@ final readonly class OrganizationAccessService implements OrganizationAccess
 
     public function findForAccount(string $accountId, string $identifier): ?OrganizationSummary
     {
+        if (! Str::isUuid($accountId)) {
+            return null;
+        }
+
         $organization = $this->query()
             ->where(function (Builder $query) use ($identifier): void {
-                $query->whereKey($identifier)->orWhere('slug', $identifier);
+                if (Str::isUuid($identifier)) {
+                    $query->whereKey($identifier)->orWhere('slug', $identifier);
+                } else {
+                    $query->where('slug', $identifier);
+                }
             })
             ->whereHas('members', fn (Builder $query): Builder => $query->whereKey($accountId))
             ->withCount('members')
@@ -71,6 +84,10 @@ final readonly class OrganizationAccessService implements OrganizationAccess
 
     public function accessibleFor(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         $organizationIds = $this->memberships->subjectIdsFor(
             $accountId,
             MemberSubjectType::Organization,
@@ -154,6 +171,10 @@ final readonly class OrganizationAccessService implements OrganizationAccess
 
     private function account(string $accountId): ?Model
     {
+        if (! Str::isUuid($accountId)) {
+            return null;
+        }
+
         $modelClass = MorphModelResolver::resolve('user');
 
         return $modelClass::query()->find($accountId);
@@ -161,6 +182,6 @@ final readonly class OrganizationAccessService implements OrganizationAccess
 
     private function organization(string $organizationId): ?Organization
     {
-        return Organization::query()->find($organizationId);
+        return Str::isUuid($organizationId) ? Organization::query()->find($organizationId) : null;
     }
 }

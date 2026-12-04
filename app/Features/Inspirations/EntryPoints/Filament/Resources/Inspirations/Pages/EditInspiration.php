@@ -18,6 +18,9 @@ class EditInspiration extends EditRecord
     protected static string $resource = InspirationResource::class;
 
     #[\Override]
+    protected ?bool $hasDatabaseTransactions = true;
+
+    #[\Override]
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         if (! $record instanceof Inspiration) {

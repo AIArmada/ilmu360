@@ -13,6 +13,7 @@ use App\Features\Identity\Api\SignupAttributionSnapshot;
 use App\Features\Identity\Api\SignupAttributionStatus;
 use App\Features\Identity\Models\SignupAttribution;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final readonly class SignupAttributionsService implements SignupAttributions
 {
@@ -24,12 +25,12 @@ final readonly class SignupAttributionsService implements SignupAttributions
 
     public function findForAccount(string $accountId): ?SignupAttributionSnapshot
     {
-        return $this->snapshot($this->queryForAccount($accountId)->first());
+        return Str::isUuid($accountId) ? $this->snapshot($this->queryForAccount($accountId)->first()) : null;
     }
 
     public function lockForAccount(string $accountId): ?SignupAttributionSnapshot
     {
-        return $this->snapshot($this->queryForAccount($accountId)->lockForUpdate()->first());
+        return Str::isUuid($accountId) ? $this->snapshot($this->queryForAccount($accountId)->lockForUpdate()->first()) : null;
     }
 
     public function record(RecordSignupAttributionInput $input): SignupAttributionSnapshot
@@ -49,6 +50,10 @@ final readonly class SignupAttributionsService implements SignupAttributions
 
     public function confirmedReferralAccountIds(string $referrerAccountId): array
     {
+        if (! Str::isUuid($referrerAccountId)) {
+            return [];
+        }
+
         return array_values(SignupAttribution::query()
             ->where('referrer_user_id', $referrerAccountId)
             ->where('status', SignupAttributionStatus::Confirmed->value)

@@ -15,7 +15,6 @@ final readonly class SyncProfileNotificationSettingsAction
     public function __construct(
         private EnsureNotificationPreferencesAction $ensurePreferences,
         private SyncNotificationPreferenceAction $syncPreference,
-        private SyncSystemEmailDestinationAction $syncEmailDestination,
     ) {}
 
     public function handle(NotificationRecipientSnapshot $recipient): void
@@ -35,7 +34,5 @@ final readonly class SyncProfileNotificationSettingsAction
                 NotificationPreferenceNormalizer::userTimezone($recipient->timezone),
             ),
         ]);
-
-        $this->syncEmailDestination->handle($recipient);
     }
 }

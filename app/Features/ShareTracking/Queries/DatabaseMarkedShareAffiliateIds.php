@@ -15,9 +15,11 @@ final readonly class DatabaseMarkedShareAffiliateIds implements MarkedShareAffil
     {
         return array_values(Affiliate::query()
             ->withoutOwnerScope()
-            ->get()
-            ->filter(static fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarked($affiliate))
-            ->map(static fn (Affiliate $affiliate): string => (string) $affiliate->getKey())
+            ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
+            ->whereIn('metadata->'.ShareTrackingProfile::KIND_KEY, [ShareTrackingProfile::KIND_MEMBER, ShareTrackingProfile::KIND_GUEST])
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(static fn (mixed $id): string => (string) $id)
             ->all());
     }
 }

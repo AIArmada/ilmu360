@@ -9,9 +9,11 @@ use AIArmada\Communications\Features\Inbox\Actions\ManageInboxEntries;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Api\NotificationInboxMessageSnapshot;
 use App\Features\Communications\Support\NotificationInbox\NotificationInboxMessageSnapshotFactory;
+use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\UserMorphType;
 use App\Shared\Signals\SignalRecorder;
 use BackedEnum;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 use UnitEnum;
 
@@ -25,11 +27,14 @@ final readonly class MarkNotificationInboxMessageReadAction
         private NotificationInboxMessageSnapshotFactory $snapshots,
         private SignalRecorder $signals,
         private UserMorphType $userMorphType,
+        private AccountDirectory $accounts,
     ) {}
 
     public function handle(string $accountId, string $messageId): NotificationInboxMessageSnapshot
     {
-        return OwnerContext::withOwner(null, function () use ($accountId, $messageId): NotificationInboxMessageSnapshot {
+        return DB::transaction(fn (): NotificationInboxMessageSnapshot => OwnerContext::withOwner(null, function () use ($accountId, $messageId): NotificationInboxMessageSnapshot {
+            $this->accounts->lockForUpdate($accountId);
+
             $recipient = $this->resolveRecipient->handle($accountId);
             $message = NotificationInbox::query()
                 ->where('recipient_type', $this->userMorphType->morphClass())
@@ -65,7 +70,7 @@ final readonly class MarkNotificationInboxMessageReadAction
             }
 
             return $this->snapshots->fromModel($freshMessage);
-        });
+        }));
     }
 
     private function enumValue(mixed $value): ?string

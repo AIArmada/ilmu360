@@ -218,7 +218,7 @@ it('writes membership pivots through the command boundary', function (): void {
 it('rejects bulk detachment of package-owned organization memberships', function (): void {
     expect(fn () => app(MembershipCommands::class)->removeAllMembers(
         MemberSubjectType::Organization,
-        'organization-id',
+        (string) Illuminate\Support\Str::uuid(),
     ))->toThrow(InvalidArgumentException::class, 'Organization membership is owned by the Organizations package.');
 });
 
@@ -238,7 +238,7 @@ it('reads applications and invitations through the feature query boundaries', fu
     $applicantId = (string) $applicant->getKey();
     $applicationId = (string) $application->getKey();
 
-    $applicantApplications = $applications->forApplicant($applicantId);
+    $applicantApplications = $applications->forApplicantPage($applicantId, 1, 20)['items'];
 
     expect($applicantApplications[0]->application->id ?? null)->toBe($applicationId)
         ->and($applicantApplications[0]->subjectTitle)->toBe($institution->name)
@@ -280,15 +280,23 @@ it('submits, cancels and discards applications through the feature boundary', fu
     ));
 
     expect($submitted->application->status)->toBe('pending')
-        ->and($applications->forApplicant($applicantId))->toHaveCount(1);
+        ->and($applications->forApplicantPage($applicantId, 1, 20)['items'])->toHaveCount(1);
 
     $cancelled = $applications->cancelForApplicant($applicantId, $submitted->application->id);
 
-    expect($cancelled?->application->status)->toBe('cancelled');
+    expect($cancelled?->application->status)->toBe('cancelled')
+        ->and(fn () => $applications->discard($submitted->application->id))->toThrow(ValidationException::class)
+        ->and($applications->find($submitted->application->id)?->application->status)->toBe('cancelled');
 
-    $applications->discard($submitted->application->id);
+    $pending = $applications->submit(new SubmitMembershipApplicationInput(
+        subjectType: MemberSubjectType::Institution,
+        subjectId: (string) $institution->getKey(),
+        accountId: $applicantId,
+        justification: 'I help manage this institution.',
+    ));
+    $applications->discard($pending->application->id);
 
-    expect($applications->find($submitted->application->id))->toBeNull();
+    expect($applications->find($pending->application->id))->toBeNull();
 });
 
 it('writes the invitation lifecycle through the invitation boundary', function (): void {
@@ -300,14 +308,19 @@ it('writes the invitation lifecycle through the invitation boundary', function (
     $invitations = app(MembershipInvitations::class);
     $institutionId = (string) $institution->getKey();
 
-    $invited = $invitations->invite(
-        MemberSubjectType::Institution,
-        $institutionId,
-        EmailInvitationChannel::CHANNEL,
-        'Boundary-Invitee@example.com',
-        'admin',
-        (string) $inviter->getKey(),
-    );
+    Illuminate\Support\Str::createRandomStringsUsing(static fn (int $length): string => str_repeat('a', $length));
+    try {
+        $invited = $invitations->invite(
+            MemberSubjectType::Institution,
+            $institutionId,
+            EmailInvitationChannel::CHANNEL,
+            'Boundary-Invitee@example.com',
+            'admin',
+            (string) $inviter->getKey(),
+        );
+    } finally {
+        Illuminate\Support\Str::createRandomStringsNormally();
+    }
 
     expect($invited->recipient)->toBe('boundary-invitee@example.com')
         ->and($invited->role)->toBe('admin')
@@ -322,7 +335,7 @@ it('writes the invitation lifecycle through the invitation boundary', function (
             (string) $inviter->getKey(),
         ))->toThrow(ValidationException::class);
 
-    $accepted = $invitations->accept($invited->id, (string) $invitee->getKey());
+    $accepted = $invitations->accept($invited->id, (string) $invitee->getKey(), str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64))));
 
     expect($accepted->status)->toBe('accepted')
         ->and($institution->members()->whereKey($invitee->getKey())->exists())->toBeTrue();
@@ -339,4 +352,37 @@ it('writes the invitation lifecycle through the invitation boundary', function (
     $invitations->revoke($pending->id, (string) $inviter->getKey());
 
     expect($invitations->find($pending->id)?->status)->toBe('revoked');
+});
+
+it('fails closed for malformed identifiers at membership read and authorization boundaries', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $directory = app(MembershipDirectory::class);
+    $authorization = app(MembershipAuthorization::class);
+    $catalog = app(MembershipSubjectCatalog::class);
+    $type = MemberSubjectType::Institution;
+    $id = (string) $user->getKey();
+
+    expect($directory->subjectIdsFor('invalid-id', $type))->toBeEmpty()
+        ->and($directory->membershipsFor('invalid-id'))->toBeEmpty()
+        ->and($directory->members($type, 'invalid-id'))->toBeEmpty()
+        ->and($directory->hasRole('invalid-id', $type, (string) $institution->getKey(), 'owner'))->toBeFalse()
+        ->and($directory->hasAnyMembershipForTypes('invalid-id', [$type]))->toBe(['institution' => false])
+        ->and($authorization->can($id, 'view', $type, 'invalid-id'))->toBeFalse()
+        ->and($authorization->canThroughPerson($id, 'view', 'invalid-id'))->toBeFalse()
+        ->and($catalog->find($type, 'invalid-id'))->toBeNull()
+        ->and($catalog->applicationSubjects($type, ['invalid-id']))->toBeEmpty();
+});
+
+it('rejects malformed membership mutation identifiers before querying UUID columns', function (): void {
+    $commands = app(MembershipCommands::class);
+    $person = Person::factory()->create();
+    $account = User::factory()->create();
+
+    expect(fn () => $commands->assignOwner(MemberSubjectType::Person, 'invalid', (string) $account->getKey()))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $commands->assignOwner(MemberSubjectType::Person, (string) $person->getKey(), 'invalid'))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $commands->removeAllMembers(MemberSubjectType::Person, 'invalid'))
+        ->toThrow(InvalidArgumentException::class);
 });

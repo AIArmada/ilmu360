@@ -12,13 +12,12 @@ use Database\Seeders\ProductionSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\ScopedMemberRolesSeeder;
 use Database\Seeders\SpaceSeeder;
-use Database\Seeders\UserSeeder;
 use Database\Seeders\VenueSpaceTypeSeeder;
 use Illuminate\Support\Arr;
 
-it('delegates default seeding to the production seeder in production', function () {
+it('delegates default seeding to the production-safe seeder outside local and testing', function (string $environment) {
     $originalEnvironment = app()->environment();
-    app()['env'] = 'production';
+    app()['env'] = $environment;
 
     try {
         $seeder = new class extends DatabaseSeeder
@@ -45,7 +44,7 @@ it('delegates default seeding to the production seeder in production', function 
     } finally {
         app()['env'] = $originalEnvironment;
     }
-});
+})->with(['production', 'staging', 'preview']);
 
 it('production seeder only calls deterministic bootstrap seeders', function () {
     $seeder = new class extends ProductionSeeder
@@ -74,7 +73,6 @@ it('production seeder only calls deterministic bootstrap seeders', function () {
         RoleSeeder::class,
         ScopedMemberRolesSeeder::class,
         LanguageSeeder::class,
-        UserSeeder::class,
         FacilityTypeSeeder::class,
         VenueSpaceTypeSeeder::class,
         SpaceSeeder::class,

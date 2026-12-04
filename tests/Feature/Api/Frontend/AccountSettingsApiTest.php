@@ -324,3 +324,125 @@ it('does not expose unscoped MCP tokens as server tokens', function () {
 
     expect($user->fresh()->tokens()->count())->toBe(1);
 });
+
+it('rejects persisted MCP credentials on authenticated and optional-auth HTTP API routes', function (string $ability): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('MCP only', [$ability])->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/v1/user')->assertForbidden();
+    $this->withToken($token)->putJson('/api/v1/account-settings', ['name' => 'Forbidden update'])->assertForbidden();
+    $this->withToken($token)->postJson('/api/v1/account-settings/mcp-tokens', [])->assertForbidden();
+    $this->withToken($token)->getJson('/api/v1/events')->assertForbidden();
+    $this->withToken($token)->deleteJson('/api/v1/user')->assertForbidden();
+
+    expect($user->fresh()->name)->not->toBe('Forbidden update')
+        ->and($user->fresh()->tokens()->count())->toBe(1);
+})->with([McpTokenManager::ADMIN_ABILITY, McpTokenManager::MEMBER_ABILITY]);
+
+it('preserves ordinary bearer token access to the HTTP API', function (): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('Ordinary API')->plainTextToken;
+
+    $this->withToken($token)->getJson('/api/v1/user')->assertOk();
+});
+
+it('rejects vetoed profile and administrative account saves', function (string $operation): void {
+    $user = User::factory()->create();
+    $original = $user->fresh()->getAttributes();
+    $count = User::query()->count();
+    $store = app(App\Features\Identity\Api\AccountSettingsStore::class);
+
+    User::saving(static fn (): bool => false);
+
+    expect(fn () => match ($operation) {
+        'profile' => $store->updateProfile((string) $user->getKey(), new App\Features\Identity\Api\AccountProfileUpdate(
+            name: 'Vetoed account',
+            email: $user->email,
+            phone: $user->phone,
+            timezone: $user->timezone,
+        )),
+        'update' => $store->updateAdministrative((string) $user->getKey(), ['name' => 'Vetoed account']),
+        'create' => $store->createAdministrative(['name' => 'Vetoed account', 'email' => 'vetoed@example.test', 'password' => 'not-a-real-password']),
+    })->toThrow(RuntimeException::class, 'vetoed')
+        ->and($user->fresh()->getAttributes())->toBe($original)
+        ->and(User::query()->count())->toBe($count);
+})->with(['profile', 'update', 'create']);
+
+it('rejects a vetoed account deletion', function (): void {
+    $user = User::factory()->create();
+
+    User::deleting(static fn (): bool => false);
+
+    expect(fn () => app(App\Features\Identity\Api\AccountSettingsStore::class)->delete((string) $user->getKey()))
+        ->toThrow(RuntimeException::class, 'vetoed');
+
+    $this->assertModelExists($user);
+});
+
+it('rejects a vetoed password reset before emitting the reset event', function (string $operation): void {
+    $user = User::factory()->create();
+    $original = $user->fresh()->getAttributes();
+    $access = app(App\Features\Identity\Api\AccountAccess::class);
+    Illuminate\Support\Facades\Event::fake([Illuminate\Auth\Events\PasswordReset::class]);
+
+    User::saving(static fn (): bool => false);
+
+    expect(fn () => $operation === 'api'
+        ? $access->resetPassword((string) $user->getKey(), 'a-new-password')
+        : $access->persistResetPassword((string) $user->getKey(), 'a-new-password'))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and($user->fresh()->getAttributes())->toBe($original);
+
+    Illuminate\Support\Facades\Event::assertNotDispatched(Illuminate\Auth\Events\PasswordReset::class);
+})->with(['api', 'web']);
+
+it('does not return a social account snapshot for vetoed linking', function (): void {
+    $user = User::factory()->create();
+    App\Features\Identity\Models\SocialAccount::saving(static fn (): bool => false);
+
+    expect(fn () => app(App\Features\Identity\Actions\LinkSocialAccountAction::class)->handle(
+        (string) $user->getKey(), 'google', 'vetoed-provider', null,
+    ))->toThrow(RuntimeException::class, 'vetoed');
+
+    $this->assertDatabaseMissing('socialite', ['user_id' => $user->getKey(), 'provider_id' => 'vetoed-provider']);
+});
+
+it('rejects oversized and malformed account settings before modifying the profile', function (string $field, mixed $value): void {
+    $user = User::factory()->create();
+    $original = $user->fresh()->getAttributes();
+    Sanctum::actingAs($user);
+
+    $this->putJson(route('api.client.account-settings.update'), [
+        'name' => 'Must not persist',
+        $field => $value,
+    ])->assertUnprocessable()->assertJsonValidationErrors($field);
+
+    expect($user->fresh()->getAttributes())->toBe($original);
+})->with([
+    'phone length' => ['phone', str_repeat('1', 21)],
+    'daily count' => ['daily_prayer_institution_ids', array_fill(0, 101, 'invalid')],
+    'friday count' => ['friday_prayer_institution_ids', array_fill(0, 101, 'invalid')],
+    'daily shape' => ['daily_prayer_institution_ids', ['first' => 'invalid']],
+    'friday shape' => ['friday_prayer_institution_ids', ['first' => 'invalid']],
+]);
+
+it('rejects persisted MCP credentials on the optional-auth web share endpoint', function (string $ability): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('MCP only', [$ability])->plainTextToken;
+
+    $this->withToken($token)->getJson('/kongsi/payload')->assertForbidden();
+})->with(['mcp:admin', 'mcp:member']);
+
+it('does not issue usable-looking tokens when token persistence is vetoed', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $user, 'admin');
+
+    Laravel\Sanctum\PersonalAccessToken::creating(static fn (): bool => false);
+
+    expect(fn () => app(App\Features\Identity\Api\AccountSettingsStore::class)->createToken((string) $user->getKey(), 'Vetoed API'))
+        ->toThrow(RuntimeException::class, 'Account token creation was vetoed.')
+        ->and(fn () => app(McpTokenManager::class)->issue($user, McpTokenManager::MEMBER_SERVER, 'Vetoed MCP'))
+        ->toThrow(RuntimeException::class, 'MCP token creation was vetoed.')
+        ->and($user->tokens()->count())->toBe(0);
+});

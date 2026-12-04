@@ -249,3 +249,19 @@ it('stores report evidence uploads through the api controller', function () {
 
     expect($report->getMedia('evidence'))->toHaveCount(2);
 });
+
+it('rejects mismatched report categories and repeated reports from one account with changed fingerprints', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create(['status' => 'approved', 'visibility' => EventVisibility::Public]);
+    $payload = ['entity_type' => 'event', 'entity_id' => $event->id, 'category' => 'fake_reference'];
+
+    $this->actingAs($user, 'sanctum')->postJson('/api/v1/reports', $payload)->assertUnprocessable();
+    $this->assertDatabaseCount('reports', 0);
+
+    $payload['category'] = 'wrong_info';
+    $this->withHeaders(['User-Agent' => 'First fingerprint'])->postJson('/api/v1/reports', $payload)->assertCreated();
+    $this->withHeaders(['User-Agent' => 'Second fingerprint'])->postJson('/api/v1/reports', $payload)->assertStatus(409);
+
+    expect((string) $event->refresh()->status)->toBe('approved');
+    $this->assertDatabaseCount('reports', 1);
+});

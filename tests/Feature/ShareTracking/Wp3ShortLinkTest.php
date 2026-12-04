@@ -14,6 +14,7 @@ use AIArmada\Links\Models\Link;
 use AIArmada\Links\Models\LinkClick;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
+use App\Features\ShareTracking\Services\ShareTrackingUrlService;
 use App\Models\User;
 
 beforeEach(function (): void {
@@ -355,4 +356,39 @@ it('preserves generic commercial redirect semantics on the /go/ route', function
 
     $this->get(route('links.redirect', ['slug' => $active->slug]))->assertRedirect();
     $this->get(route('links.redirect', ['slug' => $retired->slug]))->assertGone();
+});
+
+it('rejects ambiguous or non-http share destinations before matching public routes', function (): void {
+    config(['app.url' => 'https://ilmu360.test']);
+
+    $urls = app(ShareTrackingUrlService::class);
+
+    foreach ([
+        'https://example.org/majlis',
+        '//example.org/majlis',
+        'https://example.org\\@ilmu360.test/majlis',
+        'https://user@ilmu360.test/majlis',
+        'ftp://ilmu360.test/majlis',
+        'https:/majlis',
+        '/%5cexample.org/majlis',
+        '/majlis/%2e%2e',
+        "/majlis/\tother",
+    ] as $target) {
+        expect($urls->isPublicShareTarget($target))->toBeFalse()
+            ->and(fn () => $urls->classifyShareTarget($target))->toThrow(InvalidArgumentException::class);
+    }
+
+    expect($urls->isPublicShareTarget('/majlis'))->toBeTrue()
+        ->and($urls->isPublicShareTarget('https://ilmu360.test/majlis?search=fiqh'))->toBeTrue();
+});
+
+it('appends share parameters before the fragment and preserves existing queries', function (): void {
+    $urls = app(ShareTrackingUrlService::class);
+
+    expect($urls->appendQueryParameters('/majlis#schedule', ['channel' => 'email']))
+        ->toBe('/majlis?channel=email#schedule')
+        ->and($urls->appendQueryParameters('/majlis?search=fiqh#schedule', ['channel' => 'email']))
+        ->toBe('/majlis?search=fiqh&channel=email#schedule')
+        ->and($urls->appendQueryParameters('/majlis#schedule', []))
+        ->toBe('/majlis#schedule');
 });

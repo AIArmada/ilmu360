@@ -1329,3 +1329,26 @@ it('paginates merged planner roles in chronological order without repeating even
         ->and($first['items'][4]['roles'])->toBe(['saved', 'going'])
         ->and($second['items'][0]['roles'])->toBe(['going']);
 });
+
+it('paginates planner agenda and saved buckets without rehydrating unrelated rows', function (): void {
+    $user = User::factory()->create();
+    $events = collect(range(1, 9))->map(function (int $index) use ($user): Event {
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now()->subDay(),
+            'starts_at' => now()->addDays($index),
+        ]);
+        app(ManageInteractionsAction::class)->bookmark($user, $event);
+
+        return $event;
+    });
+
+    $instance = Livewire::actingAs($user)->test(UserDashboard::class)->instance();
+    expect($instance->paginatedSavedEvents()->total())->toBe(9)
+        ->and($instance->paginatedSavedEvents()->count())->toBe(3)
+        ->and($instance->nextAgendaItem()['id'])->toBe($events->first()->id)
+        ->and($instance->paginatedAgenda()->total())->toBe(8)
+        ->and($instance->paginatedAgenda()->count())->toBe(6)
+        ->and($instance->paginatedAgenda()->items()[0]['id'])->toBe($events[1]->id);
+});

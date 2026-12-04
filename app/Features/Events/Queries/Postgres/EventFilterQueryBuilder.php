@@ -12,7 +12,6 @@ use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Models\Builders\EventBuilder;
@@ -22,6 +21,7 @@ use App\Features\Events\Queries\EventDiscoveryPageProjector;
 use App\Features\Events\Queries\FuzzyEventMatcher;
 use App\Features\Events\Queries\PrimaryLocationSql;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
+use App\Features\Events\Queries\PublicEventQuery;
 use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
@@ -68,7 +68,7 @@ final readonly class EventFilterQueryBuilder
 
             $this->applyDatabaseOrdering($queryBuilder, $sort, null);
 
-            return EventDiscoveryPageProjector::fromPaginator($queryBuilder->paginate($perPage));
+            return EventDiscoveryPageProjector::fromPaginator($queryBuilder->paginate($perPage, page: $criteria->page));
         }
 
         $directQuery = $this->buildDatabaseQuery(null, $filters);
@@ -81,7 +81,7 @@ final readonly class EventFilterQueryBuilder
         );
         $this->applyDatabaseOrdering($directQuery, $sort, $query);
 
-        $directMatches = $directQuery->paginate($perPage);
+        $directMatches = $directQuery->paginate($perPage, page: $criteria->page);
 
         if ($directMatches->total() > 0 || mb_strlen($query) < 3) {
             return EventDiscoveryPageProjector::fromPaginator($directMatches);
@@ -131,6 +131,7 @@ final readonly class EventFilterQueryBuilder
             (int) ($criteria->radiusKm ?? 0.0),
             $criteria->filters,
             $criteria->perPage,
+            $criteria->page,
         ));
     }
 
@@ -158,6 +159,7 @@ final readonly class EventFilterQueryBuilder
             (int) ($criteria->radiusKm ?? 0.0),
             $criteria->filters,
             $criteria->perPage,
+            $criteria->page,
         ));
     }
 
@@ -206,15 +208,15 @@ final readonly class EventFilterQueryBuilder
 
         $queryBuilder = Event::query();
         $table = $queryBuilder->getModel()->getTable();
-        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $table);
-        $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table);
-        $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table);
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $table, publicOnly: true);
+        $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table, publicOnly: true);
+        $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table, publicOnly: true);
 
-        $queryBuilder
-            ->whereIn("{$table}.status", Event::PUBLIC_STATUSES)
-            ->where("{$table}.visibility", EventVisibility::Public->value)
-            ->whereNotNull("{$table}.published_at")
-            ->whereHas('occurrences');
+        PublicEventQuery::constrain($queryBuilder);
+
+        if (array_key_exists('matching_event_id', $filters)) {
+            $queryBuilder->whereKey($this->uuidFilterValues($filters['matching_event_id']));
+        }
 
         $startsAfter = $this->startsAfterDateTime($filters, $timeScope);
 
@@ -834,7 +836,7 @@ final readonly class EventFilterQueryBuilder
      */
     private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query): void
     {
-        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable());
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable(), publicOnly: true);
 
         if ($sort === 'relevance' && is_string($query) && $query !== '') {
             $operator = $this->databaseLikeOperator();
@@ -917,7 +919,7 @@ final readonly class EventFilterQueryBuilder
 
         if ($normalizedSearch === '') {
             $paginator = $this->buildDatabaseQuery(null, $filters)
-                ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable()))
+                ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable(), publicOnly: true))
                 ->orderBy('events.id')
                 ->paginate($perPage, ['events.id'], 'page', $currentPage);
 
@@ -998,9 +1000,10 @@ final readonly class EventFilterQueryBuilder
         float $lng,
         int $radiusKm,
         array $filters,
-        int $perPage
+        int $perPage,
+        int $page,
     ): LengthAwarePaginator {
-        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage);
+        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage, page: $page);
     }
 
     /**
@@ -1013,7 +1016,8 @@ final readonly class EventFilterQueryBuilder
         float $lng,
         int $radiusKm,
         array $filters,
-        int $perPage
+        int $perPage,
+        int $page,
     ): LengthAwarePaginator {
         $queryBuilder = $this->buildDatabaseQuery(null, $filters);
         $this->applyDirectSearch(
@@ -1024,7 +1028,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_references'] ?? true),
         );
 
-        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage);
+        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage, page: $page);
     }
 
     /**
@@ -1054,7 +1058,7 @@ final readonly class EventFilterQueryBuilder
         );
 
         return $queryBuilder
-            ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable))
+            ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true))
             ->orderBy("{$eventsTable}.id")
             ->paginate($perPage, page: $page);
     }
@@ -1283,7 +1287,7 @@ final readonly class EventFilterQueryBuilder
     private function normalizeKeyPersonRoles(mixed $value): array
     {
         return array_values(collect($this->normalizeArrayFilter($value))
-            ->map(fn (mixed $role): ?string => EventKeyPersonRole::tryFrom((string) $role)?->value)
+            ->map(fn (mixed $role): ?string => is_string($role) ? EventKeyPersonRole::tryFrom($role)?->value : null)
             ->filter()
             ->all());
     }
@@ -1308,7 +1312,7 @@ final readonly class EventFilterQueryBuilder
             return;
         }
 
-        $expression = PrimaryOccurrenceSql::forUserTime($this->userUtcOffsetMinutes());
+        $expression = PrimaryOccurrenceSql::forUserTime($this->userUtcOffsetMinutes(), publicOnly: true);
 
         if ($startsTimeFrom !== null && $startsTimeUntil !== null) {
             if ($startsTimeFrom <= $startsTimeUntil) {

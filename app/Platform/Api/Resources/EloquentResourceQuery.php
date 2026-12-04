@@ -45,10 +45,11 @@ final readonly class EloquentResourceQuery
     /** @param class-string<resource> $resourceClass */
     public function resolveRecord(string $resourceClass, string $recordKey): Model
     {
-        $model = $this->forResource($resourceClass)->getModel();
+        $query = $this->forResource($resourceClass);
+        $model = $query->getModel();
 
         $routeBoundRecord = $model
-            ->resolveRouteBindingQuery($this->forResource($resourceClass), $recordKey)
+            ->resolveRouteBindingQuery($query, $recordKey)
             ->first();
 
         if ($routeBoundRecord instanceof Model) {

@@ -19,9 +19,9 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return $this->sql;
     }
 
-    public static function forColumn(string $column, ?string $eventsTable = null): self
+    public static function forColumn(string $column, ?string $eventsTable = null, bool $publicOnly = false): self
     {
-        return new self(self::column($column, $eventsTable));
+        return new self(self::column($column, $eventsTable, $publicOnly));
     }
 
     public static function forStartsAtSelect(?string $eventsTable = null): self
@@ -39,22 +39,43 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return new self(self::expression('starts_at', $eventsTable, planner: true).' as planner_starts_at');
     }
 
-    public static function forEndInstant(?string $eventsTable = null): self
+    public static function plannerSortPriority(?string $eventsTable = null): self
     {
-        return new self(self::endInstant($eventsTable));
+        $start = self::expression('starts_at', $eventsTable, planner: true);
+
+        return new self("case when ({$start}) >= ? then 0 when ({$start}) is not null then 1 else 2 end");
     }
 
-    public static function forCoalescedEnd(?string $eventsTable = null): self
+    public static function plannerUpcomingSort(?string $eventsTable = null): self
     {
-        $endsAt = self::column('ends_at', $eventsTable);
-        $startsAt = self::column('starts_at', $eventsTable);
+        $start = self::expression('starts_at', $eventsTable, planner: true);
+
+        return new self("case when ({$start}) >= ? then ({$start}) end");
+    }
+
+    public static function plannerPastSort(?string $eventsTable = null): self
+    {
+        $start = self::expression('starts_at', $eventsTable, planner: true);
+
+        return new self("case when ({$start}) < ? then ({$start}) end");
+    }
+
+    public static function forEndInstant(?string $eventsTable = null, bool $publicOnly = false): self
+    {
+        return new self(self::endInstant($eventsTable, $publicOnly));
+    }
+
+    public static function forCoalescedEnd(?string $eventsTable = null, bool $publicOnly = false): self
+    {
+        $endsAt = self::column('ends_at', $eventsTable, $publicOnly);
+        $startsAt = self::column('starts_at', $eventsTable, $publicOnly);
 
         return new self("coalesce({$endsAt}, {$startsAt})");
     }
 
-    public static function forUserTime(int $offsetMinutes, ?string $eventsTable = null): self
+    public static function forUserTime(int $offsetMinutes, ?string $eventsTable = null, bool $publicOnly = false): self
     {
-        return new self(self::startsAtUserTimeExpression($offsetMinutes, $eventsTable));
+        return new self(self::startsAtUserTimeExpression($offsetMinutes, $eventsTable, $publicOnly));
     }
 
     public static function forOccurrenceUserTime(int $offsetMinutes): self
@@ -83,7 +104,10 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $occurrencesTable = self::tableIdentifier($occurrencesTable);
         $placeholders = implode(', ', array_fill(0, $statusCount, '?'));
 
-        return new self("sum(case when published_at is not null and status in ({$placeholders}) and visibility = ? and exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id) then 1 else 0 end) as public_count");
+        $scheduleStatuses = self::sqlStringList(Event::PUBLIC_SCHEDULE_STATUSES);
+        $scheduleVisibilities = self::sqlStringList(Event::PUBLIC_SCHEDULE_VISIBILITIES);
+
+        return new self("sum(case when published_at is not null and status in ({$placeholders}) and visibility = ? and exists (select 1 from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.status in ({$scheduleStatuses}) and {$occurrencesTable}.visibility in ({$scheduleVisibilities})) then 1 else 0 end) as public_count");
     }
 
     public static function institutionUpcomingCount(string $eventsTable, string $occurrencesTable): self
@@ -123,13 +147,13 @@ final readonly class PrimaryOccurrenceSql implements Expression
         'ends_at',
     ];
 
-    public static function column(string $column, ?string $eventsTable = null): string
+    public static function column(string $column, ?string $eventsTable = null, bool $publicOnly = false): string
     {
         if (! in_array($column, self::SupportedColumns, true)) {
             throw new InvalidArgumentException("Unsupported primary occurrence column [{$column}].");
         }
 
-        return self::expression($column, $eventsTable);
+        return self::expression($column, $eventsTable, publicOnly: $publicOnly);
     }
 
     /**
@@ -141,7 +165,7 @@ final readonly class PrimaryOccurrenceSql implements Expression
      * grouped event therefore stays upcoming until its last eligible
      * occurrence ends instead of falling out of both time scopes.
      */
-    public static function endInstant(?string $eventsTable = null): string
+    public static function endInstant(?string $eventsTable = null, bool $publicOnly = false): string
     {
         $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
         $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
@@ -153,13 +177,17 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $upcomingStatuses = self::sqlStringList(Event::UPCOMING_SCHEDULE_STATUSES);
         $publicVisibilities = self::sqlStringList(Event::PUBLIC_SCHEDULE_VISIBILITIES);
         $effectiveEnd = "coalesce({$occurrencesTable}.ends_at, {$occurrencesTable}.starts_at)";
-        $primaryEffectiveEnd = "(select {$effectiveEnd} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
+        $publicStatuses = self::sqlStringList(Event::PUBLIC_SCHEDULE_STATUSES);
+        $primaryEligibility = $publicOnly
+            ? " and {$occurrencesTable}.status in ({$publicStatuses}) and {$occurrencesTable}.visibility in ({$publicVisibilities})"
+            : '';
+        $primaryEffectiveEnd = "(select {$effectiveEnd} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id{$primaryEligibility} order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
         $groupedEffectiveEnd = "(select max({$effectiveEnd}) from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$occurrencesTable}.status in ({$upcomingStatuses}) and {$occurrencesTable}.visibility in ({$publicVisibilities}))";
 
         return "(case when {$groupKeyExists} then {$groupedEffectiveEnd} else {$primaryEffectiveEnd} end)";
     }
 
-    private static function expression(string $selectExpression, ?string $eventsTable = null, bool $planner = false): string
+    private static function expression(string $selectExpression, ?string $eventsTable = null, bool $planner = false, bool $publicOnly = false): string
     {
         $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
         $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
@@ -186,14 +214,18 @@ final readonly class PrimaryOccurrenceSql implements Expression
         }
 
         $groupedOccurrence = "(select {$selectExpression} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$eligibility} and {$occurrencesTable}.starts_at >= '{$nowUtc}' order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
-        $managedOccurrence = "(select {$selectExpression} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
+        $publicScheduleStatuses = self::sqlStringList(Event::PUBLIC_SCHEDULE_STATUSES);
+        $primaryEligibility = $publicOnly
+            ? " and {$occurrencesTable}.status in ({$publicScheduleStatuses}) and {$occurrencesTable}.visibility in ({$publicVisibilities})"
+            : '';
+        $managedOccurrence = "(select {$selectExpression} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id{$primaryEligibility} order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
 
         return "(case when {$groupKeyExists} then {$groupedOccurrence} else {$managedOccurrence} end)";
     }
 
-    public static function startsAtUserTimeExpression(int $offsetMinutes, ?string $eventsTable = null): string
+    public static function startsAtUserTimeExpression(int $offsetMinutes, ?string $eventsTable = null, bool $publicOnly = false): string
     {
-        $startsAtSql = self::column('starts_at', $eventsTable);
+        $startsAtSql = self::column('starts_at', $eventsTable, $publicOnly);
 
         /** @var PostgresConnection|SQLiteConnection $connection */
         $connection = Event::query()->getConnection();

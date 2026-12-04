@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
@@ -272,4 +273,29 @@ it('keeps v1 organization ticketing general-admission-only', function (): void {
             ->and(SeatMap::forHost($event)->count())->toBe(0)
             ->and(Seat::query()->count())->toBe(0);
     });
+});
+
+it('rejects tampered organization workspace identity and malformed member UUIDs', function (): void {
+    $user = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($user, ['name' => 'Locked Workspace']);
+
+    expect(fn () => Livewire::actingAs($user)->test(Workspace::class, ['organization' => $organization])
+        ->set('organizationId', 'invalid'))->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
+    Livewire::actingAs($user)->test(Workspace::class, ['organization' => $organization])
+        ->call('startEditingMember', 'invalid')
+        ->assertStatus(404);
+});
+
+it('reauthorizes organization workspace requests after membership is revoked', function (): void {
+    $owner = User::factory()->create();
+    $viewer = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Revoked Workspace']);
+    addTestMember($organization, $viewer, MemberRole::Viewer);
+
+    $component = Livewire::actingAs($viewer)->test(Workspace::class, ['organization' => $organization])->assertSuccessful();
+
+    withGlobalOwnerContext(fn () => app(RemoveMemberAction::class)->handle($organization, $viewer));
+
+    $component->call('channels')->assertNotFound();
 });

@@ -15,6 +15,7 @@ use App\Shared\Contracts\AccountTokenRevoker;
 use DateTimeImmutable;
 use DateTimeInterface;
 use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
 
 final readonly class EloquentAccountSettingsStore implements AccountSettingsStore, AccountTimezoneUpdater, AccountTokenRevoker
 {
@@ -22,55 +23,71 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
 
     public function updateProfile(string $accountId, AccountProfileUpdate $update): void
     {
-        $user = $this->user($accountId);
-        $emailChanged = $update->email !== $this->nullableString($user->getAttribute('email'));
-        $phoneChanged = $update->phone !== $this->nullableString($user->getAttribute('phone'));
+        (new User)->getConnection()->transaction(function () use ($accountId, $update): void {
+            $user = User::query()->lockForUpdate()->findOrFail($accountId);
+            $emailChanged = $update->email !== $this->nullableString($user->getAttribute('email'));
+            $phoneChanged = $update->phone !== $this->nullableString($user->getAttribute('phone'));
 
-        $attributes = [
-            'name' => $update->name,
-            'email' => $update->email,
-            'phone' => $update->phone,
-            'timezone' => $update->timezone,
-            'email_verified_at' => $emailChanged ? null : $user->getAttribute('email_verified_at'),
-            'phone_verified_at' => $phoneChanged ? null : $user->getAttribute('phone_verified_at'),
-        ];
+            $attributes = [
+                'name' => $update->name,
+                'email' => $update->email,
+                'phone' => $update->phone,
+                'timezone' => $update->timezone,
+                'email_verified_at' => $emailChanged ? null : $user->getAttribute('email_verified_at'),
+                'phone_verified_at' => $phoneChanged ? null : $user->getAttribute('phone_verified_at'),
+            ];
 
-        if ($update->genderProvided) {
-            $attributes['gender'] = $update->gender;
-        }
+            if ($update->genderProvided) {
+                $attributes['gender'] = $update->gender;
+            }
 
-        if ($update->dateOfBirthProvided) {
-            $attributes['date_of_birth'] = $update->dateOfBirth;
-        }
+            if ($update->dateOfBirthProvided) {
+                $attributes['date_of_birth'] = $update->dateOfBirth;
+            }
 
-        if ($update->password !== null) {
-            $attributes['password'] = $update->password;
-        }
+            if ($update->password !== null) {
+                $attributes['password'] = $update->password;
+            }
 
-        $user->forceFill($attributes)->save();
+            if (! $user->forceFill($attributes)->save()) {
+                throw new RuntimeException('Account save was vetoed.');
+            }
+        });
     }
 
     public function updateTimezone(string $accountId, string $timezone): void
     {
-        $this->user($accountId)->forceFill(['timezone' => $timezone])->save();
+        if (! $this->user($accountId)->forceFill(['timezone' => $timezone])->save()) {
+            throw new RuntimeException('Account save was vetoed.');
+        }
     }
 
     public function updateAdministrative(string $accountId, array $attributes): void
     {
-        $this->user($accountId)->forceFill($attributes)->save();
+        if (! $this->user($accountId)->forceFill($attributes)->save()) {
+            throw new RuntimeException('Account save was vetoed.');
+        }
     }
 
     public function createAdministrative(array $attributes): string
     {
         $user = new User;
-        $user->forceFill($attributes)->save();
+        if (! $user->forceFill($attributes)->save()) {
+            throw new RuntimeException('Account save was vetoed.');
+        }
 
         return (string) $user->getKey();
     }
 
     public function delete(string $accountId): void
     {
-        $this->user($accountId)->delete();
+        $user = $this->user($accountId);
+
+        $user->getConnection()->transaction(function () use ($user): void {
+            if (! $user->delete()) {
+                throw new RuntimeException('Account deletion was vetoed.');
+            }
+        });
     }
 
     public function restore(string $deletedKey): AccountProfile
@@ -78,7 +95,7 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
         $user = User::restoreDeletedUser($deletedKey);
 
         return $this->accounts->profile((string) $user->getKey())
-            ?? throw new \RuntimeException('The restored account could not be loaded.');
+            ?? throw new RuntimeException('The restored account could not be loaded.');
     }
 
     public function tokens(string $accountId): array
@@ -98,7 +115,13 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
 
     public function createToken(string $accountId, string $name): string
     {
-        return $this->user($accountId)->createToken($name)->plainTextToken;
+        $token = $this->user($accountId)->createToken($name);
+
+        if (! $token->accessToken->exists) {
+            throw new RuntimeException('Account token creation was vetoed.');
+        }
+
+        return $token->plainTextToken;
     }
 
     public function revokeToken(string $accountId, int|string $tokenId): bool

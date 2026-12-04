@@ -51,17 +51,17 @@ final readonly class SyncReferenceSearchIndexAction
             return;
         }
 
-        $members = Reference::query()->withoutOwnerScope()
-            ->whereKey($ids)
-            ->with([
-                'authors.titleAssignments.title.category',
-                'parentReference.authors.titleAssignments.title.category',
-                'parentReference.parentReference.authors.titleAssignments.title.category',
-            ])
-            ->get();
+        foreach (array_chunk($ids, 100) as $batch) {
+            $members = Reference::query()->withoutOwnerScope()
+                ->whereKey($batch)
+                ->with([
+                    'authors.titleAssignments.title.category',
+                    'parentReference.authors.titleAssignments.title.category',
+                    'parentReference.parentReference.authors.titleAssignments.title.category',
+                ])
+                ->get();
 
-        foreach ($members as $member) {
-            if ($member instanceof Model) {
+            foreach ($members as $member) {
                 $this->syncRecord($member);
             }
         }

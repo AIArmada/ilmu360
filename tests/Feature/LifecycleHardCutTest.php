@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Authz\Features\Authorization\Models\Role;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Actions\CancelContributionRequestAction;
 use App\Features\Contributions\Actions\RejectContributionRequestAction;
@@ -16,7 +17,7 @@ use App\Features\Events\States\EventStatus\Cancelled;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Events\States\EventStatus\Transitions\CancelEvent;
 use App\Features\GitHubIssues\Api\GitHubIssueReporterContract;
-use App\Features\GitHubIssues\Services\NullGitHubIssueReporter;
+use App\Features\GitHubIssues\Persistence\GitHubIssueReporter;
 use App\Features\Inspirations\Models\Inspiration;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
@@ -45,6 +46,7 @@ it('sets cancelled_at when cancelling an event', function () {
 it('records distinct contribution request timestamps', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
+    $reviewer->assignRole(Role::findOrCreate('admin', 'web'));
 
     $person = Person::factory()->create(['status' => 'verified', 'name' => 'Original']);
 
@@ -194,6 +196,6 @@ it('binds optional integration contracts without conditional call-site checks', 
         ->and($github)->toBeInstanceOf(GitHubIssueReporterContract::class)
         ->and($shareTracking)->toBeInstanceOf(AffiliatesShareTrackingService::class)
         ->and($github->isConfigured())->toBeFalse()
-        ->and($github)->toBeInstanceOf(NullGitHubIssueReporter::class)
+        ->and($github)->toBeInstanceOf(GitHubIssueReporter::class)
         ->and($captcha->verify('token'))->toBeBool();
 });

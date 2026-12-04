@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Mcp\EntryPoints\Mcp\Methods;
 
+use App\Features\Mcp\Services\McpDocumentationContext;
 use App\Features\Mcp\Services\MemberMcpDocumentationPreflight;
 use App\Features\Mcp\Services\MemberVerifiedDocumentationCatalog;
 use App\Platform\Mcp\Methods\Concerns\BuildsToolJsonRpcResponse;
 use App\Platform\Mcp\Methods\Concerns\LogsMcpToolExecution;
 use Generator;
 use Illuminate\Container\Container;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Exceptions\JsonRpcException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Contracts\Errable;
@@ -57,6 +59,12 @@ class MemberCallToolWithDocumentationPreflight extends CallTool implements Errab
         /** @var Request $mcpRequest */
         $mcpRequest = $container->make('mcp.request');
 
+        try {
+            McpDocumentationContext::keys($mcpRequest);
+        } catch (ValidationException) {
+            throw new JsonRpcException('Invalid or ambiguous MCP session metadata.', -32602, $request->id);
+        }
+
         /** @var MemberMcpDocumentationPreflight $documentationPreflight */
         $documentationPreflight = $container->make(MemberMcpDocumentationPreflight::class);
         $transport = $container->bound('mcp.transport')
@@ -78,6 +86,10 @@ class MemberCallToolWithDocumentationPreflight extends CallTool implements Errab
                     $this->serializable($tool),
                 );
             }
+
+            $this->logToolExecutionBlocked($request, $toolName, 'member', 'documentation_preflight');
+
+            throw new JsonRpcException('Required MCP documentation is unavailable.', -32603, $request->id);
         }
 
         try {

@@ -7,8 +7,10 @@ namespace App\Features\Reports\Persistence;
 use App\Features\Reports\Contracts\ReportLifecycle as ReportLifecycleContract;
 use App\Features\Reports\Models\Report;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
+use RuntimeException;
 
 final class ReportLifecycle implements ReportLifecycleContract
 {
@@ -90,21 +92,33 @@ final class ReportLifecycle implements ReportLifecycleContract
 
     public function persist(Report $report): void
     {
-        $report->save();
+        if (! $report->save()) {
+            throw new RuntimeException('Report was not persisted.');
+        }
     }
 
     public function delete(Report $report): void
     {
-        $report->delete();
+        if ($report->delete() !== true) {
+            throw new RuntimeException('Report was not deleted.');
+        }
     }
 
     public function detachReporter(Report $report, string $reporterId): void
     {
+        if (! Str::isUuid($reporterId)) {
+            return;
+        }
+
         $report->newQuery()->where('reporter_id', $reporterId)->update(['reporter_id' => null]);
     }
 
     public function detachHandler(Report $report, string $handlerId): void
     {
+        if (! Str::isUuid($handlerId)) {
+            return;
+        }
+
         $report->newQuery()->where('handled_by', $handlerId)->update(['handled_by' => null]);
     }
 
@@ -113,14 +127,16 @@ final class ReportLifecycle implements ReportLifecycleContract
      */
     public function restoreReporterLinks(Report $report, string $reporterId, array $reportIds): void
     {
-        if ($reportIds === []) {
+        if (! Str::isUuid($reporterId)) {
             return;
         }
 
-        $report->newQuery()
-            ->whereKey($reportIds)
-            ->whereNull('reporter_id')
-            ->update(['reporter_id' => $reporterId]);
+        foreach (array_chunk(array_values(array_unique(array_filter($reportIds, Str::isUuid(...)))), 500) as $batch) {
+            $report->newQuery()
+                ->whereKey($batch)
+                ->whereNull('reporter_id')
+                ->update(['reporter_id' => $reporterId]);
+        }
     }
 
     /**
@@ -128,14 +144,16 @@ final class ReportLifecycle implements ReportLifecycleContract
      */
     public function restoreHandlerLinks(Report $report, string $handlerId, array $reportIds): void
     {
-        if ($reportIds === []) {
+        if (! Str::isUuid($handlerId)) {
             return;
         }
 
-        $report->newQuery()
-            ->whereKey($reportIds)
-            ->whereNull('handled_by')
-            ->update(['handled_by' => $handlerId]);
+        foreach (array_chunk(array_values(array_unique(array_filter($reportIds, Str::isUuid(...)))), 500) as $batch) {
+            $report->newQuery()
+                ->whereKey($batch)
+                ->whereNull('handled_by')
+                ->update(['handled_by' => $handlerId]);
+        }
     }
 
     private function initializeLastStateChangeAt(Report $report, CarbonImmutable $now): void

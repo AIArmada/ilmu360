@@ -68,23 +68,21 @@ final readonly class SyncEventScheduleAction
             if ($timingMode === TimingMode::PrayerRelative) {
                 $offsetMinutes = $prayerOffset ?? 5;
 
-                $expression = EventTimeExpression::updateOrCreate(
-                    [
-                        'event_id' => $event->getKey(),
-                        'event_occurrence_id' => null,
-                        'event_session_id' => null,
-                        'anchor_type' => 'prayer',
-                    ],
-                    [
-                        'time_mode' => 'prayer_relative',
-                        'anchor_type' => 'prayer',
-                        'anchor_code' => $prayerReference,
-                        'relation' => $offsetMinutes < 0 ? 'before' : 'after',
-                        'offset_minutes' => abs($offsetMinutes),
-                        'display_label' => $prayerDisplayText,
-                        'resolver_class' => (string) config('events.time_expressions.resolver'),
-                    ],
-                );
+                $expression = EventTimeExpression::query()->firstOrNew([
+                    'event_id' => $event->getKey(),
+                    'event_occurrence_id' => null,
+                    'event_session_id' => null,
+                    'anchor_type' => 'prayer',
+                ]);
+                $expression->fill([
+                    'time_mode' => 'prayer_relative',
+                    'anchor_type' => 'prayer',
+                    'anchor_code' => $prayerReference,
+                    'relation' => $offsetMinutes < 0 ? 'before' : 'after',
+                    'offset_minutes' => abs($offsetMinutes),
+                    'display_label' => $prayerDisplayText,
+                    'resolver_class' => (string) config('events.time_expressions.resolver'),
+                ]);
 
                 // Fetch provenance for the persisted clock: which source and
                 // zone produced it, defaulting to the hardcoded floor. The
@@ -120,7 +118,9 @@ final readonly class SyncEventScheduleAction
                     $expression->forceFill(['resolved_starts_at' => $startsAt]);
                 }
 
-                $expression->save();
+                if (! $expression->save()) {
+                    throw new \RuntimeException('Event prayer expression save was vetoed.');
+                }
             } else {
                 EventTimeExpression::query()
                     ->where('event_id', $event->getKey())

@@ -257,6 +257,7 @@ test('typesense rehydration drops stale ids returned by the index', function () 
     $engine = Mockery::mock(TypesenseEngine::class)->makePartial();
     $engine->shouldReceive('paginate')
         ->once()
+        ->with(Mockery::type(Laravel\Scout\Builder::class), 20, 1)
         ->andReturn([
             'found' => 3,
             'hits' => [
@@ -270,7 +271,8 @@ test('typesense rehydration drops stale ids returned by the index', function () 
     config(['scout.driver' => 'stale-typesense', 'scout.queue' => false]);
 
     $discovery = app(TypesenseEventDiscovery::class);
-    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch('Stale Index', [], 20, 'time');
+    request()->query->set('page', '2');
+    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch('Stale Index', [], 20, 'time', page: 1);
     $results = $discovery->search($criteria);
 
     // Scout recomputes the paginator total through the query callback, so both
@@ -363,4 +365,33 @@ test('typesense criteria keeps expanded filters on typesense while preserving da
     ] as $databaseFilter) {
         expect($factory->fromSearch(null, $databaseFilter, 20, 'time')->requiresDatabaseFiltering)->toBeTrue();
     }
+});
+
+test('discovery criteria sanitize structured filters before either search engine executes', function () {
+    $id = (string) Str::uuid();
+    $criteria = (new EventDiscoveryCriteriaFactory)->fromSearch(null, [
+        'moderator_ids' => [$id, $id, ['invalid'], 'invalid'],
+        'imam_ids' => ['invalid', $id],
+        'khatib_ids' => $id,
+        'bilal_ids' => [123, $id],
+        'language_codes' => ['ms', 'en-US', ['nested'], 'bad,value'],
+        'event_format' => ['physical', ['nested'], 'unknown'],
+        'age_group' => ['adults', 'unknown'],
+        'key_person_roles' => ['moderator', ['nested'], 'unknown'],
+        'gender' => ['invalid'],
+        'area_assignments' => ['administrative_district' => $id, 'bad:field' => $id],
+    ], 20, 'time');
+
+    expect($criteria->filters)
+        ->toHaveKey('moderator_ids', [$id])
+        ->toHaveKey('imam_ids', [$id])
+        ->toHaveKey('khatib_ids', [$id])
+        ->toHaveKey('bilal_ids', [$id])
+        ->toHaveKey('language_codes', ['ms', 'en-US'])
+        ->toHaveKey('event_format', ['physical'])
+        ->toHaveKey('age_group', ['adults'])
+        ->toHaveKey('key_person_roles', ['moderator'])
+        ->not->toHaveKey('gender')
+        ->toHaveKey('area_assignments', ['administrative_district' => $id])
+        ->and(exposedTypesenseDiscovery()->exposedBuildTypesenseFilterParts($criteria->filters))->toContain('moderator_ids:['.$id.']', 'imam_ids:['.$id.']', 'khatib_ids:['.$id.']', 'bilal_ids:['.$id.']', 'language_codes:[ms,en-US]', 'event_format:[physical]', 'age_group:[adults]', 'key_person_roles:[moderator]', 'administrative_district:='.$id);
 });

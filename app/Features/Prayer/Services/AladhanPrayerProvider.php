@@ -218,14 +218,14 @@ final readonly class AladhanPrayerProvider implements PrayerTimesProvider
         }
 
         try {
-            $response = $this->http->timeout($timeout)->acceptJson()->get($base.$path, $params);
-        } catch (Throwable $exception) {
+            $response = $this->http->timeout($timeout)->withoutRedirecting()->acceptJson()->get($base.$path, $params);
+        } catch (Throwable) {
             $this->breaker->recordFailure($this->key());
 
-            throw new ProviderUnavailable("Aladhan request failed: {$exception->getMessage()}", code: 0, previous: $exception);
+            throw new ProviderUnavailable('Aladhan request failed.');
         }
 
-        if (in_array($response->status(), [401, 403, 429], true) || $response->serverError()) {
+        if (in_array($response->status(), [401, 403, 429], true) || $response->redirect() || $response->serverError()) {
             $this->breaker->recordFailure($this->key());
         } else {
             $this->breaker->recordSuccess($this->key());

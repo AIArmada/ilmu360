@@ -12,6 +12,13 @@ use App\Features\Events\Queries\PrimaryOccurrenceSql;
  */
 final readonly class PrimaryOccurrenceScheduleSql implements EventScheduleSql
 {
+    public function plannerStartsAtSql(?string $eventsTable = null): string
+    {
+        $expression = PrimaryOccurrenceSql::forPlannerStartsAt($eventsTable);
+
+        return $expression->getValue(\Illuminate\Support\Facades\DB::connection()->getQueryGrammar());
+    }
+
     public function endInstantSql(?string $eventsTable = null): string
     {
         return PrimaryOccurrenceSql::endInstant($eventsTable);

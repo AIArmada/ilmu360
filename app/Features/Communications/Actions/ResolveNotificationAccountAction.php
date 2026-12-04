@@ -37,7 +37,11 @@ final readonly class ResolveNotificationAccountAction
                 ->select([$account->getKeyName(), ...$requiredAttributes])
                 ->whereKey($account->getKey())
                 ->first();
-            $attributes = $freshAccount?->getAttributes() ?? $attributes;
+            if (! $freshAccount instanceof Model) {
+                throw (new ModelNotFoundException)->setModel($account::class, [$accountId]);
+            }
+
+            $attributes = $freshAccount->getAttributes();
         }
 
         $verifiedAt = $attributes['email_verified_at'] ?? null;

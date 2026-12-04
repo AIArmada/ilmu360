@@ -37,9 +37,17 @@ class Occurrence extends Show
     public function mount(Event $event, string $occurrenceSlug = ''): void
     {
         $this->loadOccurrencePage($event, $occurrenceSlug);
+        $this->pageGraphLoaded = true;
     }
 
-    public function hydrate(): void
+    protected function hydrateEngagementScope(): void
+    {
+        $occurrence = $this->event->occurrences()->whereKey($this->occurrence->getKey())->firstOrFail();
+        abort_unless(PublicSchedulePolicy::isPublicOccurrence($occurrence), 404);
+        $this->occurrence = $occurrence;
+    }
+
+    protected function reloadPageGraph(): void
     {
         $this->loadOccurrencePage($this->event, '', (string) $this->occurrence->getKey());
     }

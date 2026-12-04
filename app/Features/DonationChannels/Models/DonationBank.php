@@ -31,6 +31,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property CarbonImmutable|null $reactivated_at
  * @property CarbonImmutable|null $last_state_change_at
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(DonationBankFactory::class)]
 class DonationBank extends Model implements AuditableContract
 {
     /** @use HasFactory<DonationBankFactory> */
@@ -98,10 +99,5 @@ class DonationBank extends Model implements AuditableContract
 
         static::saved(static fn () => app(SelectionCatalog::class)->bustDonationBanks());
         static::deleted(static fn () => app(SelectionCatalog::class)->bustDonationBanks());
-    }
-
-    protected static function newFactory(): DonationBankFactory
-    {
-        return DonationBankFactory::new();
     }
 }

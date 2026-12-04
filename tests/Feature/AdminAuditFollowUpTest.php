@@ -314,3 +314,23 @@ it('records person affiliation pivot updates when the institution is already att
         ->and($person?->institutions->firstWhere('id', $institution->id)?->pivot?->position)->toBe('Mudir')
         ->and($person?->institutions->firstWhere('id', $institution->id)?->pivot?->is_primary)->toBeTruthy();
 });
+
+it('ignores malformed membership identities without creating an audit', function (): void {
+    $institution = Institution::factory()->create();
+    $user = User::factory()->create();
+    $before = $institution->audits()->count();
+    $hook = app(App\Features\Membership\Integrations\AppMembershipHook::class);
+
+    $hook->onMemberAdded(
+        new AIArmada\Membership\Data\MembershipIdentity($institution->getMorphClass(), (string) $institution->getKey()),
+        new AIArmada\Membership\Data\MembershipIdentity($user->getMorphClass(), 'not-a-uuid'),
+        'viewer',
+    );
+    $hook->onMemberRemoved(
+        new AIArmada\Membership\Data\MembershipIdentity($institution->getMorphClass(), 'not-a-uuid'),
+        new AIArmada\Membership\Data\MembershipIdentity($user->getMorphClass(), (string) $user->getKey()),
+        'viewer',
+    );
+
+    expect($institution->audits()->count())->toBe($before);
+});

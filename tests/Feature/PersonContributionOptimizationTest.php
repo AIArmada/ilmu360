@@ -214,3 +214,98 @@ it('normalizes direct institution name writes as a final persistence guard', fun
     expect($institution->fresh()->names()->where('is_primary', true)->pluck('id')->all())
         ->toBe([$second->getKey()]);
 });
+
+it('rejects invalid replacement institution names before changing existing names', function (): void {
+    $institution = Institution::factory()->create();
+    $action = app(App\Features\Institutions\Actions\SyncInstitutionNamesAction::class);
+    $action->handle($institution, [
+        ['full_name' => 'Original name', 'name_type' => InstitutionNameType::Nickname],
+    ]);
+
+    expect(fn () => $action->handle($institution, [
+        ['full_name' => 'Replacement', 'name_type' => InstitutionNameType::Nickname],
+        ['full_name' => 'Invalid', 'name_type' => 'invalid-name-type'],
+    ]))->toThrow(Illuminate\Validation\ValidationException::class)
+        ->and($institution->names()->pluck('full_name')->all())->toBe(['Original name']);
+});
+
+it('rolls back replacement institution names when a later valid row fails to persist', function (): void {
+    $institution = Institution::factory()->create();
+    $action = app(App\Features\Institutions\Actions\SyncInstitutionNamesAction::class);
+    $action->handle($institution, [
+        ['full_name' => 'Original primary', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => true],
+        ['full_name' => 'Original secondary', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => false],
+    ]);
+    $original = $institution->names()->orderBy('id')->get()->map->getAttributes()->all();
+
+    InstitutionName::creating(function (InstitutionName $name) use ($institution): void {
+        if ($name->institution_id !== (string) $institution->getKey() || $name->full_name !== 'Second replacement') {
+            return;
+        }
+
+        expect($institution->names()->pluck('full_name')->all())->toBe(['First replacement']);
+
+        throw new RuntimeException('Second institution name insert failed.');
+    });
+
+    expect(fn () => $action->handle($institution, [
+        ['full_name' => 'First replacement', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => true],
+        ['full_name' => 'Second replacement', 'name_type' => InstitutionNameType::Nickname, 'is_primary' => false],
+    ]))->toThrow(RuntimeException::class, 'Second institution name insert failed.')
+        ->and($institution->names()->orderBy('id')->get()->map->getAttributes()->all())->toBe($original);
+});
+
+it('does not create a replacement person name when the requested name belongs to another person', function (): void {
+    $person = Person::factory()->create();
+    $other = Person::factory()->create();
+    $action = app(App\Features\Persons\Actions\SyncPersonNamesAction::class);
+    $nameId = $action->save($other, ['full_name' => 'Other name', 'name_type' => 'display', 'language_code' => 'ms']);
+
+    $before = $person->names()->count();
+
+    expect(fn () => $action->save($person, ['full_name' => 'Unexpected name', 'name_type' => 'display', 'language_code' => 'ms'], $nameId))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and($person->names()->count())->toBe($before);
+});
+
+it('rejects vetoed directory contributions before synchronizing relations', function (string $subject): void {
+    $record = $subject === 'person' ? Person::factory()->create() : Institution::factory()->create();
+    $original = $record->fresh()->getAttributes();
+
+    $record::saving(static fn (): bool => false);
+
+    expect(fn () => $record instanceof Person
+        ? app(App\Features\Persons\Actions\ApplyPersonContributionAction::class)->handle($record, ['name' => 'Vetoed name'])
+        : app(App\Features\Institutions\Actions\ApplyInstitutionContributionAction::class)->handle($record, ['name' => 'Vetoed name']))
+        ->toThrow(RuntimeException::class, 'vetoed')
+        ->and($record->fresh()->getAttributes())->toBe($original);
+})->with(['person', 'institution']);
+
+it('rejects a vetoed person deletion', function (): void {
+    $person = Person::factory()->create();
+
+    Person::deleting(static fn (): bool => false);
+
+    expect(fn () => app(App\Features\Persons\Actions\DeletePersonAction::class)->handle($person))
+        ->toThrow(RuntimeException::class, 'vetoed');
+
+    $this->assertModelExists($person);
+});
+
+it('rolls back vetoed title assignment changes', function (): void {
+    $person = Person::factory()->create();
+    $title = Title::query()->firstOrFail();
+    $action = app(App\Features\Persons\Actions\SyncPersonTitleAssignmentsAction::class);
+    $action->handleIds($person, [$title->getKey()]);
+    $assignment = $person->titleAssignments()->firstOrFail();
+    $original = $assignment->fresh()->getAttributes();
+
+    AIArmada\Persons\Features\Titles\Models\TitleAssignment::saving(static fn (): bool => false);
+
+    expect(fn () => $action->handle($person, [[
+        'id' => $assignment->getKey(),
+        'title_id' => $title->getKey(),
+        'date_awarded' => '2020-01-01',
+    ]]))->toThrow(RuntimeException::class, 'vetoed')
+        ->and($assignment->fresh()->getAttributes())->toBe($original);
+});

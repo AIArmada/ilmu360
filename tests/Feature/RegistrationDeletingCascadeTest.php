@@ -5,6 +5,7 @@ use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use App\Features\Events\Models\Event;
+use App\Features\Registration\Api\EventRegistrationDeletion;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
@@ -166,4 +167,92 @@ it('deletes participant-owned attendance rows without a registration link', func
     expect(DB::table('event_registration_participants')->where('id', $participant->id)->exists())->toBeFalse()
         ->and(DB::table('event_attendances')->where('id', $attendance->id)->exists())->toBeFalse()
         ->and(DB::table('event_attendance_logs')->where('id', $log->id)->exists())->toBeFalse();
+});
+
+it('cleans every participant answer across deletion batches before the vendor cascade', function (): void {
+    $event = Event::factory()->create();
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Participant')->create();
+    $participant = $registration->participants()->where('is_primary', true)->sole();
+    $otherRegistration = Registration::factory()->for($event)->withPrimaryParticipant('Other Participant')->create();
+    $otherParticipant = $otherRegistration->participants()->where('is_primary', true)->sole();
+    $otherAnswer = EventRegistrationAnswer::query()->create([
+        'event_registration_id' => $otherRegistration->id,
+        'event_registration_participant_id' => $otherParticipant->id,
+        'event_id' => $event->id,
+        'field_key' => 'diet',
+        'question' => 'Dietary requirement',
+        'answer' => 'Vegetarian',
+    ]);
+
+    foreach (range(1, 1001) as $index) {
+        EventRegistrationAnswer::query()->create([
+            'event_registration_id' => $registration->id,
+            'event_registration_participant_id' => $participant->id,
+            'event_id' => $event->id,
+            'field_key' => 'field-'.$index,
+            'question' => 'Question '.$index,
+            'answer' => 'answer',
+        ]);
+    }
+
+    OwnerContext::withOwner($event, fn () => app(EventRegistrationDeletion::class)
+        ->deleteParticipantChildrenBeforeVendorCascade((string) $registration->getKey()));
+
+    expect(DB::table('event_registration_answers')->where('event_registration_participant_id', $participant->id)->count())->toBe(0)
+        ->and(DB::table('event_registration_participants')->where('id', $participant->id)->exists())->toBeFalse();
+    $this->assertModelExists($otherAnswer);
+});
+
+it('preflights wide registration trees with batched queries instead of per-registration lookups', function (): void {
+    $event = Event::factory()->create();
+    $parent = Registration::factory()->for($event)->create();
+
+    Registration::factory()->count(40)->for($event)->create([
+        'parent_registration_id' => $parent->getKey(),
+    ]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        app(EventRegistrationDeletion::class)->assertEventRegistrationsCanBeDeleted((string) $event->getKey());
+        $queries = collect(DB::getQueryLog())->filter(static fn (array $query): bool => str_contains($query['query'], 'event_registrations'))->count();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($queries)->toBeLessThanOrEqual(5)
+        ->and(Registration::query()->where('event_id', $event->getKey())->count())->toBe(41);
+});
+
+it('rolls back registration dependent cleanup when attendance deletion is vetoed', function (): void {
+    $event = Event::factory()->create();
+    $registration = Registration::factory()->for($event)->withPrimaryParticipant('Participant')->create();
+    $participant = $registration->participants()->where('is_primary', true)->sole();
+    $answer = EventRegistrationAnswer::query()->create([
+        'event_registration_id' => $registration->id,
+        'event_registration_participant_id' => $participant->id,
+        'event_id' => $event->id,
+        'field_key' => 'diet',
+        'question' => 'Dietary requirement',
+        'answer' => 'Vegetarian',
+    ]);
+    $attendance = EventCheckin::factory()->for($event)->create([
+        'event_registration_id' => $registration->id,
+        'event_registration_participant_id' => $participant->id,
+    ]);
+    $other = Registration::factory()->for($event)->create();
+
+    EventFacade::listen('eloquent.deleting: '.EventCheckin::class, static fn (): bool => false);
+
+    expect(fn () => OwnerContext::withOwner($event, fn () => app(EventRegistrationDeletion::class)
+        ->deleteParticipantChildrenBeforeVendorCascade((string) $registration->getKey())))
+        ->toThrow(LogicException::class, 'A registration dependent could not be deleted.');
+
+    $this->assertModelExists($registration);
+    $this->assertModelExists($participant);
+    $this->assertModelExists($answer);
+    $this->assertModelExists($attendance);
+    $this->assertModelExists($other);
 });

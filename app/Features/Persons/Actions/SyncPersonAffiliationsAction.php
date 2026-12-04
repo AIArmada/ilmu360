@@ -11,6 +11,8 @@ use App\Features\Persons\Models\Person;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Synchronize a person's institution affiliations and the primary invariant.
@@ -27,46 +29,50 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function handle(Person $person, mixed $institutionsPayload): void
     {
+        if (! is_array($institutionsPayload)) {
+            throw ValidationException::withMessages(['institutions' => __('The institution affiliations must be a list.')]);
+        }
+
+        $person->getConnection()->transaction(function () use ($person, $institutionsPayload): void {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $this->syncLocked($locked, $institutionsPayload);
+        });
+    }
+
+    /** @param array<array-key, mixed> $institutionsPayload */
+    private function syncLocked(Person $person, array $institutionsPayload): void
+    {
         $beforeAffiliations = $this->auditState($person);
         $current = $this->affiliationsQuery($person)->get();
         $currentIds = $current
             ->pluck('institution_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all();
-        $rows = is_array($institutionsPayload) ? $institutionsPayload : [];
-        $requestedIds = collect($rows)
-            ->filter(static fn (mixed $row): bool => is_array($row))
-            ->map(static fn (array $row): ?string => is_string($row['institution_id'] ?? null) ? trim($row['institution_id']) : null)
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+        $currentIds = array_fill_keys($currentIds, true);
+        $rows = [];
+        foreach ($institutionsPayload as $index => $row) {
+            $institutionId = is_array($row) && is_string($row['institution_id'] ?? null) ? trim($row['institution_id']) : '';
+            if (! Str::isUuid($institutionId) || isset($rows[$institutionId])) {
+                throw ValidationException::withMessages(["institutions.{$index}.institution_id" => __('The selected institution is invalid or duplicated.')]);
+            }
 
-        $knownInstitutions = $this->institutions->rawNamesByIds(array_values($requestedIds));
+            $rows[$institutionId] = $row;
+        }
+
+        $knownInstitutions = $this->institutions->rawNamesByIds(array_keys($rows));
+
+        foreach (array_keys($rows) as $institutionId) {
+            if (! array_key_exists($institutionId, $knownInstitutions)) {
+                throw ValidationException::withMessages(['institutions' => __('The selected institution is invalid.')]);
+            }
+        }
 
         $retainedIds = [];
         $primaryId = null;
 
         $this->affiliationsQuery($person)->update(['is_primary' => false, 'updated_at' => now()]);
 
-        foreach ($rows as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-
-            $institutionId = is_string($row['institution_id'] ?? null) ? trim($row['institution_id']) : null;
-
-            if ($institutionId === null || $institutionId === '') {
-                continue;
-            }
-
-            $institutionExists = in_array($institutionId, $currentIds, true)
-                || array_key_exists($institutionId, $knownInstitutions);
-
-            if (! $institutionExists) {
-                continue;
-            }
-
+        foreach ($rows as $institutionId => $row) {
             $retainedIds[] = $institutionId;
 
             if ($primaryId === null && (bool) ($row['is_primary'] ?? false)) {
@@ -75,7 +81,7 @@ final readonly class SyncPersonAffiliationsAction
 
             $position = $this->normalizeOptionalString($row['position'] ?? null);
 
-            if (in_array($institutionId, $currentIds, true)) {
+            if (isset($currentIds[$institutionId])) {
                 $this->affiliationsQuery($person)
                     ->where('institution_id', $institutionId)
                     ->update(['position' => $position, 'updated_at' => now()]);
@@ -99,12 +105,8 @@ final readonly class SyncPersonAffiliationsAction
                 ->update(['is_primary' => true, 'updated_at' => now()]);
         }
 
-        $delete = $this->affiliationsQuery($person);
-
-        if ($retainedIds === []) {
-            $delete->delete();
-        } else {
-            $delete->whereNotIn('institution_id', $retainedIds)->delete();
+        foreach (array_chunk(array_keys(array_diff_key($currentIds, $rows)), 500) as $batch) {
+            $this->affiliationsQuery($person)->whereIn('institution_id', $batch)->delete();
         }
 
         $this->recordAudit($person, $beforeAffiliations);
@@ -115,15 +117,21 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function attach(Person $person, string $institutionId, array $attributes): string
     {
-        $isPrimary = (bool) ($attributes['is_primary'] ?? false);
+        return $person->getConnection()->transaction(function () use ($person, $institutionId, $attributes): string {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
 
-        if ($isPrimary) {
-            $this->affiliationsQuery($person)->update(['is_primary' => false, 'updated_at' => now()]);
-        }
+            if (! Str::isUuid($institutionId) || ! $this->institutions->exists($institutionId)) {
+                throw ValidationException::withMessages(['institution_id' => __('The selected institution is invalid.')]);
+            }
 
-        $affiliation = $this->affiliationsQuery($person)->create($this->affiliationAttributes($person, $institutionId, $attributes));
+            if ((bool) ($attributes['is_primary'] ?? false)) {
+                $this->affiliationsQuery($locked)->update(['is_primary' => false, 'updated_at' => now()]);
+            }
 
-        return (string) $affiliation->getKey();
+            $affiliation = $this->affiliationsQuery($locked)->create($this->affiliationAttributes($locked, $institutionId, $attributes));
+
+            return (string) $affiliation->getKey();
+        });
     }
 
     /**
@@ -131,13 +139,12 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function update(Person $person, string $affiliationId, array $attributes): void
     {
-        $affiliation = $this->affiliationsQuery($person)->find($affiliationId);
+        $person->getConnection()->transaction(function () use ($person, $affiliationId, $attributes): void {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $affiliation = $this->affiliationsQuery($locked)->findOrFail($affiliationId);
 
-        if (! $affiliation instanceof Affiliation) {
-            return;
-        }
-
-        $this->updateRecord($person, $affiliation, $attributes);
+            $this->updateRecord($locked, $affiliation, $attributes);
+        });
     }
 
     /**
@@ -145,17 +152,12 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function updateForInstitution(Person $person, string $institutionId, array $attributes): void
     {
-        $affiliation = $this->affiliationsQuery($person)
-            ->where('institution_id', $institutionId)
-            ->first();
+        $person->getConnection()->transaction(function () use ($person, $institutionId, $attributes): void {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $affiliation = $this->affiliationsQuery($locked)->where('institution_id', $institutionId)->firstOrFail();
 
-        if ($affiliation instanceof Affiliation) {
-            $this->updateRecord($person, $affiliation, $attributes);
-
-            return;
-        }
-
-        $this->attach($person, $institutionId, $attributes);
+            $this->updateRecord($locked, $affiliation, $attributes);
+        });
     }
 
     /**
@@ -163,13 +165,7 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function detach(Person $person, array $institutionIds): int
     {
-        if ($institutionIds === []) {
-            return 0;
-        }
-
-        return $this->affiliationsQuery($person)
-            ->whereIn('institution_id', $institutionIds)
-            ->delete();
+        return $this->deleteByIds($person, 'institution_id', $institutionIds);
     }
 
     /**
@@ -177,13 +173,28 @@ final readonly class SyncPersonAffiliationsAction
      */
     public function deleteRecords(Person $person, array $affiliationIds): int
     {
-        if ($affiliationIds === []) {
+        return $this->deleteByIds($person, 'id', $affiliationIds);
+    }
+
+    /** @param list<string> $ids */
+    private function deleteByIds(Person $person, string $column, array $ids): int
+    {
+        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+
+        if ($ids === []) {
             return 0;
         }
 
-        return $this->affiliationsQuery($person)
-            ->whereKey($affiliationIds)
-            ->delete();
+        return $person->getConnection()->transaction(function () use ($person, $column, $ids): int {
+            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+            $count = 0;
+
+            foreach (array_chunk($ids, 500) as $batch) {
+                $count += $this->affiliationsQuery($locked)->whereIn($column, $batch)->delete();
+            }
+
+            return $count;
+        });
     }
 
     /**
@@ -213,7 +224,7 @@ final readonly class SyncPersonAffiliationsAction
     {
         $type = $attributes['affiliation_type'] ?? $existing?->getAttribute('affiliation_type') ?? AffiliationType::Member;
 
-        return array_filter([
+        return [
             'affiliatable_type' => $existing?->getAttribute('affiliatable_type') ?? $person->getMorphClass(),
             'affiliatable_id' => $existing?->getAttribute('affiliatable_id') ?? $person->getKey(),
             'institution_id' => $institutionId,
@@ -224,7 +235,7 @@ final readonly class SyncPersonAffiliationsAction
             'joined_at' => array_key_exists('joined_at', $attributes) ? $attributes['joined_at'] : $existing?->getAttribute('joined_at'),
             'left_at' => array_key_exists('left_at', $attributes) ? $attributes['left_at'] : $existing?->getAttribute('left_at'),
             'is_primary' => (bool) ($attributes['is_primary'] ?? $existing?->getAttribute('is_primary') ?? false),
-        ], static fn (mixed $value): bool => $value !== null);
+        ];
     }
 
     /**

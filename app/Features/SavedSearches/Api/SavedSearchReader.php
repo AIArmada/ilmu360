@@ -11,7 +11,7 @@ interface SavedSearchReader
     /** @return list<SavedSearchSnapshot> */
     public function forOwner(string $ownerType, string $ownerId, ?int $limit = null): array;
 
-    /** @return iterable<SavedSearchSnapshot> */
+    /** @return iterable<SavedSearchSnapshot> Candidates ordered by owner ID, then search ID. */
     public function notificationCandidates(): iterable;
 
     public function find(string $id): ?SavedSearchSnapshot;

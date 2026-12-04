@@ -27,7 +27,7 @@ final readonly class AdminContributionRequestReviewService
 
     public function canReview(?User $actor = null): bool
     {
-        return $actor instanceof User && $actor->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $actor instanceof User && $actor->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     /**

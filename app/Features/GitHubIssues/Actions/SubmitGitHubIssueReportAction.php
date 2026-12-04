@@ -9,6 +9,8 @@ use App\Features\GitHubIssues\Api\GitHubIssueReporterContract;
 use App\Features\GitHubIssues\Api\GitHubIssueSubmissionData;
 use App\Features\GitHubIssues\Api\IntegrationFeedbackIdentity;
 use App\Features\GitHubIssues\Api\SubmitGitHubIssueReport;
+use App\Features\GitHubIssues\Exceptions\GitHubIssueReportingException;
+use App\Shared\Cache\WriteAttemptBudget;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 class SubmitGitHubIssueReportAction implements SubmitGitHubIssueReport
@@ -17,6 +19,7 @@ class SubmitGitHubIssueReportAction implements SubmitGitHubIssueReport
 
     public function __construct(
         private readonly GitHubIssueReporterContract $gitHubIssueReporter,
+        private readonly WriteAttemptBudget $budget,
     ) {}
 
     /**
@@ -24,6 +27,20 @@ class SubmitGitHubIssueReportAction implements SubmitGitHubIssueReport
      */
     public function handle(IntegrationFeedbackIdentity $actor, GitHubIssueSubmissionData $submission, string $transport, ?string $requestId = null): array
     {
+        if (! $this->gitHubIssueReporter->isEnabled()) {
+            throw new GitHubIssueReportingException('GitHub issue reporting is not enabled.', 503, 'github_issue_reporting_disabled');
+        }
+
+        if (! $this->gitHubIssueReporter->isConfigured()) {
+            throw new GitHubIssueReportingException('GitHub issue reporting is not configured correctly.', 503, 'github_issue_reporting_not_configured');
+        }
+
+        $retryAfter = $this->budget->consume('github-issue-report:'.$actor->id, 3, 3600);
+
+        if ($retryAfter !== null) {
+            throw new GitHubIssueReportingException('Issue submission limit reached. Try again later.', 429, 'github_issue_rate_limited', ['retry_after' => $retryAfter]);
+        }
+
         $title = '['.GitHubIssueReportContract::categoryLabel($submission->category).'] '.$submission->title;
         $body = $this->issueBody($actor, $submission, $transport, $requestId);
 

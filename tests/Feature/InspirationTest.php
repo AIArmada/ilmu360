@@ -1,7 +1,9 @@
 <?php
 
 use App\Features\Events\Models\Event;
+use App\Features\Inspirations\Actions\DeleteInspirationsAction;
 use App\Features\Inspirations\Actions\SaveInspirationAction;
+use App\Features\Inspirations\Actions\ToggleInspirationStatusAction;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\InspirationResource;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\Pages\CreateInspiration;
 use App\Features\Inspirations\EntryPoints\Filament\Resources\Inspirations\Pages\EditInspiration;
@@ -409,4 +411,125 @@ it('authorizes every inspiration before toggling its status through the bulk act
 
     expect((string) $allowed->fresh()->status)->toBe('inactive')
         ->and((string) $denied->fresh()->status)->toBe('active');
+});
+
+it('rejects invalid direct inspiration mutations without changing persisted content', function (array $invalid): void {
+    $inspiration = Inspiration::factory()->create(['title' => 'Original', 'source' => 'Original source', 'status' => 'active']);
+    $original = $inspiration->refresh()->getAttributes();
+
+    expect(fn () => app(SaveInspirationAction::class)->handle($invalid, $inspiration))
+        ->toThrow(ValidationException::class)
+        ->and($inspiration->fresh()->getAttributes())->toBe($original);
+})->with([
+    'unsupported status' => [['status' => 'unknown']],
+    'array status' => [['status' => ['active']]],
+    'array category' => [['category' => ['invalid']]],
+    'null title' => [['title' => null]],
+    'oversized title' => [['title' => str_repeat('a', 256)]],
+    'oversized source' => [['source' => str_repeat('a', 256)]],
+]);
+
+it('deletes only selected inspirations across ID batches even with malformed or duplicate IDs', function (): void {
+    $selected = Inspiration::factory()->count(501)->createQuietly();
+    $survivor = Inspiration::factory()->create();
+    $ids = $selected->map(static fn (Inspiration $inspiration): string => (string) $inspiration->getKey())->all();
+
+    app(DeleteInspirationsAction::class)->handle([...$ids, $ids[0], 'invalid-uuid']);
+
+    expect(Inspiration::query()->count())->toBe(1)
+        ->and(Inspiration::query()->whereKey($survivor->getKey())->exists())->toBeTrue();
+});
+
+it('toggles the current inspiration state once per selected identity', function (): void {
+    $inspiration = Inspiration::factory()->create(['status' => 'active']);
+    $stale = Inspiration::query()->findOrFail($inspiration->getKey());
+    $action = app(ToggleInspirationStatusAction::class);
+
+    $action->handleMany([$inspiration, $stale]);
+    expect((string) $inspiration->refresh()->status)->toBe('inactive');
+
+    $action->handle($stale);
+    expect((string) $inspiration->refresh()->status)->toBe('active');
+});
+
+it('rejects malformed inspiration administration identifiers before database lookup', function (): void {
+    $admin = app(App\Features\Inspirations\Api\InspirationAdminContract::class);
+
+    expect(fn () => $admin->defaultsFor('invalid'))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $admin->save([], 'invalid'))
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
+});
+
+it('does not report successful inspiration mutations when model events veto them', function (): void {
+    $inspiration = Inspiration::factory()->create(['title' => 'Original', 'status' => 'active']);
+    $original = $inspiration->fresh()->getAttributes();
+
+    Illuminate\Support\Facades\Event::listen('eloquent.saving: '.Inspiration::class, static fn (): bool => false);
+    Illuminate\Support\Facades\Event::listen('eloquent.deleting: '.Inspiration::class, static fn (): bool => false);
+
+    expect(fn () => app(SaveInspirationAction::class)->handle(['title' => 'Changed', 'clear_main' => true], $inspiration))
+        ->toThrow(RuntimeException::class, 'Inspiration was not persisted.')
+        ->and(fn () => app(SaveInspirationAction::class)->handle(['title' => 'New']))
+        ->toThrow(RuntimeException::class, 'Inspiration was not persisted.')
+        ->and(fn () => app(ToggleInspirationStatusAction::class)->handle($inspiration))
+        ->toThrow(RuntimeException::class, 'Inspiration status was not persisted.')
+        ->and(fn () => app(App\Features\Inspirations\Actions\DeleteInspirationAction::class)->handle($inspiration))
+        ->toThrow(RuntimeException::class, 'Inspiration was not deleted.')
+        ->and($inspiration->fresh()->getAttributes())->toBe($original);
+});
+
+it('rejects unsupported inspiration locales before any discovery cache fill', function (): void {
+    $cache = Mockery::mock(App\Shared\Cache\DiscoveryCache::class);
+    $cache->shouldNotReceive('remember');
+    $reader = new App\Features\Inspirations\Queries\DatabaseInspirationReader($cache);
+
+    foreach (range(1, 20) as $number) {
+        expect($reader->random('unsupported-'.$number))->toBeNull();
+    }
+
+    expect($reader->random(str_repeat('x', 1000)))->toBeNull();
+    $controller = new App\Features\Inspirations\EntryPoints\Http\RandomInspirationController($reader);
+
+    expect(fn () => $controller(Illuminate\Http\Request::create('/?locale[]=invalid')))
+        ->toThrow(ValidationException::class)
+        ->and(fn () => $controller(Illuminate\Http\Request::create('/?locale=unsupported')))
+        ->toThrow(ValidationException::class);
+});
+
+it('preserves the previous record and media when a replacement upload fails', function (): void {
+    $inspiration = Inspiration::factory()->create(['title' => 'Original title']);
+    $original = $inspiration->addMedia(UploadedFile::fake()->image('original.jpg'))->toMediaCollection('main');
+
+    expect(fn () => app(SaveInspirationAction::class)->handle([
+        'title' => 'Changed title',
+        'clear_main' => true,
+        'main' => UploadedFile::fake()->create('invalid.txt', 1, 'text/plain'),
+    ], $inspiration))->toThrow(Spatie\MediaLibrary\MediaCollections\Exceptions\FileUnacceptableForCollection::class)
+        ->and($inspiration->fresh()->title)->toBe('Original title')
+        ->and($inspiration->fresh()->getFirstMedia('main')?->getKey())->toBe($original->getKey());
+    Storage::disk($original->disk)->assertExists($original->getPathRelativeToRoot());
+});
+
+it('rolls back a Filament inspiration edit when the replacement media cannot be saved', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $this->seed(RoleSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $inspiration = Inspiration::factory()->create(['title' => 'Original Filament Inspiration']);
+    $original = $inspiration->addMedia(UploadedFile::fake()->image('original.jpg'))->toMediaCollection('main');
+
+    Spatie\MediaLibrary\MediaCollections\Models\Media::creating(static function (): never {
+        throw new RuntimeException('Replacement media persistence failed.');
+    });
+
+    $component = Livewire::actingAs($admin)
+        ->test(EditInspiration::class, ['record' => $inspiration->getRouteKey()])
+        ->fillForm(['title' => 'Must roll back'])
+        ->set('data.main', [TemporaryUploadedFile::fake()->image('replacement.jpg')]);
+
+    expect(fn () => $component->call('save'))->toThrow(RuntimeException::class, 'Replacement media persistence failed.')
+        ->and($inspiration->fresh()->title)->toBe('Original Filament Inspiration')
+        ->and($inspiration->fresh()->getFirstMedia('main')?->getKey())->toBe($original->getKey());
+    Storage::disk($original->disk)->assertExists($original->getPathRelativeToRoot());
 });

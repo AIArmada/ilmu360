@@ -8,6 +8,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Actions\Spaces\AttachInstitutionSpaceAction;
 use App\Features\Places\Actions\Spaces\DetachInstitutionSpaceAction;
 use App\Features\Places\Actions\Spaces\SaveSpaceAction;
+use App\Features\Places\Actions\Spaces\SyncInstitutionSpacesAction;
 use App\Features\Places\Api\SpaceEligibility;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages\EditSpace;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\RelationManagers\InstitutionsRelationManager;
@@ -299,8 +300,9 @@ it('routes space institution relation manager attach and detach through director
 });
 
 it('blocks deletion of spaces referenced by event locations', function (): void {
-    $user = Mockery::mock(User::class);
-    $user->shouldReceive('hasRole')->with('super_admin')->andReturnTrue();
+    $this->seed(RoleSeeder::class);
+    $user = User::factory()->create();
+    $user->assignRole('super_admin');
     $space = Space::factory()->create();
     $event = Event::factory()->create();
     $event->syncLocation(null, [(string) $space->getKey()]);
@@ -353,4 +355,50 @@ it('batches institution space links and preserves existing capacity overrides an
     }
 
     expect(DB::table('institution_space')->where('space_id', $spaceId)->pluck('institution_id')->all())->toBe([(string) $ids[2]]);
+});
+
+it('rolls back space edits when institution link validation fails', function (): void {
+    $institution = Institution::factory()->create();
+    $space = Space::factory()->create(['name' => 'Original Hall', 'venue_id' => null]);
+    $space->institutions()->attach($institution, ['capacity' => 80]);
+    $action = app(SaveSpaceAction::class);
+
+    foreach (['malformed', [(string) Str::uuid()]] as $links) {
+        expect(fn () => $action->handle(['name' => 'Changed Hall', 'institutions' => $links], $space->fresh()))
+            ->toThrow(ValidationException::class)
+            ->and($space->fresh()->name)->toBe('Original Hall')
+            ->and($space->institutions()->whereKey($institution->getKey())->firstOrFail()->pivot->capacity)->toBe(80);
+    }
+});
+
+it('refuses to assign a linked catalog space to a venue', function (): void {
+    $institution = Institution::factory()->create();
+    $venue = Venue::factory()->create();
+    $space = Space::factory()->create(['venue_id' => null]);
+    $space->institutions()->attach($institution);
+
+    expect(fn () => app(SaveSpaceAction::class)->handle(['venue_id' => (string) $venue->getKey()], $space))
+        ->toThrow(ValidationException::class)
+        ->and($space->fresh()->venue_id)->toBeNull()
+        ->and($space->institutions()->whereKey($institution->getKey())->exists())->toBeTrue();
+});
+
+it('rejects malformed space replacement keys without detaching existing institutions', function (): void {
+    $space = Space::factory()->create(['venue_id' => null]);
+    $institution = Institution::factory()->create();
+    $space->institutions()->attach($institution);
+
+    expect(fn () => app(SyncInstitutionSpacesAction::class)->handle($space, ['invalid-uuid' => 50]))
+        ->toThrow(ValidationException::class)
+        ->and($space->institutions()->whereKey($institution->getKey())->exists())->toBeTrue();
+});
+
+it('rejects malformed or missing venue identifiers before updating spaces', function (): void {
+    $space = Space::factory()->create(['venue_id' => null]);
+    $action = app(SaveSpaceAction::class);
+
+    foreach (['invalid', ['invalid'], (string) Str::uuid()] as $venueId) {
+        expect(fn () => $action->handle(['venue_id' => $venueId], $space))->toThrow(ValidationException::class)
+            ->and($space->refresh()->venue_id)->toBeNull();
+    }
 });

@@ -67,14 +67,16 @@ class UserDashboard extends Component
     #[Computed]
     public function summaryStats(): array
     {
-        $nowTimestamp = now(UserDateTimeFormatter::resolveTimezone())->getTimestamp();
-        $isUpcoming = static fn (PlannerEventCard $event): bool => $event->startsAt instanceof \Carbon\CarbonImmutable
-            && $event->startsAt->getTimestamp() >= $nowTimestamp;
+        return once(function (): array {
+            $reader = app(EventScheduleReads::class);
+            $ids = $this->plannerEngagementIds();
+            $from = now('UTC')->toIso8601String();
 
-        return [
-            'going_count' => $this->goingEvents()->filter($isUpcoming)->count(),
-            'saved_count' => $this->savedEvents()->filter($isUpcoming)->count(),
-        ];
+            return [
+                'going_count' => $reader->plannerMajlisCount([], $ids['going'], $from),
+                'saved_count' => $reader->plannerMajlisCount($ids['saved'], [], $from),
+            ];
+        });
     }
 
     /**
@@ -100,38 +102,46 @@ class UserDashboard extends Component
             ->whereNull('owner_type')
             ->whereNull('owner_id')
             ->where('status', RewardProgramStatus::Active->value)
-            ->orderBy('title')
-            ->orderBy('id')
-            ->get();
-        $publishedVersions = app(PublishedProgramVersions::class);
-
-        foreach ($programs as $program) {
-            if ($user->cannot('enroll', $program)) {
-                continue;
-            }
-
-            $eligibility = $publishedVersions->publishedVersion((string) $program->getKey())?->eligibility;
-
-            if (! is_array($eligibility) || ($eligibility['require_enrollment'] ?? false) !== true) {
-                continue;
-            }
-
-            $outcomes = $eligibility['outcomes'] ?? [];
-
-            if (! is_array($outcomes) || ! $this->hasBankedRewardOutcome($user, array_values($outcomes))) {
-                continue;
-            }
-
-            if (RewardEnrollment::query()
-                ->where('program_id', $program->getKey())
+            ->whereNotIn('id', RewardEnrollment::query()
                 ->where('member_type', $user->getMorphClass())
                 ->where('member_id', $user->getKey())
                 ->where('status', 'active')
-                ->exists()) {
-                continue;
-            }
+                ->select('program_id'))
+            ->orderBy('title')
+            ->orderBy('id')
+            ->lazy(100);
+        $publishedVersions = app(PublishedProgramVersions::class);
+        $outcomeResults = [];
 
-            return $program;
+        foreach ($programs->chunk(100) as $batch) {
+            $versions = $publishedVersions->publishedVersions(array_values($batch->map(static fn (RewardProgram $program): string => (string) $program->getKey())->all()));
+
+            foreach ($batch as $program) {
+                if ($user->cannot('enroll', $program)) {
+                    continue;
+                }
+
+                $eligibility = ($versions[(string) $program->getKey()] ?? null)?->eligibility;
+                $outcomes = is_array($eligibility) && ($eligibility['require_enrollment'] ?? false) === true
+                    ? ($eligibility['outcomes'] ?? [])
+                    : [];
+
+                if (! is_array($outcomes)) {
+                    continue;
+                }
+
+                foreach ($outcomes as $outcome) {
+                    if (! is_string($outcome)) {
+                        continue;
+                    }
+
+                    $outcomeResults[$outcome] ??= $this->hasBankedRewardOutcome($user, [$outcome]);
+
+                    if ($outcomeResults[$outcome]) {
+                        return $program;
+                    }
+                }
+            }
         }
 
         return null;
@@ -265,14 +275,8 @@ class UserDashboard extends Component
     #[Computed]
     public function recommendedEvent(): ?PlannerEventCard
     {
-        /** @var list<string> $excludedEventIds */
-        $excludedEventIds = $this->savedEvents()
-            ->pluck('id')
-            ->merge($this->goingEvents()->pluck('id'))
-            ->filter(fn (mixed $id): bool => is_string($id) && $id !== '')
-            ->unique()
-            ->values()
-            ->all();
+        $ids = $this->plannerEngagementIds();
+        $excludedEventIds = array_values(array_unique([...$ids['saved'], ...$ids['going']]));
 
         /** @var ?PlannerEventCard $event */
         $event = app(EventScheduleReads::class)->recommendedPlannerEventCard(
@@ -516,12 +520,11 @@ class UserDashboard extends Component
     #[Computed]
     public function nextAgendaItem(): ?array
     {
-        $upcomingAgenda = $this->upcomingAgenda();
+        $ids = $this->plannerEngagementIds();
+        $result = app(EventScheduleReads::class)->plannerMajlisPage($ids['saved'], $ids['going'], 1, 1, now('UTC')->toIso8601String());
+        $first = $result['items'][0] ?? null;
 
-        /** @var array<string, mixed>|null $item */
-        $item = $upcomingAgenda->first();
-
-        return $item;
+        return $first !== null ? $this->agendaEntry($first['event'], $first['roles']) : null;
     }
 
     /**
@@ -530,12 +533,14 @@ class UserDashboard extends Component
     #[Computed]
     public function paginatedAgenda(): LengthAwarePaginator
     {
-        $nextAgendaItem = $this->nextAgendaItem();
-        $agendaPreview = $nextAgendaItem
-            ? $this->upcomingAgenda()->slice(1)->values()
-            : $this->upcomingAgenda();
+        $ids = $this->plannerEngagementIds();
+        $result = app(EventScheduleReads::class)->plannerMajlisPage(
+            $ids['saved'], $ids['going'], $this->getPage('agenda_page'), self::AGENDA_PER_PAGE,
+            now('UTC')->toIso8601String(), skip: 1,
+        );
+        $items = array_values(array_map(fn (array $item): array => $this->agendaEntry($item['event'], $item['roles']), $result['items']));
 
-        return $this->paginateCollection($agendaPreview, self::AGENDA_PER_PAGE, 'agenda_page');
+        return $this->plannerPaginator($items, $result['total'], self::AGENDA_PER_PAGE, 'agenda_page');
     }
 
     /**
@@ -544,7 +549,12 @@ class UserDashboard extends Component
     #[Computed]
     public function paginatedGoingEvents(): LengthAwarePaginator
     {
-        return $this->paginateCollection($this->goingEvents(), self::PLANNER_BUCKET_PER_PAGE, 'going_page');
+        $ids = $this->plannerEngagementIds();
+        $result = app(EventScheduleReads::class)->plannerMajlisPage(
+            [], $ids['going'], $this->getPage('going_page'), self::PLANNER_BUCKET_PER_PAGE, upcomingFirst: true,
+        );
+
+        return $this->plannerPaginator(array_column($result['items'], 'event'), $result['total'], self::PLANNER_BUCKET_PER_PAGE, 'going_page');
     }
 
     /**
@@ -580,7 +590,9 @@ class UserDashboard extends Component
     #[Computed]
     public function paginatedRegisteredEvents(): LengthAwarePaginator
     {
-        return $this->paginateCollection($this->registeredEvents(), self::PLANNER_BUCKET_PER_PAGE, 'registered_page');
+        $result = app(RegistrationLookup::class)->plannerRegistrationPage((string) $this->user()->getKey(), $this->getPage('registered_page'), self::PLANNER_BUCKET_PER_PAGE);
+
+        return $this->plannerPaginator($result['items'], $result['total'], self::PLANNER_BUCKET_PER_PAGE, 'registered_page');
     }
 
     /**
@@ -589,19 +601,28 @@ class UserDashboard extends Component
     #[Computed]
     public function paginatedSavedEvents(): LengthAwarePaginator
     {
-        return $this->paginateCollection($this->savedEvents(), self::PLANNER_BUCKET_PER_PAGE, 'saved_page');
+        $ids = $this->plannerEngagementIds();
+        $result = app(EventScheduleReads::class)->plannerMajlisPage(
+            $ids['saved'], [], $this->getPage('saved_page'), self::PLANNER_BUCKET_PER_PAGE, upcomingFirst: true,
+        );
+
+        return $this->plannerPaginator(array_column($result['items'], 'event'), $result['total'], self::PLANNER_BUCKET_PER_PAGE, 'saved_page');
     }
 
     /**
-     * @return LengthAwarePaginator<int, array<string, mixed>>
+     * @return LengthAwarePaginator<int, array{event: array{id: string, title: string|null, url: string|null}, created_at: string|null, notes: string|null}>
      */
     #[Computed]
     public function paginatedSubmittedEvents(): LengthAwarePaginator
     {
-        /** @var Collection<int, array<string, mixed>> $submittedEntries */
-        $submittedEntries = $this->submittedEvents();
+        $result = app(EventSubmissions::class)->plannerSubmissionPage((string) $this->user()->getKey(), $this->getPage('submitted_page'), self::SUBMITTED_PER_PAGE);
+        $items = array_values(array_map(static fn (EventSubmissionCard $submission): array => [
+            'event' => ['id' => $submission->eventId, 'title' => $submission->eventTitle, 'url' => $submission->eventUrl],
+            'created_at' => $submission->createdAt,
+            'notes' => $submission->notes,
+        ], $result['items']));
 
-        return $this->paginateCollection($submittedEntries, self::SUBMITTED_PER_PAGE, 'submitted_page');
+        return $this->plannerPaginator($items, $result['total'], self::SUBMITTED_PER_PAGE, 'submitted_page');
     }
 
     /**
@@ -610,7 +631,9 @@ class UserDashboard extends Component
     #[Computed]
     public function paginatedRecentCheckins(): LengthAwarePaginator
     {
-        return $this->paginateCollection($this->recentCheckins(), self::CHECKINS_PER_PAGE, 'checkins_page');
+        $result = app(RegistrationLookup::class)->plannerCheckInPage((string) $this->user()->getKey(), $this->getPage('checkins_page'), self::CHECKINS_PER_PAGE);
+
+        return $this->plannerPaginator($result['items'], $result['total'], self::CHECKINS_PER_PAGE, 'checkins_page');
     }
 
     public function render(): View
@@ -908,7 +931,7 @@ class UserDashboard extends Component
      */
     private function hasBankedRewardOutcome(User $user, array $outcomes): bool
     {
-        $summary = app(ShareTrackingAnalytics::class)->summaryForAccount($user);
+        $summary = once(fn (): array => $this->dakwahSummary());
 
         if (in_array('signup', $outcomes, true) && $summary['signups'] > 0) {
             return true;
@@ -919,11 +942,7 @@ class UserDashboard extends Component
                 return true;
             }
 
-            $registrationTransitions = collect(app(RegistrationLookup::class)->confirmedRegistrationIdsForAccount((string) $user->getKey()))
-                ->map(static fn (string $id): string => 'registration:'.$id)
-                ->all();
-
-            if ($registrationTransitions !== [] && app(SourceReceiptReader::class)->hasForSourceTransitions('event_registration', array_values($registrationTransitions))) {
+            if ($this->hasReceiptForTransitions('event_registration', 'registration:', app(RegistrationLookup::class)->confirmedRegistrationIdsIterator((string) $user->getKey()))) {
                 return true;
             }
         }
@@ -932,11 +951,65 @@ class UserDashboard extends Component
             return false;
         }
 
-        $checkinTransitions = collect(app(RegistrationLookup::class)->checkInTransitionIdsForAccount((string) $user->getKey()))
-            ->map(static fn (string $id): string => 'checkin:'.$id)
-            ->all();
+        return $this->hasReceiptForTransitions('event_checkin', 'checkin:', app(RegistrationLookup::class)->checkInTransitionIdsIterator((string) $user->getKey()));
+    }
 
-        return $checkinTransitions !== [] && app(SourceReceiptReader::class)->hasForSourceTransitions('event_checkin', array_values($checkinTransitions));
+    /** @param iterable<string> $ids */
+    private function hasReceiptForTransitions(string $outcome, string $prefix, iterable $ids): bool
+    {
+        $reader = app(SourceReceiptReader::class);
+        $batch = [];
+
+        foreach ($ids as $id) {
+            $batch[] = $prefix.$id;
+
+            if (count($batch) === 500) {
+                if ($reader->hasForSourceTransitions($outcome, $batch)) {
+                    return true;
+                }
+
+                $batch = [];
+            }
+        }
+
+        return $batch !== [] && $reader->hasForSourceTransitions($outcome, $batch);
+    }
+
+    /** @return array{saved: list<string>, going: list<string>} */
+    private function plannerEngagementIds(): array
+    {
+        return once(function (): array {
+            $accountId = (string) $this->user()->getKey();
+            $engagement = app(EventEngagement::class);
+
+            return ['saved' => $engagement->savedEventIds($accountId), 'going' => $engagement->goingEventIds($accountId)];
+        });
+    }
+
+    /**
+     * @template TItem
+     *
+     * @param  list<TItem>  $items
+     * @return LengthAwarePaginator<int, TItem>
+     */
+    private function plannerPaginator(array $items, int $total, int $perPage, string $pageName): LengthAwarePaginator
+    {
+        return new Paginator($items, $total, $perPage, $this->getPage($pageName), ['path' => request()->url(), 'pageName' => $pageName])
+            ->appends(collect(request()->query())->except($pageName)->all());
+    }
+
+    /**
+     * @param  list<string>  $roles
+     * @return array<string, mixed>
+     */
+    private function agendaEntry(PlannerEventCard $event, array $roles): array
+    {
+        $entries = [];
+        foreach ($roles as $role) {
+            $this->mergeEventIntoCalendarEntries($entries, $event, $role);
+        }
+
+        return array_first($entries) ?? [];
     }
 
     protected function translatedEventWorkflowStatusLabel(string $status): string

@@ -21,7 +21,7 @@ class RewardPayeePolicy
 
     public function view(AccountActor $user, RewardPayee $payee): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -31,7 +31,7 @@ class RewardPayeePolicy
 
     public function verify(AccountActor $user, ?RewardPayee $payee = null): bool
     {
-        if (! $user->hasAnyRole(['super_admin', 'admin'])) {
+        if (! $user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return false;
         }
 

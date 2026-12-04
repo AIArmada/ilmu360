@@ -22,5 +22,6 @@ final readonly class SubmitMembershipApplicationInput
         public string $justification,
         public array $meta = [],
         public array $evidenceFiles = [],
+        public ?string $profilePhone = null,
     ) {}
 }

@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\States\Active;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Features\ShareTracking\Api\MemberAffiliateProfileResult;
 use App\Features\ShareTracking\Api\MemberAffiliateProfileWriter;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
@@ -69,10 +70,13 @@ final readonly class EnsureMemberAffiliateProfileAction implements MemberAffilia
 
     private function findAffiliateForOwner(string $ownerType, string $ownerId): ?Affiliate
     {
+        $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
+
         return Affiliate::query()
-            ->where('owner_type', $ownerType)
-            ->where('owner_id', $ownerId)
-            ->get()
+            ->where($config->ownerTypeColumn, $ownerType)
+            ->where($config->ownerIdColumn, $ownerId)
+            ->orderBy('id')
+            ->cursor()
             ->first(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
                 $affiliate,
                 $ownerType,
@@ -95,7 +99,9 @@ final readonly class EnsureMemberAffiliateProfileAction implements MemberAffilia
             'metadata' => $metadata,
             'purpose' => ShareTrackingProfile::PURPOSE_SHARE_MEMBER,
         ]);
-        $affiliate->save();
+        if (! $affiliate->save()) {
+            throw new \RuntimeException('Persistence was vetoed.');
+        }
     }
 
     private function createCanonicalAffiliateForOwner(Model $owner, string $ownerType, string $ownerId, string $name, ?string $email): MemberAffiliateProfileResult
@@ -120,7 +126,9 @@ final readonly class EnsureMemberAffiliateProfileAction implements MemberAffilia
                 ]);
 
                 $affiliate->assignOwner($owner);
-                $affiliate->save();
+                if (! $affiliate->save()) {
+                    throw new \RuntimeException('Persistence was vetoed.');
+                }
 
                 return new MemberAffiliateProfileResult((string) $affiliate->getKey(), true);
             }, 1);

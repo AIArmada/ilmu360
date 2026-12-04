@@ -242,7 +242,7 @@ class ViewAppFeedback extends ViewRecord
             ->schema([
                 Textarea::make('internal_notes')
                     ->label(__('app-feedback.admin.internal_notes'))
-                    ->maxLength(5000)
+                    ->maxLength(UpdateAppFeedbackInternalNotesAction::MAX_LENGTH)
                     ->rows(5),
             ])
             ->fillForm(fn (): array => [

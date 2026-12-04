@@ -8,6 +8,7 @@ use App\Features\Inspirations\Api\InspirationCard;
 use App\Features\Inspirations\Api\InspirationReader;
 use App\Features\Inspirations\Enums\InspirationCategory;
 use App\Features\Inspirations\Models\Inspiration;
+use App\Features\Inspirations\Support\InspirationLocales;
 use App\Shared\Cache\DiscoveryCache;
 
 final readonly class DatabaseInspirationReader implements InspirationReader
@@ -16,8 +17,14 @@ final readonly class DatabaseInspirationReader implements InspirationReader
 
     public function random(?string $locale = null): ?InspirationCard
     {
-        $localeKey = trim((string) ($locale ?? app()->getLocale()));
-        $localeKey = $localeKey !== '' ? $localeKey : 'default';
+        $locale ??= app()->getLocale();
+        $locale = trim($locale);
+
+        if (! InspirationLocales::supports($locale)) {
+            return null;
+        }
+
+        $localeKey = $locale;
         $versionKey = config('discovery.cache.versions.inspirations', 'discovery:v:inspirations');
 
         /** @var list<string> $ids */
@@ -41,6 +48,8 @@ final readonly class DatabaseInspirationReader implements InspirationReader
         $selectedId = $ids[array_rand($ids)];
         $inspiration = Inspiration::query()
             ->with('media')
+            ->active()
+            ->forLocale($locale)
             ->find($selectedId);
 
         if (! $inspiration instanceof Inspiration) {

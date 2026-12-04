@@ -75,7 +75,7 @@ it('resolves report subjects through the shared contract', function () {
         ->and(app(ReportSubjectResolver::class)->exists('event', (string) $event->getKey()))->toBeTrue();
 });
 
-it('deletes selected reports once through model lifecycle events while ignoring missing ids', function (): void {
+it('deletes selected reports once through model lifecycle events while ignoring missing or malformed ids', function (): void {
     $reports = Report::factory()->count(3)->create();
     $ids = $reports->modelKeys();
     $deleted = [];
@@ -84,9 +84,90 @@ it('deletes selected reports once through model lifecycle events while ignoring 
         $deleted[] = (string) $report->getKey();
     });
 
-    app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), $ids[1], $ids[0]]);
+    app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), 'invalid-uuid', $ids[1], $ids[0]]);
 
     expect($deleted)->toBe([$ids[0], $ids[1]])
         ->and(Report::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
         ->and(Report::query()->whereKey($ids[2])->exists())->toBeTrue();
+});
+
+it('rejects malformed report subject IDs before querying the database', function (): void {
+    $subjects = app(ReportSubjectResolver::class);
+
+    foreach ($subjects->validKeys() as $type) {
+        expect($subjects->find($type, 'invalid-uuid'))->toBeNull()
+            ->and($subjects->exists($type, 'invalid-uuid'))->toBeFalse();
+    }
+});
+
+it('resolves selected report subjects across bounded identifier batches', function (): void {
+    $institution = Institution::factory()->create();
+    $id = (string) $institution->getKey();
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+    $subjects = app(ReportSubjectResolver::class)->findMany('institution', [...$ids, $id, $id, 'invalid-uuid']);
+
+    expect(array_keys($subjects))->toBe([$id]);
+});
+
+it('allows optional report descriptions and resolution notes to be cleared', function (): void {
+    $report = Report::factory()->create([
+        'message' => 'Original description',
+        'resolution' => 'Original resolution',
+    ]);
+
+    $report->fill(['description' => null, 'resolution_note' => null])->save();
+
+    expect($report->refresh()->description)->toBeNull()
+        ->and($report->resolution_note)->toBeNull()
+        ->and($report->getRawOriginal('message'))->toBeNull()
+        ->and($report->getRawOriginal('resolution'))->toBeNull();
+});
+
+it('rejects malformed report updates rather than silently clearing stored values', function (string $field, mixed $value): void {
+    $institution = Institution::factory()->create();
+    $report = Report::factory()->create([
+        'entity_type' => 'institution',
+        'entity_id' => $institution->getKey(),
+        'report_type' => 'wrong_info',
+        'message' => 'Preserve this description',
+        'resolution' => 'Preserve this resolution',
+        'status' => Report::STATUS_OPEN,
+    ]);
+
+    expect(fn () => app(App\Features\Reports\Actions\SaveReportAction::class)->handle([$field => $value], $report))
+        ->toThrow(Illuminate\Validation\ValidationException::class)
+        ->and($report->refresh()->description)->toBe('Preserve this description')
+        ->and($report->resolution_note)->toBe('Preserve this resolution');
+})->with([
+    ['description', ['invalid']],
+    ['resolution_note', true],
+    ['description', str_repeat('a', 2001)],
+    ['reporter_id', ['invalid']],
+    ['handled_by', false],
+    ['entity_id', null],
+    ['category', null],
+]);
+
+it('rejects vetoed report persistence and deletion', function (): void {
+    $report = Report::factory()->create(['status' => Report::STATUS_OPEN]);
+    $lifecycle = app(App\Features\Reports\Contracts\ReportLifecycle::class);
+
+    EventFacade::listen('eloquent.saving: '.Report::class, static fn (): bool => false);
+    expect(fn () => $lifecycle->transition($report, 'triaged'))->toThrow(RuntimeException::class, 'Report was not persisted.')
+        ->and($report->refresh()->getRawOriginal('status'))->toBe('open');
+
+    EventFacade::listen('eloquent.deleting: '.Report::class, static fn (): bool => false);
+    expect(fn () => $lifecycle->delete($report))->toThrow(RuntimeException::class, 'Report was not deleted.')
+        ->and(Report::query()->whereKey($report->getKey())->exists())->toBeTrue();
+});
+
+it('ignores malformed report account identifiers before UUID queries', function (): void {
+    $report = Report::factory()->create();
+    $lifecycle = app(App\Features\Reports\Contracts\ReportLifecycle::class);
+    $lifecycle->detachReporter($report, 'invalid');
+    $lifecycle->detachHandler($report, 'invalid');
+    $lifecycle->restoreReporterLinks($report, 'invalid', [(string) $report->getKey()]);
+    $lifecycle->restoreHandlerLinks($report, 'invalid', [(string) $report->getKey()]);
+
+    expect($report->refresh()->exists)->toBeTrue();
 });

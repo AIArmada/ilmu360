@@ -11,11 +11,11 @@ class SlugRedirectPolicy
 {
     public function delete(AccountActor $user, SlugRedirect $redirect): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function deleteAny(AccountActor $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 }

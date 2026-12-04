@@ -2,7 +2,7 @@
 
 namespace App\Features\Identity\EntryPoints\Http;
 
-use App\Features\Events\Api\GuestSubmissionClaims;
+use App\Features\Identity\Actions\RecordSuccessfulLoginAction;
 use App\Features\Identity\Actions\ResolveSocialiteUserAction;
 use App\Features\Identity\Api\AccountProfile;
 use App\Features\Identity\Api\GuestSubmissionNotice;
@@ -11,14 +11,17 @@ use App\Features\Identity\Api\SignupAttributionWorkflow;
 use App\Features\Identity\Persistence\OAuthTransactionStore;
 use App\Features\Identity\Support\SocialiteProviderConfiguration;
 use App\Features\ShareTracking\Api\SignupRecorder;
+use App\Models\User;
 use App\Shared\Auth\AccountDirectory;
 use App\Shared\Auth\IntendedRedirect;
 use App\Shared\ShareTracking\ShareRequestContext;
-use App\Shared\Signals\SignalRecorder;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use Laravel\Fortify\Events\TwoFactorAuthenticationChallenged;
+use Laravel\Fortify\Features;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider as OAuthTwoProvider;
 use Symfony\Component\HttpFoundation\RedirectResponse;
@@ -90,10 +93,8 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'unconfigured');
         }
 
-        $transaction = OAuthTransactionStore::consumeState(
-            (string) request()->input('state', ''),
-            $provider
-        );
+        $state = request()->input('state');
+        $transaction = is_string($state) ? OAuthTransactionStore::consumeState($state, $provider) : null;
 
         if ($transaction === null) {
             return $this->loginErrorRedirect($provider, 'expired', ['reason' => 'state_invalid']);
@@ -123,27 +124,30 @@ class SocialiteController extends Controller
         } catch (\Throwable $exception) {
             return $this->loginErrorRedirect($provider, 'failed', [
                 'exception' => $exception::class,
-                'message' => $exception->getMessage(),
             ]);
         }
 
         // The signup source and its attributed-or-unattributed receipt
         // freeze in one transaction: a failure after user creation must
         // never leave a receipt-less account open to late credit.
-        $result = DB::transaction(function () use ($resolveSocialiteUserAction, $provider, $socialUser, $transaction, $signupAttribution, $signupRecorder): array {
-            $resolved = $resolveSocialiteUserAction->handle($provider, $socialUser);
+        try {
+            $result = DB::transaction(function () use ($resolveSocialiteUserAction, $provider, $socialUser, $transaction, $signupAttribution, $signupRecorder): array {
+                $resolved = $resolveSocialiteUserAction->handle($provider, $socialUser);
 
-            if ($resolved['created_account']) {
-                $signupAttribution->recordForNewAccount(
-                    $resolved['profile']->id,
-                    $transaction['signup_attribution_context'],
-                    true,
-                );
-                $signupRecorder->recordSignup($resolved['profile']->id, ShareRequestContext::current());
-            }
+                if ($resolved['created_account']) {
+                    $signupAttribution->recordForNewAccount(
+                        $resolved['profile']->id,
+                        $transaction['signup_attribution_context'],
+                        true,
+                    );
+                    $signupRecorder->recordSignup($resolved['profile']->id, ShareRequestContext::current());
+                }
 
-            return $resolved;
-        });
+                return $resolved;
+            });
+        } catch (ValidationException) {
+            return $this->loginErrorRedirect($provider, 'failed', ['reason' => 'account_link_rejected']);
+        }
         $profile = $result['profile'];
         $createdAccount = $result['created_account'];
 
@@ -167,9 +171,9 @@ class SocialiteController extends Controller
             );
         }
 
-        $this->loginUser($profile, $provider, $createdAccount);
+        $this->setIntendedRedirect($transaction['intended']);
 
-        return redirect()->intended(route('home'));
+        return $this->loginUser($profile, $provider, $createdAccount);
     }
 
     /**
@@ -184,10 +188,8 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'unconfigured');
         }
 
-        $handoff = OAuthTransactionStore::consumeHandoff(
-            (string) request()->input('token', ''),
-            $provider
-        );
+        $token = request()->input('token');
+        $handoff = is_string($token) ? OAuthTransactionStore::consumeHandoff($token, $provider) : null;
 
         if ($handoff === null) {
             return $this->loginErrorRedirect($provider, 'expired', ['reason' => 'handoff_invalid']);
@@ -208,22 +210,9 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'failed', ['reason' => 'user_missing']);
         }
 
-        $this->loginUser($profile, $provider, $handoff['created_account']);
+        $this->setIntendedRedirect($handoff['intended']);
 
-        $sessionIntended = session('url.intended');
-        $sessionIntended = is_string($sessionIntended) ? $sessionIntended : null;
-
-        // Prefer the flow's intended destination, fall back to a destination
-        // the session already held (e.g. from a protected page), then home.
-        $intended = IntendedRedirect::sanitize($handoff['intended'])
-            ?? IntendedRedirect::sanitize($sessionIntended)
-            ?? route('home');
-
-        // Consume any intended URL left by the redirect step, mirroring
-        // redirect()->intended() in the same-host flow.
-        request()->session()->forget('url.intended');
-
-        return redirect()->to($intended);
+        return $this->loginUser($profile, $provider, $handoff['created_account']);
     }
 
     /**
@@ -290,27 +279,51 @@ class SocialiteController extends Controller
         };
     }
 
-    private function loginUser(AccountProfile $profile, string $provider, bool $createdAccount): void
+    private function setIntendedRedirect(?string $intended): void
     {
-        Auth::loginUsingId($profile->id, remember: true);
-        app(SignalRecorder::class)->record(
-            eventName: 'auth.login',
-            eventCategory: 'auth',
-            actorId: $profile->id,
-            properties: [
-                'method' => $provider,
-                'created_account' => $createdAccount,
-            ],
-            request: request(),
-        );
+        $sessionIntended = session('url.intended');
+        $sessionIntended = is_string($sessionIntended) ? $sessionIntended : null;
 
-        GuestSubmissionNotice::flash(
-            app(GuestSubmissionClaims::class)->claimForAccount($profile->id)
-        );
+        request()->session()->put('url.intended', IntendedRedirect::sanitize($intended)
+            ?? IntendedRedirect::sanitize($sessionIntended)
+            ?? route('home'));
+    }
+
+    private function loginUser(AccountProfile $profile, string $provider, bool $createdAccount): RedirectResponse
+    {
+        $user = User::query()->findOrFail($profile->id);
+        $session = request()->session();
+
+        if (Features::enabled(Features::twoFactorAuthentication()) && $user->hasEnabledTwoFactorAuthentication()) {
+            if (Auth::check()) {
+                Auth::logout();
+            }
+
+            $session->regenerate();
+            $session->put([
+                'login.id' => $user->getKey(),
+                'login.remember' => true,
+            ]);
+
+            TwoFactorAuthenticationChallenged::dispatch($user);
+            $session->put('login.socialite', [
+                'account_id' => $profile->id,
+                'provider' => $provider,
+                'created_account' => $createdAccount,
+            ]);
+
+            return redirect()->route('two-factor.login');
+        }
+
+        $session->forget(['login.id', 'login.remember', 'login.socialite']);
+        Auth::login($user, remember: true);
+        GuestSubmissionNotice::flash(app(RecordSuccessfulLoginAction::class)->handle($user, request(), $provider, $createdAccount));
 
         Log::info('Socialite sign-in completed', [
             'provider' => $provider,
             'created_account' => $createdAccount,
         ]);
+
+        return redirect()->intended(route('home'));
     }
 }

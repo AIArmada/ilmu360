@@ -7,7 +7,9 @@ namespace App\Features\Events\Actions\Authoring;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Catalog\Models\EventRole;
 use App\Features\Events\Support\EventModel;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Owns the primary organizer involvement row behind Event::setPrimaryOrganizer.
@@ -16,8 +18,19 @@ final readonly class SyncEventOrganizerAction
 {
     public function handle(string $eventId, ?string $organizerType, ?string $organizerId): void
     {
-        EventModel::query('event')->withoutOwnerScope()->findOrFail($eventId);
+        if (($organizerType === null) !== ($organizerId === null)
+            || ($organizerId !== null && ! Str::isUuid($organizerId))) {
+            throw ValidationException::withMessages(['organizer' => 'Select a valid organizer.']);
+        }
 
+        DB::transaction(function () use ($eventId, $organizerType, $organizerId): void {
+            EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            $this->syncLocked($eventId, $organizerType, $organizerId);
+        });
+    }
+
+    private function syncLocked(string $eventId, ?string $organizerType, ?string $organizerId): void
+    {
         $involvement = EventInvolvement::query()
             ->where('event_id', $eventId)
             ->whereNull('event_occurrence_id')
@@ -27,7 +40,9 @@ final readonly class SyncEventOrganizerAction
             ->first();
 
         if ($organizerType === null || $organizerId === null) {
-            $involvement?->delete();
+            if ($involvement !== null && ! $involvement->delete()) {
+                throw new \RuntimeException('Organizer involvement deletion was vetoed.');
+            }
 
             return;
         }
@@ -52,7 +67,9 @@ final readonly class SyncEventOrganizerAction
             $involvement->fill($attributes);
 
             if ($involvement->isDirty()) {
-                $involvement->save();
+                if (! $involvement->save()) {
+                    throw new \RuntimeException('Organizer involvement save was vetoed.');
+                }
             }
 
             return;
@@ -60,6 +77,8 @@ final readonly class SyncEventOrganizerAction
 
         $involvement = new EventInvolvement($attributes);
         $involvement->{$involvement->getKeyName()} = (string) Str::uuid();
-        $involvement->save();
+        if (! $involvement->save()) {
+            throw new \RuntimeException('Organizer involvement save was vetoed.');
+        }
     }
 }

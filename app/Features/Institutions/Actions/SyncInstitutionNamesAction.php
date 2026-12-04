@@ -8,6 +8,7 @@ use App\Features\Institutions\Api\Enums\InstitutionNameType;
 use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
 final readonly class SyncInstitutionNamesAction
 {
@@ -25,32 +26,51 @@ final readonly class SyncInstitutionNamesAction
                 throw new \InvalidArgumentException('Institution names must be structured rows.');
             }
 
-            $rows[$index] = $name;
-        }
+            $fullName = $name['full_name'] ?? null;
+            $type = $name['name_type'] ?? InstitutionNameType::Nickname;
+            $language = $name['language_code'] ?? 'ms';
 
-        $institutionId = (string) $institution->getKey();
-
-        InstitutionName::query()
-            ->where('institution_id', $institutionId)
-            ->delete();
-
-        $primarySelected = false;
-
-        foreach ($rows as $i => $name) {
-            $isPrimary = (bool) ($name['is_primary'] ?? $i === 0) && ! $primarySelected;
-
-            if ($isPrimary) {
-                $primarySelected = true;
+            if (! is_string($fullName) || trim($fullName) === '' || mb_strlen(trim($fullName)) > 255
+                || (! $type instanceof InstitutionNameType && (! is_string($type) || InstitutionNameType::tryFrom($type) === null))
+                || ! is_string($language) || trim($language) === '' || mb_strlen(trim($language)) > 10) {
+                throw ValidationException::withMessages(["names.{$index}" => __('The institution name is invalid.')]);
             }
 
-            InstitutionName::query()->create([
-                'institution_id' => $institutionId,
-                'name_type' => $name['name_type'] ?? InstitutionNameType::Nickname,
-                'full_name' => trim((string) ($name['full_name'] ?? '')),
-                'language_code' => $name['language_code'] ?? 'ms',
-                'is_primary' => $isPrimary,
-            ]);
+            $rows[] = [
+                ...$name,
+                'full_name' => trim($fullName),
+                'name_type' => $type,
+                'language_code' => trim($language),
+            ];
         }
+
+        $institution->getConnection()->transaction(function () use ($institution, $rows): void {
+            $locked = $institution->newQuery()->whereKey($institution->getKey())->lockForUpdate()->firstOrFail();
+            $institutionId = (string) $locked->getKey();
+
+            InstitutionName::query()
+                ->where('institution_id', $institutionId)
+                ->delete();
+
+            $primarySelected = false;
+
+            foreach ($rows as $i => $name) {
+                $isPrimary = (bool) ($name['is_primary'] ?? $i === 0) && ! $primarySelected;
+
+                if ($isPrimary) {
+                    $primarySelected = true;
+                }
+
+                InstitutionName::query()->create([
+                    'institution_id' => $institutionId,
+                    'name_type' => $name['name_type'] ?? InstitutionNameType::Nickname,
+                    'full_name' => $name['full_name'],
+                    'language_code' => $name['language_code'] ?? 'ms',
+                    'is_primary' => $isPrimary,
+                ]);
+            }
+
+        });
 
         $institution->unsetRelation('names');
     }

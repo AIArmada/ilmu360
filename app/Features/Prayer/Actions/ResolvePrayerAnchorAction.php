@@ -44,6 +44,52 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
      */
     private array $liveMonthlyMemo = [];
 
+    /** @var array<string, mixed>|null */
+    private ?array $previewReads = null;
+
+    /**
+     * @param  list<PrayerReference>  $references
+     * @return array<string, array{clock: string, instant: string, source: string, fetched_at: string, stale: bool}|null>
+     */
+    public function handleMany(PrayerQuery $query, array $references, bool $allowLive = false): array
+    {
+        $resolver = clone $this;
+        $resolver->previewReads = [];
+        $resolver->liveDailyMemo = [];
+        $resolver->liveMonthlyMemo = [];
+        $anchors = [];
+
+        foreach ($references as $reference) {
+            if (! array_key_exists($reference->value, $anchors)) {
+                $anchors[$reference->value] = $resolver->handle($query, $reference, $allowLive);
+            }
+        }
+
+        return $anchors;
+    }
+
+    /**
+     * @template T
+     *
+     * @param  \Closure(): T  $read
+     * @return T
+     */
+    private function readOnce(string $key, \Closure $read): mixed
+    {
+        if ($this->previewReads === null) {
+            return $read();
+        }
+
+        if (! array_key_exists($key, $this->previewReads)) {
+            $this->previewReads[$key] = $read();
+        }
+
+        /** @var T $value */
+        $value = $this->previewReads[$key];
+
+        return $value;
+    }
+
     public function __construct(
         private readonly PrayerProviderRegistry $registry,
         private readonly PrayerTimesCache $cache,
@@ -72,7 +118,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
         $zone = strtoupper((string) $query->zone);
         $yearMonth = substr($query->date, 0, 7);
 
-        $fresh = $this->cache->getMonthly($zone, $yearMonth, $query->countryCode);
+        $fresh = $this->readOnce('monthly:fresh', fn () => $this->cache->getMonthly($zone, $yearMonth, $query->countryCode));
 
         if (isset($fresh[$query->date])) {
             return $this->clock($fresh[$query->date], $reference, $query->timezone, false);
@@ -81,7 +127,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
         // A failed live attempt still queues one refresh per negative window:
         // the preview runs first with live allowed, and must not suppress
         // the submit path's refresh by writing the negative marker alone.
-        if (! $this->cache->hasNegative($this->cache->monthlyKey($zone, $yearMonth, $query->countryCode))) {
+        if (! $this->readOnce('monthly:negative', fn (): bool => $this->cache->hasNegative($this->cache->monthlyKey($zone, $yearMonth, $query->countryCode)))) {
             if ($allowLive) {
                 $served = $this->fetchLiveZoned($query, $zone, $reference);
 
@@ -99,7 +145,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
             ]);
         }
 
-        $stale = $this->cache->getStaleMonthly($zone, $yearMonth, $query->countryCode);
+        $stale = $this->readOnce('monthly:stale', fn () => $this->cache->getStaleMonthly($zone, $yearMonth, $query->countryCode));
 
         if (isset($stale[$query->date])) {
             return $this->clock($stale[$query->date], $reference, $query->timezone, true);
@@ -152,19 +198,23 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
     {
         $cell = $this->cell($query, $provider);
 
-        $fresh = $this->cache->getDaily($provider->key(), $cell, $query->date);
+        $fresh = $this->readOnce('daily:fresh:'.$provider->key(), fn () => $this->cache->getDaily($provider->key(), $cell, $query->date));
 
         if ($fresh instanceof PrayerTimesDTO) {
             return $this->clock($fresh, $reference, $query->timezone, false);
         }
 
-        $negative = $this->cache->hasNegative($this->cache->dailyKey($provider->key(), $cell, $query->date));
+        $negative = $this->readOnce('daily:negative:'.$provider->key(), fn (): bool => $this->cache->hasNegative($this->cache->dailyKey($provider->key(), $cell, $query->date)));
 
         if ($allowLive && ! $negative) {
             $dto = $this->liveDaily($provider, $query, $cell);
 
             if ($dto instanceof PrayerTimesDTO) {
                 $this->cache->putDaily($provider->key(), $cell, $query->date, $dto);
+                if ($this->previewReads !== null) {
+                    $this->previewReads['daily:fresh:'.$provider->key()] = $dto;
+                    $this->previewReads['daily:stale:'.$provider->key()] = $dto;
+                }
 
                 return $this->clock($dto, $reference, $query->timezone, false);
             }
@@ -174,7 +224,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
             $this->queueDailyRefresh($query, $provider->key(), $cell);
         }
 
-        $stale = $this->cache->getStaleDaily($provider->key(), $cell, $query->date);
+        $stale = $this->readOnce('daily:stale:'.$provider->key(), fn () => $this->cache->getStaleDaily($provider->key(), $cell, $query->date));
 
         if ($stale instanceof PrayerTimesDTO) {
             return $this->clock($stale, $reference, $query->timezone, true);
@@ -212,6 +262,16 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
      */
     private function dispatchRefresh(string $kind, array $scope): void
     {
+        $key = 'refresh:'.$kind.':'.hash('sha256', json_encode($scope, JSON_THROW_ON_ERROR));
+
+        if ($this->previewReads !== null && isset($this->previewReads[$key])) {
+            return;
+        }
+
+        if ($this->previewReads !== null) {
+            $this->previewReads[$key] = true;
+        }
+
         try {
             Bus::dispatchAfterResponse(new RefreshPrayerTimes($kind, $scope));
         } catch (Throwable $exception) {
@@ -253,6 +313,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
 
             if ($days !== []) {
                 $this->cache->putMonthly($zone, $yearMonth, $days, $query->countryCode, $monthlyKeys);
+                unset($this->previewReads['monthly:fresh'], $this->previewReads['monthly:stale']);
             }
 
             if (isset($days[$query->date])) {
@@ -278,6 +339,7 @@ final class ResolvePrayerAnchorAction implements \App\Features\Prayer\Api\Resolv
         }
 
         $this->cache->putNegative($this->cache->monthlyKey($zone, $yearMonth, $query->countryCode));
+        unset($this->previewReads['monthly:negative']);
 
         return null;
     }

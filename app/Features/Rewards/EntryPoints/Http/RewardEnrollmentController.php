@@ -12,6 +12,7 @@ use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 #[Group('Rewards', 'Member reward program catalog, enrollment, awards, balances, and appeals.')]
@@ -21,6 +22,7 @@ class RewardEnrollmentController extends FrontendController
     public function store(Request $request, string $program): JsonResponse
     {
         $user = $this->requireAccountActor($request);
+        abort_unless(Str::isUuid($program), 404);
 
         /** @var RewardProgram $record */
         $record = RewardProgram::query()->whereKey($program)->firstOrFail();
@@ -28,7 +30,7 @@ class RewardEnrollmentController extends FrontendController
 
         $validated = $request->validate([
             'version_id' => ['required', 'uuid'],
-            'accepted_via' => ['nullable', 'string'],
+            'accepted_via' => ['nullable', 'string', 'max:32'],
         ]);
 
         try {
@@ -62,6 +64,7 @@ class RewardEnrollmentController extends FrontendController
     public function destroy(Request $request, string $program): JsonResponse
     {
         $user = $this->requireAccountActor($request);
+        abort_unless(Str::isUuid($program), 404);
 
         /** @var RewardProgram $record */
         $record = RewardProgram::query()->whereKey($program)->firstOrFail();
@@ -102,6 +105,7 @@ class RewardEnrollmentController extends FrontendController
     public function reaccept(Request $request, string $program): JsonResponse
     {
         $user = $this->requireAccountActor($request);
+        abort_unless(Str::isUuid($program), 404);
 
         /** @var RewardProgram $record */
         $record = RewardProgram::query()->whereKey($program)->firstOrFail();
@@ -109,7 +113,7 @@ class RewardEnrollmentController extends FrontendController
 
         $validated = $request->validate([
             'version_id' => ['required', 'uuid'],
-            'accepted_via' => ['nullable', 'string'],
+            'accepted_via' => ['nullable', 'string', 'max:32'],
         ]);
 
         try {

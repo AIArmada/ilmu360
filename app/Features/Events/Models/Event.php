@@ -222,6 +222,13 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return false;
         }
 
+        $policy = $this->accessPolicy;
+        $now = now();
+
+        if ($policy !== null && ($policy->opens_at?->isAfter($now) === true || $policy->closes_at?->isBefore($now) === true)) {
+            return false;
+        }
+
         if ($this->visibility === EventVisibility::Unlisted) {
             return true;
         }
@@ -2617,7 +2624,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return false;
         }
 
-        if ($user->hasAnyRole(['super_admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'moderator'])) {
             return true;
         }
 

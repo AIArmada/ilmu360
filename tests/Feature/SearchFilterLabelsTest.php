@@ -47,7 +47,7 @@ it('does not query invalid guarded identifiers or unknown filter keys', function
 
     expect($labels->label($key, 'not-a-uuid'))->toBeNull()
         ->and(DB::getQueryLog())->toBeEmpty();
-})->with(['country_id', 'state_id', 'city_id', 'area_assignments', 'institution_id', 'venue_id', 'person_ids', 'unknown_filter']);
+})->with(['country_id', 'state_id', 'city_id', 'area_assignments', 'institution_id', 'venue_id', 'person_ids', 'domain_tag_ids', 'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'reference_ids', 'unknown_filter']);
 
 it('shares a person lookup between role-specific filters', function (): void {
     $person = Person::factory()->create(['name' => 'Role Profile']);
@@ -131,4 +131,19 @@ it('batch primes people across saved searches and roles including missing labels
         ->and($labels->label('imam_ids', (string) $second->id))->toBe('Second Speaker')
         ->and($labels->label('bilal_ids', $missing))->toBeNull()
         ->and(DB::getQueryLog())->toHaveCount(1);
+});
+
+it('bounds large label priming queries while retaining found and missing names', function (): void {
+    $person = Person::factory()->create(['name' => 'Batched Person']);
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 501));
+    $labels = app(SearchFilterLabels::class);
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    $labels->prime([['person_ids' => [...$ids, (string) $person->getKey()]]]);
+
+    expect($labels->label('person_ids', (string) $person->getKey()))->toBe('Batched Person')
+        ->and($labels->label('person_ids', $ids[0]))->toBeNull()
+        ->and(DB::getQueryLog())->toHaveCount(2);
 });

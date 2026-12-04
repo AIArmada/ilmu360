@@ -43,6 +43,11 @@ final class MediaEvidence
         return ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
     }
 
+    public static function isValidMediaId(string $id): bool
+    {
+        return ctype_digit($id) && filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
+    }
+
     public static function mimeRule(): string
     {
         return 'mimes:'.implode(',', self::extensions());

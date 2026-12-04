@@ -36,12 +36,17 @@ final readonly class AuthenticateSocialiteApiUserAction
     /**
      * @return array{profile: AccountProfile, session: AccountSession, created_account: bool}
      */
-    public function handle(string $provider, string $providerAccessToken, string $deviceName, Request $request): array
+    public function handle(string $provider, string $providerIdToken, string $deviceName, Request $request): array
     {
         if (! SocialiteProviderConfiguration::supportsTokenExchange($provider)) {
             throw ValidationException::withMessages([
                 'provider' => [__('Google sign-in is not configured right now. Please try again later.')],
             ]);
+        }
+
+        if (strlen($providerIdToken) > 8192 || strlen($providerIdToken) <= 100
+            || preg_match('/\A[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\z/D', $providerIdToken) !== 1) {
+            throw ValidationException::withMessages(['id_token' => [__('A valid Google ID token is required.')]]);
         }
 
         try {
@@ -50,17 +55,17 @@ final readonly class AuthenticateSocialiteApiUserAction
 
             $socialUser = $socialiteProvider
                 ->stateless()
-                ->userFromToken($providerAccessToken);
+                ->userFromToken($providerIdToken);
         } catch (\Throwable) {
             throw ValidationException::withMessages([
-                'access_token' => [__('Unable to authenticate. Please try again.')],
+                'id_token' => [__('Unable to authenticate. Please try again.')],
             ]);
         }
 
         // The signup source and its attributed-or-unattributed receipt
         // freeze in one transaction: a failure after user creation must
         // never leave a receipt-less account open to late credit.
-        $result = DB::transaction(function () use ($provider, $socialUser, $request): array {
+        $result = DB::transaction(function () use ($provider, $socialUser, $request, $deviceName): array {
             $resolved = $this->resolveSocialiteUserAction->handle($provider, $socialUser);
 
             if ($resolved['created_account']) {
@@ -72,13 +77,16 @@ final readonly class AuthenticateSocialiteApiUserAction
                 $this->signupRecorder->recordSignup($resolved['profile']->id, ShareRequestContext::fromRequest($request));
             }
 
-            return $resolved;
+            return [
+                ...$resolved,
+                'access_token' => $this->accounts->issueToken($resolved['profile']->id, $deviceName),
+            ];
         });
 
         $profile = $result['profile'];
         $session = new AccountSession(
             accountId: $profile->id,
-            accessToken: $this->accounts->issueToken($profile->id, $deviceName),
+            accessToken: $result['access_token'],
         );
 
         $this->signals->record(

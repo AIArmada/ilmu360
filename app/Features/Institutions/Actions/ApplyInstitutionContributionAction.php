@@ -7,6 +7,7 @@ namespace App\Features\Institutions\Actions;
 use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Models\Institution;
 use BackedEnum;
+use RuntimeException;
 
 /**
  * Apply an approved contribution update to an existing institution.
@@ -25,25 +26,29 @@ final readonly class ApplyInstitutionContributionAction
      */
     public function handle(Institution $institution, array $payload): array
     {
-        $institution->fill([
-            'name' => $payload['name'] ?? $institution->getAttribute('name'),
-            'type' => array_key_exists('type', $payload)
-                ? $this->normalizeType($payload['type'])
-                : ($institution->getAttribute('type') instanceof BackedEnum ? $institution->getAttribute('type')->value : $institution->getAttribute('type')),
-            'description' => array_key_exists('description', $payload) ? $payload['description'] : $institution->getAttribute('description'),
-        ]);
+        return $institution->getConnection()->transaction(function () use ($institution, $payload): array {
+            $institution->fill([
+                'name' => $payload['name'] ?? $institution->getAttribute('name'),
+                'type' => array_key_exists('type', $payload)
+                    ? $this->normalizeType($payload['type'])
+                    : ($institution->getAttribute('type') instanceof BackedEnum ? $institution->getAttribute('type')->value : $institution->getAttribute('type')),
+                'description' => array_key_exists('description', $payload) ? $payload['description'] : $institution->getAttribute('description'),
+            ]);
 
-        $dirty = $institution->getDirty();
-        $institution->save();
+            $dirty = $institution->getDirty();
+            if (! $institution->save()) {
+                throw new RuntimeException('Institution contribution save was vetoed.');
+            }
 
-        if (array_key_exists('names', $payload) && is_array($payload['names'])) {
-            $this->syncInstitutionNames->handle($institution, $payload['names']);
-        }
+            if (array_key_exists('names', $payload) && is_array($payload['names'])) {
+                $this->syncInstitutionNames->handle($institution, $payload['names']);
+            }
 
-        $this->syncInstitutionRelations->handle($institution, $payload);
-        $this->generateInstitutionSlugAction->syncInstitutionSlug($institution);
+            $this->syncInstitutionRelations->handle($institution, $payload);
+            $this->generateInstitutionSlugAction->syncInstitutionSlug($institution);
 
-        return $dirty;
+            return $dirty;
+        });
     }
 
     private function normalizeType(mixed $value): string

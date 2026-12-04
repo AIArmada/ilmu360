@@ -21,9 +21,9 @@ it('exposes global roles through the account actor contract', function (): void 
         ->toBeInstanceOf(AccountActor::class)
         ->and($user->actorId())->toBe((string) $user->getKey())
         ->and($user->actorType())->toBe($user->getMorphClass())
-        ->and($user->hasRole(GlobalRole::SUPER_ADMIN))->toBeTrue()
-        ->and($user->hasRole(GlobalRole::ADMIN))->toBeFalse()
-        ->and($user->hasRole(GlobalRole::MODERATOR))->toBeFalse();
+        ->and($user->hasAnyGlobalRole([GlobalRole::SUPER_ADMIN]))->toBeTrue()
+        ->and($user->hasAnyGlobalRole([GlobalRole::ADMIN]))->toBeFalse()
+        ->and($user->hasAnyGlobalRole([GlobalRole::MODERATOR]))->toBeFalse();
 });
 
 it('implements feedback eligibility through the segregated feedback actor contract', function (): void {

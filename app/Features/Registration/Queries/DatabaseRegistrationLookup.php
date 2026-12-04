@@ -16,6 +16,7 @@ use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 final readonly class DatabaseRegistrationLookup implements RegistrationLookup, RegistrationNotificationAudience
 {
@@ -23,17 +24,22 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
 
     public function exists(string $registrationId): bool
     {
-        return Registration::query()->whereKey($registrationId)->exists();
+        return Str::isUuid($registrationId) && Registration::query()->whereKey($registrationId)->exists();
     }
 
     public function latestActiveForUser(string $eventId, string $userId): ?EventRegistrationData
     {
+        if (! Str::isUuid($eventId) || ! Str::isUuid($userId)) {
+            return null;
+        }
+
         $registration = Registration::query()
             ->where('event_id', $eventId)
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $userId)
             ->active()
             ->latest('created_at')
+            ->orderByDesc('id')
             ->first();
 
         if (! $registration instanceof Registration) {
@@ -54,8 +60,9 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
 
     public function hasCheckIn(string $eventId, string $attendeeId): bool
     {
-        return EventCheckin::query()
+        return Str::isUuid($eventId) && Str::isUuid($attendeeId) && EventCheckin::query()
             ->where('event_id', $eventId)
+            ->where('attendee_type', (new User)->getMorphClass())
             ->where('attendee_id', $attendeeId)
             ->exists();
     }
@@ -65,8 +72,13 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function lockedCheckInIdsForRegistration(string $registrationId): array
     {
+        if (! Str::isUuid($registrationId)) {
+            return [];
+        }
+
         return array_values(EventCheckin::query()
             ->where('event_registration_id', $registrationId)
+            ->orderBy('id')
             ->lockForUpdate()
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
@@ -75,6 +87,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
 
     public function checkInSourceFacts(string $checkInId): ?CheckInSourceFacts
     {
+        if (! Str::isUuid($checkInId)) {
+            return null;
+        }
+
         $checkIn = EventCheckin::query()->find($checkInId);
 
         if (! $checkIn instanceof EventCheckin) {
@@ -96,20 +112,27 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function activeRegistrantUserIds(string $eventId): array
     {
-        $userMorphTypes = array_values(array_unique([(new User)->getMorphClass(), User::class]));
+        if (! Str::isUuid($eventId)) {
+            return [];
+        }
 
         return array_values(Registration::query()
             ->where('event_id', $eventId)
             ->active()
-            ->whereIn('registrant_type', $userMorphTypes)
+            ->where('registrant_type', (new User)->getMorphClass())
+            ->whereNotNull('registrant_id')
+            ->distinct()
             ->pluck('registrant_id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->unique()
             ->all());
     }
 
     public function checkInFacts(string $checkInId): ?EventCheckInFacts
     {
+        if (! Str::isUuid($checkInId)) {
+            return null;
+        }
+
         $checkIn = EventCheckin::query()->find($checkInId);
 
         if (! $checkIn instanceof EventCheckin) {
@@ -119,7 +142,7 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
         $eventId = $checkIn->getAttribute('event_id');
         $userId = $checkIn->getAttribute('attendee_id');
 
-        if (! is_string($eventId) || $eventId === '' || ! is_string($userId) || $userId === '') {
+        if ($checkIn->getAttribute('attendee_type') !== (new User)->getMorphClass() || ! is_string($eventId) || $eventId === '' || ! is_string($userId) || $userId === '') {
             return null;
         }
 
@@ -135,6 +158,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function registrationIdsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(Registration::query()
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $accountId)
@@ -148,7 +175,12 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function checkInIdsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventCheckin::query()
+            ->where('attendee_type', (new User)->getMorphClass())
             ->where('attendee_id', $accountId)
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
@@ -160,6 +192,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function verifiedCheckInIdsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventCheckin::query()
             ->where('verified_by_user_id', $accountId)
             ->pluck('id')
@@ -169,6 +205,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
 
     public function findRegistration(string $registrationId): ?RegistrationSnapshot
     {
+        if (! Str::isUuid($registrationId)) {
+            return null;
+        }
+
         $registration = Registration::query()->with('event')->find($registrationId);
 
         return $registration instanceof Registration ? $this->snapshots->registration($registration, true) : null;
@@ -176,6 +216,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
 
     public function findCheckIn(string $checkInId): ?CheckInSnapshot
     {
+        if (! Str::isUuid($checkInId)) {
+            return null;
+        }
+
         $checkIn = EventCheckin::query()->with(['event', 'verifiedBy:id,name'])->find($checkInId);
 
         return $checkIn instanceof EventCheckin ? $this->snapshots->checkIn($checkIn) : null;
@@ -187,6 +231,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
         \DateTimeInterface $before,
         string $exceptId,
     ): bool {
+        if (! Str::isUuid($actorId) || ! Str::isUuid($exceptId)) {
+            return false;
+        }
+
         return Registration::query()
             ->where(function (Builder $query) use ($actorId, $actorType): void {
                 $query->where('registrant_type', $actorType)
@@ -203,6 +251,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
         \DateTimeInterface $before,
         string $exceptId,
     ): bool {
+        if (! Str::isUuid($actorId) || ! Str::isUuid($exceptId)) {
+            return false;
+        }
+
         return EventCheckin::query()
             ->where(function (Builder $query) use ($actorId, $actorType): void {
                 $query->where(function (Builder $attendee) use ($actorId, $actorType): void {
@@ -218,12 +270,17 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
     /** @return list<RegistrationSnapshot> */
     public function registrationsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(Registration::query()
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $accountId)
             ->with('event')
             ->latest()
-            ->get()
+            ->orderByDesc('id')
+            ->lazy(100)
             ->map(fn (Registration $registration): RegistrationSnapshot => $this->snapshots->registration($registration))
             ->all());
     }
@@ -233,24 +290,38 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function plannerRegistrationsForIds(array $registrationIds): array
     {
-        return array_values(Registration::query()
-            ->whereKey($registrationIds)
-            ->active()
-            ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
-            ->latest()
-            ->get()
-            ->map(fn (Registration $registration): RegistrationSnapshot => $this->snapshots->registration($registration))
-            ->all());
+        $registrationIds = array_values(array_unique(array_filter($registrationIds, Str::isUuid(...))));
+        $snapshots = [];
+
+        foreach (array_chunk($registrationIds, 500) as $batch) {
+            foreach (Registration::query()
+                ->whereKey($batch)
+                ->active()
+                ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
+                ->get() as $registration) {
+                $snapshots[] = $this->snapshots->registration($registration);
+            }
+        }
+
+        usort($snapshots, static fn (RegistrationSnapshot $a, RegistrationSnapshot $b): int => [$b->createdAt, $b->id] <=> [$a->createdAt, $a->id]);
+
+        return $snapshots;
     }
 
     /** @return list<CheckInSnapshot> */
     public function checkInsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventCheckin::query()
+            ->where('attendee_type', (new User)->getMorphClass())
             ->where('attendee_id', $accountId)
             ->with(['event', 'verifiedBy:id,name'])
             ->orderByDesc('checked_in_at')
-            ->get()
+            ->orderByDesc('id')
+            ->lazy(100)
             ->map(fn (EventCheckin $checkIn): CheckInSnapshot => $this->snapshots->checkIn($checkIn))
             ->all());
     }
@@ -258,11 +329,17 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
     /** @return list<CheckInSnapshot> */
     public function plannerCheckInsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventCheckin::query()
+            ->where('attendee_type', (new User)->getMorphClass())
             ->where('attendee_id', $accountId)
-            ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
+            ->with([...array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()), 'verifiedBy:id,name'])
             ->orderByDesc('checked_in_at')
-            ->get()
+            ->orderByDesc('id')
+            ->lazy(100)
             ->map(fn (EventCheckin $checkIn): CheckInSnapshot => $this->snapshots->checkIn($checkIn))
             ->all());
     }
@@ -272,6 +349,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function confirmedRegistrationIdsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(Registration::query()
             ->where('registrant_type', (new User)->getMorphClass())
             ->where('registrant_id', $accountId)
@@ -286,6 +367,10 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
      */
     public function checkInTransitionIdsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventCheckin::query()
             ->where('attendee_type', (new User)->getMorphClass())
             ->where('attendee_id', $accountId)
@@ -294,6 +379,89 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all());
+    }
+
+    public function plannerRegistrationPage(string $accountId, int $page, int $perPage): array
+    {
+        if (! Str::isUuid($accountId)) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        $registration = new Registration;
+        $table = $registration->getTable();
+        $event = $registration->event()->getRelated();
+        $start = app(\App\Features\Events\Api\EventScheduleSql::class)->plannerStartsAtSql($event->getTable());
+        $registrations = Registration::query()
+            ->where('registrant_type', (new User)->getMorphClass())
+            ->where('registrant_id', $accountId)
+            ->active();
+        $events = $event->newQuery()
+            ->whereIn('id', (clone $registrations)->select('event_id'))
+            ->whereNotNull('title')
+            ->select('id as planner_event_id')
+            ->selectSub('select '.$start, 'planner_starts_at');
+        $now = now('UTC');
+
+        $rows = $registrations
+            ->joinSub($events, 'planner_events', 'planner_events.planner_event_id', '=', $table.'.event_id')
+            ->select($table.'.*')
+            ->with(array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()))
+            ->orderByRaw('case when planner_starts_at >= ? then 0 when planner_starts_at is not null then 1 else 2 end', [$now])
+            ->orderByRaw('case when planner_starts_at >= ? then planner_starts_at end asc', [$now])
+            ->orderByRaw('case when planner_starts_at < ? then planner_starts_at end desc', [$now])
+            ->orderByDesc($table.'.created_at')
+            ->orderByDesc($table.'.id')
+            ->paginate(max(1, min(100, $perPage)), [$table.'.*'], 'registered_page', max(1, $page));
+
+        return [
+            'items' => array_values(array_map(fn (Registration $row): RegistrationSnapshot => $this->snapshots->registration($row), $rows->items())),
+            'total' => $rows->total(),
+        ];
+    }
+
+    public function plannerCheckInPage(string $accountId, int $page, int $perPage): array
+    {
+        if (! Str::isUuid($accountId)) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        $rows = EventCheckin::query()
+            ->where('attendee_type', (new User)->getMorphClass())
+            ->where('attendee_id', $accountId)
+            ->with([...array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()), 'verifiedBy:id,name'])
+            ->orderByDesc('checked_in_at')
+            ->orderByDesc('id')
+            ->paginate(max(1, min(100, $perPage)), ['*'], 'checkins_page', max(1, $page));
+
+        return [
+            'items' => array_values(array_map($this->snapshots->checkIn(...), $rows->items())),
+            'total' => $rows->total(),
+        ];
+    }
+
+    public function confirmedRegistrationIdsIterator(string $accountId): iterable
+    {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
+        foreach (Registration::query()->where('registrant_type', (new User)->getMorphClass())
+            ->where('registrant_id', $accountId)->where('status', 'confirmed')->select('id')->lazyById(500) as $row) {
+            yield (string) $row->getKey();
+        }
+    }
+
+    public function checkInTransitionIdsIterator(string $accountId): iterable
+    {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
+        foreach (EventCheckin::query()->where('attendee_type', (new User)->getMorphClass())
+            ->where('attendee_id', $accountId)->where('attendance_type', 'check_in')
+            ->whereNotNull('checked_in_at')->select('id')->lazyById(500) as $row) {
+            yield (string) $row->getKey();
+        }
     }
 
     /**

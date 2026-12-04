@@ -37,20 +37,23 @@ final readonly class ReverseReferralRewardsForShareOutcomeAction
             return;
         }
 
+        $failure = null;
+
         foreach ($invite->rewards as $reward) {
             if ($reward->status !== ReferralRewardStatus::Fulfilled) {
                 continue;
             }
 
-            $source = $this->sourceFactReader->read('referrals:qualified:'.$invite->getKey().':'.$reward->side->value);
-
-            if ($source instanceof RewardSourceFact && $source->isValid && ! $source->isCancelled) {
-                continue;
-            }
-
             try {
+                $source = $this->sourceFactReader->read('referrals:qualified:'.$invite->getKey().':'.$reward->side->value);
+
+                if ($source instanceof RewardSourceFact && $source->isValid && ! $source->isCancelled) {
+                    continue;
+                }
+
                 $this->reverseReferralReward->handle($reward, $reason);
             } catch (Throwable $exception) {
+                $failure ??= $exception;
                 Log::warning('Referral reward reversal failed after a source correction.', [
                     'invite_id' => (string) $invite->getKey(),
                     'reward_id' => (string) $reward->getKey(),
@@ -59,6 +62,10 @@ final readonly class ReverseReferralRewardsForShareOutcomeAction
                     'exception' => $exception,
                 ]);
             }
+        }
+
+        if ($failure instanceof Throwable) {
+            throw $failure;
         }
     }
 

@@ -29,7 +29,7 @@ class InstitutionPolicy
             return false;
         }
 
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -48,7 +48,7 @@ class InstitutionPolicy
 
     public function update(AccountActor $user, Institution $institution): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -62,7 +62,7 @@ class InstitutionPolicy
 
     public function delete(AccountActor $user, Institution $institution): bool
     {
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 
@@ -76,12 +76,12 @@ class InstitutionPolicy
 
     public function deleteAny(AccountActor $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     public function manageMembers(AccountActor $user, Institution $institution): bool
     {
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 
@@ -95,7 +95,7 @@ class InstitutionPolicy
 
     public function manageDonationChannels(AccountActor $user, Institution $institution): bool
     {
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 

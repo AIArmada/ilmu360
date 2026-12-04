@@ -21,13 +21,23 @@ final readonly class EloquentAppFeedbackReader implements AppFeedbackReader
         ?string $status = null,
         ?string $search = null,
     ): AppFeedbackPage {
-        $perPage = max($perPage, 1);
+        $perPage = max(1, min(100, $perPage));
         $page = max($page, 1);
+        if (! Str::isUuid($reporterId)) {
+            return new AppFeedbackPage([], 0, $perPage, $page, 1);
+        }
+
         $query = $this->queryForReporter($reporterId, $status, $search, withCount: true);
         $total = (clone $query)->count();
+        $lastPage = max((int) ceil($total / $perPage), 1);
+
+        if ($total === 0 || $page > $lastPage) {
+            return new AppFeedbackPage([], $total, $perPage, $page, $lastPage);
+        }
 
         /** @var list<AppFeedbackSnapshot> $items */
         $items = $query->latest('created_at')
+            ->orderByDesc('id')
             ->forPage($page, $perPage)
             ->get()
             ->map(fn (AppFeedback $feedback): AppFeedbackSnapshot => $this->snapshot($feedback))
@@ -39,16 +49,21 @@ final readonly class EloquentAppFeedbackReader implements AppFeedbackReader
             total: $total,
             perPage: $perPage,
             currentPage: $page,
-            lastPage: max((int) ceil($total / $perPage), 1),
+            lastPage: $lastPage,
         );
     }
 
     public function recentForReporter(string $reporterId, int $limit = 5): array
     {
+        if (! Str::isUuid($reporterId) || $limit <= 0) {
+            return [];
+        }
+
         /** @var list<AppFeedbackSnapshot> $items */
         $items = $this->queryForReporter($reporterId, null, null, withCount: true)
             ->latest('created_at')
-            ->limit(max($limit, 1))
+            ->orderByDesc('id')
+            ->limit(min($limit, 100))
             ->get()
             ->map(fn (AppFeedback $feedback): AppFeedbackSnapshot => $this->snapshot($feedback))
             ->values()
@@ -59,7 +74,7 @@ final readonly class EloquentAppFeedbackReader implements AppFeedbackReader
 
     public function findForReporter(string $reporterId, string $feedbackId): ?AppFeedbackSnapshot
     {
-        if (! Str::isUuid($feedbackId)) {
+        if (! Str::isUuid($reporterId) || ! Str::isUuid($feedbackId)) {
             return null;
         }
 
@@ -74,6 +89,10 @@ final readonly class EloquentAppFeedbackReader implements AppFeedbackReader
 
     public function countsByStatusForReporter(string $reporterId): array
     {
+        if (! Str::isUuid($reporterId)) {
+            return [];
+        }
+
         $rows = AppFeedback::query()
             ->where('reporter_id', $reporterId)
             ->select('status')

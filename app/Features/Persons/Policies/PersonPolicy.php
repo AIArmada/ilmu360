@@ -32,7 +32,7 @@ class PersonPolicy
         }
 
         // Admins can view any person
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -54,7 +54,7 @@ class PersonPolicy
     public function update(User $user, Person $person): bool
     {
         // Admins can update any person
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator'])) {
             return true;
         }
 
@@ -72,7 +72,7 @@ class PersonPolicy
     public function delete(User $user, Person $person): bool
     {
         // Super admins, person owners, and person admins can delete
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 
@@ -81,7 +81,7 @@ class PersonPolicy
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->hasAnyGlobalRole(['super_admin']);
     }
 
     /**
@@ -89,7 +89,7 @@ class PersonPolicy
      */
     public function manageMembers(User $user, Person $person): bool
     {
-        if ($user->hasRole('super_admin')) {
+        if ($user->hasAnyGlobalRole(['super_admin'])) {
             return true;
         }
 

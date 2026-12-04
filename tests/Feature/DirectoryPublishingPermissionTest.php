@@ -157,6 +157,7 @@ it('keeps a staged institution update pending if its gallery would exceed capaci
 
     $institution = Institution::factory()->create(['status' => 'verified']);
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
     $request = ContributionRequest::factory()->create([
         'type' => ContributionRequestType::Update,
         'status' => ContributionRequestStatus::Pending,
@@ -208,6 +209,7 @@ it('preserves the published cover and staged replacements when approval cannot c
         ->toMediaCollection('pending_media');
     Storage::disk('public')->delete($gallery->getPathRelativeToRoot());
     $reviewer = User::factory()->create();
+    $reviewer->assignRole('admin');
 
     expect(fn () => app(ApproveContributionRequestAction::class)->handle($request, $reviewer))
         ->toThrow(Spatie\MediaLibrary\MediaCollections\Exceptions\FileDoesNotExist::class)

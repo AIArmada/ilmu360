@@ -22,24 +22,32 @@ use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Ai\Models\AiUsageLog;
+use App\Features\Communications\Actions\ManageCommunicationsAccountLifecycleAction;
+use App\Features\Contributions\Actions\ManageContributionAccountAttributionAction;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Models\DonationChannel;
+use App\Features\Events\Actions\Account\RestoreEventAccountOwnershipAction;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
+use App\Features\Identity\Actions\SocialAccountLifecycleAction;
 use App\Features\Identity\EntryPoints\Filament\Pages\DeletedUsers;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Actions\MembershipAccountStateAction;
+use App\Features\Membership\Api\ScopedMembershipRoleStore;
 use App\Features\Membership\Models\MembershipApplication;
+use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Moderation\Models\ModerationReview;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
+use App\Features\Registration\Actions\ManageRegistrationAccountLinksAction;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\Reports\Models\Report;
+use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\DeletedModels\Models\DeletedModel;
@@ -461,7 +469,7 @@ it('restores a deleted user together with key relationships and child records', 
     assertDatabaseHas('communication_preferences', ['id' => $scopedPreference->id]);
     assertDatabaseMissing('communication_destinations', ['id' => $notificationDestination->id]);
     assertDatabaseMissing('notification_inboxes', ['id' => $notificationMessage->id]);
-    assertDatabaseMissing('ai_usage_logs', ['id' => $aiUsageLog->id]);
+    assertDatabaseHas('ai_usage_logs', ['id' => $aiUsageLog->id, 'user_id' => null]);
     assertDatabaseMissing($modelHasRolesTable, [
         $modelMorphKey => $user->id,
         'model_type' => $user->getMorphClass(),
@@ -1126,7 +1134,7 @@ it('rolls back the user restore when restoring a related snapshot fails', functi
         'updated_at' => now(),
     ]);
 
-    expect(fn () => User::restoreDeletedUser($user->id))->toThrow(QueryException::class);
+    expect(fn () => User::restoreDeletedUser($user->id))->toThrow(RuntimeException::class, 'Social account restoration failed.');
 
     assertDatabaseMissing('users', [
         'id' => $user->id,
@@ -1136,4 +1144,291 @@ it('rolls back the user restore when restoring a related snapshot fails', functi
         'key' => $user->id,
         'model' => $user->getMorphClass(),
     ]);
+});
+
+it('preserves moderation attribution for different actor types', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create();
+    $accountId = (string) $user->getKey();
+
+    OwnerContext::withOwner(null, function () use ($user, $event, $accountId): void {
+        $attributes = [
+            'actionable_type' => $event->getMorphClass(),
+            'actionable_id' => $event->getKey(),
+            'actioned_by_id' => $accountId,
+        ];
+        $own = ModerationReview::factory()->create([...$attributes, 'actioned_by_type' => $user->getMorphClass()]);
+        $other = ModerationReview::factory()->create([...$attributes, 'actioned_by_type' => $event->getMorphClass()]);
+        $history = app(ModerationActionHistory::class);
+
+        expect($history->idsForAccount($accountId))->toBe([(string) $own->getKey()]);
+        $history->detachAccount($accountId);
+
+        expect($own->fresh()->actioned_by_id)->toBeNull()
+            ->and($other->fresh()->actioned_by_id)->toBe($accountId);
+
+        $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey(), 'invalid-id']);
+
+        expect($own->fresh()->actioned_by_type)->toBe($user->getMorphClass())
+            ->and($own->fresh()->actioned_by_id)->toBe($accountId)
+            ->and($other->fresh()->actioned_by_type)->toBe($event->getMorphClass());
+    });
+});
+
+it('restores contribution attribution across batches without replacing existing attribution', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $requests = ContributionRequest::factory()->count(501)->createQuietly([
+        'proposer_id' => null,
+        'reviewer_id' => null,
+    ]);
+    $retained = ContributionRequest::factory()->create([
+        'proposer_id' => $other->getKey(),
+        'reviewer_id' => $other->getKey(),
+    ]);
+    $ids = $requests->modelKeys();
+
+    app(ManageContributionAccountAttributionAction::class)->restore((string) $user->getKey(), [
+        'proposer_ids' => [...$ids, $ids[0], $retained->getKey(), 'invalid-id'],
+        'reviewer_ids' => [...$ids, $retained->getKey(), []],
+    ]);
+
+    expect(ContributionRequest::query()->where('proposer_id', $user->getKey())->where('reviewer_id', $user->getKey())->count())->toBe(501)
+        ->and($retained->fresh()->proposer_id)->toBe($other->getKey())
+        ->and($retained->fresh()->reviewer_id)->toBe($other->getKey());
+});
+
+it('rejects communication snapshot rows belonging to a different recipient', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    $preference = createTestRecord(CommunicationPreference::class, [
+        'recipient_type' => $other->getMorphClass(),
+        'recipient_id' => $other->getKey(),
+        'channel' => null,
+        'category' => null,
+        'locale' => 'ms',
+        'timezone' => 'UTC',
+    ]);
+    $destination = createTestRecord(CommunicationDestination::class, [
+        'recipient_type' => $other->getMorphClass(),
+        'recipient_id' => $other->getKey(),
+        'channel' => 'push',
+        'address' => 'snapshot-destination',
+        'status' => 'active',
+        'is_primary' => true,
+    ]);
+    $action = app(ManageCommunicationsAccountLifecycleAction::class);
+    $snapshot = $action->snapshot((string) $other->getKey());
+    $action->detach((string) $other->getKey());
+
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    assertDatabaseMissing('communication_preferences', ['id' => $preference->getKey()]);
+    assertDatabaseMissing('communication_destinations', ['id' => $destination->getKey()]);
+
+    $action->restore((string) $other->getKey(), $snapshot);
+
+    assertDatabaseHas('communication_preferences', ['id' => $preference->getKey(), 'recipient_id' => $other->getKey()]);
+    assertDatabaseHas('communication_destinations', ['id' => $destination->getKey(), 'recipient_id' => $other->getKey()]);
+});
+
+it('does not restore membership pivots for a different account', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $institution->members()->attach($other->getKey(), ['role' => MemberRole::Admin->spatieRoleName()]);
+
+    $action = app(MembershipAccountStateAction::class);
+    $snapshot = $action->snapshot((string) $other->getKey());
+    $action->detach((string) $other->getKey());
+
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    expect($institution->members()->exists())->toBeFalse();
+
+    $action->restore((string) $other->getKey(), $snapshot);
+
+    expect($institution->members()->whereKey($other->getKey())->exists())->toBeTrue();
+});
+
+it('rejects scoped authorization snapshot rows for another account', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $other, MemberRole::Admin);
+
+    $store = app(ScopedMembershipRoleStore::class);
+    $snapshot = $store->snapshot((string) $other->getKey());
+    expect($snapshot['scoped_roles'])->not->toBeEmpty();
+
+    $store->detach((string) $other->getKey());
+    $store->restore((string) $user->getKey(), $snapshot);
+
+    expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toBeEmpty()
+        ->and($store->snapshot((string) $user->getKey())['scoped_roles'])->toBeEmpty();
+
+    $store->restore((string) $other->getKey(), $snapshot);
+
+    expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toHaveSameSize($snapshot['scoped_roles']);
+});
+
+it('does not restore global authorization from another account snapshot', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    Authz::withScope(null, function () use ($other): void {
+        Role::findOrCreate('snapshot-foreign-role', 'web');
+        $other->assignRole('snapshot-foreign-role');
+    }, $other);
+
+    $other->delete();
+    $user->delete();
+
+    $otherDeleted = DeletedModel::query()->where('key', $other->getKey())->where('model', $other->getMorphClass())->firstOrFail();
+    $userDeleted = DeletedModel::query()->where('key', $user->getKey())->where('model', $user->getMorphClass())->firstOrFail();
+    $values = $userDeleted->values;
+    $values['deleted_relations_snapshot']['authorization'] = $otherDeleted->values['deleted_relations_snapshot']['authorization'];
+    $userDeleted->forceFill(['values' => $values])->save();
+
+    User::restoreDeletedUser($user->getKey());
+
+    $table = (string) config('permission.table_names.model_has_roles');
+    $modelKey = (string) config('permission.column_names.model_morph_key');
+    expect(DB::table($table)->where($modelKey, $other->getKey())->count())->toBe(0)
+        ->and(DB::table($table)->where($modelKey, $user->getKey())->count())->toBe(0);
+});
+
+it('restores event submissions in bounded batches without overwriting an assigned submitter', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->create();
+    $submissions = EventSubmission::factory()->count(501)->createQuietly([
+        'event_id' => $event->getKey(),
+        'submitter_type' => null,
+        'submitter_id' => null,
+    ]);
+    $retained = EventSubmission::factory()->create([
+        'event_id' => $event->getKey(),
+        'submitter_type' => $other->getMorphClass(),
+        'submitter_id' => $other->getKey(),
+    ]);
+    $ids = $submissions->modelKeys();
+
+    app(RestoreEventAccountOwnershipAction::class)->handle((string) $user->getKey(), [
+        'event_submission_ids' => [...$ids, $ids[0], $retained->getKey(), 'invalid-id'],
+    ]);
+
+    expect(EventSubmission::query()->where('submitter_id', $user->getKey())->count())->toBe(501)
+        ->and($retained->fresh()->submitter_id)->toBe($other->getKey());
+});
+
+it('preserves a social identity linked to a different account after deletion', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $link = SocialAccount::factory()->create(['user_id' => $user->getKey()]);
+    $action = app(SocialAccountLifecycleAction::class);
+    $snapshot = $action->snapshot((string) $user->getKey());
+    $action->detach((string) $user->getKey());
+
+    $replacement = SocialAccount::factory()->create([
+        'user_id' => $other->getKey(),
+        'provider' => $link->provider,
+        'provider_id' => $link->provider_id,
+    ]);
+
+    $action->restore((string) $user->getKey(), $snapshot);
+    $action->restore((string) $other->getKey(), $snapshot);
+
+    assertDatabaseMissing('socialite', ['id' => $link->getKey()]);
+    assertDatabaseHas('socialite', ['id' => $replacement->getKey(), 'user_id' => $other->getKey()]);
+});
+
+it('restores saved searches only for the expected owner', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $search = SavedSearch::factory()->create(['user_id' => $other->getKey()]);
+    $attributes = $search->attributesToArray();
+    $search->deleteQuietly();
+
+    $commands = app(SavedSearchCommands::class);
+    $commands->restore($user->getMorphClass(), (string) $user->getKey(), [$attributes]);
+
+    assertDatabaseMissing('saved_searches', ['id' => $search->getKey()]);
+
+    $commands->restore($other->getMorphClass(), (string) $other->getKey(), [$attributes, $attributes]);
+
+    assertDatabaseHas('saved_searches', ['id' => $search->getKey(), 'user_id' => $other->getKey()]);
+});
+
+it('restores registration attribution in bounded batches without replacing current registrants', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->create();
+    $registrations = Registration::factory()->count(501)->createQuietly([
+        'event_id' => $event->getKey(),
+        'registrant_type' => null,
+        'registrant_id' => null,
+    ]);
+    $retained = Registration::factory()->createQuietly([
+        'event_id' => $event->getKey(),
+        'registrant_type' => $other->getMorphClass(),
+        'registrant_id' => $other->getKey(),
+    ]);
+    $ids = $registrations->modelKeys();
+
+    app(ManageRegistrationAccountLinksAction::class)->restore((string) $user->getKey(), $user->getMorphClass(), [
+        'registration_ids' => [...$ids, $ids[0], $retained->getKey(), 'invalid-id'],
+    ]);
+
+    expect(Registration::query()->where('registrant_id', $user->getKey())->count())->toBe(501)
+        ->and($retained->fresh()->registrant_id)->toBe($other->getKey());
+});
+
+it('ignores malformed share profile and child snapshot identifiers', function (): void {
+    $user = User::factory()->create();
+    $affiliate = new Affiliate([
+        'code' => 'snapshot-shape-test',
+        'name' => 'Snapshot Shape Test',
+        'status' => Active::class,
+        'commission_type' => CommissionType::Percentage->value,
+        'commission_rate' => 0,
+        'currency' => 'MYR',
+        'metadata' => ['share_tracking_profile' => true, 'profile_kind' => 'member'],
+        'activated_at' => now(),
+    ]);
+    $affiliate->assignOwner($user);
+    $affiliate->save();
+
+    $action = app(App\Features\ShareTracking\Contributors\ShareTrackingAccountLifecycleContributor::class);
+    $snapshot = $action->snapshot((string) $user->getKey());
+    $malformed = $snapshot;
+    $malformed['affiliate']['id'] = 'invalid-uuid';
+    $action->restore((string) $user->getKey(), $malformed);
+
+    $snapshot['links'] = 'invalid-section';
+    $snapshot['attributions'] = [['id' => ['invalid'], 'affiliate_id' => $affiliate->getKey()]];
+    $snapshot['touchpoints'] = [['id' => 'invalid-uuid', 'affiliate_id' => $affiliate->getKey()]];
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    expect(Affiliate::query()->withoutOwnerScope()->where('code', 'snapshot-shape-test')->count())->toBe(1);
+});
+
+it('preserves live communication destinations when restoring an older snapshot', function (): void {
+    $user = User::factory()->create();
+    $destination = createTestRecord(CommunicationDestination::class, [
+        'recipient_type' => $user->getMorphClass(),
+        'recipient_id' => $user->getKey(),
+        'channel' => 'push',
+        'address' => 'restore-live-installation',
+        'external_id' => 'original-token',
+        'status' => 'active',
+    ]);
+    $action = app(ManageCommunicationsAccountLifecycleAction::class);
+    $snapshot = $action->snapshot((string) $user->getKey());
+    $destination->forceFill(['external_id' => 'live-token'])->save();
+
+    $action->restore((string) $user->getKey(), $snapshot);
+
+    expect($destination->fresh()->external_id)->toBe('live-token');
 });

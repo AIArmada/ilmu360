@@ -89,3 +89,18 @@ it('defers the receipt query until the returned iterable is consumed', function 
         $existing->business_key,
     ]);
 });
+
+it('reads tied receipt timestamps across keyset pages without dropping keys', function (): void {
+    $at = CarbonImmutable::parse('2026-11-02 10:00:00', 'UTC');
+    $expected = [];
+
+    for ($index = 0; $index < 501; $index++) {
+        $receipt = rw2aSourceReceipt(ShareOutcomeBusinessKey::eventRegistration((string) Str::uuid()), $at);
+        $expected[(string) $receipt->getKey()] = $receipt->business_key;
+    }
+
+    ksort($expected);
+
+    expect(iterator_to_array(app(SourceReceiptReader::class)->keysBetween($at, $at), false))
+        ->toBe(array_values($expected));
+});

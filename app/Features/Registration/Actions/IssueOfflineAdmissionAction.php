@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -79,6 +80,20 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
         ?string $paymentReference = null,
         ?string $notes = null,
     ): array {
+        foreach ([$eventId, $ticketTypeId, $actorId] as $id) {
+            if (! Str::isUuid($id)) {
+                throw new InvalidArgumentException('Invalid offline admission identifier.');
+            }
+        }
+
+        if (is_string($participant['participant_id'] ?? null) && trim($participant['participant_id']) === '') {
+            unset($participant['participant_id']);
+        }
+
+        if (isset($participant['participant_id']) && (! is_string($participant['participant_id']) || ! Str::isUuid($participant['participant_id']))) {
+            throw new InvalidArgumentException('Invalid participant identifier.');
+        }
+
         $eventClass = MorphModelResolver::resolve('event');
         $userClass = MorphModelResolver::resolve('user');
         $registrationClass = MorphModelResolver::resolve('registration');
@@ -433,7 +448,7 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
         $type = $participant['participant_type'] ?? null;
         $id = $participant['participant_id'] ?? null;
 
-        if (! is_string($type) || ! is_string($id) || $id === '') {
+        if (! is_string($type) || ! is_string($id) || ! Str::isUuid($id)) {
             return null;
         }
 

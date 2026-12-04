@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ShareBrowserSelectionFactory::class)]
 class ShareBrowserSelection extends Model
 {
     /** @use HasFactory<ShareBrowserSelectionFactory> */
@@ -36,10 +37,5 @@ class ShareBrowserSelection extends Model
         return [
             'accepted_at' => 'immutable_datetime',
         ];
-    }
-
-    protected static function newFactory(): ShareBrowserSelectionFactory
-    {
-        return ShareBrowserSelectionFactory::new();
     }
 }

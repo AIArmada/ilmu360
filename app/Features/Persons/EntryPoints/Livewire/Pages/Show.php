@@ -81,7 +81,7 @@ class Show extends Component
     private function authorizePerson(): void
     {
         $user = auth()->user();
-        $canBypassVisibility = $user instanceof User && $user->hasAnyRole(['super_admin', 'moderator']);
+        $canBypassVisibility = $user instanceof User && $user->hasAnyGlobalRole(['super_admin', 'moderator']);
 
         abort_unless(
             ($canBypassVisibility

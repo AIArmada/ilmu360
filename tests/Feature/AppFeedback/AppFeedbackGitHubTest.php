@@ -149,6 +149,11 @@ it('keeps local feedback when github escalation fails', function () {
     expect($feedback->github_escalation_status)->toBe(AppFeedbackGitHubStatus::Unknown)
         ->and($feedback->github_unknown_at)->not->toBeNull()
         ->and($feedback->exists)->toBeTrue();
+
+    Log::shouldHaveReceived('warning')->with('Unable to create a GitHub issue for app feedback.', [
+        'feedback_id' => (string) $feedback->getKey(),
+        'exception' => RuntimeException::class,
+    ])->once();
 });
 
 it('refuses github escalation when the integration is not configured', function () {
@@ -319,3 +324,20 @@ it('preserves a reconciled github issue when an in flight creation fails', funct
         'github_unknown_at' => null,
     ]);
 });
+
+it('rejects noncanonical issue links and overflowing issue numbers', function (string $url): void {
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $feedback = AppFeedback::factory()->githubUnknown()->create();
+
+    expect(fn () => app(LinkAppFeedbackGitHubIssueAction::class)->handle($admin, $feedback, $url))
+        ->toThrow(ValidationException::class)
+        ->and($feedback->fresh()->github_escalation_status)->toBe(AppFeedbackGitHubStatus::Unknown);
+})->with([
+    'http' => ['http://github.com/AIArmada/ilmu360/issues/321'],
+    'credentials' => ['https://name:password@github.com/AIArmada/ilmu360/issues/321'],
+    'port' => ['https://github.com:8443/AIArmada/ilmu360/issues/321'],
+    'overflow' => ['https://github.com/AIArmada/ilmu360/issues/99999999999999999999999999'],
+    'query' => ['https://github.com/AIArmada/ilmu360/issues/321?token=private'],
+    'fragment' => ['https://github.com/AIArmada/ilmu360/issues/321#private'],
+]);

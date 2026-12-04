@@ -1,9 +1,15 @@
 <?php
 
+use AIArmada\Contacting\Enums\ContactMethodType;
+use AIArmada\Contacting\Enums\ContactPurpose;
+use App\Features\Events\Models\EventSubmission;
+use App\Features\Identity\Api\SocialAccounts;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Identity\Persistence\OAuthTransactionStore;
 use App\Models\User;
+use App\Shared\Signals\SignalRecorder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Symfony\Component\HttpFoundation\Cookie as SymfonyCookie;
@@ -106,6 +112,7 @@ it('redirects to the intended page after google sign-in', function () {
         'email' => 'intended@example.com',
         'avatar' => 'https://example.com/intended.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -122,6 +129,7 @@ it('creates a user and social account on callback', function () {
         'email' => 'jane@example.com',
         'avatar' => 'https://example.com/avatar.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -161,6 +169,7 @@ it('links a social account to an existing user', function () {
         'email' => 'existing@example.com',
         'avatar' => 'https://example.com/existing.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -203,6 +212,7 @@ it('verifies an existing user when signing in through an existing google social 
         'email' => 'linked@example.com',
         'avatar' => 'https://example.com/new-avatar.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
@@ -259,4 +269,108 @@ it('sets the verifier cookie without a domain attribute so browsers accept the _
 
     expect($raw)->not->toBeNull()
         ->and(strtolower((string) strstr((string) $raw, ';')))->not->toContain('domain=');
+});
+
+it('does not verify a local email that differs from the verified email of the linked provider', function () {
+    $user = User::factory()->unverified()->create(['email' => 'unverified-local@example.com']);
+
+    SocialAccount::factory()->create([
+        'user_id' => $user->id,
+        'provider' => 'google',
+        'provider_id' => 'google-different-email',
+    ]);
+
+    $state = googleOAuthState();
+
+    Socialite::fake('google', SocialiteUser::fake([
+        'id' => 'google-different-email',
+        'name' => 'Linked User',
+        'email' => 'verified-provider@example.com',
+        'email_verified' => true,
+        'hd' => 'example.com',
+    ]));
+
+    $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
+        ->assertRedirect(route('home'));
+
+    $this->assertAuthenticatedAs($user);
+
+    expect($user->refresh()->email)->toBe('unverified-local@example.com')
+        ->and($user->email_verified_at)->toBeNull();
+});
+
+it('does not replace an existing provider identity when linking another identity', function (): void {
+    $user = User::factory()->create();
+    $accounts = app(SocialAccounts::class);
+    $accountId = (string) $user->getKey();
+
+    $linked = $accounts->link($accountId, 'google', 'original-provider-id', null);
+
+    expect(fn () => $accounts->link($accountId, 'google', 'different-provider-id', null))
+        ->toThrow(ValidationException::class)
+        ->and($accounts->findByProvider('google', 'original-provider-id')?->id)->toBe($linked->id)
+        ->and($accounts->findByProvider('google', 'different-provider-id'))->toBeNull();
+
+    $updated = $accounts->link($accountId, 'google', 'original-provider-id', 'https://example.test/avatar.png');
+    expect($updated->id)->toBe($linked->id)
+        ->and($updated->avatarUrl)->toBe('https://example.test/avatar.png');
+});
+
+it('requires the confirmed second factor before completing Google browser sign-in', function (): void {
+    $user = User::factory()->create(['email' => 'two-factor@example.com']);
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['test-recovery-code'], JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+    $submission = EventSubmission::factory()->create([
+        'submitter_type' => null,
+        'submitter_id' => null,
+    ]);
+    $submission->contactMethods()->create([
+        'type' => ContactMethodType::Email->value,
+        'purpose' => ContactPurpose::General->value,
+        'value' => $user->email,
+        'is_public' => false,
+        'sort_order' => 1,
+    ]);
+    $signals = $this->spy(SignalRecorder::class);
+    $target = route('persons.index', absolute: false);
+    $state = googleOAuthState(['redirect' => $target]);
+
+    Socialite::fake('google', SocialiteUser::fake([
+        'id' => 'google-two-factor',
+        'email' => $user->email,
+        'email_verified' => true,
+        'hd' => 'example.com',
+    ]));
+
+    $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]))
+        ->assertRedirect(route('two-factor.login'))
+        ->assertSessionHas('login.id', $user->getKey());
+    $this->assertGuest();
+    $signals->shouldNotHaveReceived('record', fn (string $eventName): bool => $eventName === 'auth.login');
+    expect($submission->fresh()->submitter_id)->toBeNull();
+
+    $this->post('/two-factor-challenge', ['recovery_code' => 'test-recovery-code'])
+        ->assertRedirect($target);
+    $this->assertAuthenticatedAs($user);
+    $signals->shouldHaveReceived('record', fn (string $eventName): bool => $eventName === 'auth.login')->once();
+    expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey())
+        ->and(session()->has('login.socialite'))->toBeFalse();
+});
+
+it('clears abandoned Google two factor context before a password challenge', function (): void {
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['password-recovery-code'], JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $this->withSession(['login.socialite' => ['account_id' => (string) $user->getKey(), 'provider' => 'google', 'created_account' => false]])
+        ->post(route('login'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('two-factor.login'))
+        ->assertSessionMissing('login.socialite');
+    $this->assertGuest();
 });

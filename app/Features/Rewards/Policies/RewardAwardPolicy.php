@@ -26,7 +26,7 @@ class RewardAwardPolicy
 
     public function view(AccountActor $user, RewardAward $award): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+        if ($user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return true;
         }
 
@@ -70,7 +70,7 @@ class RewardAwardPolicy
 
     private function canDecide(AccountActor $user, RewardAward $award): bool
     {
-        if (! $user->hasAnyRole(['super_admin', 'admin'])) {
+        if (! $user->hasAnyGlobalRole(['super_admin', 'admin'])) {
             return false;
         }
 

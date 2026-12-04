@@ -86,3 +86,30 @@ test('unauthenticated user cannot list registrations', function () {
 
     $response->assertUnauthorized();
 });
+
+test('registration history paginates directly by account and resolves ties consistently', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $event = Event::factory()->create();
+    $createdAt = now()->subDay();
+    $ids = Registration::factory()->count(5)->for($event)->forRegistrant($user)->create([
+        'status' => 'confirmed',
+        'created_at' => $createdAt,
+    ])->pluck('id')->sortDesc()->values()->all();
+
+    Registration::factory()->for($event)->forRegistrant($other)->create(['status' => 'confirmed']);
+    Registration::factory()->for($event)->create([
+        'registrant_type' => (new Institution)->getMorphClass(),
+        'registrant_id' => $user->getKey(),
+        'status' => 'confirmed',
+    ]);
+
+    Sanctum::actingAs($user);
+    foreach ([1, 2, 3] as $page) {
+        $response = $this->getJson(route('api.user.registrations.index', ['page' => $page, 'per_page' => 2]))
+            ->assertOk()
+            ->assertJsonPath('meta.pagination.total', 5)
+            ->assertJsonPath('meta.pagination.page', $page);
+        expect(array_column($response->json('data'), 'id'))->toBe(array_slice($ids, ($page - 1) * 2, 2));
+    }
+});

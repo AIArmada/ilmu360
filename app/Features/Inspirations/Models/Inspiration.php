@@ -20,6 +20,7 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(InspirationFactory::class)]
 class Inspiration extends Model implements AuditableContract, HasMedia
 {
     /** @property array<string, mixed> $content */
@@ -170,11 +171,6 @@ class Inspiration extends Model implements AuditableContract, HasMedia
     protected function forLocale(Builder $query, ?string $locale = null): void
     {
         $query->where('locale', $locale ?? app()->getLocale());
-    }
-
-    protected static function newFactory(): InspirationFactory
-    {
-        return InspirationFactory::new();
     }
 
     public function registerMediaCollections(): void

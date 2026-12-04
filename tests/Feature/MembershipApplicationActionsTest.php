@@ -8,6 +8,8 @@ use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipApplications;
+use App\Features\Membership\Api\MembershipDirectory;
+use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Api\SubmitMembershipApplicationInput;
 use App\Features\Membership\Models\MemberInvitation;
@@ -17,6 +19,8 @@ use App\Features\Persons\Models\Person;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
@@ -229,3 +233,94 @@ function submitMembershipApplicationClaim(
 
     return MembershipApplication::query()->findOrFail($detail->application->id);
 }
+
+it('enforces reviewer authorization at the membership application write boundary', function (): void {
+    $institution = Institution::factory()->create();
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $application = submitMembershipApplicationClaim($institution, $claimant, 'I manage this institution.');
+    $applications = app(MembershipApplications::class);
+    $id = (string) $application->getKey();
+    $reviewerId = (string) $reviewer->getKey();
+
+    expect(fn () => $applications->approve($id, $reviewerId, MemberRole::Editor->value))
+        ->toThrow(AuthorizationException::class)
+        ->and(fn () => $applications->reject($id, $reviewerId))
+        ->toThrow(AuthorizationException::class)
+        ->and($application->refresh()->status)->toBe(ApplicationStatus::Pending);
+
+    $reviewer->assignRole('moderator');
+
+    expect(fn () => $applications->reject($id, $reviewerId, str_repeat('a', 2001)))
+        ->toThrow(ValidationException::class)
+        ->and($application->refresh()->status)->toBe(ApplicationStatus::Pending);
+});
+
+it('rejects malformed account and invitation identifiers before database lookups', function (): void {
+    $applications = app(MembershipApplications::class);
+    $invitations = app(MembershipInvitations::class);
+
+    expect($applications->forApplicantPage('invalid', 1, 20))->toBe(['items' => [], 'has_more' => false])
+        ->and($applications->cancelForApplicant('invalid', (string) str()->uuid()))->toBeNull()
+        ->and($invitations->find('invalid'))->toBeNull()
+        ->and($invitations->pendingForSubject(MemberSubjectType::Institution, 'invalid'))->toBeEmpty()
+        ->and($invitations->recentForSubject(MemberSubjectType::Institution, 'invalid'))->toBeEmpty()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, 'invalid', 'email', 'person@example.test'))->toBeFalse();
+});
+
+it('checks membership by account and subject without loading the full member directory', function (): void {
+    $institution = Institution::factory()->create();
+    $member = User::factory()->create();
+    $other = User::factory()->create();
+    addTestMember($institution, $member, 'editor');
+    $directory = app(MembershipDirectory::class);
+
+    expect($directory->hasMembership((string) $member->getKey(), MemberSubjectType::Institution, (string) $institution->getKey()))->toBeTrue()
+        ->and($directory->hasMembership((string) $other->getKey(), MemberSubjectType::Institution, (string) $institution->getKey()))->toBeFalse()
+        ->and($directory->hasMembership('invalid', MemberSubjectType::Institution, (string) $institution->getKey()))->toBeFalse();
+});
+
+it('does not discard an application after it has been reviewed', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('super_admin');
+    $claim = submitMembershipApplicationClaim($institution, $claimant, 'I help manage this institution.');
+    $applications = app(MembershipApplications::class);
+    $applications->reject((string) $claim->getKey(), (string) $reviewer->getKey());
+
+    expect(fn () => $applications->discard((string) $claim->getKey()))->toThrow(ValidationException::class)
+        ->and($claim->refresh()->status)->toBe(ApplicationStatus::Rejected);
+});
+
+it('requires a global reviewer role even when the reviewer has an unrelated scoped administrator role', function (): void {
+    $institution = Institution::factory()->create();
+    $otherInstitution = Institution::factory()->create();
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('viewer');
+    addTestMember($otherInstitution, $reviewer, MemberRole::Admin);
+    $application = submitMembershipApplicationClaim($institution, $claimant, 'I manage this institution.');
+    $applications = app(MembershipApplications::class);
+    $id = (string) $application->getKey();
+    $reviewerId = (string) $reviewer->getKey();
+
+    AIArmada\Authz\Facades\Authz::withScope($otherInstitution, function () use ($reviewer, $applications, $id, $reviewerId): void {
+        expect($reviewer->hasRole('admin'))->toBeTrue()
+            ->and($reviewer->hasApplicationAdminAccess())->toBeTrue()
+            ->and(fn () => $applications->approve($id, $reviewerId, MemberRole::Editor->value))->toThrow(AuthorizationException::class)
+            ->and(fn () => $applications->reject($id, $reviewerId))->toThrow(AuthorizationException::class);
+    });
+
+    expect($application->refresh()->status)->toBe(ApplicationStatus::Pending);
+});
+
+it('validates both invitation write identifiers before database access', function (): void {
+    $invitations = app(MembershipInvitations::class);
+    $id = (string) str()->uuid();
+
+    expect(fn () => $invitations->invite(MemberSubjectType::Institution, 'invalid', 'email', 'member@example.test', 'editor', $id))->toThrow(ValidationException::class)
+        ->and(fn () => $invitations->invite(MemberSubjectType::Institution, $id, 'email', 'member@example.test', 'editor', 'invalid'))->toThrow(ValidationException::class)
+        ->and(fn () => $invitations->revoke('invalid', $id))->toThrow(ValidationException::class)
+        ->and(fn () => $invitations->revoke($id, 'invalid'))->toThrow(ValidationException::class);
+});

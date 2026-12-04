@@ -3,8 +3,13 @@
 namespace App\Features\SavedSearches\Actions;
 
 use App\Features\Discovery\Api\SearchFilterNormalizer;
+use App\Features\SavedSearches\Enums\NotificationFrequency;
 use App\Features\SavedSearches\Models\SavedSearch;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 
 final readonly class UpdateSavedSearchAction
 {
@@ -19,13 +24,46 @@ final readonly class UpdateSavedSearchAction
      */
     public function handle(SavedSearch $savedSearch, array $attributes): SavedSearch
     {
-        $normalizedAttributes = $this->normalizeAttributes($attributes);
+        Validator::make($attributes, [
+            'name' => 'sometimes|required|string|max:100',
+            'query' => 'nullable|string|max:255',
+            'filters' => 'nullable|array',
+            'radius_km' => 'nullable|integer|min:1|max:1000',
+            'lat' => 'nullable|numeric|between:-90,90',
+            'lng' => 'nullable|numeric|between:-180,180',
+            'notify' => ['sometimes', 'required', Rule::enum(NotificationFrequency::class)],
+        ])->validate();
 
-        if ($normalizedAttributes !== []) {
-            $savedSearch->update($normalizedAttributes);
-        }
+        return DB::transaction(function () use ($savedSearch, $attributes): SavedSearch {
+            $current = SavedSearch::query()
+                ->where('user_type', $savedSearch->user_type)
+                ->where('user_id', $savedSearch->user_id)
+                ->whereKey($savedSearch->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return $savedSearch->fresh() ?? $savedSearch;
+            $normalizedAttributes = $this->normalizeAttributes($attributes);
+            $locationKeys = ['radius_km', 'lat', 'lng'];
+
+            if (array_intersect($locationKeys, array_keys($normalizedAttributes)) !== []) {
+                $location = array_replace(
+                    $current->only($locationKeys),
+                    array_intersect_key($normalizedAttributes, array_flip($locationKeys)),
+                );
+
+                Validator::make($location, [
+                    'radius_km' => 'nullable|integer|min:1|max:1000',
+                    'lat' => 'nullable|required_with:radius_km|numeric|between:-90,90',
+                    'lng' => 'nullable|required_with:radius_km|numeric|between:-180,180',
+                ])->validate();
+            }
+
+            if ($normalizedAttributes !== [] && ! $current->update($normalizedAttributes)) {
+                throw new RuntimeException('Saved search update failed.');
+            }
+
+            return $current;
+        });
     }
 
     /**

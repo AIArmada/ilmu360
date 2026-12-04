@@ -33,7 +33,7 @@ final readonly class PrepareSlugRedirectInputAction
         $type = $resource instanceof PublicSlugResource
             ? (new $resource->modelClass)->getMorphClass()
             : null;
-        $redirectable = $resource instanceof PublicSlugResource && filled($redirectableId)
+        $redirectable = $resource instanceof PublicSlugResource && is_string($redirectableId) && Str::isUuid($redirectableId)
             ? $resource->modelClass::query()->find($redirectableId)
             : null;
         $sourceSlug = $this->normalizeSlug($sourceSlug);
@@ -49,6 +49,8 @@ final readonly class PrepareSlugRedirectInputAction
 
         if ($sourceSlug === null) {
             $errors['source_slug'] = 'Enter the old source slug to redirect.';
+        } elseif (mb_strlen($sourceSlug) > 255) {
+            $errors['source_slug'] = 'The source slug must not exceed 255 characters.';
         }
 
         $destinationSlug = $redirectable instanceof Model
@@ -57,7 +59,7 @@ final readonly class PrepareSlugRedirectInputAction
         $destinationPath = $redirectable instanceof Model
             ? $this->publicSlugRegistry->pathForModel($redirectable)
             : null;
-        $sourcePath = $resource instanceof PublicSlugResource && $sourceSlug !== null
+        $sourcePath = $resource instanceof PublicSlugResource && $sourceSlug !== null && ! isset($errors['source_slug'])
             ? $resource->pathForSlug($sourceSlug)
             : null;
 

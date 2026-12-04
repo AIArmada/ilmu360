@@ -3,6 +3,8 @@
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Mockery\MockInterface;
 
 it('records batched native mobile telemetry events through the dedicated api', function () {
@@ -264,4 +266,49 @@ it('rejects disallowed or trusted mobile telemetry fields', function () {
         ])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('transaction_id');
+});
+
+it('keys anonymous telemetry limits by trusted network identity instead of submitted identifiers', function (): void {
+    $limiter = RateLimiter::limiter('mobile-telemetry');
+
+    $first = Request::create('/api/v1/mobile/telemetry/events', 'POST', [
+        'anonymous_id' => 'first-installation',
+    ], server: ['REMOTE_ADDR' => '203.0.113.1']);
+    $rotated = Request::create('/api/v1/mobile/telemetry/events', 'POST', [
+        'anonymous_id' => ['malformed'],
+        'session_identifier' => 'rotated-session',
+    ], server: ['REMOTE_ADDR' => '203.0.113.1']);
+    $other = Request::create('/api/v1/mobile/telemetry/events', 'POST', [
+        'anonymous_id' => 'first-installation',
+    ], server: ['REMOTE_ADDR' => '203.0.113.2']);
+
+    foreach ([$first, $rotated, $other] as $request) {
+        $request->setUserResolver(static fn () => null);
+    }
+
+    expect($limiter($first)->key)->toBe($limiter($rotated)->key)
+        ->and($limiter($first)->key)->not->toBe($limiter($other)->key);
+
+    $user = User::factory()->create();
+    $first->setUserResolver(static fn () => $user);
+    $other->setUserResolver(static fn () => $user);
+
+    expect($limiter($first)->key)->toBe($limiter($other)->key)
+        ->and($limiter($first)->key)->not->toBe($limiter($rotated)->key);
+});
+
+it('rejects oversized event property objects and non-list event batches', function (): void {
+    $headers = ['X-Ilmu360-Client-Origin' => 'iosapp'];
+
+    $this->withHeaders($headers)->postJson('/api/v1/mobile/telemetry/events', [
+        'anonymous_id' => 'audit-installation',
+        'events' => [['event_name' => 'audit.oversize', 'properties' => ['large' => str_repeat('x', 16384)]]],
+    ])->assertUnprocessable();
+
+    $this->withHeaders($headers)->postJson('/api/v1/mobile/telemetry/events', [
+        'anonymous_id' => 'audit-installation',
+        'events' => ['arbitrary-key' => ['event_name' => 'audit.non_list']],
+    ])->assertUnprocessable();
+
+    expect(SignalEvent::query()->whereIn('event_name', ['audit.oversize', 'audit.non_list'])->exists())->toBeFalse();
 });

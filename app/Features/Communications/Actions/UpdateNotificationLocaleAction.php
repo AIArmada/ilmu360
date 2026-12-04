@@ -6,6 +6,7 @@ namespace App\Features\Communications\Actions;
 
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Shared\Auth\UserMorphType;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class UpdateNotificationLocaleAction
@@ -18,6 +19,10 @@ final readonly class UpdateNotificationLocaleAction
 
     public function handle(string $accountId, string $locale): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         CommunicationPreference::query()
             ->where('recipient_type', $this->userMorphType->morphClass())
             ->where('recipient_id', $accountId)

@@ -7,10 +7,15 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages\EditAffiliateLink;
+use App\Features\Engagement\Actions\ManageEngagementAccountLifecycleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
@@ -27,6 +32,7 @@ use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\SavedSearches\EntryPoints\Livewire\Pages\SavedSearchesIndex;
+use App\Features\ShareTracking\Actions\MemberProfiles\EnsureMemberAffiliateProfileAction;
 use App\Features\ShareTracking\Api\BrowserSelectionWriter;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
 use App\Features\ShareTracking\Api\Enums\ShareSubjectType;
@@ -1995,4 +2001,98 @@ test('committed visit hints cannot suppress missing or expired database visits',
 
     $visit->delete();
     expect($lookup->exists($browserKey, $linkId, $url))->toBeFalse();
+});
+
+it('rolls back account tracking cleanup when a link deletion is vetoed', function (): void {
+    $service = app(AffiliatesShareTrackingService::class);
+    $data = $service->createOrReuseLink($this->sharer, route('events.index'));
+    $affiliate = $service->findAffiliateForUser($this->sharer);
+    expect($affiliate)->not->toBeNull();
+    AffiliateLink::deleting(fn (AffiliateLink $link): bool => false);
+    expect(fn () => $service->deleteUserTracking($this->sharer))->toThrow(RuntimeException::class)
+        ->and(AffiliateLink::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeTrue();
+});
+
+it('does not return a member profile when its creation is vetoed', function (): void {
+    Affiliate::saving(static fn (): bool => false);
+
+    expect(fn () => OwnerContext::withOwner($this->sharer, fn () => app(EnsureMemberAffiliateProfileAction::class)->ensureForUser(
+        (string) $this->sharer->getKey(),
+        $this->sharer->name,
+        $this->sharer->email,
+    )))->toThrow(RuntimeException::class, 'Persistence was vetoed.')
+        ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($this->sharer))->toBeNull();
+});
+
+it('rolls back tracking cleanup when credential revocation is vetoed', function (): void {
+    $service = app(AffiliatesShareTrackingService::class);
+    $service->createOrReuseLink($this->sharer, route('events.index'));
+    $affiliate = $service->findAffiliateForUser($this->sharer);
+    expect($affiliate)->not->toBeNull();
+
+    $credential = OwnerContext::withOwner($this->sharer, fn () => AffiliateCredential::query()->create([
+        'affiliate_id' => $affiliate->getKey(),
+        'owner_type' => $this->sharer->getMorphClass(),
+        'owner_id' => $this->sharer->getKey(),
+        'verifier_hash' => hash('sha256', Str::random(64)),
+        'status' => 'active',
+    ]));
+    AffiliateCredential::updating(static fn (): bool => false);
+
+    expect(fn () => $service->deleteUserTracking($this->sharer))->toThrow(RuntimeException::class, 'Credential revocation was vetoed.');
+    $this->assertDatabaseHas($credential->getTable(), ['id' => $credential->getKey(), 'status' => 'active']);
+    $this->assertDatabaseHas((new AffiliateLink)->getTable(), ['affiliate_id' => $affiliate->getKey()]);
+});
+
+it('rolls back engagement detach when a going response deletion is vetoed', function (): void {
+    $event = Event::factory()->create(['status' => 'approved']);
+    app(ManageInteractionsAction::class)->bookmark($this->sharer, $event);
+    $this->sharer->respond($event, 'going');
+    $action = app(ManageEngagementAccountLifecycleAction::class);
+    $id = (string) $this->sharer->getKey();
+    $before = $action->snapshot($id);
+
+    Response::deleting(static fn (): bool => false);
+
+    expect(fn () => $action->detach($id))->toThrow(RuntimeException::class, 'Response deletion was vetoed.')
+        ->and($action->snapshot($id))->toBe($before);
+});
+
+it('deletes tracking links and attributions across multiple deletion chunks', function (): void {
+    $service = app(AffiliatesShareTrackingService::class);
+    $service->createOrReuseLink($this->sharer, route('events.index'));
+    $affiliate = $service->findAffiliateForUser($this->sharer);
+    expect($affiliate)->not->toBeNull();
+
+    OwnerContext::withOwner($this->sharer, function () use ($affiliate): void {
+        $links = [];
+        $attributions = [];
+
+        foreach (range(1, 1001) as $index) {
+            $linkId = (string) Str::uuid();
+            $url = route('events.index').'?chunk='.$index;
+            $links[] = [
+                'id' => $linkId,
+                'affiliate_id' => $affiliate->getKey(),
+                'destination_url' => $url,
+                'tracking_url' => $url,
+            ];
+            $attributions[] = [
+                'id' => (string) Str::uuid(),
+                'affiliate_id' => $affiliate->getKey(),
+                'affiliate_code' => $affiliate->code,
+                'affiliate_link_id' => $linkId,
+                'owner_type' => $this->sharer->getMorphClass(),
+                'owner_id' => $this->sharer->getKey(),
+            ];
+        }
+
+        AffiliateLink::query()->insert($links);
+        AffiliateAttribution::query()->insert($attributions);
+    });
+
+    $service->deleteUserTracking($this->sharer);
+
+    expect(AffiliateLink::query()->where('affiliate_id', $affiliate->getKey())->count())->toBe(0)
+        ->and(AffiliateAttribution::query()->withoutOwnerScope()->where('affiliate_id', $affiliate->getKey())->count())->toBe(0);
 });

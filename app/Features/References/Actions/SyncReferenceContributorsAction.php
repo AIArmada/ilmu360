@@ -11,6 +11,8 @@ use AIArmada\References\Models\ReferenceContributor;
 use App\Features\References\Support\ReferencePayload;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Replace the author links stored in reference_contributors.
@@ -29,14 +31,28 @@ final readonly class SyncReferenceContributorsAction
             return;
         }
 
+        if ($authorIds !== null && ! is_array($authorIds)) {
+            throw ValidationException::withMessages(['author_ids' => __('The authors must be a list.')]);
+        }
+
         $normalized = [];
 
-        foreach (is_array($authorIds) ? $authorIds : [] as $authorId) {
-            $value = is_string($authorId) ? trim($authorId) : '';
-
-            if ($value !== '' && ! in_array($value, $normalized, true)) {
-                $normalized[] = $value;
+        foreach ($authorIds ?? [] as $index => $authorId) {
+            if (! is_string($authorId)) {
+                throw ValidationException::withMessages(["author_ids.{$index}" => __('The selected author is invalid.')]);
             }
+
+            $value = trim($authorId);
+
+            if ($value === '') {
+                continue;
+            }
+
+            if (! Str::isUuid($value)) {
+                throw ValidationException::withMessages(["author_ids.{$index}" => __('The selected author is invalid.')]);
+            }
+
+            $normalized[strtolower($value)] = true;
         }
 
         if (! $reference instanceof Reference) {
@@ -50,7 +66,7 @@ final readonly class SyncReferenceContributorsAction
             $canonical,
             ReferenceContributorRole::Author,
             (new $personClass)->getMorphClass(),
-            $normalized,
+            array_keys($normalized),
         );
 
         $reference->unsetRelation('authorLinks');

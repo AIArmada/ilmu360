@@ -386,7 +386,7 @@ class InstitutionForm
     {
         $user = auth()->user();
 
-        return $user instanceof User && $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user instanceof User && $user->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']);
     }
 
     private static function publicSubmissionHelperText(?Institution $record, string $operation): string

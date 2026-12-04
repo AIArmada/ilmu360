@@ -9,12 +9,13 @@ use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Reports\Api\ReportSubject;
 use App\Features\Reports\Api\ReportSubjectType;
 use App\Platform\Admin\AdminResourceUrl;
+use Illuminate\Support\Str;
 
 final readonly class EloquentDonationChannelLookup implements DonationChannelLookup
 {
     public function findReportSubject(string $id): ?ReportSubject
     {
-        if (trim($id) === '') {
+        if (! Str::isUuid($id)) {
             return null;
         }
         $channel = DonationChannel::query()->find($id);
@@ -49,13 +50,16 @@ final readonly class EloquentDonationChannelLookup implements DonationChannelLoo
      */
     public function findReportSubjects(array $ids): array
     {
-        if ($ids === []) {
-            return [];
+        $ids = array_values(array_unique(array_filter($ids, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        $subjects = [];
+
+        foreach (array_chunk($ids, 500) as $batch) {
+            foreach (DonationChannel::query()->whereKey($batch)->get() as $channel) {
+                $subjects[(string) $channel->getKey()] = $this->reportSubject($channel);
+            }
         }
 
-        return DonationChannel::query()->whereKey($ids)->get()
-            ->mapWithKeys(fn (DonationChannel $entity): array => [(string) $entity->getKey() => $this->reportSubject($entity)])
-            ->all();
+        return $subjects;
     }
 
     public function resolveReportSubject(string $identifier): ?ReportSubject

@@ -10,6 +10,7 @@ use App\Features\Places\Api\PruneOrphanedVenues;
 use App\Features\Places\Models\Venue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use InvalidArgumentException;
 
 final readonly class PruneOrphanedVenuesAction implements PruneOrphanedVenues
 {
@@ -20,6 +21,10 @@ final readonly class PruneOrphanedVenuesAction implements PruneOrphanedVenues
      */
     public function __invoke(int $hours, bool $dryRun = false): array
     {
+        if ($hours <= 0) {
+            throw new InvalidArgumentException('Pruning age must be a positive number of hours.');
+        }
+
         $threshold = Carbon::now()->subHours($hours);
         $query = $this->candidates($threshold);
         $found = 0;

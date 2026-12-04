@@ -22,9 +22,11 @@ final readonly class TouchPassiveNavigationAttributionAction implements PassiveN
             ->whereKey($attributionId)
             ->firstOrFail();
 
-        $attribution->forceFill([
+        if (! $attribution->forceFill([
             'last_seen_at' => now(),
             'last_cookie_seen_at' => now(),
-        ])->save();
+        ])->save()) {
+            throw new \RuntimeException('Attribution update was vetoed.');
+        }
     }
 }

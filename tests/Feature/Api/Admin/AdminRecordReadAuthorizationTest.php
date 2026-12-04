@@ -13,7 +13,7 @@ use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\DeniedAdminPersonReadPolicy;
 
-it('does not expose admin details, relations or media when editing is allowed but viewing is denied', function (): void {
+it('does not expose admin collections, details, relations or media when editing is allowed but viewing is denied', function (): void {
     setPermissionsTeamId(null);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -44,6 +44,7 @@ it('does not expose admin details, relations or media when editing is allowed bu
 
     Sanctum::actingAs($viewer);
 
+    $this->getJson('/api/v1/admin/people')->assertForbidden();
     $this->getJson('/api/v1/admin/people/'.$routeKey)->assertForbidden();
     $this->getJson('/api/v1/admin/people/'.$routeKey.'/relations/institutions')->assertForbidden();
 

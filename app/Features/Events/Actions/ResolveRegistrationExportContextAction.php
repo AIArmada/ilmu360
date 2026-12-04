@@ -8,6 +8,7 @@ use App\Features\Events\Api\RegistrationExportAccess;
 use App\Features\Events\Api\RegistrationExportContext;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class ResolveRegistrationExportContextAction implements RegistrationExportAccess
@@ -16,6 +17,10 @@ final readonly class ResolveRegistrationExportContextAction implements Registrat
 
     public function resolve(string $eventId): ?RegistrationExportContext
     {
+        if (! Str::isUuid($eventId)) {
+            return null;
+        }
+
         $eventClass = EventModel::event();
         $event = $eventClass::query()->find($eventId);
 

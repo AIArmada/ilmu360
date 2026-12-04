@@ -6,6 +6,7 @@ use App\Features\Events\Api\Data\InstitutionDashboardEventCard;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Registration\Models\Registration;
 
 it('projects recent and pending institution events into immutable owner cards', function (): void {
     $institution = Institution::factory()->create();
@@ -34,4 +35,28 @@ it('projects recent and pending institution events into immutable owner cards', 
         ->and($pending)->toHaveCount(1)
         ->and($pending[0])->toBeInstanceOf(InstitutionDashboardEventCard::class)
         ->and($pending[0]->id)->toBe((string) $event->getKey());
+});
+
+it('aggregates institution registrations without hydrating event rows', function (): void {
+    $institution = Institution::factory()->create();
+    $otherInstitution = Institution::factory()->create();
+    $first = Event::factory()->create(['institution_id' => $institution->getKey()]);
+    $second = Event::factory()->create(['institution_id' => $institution->getKey()]);
+    $unrelated = Event::factory()->create(['institution_id' => $otherInstitution->getKey()]);
+
+    Registration::factory()->count(2)->create(['event_id' => $first->getKey()]);
+    Registration::factory()->create(['event_id' => $second->getKey()]);
+    Registration::factory()->count(4)->create(['event_id' => $unrelated->getKey()]);
+
+    $retrieved = 0;
+    Event::retrieved(static function () use (&$retrieved): void {
+        $retrieved++;
+    });
+
+    $reader = app(EventScheduleReads::class);
+
+    expect($reader->institutionRegistrationCount((string) $institution->getKey()))->toBe(3)
+        ->and($reader->institutionRegistrationCount((string) $otherInstitution->getKey()))->toBe(4)
+        ->and($reader->institutionRegistrationCount('invalid'))->toBe(0)
+        ->and($retrieved)->toBe(0);
 });

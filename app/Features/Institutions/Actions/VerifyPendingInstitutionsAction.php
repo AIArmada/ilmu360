@@ -6,11 +6,8 @@ namespace App\Features\Institutions\Actions;
 
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
-/**
- * Verify pending institutions in one batch (event approval workflow).
- */
 final readonly class VerifyPendingInstitutionsAction
 {
     /**
@@ -18,21 +15,27 @@ final readonly class VerifyPendingInstitutionsAction
      */
     public function handle(array $institutionIds): void
     {
-        if ($institutionIds === []) {
-            return;
-        }
+        $institutionIds = array_values(array_unique(array_filter($institutionIds, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
+        sort($institutionIds);
 
-        Institution::query()
-            ->whereIn('id', array_values(array_unique($institutionIds)))
-            ->where('status', InstitutionStatus::Pending->value)
-            ->get()
-            ->each(function (Model $institution): void {
-                $now = now();
-                $institution->forceFill([
-                    'status' => InstitutionStatus::Verified,
-                    'verified_at' => $now,
-                    'last_state_change_at' => $now,
-                ])->save();
+        foreach (array_chunk($institutionIds, 100) as $batch) {
+            (new Institution)->getConnection()->transaction(function () use ($batch): void {
+                $institutions = Institution::query()
+                    ->whereKey($batch)
+                    ->where('status', InstitutionStatus::Pending->value)
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($institutions as $institution) {
+                    $now = now();
+                    $institution->forceFill([
+                        'status' => InstitutionStatus::Verified,
+                        'verified_at' => $now,
+                        'last_state_change_at' => $now,
+                    ])->save();
+                }
             });
+        }
     }
 }

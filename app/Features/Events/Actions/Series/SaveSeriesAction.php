@@ -27,36 +27,46 @@ final readonly class SaveSeriesAction
      */
     public function handle(array $data, ?string $seriesId = null): EventSeries
     {
-        $creating = $seriesId === null;
-        $seriesClass = EventModel::series();
-        $series = $creating ? new $seriesClass : $seriesClass::query()->findOrFail($seriesId);
-
-        if (! $series instanceof EventSeries || ! $series instanceof HasMedia) {
-            throw new RuntimeException('Expected a media-capable event series model.');
+        if ($seriesId !== null && ! Str::isUuid($seriesId)) {
+            throw ValidationException::withMessages(['series_id' => __('The selected series is invalid.')]);
         }
 
-        $series->fill([
-            'title' => $this->normalizeRequiredString($data['title'] ?? $series->title, 'Series'),
-            'slug' => $this->normalizeRequiredString($data['slug'] ?? $series->slug, 'slug'),
-            'description' => array_key_exists('description', $data)
-                ? $this->normalizeOptionalString($data['description'])
-                : $series->description,
-            'series_type' => $this->normalizeSeriesType($data['series_type'] ?? $series->series_type ?? 'recurring'),
-            'visibility' => array_key_exists('visibility', $data)
-                ? $this->normalizeVisibility($data['visibility'])
-                : $this->normalizeVisibility($series->visibility ?? ($creating ? 'public' : null)),
-            'status' => array_key_exists('status', $data)
-                ? (string) $data['status']
-                : ($creating ? 'active' : (string) $series->status),
-        ]);
+        $seriesClass = EventModel::series();
 
-        $this->ensureUniqueSlug($seriesClass, $series, (string) $series->slug);
-        $series->save();
+        return (new $seriesClass)->getConnection()->transaction(function () use ($seriesClass, $seriesId, $data): EventSeries {
+            $creating = $seriesId === null;
+            $series = $creating ? new $seriesClass : $seriesClass::query()->lockForUpdate()->findOrFail($seriesId);
 
-        $this->syncLanguages($series, $data);
-        $this->syncMedia($series, $data);
+            if (! $series instanceof EventSeries || ! $series instanceof HasMedia) {
+                throw new RuntimeException('Expected a media-capable event series model.');
+            }
 
-        return $series->fresh(['languages', 'media']) ?? $series;
+            $series->fill([
+                'title' => $this->normalizeRequiredString($data['title'] ?? $series->title, 'Series'),
+                'slug' => $this->normalizeRequiredString($data['slug'] ?? $series->slug, 'slug'),
+                'description' => array_key_exists('description', $data)
+                    ? $this->normalizeOptionalString($data['description'])
+                    : $series->description,
+                'series_type' => $this->normalizeSeriesType($data['series_type'] ?? $series->series_type ?? 'recurring'),
+                'visibility' => array_key_exists('visibility', $data)
+                    ? $this->normalizeVisibility($data['visibility'])
+                    : $this->normalizeVisibility($series->visibility ?? ($creating ? 'public' : null)),
+                'status' => array_key_exists('status', $data)
+                    ? (string) $data['status']
+                    : ($creating ? 'active' : (string) $series->status),
+            ]);
+
+            $this->ensureUniqueSlug($seriesClass, $series, (string) $series->slug);
+            if (! $series->save()) {
+                throw new RuntimeException('Event series save was vetoed.');
+            }
+
+            $this->syncLanguages($series, $data);
+            $this->syncMedia($series, $data);
+
+            return $series->fresh(['languages', 'media']) ?? $series;
+        });
+
     }
 
     /**
@@ -72,13 +82,17 @@ final readonly class SaveSeriesAction
             throw new RuntimeException('Expected the event series model to support language assignments.');
         }
 
+        $languages = $data['languages'] ?? [];
+
+        if (! is_array($languages) || ! array_is_list($languages)) {
+            throw ValidationException::withMessages(['languages' => __('The selected languages are invalid.')]);
+        }
+
         $languageIds = [];
 
-        foreach (is_array($data['languages']) ? $data['languages'] : [] as $languageId) {
-            $languageId = is_scalar($languageId) ? trim((string) $languageId) : '';
-
-            if (! Str::isUuid($languageId)) {
-                continue;
+        foreach ($languages as $languageId) {
+            if (! is_string($languageId) || ! Str::isUuid($languageId)) {
+                throw ValidationException::withMessages(['languages' => __('The selected languages are invalid.')]);
             }
 
             $languageIds[] = $languageId;

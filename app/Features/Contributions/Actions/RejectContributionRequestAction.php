@@ -12,10 +12,13 @@ use App\Features\Institutions\Api\InstitutionWorkflow;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\References\Api\ReferenceWorkflow;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 class RejectContributionRequestAction
@@ -54,12 +57,18 @@ class RejectContributionRequestAction
                     throw new ContributionRequestNotPendingException('Only pending contribution requests can be rejected.');
                 }
 
+                if (! $reviewer instanceof Authenticatable) {
+                    throw new AuthorizationException;
+                }
+
                 if ($request->type === ContributionRequestType::Update
                     && (string) $request->proposer_id === (string) $reviewer->getKey()) {
                     throw new AuthorizationException(__('A different reviewer must review this update.'));
                 }
 
-                $request->forceFill([
+                Gate::forUser($reviewer)->authorize('review', $request);
+
+                if (! $request->forceFill([
                     'reviewer_id' => $reviewer->getKey(),
                     'reason_code' => $reasonCode,
                     'reviewer_note' => $reviewerNote,
@@ -67,7 +76,9 @@ class RejectContributionRequestAction
                     'reviewed_at' => $now,
                     'rejected_at' => $now,
                     'last_state_change_at' => $now,
-                ])->save();
+                ])->save()) {
+                    throw new RuntimeException('Contribution request state could not be saved.');
+                }
 
                 if ($request->type === ContributionRequestType::Create) {
                     $entity = $request->entity;
@@ -80,24 +91,24 @@ class RejectContributionRequestAction
                         $this->referenceWorkflow->changeStatus((string) $entity->getKey(), 'rejected');
                     }
                 }
+
+                $request->unsetRelation('media');
+                $request->clearMediaCollection('pending_media');
             });
         });
 
-        // Unapproved staged uploads must not linger on the rejected request.
-        // This runs after the state transition commits: media file deletion is
-        // immediate and cannot be rolled back with the rows.
-        $request->clearMediaCollection('pending_media');
-
         $freshRequest = $request->fresh(['entity', 'proposer', 'reviewer']) ?? $request;
 
-        try {
-            $this->contributionRequestNotifications->notifyRequestRejected($freshRequest);
-        } catch (Throwable $exception) {
-            Log::warning('Contribution rejection notification failed after commit.', [
-                'contribution_request_id' => (string) $freshRequest->getKey(),
-                'exception' => $exception,
-            ]);
-        }
+        DB::afterCommit(function () use ($freshRequest): void {
+            try {
+                $this->contributionRequestNotifications->notifyRequestRejected($freshRequest);
+            } catch (Throwable $exception) {
+                Log::warning('Contribution rejection notification failed after commit.', [
+                    'contribution_request_id' => (string) $freshRequest->getKey(),
+                    'exception' => $exception,
+                ]);
+            }
+        });
 
         return $freshRequest;
     }

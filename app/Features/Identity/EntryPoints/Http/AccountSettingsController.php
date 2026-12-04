@@ -2,6 +2,7 @@
 
 namespace App\Features\Identity\EntryPoints\Http;
 
+use App\Features\Identity\Api\AccountInputLimits;
 use App\Features\Identity\Api\AccountPreferences;
 use App\Features\Identity\Api\AccountProfile;
 use App\Features\Identity\Api\AccountProfileUpdate;
@@ -65,14 +66,20 @@ class AccountSettingsController extends Controller
             abort(401);
         }
 
+        $selectionRules = ['nullable', 'array', 'list', 'max:'.AccountInputLimits::PRAYER_INSTITUTIONS];
+        $request->validate([
+            'daily_prayer_institution_ids' => $selectionRules,
+            'friday_prayer_institution_ids' => $selectionRules,
+        ]);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:255', Rule::unique('users', 'email')->ignore($accountId)],
-            'phone' => ['nullable', 'string', Rule::unique('users', 'phone')->ignore($accountId)],
+            'phone' => ['nullable', 'string', 'max:'.AccountInputLimits::PHONE_LENGTH, Rule::unique('users', 'phone')->ignore($accountId)],
             'timezone' => ['nullable', 'string', Rule::in(DateTimeZone::listIdentifiers())],
-            'daily_prayer_institution_ids' => ['nullable', 'array'],
+            'daily_prayer_institution_ids' => $selectionRules,
             'daily_prayer_institution_ids.*' => ['uuid'],
-            'friday_prayer_institution_ids' => ['nullable', 'array'],
+            'friday_prayer_institution_ids' => $selectionRules,
             'friday_prayer_institution_ids.*' => ['uuid'],
         ]);
 

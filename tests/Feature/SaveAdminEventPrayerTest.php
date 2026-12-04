@@ -692,3 +692,50 @@ it('rejects explicit admin country input conflicting with the event location', f
 
     expect(adminPrayerCountry($event->fresh()))->toBe('MY');
 });
+
+it('does not retry a vetoed prayer expression write and rolls back event authoring', function (): void {
+    config(['prayer.enabled' => true]);
+    $actor = User::factory()->create();
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $person = Person::factory()->create(['status' => 'verified']);
+    app(PrayerTimesCache::class)->putMonthly('WLY01', '2026-02', [
+        '2026-02-20' => prayerCacheDto('2026-02-20'),
+    ], 'MY');
+
+    $attempts = 0;
+    EventTimeExpression::saving(static function (EventTimeExpression $expression) use (&$attempts): ?bool {
+        if ($expression->anchor_type !== 'prayer') {
+            return null;
+        }
+
+        $attempts++;
+
+        return $attempts === 1 ? false : null;
+    });
+
+    expect(fn () => saveAdminEventForTest([
+        'title' => 'Vetoed Prayer Expression Event',
+        'primary_organizer_id' => $institution->getKey(),
+        'institution_id' => $institution->getKey(),
+        'persons' => [$person->getKey()],
+        'event_date' => '2026-02-20',
+        'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
+        'timezone' => 'Asia/Kuala_Lumpur',
+    ], $actor))->toThrow(RuntimeException::class, 'Event prayer expression save was vetoed.')
+        ->and($attempts)->toBe(1)
+        ->and(Event::query()->withoutOwnerScope()->where('title', 'Vetoed Prayer Expression Event')->exists())->toBeFalse();
+});
+
+it('updates an existing prayer expression in one checked write', function (): void {
+    $event = Event::factory()->create();
+    $action = app(App\Features\Events\Actions\Scheduling\SyncEventScheduleAction::class);
+    $action->execute($event, $event->schedule_kind, timingMode: App\Features\Events\Api\Enums\TimingMode::PrayerRelative, prayerReference: 'maghrib', prayerOffset: 5);
+    $expression = EventTimeExpression::query()->where('event_id', $event->getKey())->where('anchor_type', 'prayer')->firstOrFail();
+
+    $action->execute($event, $event->schedule_kind, timingMode: App\Features\Events\Api\Enums\TimingMode::PrayerRelative, prayerReference: 'isha', prayerOffset: -30);
+
+    expect($expression->refresh()->anchor_code)->toBe('isha')
+        ->and($expression->relation)->toBe('before')
+        ->and($expression->offset_minutes)->toBe(30)
+        ->and(EventTimeExpression::query()->where('event_id', $event->getKey())->where('anchor_type', 'prayer')->count())->toBe(1);
+});

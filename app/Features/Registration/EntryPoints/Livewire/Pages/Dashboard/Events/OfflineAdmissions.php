@@ -26,6 +26,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -63,6 +64,7 @@ final class OfflineAdmissions extends Component
 
     public bool $processing = false;
 
+    #[Locked]
     public ?string $confirmingOrderId = null;
 
     public string $confirmationPaymentMethod = 'cash';
@@ -176,6 +178,10 @@ final class OfflineAdmissions extends Component
     {
         $event = $this->selectedEvent();
         $this->authorizeAdmissions($event);
+        if (! Str::isUuid($orderId)) {
+            throw ValidationException::withMessages(['confirmingOrderId' => __('Select a valid pending admission.')]);
+        }
+
         $this->confirmingOrderId = $orderId;
         $this->confirmationPaymentMethod = OfflineAdmissionPaymentMethod::Cash->value;
         $this->confirmationPaymentReference = '';
@@ -194,7 +200,9 @@ final class OfflineAdmissions extends Component
     public function confirmPendingAdmission(
         AdmissionIssuance $admissions,
     ): void {
-        if ($this->processing || $this->confirmingOrderId === null) {
+        $orderId = $this->confirmingOrderId;
+
+        if ($this->processing || $orderId === null) {
             return;
         }
 
@@ -210,10 +218,9 @@ final class OfflineAdmissions extends Component
             $this->validate($this->confirmationRules());
             $this->processing = true;
 
-            $order = OwnerContext::withOwner(null, fn (): Order => Order::query()->findOrFail($this->confirmingOrderId));
             $result = OwnerContext::withOwner(null, fn (): array => $admissions->confirm(
                 eventId: (string) $event->getKey(),
-                orderId: (string) $order->getKey(),
+                orderId: $orderId,
                 actorId: (string) $actor->getKey(),
                 paymentMethod: $this->confirmationPaymentMethod,
                 paymentReference: $this->nullableText($this->confirmationPaymentReference),
@@ -257,17 +264,17 @@ final class OfflineAdmissions extends Component
         $tickets = $tickets->merge($event->ticketTypes()->with('ticketable')->get());
 
         /** @var EloquentCollection<int, EventOccurrence> $occurrences */
-        $occurrences = $event->occurrences()->get();
+        $occurrences = $event->occurrences()->with('ticketTypes.ticketable')->get();
 
         foreach ($occurrences as $occurrence) {
-            $tickets = $tickets->merge($occurrence->ticketTypes()->with('ticketable')->get());
+            $tickets = $tickets->merge($occurrence->ticketTypes);
         }
 
         /** @var EloquentCollection<int, EventSession> $sessions */
-        $sessions = $event->sessions()->get();
+        $sessions = $event->sessions()->with('ticketTypes.ticketable')->get();
 
         foreach ($sessions as $session) {
-            $tickets = $tickets->merge($session->ticketTypes()->with('ticketable')->get());
+            $tickets = $tickets->merge($session->ticketTypes);
         }
 
         return $tickets
@@ -418,6 +425,7 @@ final class OfflineAdmissions extends Component
     private function confirmationRules(): array
     {
         return [
+            'confirmingOrderId' => ['required', 'uuid'],
             'confirmationPaymentMethod' => [
                 'required',
                 Rule::in([
@@ -614,7 +622,7 @@ final class OfflineAdmissions extends Component
 
     private function ticketForEvent(Event $event, string $ticketId, bool $requireActive = true): ?TicketType
     {
-        if ($ticketId === '') {
+        if (! Str::isUuid($ticketId)) {
             return null;
         }
 

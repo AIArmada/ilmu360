@@ -14,6 +14,11 @@ interface DonationChannelWorkflow
      */
     public function save(array $data, ?string $channelId = null): string;
 
+    /** @param array<string, mixed> $data */
+    public function saveForOwner(string $ownerType, string $ownerId, array $data, ?string $channelId = null): string;
+
+    public function deleteForOwner(string $ownerType, string $ownerId, string $channelId): void;
+
     public function transition(string $channelId, string $status, ?string $verifierId = null): void;
 
     /**
