@@ -340,6 +340,7 @@ it('guards malformed scope and participant UUIDs and bounds attendance selection
 
     Livewire::actingAs($staff)
         ->test(Participants::class, ['event' => $event])
+        ->set('scope', 'event')
         ->set('selectedParticipantIds', array_fill(0, 101, (string) str()->uuid()))
         ->call('markSelectedAttendance', EventAttendanceStatus::Attended->value)
         ->assertHasErrors('selectedParticipantIds');

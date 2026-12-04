@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Events\Data\RegistrationMode as PackageRegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Database\Factories\EventFactory as PackageEventFactory;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
@@ -284,24 +283,6 @@ class EventFactory extends PackageEventFactory
 
                 // Create EventLink rows for streaming/recording URLs
                 $this->ensureFactoryUrlLinks($event);
-
-                // 30% of events have registration settings
-                if (
-                    fake()->boolean(30)
-                    && ! $event->accessPolicy()->exists()
-                ) {
-                    $event->forceFill([
-                        'registration_mode' => PackageRegistrationMode::Required->value,
-                    ])->save();
-
-                    $event->accessPolicy()->create([
-                        'registration_required' => true,
-                        'capacity' => fake()->numberBetween(30, 300),
-                        'walk_in_allowed' => false,
-                        'opens_at' => $startsAt?->copy()->subDays(7),
-                        'closes_at' => $startsAt?->copy()->subDays(1),
-                    ]);
-                }
             });
 
             if (self::$scheduleStates instanceof WeakMap && isset(self::$scheduleStates[$event])) {

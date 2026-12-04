@@ -495,7 +495,11 @@ it('checks current event registration availability through the owning feature bo
         ->and($ticketing->registrationIsAvailable('not-a-uuid'))->toBeFalse()
         ->and($ticketing->registrationIsAvailable((string) str()->uuid()))->toBeFalse();
 
-    $event->accessPolicy()->update(['closes_at' => now()->subMinute()]);
+    $event->accessPolicy()->update(['opens_at' => now()->addMinute()]);
+
+    expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeFalse();
+
+    $event->accessPolicy()->update(['opens_at' => now()->subDay(), 'closes_at' => now()->subMinute()]);
 
     expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeFalse();
 });

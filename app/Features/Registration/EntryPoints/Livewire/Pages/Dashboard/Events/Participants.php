@@ -238,7 +238,6 @@ final class Participants extends Component
     {
         $event = $this->selectedEvent();
         $this->authorizeManageAttendance();
-        $this->validateAttendanceScope($event);
         $attendanceStatus = EventAttendanceStatus::tryFrom($status);
 
         if (! $attendanceStatus instanceof EventAttendanceStatus) {
@@ -257,6 +256,7 @@ final class Participants extends Component
             }
         }
 
+        $this->validateAttendanceScope($event);
         $participantIds = array_values(array_unique($this->selectedParticipantIds));
         sort($participantIds);
 
