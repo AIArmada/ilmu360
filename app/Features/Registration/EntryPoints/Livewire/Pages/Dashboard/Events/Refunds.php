@@ -202,47 +202,9 @@ final class Refunds extends Component
             $paymentQuery
                 ->selectRaw('1')
                 ->from($paymentTable, 'refund_payments')
-                ->whereRaw("refund_payments.order_id = case when event_registrations.external_order_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-        });
-
-        $term = trim($this->search);
-
-        if ($term === '') {
-            return $query;
-        }
-
-        $like = '%'.$term.'%';
-
-        return $query->where(function (Builder $searchQuery) use ($like): void {
-            $searchQuery
-                ->whereLike('registration_no', $like)
-                ->orWhereHas('participants', function (Builder $participantQuery) use ($like): void {
-                    $participantQuery
-                        ->whereLike('name', $like)
-                        ->orWhereHas('contactMethods', fn (Builder $contactQuery): Builder => $contactQuery
-                            ->whereLike('value', $like)
-                            ->orWhereLike('normalized_value', $like));
-                });
-        });
-    }
-
-    private function selectedEvent(): Event
-    {
-        abort_unless((string) $this->event->getKey() === $this->eventId, 404);
-
-        return $this->event;
-    }
-
-    private function currentUserOrAbort(): User
-    {
-        $user = auth()->user();
-
-        abort_unless($user instanceof User, 403);
-
-        return $user;
-    }
-}
- then cast(event_registrations.external_order_id as uuid) end")
+                ->whereRaw('refund_payments.order_id = case when event_registrations.external_order_id ~* ? then cast(event_registrations.external_order_id as uuid) end', [
+                    '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+                ])
                 ->where('refund_payments.status', OrderPaymentStatus::Completed->value)
                 ->whereNotLike('refund_payments.gateway', 'offline_%');
         });

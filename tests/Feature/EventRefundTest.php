@@ -386,7 +386,17 @@ it('validates organizer refund selection identifiers before querying registratio
     ]);
     Gate::before(fn (User $user, string $ability): ?bool => $ability === 'manageAdmissions' ? true : null);
 
+    $malformed = Registration::factory()->for($event)->forRegistrant($organizer)->create([
+        'status' => 'confirmed',
+        'total_amount' => 5000,
+        'currency' => 'MYR',
+        'external_order_id' => 'not-a-uuid',
+        'external_order_type' => Order::class,
+    ]);
+
     Livewire::actingAs($organizer)->test(Refunds::class, ['event' => $event])
+        ->call('selectRegistration', (string) $malformed->getKey())
+        ->assertHasErrors('registration')
         ->call('selectRegistration', 'invalid')
         ->assertHasErrors('registration')
         ->set('selectedRegistrationId', 'invalid')
