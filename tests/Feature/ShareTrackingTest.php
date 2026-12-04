@@ -2020,9 +2020,8 @@ it('does not return a member profile when its creation is vetoed', function (): 
         (string) $this->sharer->getKey(),
         $this->sharer->name,
         $this->sharer->email,
-    )))->toThrow(RuntimeException::class, 'Persistence was vetoed.');
-
-    expect(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($this->sharer))->toBeNull();
+    )))->toThrow(RuntimeException::class, 'Persistence was vetoed.')
+        ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($this->sharer))->toBeNull();
 });
 
 it('rolls back tracking cleanup when credential revocation is vetoed', function (): void {

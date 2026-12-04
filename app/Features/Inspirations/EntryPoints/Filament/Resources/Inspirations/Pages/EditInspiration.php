@@ -17,6 +17,7 @@ class EditInspiration extends EditRecord
     #[\Override]
     protected static string $resource = InspirationResource::class;
 
+    #[\Override]
     protected ?bool $hasDatabaseTransactions = true;
 
     #[\Override]

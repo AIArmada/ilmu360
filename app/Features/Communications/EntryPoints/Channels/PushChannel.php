@@ -4,8 +4,8 @@ namespace App\Features\Communications\EntryPoints\Channels;
 
 use App\Features\Communications\Api\PushDestinationManagement;
 use App\Features\Communications\Api\PushDestinationSnapshot;
-use Illuminate\Contracts\Auth\Authenticatable;
 use GuzzleHttp\Exception\GuzzleException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;

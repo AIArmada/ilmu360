@@ -115,7 +115,7 @@ class EventSearchService implements EventSearchReader
     private function usesDefaultSearchCache(EventDiscoveryCriteria $criteria): bool
     {
         if (
-            OwnerContext::resolve() !== null
+            OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model
             || $criteria->text !== null
             || $criteria->latitude !== null
             || $criteria->longitude !== null

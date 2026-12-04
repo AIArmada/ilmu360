@@ -519,7 +519,7 @@ it('rolls back a Filament inspiration edit when the replacement media cannot be 
     $inspiration = Inspiration::factory()->create(['title' => 'Original Filament Inspiration']);
     $original = $inspiration->addMedia(UploadedFile::fake()->image('original.jpg'))->toMediaCollection('main');
 
-    \Spatie\MediaLibrary\MediaCollections\Models\Media::creating(static function (): never {
+    Spatie\MediaLibrary\MediaCollections\Models\Media::creating(static function (): never {
         throw new RuntimeException('Replacement media persistence failed.');
     });
 

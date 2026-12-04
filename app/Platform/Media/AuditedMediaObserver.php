@@ -57,7 +57,7 @@ class AuditedMediaObserver extends MediaObserver implements ShouldHandleEventsAf
 
         $owner = $this->resolveAuditableOwner($this->resolveCurrentOwner($media));
 
-        if ($this->mediaUpdateAffectsAudit($media) && $owner !== null) {
+        if ($this->mediaUpdateAffectsAudit($media) && $owner instanceof Model) {
             $this->pendingUpdateSnapshots()[$media] = [
                 'owner' => $owner,
                 'field' => MediaCollectionAuditSnapshot::field($media->collection_name),

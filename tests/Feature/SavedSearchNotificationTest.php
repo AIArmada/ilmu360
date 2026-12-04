@@ -141,10 +141,10 @@ it('notifies matching saved searches for an owned published event and ignores ma
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
 
-    (new NotifySavedSearchMatchesJob('malformed'))->handle($service);
+    new NotifySavedSearchMatchesJob('malformed')->handle($service);
     expect($service->recordedNotifications)->toBeEmpty();
 
-    (new NotifySavedSearchMatchesJob((string) $event->getKey()))->handle($service);
+    new NotifySavedSearchMatchesJob((string) $event->getKey())->handle($service);
     expect($service->recordedNotifications)->toHaveCount(1)
         ->and($service->recordedNotifications[0]['recipientId'])->toBe($recipient->getKey());
 });

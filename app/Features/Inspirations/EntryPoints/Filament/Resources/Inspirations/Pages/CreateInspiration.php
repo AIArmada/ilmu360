@@ -14,6 +14,7 @@ class CreateInspiration extends CreateRecord
     #[\Override]
     protected static string $resource = InspirationResource::class;
 
+    #[\Override]
     protected ?bool $hasDatabaseTransactions = true;
 
     #[\Override]
