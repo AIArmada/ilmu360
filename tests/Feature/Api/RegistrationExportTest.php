@@ -6,6 +6,7 @@ use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Api\RegistrationExportAccess;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\Registration;
+use App\Features\Registration\Support\ParticipantIdentity;
 use App\Models\User;
 use App\Platform\Auditing\Models\Audit;
 use Illuminate\Support\Facades\Gate;
@@ -370,4 +371,28 @@ it('filters only canonical nonempty agreement timestamps and excludes search ter
         expect($audit->url)->toBe($url)
             ->and(json_encode($audit->getAttributes()))->not->toContain('PrivateSearch');
     }
+});
+
+it('matches only the canonical participant identity hash in registration exports', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create(['status' => 'approved', 'visibility' => 'public', 'starts_at' => now()->addDays(7)]);
+    $identity = ParticipantIdentity::protect('ic', '900101-14-5678');
+
+    foreach ([
+        'Canonical Identity' => ['event_checkout' => ['identity_document' => $identity]],
+        'Unrelated Metadata' => ['other' => ['lookup_hash' => $identity['lookup_hash']]],
+        'Partial Hash' => ['event_checkout' => ['identity_document' => ['lookup_hash' => 'prefix'.$identity['lookup_hash']]]],
+    ] as $name => $metadata) {
+        $registration = Registration::factory()->withPrimaryParticipant($name, 'participant@example.test')
+            ->create(['event_id' => $event->getKey(), 'status' => 'confirmed']);
+        $registration->participants()->firstOrFail()->forceFill(['metadata' => $metadata])->save();
+    }
+
+    Sanctum::actingAs($user);
+    Gate::shouldReceive('denies')->once()->with('exportRegistrations', Mockery::type(Event::class))->andReturnFalse();
+
+    $csv = $this->get(route('api.registrations.export', $event).'?q=900101145678')->assertOk()->streamedContent();
+
+    expect($csv)->toContain('Canonical Identity')
+        ->and($csv)->not->toContain('Unrelated Metadata', 'Partial Hash', '900101145678', $identity['lookup_hash']);
 });

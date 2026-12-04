@@ -189,7 +189,7 @@ class RegistrationExportController
                 $this->whereEscapedLike($searchQuery, 'external_order_id', $term, 'or');
                 $searchQuery->orWhereHas('participants', function (Builder $participantQuery) use ($identityHash, $term): void {
                     $this->whereEscapedLike($participantQuery, 'name', $term);
-                    $this->whereEscapedLike($participantQuery, 'metadata', $identityHash, 'or');
+                    $participantQuery->orWhere('metadata->event_checkout->identity_document->lookup_hash', $identityHash);
                     $participantQuery->orWhereHas('contactMethods', function (Builder $contactQuery) use ($term): Builder {
                         $this->whereEscapedLike($contactQuery, 'value', $term);
                         $this->whereEscapedLike($contactQuery, 'normalized_value', $term, 'or');
@@ -325,7 +325,6 @@ class RegistrationExportController
             'registration_no' => '"registration_no"',
             'external_order_id' => '"external_order_id"',
             'name' => '"name"',
-            'metadata' => '"metadata"',
             'value' => '"value"',
             'normalized_value' => '"normalized_value"',
             default => throw new \InvalidArgumentException('Unsupported registration export search column.'),

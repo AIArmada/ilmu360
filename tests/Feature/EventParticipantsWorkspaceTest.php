@@ -204,10 +204,18 @@ it('allows later attendance correction and protects identity lookup', function (
         ],
     ])->save();
 
+    $unrelated = Registration::factory()->for($event)
+        ->withPrimaryParticipant('Unrelated Metadata', 'unrelated@example.test')
+        ->create(['status' => 'confirmed']);
+    $unrelated->participants()->firstOrFail()->forceFill([
+        'metadata' => ['other' => ['lookup_hash' => ParticipantIdentity::lookupHash('900101145678')]],
+    ])->save();
+
     $component = Livewire::actingAs($staff)
         ->test(Participants::class, ['event' => $event])
         ->set('search', '900101145678')
         ->assertSee('Hana Identity')
+        ->assertDontSee('Unrelated Metadata')
         ->call('markParticipantAttendance', (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value)
         ->call('markParticipantAttendance', (string) $participant->getKey(), EventAttendanceStatus::NotRecorded->value);
 

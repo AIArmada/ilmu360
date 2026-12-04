@@ -598,7 +598,7 @@ final class Participants extends Component
             return;
         }
 
-        $like = '%'.$term.'%';
+        $like = '%'.addcslashes($term, '\\%_').'%';
         $identityHash = ParticipantIdentity::lookupHash(ParticipantIdentity::normalize($term));
 
         $query->where(function (Builder $searchQuery) use ($identityHash, $like): void {
@@ -610,10 +610,7 @@ final class Participants extends Component
                 ->orWhereHas('registration', fn (Builder $registrationQuery): Builder => $registrationQuery
                     ->whereLike('registration_no', $like)
                     ->orWhereLike('external_order_id', $like))
-                ->orWhereRaw(
-                    'CAST("metadata" AS TEXT) LIKE ?',
-                    ['%'.$identityHash.'%'],
-                );
+                ->orWhere('metadata->event_checkout->identity_document->lookup_hash', $identityHash);
         });
     }
 
