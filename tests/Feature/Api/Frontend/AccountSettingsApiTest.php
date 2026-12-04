@@ -438,9 +438,9 @@ it('does not issue usable-looking tokens when token persistence is vetoed', func
     $institution = Institution::factory()->create();
     addTestMember($institution, $user, 'admin');
 
-    \Laravel\Sanctum\PersonalAccessToken::creating(static fn (): bool => false);
+    Laravel\Sanctum\PersonalAccessToken::creating(static fn (): bool => false);
 
-    expect(fn () => app(\App\Features\Identity\Api\AccountSettingsStore::class)->createToken((string) $user->getKey(), 'Vetoed API'))
+    expect(fn () => app(App\Features\Identity\Api\AccountSettingsStore::class)->createToken((string) $user->getKey(), 'Vetoed API'))
         ->toThrow(RuntimeException::class, 'Account token creation was vetoed.')
         ->and(fn () => app(McpTokenManager::class)->issue($user, McpTokenManager::MEMBER_SERVER, 'Vetoed MCP'))
         ->toThrow(RuntimeException::class, 'MCP token creation was vetoed.')

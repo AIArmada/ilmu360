@@ -42,5 +42,5 @@ it('does not claim successful verification when the database write is vetoed', f
 
     expect($user->markEmailAsVerified())->toBeFalse()
         ->and($user->fresh()->email_verified_at)->toBeNull()
-        ->and(fn () => app(\App\Features\Identity\Api\AccountAccess::class)->markEmailVerified((string) $user->getKey()))->toThrow(RuntimeException::class, 'Email verification was not persisted.');
+        ->and(fn () => app(App\Features\Identity\Api\AccountAccess::class)->markEmailVerified((string) $user->getKey()))->toThrow(RuntimeException::class, 'Email verification was not persisted.');
 });
