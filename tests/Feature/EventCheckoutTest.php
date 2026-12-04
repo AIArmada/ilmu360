@@ -489,7 +489,7 @@ it('rejects checkout session preparation when required intent metadata is vetoed
 
 it('checks current event registration availability through the owning feature boundary', function (): void {
     $event = checkoutEvent();
-    $ticketing = app(\App\Features\Events\Api\EventTicketing::class);
+    $ticketing = app(App\Features\Events\Api\EventTicketing::class);
 
     expect($ticketing->registrationIsAvailable((string) $event->getKey()))->toBeTrue()
         ->and($ticketing->registrationIsAvailable('not-a-uuid'))->toBeFalse()
