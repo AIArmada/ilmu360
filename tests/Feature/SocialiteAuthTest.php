@@ -356,8 +356,8 @@ it('requires the confirmed second factor before completing Google browser sign-i
         ->assertRedirect($target);
     $this->assertAuthenticatedAs($user);
     $signals->shouldHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login')->once();
-    expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey());
-    expect(session()->has('login.socialite'))->toBeFalse();
+    expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey())
+        ->and(session()->has('login.socialite'))->toBeFalse();
 });
 
 it('clears abandoned Google two factor context before a password challenge', function (): void {
