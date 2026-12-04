@@ -6,6 +6,10 @@ namespace App\Features\Discovery\Services;
 
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
+use App\Features\Events\Api\Enums\EventAgeGroup;
+use App\Features\Events\Api\Enums\EventFormat;
+use App\Features\Events\Api\Enums\EventGenderRestriction;
+use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Platform\Location\SpatialAddressQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\Paginator;
@@ -95,10 +99,31 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             }
         }
 
-        foreach (['person_ids', 'reference_ids', 'person_in_charge_ids', 'domain_tag_ids', 'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'event_category_ids'] as $key) {
+        foreach (['person_ids', 'reference_ids', 'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids', 'domain_tag_ids', 'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'event_category_ids'] as $key) {
             if (array_key_exists($key, $normalized)) {
                 $normalized[$key] = $this->uuidList($normalized[$key]);
             }
+        }
+
+        foreach ([
+            'event_format' => array_column(EventFormat::cases(), 'value'),
+            'age_group' => array_column(EventAgeGroup::cases(), 'value'),
+            'key_person_roles' => array_column(EventKeyPersonRole::cases(), 'value'),
+        ] as $key => $allowed) {
+            if (array_key_exists($key, $normalized)) {
+                $normalized[$key] = array_values(array_intersect($this->stringList($normalized[$key]), $allowed));
+            }
+        }
+
+        if (array_key_exists('gender', $normalized) && ! in_array($normalized['gender'], array_column(EventGenderRestriction::cases(), 'value'), true)) {
+            $normalized['gender'] = null;
+        }
+
+        if (array_key_exists('language_codes', $normalized)) {
+            $normalized['language_codes'] = array_values(array_filter(
+                $this->stringList($normalized['language_codes']),
+                static fn (string $code): bool => preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,11}\z/', $code) === 1,
+            ));
         }
 
         foreach (['person_in_charge_search', 'person_name_search', 'starts_time_from', 'starts_time_until'] as $key) {
@@ -124,7 +149,7 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         $assignments = [];
 
         foreach ($value as $role => $areaId) {
-            if (is_string($role) && trim($role) !== '' && is_string($areaId) && Str::isUuid($areaId)) {
+            if (is_string($role) && preg_match('/\A[A-Za-z_][A-Za-z0-9_]*\z/', $role) === 1 && is_string($areaId) && Str::isUuid($areaId)) {
                 $assignments[$role] = $areaId;
             }
         }
@@ -156,6 +181,14 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         $normalized = trim($value);
 
         return $normalized === '' ? null : $normalized;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function stringList(mixed $value): array
+    {
+        return array_values(array_unique(array_filter(is_array($value) ? $value : [$value], is_string(...))));
     }
 
     private function uuid(mixed $value): ?string

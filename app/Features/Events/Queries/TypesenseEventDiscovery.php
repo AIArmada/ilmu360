@@ -596,7 +596,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
     {
         return array_values(array_filter(
             $this->normalizeArrayFilter($value),
-            fn (string $candidate): bool => Str::isUuid($candidate),
+            fn (mixed $candidate): bool => is_string($candidate) && Str::isUuid($candidate),
         ));
     }
 
