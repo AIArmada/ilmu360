@@ -324,11 +324,20 @@ class SavedSearchesIndex extends Component
                 abort_unless(array_is_list($value) && array_all($value, static fn (mixed $item): bool => is_string($item)), 422);
                 $filters[$key] = array_values(array_filter($value, filled(...)));
 
+                if ($filters[$key] === []) {
+                    unset($filters[$key]);
+                }
+
                 continue;
             }
 
             if ($key === 'area_assignments') {
                 abort_unless(is_array($value) && array_all($value, static fn (mixed $item): bool => is_string($item)), 422);
+                $filters[$key] = array_filter($value, filled(...));
+
+                if ($filters[$key] === []) {
+                    unset($filters[$key]);
+                }
 
                 continue;
             }
@@ -341,6 +350,11 @@ class SavedSearchesIndex extends Component
 
             if (in_array($key, ['prayer_time', 'reference_author_search'], true) && is_array($value)) {
                 abort_unless(array_is_list($value) && array_all($value, static fn (mixed $item): bool => is_string($item)), 422);
+                $filters[$key] = array_values(array_filter($value, filled(...)));
+
+                if ($filters[$key] === []) {
+                    unset($filters[$key]);
+                }
 
                 continue;
             }
@@ -552,6 +566,7 @@ class SavedSearchesIndex extends Component
             'event_category_ids' => __('Event Category'),
             'event_format' => __('Event Format'),
             'gender' => __('Gender'),
+            'starts_on_local_date' => __('Date'),
             'starts_after' => __('Starts After'),
             'starts_before' => __('Starts Before'),
             'time_scope' => __('Time Scope'),
@@ -624,7 +639,7 @@ class SavedSearchesIndex extends Component
             'event_format' => app(SearchFilterCatalog::class)->label('event_format', $value) ?? $value,
             'gender' => app(SearchFilterCatalog::class)->label('gender', $value) ?? $value,
             'age_group' => app(SearchFilterCatalog::class)->label('age_group', $value) ?? $value,
-            'starts_after', 'starts_before' => $this->dateLabel($value) ?? $value,
+            'starts_on_local_date', 'starts_after', 'starts_before' => $this->dateLabel($value) ?? $value,
             'time_scope' => app(SearchFilterCatalog::class)->label('time_scope', $value) ?? $value,
             'prayer_time' => app(SearchFilterCatalog::class)->label('prayer_time', $value) ?? $value,
             'timing_mode' => app(SearchFilterCatalog::class)->label('timing_mode', $value) ?? $value,

@@ -53,14 +53,14 @@ final class McpDocumentationContext
 
             $segment = preg_replace('/[^a-z0-9]+/', '', strtolower((string) $key)) ?? '';
 
-            if (is_array($value)) {
-                $ids = [...$ids, ...self::sessionIds($value, $segment, $remaining, $depth + 1)];
+            $isSessionId = in_array($segment, ['sessionid', 'mcpsessionid'], true)
+                || ($segment === 'id' && in_array($parent, ['session', 'mcpsession'], true));
 
-                continue;
-            }
+            if (! $isSessionId) {
+                if (is_array($value)) {
+                    $ids = [...$ids, ...self::sessionIds($value, $segment, $remaining, $depth + 1)];
+                }
 
-            if (! in_array($segment, ['sessionid', 'mcpsessionid'], true)
-                && ($segment !== 'id' || ! in_array($parent, ['session', 'mcpsession'], true))) {
                 continue;
             }
 

@@ -11,8 +11,6 @@ use App\Features\Communications\Api\NotificationDispatchData;
 use App\Features\Communications\Api\NotificationMessageRendering;
 use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTrigger;
-use App\Features\Discovery\Api\Data\EventListData;
-use App\Features\Discovery\Api\Data\EventSearchPage;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
@@ -775,33 +773,20 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     protected function savedSearchMatchesEvent(SavedSearchSnapshot $savedSearch, Event $event): bool
     {
         $filters = is_array($savedSearch->filters) ? $savedSearch->filters : [];
+        $query = is_string($savedSearch->query) ? $savedSearch->query : null;
+        $nearby = $savedSearch->lat !== null && $savedSearch->lng !== null && $savedSearch->radiusKm !== null;
 
-        if ($savedSearch->lat !== null && $savedSearch->lng !== null && $savedSearch->radiusKm !== null) {
-            $results = $this->eventSearchService->searchNearby(
-                lat: $savedSearch->lat,
-                lng: $savedSearch->lng,
-                radiusKm: $savedSearch->radiusKm,
-                filters: $filters,
-                perPage: 50,
-            );
-
-            return $this->pageContainsEvent($results, $event);
-        }
-
-        $results = $this->eventSearchService->search(
-            query: is_string($savedSearch->query) ? $savedSearch->query : null,
+        $selection = $this->eventSearchService->selectPage(
+            query: $query,
             filters: $filters,
             perPage: 50,
+            sort: $nearby ? 'distance' : 'time',
+            lat: $nearby ? $savedSearch->lat : null,
+            lng: $nearby ? $savedSearch->lng : null,
+            radiusKm: $nearby ? $savedSearch->radiusKm : null,
         );
 
-        return $this->pageContainsEvent($results, $event);
-    }
-
-    private function pageContainsEvent(EventSearchPage $page, Event $event): bool
-    {
-        return collect($page->items)->contains(
-            static fn (EventListData $candidate): bool => $candidate->id === (string) $event->getKey(),
-        );
+        return in_array((string) $event->getKey(), $selection->eventIds, true);
     }
 
     /**

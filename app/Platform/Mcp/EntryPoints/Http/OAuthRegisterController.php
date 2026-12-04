@@ -6,6 +6,7 @@ namespace App\Platform\Mcp\EntryPoints\Http;
 
 use App\Shared\Cache\WriteAttemptBudget;
 use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -18,7 +19,14 @@ class OAuthRegisterController extends BaseOAuthRegisterController
     #[\Override]
     public function __invoke(Request $request): JsonResponse
     {
-        $retryAfter = app(WriteAttemptBudget::class)->consume('mcp-oauth-register:'.hash('sha256', (string) $request->ip()), max(1, (int) config('mcp.rate_limits.oauth_registration', 10)), 60);
+        try {
+            $retryAfter = app(WriteAttemptBudget::class)->consume('mcp-oauth-register:'.hash('sha256', (string) $request->ip()), max(1, (int) config('mcp.rate_limits.oauth_registration', 10)), 60);
+        } catch (LockTimeoutException) {
+            return response()->json([
+                'error' => 'temporarily_unavailable',
+                'error_description' => 'Client registration is temporarily unavailable.',
+            ], 503, ['Retry-After' => '3']);
+        }
 
         if ($retryAfter !== null) {
             return response()->json([

@@ -5,8 +5,8 @@ namespace App\Features\Communications\EntryPoints\Channels;
 use App\Features\Communications\Api\PushDestinationManagement;
 use App\Features\Communications\Api\PushDestinationSnapshot;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\RequestException;
+use GuzzleHttp\Exception\GuzzleException;
+use Illuminate\Http\Client\HttpClientException;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 
@@ -120,7 +120,7 @@ class PushChannel
                             ],
                         ],
                     ]);
-            } catch (ConnectionException|RequestException) {
+            } catch (HttpClientException|GuzzleException) {
                 $results[] = [
                     'destination_id' => $destination->id,
                     'status' => 'failed',

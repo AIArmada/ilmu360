@@ -83,7 +83,7 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
                 ->where('applicant_id', $accountId)
                 ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
                 ->when(filled($search), function (Builder $query) use ($search): void {
-                    $pattern = '%'.trim((string) $search).'%';
+                    $pattern = '%'.addcslashes(trim((string) $search), '\\%_').'%';
                     $query->where(function (Builder $matches) use ($pattern, $search): void {
                         $matches->whereLike('justification', $pattern)
                             ->orWhereLike('subject_type', $pattern)

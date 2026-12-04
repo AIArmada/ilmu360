@@ -182,8 +182,9 @@ final class Checkout extends Component
             return;
         }
 
+        abort_unless(Str::isUuid($this->eventId) && (string) $this->event->getKey() === $this->eventId, 404);
+
         try {
-            abort_unless(Str::isUuid($this->eventId) && (string) $this->event->getKey() === $this->eventId, 404);
             if (! $ticketing->registrationIsAvailable($this->eventId)) {
                 throw new \InvalidArgumentException(__('Registration is no longer available for this event.'));
             }

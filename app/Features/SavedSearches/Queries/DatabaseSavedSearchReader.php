@@ -30,9 +30,28 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
 
     public function notificationCandidates(): iterable
     {
-        foreach (SavedSearch::query()->where('notify', '!=', 'off')->orderBy('user_id')->orderBy('id')->lazy(100) as $savedSearch) {
-            yield $this->snapshot($savedSearch);
-        }
+        $lastUserId = null;
+        $lastId = null;
+
+        do {
+            $query = SavedSearch::query()->where('notify', '!=', 'off');
+
+            if ($lastUserId !== null && $lastId !== null) {
+                $query->where(function (Builder $cursor) use ($lastUserId, $lastId): void {
+                    $cursor->where('user_id', '>', $lastUserId)
+                        ->orWhere(fn (Builder $sameUser): Builder => $sameUser->where('user_id', $lastUserId)->where('id', '>', $lastId));
+                });
+            }
+
+            $batch = $query->orderBy('user_id')->orderBy('id')->limit(100)->get();
+
+            foreach ($batch as $savedSearch) {
+                $lastUserId = (string) $savedSearch->user_id;
+                $lastId = (string) $savedSearch->getKey();
+
+                yield $this->snapshot($savedSearch);
+            }
+        } while ($batch->count() === 100);
     }
 
     public function find(string $id): ?SavedSearchSnapshot

@@ -274,6 +274,10 @@ final class Participants extends Component
             ): int {
                 $attendanceCommands = app(AttendanceCommands::class);
                 $updatedCount = 0;
+                $actorId = (string) $this->currentUserOrAbort()->getKey();
+                $occurrenceId = $this->selectedOccurrenceId($event);
+                $sessionId = $this->selectedSessionId($event);
+                $note = $this->normalizedNote();
 
                 foreach ($participantIds as $participantId) {
                     $participant = $this->participantForAction($event, $participantId);
@@ -282,20 +286,20 @@ final class Participants extends Component
                         $attendanceCommands->clearAttendance(
                             eventId: (string) $event->getKey(),
                             participantId: (string) $participant->getKey(),
-                            actorId: (string) $this->currentUserOrAbort()->getKey(),
-                            occurrenceId: $this->selectedOccurrenceId($event),
-                            sessionId: $this->selectedSessionId($event),
-                            note: $this->normalizedNote(),
+                            actorId: $actorId,
+                            occurrenceId: $occurrenceId,
+                            sessionId: $sessionId,
+                            note: $note,
                         );
                     } else {
                         $attendanceCommands->setParticipantAttendance(
                             eventId: (string) $event->getKey(),
                             participantId: (string) $participant->getKey(),
                             status: $attendanceStatus->value,
-                            actorId: (string) $this->currentUserOrAbort()->getKey(),
-                            occurrenceId: $this->selectedOccurrenceId($event),
-                            sessionId: $this->selectedSessionId($event),
-                            note: $this->normalizedNote(),
+                            actorId: $actorId,
+                            occurrenceId: $occurrenceId,
+                            sessionId: $sessionId,
+                            note: $note,
                         );
                     }
 
@@ -670,7 +674,8 @@ final class Participants extends Component
 
     private function validateAttendanceScope(Event $event): void
     {
-        if (($this->scope === 'occurrence' && $this->selectedOccurrenceId($event) === null)
+        if (! in_array($this->scope, ['event', 'occurrence', 'session'], true)
+            || ($this->scope === 'occurrence' && $this->selectedOccurrenceId($event) === null)
             || ($this->scope === 'session' && $this->selectedSessionId($event) === null)) {
             throw ValidationException::withMessages(['attendance' => __('Select a valid attendance scope.')]);
         }

@@ -27,6 +27,14 @@ class SubmitGitHubIssueReportAction implements SubmitGitHubIssueReport
      */
     public function handle(IntegrationFeedbackIdentity $actor, GitHubIssueSubmissionData $submission, string $transport, ?string $requestId = null): array
     {
+        if (! $this->gitHubIssueReporter->isEnabled()) {
+            throw new GitHubIssueReportingException('GitHub issue reporting is not enabled.', 503, 'github_issue_reporting_disabled');
+        }
+
+        if (! $this->gitHubIssueReporter->isConfigured()) {
+            throw new GitHubIssueReportingException('GitHub issue reporting is not configured correctly.', 503, 'github_issue_reporting_not_configured');
+        }
+
         $retryAfter = $this->budget->consume('github-issue-report:'.$actor->id, 3, 3600);
 
         if ($retryAfter !== null) {

@@ -208,13 +208,14 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
         $title = $response->json('title');
         $apiUrl = $response->json('url');
         $htmlUrl = $response->json('html_url');
+        $webOrigin = $this->webOrigin();
 
         if ($response->status() !== 201 || ! is_int($number) || $number < 1
             || ! is_string($title) || trim($title) === ''
             || ! is_string($apiUrl) || ! is_string($htmlUrl)
-            || ! str_starts_with($this->apiBaseUrl(), 'https://')
+            || $webOrigin === null
             || strcasecmp($apiUrl, $this->apiBaseUrl().$this->issuesEndpoint().'/'.$number) !== 0
-            || strcasecmp($htmlUrl, 'https://github.com/'.$this->repositoryFullName().'/issues/'.$number) !== 0) {
+            || strcasecmp($htmlUrl, $webOrigin.'/'.$this->repositoryFullName().'/issues/'.$number) !== 0) {
             throw new GitHubIssueReportingException(
                 message: 'GitHub issue creation could not be confirmed. Check the repository before submitting again.',
                 status: 502,
@@ -288,6 +289,25 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
     private function apiBaseUrl(): string
     {
         return rtrim((string) config('services.github.issues.api_base', 'https://api.github.com'), '/');
+    }
+
+    private function webOrigin(): ?string
+    {
+        $base = $this->apiBaseUrl();
+
+        if ($base === 'https://api.github.com') {
+            return 'https://github.com';
+        }
+
+        $parts = parse_url($base);
+
+        if (! is_array($parts) || ($parts['scheme'] ?? null) !== 'https'
+            || ! isset($parts['host']) || ($parts['path'] ?? null) !== '/api/v3'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+            return null;
+        }
+
+        return 'https://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '');
     }
 
     private function apiVersion(): string

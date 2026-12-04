@@ -86,6 +86,10 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
             }
         }
 
+        if (is_string($participant['participant_id'] ?? null) && trim($participant['participant_id']) === '') {
+            unset($participant['participant_id']);
+        }
+
         if (isset($participant['participant_id']) && (! is_string($participant['participant_id']) || ! Str::isUuid($participant['participant_id']))) {
             throw new InvalidArgumentException('Invalid participant identifier.');
         }

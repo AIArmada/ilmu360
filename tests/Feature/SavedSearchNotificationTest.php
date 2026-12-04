@@ -91,7 +91,7 @@ it('matches complete geographic searches nearby and falls back to text for incom
         'published_at' => now(), 'starts_at' => now()->addDays(2),
     ]);
     $near = SavedSearch::factory()->create([
-        'query' => 'absentwordxyz', 'filters' => [], 'notify' => 'weekly',
+        'query' => null, 'filters' => [], 'notify' => 'weekly',
         'lat' => 3.1390, 'lng' => 101.6869, 'radius_km' => 12,
     ]);
     SavedSearch::factory()->create([
@@ -101,6 +101,10 @@ it('matches complete geographic searches nearby and falls back to text for incom
     SavedSearch::factory()->create([
         'query' => 'absentwordxyz', 'filters' => [], 'notify' => 'weekly',
         'lat' => 3.1390, 'lng' => null, 'radius_km' => 12,
+    ]);
+    SavedSearch::factory()->create([
+        'query' => 'absentwordxyz', 'filters' => [], 'notify' => 'weekly',
+        'lat' => 3.1390, 'lng' => 101.6869, 'radius_km' => 12,
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
 
