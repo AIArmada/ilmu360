@@ -692,3 +692,36 @@ it('rejects explicit admin country input conflicting with the event location', f
 
     expect(adminPrayerCountry($event->fresh()))->toBe('MY');
 });
+
+it('does not retry a vetoed prayer expression write and rolls back event authoring', function (): void {
+    config(['prayer.enabled' => true]);
+    $actor = User::factory()->create();
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $person = Person::factory()->create(['status' => 'verified']);
+    app(PrayerTimesCache::class)->putMonthly('WLY01', '2026-02', [
+        '2026-02-20' => prayerCacheDto('2026-02-20'),
+    ], 'MY');
+
+    $attempts = 0;
+    EventTimeExpression::saving(static function (EventTimeExpression $expression) use (&$attempts): ?bool {
+        if ($expression->anchor_type !== 'prayer') {
+            return null;
+        }
+
+        $attempts++;
+
+        return $attempts === 1 ? false : null;
+    });
+
+    expect(fn () => saveAdminEventForTest([
+        'title' => 'Vetoed Prayer Expression Event',
+        'primary_organizer_id' => $institution->getKey(),
+        'institution_id' => $institution->getKey(),
+        'persons' => [$person->getKey()],
+        'event_date' => '2026-02-20',
+        'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
+        'timezone' => 'Asia/Kuala_Lumpur',
+    ], $actor))->toThrow(RuntimeException::class, 'Event prayer expression save was vetoed.')
+        ->and($attempts)->toBe(1)
+        ->and(Event::query()->withoutOwnerScope()->where('title', 'Vetoed Prayer Expression Event')->exists())->toBeFalse();
+});

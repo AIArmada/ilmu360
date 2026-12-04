@@ -122,9 +122,11 @@ final class EloquentMediaCollectionSync implements MediaCollectionSync
             $added = [];
 
             foreach ($files ?? [] as $file) {
-                if ($file instanceof UploadedFile) {
-                    $added[] = $this->addMedia($model, $file, $collection);
+                if (! $file instanceof UploadedFile) {
+                    throw ValidationException::withMessages([$collection => __('The selected media file is invalid.')]);
                 }
+
+                $added[] = $this->addMedia($model, $file, $collection);
             }
 
             if ($replace) {

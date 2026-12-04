@@ -68,7 +68,7 @@ final readonly class SyncEventScheduleAction
             if ($timingMode === TimingMode::PrayerRelative) {
                 $offsetMinutes = $prayerOffset ?? 5;
 
-                $expression = EventTimeExpression::updateOrCreate(
+                $expression = EventTimeExpression::firstOrNew(
                     [
                         'event_id' => $event->getKey(),
                         'event_occurrence_id' => null,

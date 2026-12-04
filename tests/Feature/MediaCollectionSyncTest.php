@@ -219,3 +219,16 @@ it('rolls back an applied staged replacement when a later collection is unsuppor
     Storage::disk($first->disk)->assertExists($first->getPathRelativeToRoot());
     Storage::disk($second->disk)->assertExists($second->getPathRelativeToRoot());
 });
+
+it('rejects non-upload gallery replacement entries without deleting committed media', function (): void {
+    $institution = Institution::factory()->create();
+    $media = $institution->addMedia(fakeGeneratedImageUpload('existing.png', 800, 800))->toMediaCollection('gallery');
+
+    foreach ([['invalid'], [null], [fakeGeneratedImageUpload('new.png', 800, 800), 'invalid']] as $files) {
+        expect(fn () => app(MediaCollectionSync::class)->syncMultiple($institution, $files, 'gallery', replace: true))
+            ->toThrow(ValidationException::class)
+            ->and($institution->fresh()->getMedia('gallery')->pluck('id')->all())->toBe([$media->getKey()]);
+    }
+
+    Storage::disk($media->disk)->assertExists($media->getPathRelativeToRoot());
+});

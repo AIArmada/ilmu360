@@ -27,6 +27,10 @@ final readonly class SaveSeriesAction
      */
     public function handle(array $data, ?string $seriesId = null): EventSeries
     {
+        if ($seriesId !== null && ! Str::isUuid($seriesId)) {
+            throw ValidationException::withMessages(['series_id' => __('The selected series is invalid.')]);
+        }
+
         $seriesClass = EventModel::series();
 
         return (new $seriesClass)->getConnection()->transaction(function () use ($seriesClass, $seriesId, $data): EventSeries {
@@ -78,13 +82,15 @@ final readonly class SaveSeriesAction
             throw new RuntimeException('Expected the event series model to support language assignments.');
         }
 
+        if (! is_array($data['languages'])) {
+            throw ValidationException::withMessages(['languages' => __('The selected languages are invalid.')]);
+        }
+
         $languageIds = [];
 
-        foreach (is_array($data['languages']) ? $data['languages'] : [] as $languageId) {
-            $languageId = is_scalar($languageId) ? trim((string) $languageId) : '';
-
-            if (! Str::isUuid($languageId)) {
-                continue;
+        foreach ($data['languages'] as $languageId) {
+            if (! is_string($languageId) || ! Str::isUuid($languageId)) {
+                throw ValidationException::withMessages(['languages' => __('The selected languages are invalid.')]);
             }
 
             $languageIds[] = $languageId;

@@ -439,3 +439,20 @@ it('rejects event status and contribution persistence vetoes', function (): void
         ->toThrow(RuntimeException::class, 'vetoed')
         ->and($event->fresh()->getAttributes())->toBe($original);
 });
+
+it('rejects malformed series identifiers and language assignments without changing the series', function (): void {
+    $language = seriesAuthoringLanguage('ms', 'Malay');
+    $series = Series::factory()->create();
+    $series->languages()->sync([$language->getKey()]);
+    $authoring = app(SeriesAuthoring::class);
+    $title = (string) $series->title;
+
+    expect(fn () => $authoring->save(['title' => 'Invalid series'], 'invalid'))->toThrow(ValidationException::class);
+
+    foreach (['invalid', ['invalid'], [null], [$language->getKey(), 'invalid']] as $languages) {
+        expect(fn () => $authoring->save(['title' => 'Invalid update', 'languages' => $languages], (string) $series->getKey()))->toThrow(ValidationException::class);
+    }
+
+    expect($series->fresh()->title)->toBe($title)
+        ->and($series->languages()->pluck('languages.id')->all())->toBe([$language->getKey()]);
+});
