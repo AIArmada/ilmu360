@@ -4,6 +4,7 @@ use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Sleep;
 use Laravel\Mcp\Server\McpServiceProvider;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
@@ -136,6 +137,9 @@ it('returns a retryable error when the OAuth registration budget lock times out'
     $before = Client::query()->count();
 
     try {
+        $this->freezeTime();
+        Sleep::fake(syncWithCarbon: true);
+
         $this->postJson('/oauth/mcp/register', [
             'client_name' => 'Connector',
             'redirect_uris' => ['https://chatgpt.com/callback'],
@@ -145,6 +149,8 @@ it('returns a retryable error when the OAuth registration budget lock times out'
 
         expect(Client::query()->count())->toBe($before);
     } finally {
+        Sleep::fake(false);
+        $this->travelBack();
         $lock->release();
     }
 });
