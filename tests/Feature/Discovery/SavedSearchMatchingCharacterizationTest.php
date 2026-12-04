@@ -65,7 +65,8 @@ it('selects IDs without card hydration per saved-search candidate and groups mat
 
     expect($fake->searchCalls)->toBe(2)
         ->and($fake->nearbyCalls)->toBe(1)
-        ->and(collect($fake->searchArguments)->pluck('perPage')->unique()->all())->toBe([50])
+        ->and(collect($fake->searchArguments)->pluck('perPage')->unique()->all())->toBe([1])
+        ->and(collect($fake->searchArguments)->pluck('filters.matching_event_id')->unique()->all())->toBe([(string) $event->getKey()])
         ->and(collect($fake->searchArguments)->pluck('query')->all())->toEqualCanonicalizing(['kuliah tafsir', 'tauhid'])
         ->and($service->recorded)->toHaveCount(1);
     $notification = $service->recorded[0];

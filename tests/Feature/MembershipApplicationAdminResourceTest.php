@@ -1,6 +1,9 @@
 <?php
 
+use AIArmada\Authz\Facades\Authz;
 use AIArmada\Membership\Enums\ApplicationStatus;
+use AIArmada\Membership\Enums\MemberRole;
+use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Api\MembershipApplications;
 use App\Features\Membership\Api\MemberSubjectType;
@@ -400,3 +403,24 @@ it('rejects persisted MCP credentials even for the membership evidence applicant
 
     $this->withToken($token)->getJson($media->getUrl())->assertForbidden();
 })->with(['mcp:admin', 'mcp:member']);
+
+it('does not grant global evidence or directory access to a scoped institution administrator', function (): void {
+    $actor = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $actor, MemberRole::Admin);
+    $claim = MembershipApplication::factory()->for($institution, 'subject')->create([
+        'applicant_id' => User::factory()->create()->getKey(),
+    ]);
+    $media = $claim->addMedia(UploadedFile::fake()->image('scoped-private.png'))->toMediaCollection('evidence');
+    $url = $media->getUrl();
+
+    Authz::withScope($institution, function () use ($actor, $url): void {
+        $this->actingAs($actor);
+        expect($actor->hasRole('admin'))->toBeTrue()
+            ->and($actor->hasGlobalAdminAccess())->toBeFalse()
+            ->and(MembershipApplicationResource::canAccess())->toBeFalse()
+            ->and(UserResource::canAccess())->toBeFalse();
+
+        $this->get($url)->assertNotFound();
+    }, $actor);
+});

@@ -212,6 +212,10 @@ final readonly class EventFilterQueryBuilder
 
         PublicEventQuery::constrain($queryBuilder);
 
+        if (array_key_exists('matching_event_id', $filters)) {
+            $queryBuilder->whereKey($this->uuidFilterValues($filters['matching_event_id']));
+        }
+
         $startsAfter = $this->startsAfterDateTime($filters, $timeScope);
 
         if ($startsAfter instanceof CarbonInterface) {

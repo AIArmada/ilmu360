@@ -514,3 +514,37 @@ it('rolls back organization address changes when a model mutation is vetoed', fu
         ->and(Address::query()->count())->toBe($addressCount)
         ->and(Addressable::query()->count())->toBe($attachmentCount);
 })->with(['clear', 'detach', 'edit', 'attachment']);
+
+it('refuses editing a shared organization address and detaches only the caller on clear', function (): void {
+    $owner = User::factory()->create();
+    $organization = organizationDonationFixture($owner);
+    $other = organizationDonationFixture(User::factory()->create(), null);
+    $profiles = app(OrganizationProfileService::class);
+    $id = (string) $organization->getKey();
+    $otherId = (string) $other->getKey();
+    $address = $profiles->primaryAddressFor($id);
+    expect($address)->not->toBeNull();
+
+    Addressable::query()->create([
+        'address_id' => $address->getKey(),
+        'addressable_type' => $profiles->addressableType(),
+        'addressable_id' => $otherId,
+        'type' => 'primary',
+        'is_primary' => true,
+    ]);
+    $original = $profiles->addressStateFor($id);
+    $action = app(SaveOrganizationAddressAction::class);
+
+    expect(fn () => $action->handle((string) $owner->getKey(), $id, [
+        'country_id' => testMalaysiaCountryId(),
+        'line1' => 'Forbidden shared edit',
+    ]))->toThrow(ValidationException::class)
+        ->and($profiles->addressStateFor($id))->toBe($original)
+        ->and($profiles->primaryAddressFor($otherId)?->getKey())->toBe($address->getKey());
+
+    $action->handle((string) $owner->getKey(), $id, null);
+
+    expect($profiles->primaryAddressFor($id))->toBeNull()
+        ->and($profiles->primaryAddressFor($otherId)?->getKey())->toBe($address->getKey());
+    $this->assertModelExists($address);
+});

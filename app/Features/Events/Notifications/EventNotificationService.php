@@ -773,13 +773,14 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
     protected function savedSearchMatchesEvent(SavedSearchSnapshot $savedSearch, Event $event): bool
     {
         $filters = is_array($savedSearch->filters) ? $savedSearch->filters : [];
+        $filters['matching_event_id'] = (string) $event->getKey();
         $query = is_string($savedSearch->query) ? $savedSearch->query : null;
         $nearby = $savedSearch->lat !== null && $savedSearch->lng !== null && $savedSearch->radiusKm !== null;
 
         $selection = $this->eventSearchService->selectPage(
             query: $query,
             filters: $filters,
-            perPage: 50,
+            perPage: 1,
             sort: $nearby ? 'distance' : 'time',
             lat: $nearby ? $savedSearch->lat : null,
             lng: $nearby ? $savedSearch->lng : null,

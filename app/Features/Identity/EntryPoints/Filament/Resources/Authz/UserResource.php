@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Identity\EntryPoints\Filament\Resources\Authz;
 
+use AIArmada\Authz\Facades\Authz;
+use AIArmada\FilamentAuthz\Facades\FilamentAuthz;
 use AIArmada\FilamentAuthz\Resources\UserResource as BaseUserResource;
 use AIArmada\FilamentAuthz\Support\UserAuthzForm;
 use AIArmada\FilamentAuthz\Tables\Actions\ImpersonateTableAction;
@@ -34,11 +36,12 @@ class UserResource extends BaseUserResource
     {
         $user = auth()->user();
 
-        if ($user instanceof User && $user->hasGlobalAdminAccess()) {
-            return true;
-        }
-
-        return parent::hasAuthzDirectoryAccess();
+        return $user instanceof User && (
+            $user->hasGlobalAdminAccess()
+            || Authz::userCanInScope($user, 'role.viewAny', null)
+            || Authz::userCanInScope($user, 'permission.viewAny', null)
+            || Authz::userCanInScope($user, 'settings.manage', null)
+        );
     }
 
     #[\Override]
@@ -46,11 +49,10 @@ class UserResource extends BaseUserResource
     {
         $user = auth()->user();
 
-        if ($user instanceof User && $user->hasGlobalAdminAccess()) {
-            return true;
-        }
-
-        return parent::checkAbility($action);
+        return $user instanceof User && (
+            $user->hasGlobalAdminAccess()
+            || Authz::userCanInScope($user, FilamentAuthz::buildPermissionKey('User', $action), null)
+        );
     }
 
     #[\Override]

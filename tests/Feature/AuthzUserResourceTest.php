@@ -6,6 +6,7 @@ use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
+use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource\Pages\CreateUser;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource\Pages\EditUser;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource\Pages\ListUsers;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource\Pages\ViewUser;
@@ -148,13 +149,19 @@ it('shows and applies protected scoped role overrides from the authz user edit p
         ->assertSee('Protected Scoped Roles')
         ->assertSee('Protected Role Institution');
 
-    Livewire::actingAs($administrator)
+    $directory = app(App\Features\Membership\Api\MembershipDirectory::class);
+    $component = Livewire::actingAs($administrator)
         ->test(EditUser::class, ['record' => $targetUser->getKey()])
+        ->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())
+        ->assertNotified('Select a different role for an owned subject.');
+
+    expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'owner'))->toBeTrue();
+
+    $component
         ->set('protectedRoleSelections.institution.'.$institution->getKey(), 'editor')
         ->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())
         ->assertHasNoErrors();
 
-    $directory = app(App\Features\Membership\Api\MembershipDirectory::class);
     expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'editor'))->toBeTrue()
         ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $other->getKey(), 'owner'))->toBeTrue();
 });
@@ -408,4 +415,75 @@ it('denies token mutations for a view-only user directory actor', function (): v
         ->assertForbidden();
 
     expect($target->fresh()->tokens()->pluck('name')->all())->toBe(['Existing token']);
+});
+
+it('denies protected role updates when the actor loses directory write access after mounting', function (): void {
+    setPermissionsTeamId(null);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $admin = User::factory()->create();
+    $role = Role::findOrCreate('super_admin', 'web');
+    $admin->assignRole($role);
+    $target = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $target, MemberRole::Owner);
+
+    $component = Livewire::actingAs($admin)
+        ->test(EditUser::class, ['record' => $target->getKey()])
+        ->set('protectedRoleSelections.institution.'.$institution->getKey(), 'editor');
+
+    $admin->removeRole($role);
+    $this->actingAs($admin->fresh());
+    $component->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())->assertForbidden();
+
+    expect(app(App\Features\Membership\Api\MembershipDirectory::class)->hasRole(
+        (string) $target->getKey(),
+        MemberSubjectType::Institution,
+        (string) $institution->getKey(),
+        'owner',
+    ))->toBeTrue();
+});
+
+it('prevents ordinary administrators from assigning the reserved global super admin role', function (): void {
+    setPermissionsTeamId(null);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $reserved = Role::findOrCreate('super_admin', 'web');
+    $administrator = User::factory()->create();
+    $administrator->assignRole(Role::findOrCreate('admin', 'web'));
+    $target = User::factory()->create();
+
+    Livewire::actingAs($administrator)->test(EditUser::class, ['record' => $target->getKey()])
+        ->fillForm(['roles' => [(string) $reserved->getKey()]])
+        ->call('save');
+
+    expect($target->globalRoles()->where('name', 'super_admin')->exists())->toBeFalse();
+
+    Livewire::actingAs($administrator)->test(CreateUser::class)
+        ->fillForm([
+            'name' => 'Attempted elevated user',
+            'email' => 'attempted-elevation@example.test',
+            'password' => 'TestPassword123!',
+            'roles' => [(string) $reserved->getKey()],
+        ])
+        ->call('create');
+
+    expect(User::query()->where('email', 'attempted-elevation@example.test')->get()->contains(
+        fn (User $user): bool => $user->globalRoles()->where('name', 'super_admin')->exists(),
+    ))->toBeFalse();
+});
+
+it('does not bulk delete a protected super admin alongside ordinary records', function (): void {
+    setPermissionsTeamId(null);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $administrator = User::factory()->create();
+    $administrator->assignRole(Role::findOrCreate('admin', 'web'));
+    $protected = User::factory()->create();
+    $protected->assignRole(Role::findOrCreate('super_admin', 'web'));
+    $ordinary = User::factory()->create();
+
+    Livewire::actingAs($administrator)->test(ListUsers::class)
+        ->callTableBulkAction('delete', [$protected, $ordinary])
+        ->assertForbidden();
+
+    $this->assertModelExists($protected);
+    $this->assertModelExists($ordinary);
 });

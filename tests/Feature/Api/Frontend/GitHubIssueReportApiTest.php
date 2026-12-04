@@ -300,3 +300,22 @@ it('rejects malformed successful github creation responses without retrying', fu
     [201, ['number' => '123', 'title' => 'Title', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123', 'html_url' => 'https://github.com/AIArmada/ilmu360/issues/123'], false],
     [201, ['number' => 123, 'title' => 'Title', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/123', 'html_url' => 'https://untrusted.example/AIArmada/ilmu360/issues/123'], true],
 ]);
+
+it('accepts the configured HTTPS enterprise issue origin and rejects mismatched origins', function (string $htmlUrl, int $status): void {
+    configureGitHubIssueReporting(['api_base' => 'https://github.enterprise.test/api/v3']);
+    Sanctum::actingAs(User::factory()->create());
+    Http::fake([
+        'https://github.enterprise.test/api/v3/repos/AIArmada/ilmu360/issues' => Http::response([
+            'number' => 123,
+            'title' => 'Report',
+            'url' => 'https://github.enterprise.test/api/v3/repos/AIArmada/ilmu360/issues/123',
+            'html_url' => $htmlUrl,
+        ], 201),
+    ]);
+
+    $this->postJson(route('api.client.github-issues.store'), githubIssuePayload())->assertStatus($status);
+    Http::assertSentCount(1);
+})->with([
+    ['https://github.enterprise.test/AIArmada/ilmu360/issues/123', 201],
+    ['https://github.com/AIArmada/ilmu360/issues/123', 502],
+]);

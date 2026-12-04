@@ -14,6 +14,7 @@ use App\Features\Registration\Actions\ConfirmOfflineAdmissionAction;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 /** @return array{event: Event, ticket: TicketType} */
@@ -180,4 +181,19 @@ it('rejects malformed offline admission identifiers', function (): void {
         'name' => 'Invalid', 'participant_id' => 'invalid',
     ], $organizer->getKey()))->toThrow(InvalidArgumentException::class)
         ->and(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});
+
+it('rejects confirmation of a nonexistent order without creating an admission', function (): void {
+    $organizer = User::factory()->create();
+    ['event' => $event] = offlineAdmissionFixture($organizer);
+    $orderId = (string) Str::uuid();
+    $registrationCount = Registration::query()->where('event_id', $event->getKey())->count();
+
+    Livewire::actingAs($organizer)->test(OfflineAdmissions::class, ['event' => $event])
+        ->call('startConfirmation', $orderId)
+        ->call('confirmPendingAdmission')
+        ->assertSet('confirmingOrderId', $orderId)
+        ->assertSet('processing', false);
+
+    expect(Registration::query()->where('event_id', $event->getKey())->count())->toBe($registrationCount);
 });

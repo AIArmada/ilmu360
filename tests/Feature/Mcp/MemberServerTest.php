@@ -1730,3 +1730,32 @@ it('rejects a Passport token without MCP scope before member server dispatch', f
 
     $this->postJson('/mcp/member', [])->assertForbidden();
 });
+
+it('shares the HTTP issue budget with the member MCP tool and maps malformed upstream responses', function (): void {
+    configureGithubIssueReportingForMemberMcp();
+    Http::preventStrayRequests();
+    Http::fake([
+        'https://api.github.com/repos/AIArmada/ilmu360/issues' => Http::sequence()
+            ->push(['number' => 1, 'title' => 'Report', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/1', 'html_url' => 'https://github.com/AIArmada/ilmu360/issues/1'], 201)
+            ->push(['number' => 2, 'title' => 'Report', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/2', 'html_url' => 'https://github.com/AIArmada/ilmu360/issues/2'], 201)
+            ->push(['number' => 3, 'title' => 'Report', 'url' => 'https://api.github.com/repos/AIArmada/ilmu360/issues/3', 'html_url' => 'https://untrusted.example/issues/3'], 201),
+    ]);
+    [$member] = institutionMemberMcpContext(role: 'admin');
+    $payload = [
+        'category' => 'bug',
+        'title' => 'Shared budget report',
+        'summary' => 'The HTTP and member MCP attempts must share one account budget.',
+        'platform' => 'chatgpt',
+    ];
+
+    \Laravel\Sanctum\Sanctum::actingAs($member);
+    $this->postJson(route('api.client.github-issues.store'), $payload)->assertCreated();
+    $this->postJson(route('api.client.github-issues.store'), $payload)->assertCreated();
+
+    MemberServer::actingAs($member)->tool(MemberCreateGitHubIssueTool::class, $payload)
+        ->assertHasErrors(['GitHub issue creation could not be confirmed. Check the repository before submitting again.']);
+    MemberServer::actingAs($member)->tool(MemberCreateGitHubIssueTool::class, $payload)
+        ->assertHasErrors(['Issue submission limit reached. Try again later.']);
+
+    Http::assertSentCount(3);
+});

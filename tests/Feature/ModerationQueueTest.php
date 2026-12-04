@@ -5,8 +5,10 @@ use AIArmada\Events\Data\EventEscalationType;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Governance\Models\EventEscalation;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
+use App\Features\Events\Actions\Submission\ModerateEventOccurrenceSubmissionAction;
 use App\Features\Events\Actions\Submission\ReviewOccurrenceSubmissionAction;
 use App\Features\Events\Api\EventModeration;
+use App\Features\Events\Contracts\OccurrenceReviewNotifier;
 use App\Features\Events\EntryPoints\Filament\Pages\ModerationQueue;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ViewEvent;
 use App\Features\Events\Models\Event;
@@ -17,6 +19,7 @@ use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
 use App\Features\Reports\Models\Report;
 use App\Models\User;
+use App\Shared\Signals\SignalRecorder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
@@ -672,4 +675,39 @@ it('reviews a foreign owned occurrence under its actual owner and rejects self r
         expect((string) $submission->fresh()->status)->toBe('approved')
             ->and((string) $occurrence->fresh()->status)->toBe('scheduled');
     });
+});
+
+it('does not emit occurrence moderation effects when the outer transaction rolls back', function (): void {
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $event = Event::factory()->create(['status' => 'approved']);
+    $occurrence = EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(),
+        'status' => 'draft',
+        'visibility' => 'private',
+    ]);
+    $submission = EventSubmission::query()->create([
+        'event_id' => $event->getKey(),
+        'event_occurrence_id' => $occurrence->getKey(),
+        'status' => 'pending',
+        'submitted_at' => now(),
+    ]);
+    $this->mock(OccurrenceReviewNotifier::class)->shouldNotReceive('notify');
+    $this->mock(SignalRecorder::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('record')->withArgs(fn (string $name): bool => $name !== 'moderation.event.occurrence_approved')->andReturnNull();
+        $mock->shouldNotReceive('record')->withArgs(fn (string $name): bool => $name === 'moderation.event.occurrence_approved');
+    });
+
+    expect(fn () => DB::transaction(function () use ($submission, $moderator): never {
+        app(ModerateEventOccurrenceSubmissionAction::class)->approve(
+            (string) $submission->getKey(),
+            $moderator->getMorphClass(),
+            (string) $moderator->getKey(),
+            'Approved',
+        );
+
+        throw new RuntimeException('Force outer rollback.');
+    }))->toThrow(RuntimeException::class, 'Force outer rollback.')
+        ->and((string) $submission->fresh()->status)->toBe('pending')
+        ->and((string) $occurrence->fresh()->status)->toBe('draft');
 });

@@ -192,6 +192,7 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
     private function requiresDatabaseFiltering(array $filters): bool
     {
         return $this->arrayValue($filters['prayer_time'] ?? null) !== []
+            || array_key_exists('matching_event_id', $filters)
             || $this->uuidList($filters['saved_event_ids'] ?? null) !== []
             || $this->uuidList($filters['going_event_ids'] ?? null) !== []
             || $this->arrayValue($filters['reference_author_search'] ?? null) !== []

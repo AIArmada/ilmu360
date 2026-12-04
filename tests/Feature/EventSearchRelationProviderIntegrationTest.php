@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
 use AIArmada\Events\Features\Search\Actions\UpsertEventSearchDocumentAction;
 use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
+use App\Features\Discovery\Services\EventSearchService;
+use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventSearchCache;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventCardsQuery;
 use App\Features\Events\Queries\EventCategoryPresenter;
@@ -216,4 +220,24 @@ it('does not expose hidden occurrences in a full public event array', function (
 
     expect($payload)->toHaveCount(1)
         ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $hidden->getKey());
+});
+
+it('does not hydrate private events or hidden schedules from a stale cached default page', function (): void {
+    $events = Event::factory()->count(3)->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $ids = $events->modelKeys();
+    $events[1]->update(['visibility' => 'private']);
+    $events[2]->occurrences()->update(['visibility' => 'private']);
+
+    $this->mock(EventSearchCache::class, function (\Mockery\MockInterface $mock) use ($ids): void {
+        $mock->shouldReceive('rememberDefaultSearch')->once()->andReturn(new DefaultEventSearchCacheResult($ids, count($ids)));
+    });
+
+    $page = OwnerContext::withOwner(null, fn () => app(EventSearchService::class)->search());
+
+    expect(array_column($page->items, 'id'))->toBe([$ids[0]]);
 });

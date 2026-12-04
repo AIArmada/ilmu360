@@ -5,6 +5,7 @@ use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\Index as ContributionsIndex;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Api\MembershipApplications;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\EntryPoints\Filament\Resources\MembershipApplications\Support\MembershipApplicationAdminPresenter;
 use App\Features\Membership\EntryPoints\Livewire\Pages\MembershipApplications\Create as CreateMembershipApplicationPage;
@@ -765,4 +766,39 @@ it('rolls back a claim if its initial profile phone conflicts at persistence', f
     ))->toThrow(Illuminate\Validation\ValidationException::class)
         ->and($user->fresh()->phone)->toBeNull()
         ->and(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+});
+
+it('paginates claimant history and cancels a pending claim on the second page', function (): void {
+    $user = User::factory()->create();
+    $first = MembershipApplication::factory()->for(Institution::factory()->state(['name' => 'Second page claimant fixture']), 'subject')->create([
+        'applicant_id' => $user->getKey(),
+        'status' => ApplicationStatus::Pending,
+        'created_at' => now()->subDays(2),
+    ]);
+
+    foreach (range(1, 20) as $index) {
+        MembershipApplication::factory()->for(Institution::factory(), 'subject')->create([
+            'applicant_id' => $user->getKey(),
+            'status' => ApplicationStatus::Pending,
+            'created_at' => now()->subMinutes($index),
+        ]);
+    }
+    $otherClaim = MembershipApplication::factory()->for(Institution::factory(), 'subject')->create();
+
+    $applications = app(MembershipApplications::class);
+    $page = $applications->forApplicantPage((string) $user->getKey(), 1, 20);
+
+    expect($page['items'])->toHaveCount(20)
+        ->and($page['has_more'])->toBeTrue()
+        ->and($applications->forApplicantPage((string) $user->getKey(), 2, 20)['items'][0]->application->id)->toBe($first->getKey());
+
+    Livewire::actingAs($user)->test(MembershipApplicationsIndex::class)
+        ->assertDontSee('Second page claimant fixture')
+        ->call('setPage', 2, 'claims_page')
+        ->assertSee('Second page claimant fixture')
+        ->call('cancel', (string) $first->getKey())
+        ->assertHasNoErrors();
+
+    expect($first->fresh()->status)->toBe(ApplicationStatus::Cancelled)
+        ->and($otherClaim->fresh()->status)->toBe($otherClaim->status);
 });

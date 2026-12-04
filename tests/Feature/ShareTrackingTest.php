@@ -2057,3 +2057,42 @@ it('rolls back engagement detach when a going response deletion is vetoed', func
     expect(fn () => $action->detach($id))->toThrow(RuntimeException::class, 'Response deletion was vetoed.')
         ->and($action->snapshot($id))->toBe($before);
 });
+
+it('deletes tracking links and attributions across multiple deletion chunks', function (): void {
+    $service = app(AffiliatesShareTrackingService::class);
+    $service->createOrReuseLink($this->sharer, route('events.index'));
+    $affiliate = $service->findAffiliateForUser($this->sharer);
+    expect($affiliate)->not->toBeNull();
+
+    OwnerContext::withOwner($this->sharer, function () use ($affiliate): void {
+        $links = [];
+        $attributions = [];
+
+        foreach (range(1, 201) as $index) {
+            $linkId = (string) Str::uuid();
+            $url = route('events.index').'?chunk='.$index;
+            $links[] = [
+                'id' => $linkId,
+                'affiliate_id' => $affiliate->getKey(),
+                'destination_url' => $url,
+                'tracking_url' => $url,
+            ];
+            $attributions[] = [
+                'id' => (string) Str::uuid(),
+                'affiliate_id' => $affiliate->getKey(),
+                'affiliate_code' => $affiliate->code,
+                'affiliate_link_id' => $linkId,
+                'owner_type' => $this->sharer->getMorphClass(),
+                'owner_id' => $this->sharer->getKey(),
+            ];
+        }
+
+        AffiliateLink::query()->insert($links);
+        AffiliateAttribution::query()->insert($attributions);
+    });
+
+    $service->deleteUserTracking($this->sharer);
+
+    expect(AffiliateLink::query()->where('affiliate_id', $affiliate->getKey())->count())->toBe(0)
+        ->and(AffiliateAttribution::query()->withoutOwnerScope()->where('affiliate_id', $affiliate->getKey())->count())->toBe(0);
+});

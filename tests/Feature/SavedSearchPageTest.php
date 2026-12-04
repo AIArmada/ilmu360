@@ -681,3 +681,16 @@ it('renders false and true saved search filter values', function (): void {
         ['label' => __('Live URL'), 'value' => __('Yes')],
     ]);
 });
+
+it('does not treat empty array prefill values as active saved search filters', function (): void {
+    Livewire::actingAs(User::factory()->create())
+        ->withQueryParams([
+            'person_ids' => [''],
+            'area_assignments' => ['administrative_district' => ''],
+            'prayer_time' => [''],
+            'reference_author_search' => [''],
+        ])
+        ->test(SavedSearchesIndex::class)
+        ->assertSet('filters', [])
+        ->assertSet('hasFilters', false);
+});
