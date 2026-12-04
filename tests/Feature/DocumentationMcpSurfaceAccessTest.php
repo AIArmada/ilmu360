@@ -204,6 +204,16 @@ it('reads and completes verified documentation URLs within the allowed MCP audie
         ->assertBadRequest()
         ->assertJsonPath('error.code', -32602);
 
+    foreach ([
+        ['session_id' => ['invalid']],
+        ['session' => ['id' => ['invalid']]],
+        ['session_id' => 'first', 'session' => ['id' => 'second']],
+    ] as $metadata) {
+        $rpc('resources/read', ['uri' => 'file://docs/ilmu360_mcp_'.$audience.'_agent_guide.md', '_meta' => $metadata])
+            ->assertBadRequest()
+            ->assertJsonPath('error.code', -32602);
+    }
+
     $rpc('resources/read', ['uri' => 'file://docs/ilmu360_mcp_'.$audience.'_agent_guide.md'])
         ->assertOk();
     $rpc('tools/call', ['name' => $audience.'-list-resources'])

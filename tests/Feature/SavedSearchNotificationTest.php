@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Communications\Api\NotificationCadence;
 use App\Features\Communications\Api\NotificationTrigger;
+use App\Features\Events\EntryPoints\Jobs\NotifySavedSearchMatchesJob;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\SavedSearches\Models\SavedSearch;
@@ -113,4 +115,36 @@ it('matches complete geographic searches nearby and falls back to text for incom
     expect($service->recordedNotifications)->toHaveCount(1)
         ->and($service->recordedNotifications[0]['recipientId'])->toBe($near->user_id)
         ->and($service->recordedNotifications[0]['data']->forcedCadence)->toBe(NotificationCadence::Weekly);
+});
+
+it('notifies matching saved searches for an owned published event and ignores malformed job identifiers', function (): void {
+    config(['scout.driver' => 'database', 'events.owner.enabled' => true]);
+    $this->travelTo('2026-04-01 00:00:00');
+    $owner = User::factory()->create();
+    $recipient = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $event = OwnerContext::withOwner($owner, fn (): Event => Event::factory()->for($institution)->create([
+        'owner_type' => $owner->getMorphClass(),
+        'owner_id' => $owner->getKey(),
+        'title' => 'Owned Kuliah Tafsir',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDays(2),
+    ]));
+    SavedSearch::factory()->create([
+        'user_id' => $recipient->getKey(),
+        'query' => 'owned kuliah',
+        'filters' => [],
+        'notify' => 'instant',
+        'lat' => null, 'lng' => null, 'radius_km' => null,
+    ]);
+    $service = app(SavedSearchNotificationRecorder::class);
+
+    (new NotifySavedSearchMatchesJob('malformed'))->handle($service);
+    expect($service->recordedNotifications)->toBeEmpty();
+
+    (new NotifySavedSearchMatchesJob((string) $event->getKey()))->handle($service);
+    expect($service->recordedNotifications)->toHaveCount(1)
+        ->and($service->recordedNotifications[0]['recipientId'])->toBe($recipient->getKey());
 });

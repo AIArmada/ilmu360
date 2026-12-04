@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -138,6 +139,21 @@ final class Refunds extends Component
             $this->successMessage = $message;
         } catch (ValidationException $exception) {
             throw $exception;
+        } catch (InvalidArgumentException $exception) {
+            $message = match ($exception->getMessage()) {
+                'Invalid refund actor identifier.', 'Invalid admission refund identifier.' => __('This admission is no longer available for refund.'),
+                'The selected registration does not belong to the selected event.' => __('The selected registration does not belong to the selected event.'),
+                'This admission is not eligible for an organizer refund.' => __('This admission is not eligible for an organizer refund.'),
+                'This order has no completed payment to refund.' => __('This order has no completed payment to refund.'),
+                'An organizer refund requires a reason.' => __('An organizer refund requires a reason.'),
+                default => null,
+            };
+
+            if ($message === null) {
+                report($exception);
+            }
+
+            $this->addError('refund', $message ?? __('We could not process this refund. Please try again.'));
         } catch (Throwable $exception) {
             report($exception);
             $this->addError('refund', __('We could not process this refund. Please try again.'));

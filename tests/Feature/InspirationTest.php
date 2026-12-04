@@ -510,3 +510,25 @@ it('preserves the previous record and media when a replacement upload fails', fu
         ->and($inspiration->fresh()->getFirstMedia('main')?->getKey())->toBe($original->getKey());
     Storage::disk($original->disk)->assertExists($original->getPathRelativeToRoot());
 });
+
+it('rolls back a Filament inspiration edit when the replacement media cannot be saved', function (): void {
+    $this->seed(PermissionSeeder::class);
+    $this->seed(RoleSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('super_admin');
+    $inspiration = Inspiration::factory()->create(['title' => 'Original Filament Inspiration']);
+    $original = $inspiration->addMedia(UploadedFile::fake()->image('original.jpg'))->toMediaCollection('main');
+
+    \Spatie\MediaLibrary\MediaCollections\Models\Media::creating(static function (): never {
+        throw new RuntimeException('Replacement media persistence failed.');
+    });
+
+    $component = Livewire::actingAs($admin)
+        ->test(EditInspiration::class, ['record' => $inspiration->getRouteKey()])
+        ->fillForm(['title' => 'Must roll back'])
+        ->set('data.main', [TemporaryUploadedFile::fake()->image('replacement.jpg')]);
+
+    expect(fn () => $component->call('save'))->toThrow(RuntimeException::class, 'Replacement media persistence failed.')
+        ->and($inspiration->fresh()->title)->toBe('Original Filament Inspiration')
+        ->and($inspiration->fresh()->getFirstMedia('main')?->getKey())->toBe($original->getKey());
+});

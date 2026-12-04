@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Mcp\EntryPoints\Mcp\Resources;
 
+use App\Features\Mcp\Services\McpDocumentationContext;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Resource;
@@ -15,6 +16,8 @@ abstract class MarkdownDocumentResource extends Resource
 
     final public function handle(Request $request): Response
     {
+        McpDocumentationContext::keys($request);
+
         $contents = file_get_contents($this->documentAbsolutePath());
 
         if (! is_string($contents)) {

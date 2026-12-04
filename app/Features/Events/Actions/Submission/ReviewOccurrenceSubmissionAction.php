@@ -20,6 +20,8 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -206,36 +208,45 @@ final readonly class ReviewOccurrenceSubmissionAction
      */
     private function lockedSubmission(string $submissionId): array
     {
-        /** @var PackageEventSubmission|null $lockedSubmission */
-        $lockedSubmission = EventModel::query('event_submission')
-            ->whereKey($submissionId)
-            ->lockForUpdate()
-            ->first();
-
-        if (! $lockedSubmission instanceof PackageEventSubmission) {
-            throw ValidationException::withMessages([
-                'submission' => __('This submission is no longer available.'),
-            ]);
+        if (! Str::isUuid($submissionId)) {
+            throw ValidationException::withMessages(['submission' => __('This submission is no longer available.')]);
         }
 
-        $event = Event::query()->withoutOwnerScope()
-            ->whereKey($lockedSubmission->event_id)
-            ->lockForUpdate()
-            ->first();
-        $occurrence = $event instanceof Event
-            ? OwnerContext::withOwner($event->owner, fn (): ?EventOccurrence => $event->occurrences()
-                ->whereKey($lockedSubmission->event_occurrence_id)
+        $eventId = DB::table(EventModel::new('event_submission')->getTable())
+            ->where('id', $submissionId)
+            ->whereNotNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->value('event_id');
+
+        if (! is_string($eventId) || ! Str::isUuid($eventId)) {
+            throw ValidationException::withMessages(['submission' => __('This submission is no longer available.')]);
+        }
+
+        $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->first();
+
+        if (! $event instanceof Event) {
+            throw ValidationException::withMessages(['submission' => __('The event occurrence for this submission is no longer available.')]);
+        }
+
+        return OwnerContext::withOwner($event->owner, function () use ($event, $submissionId): array {
+            $submission = EventModel::query('event_submission')
+                ->whereKey($submissionId)
+                ->where('event_id', $event->getKey())
                 ->lockForUpdate()
-                ->first())
-            : null;
+                ->first();
 
-        if (! $event instanceof Event || ! $occurrence instanceof EventOccurrence) {
-            throw ValidationException::withMessages([
-                'submission' => __('The event occurrence for this submission is no longer available.'),
-            ]);
-        }
+            if (! $submission instanceof PackageEventSubmission) {
+                throw ValidationException::withMessages(['submission' => __('This submission is no longer available.')]);
+            }
 
-        return [$lockedSubmission, $event, $occurrence];
+            $occurrence = $event->occurrences()->whereKey($submission->event_occurrence_id)->lockForUpdate()->first();
+
+            if (! $occurrence instanceof EventOccurrence) {
+                throw ValidationException::withMessages(['submission' => __('The event occurrence for this submission is no longer available.')]);
+            }
+
+            return [$submission, $event, $occurrence];
+        });
     }
 
     private function assertPendingForApprovedParent(
@@ -265,7 +276,7 @@ final readonly class ReviewOccurrenceSubmissionAction
         ?string $note,
         ?string $reason = null,
     ): void {
-        $log = OwnerContext::withOwner(null, fn (): EventSubmissionLog => EventSubmissionLog::query()->create([
+        $log = EventSubmissionLog::query()->create([
             'event_submission_id' => $submission->getKey(),
             'action' => $action,
             'performed_by_type' => $performedByType,
@@ -276,7 +287,7 @@ final readonly class ReviewOccurrenceSubmissionAction
                 'event_occurrence_id' => (string) $occurrence->getKey(),
                 'reason_code' => $reason,
             ], static fn (mixed $value): bool => $value !== null),
-        ]));
+        ]);
 
         if (! $log->exists) {
             throw new \RuntimeException('Occurrence review log was vetoed.');

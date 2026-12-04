@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Mcp\EntryPoints\Mcp\Resources;
 
+use App\Features\Mcp\Services\McpDocumentationContext;
 use App\Platform\Documentation\DocumentationLibrary;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
@@ -40,6 +41,8 @@ abstract class VerifiedDocumentationResource extends Resource implements Complet
 
     public function handle(Request $request): Response
     {
+        McpDocumentationContext::keys($request);
+
         foreach ($this->library->forAudience($this->audience()) as $document) {
             if ($document['resource_uri'] === $request->uri()) {
                 $payload = $this->library->fetchForAudience($this->audience(), $document['id']);

@@ -228,3 +228,19 @@ it('rejects mismatched hosted-domain authority and normalizes a matching mailbox
         ->and($result['created_account'])->toBeFalse()
         ->and($user->fresh()?->hasVerifiedEmail())->toBeTrue();
 });
+
+it('does not link an ambiguous case-normalized email to an arbitrary account', function (): void {
+    User::factory()->create(['email' => 'ambiguous@example.com']);
+    User::factory()->create(['email' => 'Ambiguous@example.com']);
+
+    $socialUser = SocialiteUser::fake([
+        'id' => 'ambiguous-provider',
+        'email' => 'AMBIGUOUS@example.com',
+        'email_verified' => true,
+        'hd' => 'example.com',
+    ]);
+
+    expect(fn () => app(ResolveSocialiteUserAction::class)->handle('google', $socialUser))
+        ->toThrow(ValidationException::class)
+        ->and(SocialAccount::query()->where('provider_id', 'ambiguous-provider')->exists())->toBeFalse();
+});

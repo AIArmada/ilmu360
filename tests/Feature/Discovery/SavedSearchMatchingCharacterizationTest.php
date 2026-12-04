@@ -12,7 +12,7 @@ use App\Models\User;
 use Tests\Support\Discovery\D0CountingEventSearchService;
 use Tests\Support\Discovery\D0SavedSearchNotificationRecorder;
 
-it('runs one full search per saved-search candidate and groups matching candidates', function (): void {
+it('selects IDs without card hydration per saved-search candidate and groups matching candidates', function (): void {
     config(['scout.driver' => 'database']);
     $this->travelTo('2026-04-01 00:00:00');
 

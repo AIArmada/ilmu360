@@ -177,3 +177,25 @@ it('reuses warm daily cache reads only within one preview', function () {
     expect($first)->toBe($second)
         ->and(array_filter($hits, fn ($hit) => $hit === $key))->toHaveCount(2);
 });
+
+it('reuses warm monthly cache reads only within one zoned preview', function (): void {
+    Bus::fake();
+    Http::fake([
+        'api.waktusolat.app/*' => Http::response([], 500),
+        'ummahapi.com/*' => Http::response(refreshUmmahMonthPayload()),
+    ]);
+
+    $action = app(BuildPrayerPreviewAction::class);
+    $action->handle('MY', '2026-10-15', 'Asia/Kuala_Lumpur', 'WLY01');
+    $hits = [];
+    Illuminate\Support\Facades\Event::listen(Illuminate\Cache\Events\CacheHit::class, function ($event) use (&$hits): void {
+        $hits[] = $event->key;
+    });
+    $key = app(PrayerTimesCache::class)->monthlyKey('WLY01', '2026-10', 'MY');
+
+    $first = $action->handle('MY', '2026-10-15', 'Asia/Kuala_Lumpur', 'WLY01');
+    $second = $action->handle('MY', '2026-10-15', 'Asia/Kuala_Lumpur', 'WLY01');
+
+    expect($first)->toBe($second)
+        ->and(array_filter($hits, fn ($hit) => $hit === $key))->toHaveCount(2);
+});

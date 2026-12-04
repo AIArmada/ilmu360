@@ -34,7 +34,13 @@ final readonly class EloquentAccountAccess implements AccountAccess
 
     public function findByEmail(string $email): ?AccountProfile
     {
-        $user = User::query()->whereRaw('lower(trim(email)) = ?', [strtolower(trim($email))])->first();
+        $matches = User::query()->whereRaw('lower(trim(email)) = ?', [strtolower(trim($email))])->limit(2)->get();
+
+        if ($matches->count() > 1) {
+            throw ValidationException::withMessages(['provider' => __('This email cannot be linked automatically. Sign in to your existing account and verify your email first.')]);
+        }
+
+        $user = $matches->first();
 
         return $user instanceof User
             ? $this->accounts->profile((string) $user->getKey())
