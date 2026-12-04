@@ -241,3 +241,25 @@ it('does not hydrate private events or hidden schedules from a stale cached defa
 
     expect(array_column($page->items, 'id'))->toBe([$ids[0]]);
 });
+
+it('fails closed for an explicitly empty or malformed event matching constraint', function (): void {
+    config()->set('scout.driver', 'database');
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $search = app(EventSearchService::class);
+
+    foreach ([null, '', [], [''], ['invalid']] as $invalid) {
+        $result = $search->searchIds(filters: ['matching_event_id' => $invalid], page: 1);
+
+        expect($result->eventIds)->toBe([])
+            ->and($result->total)->toBe(0);
+    }
+
+    $result = $search->searchIds(filters: ['matching_event_id' => (string) $event->getKey()], page: 1);
+    expect($result->eventIds)->toBe([(string) $event->getKey()]);
+});

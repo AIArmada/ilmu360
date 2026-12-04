@@ -107,7 +107,11 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             }
         }
 
-        return array_filter($normalized, static fn (mixed $value): bool => $value !== null && $value !== []);
+        if (array_key_exists('matching_event_id', $filters)) {
+            $normalized['matching_event_id'] = $this->uuidList($normalized['matching_event_id']);
+        }
+
+        return array_filter($normalized, static fn (mixed $value, string|int $key): bool => $key === 'matching_event_id' || ($value !== null && $value !== []), ARRAY_FILTER_USE_BOTH);
     }
 
     /** @return array<string, string> */

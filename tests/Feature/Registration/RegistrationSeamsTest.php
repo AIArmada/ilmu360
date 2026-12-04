@@ -512,3 +512,33 @@ it('bounds planner registration lookups and ignores malformed and duplicate keys
 
     expect(array_column(app(RegistrationLookup::class)->plannerRegistrationsForIds([...$ids, $id, 'invalid-uuid', $id]), 'id'))->toBe([$id]);
 });
+
+it('binds free admission replays to the original registrant and normalized key', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+    ]);
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $participants = [[
+        'name' => 'Replay Participant',
+        'email' => 'replay-participant@example.test',
+        'is_primary' => true,
+        'is_purchaser' => true,
+    ]];
+    $action = app(AdmissionRegistration::class);
+    $eventId = (string) $event->getKey();
+    $ownerId = (string) $owner->getKey();
+    $options = ['idempotency_key' => 'free-admission-replay'];
+
+    $first = $action->registerFree($eventId, $participants, $ownerId, $options);
+    $replay = $action->registerFree($eventId, $participants, $ownerId, ['idempotency_key' => ' free-admission-replay ']);
+
+    expect($first['registrations'][0]['created'])->toBeTrue()
+        ->and($replay['registrations'][0]['created'])->toBeFalse()
+        ->and($replay['primary_registration_id'])->toBe($first['primary_registration_id'])
+        ->and(fn () => $action->registerFree($eventId, $participants, (string) $other->getKey(), $options))->toThrow(InvalidArgumentException::class, 'different registrant')
+        ->and(fn () => $action->registerFree($eventId, $participants, null, $options))->toThrow(InvalidArgumentException::class, 'different registrant')
+        ->and(Registration::query()->where('event_id', $eventId)->count())->toBe(1);
+});
