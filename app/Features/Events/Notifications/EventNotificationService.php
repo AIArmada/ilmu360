@@ -898,25 +898,20 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         CarbonImmutable $windowStart,
         CarbonImmutable $windowEnd,
     ): void {
+        $matchingOccurrences = fn ($query) => $query
+            ->whereIn('status', ['scheduled', 'published', 'live', 'delayed'])
+            ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
+            ->whereBetween('starts_at', [$windowStart->utc(), $windowEnd->utc()]);
+
         $events = Event::query()
             ->whereNotNull('published_at')
             ->whereIn('status', Event::ENGAGEABLE_STATUSES)
             ->where('visibility', EventVisibility::Public)
-            ->whereHas('displayOccurrence', fn ($query) => $query
-                ->whereBetween('starts_at', [$windowStart->utc(), $windowEnd->utc()]))
-            ->with('displayOccurrence')
+            ->whereHas('occurrences', $matchingOccurrences)
+            ->with(['occurrences' => $matchingOccurrences])
             ->lazyById(100);
 
         foreach ($events as $event) {
-            $occurrence = $event->displayOccurrence;
-            $startsAt = $occurrence?->starts_at;
-
-            if ($startsAt === null
-                || ! $startsAt->betweenIncluded($windowStart, $windowEnd)
-                || in_array((string) $occurrence->status, ['postponed', 'rescheduled'], true)) {
-                continue;
-            }
-
             $userIds = $this->trackedReminderUserIds($event);
 
             if ($userIds === []) {
@@ -935,23 +930,31 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
                 default => 'notifications.messages.checkin_open.body',
             };
 
-            foreach (array_chunk($userIds, 200) as $chunk) {
-                $users = User::query()->whereKey($chunk)->get();
+            foreach ($event->occurrences as $occurrence) {
+                $startsAt = $occurrence->starts_at;
 
-                $this->dispatchForUsers($users, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
-                    user: $user,
-                    trigger: $trigger,
-                    titleKey: $titleKey,
-                    titleParams: ['title' => $event->title],
-                    bodyKey: $bodyKey,
-                    bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($startsAt->toIso8601String(), $event->timezone)],
-                    actionUrl: route('events.show', $event),
-                    entityType: Event::class,
-                    entityId: $event->id,
-                    priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
-                    fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$startsAt->timestamp,
-                    bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
-                ));
+                if ($startsAt === null) {
+                    continue;
+                }
+
+                foreach (array_chunk($userIds, 200) as $chunk) {
+                    $users = User::query()->whereKey($chunk)->get();
+    
+                    $this->dispatchForUsers($users, fn (User $user): NotificationDispatchData => $this->buildDispatchData(
+                        user: $user,
+                        trigger: $trigger,
+                        titleKey: $titleKey,
+                        titleParams: ['title' => $event->title],
+                        bodyKey: $bodyKey,
+                        bodyParams: ['timing' => $this->messageRenderer->eventTimingToken($startsAt->toIso8601String(), $event->timezone)],
+                        actionUrl: route('events.show', $event),
+                        entityType: Event::class,
+                        entityId: $event->id,
+                        priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
+                        fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$occurrence->getKey().':'.$startsAt->timestamp,
+                        bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
+                    ));
+                }
             }
         }
     }

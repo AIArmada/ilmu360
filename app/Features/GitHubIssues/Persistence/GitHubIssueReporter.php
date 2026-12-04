@@ -37,7 +37,8 @@ class GitHubIssueReporter implements GitHubIssueReporterContract
         return $this->isEnabled()
             && filled($this->token())
             && filled($this->repositoryOwner())
-            && filled($this->repositoryName());
+            && filled($this->repositoryName())
+            && $this->webOrigin() !== null;
     }
 
     /**

@@ -29,7 +29,6 @@ use Illuminate\Validation\ValidationException;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\MediaCollections\Filesystem;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
-use Spatie\Permission\Exceptions\RoleDoesNotExist;
 use Throwable;
 
 final readonly class SubmitEventRequestHandler
@@ -258,17 +257,11 @@ final readonly class SubmitEventRequestHandler
     {
         DB::afterCommit(function () use ($event, $occurrence): void {
             try {
-                $moderators = User::role(['moderator', 'super_admin'])->get();
+                $moderators = User::query()->whereHas('globalRoles', fn ($query) => $query->whereIn('name', ['moderator', 'super_admin']))->get();
 
                 if ($moderators->isNotEmpty()) {
                     Notification::send($moderators, new EventOccurrenceSubmittedNotification($event, $occurrence));
                 }
-            } catch (RoleDoesNotExist $exception) {
-                Log::warning('Could not notify moderators about a submitted event occurrence.', [
-                    'event_id' => (string) $event->getKey(),
-                    'event_occurrence_id' => (string) $occurrence->getKey(),
-                    'exception' => $exception,
-                ]);
             } catch (Throwable $exception) {
                 Log::warning('Occurrence submission notification failed after submit.', [
                     'event_id' => (string) $event->getKey(),

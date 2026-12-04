@@ -390,7 +390,7 @@ final readonly class EventHomepageAndCollectionQueries
             ->where('visibility', 'public')
             ->whereHas('event', function (Builder $query) use ($now, $past): void {
                 if ($query instanceof EventBuilder) {
-                    PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(), $past ? '<' : '>=', $now);
+                    PublicEventQuery::constrain($query)->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), $past ? '<' : '>=', $now);
                 } else {
                     throw new \LogicException('Expected the configured event query builder.');
                 }
@@ -405,6 +405,8 @@ final readonly class EventHomepageAndCollectionQueries
                 $query->select("{$occurrencesTable}.starts_at")
                     ->from($occurrencesTable)
                     ->whereColumn("{$occurrencesTable}.event_id", "{$involvementsTable}.event_id")
+                    ->whereIn("{$occurrencesTable}.status", Event::PUBLIC_SCHEDULE_STATUSES)
+                    ->whereIn("{$occurrencesTable}.visibility", Event::PUBLIC_SCHEDULE_VISIBILITIES)
                     ->orderBy("{$occurrencesTable}.starts_at")
                     ->orderBy("{$occurrencesTable}.created_at")
                     ->orderBy("{$occurrencesTable}.id")
