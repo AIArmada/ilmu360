@@ -958,7 +958,8 @@ it('stages visitor person media on a pending contribution request and applies it
 
     expect($person->fresh()->getFirstMedia('square'))
         ->not->toBeNull()
-        ->and($person->fresh()->getFirstMedia('square')->file_name)->toBe('visitor-square.jpg')
+        ->and($person->fresh()->getFirstMedia('square')->file_name)->not->toBe('visitor-square.jpg')
+        ->and($person->fresh()->getFirstMedia('square')->name)->toBe('visitor-square')
         ->and($request->fresh()->getMedia('pending_media'))->toBeEmpty();
 });
 
@@ -1299,7 +1300,8 @@ it('stages visitor event media on a pending contribution request and applies it 
 
     expect($event->fresh()->getFirstMedia('cover'))
         ->not->toBeNull()
-        ->and($event->fresh()->getFirstMedia('cover')->file_name)->toBe('visitor-event-cover.jpg')
+        ->and($event->fresh()->getFirstMedia('cover')->file_name)->not->toBe('visitor-event-cover.jpg')
+        ->and($event->fresh()->getFirstMedia('cover')->name)->toBe('visitor-event-cover')
         ->and($request->fresh()->getMedia('pending_media'))->toBeEmpty();
 });
 

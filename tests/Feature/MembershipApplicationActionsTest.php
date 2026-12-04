@@ -260,8 +260,7 @@ it('rejects malformed account and invitation identifiers before database lookups
     $applications = app(MembershipApplications::class);
     $invitations = app(MembershipInvitations::class);
 
-    expect($applications->forApplicant('invalid'))->toBeEmpty()
-        ->and($applications->forApplicantPage('invalid', 1, 20))->toBe(['items' => [], 'has_more' => false])
+    expect($applications->forApplicantPage('invalid', 1, 20))->toBe(['items' => [], 'has_more' => false])
         ->and($applications->cancelForApplicant('invalid', (string) str()->uuid()))->toBeNull()
         ->and($invitations->find('invalid'))->toBeNull()
         ->and($invitations->pendingForSubject(MemberSubjectType::Institution, 'invalid'))->toBeEmpty()

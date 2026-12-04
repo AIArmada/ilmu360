@@ -1094,6 +1094,7 @@ function googleOAuthHandoffToken(array $socialUserAttributes = [], array $redire
         'email' => 'bridge@example.com',
         'avatar' => 'https://example.com/bridge.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
         ...$socialUserAttributes,
     ]));
 

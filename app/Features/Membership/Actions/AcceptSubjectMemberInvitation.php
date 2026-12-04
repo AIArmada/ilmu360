@@ -46,7 +46,7 @@ final readonly class AcceptSubjectMemberInvitation
                         throw ValidationException::withMessages(['role' => 'Ownership invitations cannot be accepted through the standard flow.']);
                     }
 
-                    if ($fresh->channel === EmailInvitationChannel::CHANNEL && ! $actor->hasVerifiedEmail()) {
+                    if ($fresh->channel === EmailInvitationChannel::CHANNEL && (! $actor->hasVerifiedEmail() || blank($actor->email))) {
                         throw ValidationException::withMessages(['invitation' => 'Invitation recipient identity could not be verified.']);
                     }
 

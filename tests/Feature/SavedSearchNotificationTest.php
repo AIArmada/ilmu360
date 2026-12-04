@@ -46,7 +46,7 @@ it('groups matching search snapshots into one owner notification with the fastes
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
 
-    $service->notifyPublication($event);
+    $service->notifySavedSearchMatches($event);
 
     expect($service->recordedNotifications)->toHaveCount(1)
         ->and($service->recordedNotifications[0]['recipientId'])->toBe($owner->id);
@@ -74,7 +74,7 @@ it('uses daily cadence for unknown subscriptions and ignores structured text que
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
 
-    $service->notifyPublication($event);
+    $service->notifySavedSearchMatches($event);
 
     expect($service->recordedNotifications)->toHaveCount(1)
         ->and($service->recordedNotifications[0]['data']->forcedCadence)->toBe(NotificationCadence::Daily);
@@ -104,7 +104,7 @@ it('matches complete geographic searches nearby and falls back to text for incom
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
 
-    $service->notifyPublication($event);
+    $service->notifySavedSearchMatches($event);
 
     expect($service->recordedNotifications)->toHaveCount(1)
         ->and($service->recordedNotifications[0]['recipientId'])->toBe($near->user_id)

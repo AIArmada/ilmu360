@@ -404,7 +404,7 @@ it('does not return a social account snapshot for vetoed linking', function (): 
         (string) $user->getKey(), 'google', 'vetoed-provider', null,
     ))->toThrow(RuntimeException::class, 'vetoed');
 
-    $this->assertDatabaseMissing('social_accounts', ['user_id' => $user->getKey(), 'provider_id' => 'vetoed-provider']);
+    $this->assertDatabaseMissing('socialite', ['user_id' => $user->getKey(), 'provider_id' => 'vetoed-provider']);
 });
 
 it('rejects oversized and malformed account settings before modifying the profile', function (string $field, mixed $value): void {

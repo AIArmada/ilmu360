@@ -61,7 +61,7 @@ it('runs one full search per saved-search candidate and groups matching candidat
     $this->app->instance(EventSearchService::class, $fake);
 
     $service = app(D0SavedSearchNotificationRecorder::class);
-    $service->notifyPublication($event);
+    $service->notifySavedSearchMatches($event);
 
     expect($fake->searchCalls)->toBe(2)
         ->and($fake->nearbyCalls)->toBe(1)

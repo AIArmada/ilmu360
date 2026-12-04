@@ -386,7 +386,7 @@ it('registers free admission through the scalar boundary', function (): void {
         ->and($receipt->isAttributed())->toBeFalse();
 });
 
-it('records free checkout metadata through the scalar checkout boundary', function (): void {
+it('records free checkout metadata through the registration metadata action', function (): void {
     $event = Event::factory()->create();
     $registration = Registration::factory()->create([
         'event_id' => $event->id,
@@ -400,7 +400,7 @@ it('records free checkout metadata through the scalar checkout boundary', functi
     ]);
     $second = Registration::factory()->create(['event_id' => $event->id]);
 
-    app(AdmissionCheckout::class)->recordCheckoutMetadata(
+    app(App\Features\Registration\Actions\RecordFreeCheckoutMetadataAction::class)->recordCheckoutMetadata(
         registrationIds: [(string) $registration->getKey(), (string) $second->getKey()],
         batchId: 'batch-seam',
         agreement: [

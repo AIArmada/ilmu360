@@ -335,9 +335,9 @@ it('isolates documentation preflight between accounts and explicit sessions', fu
     $call($firstToken, $session)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
     $call($firstToken, $session)->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
     $newSession = (string) Str::uuid();
-    $call($firstToken, ['session' => ['id' => $session], 'session_id' => $newSession])->assertBadRequest()->assertOk()->assertJsonPath('error.code', -32602);
-    $call($firstToken, $newSession)->assertOk()->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
-    $call($firstToken, ['session' => ['id' => $newSession], 'session_id' => $newSession])->assertOk()->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
+    $call($firstToken, ['session' => ['id' => $session], 'session_id' => $newSession])->assertBadRequest()->assertJsonPath('error.code', -32602);
+    $call($firstToken, $newSession)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
+    $call($firstToken, ['session' => ['id' => $newSession], 'session_id' => $newSession])->assertOk()->assertJsonStructure(['result' => ['structuredContent' => ['data' => ['resources']]]]);
     $call($secondToken, $session)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
     $call($firstToken, (string) Str::uuid())->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');
     $call($firstToken, null)->assertOk()->assertJsonPath('result.structuredContent.action', 'documentation_preflight_injected');

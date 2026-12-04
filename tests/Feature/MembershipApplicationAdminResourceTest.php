@@ -372,7 +372,7 @@ it('serves membership evidence only to the applicant or authorized reviewer', fu
     $stranger = User::factory()->create();
     $institution = Institution::factory()->create();
     $claim = MembershipApplication::factory()->for($institution, 'subject')->create(['applicant_id' => $applicant->getKey()]);
-    $otherClaim = MembershipApplication::factory()->for($institution, 'subject')->create(['applicant_id' => $applicant->getKey()]);
+    $otherClaim = MembershipApplication::factory()->for(Institution::factory(), 'subject')->create(['applicant_id' => $applicant->getKey()]);
     $media = $claim->addMedia(UploadedFile::fake()->image('private.png'))->toMediaCollection('evidence');
 
     expect($media->disk)->toBe($disk)->and($media->conversions_disk)->toBe($disk);

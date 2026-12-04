@@ -196,16 +196,55 @@ final class Refunds extends Component
         // provider flow. Do not present them as refundable here: creating an
         // online refund record for cash or bank-transfer money would claim a
         // provider-side refund that never happened.
-        $registrationTable = $query->getModel()->getTable();
         $paymentTable = (new OrderPayment)->getTable();
 
-        $query->whereExists(function (QueryBuilder $paymentQuery) use ($paymentTable, $registrationTable): void {
+        $query->whereExists(function (QueryBuilder $paymentQuery) use ($paymentTable): void {
             $paymentQuery
                 ->selectRaw('1')
-                ->from($paymentTable)
-                ->whereColumn("{$paymentTable}.order_id", "{$registrationTable}.external_order_id")
-                ->where("{$paymentTable}.status", OrderPaymentStatus::Completed->value)
-                ->whereNotLike("{$paymentTable}.gateway", 'offline_%');
+                ->from($paymentTable, 'refund_payments')
+                ->whereRaw("refund_payments.order_id = case when event_registrations.external_order_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+        });
+
+        $term = trim($this->search);
+
+        if ($term === '') {
+            return $query;
+        }
+
+        $like = '%'.$term.'%';
+
+        return $query->where(function (Builder $searchQuery) use ($like): void {
+            $searchQuery
+                ->whereLike('registration_no', $like)
+                ->orWhereHas('participants', function (Builder $participantQuery) use ($like): void {
+                    $participantQuery
+                        ->whereLike('name', $like)
+                        ->orWhereHas('contactMethods', fn (Builder $contactQuery): Builder => $contactQuery
+                            ->whereLike('value', $like)
+                            ->orWhereLike('normalized_value', $like));
+                });
+        });
+    }
+
+    private function selectedEvent(): Event
+    {
+        abort_unless((string) $this->event->getKey() === $this->eventId, 404);
+
+        return $this->event;
+    }
+
+    private function currentUserOrAbort(): User
+    {
+        $user = auth()->user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+}
+ then cast(event_registrations.external_order_id as uuid) end")
+                ->where('refund_payments.status', OrderPaymentStatus::Completed->value)
+                ->whereNotLike('refund_payments.gateway', 'offline_%');
         });
 
         $term = trim($this->search);

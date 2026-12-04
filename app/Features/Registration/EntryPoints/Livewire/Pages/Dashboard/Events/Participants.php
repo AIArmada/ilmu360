@@ -148,6 +148,7 @@ final class Participants extends Component
     {
         $event = $this->selectedEvent();
         $this->authorizeManageAttendance();
+        abort_unless(Str::isUuid($participantId), 404);
         $this->validateAttendanceScope($event);
 
         if (! $this->checkInEnabled($event)) {

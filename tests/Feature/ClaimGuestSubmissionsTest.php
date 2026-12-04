@@ -170,6 +170,7 @@ it('claims on Google login', function () {
         'email' => 'oauth-claim@example.com',
         'avatar' => 'https://example.com/oauth-claim.jpg',
         'email_verified' => true,
+        'hd' => 'example.com',
     ]));
 
     $response = $this->get(route('socialite.callback', ['provider' => 'google', 'state' => $state]));
