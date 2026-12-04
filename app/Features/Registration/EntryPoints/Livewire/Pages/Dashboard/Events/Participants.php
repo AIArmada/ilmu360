@@ -81,6 +81,11 @@ final class Participants extends Component
         $this->normalizeScopeSelection($event);
     }
 
+    public function hydrate(): void
+    {
+        abort_unless($this->currentUserOrAbort()->can('viewRegistrations', $this->selectedEvent()), 403);
+    }
+
     public function updatedSearch(): void
     {
         $this->resetPage('participants_page');
@@ -559,7 +564,7 @@ final class Participants extends Component
             }
         }
 
-        return $query->orderBy('name')->orderBy('created_at');
+        return $query->orderBy('name')->orderBy('created_at')->orderBy('id');
     }
 
     /**

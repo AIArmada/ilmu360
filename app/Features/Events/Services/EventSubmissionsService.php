@@ -267,7 +267,8 @@ final readonly class EventSubmissionsService implements EventSubmissions
 
         $page = $query
             ->latest('created_at')
-            ->paginate(perPage: $perPage, pageName: $pageName);
+            ->orderByDesc('id')
+            ->paginate(perPage: max(1, min(100, $perPage)), pageName: $pageName);
 
         return new EventSubmissionPage(
             items: array_values($page->getCollection()->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))->all()),
@@ -283,7 +284,8 @@ final readonly class EventSubmissionsService implements EventSubmissions
         return array_values($this->submitterQuery($submitterId)
             ->with($this->submissionRelations())
             ->latest('created_at')
-            ->limit(max($limit, 1))
+            ->orderByDesc('id')
+            ->limit(max(1, min(100, $limit)))
             ->get()
             ->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))
             ->all());
@@ -361,6 +363,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
      */
     private function submitterQuery(string $submitterId): Builder
     {
+        if (! Str::isUuid($submitterId)) {
+            return EventSubmission::query()->whereRaw('1 = 0');
+        }
+
         $institutionIdSelector = 'events.institution_id';
 
         return EventSubmission::query()
@@ -466,6 +472,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
     /** @return list<EventSubmissionCard> */
     public function submissionsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
@@ -479,6 +489,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
     /** @return array{items: list<EventSubmissionCard>, total: int} */
     public function plannerSubmissionPage(string $accountId, int $page, int $perPage): array
     {
+        if (! Str::isUuid($accountId)) {
+            return ['items' => [], 'total' => 0];
+        }
+
         $rows = EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
@@ -496,6 +510,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
 
     public function plannerSubmissionsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return array_values(EventSubmission::query()
             ->where('submitter_type', (new User)->getMorphClass())
             ->where('submitter_id', $accountId)
@@ -508,6 +526,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
 
     public function existsForSubmitter(string $eventId, string $accountId): bool
     {
+        if (! Str::isUuid($eventId) || ! Str::isUuid($accountId)) {
+            return false;
+        }
+
         return EventSubmission::query()
             ->where('event_id', $eventId)
             ->where('submitter_type', (new User)->getMorphClass())
@@ -517,6 +539,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
 
     public function moderationStatus(string $submissionId): ?string
     {
+        if (! Str::isUuid($submissionId)) {
+            return null;
+        }
+
         $submission = EventSubmission::query()->find($submissionId);
 
         if (! $submission instanceof EventSubmission) {
@@ -538,6 +564,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
 
     public function findSubmission(string $submissionId): ?EventSubmissionRewardFact
     {
+        if (! Str::isUuid($submissionId)) {
+            return null;
+        }
+
         $submission = EventSubmission::query()->find($submissionId);
 
         if (! $submission instanceof EventSubmission) {
@@ -587,6 +617,10 @@ final readonly class EventSubmissionsService implements EventSubmissions
         \DateTimeInterface $before,
         string $exceptId,
     ): bool {
+        if (! Str::isUuid($actorId) || ! Str::isUuid($exceptId)) {
+            return false;
+        }
+
         return EventSubmission::query()
             ->where(function (Builder $query) use ($actorId, $actorType): void {
                 $query->where('submitter_type', $actorType)

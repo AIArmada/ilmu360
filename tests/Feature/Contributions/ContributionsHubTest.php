@@ -9,6 +9,7 @@ use App\Features\Contributions\EntryPoints\Ui\ContributionsHubPresenter;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
+use App\Features\Events\Api\EventSubmissions;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Feedback\Api\AppFeedbackPage;
@@ -1292,4 +1293,24 @@ it('keeps the malay copy free of the retired family phrasing', function (): void
         ->assertOk()
         ->assertSee('Your latest contributions across all types, newest first.')
         ->assertDontSee('across every family');
+});
+
+it('rejects malformed identifiers and bounds submission reader pagination', function (): void {
+    $reader = app(EventSubmissions::class);
+    $id = (string) Str::uuid();
+    $page = $reader->paginateForSubmitter('invalid', 1000, 'page');
+
+    expect($page->items)->toBe([])
+        ->and($page->total)->toBe(0)
+        ->and($page->perPage)->toBe(100)
+        ->and($reader->recentForSubmitter('invalid'))->toBe([])
+        ->and($reader->findCardForSubmitter('invalid', $id))->toBeNull()
+        ->and($reader->summaryCountsForSubmitter('invalid'))->toBe(['total' => 0, 'pending' => 0, 'approved' => 0, 'attention' => 0])
+        ->and($reader->submissionsForAccount('invalid'))->toBe([])
+        ->and($reader->plannerSubmissionsForAccount('invalid'))->toBe([])
+        ->and($reader->plannerSubmissionPage('invalid', 1, 20))->toBe(['items' => [], 'total' => 0])
+        ->and($reader->existsForSubmitter('invalid', $id))->toBeFalse()
+        ->and($reader->moderationStatus('invalid'))->toBeNull()
+        ->and($reader->findSubmission('invalid'))->toBeNull()
+        ->and($reader->hasEarlierSubmissionActivity($id, 'user', now(), 'invalid'))->toBeFalse();
 });

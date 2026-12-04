@@ -327,6 +327,10 @@ test('registration export rejects malformed search and UUID filters before recor
     'occurrence' => [['occurrence' => 'invalid'], 'occurrence'],
     'session' => [['session' => 'invalid'], 'session'],
     'ticket' => [['ticket' => 'invalid'], 'ticket'],
+    'nested occurrence' => [['occurrence' => [['invalid']]], 'occurrence'],
+    'session array' => [['session' => ['9c64be5e-b10b-4cf2-91bc-fc5fe7146f0a']], 'session'],
+    'ticket comma list' => [['ticket' => '9c64be5e-b10b-4cf2-91bc-fc5fe7146f0a,invalid'], 'ticket'],
+    'overlong search' => [['q' => str_repeat('a', 256)], 'q'],
 ]);
 
 it('rejects malformed export identifiers without querying a UUID column', function (): void {

@@ -2,6 +2,7 @@
 
 use AIArmada\Events\Contracts\EventRefundEligibility;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
+use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use App\Features\Events\Models\Event;
@@ -352,4 +353,17 @@ it('guards malformed scope and participant UUIDs and bounds attendance selection
         ->set('selectedParticipantIds', array_fill(0, 101, (string) str()->uuid()))
         ->call('markSelectedAttendance', EventAttendanceStatus::Attended->value)
         ->assertHasErrors('selectedParticipantIds');
+});
+
+it('reauthorizes participant workspace reads after membership is revoked', function (): void {
+    $staff = User::factory()->create();
+    $event = Event::factory()->create();
+    addTestMember($event, $staff, 'viewer');
+    Registration::factory()->for($event)->withPrimaryParticipant('Revoked Access Participant', 'revoked-access@example.test')->create(['status' => 'confirmed']);
+
+    $component = Livewire::actingAs($staff)->test(Participants::class, ['event' => $event])->assertSee('Revoked Access Participant');
+
+    withGlobalOwnerContext(fn () => app(RemoveMemberAction::class)->handle($event, $staff));
+
+    $component->set('search', 'Revoked Access')->assertStatus(403);
 });

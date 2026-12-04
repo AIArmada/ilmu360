@@ -178,7 +178,7 @@ class RegistrationExportController
      */
     private function applyFilters(Builder $query, Request $request): void
     {
-        $request->validate(['q' => ['nullable', 'string']]);
+        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
         $term = trim((string) $request->input('q', ''));
 
         if ($term !== '') {
@@ -361,9 +361,13 @@ class RegistrationExportController
 
     private function uuidInputValue(Request $request, string $field): ?string
     {
-        $value = $this->singleInputValue($request->input($field));
+        $value = $request->input($field);
 
-        if ($value !== null && ! Str::isUuid($value)) {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_string($value) || ! Str::isUuid($value)) {
             throw ValidationException::withMessages([$field => ['The filter must be a valid UUID.']]);
         }
 
