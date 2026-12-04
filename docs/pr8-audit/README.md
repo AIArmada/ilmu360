@@ -24,7 +24,7 @@ The lead auditor performs the code-level review and determines confirmed defects
 
 ## Wave gate
 
-**Current wave: 1.5 — AUTHORIZED, baseline passed; final rollback regression pending CI.** Owner authorization: [PR #8 handover](https://github.com/AIArmada/ilmu360/pull/8#issuecomment-7384079451). Full PostgreSQL baseline passed at `81707b4` ([Quality 47158736365](https://github.com/AIArmada/ilmu360/actions/runs/47158736365)). Owner explicitly waived additional SQLite verification; this is not a SQLite pass. All 26 Wave 1.5 non-documentation changed paths have been reconciled to their reviewed blobs, including the new rollback regression awaiting CI. All 30 reopened entries retain specific source-review evidence. All 68 Wave 2 tickets remain locked pending owner authorization; external and operational blockers apply to affected tickets. No merge.
+**Current wave: 3 — independent verification in progress.** Wave 1.5 baseline passed; owner released Wave 2 and all 68 tickets are IMPLEMENTED. See [VERIFICATION.md](VERIFICATION.md) for exact-head CI evidence and [WAVE_3_PATHS.tsv](WAVE_3_PATHS.tsv) for current source drift. The historical inventory does not certify changed blobs. Operational, dependency and final CI gates remain open. SQLite explicitly waived, not executed. No merge.
 
 ## Agent assignments
 
@@ -97,7 +97,7 @@ The inventory is the full tracked blob snapshot before tracker creation. New/del
 
 ## Completion gates
 
-Wave 1 closes when every applicable path has source evidence or a justified disposition, all 28 features and infrastructure boundaries are covered, cross-entry-point checks are complete, and the queue and outstanding uncertainties are reconciled. Use [the current checkpoint](WAVE_1.md) to resume.
+Wave 1 closes when every applicable path has source evidence or a justified disposition, all 28 features and infrastructure boundaries are covered, cross-entry-point checks are complete, and the queue and outstanding uncertainties are reconciled. See [the historical Wave 1 checkpoint](WAVE_1.md) and [the current verification ledger](VERIFICATION.md) to resume.
 
 Later waves additionally require:
 - Every confirmed in-scope defect fixed, or explicit blocker recorded and escalated.
