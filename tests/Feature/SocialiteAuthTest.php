@@ -349,7 +349,7 @@ it('requires the confirmed second factor before completing Google browser sign-i
         ->assertRedirect(route('two-factor.login'))
         ->assertSessionHas('login.id', $user->getKey());
     $this->assertGuest();
-    $signals->shouldNotHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login');
+    $signals->shouldHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login')->never();
     expect($submission->fresh()->submitter_id)->toBeNull();
 
     $this->post('/two-factor-challenge', ['recovery_code' => 'test-recovery-code'])
@@ -358,4 +358,19 @@ it('requires the confirmed second factor before completing Google browser sign-i
     $signals->shouldHaveReceived('record')->withArgs(fn (string $eventName): bool => $eventName === 'auth.login')->once();
     expect((string) $submission->fresh()->submitter_id)->toBe((string) $user->getKey());
     expect(session()->has('login.socialite'))->toBeFalse();
+});
+
+it('clears abandoned Google two factor context before a password challenge', function (): void {
+    $user = User::factory()->create();
+    $user->forceFill([
+        'two_factor_secret' => encrypt('test-secret'),
+        'two_factor_recovery_codes' => encrypt(json_encode(['password-recovery-code'], JSON_THROW_ON_ERROR)),
+        'two_factor_confirmed_at' => now(),
+    ])->save();
+
+    $this->withSession(['login.socialite' => ['account_id' => (string) $user->getKey(), 'provider' => 'google', 'created_account' => false]])
+        ->post(route('login'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('two-factor.login'))
+        ->assertSessionMissing('login.socialite');
+    $this->assertGuest();
 });

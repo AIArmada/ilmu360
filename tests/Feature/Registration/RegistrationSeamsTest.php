@@ -542,3 +542,29 @@ it('binds free admission replays to the original registrant and normalized key',
         ->and(fn () => $action->registerFree($eventId, $participants, null, $options))->toThrow(InvalidArgumentException::class, 'different registrant')
         ->and(Registration::query()->where('event_id', $eventId)->count())->toBe(1);
 });
+
+it('rejects changed participant counts and blank free admission replay keys without writing registrations', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+    ]);
+    $user = User::factory()->create();
+    $participants = array_map(static fn (int $index): array => [
+        'name' => 'Replay Participant '.$index,
+        'email' => 'replay-'.$index.'@example.test',
+        'is_primary' => true,
+        'is_purchaser' => $index === 1,
+    ], range(1, 3));
+    $action = app(AdmissionRegistration::class);
+    $eventId = (string) $event->getKey();
+    $userId = (string) $user->getKey();
+    $options = ['idempotency_key' => 'strict-free-admission-batch'];
+
+    $first = $action->registerFree($eventId, $participants, $userId, $options);
+
+    expect($first['registrations'])->toHaveCount(3)
+        ->and(fn () => $action->registerFree($eventId, [$participants[0]], $userId, $options))->toThrow(RuntimeException::class, 'incomplete registration batch')
+        ->and(fn () => $action->registerFree($eventId, [$participants[0]], $userId, ['idempotency_key' => '   ']))->toThrow(InvalidArgumentException::class, 'non-empty string')
+        ->and(Registration::query()->where('event_id', $eventId)->count())->toBe(3);
+});
