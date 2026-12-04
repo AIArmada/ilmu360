@@ -64,7 +64,7 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
             // event, a moderator implicitly verifies these entities. An
             // ordinary member's auto-approved publication must not grant
             // entity verification.
-            if ($this->moderator instanceof User && $this->moderator->hasAnyRole(['moderator', 'admin', 'super_admin'])) {
+            if ($this->moderator instanceof User && $this->moderator->hasAnyGlobalRole(['moderator', 'admin', 'super_admin'])) {
                 $this->verifyPendingRelatedRecords($this->event);
             }
 

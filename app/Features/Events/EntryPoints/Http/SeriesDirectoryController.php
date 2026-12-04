@@ -31,7 +31,7 @@ final class SeriesDirectoryController extends FrontendController
     {
         $user = $this->currentUser($request);
         $now = now();
-        $canBypassVisibility = $user?->hasAnyRole(['super_admin', 'moderator']) ?? false;
+        $canBypassVisibility = $user?->hasAnyGlobalRole(['super_admin', 'moderator']) ?? false;
 
         $record = Series::query()
             ->with(['media'])

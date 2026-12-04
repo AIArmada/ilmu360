@@ -11,7 +11,7 @@ final class ReportTriage implements ReportTriageContract
 {
     public function canTriage(?AccountActor $actor): bool
     {
-        return $actor?->hasAnyRole(['super_admin', 'admin', 'moderator']) ?? false;
+        return $actor?->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']) ?? false;
     }
 
     public function availableActions(string $status): array

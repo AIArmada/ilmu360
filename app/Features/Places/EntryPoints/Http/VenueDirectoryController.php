@@ -33,7 +33,7 @@ final class VenueDirectoryController extends FrontendController
     {
         $user = $this->currentUser($request);
         $now = now();
-        $canBypassVisibility = $user?->hasAnyRole(['super_admin', 'moderator']) ?? false;
+        $canBypassVisibility = $user?->hasAnyGlobalRole(['super_admin', 'moderator']) ?? false;
 
         $record = Venue::query()
             ->with([
