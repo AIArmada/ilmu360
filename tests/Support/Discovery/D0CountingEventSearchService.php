@@ -30,6 +30,7 @@ final class D0CountingEventSearchService extends EventSearchService
         ?float $lat = null,
         ?float $lng = null,
         ?int $radiusKm = null,
+        ?int $page = null,
     ): EventSearchSelection {
         if ($lat !== null && $lng !== null) {
             $this->nearbyCalls++;

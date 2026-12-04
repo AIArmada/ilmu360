@@ -785,6 +785,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             lat: $nearby ? $savedSearch->lat : null,
             lng: $nearby ? $savedSearch->lng : null,
             radiusKm: $nearby ? $savedSearch->radiusKm : null,
+            page: 1,
         );
 
         return in_array((string) $event->getKey(), $selection->eventIds, true);

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Enums\FollowStatus;
+use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Engagement\Features\Interactions\Models\Response;
 use App\Features\Engagement\Contributors\EngagementAccountLifecycleContributor;
+use App\Features\Events\Models\Event;
 use App\Features\Places\Models\Venue;
 use App\Models\User;
 
@@ -94,4 +97,49 @@ it('ignores malformed snapshot sections, identifiers and unsupported follow type
     ]);
 
     expect(Follow::query()->where('follower_id', $user->getKey())->exists())->toBeFalse();
+});
+
+it('does not resurrect cancelled attendance or removed bookmarks during account restoration', function (): void {
+    $user = User::factory()->create();
+    $activeEvent = Event::factory()->create();
+    $cancelledEvent = Event::factory()->create();
+
+    foreach ([$activeEvent, $cancelledEvent] as $event) {
+        $active = $event->is($activeEvent);
+        Response::query()->create([
+            'responder_type' => $user->getMorphClass(),
+            'responder_id' => $user->getKey(),
+            'respondable_type' => $event->getMorphClass(),
+            'respondable_id' => $event->getKey(),
+            'response_type' => 'going',
+            'status' => $active ? 'active' : 'cancelled',
+            'visibility' => 'public',
+            'responded_at' => now(),
+        ]);
+        Bookmark::query()->create([
+            'bookmarker_type' => $user->getMorphClass(),
+            'bookmarker_id' => $user->getKey(),
+            'bookmarkable_type' => $event->getMorphClass(),
+            'bookmarkable_id' => $event->getKey(),
+            'status' => $active ? 'active' : 'removed',
+            'bookmarked_at' => now(),
+        ]);
+    }
+
+    $accountId = (string) $user->getKey();
+    $contributor = app(EngagementAccountLifecycleContributor::class);
+    $snapshot = $contributor->snapshot($accountId);
+
+    expect(array_column($snapshot['event_attendees'], 'event_id'))->toBe([(string) $activeEvent->getKey()])
+        ->and(array_column($snapshot['event_saves'], 'bookmarkable_id'))->toBe([(string) $activeEvent->getKey()]);
+
+    $contributor->detach($accountId);
+
+    expect(Response::query()->where('responder_id', $accountId)->exists())->toBeFalse()
+        ->and(Bookmark::query()->where('bookmarker_id', $accountId)->exists())->toBeFalse();
+
+    $contributor->restore($accountId, $snapshot);
+
+    expect(Response::query()->where('responder_id', $accountId)->active()->pluck('respondable_id')->all())->toBe([(string) $activeEvent->getKey()])
+        ->and(Bookmark::query()->where('bookmarker_id', $accountId)->active()->pluck('bookmarkable_id')->all())->toBe([(string) $activeEvent->getKey()]);
 });

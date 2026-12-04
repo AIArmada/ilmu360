@@ -38,6 +38,7 @@ interface EventSearchReader
         ?float $lat = null,
         ?float $lng = null,
         ?int $radiusKm = null,
+        ?int $page = null,
     ): EventSearchSelection;
 
     /** @param array<string, mixed> $filters */

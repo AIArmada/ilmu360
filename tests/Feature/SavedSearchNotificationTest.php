@@ -179,6 +179,9 @@ it('matches a newly published event independently of its position in a saved sea
         'notify' => 'instant',
         'lat' => null, 'lng' => null, 'radius_km' => null,
     ]);
+    request()->query->set('page', '2');
+    expect(\Illuminate\Pagination\Paginator::resolveCurrentPage())->toBe(2);
+
     $service = app(SavedSearchNotificationRecorder::class);
     $service->notifySavedSearchMatches($event);
 

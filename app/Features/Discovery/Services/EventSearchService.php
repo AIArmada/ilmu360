@@ -56,8 +56,9 @@ class EventSearchService implements EventSearchReader
         ?float $lat = null,
         ?float $lng = null,
         ?int $radiusKm = null,
+        ?int $page = null,
     ): EventSearchSelection {
-        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $lat, $lng, $radiusKm);
+        $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $lat, $lng, $radiusKm, $page);
 
         if ($this->usesDefaultSearchCache($criteria)) {
             return $this->cachedDefaultSearch($criteria);

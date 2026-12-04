@@ -45,6 +45,7 @@ final readonly class ManageEngagementAccountLifecycleAction
                 ])
                 ->all(),
             'event_saves' => $this->eventBookmarks($accountId)
+                ->active()
                 ->get()
                 ->map(fn (Bookmark $bookmark): array => [
                     'bookmarkable_id' => $bookmark->bookmarkable_id,
@@ -58,7 +59,9 @@ final readonly class ManageEngagementAccountLifecycleAction
             'event_attendees' => Response::query()
                 ->where('responder_type', $this->modelMorphClass('user'))
                 ->where('responder_id', $accountId)
+                ->where('respondable_type', $this->modelMorphClass('event'))
                 ->where('response_type', 'going')
+                ->active()
                 ->get()
                 ->map(fn (Response $response): array => [
                     'event_id' => $response->respondable_id,
@@ -95,6 +98,7 @@ final readonly class ManageEngagementAccountLifecycleAction
             Response::query()
                 ->where('responder_type', $this->modelMorphClass('user'))
                 ->where('responder_id', $accountId)
+                ->where('respondable_type', $this->modelMorphClass('event'))
                 ->where('response_type', 'going')
                 ->eachById(static function (Response $response): void {
                     if (! $response->delete()) {
@@ -234,7 +238,6 @@ final readonly class ManageEngagementAccountLifecycleAction
         return Bookmark::query()
             ->where('bookmarker_type', $this->modelMorphClass('user'))
             ->where('bookmarker_id', $accountId)
-            ->where('status', 'active')
             ->where('bookmarkable_type', $this->modelMorphClass('event'));
     }
 
