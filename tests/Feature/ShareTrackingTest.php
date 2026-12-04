@@ -2068,7 +2068,7 @@ it('deletes tracking links and attributions across multiple deletion chunks', fu
         $links = [];
         $attributions = [];
 
-        foreach (range(1, 201) as $index) {
+        foreach (range(1, 1001) as $index) {
             $linkId = (string) Str::uuid();
             $url = route('events.index').'?chunk='.$index;
             $links[] = [

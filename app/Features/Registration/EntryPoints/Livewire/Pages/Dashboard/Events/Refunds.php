@@ -237,7 +237,7 @@ final class Refunds extends Component
             return $query;
         }
 
-        $like = '%'.$term.'%';
+        $like = '%'.addcslashes($term, '\\%_').'%';
 
         return $query->where(function (Builder $searchQuery) use ($like): void {
             $searchQuery

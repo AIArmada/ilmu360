@@ -233,6 +233,13 @@ it('selects the next public occurrence for reminders without notifying hidden sc
         'status' => 'scheduled',
         'visibility' => 'private',
     ]);
+    EventOccurrence::factory()->create([
+        'event_id' => $event->getKey(),
+        'starts_at' => $now->addMinutes(30),
+        'ends_at' => $now->addHour(),
+        'status' => 'postponed',
+        'visibility' => 'public',
+    ]);
     $hidden = Event::factory()->create([
         'title' => 'Hidden Reminder Schedule',
         'status' => 'approved',

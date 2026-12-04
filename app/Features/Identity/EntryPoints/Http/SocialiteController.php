@@ -171,6 +171,8 @@ class SocialiteController extends Controller
             );
         }
 
+        $this->setIntendedRedirect($transaction['intended']);
+
         return $this->loginUser($profile, $provider, $createdAccount);
     }
 
@@ -208,16 +210,7 @@ class SocialiteController extends Controller
             return $this->loginErrorRedirect($provider, 'failed', ['reason' => 'user_missing']);
         }
 
-        $sessionIntended = session('url.intended');
-        $sessionIntended = is_string($sessionIntended) ? $sessionIntended : null;
-
-        // Prefer the flow's intended destination, fall back to a destination
-        // the session already held (e.g. from a protected page), then home.
-        $intended = IntendedRedirect::sanitize($handoff['intended'])
-            ?? IntendedRedirect::sanitize($sessionIntended)
-            ?? route('home');
-
-        request()->session()->put('url.intended', $intended);
+        $this->setIntendedRedirect($handoff['intended']);
 
         return $this->loginUser($profile, $provider, $handoff['created_account']);
     }
@@ -284,6 +277,16 @@ class SocialiteController extends Controller
             'expired' => __('Your sign-in session expired. Please try again.'),
             default => __('Unable to authenticate. Please try again.'),
         };
+    }
+
+    private function setIntendedRedirect(?string $intended): void
+    {
+        $sessionIntended = session('url.intended');
+        $sessionIntended = is_string($sessionIntended) ? $sessionIntended : null;
+
+        request()->session()->put('url.intended', IntendedRedirect::sanitize($intended)
+            ?? IntendedRedirect::sanitize($sessionIntended)
+            ?? route('home'));
     }
 
     private function loginUser(AccountProfile $profile, string $provider, bool $createdAccount): RedirectResponse

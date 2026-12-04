@@ -604,7 +604,8 @@ final class Participants extends Component
         }
 
         $like = '%'.addcslashes($term, '\\%_').'%';
-        $identityHash = ParticipantIdentity::lookupHash(ParticipantIdentity::normalize($term));
+        $normalizedIdentity = ParticipantIdentity::normalize($term);
+        $identityHash = $normalizedIdentity === '' ? null : ParticipantIdentity::lookupHash($normalizedIdentity);
 
         $query->where(function (Builder $searchQuery) use ($identityHash, $like): void {
             $searchQuery
@@ -614,8 +615,11 @@ final class Participants extends Component
                     ->orWhereLike('normalized_value', $like))
                 ->orWhereHas('registration', fn (Builder $registrationQuery): Builder => $registrationQuery
                     ->whereLike('registration_no', $like)
-                    ->orWhereLike('external_order_id', $like))
-                ->orWhere('metadata->event_checkout->identity_document->lookup_hash', $identityHash);
+                    ->orWhereLike('external_order_id', $like));
+
+            if ($identityHash !== null) {
+                $searchQuery->orWhere('metadata->event_checkout->identity_document->lookup_hash', $identityHash);
+            }
         });
     }
 

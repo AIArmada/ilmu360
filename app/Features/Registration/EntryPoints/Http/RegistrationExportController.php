@@ -182,14 +182,18 @@ class RegistrationExportController
         $term = trim((string) $request->input('q', ''));
 
         if ($term !== '') {
-            $identityHash = ParticipantIdentity::lookupHash(ParticipantIdentity::normalize($term));
+            $normalizedIdentity = ParticipantIdentity::normalize($term);
+            $identityHash = $normalizedIdentity === '' ? null : ParticipantIdentity::lookupHash($normalizedIdentity);
 
             $query->where(function (Builder $searchQuery) use ($identityHash, $term): void {
                 $this->whereEscapedLike($searchQuery, 'registration_no', $term);
                 $this->whereEscapedLike($searchQuery, 'external_order_id', $term, 'or');
                 $searchQuery->orWhereHas('participants', function (Builder $participantQuery) use ($identityHash, $term): void {
                     $this->whereEscapedLike($participantQuery, 'name', $term);
-                    $participantQuery->orWhere('metadata->event_checkout->identity_document->lookup_hash', $identityHash);
+                    if ($identityHash !== null) {
+                        $participantQuery->orWhere('metadata->event_checkout->identity_document->lookup_hash', $identityHash);
+                    }
+
                     $participantQuery->orWhereHas('contactMethods', function (Builder $contactQuery) use ($term): Builder {
                         $this->whereEscapedLike($contactQuery, 'value', $term);
                         $this->whereEscapedLike($contactQuery, 'normalized_value', $term, 'or');

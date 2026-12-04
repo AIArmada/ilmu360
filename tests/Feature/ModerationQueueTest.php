@@ -12,6 +12,7 @@ use App\Features\Events\Contracts\OccurrenceReviewNotifier;
 use App\Features\Events\EntryPoints\Filament\Pages\ModerationQueue;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ViewEvent;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Notifications\EventOccurrenceReviewedNotification;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -25,6 +26,7 @@ use Database\Seeders\RoleSeeder;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Spatie\ModelStates\Exceptions\TransitionNotFound;
@@ -650,6 +652,7 @@ it('reviews a foreign owned occurrence under its actual owner and rejects self r
         return [$occurrence, $submission];
     });
 
+    Notification::fake();
     $action = app(ReviewOccurrenceSubmissionAction::class);
     expect(fn () => OwnerContext::withOwner($owner, fn () => DB::transaction(fn () => $action->reject(
         (string) $submission->getKey(),
@@ -664,12 +667,14 @@ it('reviews a foreign owned occurrence under its actual owner and rejects self r
             ->and((string) $occurrence->fresh()->status)->toBe('draft');
     });
 
-    OwnerContext::withOwner($moderator, fn () => DB::transaction(fn () => $action->approve(
+    OwnerContext::withOwner($moderator, fn () => app(ModerateEventOccurrenceSubmissionAction::class)->approve(
         (string) $submission->getKey(),
         $moderator->getMorphClass(),
         (string) $moderator->getKey(),
         'Approved across owner scopes',
-    )));
+    ));
+
+    Notification::assertSentTo($owner, EventOccurrenceReviewedNotification::class);
 
     OwnerContext::withOwner($owner, function () use ($submission, $occurrence): void {
         expect((string) $submission->fresh()->status)->toBe('approved')
