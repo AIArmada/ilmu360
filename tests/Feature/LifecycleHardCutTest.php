@@ -17,7 +17,7 @@ use App\Features\Events\States\EventStatus\Cancelled;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Events\States\EventStatus\Transitions\CancelEvent;
 use App\Features\GitHubIssues\Api\GitHubIssueReporterContract;
-use App\Features\GitHubIssues\Services\NullGitHubIssueReporter;
+use App\Features\GitHubIssues\Persistence\GitHubIssueReporter;
 use App\Features\Inspirations\Models\Inspiration;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
@@ -196,6 +196,6 @@ it('binds optional integration contracts without conditional call-site checks', 
         ->and($github)->toBeInstanceOf(GitHubIssueReporterContract::class)
         ->and($shareTracking)->toBeInstanceOf(AffiliatesShareTrackingService::class)
         ->and($github->isConfigured())->toBeFalse()
-        ->and($github)->toBeInstanceOf(NullGitHubIssueReporter::class)
+        ->and($github)->toBeInstanceOf(GitHubIssueReporter::class)
         ->and($captcha->verify('token'))->toBeBool();
 });

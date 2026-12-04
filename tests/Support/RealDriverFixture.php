@@ -325,13 +325,24 @@ final class RealDriverFixture
         $options = '-h 127.0.0.1 -p '.self::POSTGRES_PORT
             .' -c listen_addresses=127.0.0.1'
             .' -c unix_socket_directories='.$directory;
-        self::runProcess([
-            $binaries['pg_ctl'],
-            '-D', $dataDirectory,
-            '-l', $directory.'/postgresql.log',
-            '-o', $options,
-            '-w', '-t', '60', 'start',
-        ], timeout: 80);
+        try {
+            self::runProcess([
+                $binaries['pg_ctl'],
+                '-D', $dataDirectory,
+                '-l', $directory.'/postgresql.log',
+                '-o', $options,
+                '-w', '-t', '60', 'start',
+            ], timeout: 80);
+        } catch (RuntimeException $exception) {
+            $log = $directory.'/postgresql.log';
+            $size = is_file($log) ? filesize($log) : false;
+            $tail = $size !== false ? file_get_contents($log, false, null, max(0, $size - 8192), 8192) : false;
+
+            throw new RuntimeException(
+                $exception->getMessage().PHP_EOL.($tail !== false ? $tail : 'PostgreSQL startup log unavailable.'),
+                previous: $exception,
+            );
+        }
     }
 
     private static function waitForServer(string $binary, string $dataDirectory): void
