@@ -802,3 +802,23 @@ it('paginates claimant history and cancels a pending claim on the second page', 
     expect($first->fresh()->status)->toBe(ApplicationStatus::Cancelled)
         ->and($otherClaim->fresh()->status)->toBe($otherClaim->status);
 });
+
+it('locks membership claim subject and relationship context against client tampering', function (string $property, mixed $value): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create(['status' => 'verified', 'type' => 'masjid']);
+
+    expect(fn () => Livewire::actingAs($user)
+        ->test(CreateMembershipApplicationPage::class, [
+            'subjectType' => MemberSubjectType::Institution->publicRouteSegment(),
+            'subjectId' => $institution->getKey(),
+        ])
+        ->set($property, $value))
+        ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
+    expect(MembershipApplication::query()->where('applicant_id', $user->getKey())->exists())->toBeFalse();
+})->with([
+    ['subjectType', 'person'],
+    ['subjectId', 'invalid'],
+    ['institutionTypeValue', 'sekolah'],
+    ['context.redirect_url', 'https://example.test'],
+]);

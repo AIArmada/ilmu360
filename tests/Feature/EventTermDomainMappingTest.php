@@ -156,3 +156,27 @@ it('filters issue options by the selected domain', function () {
         ->toHaveKey((string) $global->id)
         ->not->toHaveKey((string) $agamaOnly->id);
 });
+
+it('rejects malformed or non-domain mapping values without clearing current metadata', function (): void {
+    $domain = submitEventTerm('domain');
+    $discipline = submitEventTerm('discipline');
+    $action = app(SyncEventTermDomainMappingAction::class);
+    $action->handle($discipline, [(string) $domain->getKey()]);
+    $original = $discipline->fresh()->metadata;
+
+    foreach (['invalid', ['invalid'], [[(string) $domain->getKey()]], ['key' => (string) $domain->getKey()], [(string) $discipline->getKey()], [(string) str()->uuid()]] as $invalid) {
+        expect(fn () => $action->handle($discipline, $invalid))->toThrow(\Illuminate\Validation\ValidationException::class)
+            ->and($discipline->fresh()->metadata)->toBe($original);
+    }
+});
+
+it('preserves metadata changed after the domain mapping record was loaded', function (): void {
+    $domain = submitEventTerm('domain');
+    $term = submitEventTerm('discipline');
+    $stale = $term->fresh();
+    $term->update(['metadata' => ['other' => 'concurrent update']]);
+
+    app(SyncEventTermDomainMappingAction::class)->handle($stale, [(string) $domain->getKey(), (string) $domain->getKey()]);
+
+    expect($term->fresh()->metadata)->toBe(['other' => 'concurrent update', 'domain_ids' => [(string) $domain->getKey()]]);
+});

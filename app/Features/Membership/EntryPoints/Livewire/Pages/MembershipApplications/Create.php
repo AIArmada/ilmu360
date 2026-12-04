@@ -35,6 +35,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use RuntimeException;
@@ -49,18 +50,23 @@ class Create extends Component implements HasForms
     use RestrictsFileUploadsToSchemaComponents;
     use WithFileUploads;
 
+    #[Locked]
     public string $subjectType;
 
+    #[Locked]
     public string $subjectId;
 
+    #[Locked]
     public ?string $subjectSlug = null;
 
+    #[Locked]
     public ?string $institutionTypeValue = null;
 
     /** @var array<string, mixed>|null */
     public ?array $data = [];
 
     /** @var array{subject_label: string, subject_title: string, redirect_url: string, admin_url: string, profile_image_url: string|null} */
+    #[Locked]
     public array $context = [
         'subject_label' => '',
         'subject_title' => '',

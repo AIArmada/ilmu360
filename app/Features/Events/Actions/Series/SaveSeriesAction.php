@@ -82,13 +82,15 @@ final readonly class SaveSeriesAction
             throw new RuntimeException('Expected the event series model to support language assignments.');
         }
 
-        if (! is_array($data['languages'])) {
+        $languages = $data['languages'] ?? [];
+
+        if (! is_array($languages) || ! array_is_list($languages)) {
             throw ValidationException::withMessages(['languages' => __('The selected languages are invalid.')]);
         }
 
         $languageIds = [];
 
-        foreach ($data['languages'] as $languageId) {
+        foreach ($languages as $languageId) {
             if (! is_string($languageId) || ! Str::isUuid($languageId)) {
                 throw ValidationException::withMessages(['languages' => __('The selected languages are invalid.')]);
             }

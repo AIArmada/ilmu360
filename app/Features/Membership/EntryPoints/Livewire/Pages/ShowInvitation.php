@@ -37,15 +37,19 @@ class ShowInvitation extends Component
     public \Illuminate\Database\Eloquent\Model $subject;
 
     /** @var array{subject_label: string, redirect_url: string} */
+    #[Locked]
     public array $subjectPresentation = [
         'subject_label' => '',
         'redirect_url' => '',
     ];
 
+    #[Locked]
     public string $subjectName = '';
 
+    #[Locked]
     public string $roleLabel = '';
 
+    #[Locked]
     public bool $subjectUnavailable = false;
 
     public function mount(
