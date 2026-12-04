@@ -47,6 +47,7 @@ final readonly class ReviewOccurrenceSubmissionAction
         ?string $note = null,
     ): array {
         [$submission, $event, $occurrence] = $this->lockedSubmission($submissionId);
+
         return OwnerContext::withOwner($event->owner, function () use ($submission, $event, $occurrence, $performedByType, $performedById, $note): array {
             $this->assertPendingForApprovedParent($submission, $event, $occurrence);
 
@@ -120,6 +121,7 @@ final readonly class ReviewOccurrenceSubmissionAction
         string $note,
     ): array {
         [$submission, $event, $occurrence] = $this->lockedSubmission($submissionId);
+
         return OwnerContext::withOwner($event->owner, function () use ($submission, $event, $occurrence, $performedByType, $performedById, $reason, $note): array {
             $this->assertPendingForApprovedParent($submission, $event, $occurrence);
 

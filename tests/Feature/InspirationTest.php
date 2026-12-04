@@ -531,4 +531,5 @@ it('rolls back a Filament inspiration edit when the replacement media cannot be 
     expect(fn () => $component->call('save'))->toThrow(RuntimeException::class, 'Replacement media persistence failed.')
         ->and($inspiration->fresh()->title)->toBe('Original Filament Inspiration')
         ->and($inspiration->fresh()->getFirstMedia('main')?->getKey())->toBe($original->getKey());
+    Storage::disk($original->disk)->assertExists($original->getPathRelativeToRoot());
 });

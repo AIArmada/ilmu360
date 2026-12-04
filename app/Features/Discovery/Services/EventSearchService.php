@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Discovery\Services;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventListData;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
@@ -114,7 +115,8 @@ class EventSearchService implements EventSearchReader
     private function usesDefaultSearchCache(EventDiscoveryCriteria $criteria): bool
     {
         if (
-            $criteria->text !== null
+            OwnerContext::resolve() !== null
+            || $criteria->text !== null
             || $criteria->latitude !== null
             || $criteria->longitude !== null
             || $criteria->perPage < 1
