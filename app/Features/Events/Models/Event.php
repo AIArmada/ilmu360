@@ -2624,7 +2624,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             return false;
         }
 
-        if ($user->hasAnyRole(['super_admin', 'moderator'])) {
+        if ($user instanceof User && $user->globalRoles()->whereIn('name', ['super_admin', 'moderator'])->exists()) {
             return true;
         }
 

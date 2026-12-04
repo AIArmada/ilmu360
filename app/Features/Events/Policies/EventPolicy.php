@@ -41,7 +41,7 @@ class EventPolicy
         }
 
         // Moderators and admins can view all
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
             return true;
         }
 
@@ -73,7 +73,7 @@ class EventPolicy
     public function update(User $user, Event $event): bool
     {
         // Admins and moderators can update any event
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
             return true;
         }
 
@@ -102,7 +102,7 @@ class EventPolicy
     public function delete(User $user, Event $event): bool
     {
         // Super admins can delete anything
-        if ($user->hasRole('super_admin')) {
+        if ($user->globalRoles()->where('name', 'super_admin')->exists()) {
             return true;
         }
 
@@ -122,7 +122,7 @@ class EventPolicy
 
     public function deleteAny(User $user): bool
     {
-        return $user->hasRole('super_admin');
+        return $user->globalRoles()->where('name', 'super_admin')->exists();
     }
 
     /**
@@ -130,7 +130,7 @@ class EventPolicy
      */
     public function moderate(User $user, Event $event): bool
     {
-        return $user->hasAnyRole(['super_admin', 'admin', 'moderator']);
+        return $user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists();
     }
 
     /**
@@ -146,7 +146,7 @@ class EventPolicy
      */
     public function viewRegistrations(User $user, Event $event): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
             return true;
         }
 
@@ -159,7 +159,7 @@ class EventPolicy
     public function exportRegistrations(User $user, Event $event): bool
     {
         // Per B9d: exports require institution owner/admin role
-        if ($user->hasRole('super_admin')) {
+        if ($user->globalRoles()->where('name', 'super_admin')->exists()) {
             return true;
         }
 
@@ -171,7 +171,7 @@ class EventPolicy
      */
     public function manageMembers(User $user, Event $event): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
             return true;
         }
 
@@ -187,7 +187,7 @@ class EventPolicy
      */
     public function manageAttendance(User $user, Event $event): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
             return true;
         }
 
@@ -201,7 +201,7 @@ class EventPolicy
      */
     public function manageAdmissions(User $user, Event $event): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
             return true;
         }
 
@@ -210,7 +210,7 @@ class EventPolicy
 
     public function publishChange(User $user, Event $event): bool
     {
-        if ($user->hasAnyRole(['super_admin', 'admin', 'moderator'])) {
+        if ($user->globalRoles()->whereIn('name', ['super_admin', 'admin', 'moderator'])->exists()) {
             return true;
         }
 

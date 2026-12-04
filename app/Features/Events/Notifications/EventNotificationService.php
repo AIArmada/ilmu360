@@ -484,7 +484,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             ->merge($this->trackedUsers($event))
             ->merge($this->submissionRecipients($event))
             ->merge($this->usersWithSubjectPermission(MemberSubjectType::Event, (string) $event->getKey(), 'event.update'))
-            ->merge(User::role(['moderator', 'super_admin'])->get());
+            ->merge(User::query()->whereHas('globalRoles', fn ($query) => $query->whereIn('name', ['moderator', 'super_admin']))->get());
 
         if ($event->institution instanceof Institution) {
             $recipients = $recipients->merge(
