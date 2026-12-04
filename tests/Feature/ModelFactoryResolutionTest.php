@@ -28,17 +28,17 @@ use Database\Factories\SeriesFactory;
 use Database\Factories\VenueFactory;
 
 it('resolves application factories for Commerce model subclasses', function (): void {
-    expect(Event::factory())->toBeInstanceOf(EventFactory::class);
-    expect(EventChangeAnnouncement::factory())->toBeInstanceOf(EventChangeAnnouncementFactory::class);
-    expect(EventSubmission::factory())->toBeInstanceOf(EventSubmissionFactory::class);
-    expect(Series::factory())->toBeInstanceOf(SeriesFactory::class);
-    expect(MembershipApplication::factory())->toBeInstanceOf(MembershipApplicationFactory::class);
-    expect(ModerationReview::factory())->toBeInstanceOf(ModerationReviewFactory::class);
-    expect(Person::factory())->toBeInstanceOf(PersonFactory::class);
-    expect(Venue::factory())->toBeInstanceOf(VenueFactory::class);
-    expect(Reference::factory())->toBeInstanceOf(ReferenceFactory::class);
-    expect(EventCheckin::factory())->toBeInstanceOf(EventCheckinFactory::class);
-    expect(Registration::factory())->toBeInstanceOf(RegistrationFactory::class);
-    expect(Report::factory())->toBeInstanceOf(ReportFactory::class);
-    expect(SavedSearch::factory())->toBeInstanceOf(SavedSearchFactory::class);
+    expect(Event::factory())->toBeInstanceOf(EventFactory::class)
+        ->and(EventChangeAnnouncement::factory())->toBeInstanceOf(EventChangeAnnouncementFactory::class)
+        ->and(EventSubmission::factory())->toBeInstanceOf(EventSubmissionFactory::class)
+        ->and(Series::factory())->toBeInstanceOf(SeriesFactory::class)
+        ->and(MembershipApplication::factory())->toBeInstanceOf(MembershipApplicationFactory::class)
+        ->and(ModerationReview::factory())->toBeInstanceOf(ModerationReviewFactory::class)
+        ->and(Person::factory())->toBeInstanceOf(PersonFactory::class)
+        ->and(Venue::factory())->toBeInstanceOf(VenueFactory::class)
+        ->and(Reference::factory())->toBeInstanceOf(ReferenceFactory::class)
+        ->and(EventCheckin::factory())->toBeInstanceOf(EventCheckinFactory::class)
+        ->and(Registration::factory())->toBeInstanceOf(RegistrationFactory::class)
+        ->and(Report::factory())->toBeInstanceOf(ReportFactory::class)
+        ->and(SavedSearch::factory())->toBeInstanceOf(SavedSearchFactory::class);
 });
