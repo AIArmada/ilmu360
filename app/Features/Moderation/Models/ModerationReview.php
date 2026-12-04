@@ -16,7 +16,6 @@ use OwenIt\Auditing\Contracts\Auditable;
  * App wrapper around package moderation actions used by moderation transitions
  * and account-deletion cleanup.
  */
-#[\Illuminate\Database\Eloquent\Attributes\UseFactory(ModerationReviewFactory::class)]
 class ModerationReview extends ModerationAction implements Auditable
 {
     use AuditsModelChanges;
@@ -67,5 +66,10 @@ class ModerationReview extends ModerationAction implements Auditable
     public function moderator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actioned_by_id');
+    }
+
+    protected static function newFactory(): ModerationReviewFactory
+    {
+        return ModerationReviewFactory::new();
     }
 }

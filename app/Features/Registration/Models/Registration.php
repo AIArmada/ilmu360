@@ -23,7 +23,6 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 /**
  * @property-read Event|null $event
  */
-#[\Illuminate\Database\Eloquent\Attributes\UseFactory(RegistrationFactory::class)]
 class Registration extends PackageEventRegistration implements AuditableContract, RegistrationExportRecord
 {
     #[\Override]
@@ -110,6 +109,12 @@ class Registration extends PackageEventRegistration implements AuditableContract
         });
 
         parent::booted();
+    }
+
+    #[\Override]
+    protected static function newFactory(): RegistrationFactory
+    {
+        return RegistrationFactory::new();
     }
 
     /**

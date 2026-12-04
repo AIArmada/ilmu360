@@ -13,11 +13,15 @@ use OwenIt\Auditing\Contracts\Auditable;
 /**
  * @property-read Event|null $event
  */
-#[\Illuminate\Database\Eloquent\Attributes\UseFactory(EventSubmissionFactory::class)]
 class EventSubmission extends PackageEventSubmission implements Auditable
 {
     use AuditsModelChanges, HasContactMethods;
 
     #[\Override]
     protected $table = 'event_submissions';
+
+    protected static function newFactory(): EventSubmissionFactory
+    {
+        return EventSubmissionFactory::new();
+    }
 }

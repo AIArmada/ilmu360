@@ -71,7 +71,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property Carbon|null $updated_at
  * @property SpeakerStatus $speaker_status
  */
-#[\Illuminate\Database\Eloquent\Attributes\UseFactory(PersonFactory::class)]
 class Person extends \AIArmada\Persons\Models\Person implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, MembershipMutationGuard, PublicSearchIndexable, RecordsCustomAuditDifferences, RecordsCustomAuditEvents
 {
     public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_persons_directory_seed';
@@ -801,5 +800,10 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     public function followersCount(): int
     {
         return $this->follows()->active()->count();
+    }
+
+    protected static function newFactory(): PersonFactory
+    {
+        return PersonFactory::new();
     }
 }

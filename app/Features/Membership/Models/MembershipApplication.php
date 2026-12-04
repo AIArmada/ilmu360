@@ -17,7 +17,6 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-#[\Illuminate\Database\Eloquent\Attributes\UseFactory(MembershipApplicationFactory::class)]
 class MembershipApplication extends BaseMembershipApplication implements AuditableContract, HasMedia
 {
     public const string PENDING_COUNT_VERSION_KEY = 'nav_badge:membership_applications:pending:version:v1';
@@ -77,5 +76,10 @@ class MembershipApplication extends BaseMembershipApplication implements Auditab
 
         static::saved(static fn () => app(CacheVersionStore::class)->bump(self::PENDING_COUNT_VERSION_KEY));
         static::deleted(static fn () => app(CacheVersionStore::class)->bump(self::PENDING_COUNT_VERSION_KEY));
+    }
+
+    protected static function newFactory(): MembershipApplicationFactory
+    {
+        return MembershipApplicationFactory::new();
     }
 }
