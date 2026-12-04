@@ -68,7 +68,7 @@ final readonly class EventFilterQueryBuilder
 
             $this->applyDatabaseOrdering($queryBuilder, $sort, null);
 
-            return EventDiscoveryPageProjector::fromPaginator($queryBuilder->paginate($perPage));
+            return EventDiscoveryPageProjector::fromPaginator($queryBuilder->paginate($perPage, page: $criteria->page));
         }
 
         $directQuery = $this->buildDatabaseQuery(null, $filters);
@@ -81,7 +81,7 @@ final readonly class EventFilterQueryBuilder
         );
         $this->applyDatabaseOrdering($directQuery, $sort, $query);
 
-        $directMatches = $directQuery->paginate($perPage);
+        $directMatches = $directQuery->paginate($perPage, page: $criteria->page);
 
         if ($directMatches->total() > 0 || mb_strlen($query) < 3) {
             return EventDiscoveryPageProjector::fromPaginator($directMatches);
@@ -131,6 +131,7 @@ final readonly class EventFilterQueryBuilder
             (int) ($criteria->radiusKm ?? 0.0),
             $criteria->filters,
             $criteria->perPage,
+            $criteria->page,
         ));
     }
 
@@ -158,6 +159,7 @@ final readonly class EventFilterQueryBuilder
             (int) ($criteria->radiusKm ?? 0.0),
             $criteria->filters,
             $criteria->perPage,
+            $criteria->page,
         ));
     }
 
@@ -998,9 +1000,10 @@ final readonly class EventFilterQueryBuilder
         float $lng,
         int $radiusKm,
         array $filters,
-        int $perPage
+        int $perPage,
+        int $page,
     ): LengthAwarePaginator {
-        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage);
+        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage, page: $page);
     }
 
     /**
@@ -1013,7 +1016,8 @@ final readonly class EventFilterQueryBuilder
         float $lng,
         int $radiusKm,
         array $filters,
-        int $perPage
+        int $perPage,
+        int $page,
     ): LengthAwarePaginator {
         $queryBuilder = $this->buildDatabaseQuery(null, $filters);
         $this->applyDirectSearch(
@@ -1024,7 +1028,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_references'] ?? true),
         );
 
-        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage);
+        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage, page: $page);
     }
 
     /**

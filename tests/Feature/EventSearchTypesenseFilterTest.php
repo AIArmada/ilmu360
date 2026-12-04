@@ -257,6 +257,7 @@ test('typesense rehydration drops stale ids returned by the index', function () 
     $engine = Mockery::mock(TypesenseEngine::class)->makePartial();
     $engine->shouldReceive('paginate')
         ->once()
+        ->with(Mockery::type(Laravel\Scout\Builder::class), 20, 1)
         ->andReturn([
             'found' => 3,
             'hits' => [
@@ -270,7 +271,8 @@ test('typesense rehydration drops stale ids returned by the index', function () 
     config(['scout.driver' => 'stale-typesense', 'scout.queue' => false]);
 
     $discovery = app(TypesenseEventDiscovery::class);
-    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch('Stale Index', [], 20, 'time');
+    request()->query->set('page', '2');
+    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch('Stale Index', [], 20, 'time', page: 1);
     $results = $discovery->search($criteria);
 
     // Scout recomputes the paginator total through the query callback, so both

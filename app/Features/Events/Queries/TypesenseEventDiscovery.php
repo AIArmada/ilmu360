@@ -29,7 +29,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
 
     public function search(EventDiscoveryCriteria $criteria): EventDiscoveryPage
     {
-        return EventDiscoveryPageProjector::fromPaginator($this->searchWithTypesense($criteria->text, $criteria->filters, $criteria->perPage, $criteria->sort));
+        return EventDiscoveryPageProjector::fromPaginator($this->searchWithTypesense($criteria->text, $criteria->filters, $criteria->perPage, $criteria->sort, $criteria->page));
     }
 
     public function searchIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
@@ -64,6 +64,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
             (int) ($criteria->radiusKm ?? 0.0),
             $criteria->filters,
             $criteria->perPage,
+            $criteria->page,
         ));
     }
 
@@ -90,9 +91,10 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         ?string $query,
         array $filters,
         int $perPage,
-        string $sort
+        string $sort,
+        int $page,
     ): LengthAwarePaginator {
-        return $this->buildTextSearch($query, $filters, $sort)->paginate($perPage);
+        return $this->buildTextSearch($query, $filters, $sort)->paginate($perPage, 'page', $page);
     }
 
     /**
@@ -125,7 +127,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
      */
     protected function searchNearbyWithTypesense(EventDiscoveryCriteria $criteria): LengthAwarePaginator
     {
-        return $this->buildNearbySearch($criteria)->paginate($criteria->perPage);
+        return $this->buildNearbySearch($criteria)->paginate($criteria->perPage, 'page', $criteria->page);
     }
 
     /**
@@ -160,9 +162,10 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
         float $lng,
         int $radiusKm,
         array $filters,
-        int $perPage
+        int $perPage,
+        int $page,
     ): LengthAwarePaginator {
-        return $this->buildNearbyQuerySearch($query, $lat, $lng, $radiusKm, $filters)->paginate($perPage);
+        return $this->buildNearbyQuerySearch($query, $lat, $lng, $radiusKm, $filters)->paginate($perPage, 'page', $page);
     }
 
     /**
@@ -217,7 +220,7 @@ class TypesenseEventDiscovery implements EventDiscoveryReader
 
                 $documentId = $hit['document']['id'] ?? null;
 
-                if (! is_string($documentId) || $documentId === '') {
+                if (! is_string($documentId) || ! Str::isUuid($documentId)) {
                     continue;
                 }
 

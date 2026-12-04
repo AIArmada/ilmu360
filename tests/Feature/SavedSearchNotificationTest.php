@@ -112,6 +112,7 @@ it('matches complete geographic searches nearby and falls back to text for incom
         'query' => 'absentwordxyz', 'filters' => [], 'notify' => 'weekly',
         'lat' => 3.1390, 'lng' => 101.6869, 'radius_km' => 12,
     ]);
+    request()->query->set('page', '2');
     $service = app(SavedSearchNotificationRecorder::class);
 
     $service->notifySavedSearchMatches($event);
