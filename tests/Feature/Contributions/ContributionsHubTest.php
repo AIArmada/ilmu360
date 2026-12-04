@@ -1300,14 +1300,14 @@ it('rejects malformed identifiers and bounds submission reader pagination', func
     $id = (string) Str::uuid();
     $page = $reader->paginateForSubmitter('invalid', 1000, 'page');
 
-    expect($page->items)->toBe([])
+    expect($page->items)->toBeEmpty()
         ->and($page->total)->toBe(0)
         ->and($page->perPage)->toBe(100)
-        ->and($reader->recentForSubmitter('invalid'))->toBe([])
+        ->and($reader->recentForSubmitter('invalid'))->toBeEmpty()
         ->and($reader->findCardForSubmitter('invalid', $id))->toBeNull()
         ->and($reader->summaryCountsForSubmitter('invalid'))->toBe(['total' => 0, 'pending' => 0, 'approved' => 0, 'attention' => 0])
-        ->and($reader->submissionsForAccount('invalid'))->toBe([])
-        ->and($reader->plannerSubmissionsForAccount('invalid'))->toBe([])
+        ->and($reader->submissionsForAccount('invalid'))->toBeEmpty()
+        ->and($reader->plannerSubmissionsForAccount('invalid'))->toBeEmpty()
         ->and($reader->plannerSubmissionPage('invalid', 1, 20))->toBe(['items' => [], 'total' => 0])
         ->and($reader->existsForSubmitter('invalid', $id))->toBeFalse()
         ->and($reader->moderationStatus('invalid'))->toBeNull()
