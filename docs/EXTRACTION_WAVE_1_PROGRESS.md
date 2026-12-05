@@ -63,3 +63,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Candidate 5ae45419 corrects three upstream PHPStan errors and the identified Communications and Events feature boundaries. Consumer CI on a90a7a30 was action_required; the new candidate must still run full quality and runtime checks. No merge before all 18 gates are satisfied.
 
 - Wave 4: Venue-space deletion guard and atomic facility cleanup are now package-owned. Removed the local pre-delete guard and redundant transaction. The candidate base migration adds a restrictive space reference FK, so concurrent attachments cannot create dangling locations. Existing host institution cleanup remains in its observer. PostgreSQL rebuild and runtime verification are pending.
+
+- Wave 4: Occurrence minimum count is now enforced in the package under an event-row lock, inside the atomic model deletion transaction. The package cascade explicitly scopes whole-event deletion. Removed the duplicated host minimum-count check, retaining the host registration-tree preflight until Wave 5. Sequential regression added upstream; PostgreSQL concurrent deletion verification remains outstanding.

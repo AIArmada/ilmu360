@@ -304,8 +304,7 @@ class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void
     {
-        // Register before the vendor EventOccurrence model boots so the
-        // deletion preflight precedes its cascading deletion hook.
+        // Keep host registration-tree preflight ahead of the package cascade until Wave 5.
         EventFacade::listen('eloquent.deleting: '.EventOccurrence::class, [GuardEventOccurrenceDeletionAction::class, 'handle']);
 
         $this->app->bind(EventMemberInvitationEligibility::class, EventMemberInvitationEligibilityQuery::class);
