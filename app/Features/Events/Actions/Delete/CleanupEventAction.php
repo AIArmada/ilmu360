@@ -48,7 +48,7 @@ final readonly class CleanupEventAction implements EventDeletion
         $event->accessPolicies()->delete();
         $event->keyPeople()->delete();
         $event->referenceRecords()->delete();
-        $this->engagementDeletion->deleteForEvent($event);
+        $this->engagementDeletion->deleteForEvent($eventId, $event->getMorphClass());
 
         EventSubmission::query()
             ->where('event_id', $eventId)

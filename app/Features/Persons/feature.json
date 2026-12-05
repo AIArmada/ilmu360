@@ -21,13 +21,9 @@
       "App\\Features\\Persons\\Actions\\SavePersonAction",
       "App\\Features\\Persons\\Actions\\SyncPersonAffiliationsAction",
       "App\\Features\\Persons\\Actions\\SyncPersonMediaAction",
-      "App\\Features\\Persons\\Actions\\SyncPersonNamesAction",
       "App\\Features\\Persons\\Actions\\SyncPersonRelationsAction",
       "App\\Features\\Persons\\Actions\\SyncPersonSearchProjectionAction",
       "App\\Features\\Persons\\Actions\\VerifyPendingPersonsAction"
-    ],
-    "table:person_names": [
-      "App\\Features\\Persons\\Actions\\SyncPersonNamesAction"
     ],
     "table:person_search_terms": [
       "App\\Features\\Persons\\Actions\\SyncPersonSearchProjectionAction"
@@ -53,6 +49,7 @@
     ]
   },
   "package_owned": [
-    "table:title_assignments"
+    "table:title_assignments",
+    "table:person_names"
   ]
 }

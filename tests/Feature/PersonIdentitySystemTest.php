@@ -230,3 +230,26 @@ it('rejects vetoed person edits', function (): void {
     expect(fn () => SavePersonAction::run(['name' => 'Changed person'], $actor, $person))->toThrow(RuntimeException::class, 'not saved')
         ->and($person->refresh()->name)->toBe('Original person');
 });
+
+it('keeps the first selected primary name and uses the host default language', function (): void {
+    $person = Person::factory()->create();
+    $action = app(SyncPersonNamesAction::class);
+
+    $action->handle($person, [
+        ['full_name' => 'First', 'is_primary' => true],
+        ['full_name' => 'Second', 'language_code' => 'ar', 'is_primary' => true],
+    ]);
+
+    $first = $person->names()->where('full_name', 'First')->sole();
+    $second = $person->names()->where('full_name', 'Second')->sole();
+
+    expect($first->language_code)->toBe('ms')
+        ->and($first->is_primary)->toBeTrue()
+        ->and($second->language_code)->toBe('ar')
+        ->and($second->is_primary)->toBeFalse();
+
+    $action->save($person, ['full_name' => 'Edited'], (string) $first->getKey());
+
+    expect($first->fresh()->language_code)->toBe('ms')
+        ->and($first->fresh()->is_primary)->toBeTrue();
+});
