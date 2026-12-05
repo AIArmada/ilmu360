@@ -95,3 +95,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Wave 6 references: person deletion delegates to the package contributor-deletion guard; preserves localized validation while the package coordinates target locks with attachment. Exact Commerce candidate `341a31a1607e7b705b8be6ed727364b1a57a76cf`; CI pending.
 
 - Exact Commerce candidate `ba82b425297e85c04264fc161992439dfc1fbc5c` adds PostgreSQL two-connection coverage for contributor attachment/deletion contention; execution pending.
+
+- Wave 6 referrals: remove host duplicate landing state machine and stale contact checks; delegate to the canonical locked package acceptance/landing API, preserving public scalar outcomes and locale-specific UI. Declare referral tables package-owned. Exact candidate `d60a370d7d6c83cd7df1ddbc7440c0ea0132bf89` pinned; runtime validation pending.
