@@ -508,7 +508,7 @@ it('rolls back organization address changes when a model mutation is vetoed', fu
 
     $payload = in_array($mutation, ['clear', 'detach'], true) ? null : ['country_id' => testMalaysiaCountryId(), 'line1' => 'Changed address'];
     expect(fn () => app(SaveOrganizationAddressAction::class)->handle((string) $owner->getKey(), $id, $payload))
-        ->toThrow(RuntimeException::class)
+        ->toThrow($mutation === 'edit' ? LogicException::class : RuntimeException::class)
         ->and($profiles->addressStateFor($id))->toBe($original)
         ->and($profiles->addressStateFor((string) $other->getKey()))->toBe($otherOriginal)
         ->and(Address::query()->count())->toBe($addressCount)

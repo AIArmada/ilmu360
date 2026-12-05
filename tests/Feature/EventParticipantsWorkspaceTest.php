@@ -320,9 +320,9 @@ it('does not record attendance corrections or logs when saving the attendance is
     Illuminate\Support\Facades\Event::listen('eloquent.saving: '.EventCheckin::class, static fn (EventCheckin $checkin): ?bool => $checkin->getKey() === $id ? false : null);
 
     expect(fn () => $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::DidNotAttend->value, $staffId))
-        ->toThrow(RuntimeException::class, 'Attendance update failed.')
+        ->toThrow(RuntimeException::class, 'Attendance persistence failed.')
         ->and(fn () => $commands->clearAttendance($eventId, $participantId, $staffId))
-        ->toThrow(RuntimeException::class, 'Attendance clearing failed.')
+        ->toThrow(RuntimeException::class, 'Attendance persistence failed.')
         ->and(EventCheckin::query()->findOrFail($id)->attendance_type)->toBe(EventAttendanceStatus::Attended->value)
         ->and(EventAttendanceLog::query()->where('event_attendance_id', $id)->count())->toBe(1);
 });

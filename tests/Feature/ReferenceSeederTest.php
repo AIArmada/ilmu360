@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use Database\Seeders\ReferenceSeeder;
@@ -14,7 +15,7 @@ it('seeds embedded production references with authors as person links', function
     $statuses = Reference::query()->pluck('status')->unique()->values()->all();
 
     expect($types)->toBe(['book'])
-        ->and($statuses)->toBe(['verified']);
+        ->and($statuses)->toBe([ReferenceStatus::Verified]);
 
     $reference = Reference::query()->where('slug', 'al-fiqh-al-manhaji')->first();
 

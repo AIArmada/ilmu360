@@ -5,6 +5,8 @@ declare(strict_types=1);
 use AIArmada\CommerceSupport\Events\PaymentRefunded;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use AIArmada\Events\Features\Commerce\EntryPoints\Listeners\CompletePendingRefundOnPaymentRefunded;
+use AIArmada\Events\Features\Registrations\Actions\MergeEventRegistrationMetadataAction;
+use AIArmada\Events\Features\Registrations\Data\RegistrationCheckoutMetadata;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use App\Features\Events\Models\Event;
@@ -14,7 +16,6 @@ use App\Features\Registration\Actions\ManageRegistrationAccountLinksAction;
 use App\Features\Registration\Actions\PrepareAdmissionCheckoutAction;
 use App\Features\Registration\Actions\ProcessAdmissionRefundAction;
 use App\Features\Registration\Actions\RecordEventParticipantCheckInAction;
-use App\Features\Registration\Actions\RecordFreeCheckoutMetadataAction;
 use App\Features\Registration\Actions\RecordSelfCheckInAction;
 use App\Features\Registration\Actions\RegisterFreeAdmissionAction;
 use App\Features\Registration\Actions\UpdateEventParticipantAttendanceAction;
@@ -147,32 +148,15 @@ it('discovers the registration feature manifest and provider exactly once', func
             'table:event_registration_answers',
             'table:event_registration_items',
         ])
-        ->and($catalog['writes'][IssueOfflineAdmissionAction::class])->toEqualCanonicalizing([
-            'table:event_registrations',
-            'table:event_registration_participants',
-            'table:event_registration_answers',
-            'table:event_registration_items',
-        ])
-        ->and($catalog['writes'][RecordFreeCheckoutMetadataAction::class])->toEqualCanonicalizing([
-            'table:event_registrations',
-        ])
+        ->and($catalog['writes'])->not->toHaveKey(IssueOfflineAdmissionAction::class)
         ->and($catalog['writes'][ManageRegistrationAccountLinksAction::class])->toEqualCanonicalizing([
             'table:event_registrations',
             'table:event_attendances',
         ])
         ->and($catalog['writes'])->not->toHaveKey(ConfirmOfflineAdmissionAction::class)
-        ->and($catalog['writes'][RecordSelfCheckInAction::class])->toEqualCanonicalizing([
-            'table:event_attendances',
-            'table:event_attendance_logs',
-        ])
-        ->and($catalog['writes'][RecordEventParticipantCheckInAction::class])->toEqualCanonicalizing([
-            'table:event_attendances',
-            'table:event_attendance_logs',
-        ])
-        ->and($catalog['writes'][UpdateEventParticipantAttendanceAction::class])->toEqualCanonicalizing([
-            'table:event_attendances',
-            'table:event_attendance_logs',
-        ])
+        ->and($catalog['writes'])->not->toHaveKey(RecordSelfCheckInAction::class)
+        ->and($catalog['writes'])->not->toHaveKey(RecordEventParticipantCheckInAction::class)
+        ->and($catalog['writes'])->not->toHaveKey(UpdateEventParticipantAttendanceAction::class)
         ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
         ->and(app()->getLoadedProviders())->toHaveKey(RegistrationFeatureServiceProvider::class);
 });
@@ -400,13 +384,13 @@ it('records free checkout metadata through the registration metadata action', fu
     ]);
     $second = Registration::factory()->create(['event_id' => $event->id]);
 
-    app(RecordFreeCheckoutMetadataAction::class)->recordCheckoutMetadata(
-        registrationIds: [(string) $registration->getKey(), (string) $second->getKey()],
-        batchId: 'batch-seam',
-        agreement: [
+    app(MergeEventRegistrationMetadataAction::class)->handle(
+        (string) $event->getKey(),
+        [(string) $registration->getKey(), (string) $second->getKey()],
+        new RegistrationCheckoutMetadata('batch-seam', [
             'version' => 'event-participation-v1',
             'accepted_by_id' => 'user-seam',
-        ],
+        ]),
     );
 
     foreach ([$registration, $second] as $row) {

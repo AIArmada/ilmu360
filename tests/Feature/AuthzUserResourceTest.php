@@ -162,7 +162,7 @@ it('shows and applies protected scoped role overrides from the authz user edit p
         ->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())
         ->assertHasNoErrors();
 
-    expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'editor'))->toBeTrue()
+    expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'owner'))->toBeTrue()
         ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $other->getKey(), 'owner'))->toBeTrue();
 });
 

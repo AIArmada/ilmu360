@@ -73,7 +73,7 @@ BEGIN
 
     FOREACH foreign_key_name IN ARRAY ARRAY[
         'event_locations_venue_space_id_foreign',
-        'ticket_type_seating_options_seat_section_id_foreign'
+        'ticket_ticket_type_seating_options_seat_section_id_foreign'
     ] LOOP
         SELECT pg_get_constraintdef(oid)
           INTO definition

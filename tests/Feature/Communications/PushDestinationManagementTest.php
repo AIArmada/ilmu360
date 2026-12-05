@@ -206,10 +206,10 @@ it('does not report vetoed push destination mutations as successful', function (
     CommunicationDestination::saving(static fn (): bool => false);
     CommunicationDestination::deleting(static fn (): bool => false);
 
-    expect(fn () => $management->register($accountId, 'new-installation', $details))->toThrow(RuntimeException::class, 'not saved')
-        ->and(fn () => $management->update($accountId, 'installation', $details))->toThrow(RuntimeException::class, 'not saved')
+    expect(fn () => $management->register($accountId, 'new-installation', $details))->toThrow(RuntimeException::class, 'Recipient destination save was cancelled.')
+        ->and(fn () => $management->update($accountId, 'installation', $details))->toThrow(RuntimeException::class, 'Recipient destination save was cancelled.')
         ->and($management->removeById($accountId, $destination->id))->toBeFalse()
-        ->and(fn () => $management->deleteByInstallation($accountId, 'installation'))->toThrow(RuntimeException::class, 'not deleted')
+        ->and(fn () => $management->deleteByInstallation($accountId, 'installation'))->toThrow(RuntimeException::class, 'Push destination deletion was cancelled.')
         ->and($management->forNotification($accountId))->toHaveCount(1);
 });
 
