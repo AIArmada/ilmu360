@@ -81,3 +81,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Subject engagement deletion now delegates through the package cleanup action, passing the existing event model and explicit active/going filters. Remove the host write permissions for the deletion adapter. Event cascade regression includes bookmark collection-item removal while preserving the collection. Candidate 0fd3e1872d057f1ba3179fbe88ee2b4130bc3194 pinned; full CI pending.
 
 - Fixed prior Quality run 47531529642 package-discovery failure: Communications' three fully delegated tables now use the existing package_owned declaration instead of invalid empty local-writer lists. Declare bookmark collection items package-owned as well. Architecture validation remains strict; fresh CI required.
+
+- Wave 6 engagement: pin Commerce `c3b6eab38796568d20f777acb0152e84d5af4e17` with four PostgreSQL two-connection contention regressions covering atomic removal and stale response-type cancellation. Execution remains pending CI.
