@@ -37,6 +37,7 @@ final readonly class UnfollowSubjectAction
                     reason: 'unfollowed',
                     actor: $user,
                 );
+
                 return new UnfollowSubjectResult(removed: true);
             }
 

@@ -264,8 +264,7 @@ it('preserves affiliation roles on retained records and removes them on detach',
     $action->handle($person, [['institution_id' => (string) $institution->getKey(), 'position' => 'Edited']]);
 
     expect(Affiliation::query()->findOrFail($id)->position)->toBe('Edited')
-        ->and($role->fresh())->not->toBeNull();
-
-    expect($action->detach($person, [(string) $institution->getKey()]))->toBe(1)
+        ->and($role->fresh())->not->toBeNull()
+        ->and($action->detach($person, [(string) $institution->getKey()]))->toBe(1)
         ->and($role->fresh())->toBeNull();
 });
