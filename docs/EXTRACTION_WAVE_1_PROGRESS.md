@@ -65,3 +65,7 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Wave 4: Venue-space deletion guard and atomic facility cleanup are now package-owned. Removed the local pre-delete guard and redundant transaction. The candidate base migration adds a restrictive space reference FK, so concurrent attachments cannot create dangling locations. Existing host institution cleanup remains in its observer. PostgreSQL rebuild and runtime verification are pending.
 
 - Wave 4: Occurrence minimum count is now enforced in the package under an event-row lock, inside the atomic model deletion transaction. The package cascade explicitly scopes whole-event deletion. Removed the duplicated host minimum-count check, retaining the host registration-tree preflight until Wave 5. Sequential regression added upstream; PostgreSQL concurrent deletion verification remains outstanding.
+
+## Wave 5 — registration tree cutover
+
+- Package owns registration-tree preflight and leaf-first cascading deletes, preserving configured registration and attendance models and participant-dependent deletion order. Removed host registration cascade action, API, model hook, occurrence preflight listener and deletion-scope binding; host-specific event cleanup remains. RegistrationWriter delegates to the package atomic model deletion. Existing consumer cascade regression is retained. Exact Commerce candidate pinned. Final execution and caller inventory remain outstanding.

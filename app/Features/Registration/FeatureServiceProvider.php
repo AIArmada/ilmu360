@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Registration;
 
-use App\Features\Registration\Actions\DeleteEventRegistrationsAction;
 use App\Features\Registration\Actions\IssueOfflineAdmissionAction;
 use App\Features\Registration\Actions\PrepareAdmissionCheckoutAction;
 use App\Features\Registration\Actions\ProcessAdmissionRefundAction;
@@ -18,7 +17,6 @@ use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\AttendanceState;
 use App\Features\Registration\Api\CheckInNotifier;
-use App\Features\Registration\Api\EventRegistrationDeletion;
 use App\Features\Registration\Api\PaidRegistrationFacts;
 use App\Features\Registration\Api\ParticipationSourceIds;
 use App\Features\Registration\Api\RegistrationConfirmationFactsReader;
@@ -63,7 +61,6 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(AdmissionRefunds::class, ProcessAdmissionRefundAction::class);
         $this->app->bind(AttendanceCommands::class, RecordSelfCheckInAction::class);
         $this->app->bind(AttendanceState::class, ResolveAttendanceState::class);
-        $this->app->bind(EventRegistrationDeletion::class, DeleteEventRegistrationsAction::class);
 
         $this->app->tag([
             RegistrationAccountLifecycleContributor::class,

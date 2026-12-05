@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Delete;
 
+use AIArmada\Events\Features\Registrations\Api\RegistrationDeletionPreflight;
 use App\Features\Engagement\Api\EventEngagementDeletion;
 use App\Features\Events\Api\EventDeletion;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Support\EventModel;
-use App\Features\Registration\Api\EventRegistrationDeletion;
 
 /**
  * Owns the application-level cleanup that runs before the event row is
@@ -17,8 +17,8 @@ use App\Features\Registration\Api\EventRegistrationDeletion;
  *
  * Cleanup here includes event involvements/key people, access policies, reference records,
  * submissions, moderation reviews, change announcements and media links.
- * Engagement and Registration cleanup delegate to their owning features before
- * the event row is deleted. The vendor DeleteCatalogScopeDependents cascade runs
+ * Engagement cleanup delegates to its owning feature. Registration preflight and
+ * deletion are package-owned. The vendor DeleteCatalogScopeDependents cascade runs
  * afterward in the synchronous lifecycle observer while the event is still
  * available to its owner-scoped child queries, so it removes the remaining
  * package-owned children.
@@ -30,7 +30,7 @@ final readonly class CleanupEventAction implements EventDeletion
 {
     public function __construct(
         private EventEngagementDeletion $engagementDeletion,
-        private EventRegistrationDeletion $registrationDeletion,
+        private RegistrationDeletionPreflight $registrationDeletion,
         private EventModeration $eventModeration,
     ) {}
 
@@ -42,15 +42,13 @@ final readonly class CleanupEventAction implements EventDeletion
             return;
         }
 
-        $this->registrationDeletion->assertEventRegistrationsCanBeDeleted($eventId);
+        $this->registrationDeletion->assertEventCanBeDeleted($eventId);
 
         $event->involvements()->delete();
         $event->accessPolicies()->delete();
         $event->keyPeople()->delete();
         $event->referenceRecords()->delete();
         $this->engagementDeletion->deleteForEvent($eventId, $event->getMorphClass());
-
-        $this->registrationDeletion->deleteForEvent($eventId);
 
         EventSubmission::query()
             ->where('event_id', $eventId)

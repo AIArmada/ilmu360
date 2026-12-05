@@ -30,7 +30,6 @@ use App\Features\Events\Actions\Changes\PublishEventChangeAnnouncementAction;
 use App\Features\Events\Actions\Commerce\RecordTicketAffiliateCommissionsAction;
 use App\Features\Events\Actions\Commerce\ReverseTicketAffiliateCommissionAction;
 use App\Features\Events\Actions\Delete\CleanupEventAction;
-use App\Features\Events\Actions\Delete\GuardEventOccurrenceDeletionAction;
 use App\Features\Events\Actions\ResolveRegistrationExportContextAction;
 use App\Features\Events\Actions\ScheduleShareCardWarmAction;
 use App\Features\Events\Actions\Submission\ClaimGuestSubmissionsAction;
@@ -56,7 +55,6 @@ use App\Features\Events\Api\EventCollections;
 use App\Features\Events\Api\EventContributionOptionsCountry;
 use App\Features\Events\Api\EventContributionStateMapper;
 use App\Features\Events\Api\EventDeletion;
-use App\Features\Events\Api\EventDeletionScope;
 use App\Features\Events\Api\EventDirectoryProjectionProvider;
 use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Api\EventDiscoveryReaders;
@@ -210,7 +208,6 @@ use App\Features\Events\Services\PublicSubmissionLockService;
 use App\Features\Events\Services\SeriesAuthoringService;
 use App\Features\Events\Services\ShareCards\ShareCardService;
 use App\Features\Events\Support\EventModel;
-use App\Features\Events\Support\ScopedEventDeletionScope;
 use App\Features\Events\Support\SubmissionTimingPolicy;
 use App\Features\Events\Support\Telemetry\EventsSignalSchemaContributor;
 use App\Features\Events\Support\VenueAddressResolver;
@@ -232,7 +229,6 @@ use App\Platform\Telemetry\SignalSchemaRegistry;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schedule;
 
@@ -304,9 +300,6 @@ class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void
     {
-        // Keep host registration-tree preflight ahead of the package cascade until Wave 5.
-        EventFacade::listen('eloquent.deleting: '.EventOccurrence::class, [GuardEventOccurrenceDeletionAction::class, 'handle']);
-
         $this->app->bind(EventMemberInvitationEligibility::class, EventMemberInvitationEligibilityQuery::class);
         $this->app->bind(EventContributionStateMapper::class, EventContributionStateMapperService::class);
         $this->app->bind(EventContributionFormSchema::class, EventContributionFormSchemaService::class);
@@ -380,7 +373,6 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(EventAuthoring::class, EventAuthoringService::class);
         $this->app->bind(EventChangePublisher::class, PublishEventChangeAnnouncementAction::class);
         $this->app->bind(EventDeletion::class, CleanupEventAction::class);
-        $this->app->scoped(EventDeletionScope::class, ScopedEventDeletionScope::class);
         $this->app->scoped(VenueAddressResolver::class);
         $this->app->bind(EventSubmissions::class, EventSubmissionsService::class);
         $this->app->bind(EventSubmissionCompletion::class, CompleteFrontendEventSubmissionAction::class);
