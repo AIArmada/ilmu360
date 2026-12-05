@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `21ef34668026c4755a53155f6a1b1e82a49eace0`.
+Candidate upstream: Commerce PR 89, `75772606ac79ffb1390316444422bc6c06ea2c3e`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -39,3 +39,10 @@ Target: Ilmu360 refactor.
 - Retain the style bot's Rector correction on invitation preview; bot-authored revision `c692a86b` had `action_required` without jobs. Normalize pending-recipient lookups through the same registered channel as invitation creation; invalid recipients and unregistered channels fail closed. Extend the existing invitation boundary regression for case, whitespace and invalid inputs.
 
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
+
+## Wave 2 — implementation in progress
+
+- Delegate venue facility and event language replacement to package actions. Keep morph resolution and event audit diff/owner context in Ilmu360.
+- Delegate passive landing navigation timestamp updates to the owner-scoped package API, preserving the existing transaction and lock ordering.
+- Remove the local write declarations and passive attribution architecture exception; venue facilities and event languages are package-owned resources.
+- Candidate includes dedicated scope-row concurrency tests. Reference lifecycle and later waves remain open; fresh end-to-end CI required.

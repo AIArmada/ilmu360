@@ -94,15 +94,6 @@
     },
     {
       "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/LandingAttribution/TouchPassiveNavigationAttributionAction.php",
-      "target": "table:affiliate_attributions",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateAttribution",
-      "reason": "ShareTracking refreshes only the passive-navigation timestamps through the canonical Affiliates model; Affiliates exposes no API for this operation and owns its dynamically configured table.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
       "file": "app/Features/ShareTracking/Actions/MemberProfiles/EnsureMemberAffiliateProfileAction.php",
       "target": "table:unknown",
       "model": "AIArmada\\Affiliates\\Features\\Identity\\Models\\Affiliate",

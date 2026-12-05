@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction as PackageSyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
 use App\Features\Events\Support\EventModel;
 use App\Platform\Models\MorphModelResolver;
@@ -13,6 +15,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Owns the event-level event_languages rows while Language/languageables stay
@@ -20,6 +23,8 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class SyncEventLanguagesAction
 {
+    public function __construct(private PackageSyncEventLanguagesAction $sync) {}
+
     /**
      * @param  array<int, string>|string  $languages
      * @return array{before: list<array{id: string, name: string, code: string}>, after: list<array{id: string, name: string, code: string}>}
@@ -38,6 +43,10 @@ final readonly class SyncEventLanguagesAction
 
         return DB::transaction(function () use ($eventId, $languageIds): array {
             $event = EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
+            if (! $event instanceof Event) {
+                throw new RuntimeException('A package event model is required.');
+            }
+
             $languageCodes = EventModel::languageCodesForIds($languageIds);
 
             if (count($languageCodes) !== count($languageIds)) {
@@ -46,28 +55,11 @@ final readonly class SyncEventLanguagesAction
 
             $before = $this->languageDiff($eventId);
 
-            OwnerContext::withOwner($event->getRelationValue('owner'), function () use ($eventId, $languageCodes): void {
-                EventLanguage::query()
-                    ->where('event_id', $eventId)
-                    ->whereNull('event_occurrence_id')
-                    ->whereNull('event_session_id')
-                    ->delete();
-
-                foreach ($languageCodes as $index => $languageCode) {
-                    EventLanguage::query()->create([
-                        'event_id' => $eventId,
-                        'event_occurrence_id' => null,
-                        'event_session_id' => null,
-                        'language_code' => $languageCode,
-                        'usage_type' => 'primary',
-                        'is_primary' => $index === 0,
-                        'sort_order' => $index,
-                        'metadata' => [
-                            'source' => 'commerce_languages',
-                        ],
-                    ]);
-                }
-            });
+            OwnerContext::withOwner($event->getRelationValue('owner'), fn (): int => $this->sync->handle(
+                $event,
+                $languageCodes,
+                metadata: ['source' => 'commerce_languages'],
+            ));
 
             return [
                 'before' => $before,

@@ -97,9 +97,6 @@
       "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
       "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
     ],
-    "table:event_languages": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventLanguagesAction"
-    ],
     "table:event_submissions": [
       "App\\Features\\Events\\Actions\\Schedule\\SubmitScheduleOccurrenceForReviewAction",
       "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
@@ -177,5 +174,8 @@
     "membership.subject-records": [
       "App\\Features\\Events\\Extensions\\EventMemberSubjectReader"
     ]
-  }
+  },
+  "package_owned": [
+    "table:event_languages"
+  ]
 }
