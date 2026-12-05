@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `6144b88fe3e7eb6ab7dd471b13ef26db3fb40e4d`.
+Candidate upstream: Commerce PR 89, `1bbea9962902174b6892d208bcb5f634c2ca2449`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -55,3 +55,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Package push destination lifecycle implemented; consumer delegation and account snapshot extraction still pending.
 
 - Push lifecycle, routing and inbox retention now delegate to package writers. Remove all direct communications write permissions from the host manifest. Keep existing account lifecycle snapshot shape and exclude routing credentials.
+
+- Landing/outbound attribution, touchpoints and public link detachment delegate to typed package APIs. Affiliate pruning invokes guarded package deletion with public redirect retention. Canonical member profile creation uses the package owner-row lock and host identity marker. Payout reversal catches the typed open-reservation conflict and records the existing deferred effect.
