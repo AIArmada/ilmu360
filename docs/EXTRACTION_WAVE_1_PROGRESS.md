@@ -93,3 +93,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Address all nine diagnostics from Quality run 47533802991: use package typed preference upsert for profile timezone sync, canonical ReferenceStatus at contribution cancellation/event approval and membership projection, normalize nullable verifier identifier, return explicit engagement removal outcomes, delegate registration deletion through the package lifecycle rather than adding a host write exception, and reject duplicate institution rows even when the first position is null. Pinned exact Commerce candidate 7703a76722f0ca40c399dedff733b99cef7b9c63. Fresh CI required.
 
 - Wave 6 references: person deletion delegates to the package contributor-deletion guard; preserves localized validation while the package coordinates target locks with attachment. Exact Commerce candidate `341a31a1607e7b705b8be6ed727364b1a57a76cf`; CI pending.
+
+- Exact Commerce candidate `ba82b425297e85c04264fc161992439dfc1fbc5c` adds PostgreSQL two-connection coverage for contributor attachment/deletion contention; execution pending.
