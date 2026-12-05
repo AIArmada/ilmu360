@@ -7,7 +7,7 @@ inputs:
     default: '8.5'
   extensions:
     description: PHP extensions
-    default: 'mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql'
+    default: 'mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis'
   coverage:
     description: Coverage driver
     default: 'none'
@@ -36,8 +36,16 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Obtain sibling Commerce package sources
+    - name: Restore sibling Commerce sources
       if: inputs.include-commerce == 'true'
+      id: commerce-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ github.workspace }}/../commerce
+        key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
+
+    - name: Obtain sibling Commerce package sources
+      if: inputs.include-commerce == 'true' && steps.commerce-cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         revision=$(cat .github/commerce-revision)
@@ -45,8 +53,19 @@ runs:
         git -C ../commerce remote add origin https://github.com/AIArmada/commerce.git
         git -C ../commerce fetch --depth 1 origin "$revision"
         git -C ../commerce checkout --detach FETCH_HEAD
-        test "$(git -C ../commerce rev-parse HEAD)" = "$revision"
+    - name: Verify pinned Commerce sources
+      if: inputs.include-commerce == 'true'
+      shell: bash
+      run: |
+        test "$(git -C ../commerce rev-parse HEAD)" = "$(cat .github/commerce-revision)"
         test -f ../commerce/packages/commerce-support/composer.json
+
+    - name: Save sibling Commerce sources
+      if: inputs.include-commerce == 'true' && inputs.cache-mode == 'read-write' && steps.commerce-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ github.workspace }}/../commerce
+        key: ${{ steps.commerce-cache.outputs.cache-primary-key }}
 
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
@@ -57,13 +76,21 @@ runs:
         ini-values: memory_limit=-1
         tools: composer:v2
 
+    - name: Restore installed Composer dependencies
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
+      id: vendor-cache
+      uses: actions/cache/restore@v6
+      with:
+        path: vendor
+        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v1-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+
     - name: Get Composer cache directory
       id: composer-cache
       shell: bash
       run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
     - name: Cache Composer dependencies (read-write)
-      if: inputs.cache-mode == 'read-write'
+      if: inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
       id: warm-cache
       uses: actions/cache@v6
       with:
@@ -72,29 +99,31 @@ runs:
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
 
     - name: Restore Composer dependencies cache
-      if: inputs.cache-mode == 'restore-only'
+      if: inputs.cache-mode == 'restore-only' && steps.vendor-cache.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
         key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
         restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
 
+    - name: Configure Composer authentication
+      if: inputs.install-dependencies == 'true'
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: composer config --global github-oauth.github.com "$GITHUB_TOKEN"
+
     - name: Install Composer dependencies
-      if: inputs.install-dependencies == 'true' && (inputs.download-only != 'true' || steps.warm-cache.outputs.cache-hit != 'true')
+      if: inputs.install-dependencies == 'true' && steps.vendor-cache.outputs.cache-hit != 'true' && (inputs.download-only != 'true' || steps.warm-cache.outputs.cache-hit != 'true')
       shell: bash
       env:
         COMPOSER_AUTH: ${{ inputs.composer-auth }}
-        GITHUB_TOKEN: ${{ inputs.github-token }}
         DOWNLOAD_ONLY: ${{ inputs.download-only }}
-        RUN_SCRIPTS: ${{ inputs.run-scripts }}
         COMPOSER_MAX_PARALLEL_HTTP: 4
       run: |
-        composer config --global github-oauth.github.com "$GITHUB_TOKEN"
-        args=(install --no-interaction --no-progress --prefer-dist)
+        args=(install --no-interaction --no-progress --prefer-dist --no-scripts)
         if [[ "$DOWNLOAD_ONLY" == true ]]; then
-          args+=(--download-only --no-scripts)
-        elif [[ "$RUN_SCRIPTS" != true ]]; then
-          args+=(--no-scripts)
+          args+=(--download-only)
         fi
         for attempt in 1 2 3; do
           if composer "${args[@]}"; then
@@ -105,3 +134,23 @@ runs:
           fi
         done
         exit 1
+
+    - name: Save installed Composer dependencies
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: vendor
+        key: ${{ steps.vendor-cache.outputs.cache-primary-key }}
+
+    - name: Refresh autoload and run job-specific Composer scripts
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
+      shell: bash
+      env:
+        COMPOSER_AUTH: ${{ inputs.composer-auth }}
+        RUN_SCRIPTS: ${{ inputs.run-scripts }}
+      run: |
+        args=(dump-autoload --no-interaction)
+        if [[ "$RUN_SCRIPTS" != true ]]; then
+          args+=(--no-scripts)
+        fi
+        composer "${args[@]}"
