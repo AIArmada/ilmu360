@@ -5,7 +5,6 @@
     "table:event_registrations": [
       "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction",
       "App\\Features\\Registration\\Actions\\IssueOfflineAdmissionAction",
-      "App\\Features\\Registration\\Actions\\RecordFreeCheckoutMetadataAction",
       "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction"
     ],
     "table:event_registration_participants": [

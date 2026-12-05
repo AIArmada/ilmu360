@@ -69,3 +69,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 ## Wave 5 — registration tree cutover
 
 - Package owns registration-tree preflight and leaf-first cascading deletes, preserving configured registration and attendance models and participant-dependent deletion order. Removed host registration cascade action, API, model hook, occurrence preflight listener and deletion-scope binding; host-specific event cleanup remains. RegistrationWriter delegates to the package atomic model deletion. Existing consumer cascade regression is retained. Exact Commerce candidate pinned. Final execution and caller inventory remain outstanding.
+
+- Checkout metadata writes delegate directly to Commerce's typed, event-scoped, protected-evidence merge. Removed the local metadata writer and manifest declaration. Existing free checkout transaction and veto regressions remain intact; exact-candidate CI is pending.
