@@ -50,7 +50,7 @@ jobs:
         uses: dorny/paths-filter@v4
         id: filter
         with:
-          base: ${{ github.ref_name }}
+          base: ${{ github.base_ref || github.ref_name }}
           predicate-quantifier: some-with-excludes
           filters: |
             php:
@@ -157,7 +157,7 @@ jobs:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
           cache-mode: read-write
-          download-only: 'true'
+          run-scripts: 'false'
 
   rector:
     name: Rector (check)
@@ -179,23 +179,23 @@ jobs:
           run-scripts: 'false'
 
       - name: Restore rector cache
+        id: rector-cache
         uses: actions/cache/restore@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
+          key: ${{ runner.os }}-rector-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}
 
       - name: Check Rector (dry-run)
         id: run-rector
         run: vendor/bin/rector process --dry-run --no-progress-bar --ansi
 
       - name: Save rector cache
-        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        if: ${{ steps.run-rector.outcome == 'success' && steps.rector-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-rector-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}
 
   pint:
     name: Pint (check)
@@ -275,13 +275,13 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Restore phpstan cache
+        id: phpstan-cache
         uses: actions/cache/restore@v6
         with:
           path: |
             storage/phpstan
             storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}
 
       - name: Run PHPStan, feature boundaries and owned writes
         id: run-phpstan
@@ -295,14 +295,14 @@ jobs:
         run: composer arch:check
 
       - name: Save phpstan cache
-        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        if: ${{ steps.run-phpstan.outcome == 'success' && steps.phpstan-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: |
             storage/phpstan
             storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}
 
       - name: Verify optimized Platform and Laravel bootstrap
         run: |
@@ -359,7 +359,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify PostgreSQL 19 RAM-backed storage
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
@@ -391,13 +391,18 @@ jobs:
       - name: Verify real Redis cache and queue semantics
         run: vendor/bin/pest --no-tia --compact tests/Feature/Wave2InfrastructureTest.php
 
+      - name: Run Share Cards renderer integration tests
+        env:
+          ILMU360_TEST_REDIS: '0'
+        run: python3 .github/scripts/test-shards.py renderer
+
       - name: Run focused Commerce integration tests
         if: >-
           github.event_name == 'pull_request'
           && github.event.pull_request.draft
           && !contains(github.event.pull_request.labels.*.name, 'run-tests')
         run: |
-          vendor/bin/pest --no-tia --compact \
+          python3 .github/scripts/test-shards.py focused \
             tests/Feature/TicketingConfigTest.php \
             tests/Feature/CommerceOwnerScopeConfigurationTest.php \
             tests/Feature/CommerceOwnerJobContextTest.php \
@@ -450,7 +455,6 @@ jobs:
             tests/Feature/OctaneCompatibilityTest.php \
             tests/Feature/AuditedMediaObserverTest.php \
             tests/Unit/SearchHealthCheckTest.php \
-            tests/Feature/ShareCards/Wp3ShareCardTest.php \
             tests/Feature/AddressableObserverTest.php \
             tests/Feature/AddressSearchSyncTest.php \
             tests/Unit/Institutions/SyncAddressChangeEffectsActionTest.php \
@@ -530,7 +534,6 @@ jobs:
       DB_PASSWORD: postgres
     strategy:
       fail-fast: false
-      max-parallel: 13
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     name: Pest (PHP 8.5) - Shard ${{ matrix.shard }}/18
@@ -540,7 +543,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify PostgreSQL 19 RAM-backed storage
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
@@ -551,15 +554,6 @@ jobs:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
-
-      - name: Install Share Cards renderer runtime
-        run: |
-          if ! command -v pango-view >/dev/null || ! command -v fc-list >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
-          fi
-          command -v pango-view
-          php -r 'if (!extension_loaded("gd")) exit(1);'
 
       - name: Run balanced Pest shard
         env:
@@ -620,7 +614,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Verify PostgreSQL 19 RAM-backed storage
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
