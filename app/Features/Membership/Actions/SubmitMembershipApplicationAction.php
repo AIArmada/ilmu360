@@ -40,16 +40,12 @@ final readonly class SubmitMembershipApplicationAction
         }
 
         try {
-            return OwnerContext::withOwner(null, function () use ($accountId, $justification, $meta, $subjectId, $subjectType): Model {
-                $submittedApplication = $this->applyForMembershipAction->handle(
-                    $this->subject($subjectType, $subjectId),
-                    $this->account($accountId),
-                    $justification,
-                    $meta,
-                );
-
-                return $this->applicationClass()::query()->whereKey($submittedApplication->getKey())->firstOrFail();
-            });
+            return OwnerContext::withOwner(null, fn (): Model => $this->applyForMembershipAction->handle(
+                $this->subject($subjectType, $subjectId),
+                $this->account($accountId),
+                $justification,
+                $meta,
+            ));
         } catch (AlreadyMemberException $exception) {
             throw new RuntimeException('membership_application_already_member', previous: $exception);
         } catch (PendingApplicationExistsException $exception) {
@@ -71,13 +67,5 @@ final readonly class SubmitMembershipApplicationAction
         $modelClass = MorphModelResolver::resolve('user');
 
         return $modelClass::query()->findOrFail($accountId);
-    }
-
-    /**
-     * @return class-string<Model>
-     */
-    private function applicationClass(): string
-    {
-        return MorphModelResolver::resolve('membership_application');
     }
 }

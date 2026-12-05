@@ -95,26 +95,26 @@ final readonly class MembershipAccountStateAction
                     DB::table($table)->insertOrIgnore($batch);
                 }
             }
+
+            $applicationClass = $this->applicationClass();
+            $applicantIds = $this->stringIds($snapshot['membership_application_ids'] ?? []);
+
+            foreach (array_chunk($applicantIds, 500) as $batch) {
+                $applicationClass::query()
+                    ->whereKey($batch)
+                    ->whereNull('applicant_id')
+                    ->update(['applicant_id' => $accountId]);
+            }
+
+            $reviewerIds = $this->stringIds($snapshot['membership_application_reviewer_ids'] ?? []);
+
+            foreach (array_chunk($reviewerIds, 500) as $batch) {
+                $applicationClass::query()
+                    ->whereKey($batch)
+                    ->whereNull('reviewer_id')
+                    ->update(['reviewer_id' => $accountId]);
+            }
         });
-
-        $applicationClass = $this->applicationClass();
-        $applicantIds = $this->stringIds($snapshot['membership_application_ids'] ?? []);
-
-        foreach (array_chunk($applicantIds, 500) as $batch) {
-            $applicationClass::query()
-                ->whereKey($batch)
-                ->whereNull('applicant_id')
-                ->update(['applicant_id' => $accountId]);
-        }
-
-        $reviewerIds = $this->stringIds($snapshot['membership_application_reviewer_ids'] ?? []);
-
-        foreach (array_chunk($reviewerIds, 500) as $batch) {
-            $applicationClass::query()
-                ->whereKey($batch)
-                ->whereNull('reviewer_id')
-                ->update(['reviewer_id' => $accountId]);
-        }
     }
 
     /**

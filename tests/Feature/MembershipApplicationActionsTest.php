@@ -340,3 +340,18 @@ it('preserves host application model save hooks during package submission and re
 
     expect($statuses)->toBe([ApplicationStatus::Pending, ApplicationStatus::Rejected]);
 });
+
+it('rejects cancellation by a former applicant after attribution changes', function (): void {
+    $institution = Institution::factory()->create();
+    $claimant = User::factory()->create();
+    $replacement = User::factory()->create();
+    $application = submitMembershipApplicationClaim($institution, $claimant, 'I manage this institution.');
+    $applications = app(MembershipApplications::class);
+    $id = (string) $application->getKey();
+
+    withGlobalOwnerContext(fn () => $application->forceFill(['applicant_id' => $replacement->getKey()])->save());
+
+    expect($applications->cancelForApplicant((string) $claimant->getKey(), $id))->toBeNull()
+        ->and($application->fresh()->status)->toBe(ApplicationStatus::Pending)
+        ->and($applications->cancelForApplicant((string) $replacement->getKey(), $id)?->application->status)->toBe('cancelled');
+});
