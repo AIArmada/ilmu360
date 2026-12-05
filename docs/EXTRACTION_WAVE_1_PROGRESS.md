@@ -21,4 +21,6 @@ Target: Ilmu360 refactor.
 
 - Configure the host application subclass for package writes to preserve audit and pending-count cache hooks; add submission/review regression coverage.
 
+- Configure the package application model as the audited host model, preserving application lifecycle hooks.
+
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
