@@ -51,7 +51,7 @@ use Filament\Forms\Components\Select;
 use Illuminate\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -60,7 +60,6 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\ParallelTesting;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -142,7 +141,7 @@ $committedDatabaseTests = [
     __DIR__.'/Feature/SubmitEventAiExtractionTest.php',
 ];
 
-pest()->use(DatabaseMigrations::class)->in(...$committedDatabaseTests);
+pest()->use(DatabaseTruncation::class)->in(...$committedDatabaseTests);
 pest()->use(RefreshDatabase::class)->in('Browser', ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests)));
 
 pest()->extend(TestCase::class)
@@ -188,7 +187,7 @@ pest()->extend(TestCase::class)
             })->bindTo($compiler, $compiler)();
         }
 
-        if (Schema::hasTable(config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))) {
+        if ($this->testSchemaHasTable((string) config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))) {
             try {
                 TrackedProperty::query()->firstOrCreate(
                     ['slug' => 'ilmu360'],
