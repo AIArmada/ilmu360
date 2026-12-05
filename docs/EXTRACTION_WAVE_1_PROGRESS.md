@@ -143,3 +143,5 @@ Commerce is pinned to `7642e5022dd4896d93658996f9c494751b91972c`, adding Postgre
 - Pin Commerce `d809cc0502aec94be3dd677832e1aa8bd8e9ae52` with strict routing/inbox restoration coverage. No owner-protection or credential-exclusion requirement was weakened.
 
 - Merge refactor `9f02c18aefb0dd009fa1b7c59b9e17dcdb51c0a2` (PR #11 CI optimizations). Preserve all 18 balanced shards, renderer partition, dependency/source caches, PostgreSQL tmpfs verification, and exact-ref extraction caller/schema gates. Retain the style-bot correction; merged candidate requires fresh CI.
+
+- Pin synchronized Commerce `51b6a5ef964cfa5a3bf31adeaf6cd9621728a0d4`, which includes current main CI optimizations and preserves all extraction verification suites.
