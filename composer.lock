@@ -574,6 +574,7 @@
                 "akaunting/laravel-money": "^6.0.3",
                 "brick/math": "^1.0",
                 "ext-intl": "*",
+                "ext-pdo_pgsql": "*",
                 "illuminate/contracts": "^13.40.0",
                 "illuminate/database": "^13.40.0",
                 "illuminate/http": "^13.40.0",
