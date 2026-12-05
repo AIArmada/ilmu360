@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\References\Services;
 
-use App\Features\References\Actions\ApplyReferenceContributionAction;
 use AIArmada\References\Actions\TransitionReferenceStatus;
 use AIArmada\References\Enums\ReferenceStatus;
+use App\Features\References\Actions\ApplyReferenceContributionAction;
 use App\Features\References\Actions\CreateReferenceAction;
 use App\Features\References\Actions\DeleteReferenceAction;
 use App\Features\References\Actions\DetachReferenceVerifierAction;

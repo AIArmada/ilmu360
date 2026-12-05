@@ -126,9 +126,8 @@ it('validates host lifecycle status even when model events are suppressed', func
     $reference->status = ReferenceStatus::Pending;
 
     expect($reference->saveQuietly())->toBeTrue()
-        ->and($reference->fresh()->published_at)->not->toBeNull();
-
-    expect(fn () => $reference->status = 'unknown')->toThrow(ValueError::class);
+        ->and($reference->fresh()->published_at)->not->toBeNull()
+        ->and(fn () => $reference->status = 'unknown')->toThrow(ValueError::class);
 });
 
 it('retains label-only host reference parts in the canonical grouped projection', function (): void {

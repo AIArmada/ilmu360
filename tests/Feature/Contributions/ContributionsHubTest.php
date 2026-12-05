@@ -249,7 +249,7 @@ it('lists institution, speaker and reference requests on the directory tab and c
     $component->call('cancelContributionRequest', (string) $institutionRequest->id);
 
     expect($institutionRequest->fresh()->status)->toBe(ContributionRequestStatus::Cancelled)
-        ->and($reference->fresh()->status)->toBe(\AIArmada\References\Enums\ReferenceStatus::Verified);
+        ->and($reference->fresh()->status)->toBe(AIArmada\References\Enums\ReferenceStatus::Verified);
 });
 
 it('forbids cancelling another proposer contribution request', function (): void {

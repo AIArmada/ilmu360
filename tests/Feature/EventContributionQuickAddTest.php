@@ -138,7 +138,7 @@ it('creates pending related records from event update quick-add actions', functi
     expect(Institution::query()->findOrFail($institutionId)->status)->toBe(InstitutionStatus::Pending)
         ->and(Person::query()->findOrFail($personId)->status)->toBe('pending')
         ->and(Venue::query()->findOrFail($venueId)->status)->toBe('pending')
-        ->and(Reference::query()->findOrFail($referenceId)->status)->toBe(\AIArmada\References\Enums\ReferenceStatus::Pending);
+        ->and(Reference::query()->findOrFail($referenceId)->status)->toBe(AIArmada\References\Enums\ReferenceStatus::Pending);
 });
 
 it('creates pending tags from event update quick-add actions', function () {
