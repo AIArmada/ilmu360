@@ -76,13 +76,21 @@ runs:
         ini-values: memory_limit=-1
         tools: composer:v2
 
+    - name: Verify licensed dependency cache exclusions
+      if: inputs.install-dependencies == 'true'
+      shell: bash
+      run: |
+        jq -e '[(.packages + ."packages-dev")[] | select((.dist.url // "") | contains("packages.filamentphp.com")) | .name] | all(. == "filament/blueprint")' composer.lock
+
     - name: Restore installed Composer dependencies
       if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
       id: vendor-cache
       uses: actions/cache/restore@v6
       with:
-        path: vendor
-        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v1-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+        path: |
+          vendor
+          !vendor/filament/blueprint
+        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v2-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
 
     - name: Get Composer cache directory
       id: composer-cache
@@ -94,17 +102,21 @@ runs:
       id: warm-cache
       uses: actions/cache@v6
       with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
-        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
+        path: |
+          ${{ steps.composer-cache.outputs.dir }}
+          !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v2-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
+        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v2-
 
     - name: Restore Composer dependencies cache
       if: inputs.cache-mode == 'restore-only' && steps.vendor-cache.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
       with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
-        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
+        path: |
+          ${{ steps.composer-cache.outputs.dir }}
+          !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v2-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
+        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v2-
 
     - name: Configure Composer authentication
       if: inputs.install-dependencies == 'true'
@@ -135,15 +147,34 @@ runs:
         done
         exit 1
 
+    - name: Reinstall licensed dependency on vendor cache hit
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && steps.vendor-cache.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        COMPOSER_AUTH: ${{ inputs.composer-auth }}
+        COMPOSER_MAX_PARALLEL_HTTP: 4
+      run: |
+        for attempt in 1 2 3; do
+          if composer reinstall filament/blueprint --prefer-dist --no-interaction --no-progress --no-scripts; then
+            exit 0
+          fi
+          if [[ "$attempt" -lt 3 ]]; then
+            sleep $((attempt * 15))
+          fi
+        done
+        exit 1
+
     - name: Save installed Composer dependencies
       if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
-        path: vendor
+        path: |
+          vendor
+          !vendor/filament/blueprint
         key: ${{ steps.vendor-cache.outputs.cache-primary-key }}
 
     - name: Refresh autoload and run job-specific Composer scripts
-      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && (steps.vendor-cache.outputs.cache-hit != 'true' || inputs.run-scripts == 'true')
       shell: bash
       env:
         COMPOSER_AUTH: ${{ inputs.composer-auth }}
