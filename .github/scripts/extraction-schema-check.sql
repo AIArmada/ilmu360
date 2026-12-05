@@ -57,7 +57,7 @@ BEGIN
         IF definition IS NULL THEN
             RAISE EXCEPTION 'Missing valid partial unique index: %', index_name;
         END IF;
-        predicate := btrim(replace(replace(predicate, '::character varying', ''), '::text', ''), '()');
+        predicate := btrim(regexp_replace(replace(replace(predicate, '::character varying', ''), '::text', ''), '\((role|status)\)', '\1', 'g'), '()');
         IF index_name = 'seating_allocations_active_seat_unique' THEN
             IF indexed_column <> 'seat_id' OR predicate <> 'status = ' || quote_literal('active') THEN
                 RAISE EXCEPTION 'Invalid seating allocation uniqueness: %', definition;
