@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `268afce2e435136f5846bb9bd2f2caeb07e82352`.
+Candidate upstream: Commerce PR 89, `2f89992047e72f2bda073d34674ebd68fb029aa3`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -24,5 +24,7 @@ Target: Ilmu360 refactor.
 - Configure the package application model as the audited host model, preserving application lifecycle hooks.
 
 - Enforce single owner at the PostgreSQL boundary for each host membership pivot; direct duplicate inserts tested. Schema captures the configured owner role at migration time, so that mapping must remain stable for the schema lifetime.
+
+- Retain the Pint/Rector bot correction and pin the upstream deletion regression update. The previous bot-authored revision triggered action_required without jobs; a user-authored candidate update is needed for full CI.
 
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
