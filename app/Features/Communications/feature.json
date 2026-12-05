@@ -2,14 +2,8 @@
   "schema": 1,
   "name": "Communications",
   "owns": {
-    "table:communication_destinations": [
-      "App\\Features\\Communications\\Actions\\ManageCommunicationsAccountLifecycleAction"
-    ],
-    "table:communication_preferences": [
-      "App\\Features\\Communications\\Actions\\ManageCommunicationsAccountLifecycleAction"
-    ],
-    "table:notification_inboxes": [
-      "App\\Features\\Communications\\Actions\\ManageCommunicationsAccountLifecycleAction"
-    ]
+    "table:communication_destinations": [],
+    "table:communication_preferences": [],
+    "table:notification_inboxes": []
   }
 }
