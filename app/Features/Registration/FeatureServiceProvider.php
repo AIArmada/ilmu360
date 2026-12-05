@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Registration;
 
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionRecorder;
 use App\Features\Registration\Actions\IssueOfflineAdmissionAction;
 use App\Features\Registration\Actions\PrepareAdmissionCheckoutAction;
 use App\Features\Registration\Actions\ProcessAdmissionRefundAction;
@@ -23,6 +24,7 @@ use App\Features\Registration\Api\RegistrationConfirmationFactsReader;
 use App\Features\Registration\Api\RegistrationLookup;
 use App\Features\Registration\Api\RegistrationNotificationAudience;
 use App\Features\Registration\Contributors\RegistrationAccountLifecycleContributor;
+use App\Features\Registration\Integrations\RecordOfflineAdmissionAttribution;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\Registration\Notifications\EventNotificationCheckInNotifier;
@@ -56,6 +58,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(PaidRegistrationFacts::class, DatabasePaidRegistrationFacts::class);
         $this->app->bind(ParticipationSourceIds::class, DatabaseParticipationSourceIds::class);
         $this->app->bind(AdmissionIssuance::class, IssueOfflineAdmissionAction::class);
+        $this->app->bind(OfflineAdmissionRecorder::class, RecordOfflineAdmissionAttribution::class);
         $this->app->bind(AdmissionRegistration::class, RegisterFreeAdmissionAction::class);
         $this->app->bind(AdmissionCheckout::class, PrepareAdmissionCheckoutAction::class);
         $this->app->bind(AdmissionRefunds::class, ProcessAdmissionRefundAction::class);

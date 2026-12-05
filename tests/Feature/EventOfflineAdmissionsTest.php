@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionRecordedData;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionRecorder;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Confirmed;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Pending;
 use AIArmada\Inventory\Features\Stock\Actions\SetDefaultInventoryQuantity;
@@ -241,4 +243,40 @@ it('replays the same offline request without creating another order registration
         ->and(Order::query()->findOrFail($first['order_id'])->payments()->count())->toBe(1)
         ->and($ticket->fresh()->getTotalAvailable())->toBe(2)
         ->and(fn () => $action->issue($event->id, $ticket->id, ['name' => 'Different participant'], $organizer->id, $requestId))->toThrow(InvalidArgumentException::class, 'This admission request ID was already used with different inputs.');
+});
+
+it('rolls back offline issuance if the typed host recorder fails and retries the same request', function (): void {
+    $organizer = User::factory()->create();
+    ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
+    $requestId = (string) Str::uuid();
+    $participant = ['name' => 'Recorder rollback'];
+    $recorder = app(OfflineAdmissionRecorder::class);
+    $orders = Order::query()->where('intake_source', 'offline_event_admission')->count();
+
+    app()->instance(OfflineAdmissionRecorder::class, new class implements OfflineAdmissionRecorder
+    {
+        public function record(OfflineAdmissionRecordedData $record): void
+        {
+            throw new RuntimeException('Offline recorder veto');
+        }
+    });
+
+    try {
+        expect(fn () => app(App\Features\Registration\Api\AdmissionIssuance::class)->issue(
+            $event->id, $ticket->id, $participant, $organizer->id, $requestId,
+        ))->toThrow(RuntimeException::class, 'Offline recorder veto');
+    } finally {
+        app()->instance(OfflineAdmissionRecorder::class, $recorder);
+    }
+
+    expect(Order::query()->where('intake_source', 'offline_event_admission')->count())->toBe($orders)
+        ->and(Registration::query()->where('event_id', $event->id)->where('source', 'offline_admission')->count())->toBe(0)
+        ->and($ticket->fresh()->getTotalAvailable())->toBe(3);
+
+    $action = app(App\Features\Registration\Api\AdmissionIssuance::class);
+    $receipt = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
+
+    expect($action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId))->toBe($receipt)
+        ->and(Order::query()->where('intake_source', 'offline_event_admission')->count())->toBe($orders + 1)
+        ->and(Registration::query()->where('event_id', $event->id)->where('source', 'offline_admission')->count())->toBe(1);
 });

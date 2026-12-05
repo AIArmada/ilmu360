@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace App\Features\Registration\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionParticipantInput;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentState;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionReceipt;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use App\Features\Registration\Api\AdmissionIssuance;
-use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -25,7 +25,6 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
 
     public function __construct(
         private OfflineAdmissionService $admissions,
-        private ParticipationAttribution $attribution,
         private ConfirmOfflineAdmissionAction $confirmAdmission,
     ) {}
 
@@ -61,33 +60,19 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
         $method = OfflineAdmissionPaymentMethod::tryFrom($paymentMethod)
             ?? throw new InvalidArgumentException('Choose a valid offline payment method.');
 
+        $state = OfflineAdmissionPaymentState::tryFrom($paymentState)
+            ?? throw new InvalidArgumentException('Choose a valid offline payment state.');
+
         return OwnerContext::withOwner(null, fn (): OfflineAdmissionReceipt => $this->admissions->issue(
             eventId: $eventId,
             ticketTypeId: $ticketTypeId,
-            participant: $participant,
+            participant: OfflineAdmissionParticipantInput::fromArray($participant),
             actor: $actor,
             requestId: $requestId,
-            paymentState: $paymentState,
+            paymentState: $state,
             method: $method,
             paymentReference: $paymentReference,
             notes: $notes,
-            recorded: function (string $registrationId, array $normalizedParticipant) use ($eventId, $actorId, $userClass): void {
-                $admissionActor = $this->resolveParticipantUser($normalizedParticipant, $userClass);
-                $admissionActorId = $admissionActor instanceof Model ? (string) $admissionActor->getKey() : null;
-
-                $this->attribution->recordFreeRegistration(
-                    registrationId: $registrationId,
-                    eventId: $eventId,
-                    actorId: $admissionActorId,
-                    guest: $admissionActorId === null,
-                    request: new Request,
-                    businessMetadata: [
-                        'staff_issued' => true,
-                        'offline_admission' => true,
-                        'recorded_by_user_id' => $actorId,
-                    ],
-                );
-            },
             evidenceFingerprint: $this->evidenceFingerprint($participant),
         ))->toArray();
     }
@@ -114,26 +99,5 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
         }
 
         return hash_hmac('sha256', json_encode($metadata, JSON_THROW_ON_ERROR), (string) config('app.key'));
-    }
-
-    /**
-     * @param  array<string, mixed>  $participant
-     * @param  class-string<Model&Authenticatable>  $userClass
-     * @return (Model&Authenticatable)|null
-     */
-    private function resolveParticipantUser(array $participant, string $userClass): ?Model
-    {
-        $type = $participant['participant_type'] ?? null;
-        $id = $participant['participant_id'] ?? null;
-
-        if (! is_string($type) || ! is_string($id) || ! Str::isUuid($id)) {
-            return null;
-        }
-
-        if ($type !== (new $userClass)->getMorphClass() && $type !== $userClass) {
-            return null;
-        }
-
-        return $userClass::query()->whereKey($id)->first();
     }
 }
