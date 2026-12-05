@@ -30,6 +30,8 @@ use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Shared\Auth\AccountLifecycleContributor;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
@@ -377,3 +379,27 @@ it('rejects malformed membership mutation identifiers before querying UUID colum
         ->and(fn () => $commands->assignOwner(MemberSubjectType::Person, (string) $person->getKey(), 'invalid'))
         ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });
+
+it('enforces single ownership directly in each host membership pivot', function (string $subjectType): void {
+    $subject = match ($subjectType) {
+        'institution' => Institution::factory()->create(),
+        'person' => Person::factory()->create(),
+        'reference' => Reference::factory()->create(),
+        'event' => Event::factory()->create(),
+    };
+    $owner = User::factory()->create();
+    $secondUser = User::factory()->create();
+    $table = $subjectType.'_members';
+    $subjectKey = $subjectType.'_id';
+    $role = MemberRole::Owner->spatieRoleName();
+
+    addTestMember($subject, $owner, MemberRole::Owner);
+
+    expect(fn () => DB::transaction(fn () => DB::table($table)->insert([
+        $subjectKey => $subject->getKey(),
+        'user_id' => $secondUser->getKey(),
+        'role' => $role,
+    ])))->toThrow(UniqueConstraintViolationException::class);
+
+    expect(DB::table($table)->where($subjectKey, $subject->getKey())->where('role', $role)->count())->toBe(1);
+})->with(['institution', 'person', 'reference', 'event']);
