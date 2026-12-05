@@ -31,8 +31,8 @@ use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 
