@@ -38,7 +38,7 @@ final readonly class ReferenceMemberSubjectReader implements MemberSubjectReader
                 type: MemberSubjectType::Reference,
                 id: (string) $model->getKey(),
                 name: $model->displayTitle(),
-                status: (string) $model->status,
+                status: $model->status->value,
             ))
             ->values()
             ->all());

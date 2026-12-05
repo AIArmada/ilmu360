@@ -40,7 +40,7 @@ final readonly class SyncPersonAffiliationsAction
         foreach ($institutionsPayload as $index => $row) {
             $institutionId = is_array($row) && is_string($row['institution_id'] ?? null) ? trim($row['institution_id']) : '';
 
-            if (! Str::isUuid($institutionId) || isset($rows[$institutionId])) {
+            if (! Str::isUuid($institutionId) || array_key_exists($institutionId, $rows)) {
                 throw ValidationException::withMessages(["institutions.{$index}.institution_id" => __('The selected institution is invalid or duplicated.')]);
             }
 

@@ -30,18 +30,17 @@ final readonly class UnfollowSubjectAction
     {
         return DB::transaction(function () use ($subject, $user): UnfollowSubjectResult {
             $follow = OwnerContext::withOwner(null, fn () => $this->engagement->unfollow($user, $subject));
-            $removed = $follow?->wasActive ?? false;
-
-            if ($follow !== null && $removed) {
+            if ($follow !== null && $follow->wasActive) {
                 $this->shareOutcomes->reverseFollow(
                     type: $this->outcomeTypeFor($subject),
                     followId: $follow->id,
                     reason: 'unfollowed',
                     actor: $user,
                 );
+                return new UnfollowSubjectResult(removed: true);
             }
 
-            return new UnfollowSubjectResult(removed: $removed);
+            return new UnfollowSubjectResult(removed: false);
         });
     }
 

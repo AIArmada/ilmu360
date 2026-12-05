@@ -29,7 +29,8 @@ final readonly class PrepareReferencePersistenceAction
         if ($reference->isDirty('status')
             && $reference->status === ReferenceStatus::Verified
             && $reference->verified_by === null) {
-            $reference->verified_by = auth()->id();
+            $actorId = auth()->id();
+            $reference->verified_by = $actorId === null ? null : (string) $actorId;
         }
     }
 
