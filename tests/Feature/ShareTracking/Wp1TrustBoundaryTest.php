@@ -1100,7 +1100,7 @@ it('survives a canonical member code collision inside a caller transaction', fun
             && User::query()->whereKey($victim->getKey())->exists();
     });
 
-    expect($failure)->toBe('A share profile for this account conflicts with an existing profile identity.')
+    expect($failure)->toBe('The requested affiliate identity collides with an unrelated profile.')
         ->and($outerSurvived)->toBeTrue()
         ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($victim))->toBeNull()
         ->and($squatter->fresh()->metadata)->toBe(['commercial_account' => true]);
