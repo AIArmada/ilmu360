@@ -38,29 +38,11 @@
     },
     {
       "rule": "architecture.writeLocation",
-      "file": "app/Features/Registration/Actions/ConfirmOfflineAdmissionAction.php",
-      "target": "table:orders",
-      "model": "AIArmada\\Orders\\Models\\Order",
-      "reason": "Order metadata is written through the package Order model; orders remain package-canonical.",
-      "owner": "Registration",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
       "file": "app/Features/Registration/Actions/PrepareAdmissionCheckoutAction.php",
       "target": "table:unknown",
       "model": "AIArmada\\Checkout\\Models\\CheckoutSession",
       "reason": "Registration stores its event-specific payment payload on the package CheckoutSession returned by the Checkout contract; Checkout owns the session table and exposes no update operation for this payload.",
       "owner": "Registration",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Events/Actions/Authoring/ConfigureEventAdmissionAction.php",
-      "target": "table:ticket_ticket_type_seating_options",
-      "model": "AIArmada\\Ticketing\\Features\\TicketTypes\\Models\\TicketTypeSeatingOption",
-      "reason": "Events admission setup writes the package TicketTypeSeatingOption model, whose configured application default is the package-canonical ticket_ticket_type_seating_options table.",
-      "owner": "Events",
       "expires": "2027-06-30"
     },
     {
