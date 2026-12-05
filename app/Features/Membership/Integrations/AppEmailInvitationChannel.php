@@ -44,7 +44,7 @@ final readonly class AppEmailInvitationChannel implements InvitationChannel
         $inviter = $invitation->inviter;
         $role = MemberRole::fromSpatieRoleName($delivery->role);
 
-        if (! $subject instanceof Model || ! $inviter instanceof Model || $role === null
+        if (! $subject instanceof Model || ! $inviter instanceof Model || ! $role instanceof MemberRole
             || ! $invitation->isValid() || ! $invitation->matchesToken($delivery->token)
             || $invitation->recipient !== $delivery->recipient
             || (string) $subject->getKey() !== $delivery->subjectId
