@@ -127,6 +127,23 @@ final class FeatureCatalog
                 }
             }
 
+            $packageOwned = $data['package_owned'] ?? [];
+            if (! is_array($packageOwned) || ! array_is_list($packageOwned) || count($packageOwned) !== count(array_unique($packageOwned, SORT_REGULAR))) {
+                throw new RuntimeException("{$path}: package_owned must list unique table resources.");
+            }
+
+            foreach ($packageOwned as $resource) {
+                if (! is_string($resource) || ! preg_match('/^table:[A-Za-z0-9_.:-]+$/D', $resource)) {
+                    throw new RuntimeException("{$path}: package_owned must list named table resources.");
+                }
+
+                if (isset($owners[$resource])) {
+                    throw new RuntimeException("Duplicate owner: {$resource} belongs to {$owners[$resource]}, also claimed by {$name}");
+                }
+
+                $owners[$resource] = $name;
+            }
+
             $declaredExtensions = $data['extensions'] ?? [];
             if (! is_array($declaredExtensions) || array_is_list($declaredExtensions) && $declaredExtensions !== []) {
                 throw new RuntimeException("{$path}: extensions must map slots to class lists.");

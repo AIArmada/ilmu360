@@ -19,11 +19,13 @@
       "App\\Features\\Membership\\Actions\\ApproveMembershipApplicationAction",
       "App\\Features\\Membership\\Actions\\RejectMembershipApplicationAction",
       "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
-    ],
-    "table:membership_invitations": []
+    ]
   },
   "aliases": {
     "membership_application": "table:membership_applications",
     "member_invitation": "table:membership_invitations"
-  }
+  },
+  "package_owned": [
+    "table:membership_invitations"
+  ]
 }
