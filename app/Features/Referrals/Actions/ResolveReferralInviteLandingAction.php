@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Referrals\Actions;
 
-use AIArmada\Referrals\Actions\AcceptReferralInvite;
+use AIArmada\Referrals\Actions\ResolveReferralInviteLandingAction as PackageLanding;
 use App\Features\Referrals\Api\ReferralInvitations;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 final readonly class ResolveReferralInviteLandingAction implements ReferralInvitations
 {
-    public function __construct(private AcceptReferralInvite $acceptReferralInvite) {}
+    public function __construct(private PackageLanding $landing) {}
 
     public function land(string $token, string $actorId): array
     {
@@ -23,7 +23,7 @@ final readonly class ResolveReferralInviteLandingAction implements ReferralInvit
         }
 
         $user = $userClass::query()->findOrFail($actorId);
-        $result = $this->acceptReferralInvite->land($token, $user);
+        $result = $this->landing->handle($token, $user);
 
         return [
             'outcome' => $result->outcome->value,

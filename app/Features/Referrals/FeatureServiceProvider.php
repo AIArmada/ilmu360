@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Referrals;
 
+use AIArmada\Referrals\Contracts\VerifiedReferralContactReader;
 use App\Features\Referrals\Actions\ResolveReferralInviteLandingAction;
 use App\Features\Referrals\Api\ReferralInvitations;
 use App\Features\Referrals\Api\ReferralOutcomeWorkflow;
+use App\Features\Referrals\Integrations\AccountVerifiedReferralContactReader;
 use App\Features\Referrals\Services\ReferralOutcomeService;
 use App\Features\Referrals\Support\Telemetry\ReferralsSignalSchemaContributor;
 use App\Platform\FeatureModule;
@@ -17,6 +19,7 @@ final class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void
     {
+        $this->app->bind(VerifiedReferralContactReader::class, AccountVerifiedReferralContactReader::class);
         $this->app->bind(ReferralInvitations::class, ResolveReferralInviteLandingAction::class);
         $this->app->bind(ReferralOutcomeWorkflow::class, ReferralOutcomeService::class);
     }
