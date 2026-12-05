@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 import statistics
 import sys
 import xml.etree.ElementTree as ET
@@ -11,9 +12,27 @@ from tempfile import TemporaryDirectory
 SHARDS = 18
 
 
-def discover():
+RENDERER_PATTERN = re.compile(r"pango|share[._ -]?cards?|renderShareCard|cardUrl\s*\(", re.IGNORECASE)
+
+
+def discover_all():
     return sorted(str(path) for root in ("tests/Feature", "tests/Unit")
                   for path in Path(root).rglob("*Test.php") if path.is_file())
+
+
+def requires_renderer(path):
+    return bool(RENDERER_PATTERN.search(path) or RENDERER_PATTERN.search(Path(path).read_text(encoding="utf-8")))
+
+
+def partition():
+    files = discover_all()
+    renderer = [path for path in files if requires_renderer(path)]
+    ordinary = sorted(set(files) - set(renderer))
+    if "tests/Feature/ShareCards/Wp3ShareCardTest.php" not in renderer:
+        raise ValueError("Missing required real Share Cards renderer test")
+    if sorted(ordinary + renderer) != files:
+        raise ValueError("Renderer partition omitted or duplicated tests")
+    return ordinary, renderer
 
 
 def class_name(path):
@@ -132,6 +151,10 @@ def self_test():
     assert estimates(files, {}, {})[files[0]] == 5
     assert estimates(files, {class_name(files[0]): 2}, {files[0]: 7})[files[0]] == 7
     assert positive(float("nan")) is None and positive(-1) is None
+    assert RENDERER_PATTERN.search("route('share.card')")
+    assert RENDERER_PATTERN.search("share_card_url")
+    assert RENDERER_PATTERN.search("PangoShareCardRenderer")
+    assert not RENDERER_PATTERN.search("ShareTracking")
     try:
         validate([plan[0]] * SHARDS, files)
     except ValueError:
@@ -163,8 +186,18 @@ def main():
     if command == "self-test":
         self_test()
         return
-    files = discover()
-    if command == "plan":
+    files, renderer = partition()
+    if command == "renderer":
+        print(f"Running {len(renderer)} renderer-related files: {renderer}", flush=True)
+        args = ["vendor/bin/pest", "--no-tia", "--compact"]
+        os.execv(args[0], args + renderer)
+    elif command == "focused":
+        selected = [path for path in sys.argv[2:] if path not in renderer]
+        if selected:
+            args = ["vendor/bin/pest", "--no-tia", "--compact"]
+            os.execv(args[0], args + selected)
+    elif command == "plan":
+        print(f"Renderer contract files ({len(renderer)}): {renderer}", file=sys.stderr)
         raw = read_timings("tests/.pest/shards.json").get("timings", {})
         seed = {name.casefold(): value for name, value in raw.items()} if isinstance(raw, dict) else {}
         weights = estimates(files, seed, read_timings(sys.argv[2]))
