@@ -80,8 +80,6 @@ final readonly class RecordEventParticipantCheckInAction
 
         return DB::transaction(function () use ($registrationClass, $event, $participant, $staff, $occurrenceId, $sessionId): array {
             EventWriteGuard::findOrFail($event, lockForUpdate: true);
-            $passId = null;
-
             if ($sessionId !== null) {
                 $sessionOccurrenceId = $event->sessions()->whereKey($sessionId)->value('event_occurrence_id');
 
@@ -92,17 +90,14 @@ final readonly class RecordEventParticipantCheckInAction
                 $occurrenceId = $sessionOccurrenceId;
             }
 
-            if ($occurrenceId !== null) {
-                if (! $event->occurrences()->whereKey($occurrenceId)->exists()) {
-                    throw new InvalidArgumentException('The selected occurrence does not belong to this event.');
-                }
+            if ($occurrenceId !== null && ! $event->occurrences()->whereKey($occurrenceId)->exists()) {
+                throw new InvalidArgumentException('The selected occurrence does not belong to this event.');
+            }
 
-                $passId = ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId);
+            $passId = ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId);
 
-                if ($passId !== null) {
-                    Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
-                }
-
+            if ($passId !== null) {
+                Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
             }
 
             $participant = $participant->newQuery()->whereKey($participant->getKey())->lockForUpdate()->firstOrFail();
@@ -111,7 +106,7 @@ final readonly class RecordEventParticipantCheckInAction
                 throw new InvalidArgumentException('The selected participant does not belong to this event.');
             }
 
-            if ($passId !== null && ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId) !== $passId) {
+            if (ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId) !== $passId) {
                 throw new InvalidArgumentException('The participant pass changed during check-in.');
             }
 
