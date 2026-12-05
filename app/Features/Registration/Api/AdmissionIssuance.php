@@ -35,6 +35,7 @@ interface AdmissionIssuance
         string $ticketTypeId,
         array $participant,
         string $actorId,
+        string $requestId,
         string $paymentState = 'confirmed',
         string $paymentMethod = 'cash',
         ?string $paymentReference = null,

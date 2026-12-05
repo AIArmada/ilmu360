@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Registration\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Events\Features\Commerce\Actions\ManageOfflineAdmissionAction;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionReceipt;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use App\Features\Registration\Api\AdmissionIssuance;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
@@ -24,7 +24,7 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
     use AsAction;
 
     public function __construct(
-        private ManageOfflineAdmissionAction $admissions,
+        private OfflineAdmissionService $admissions,
         private ParticipationAttribution $attribution,
         private ConfirmOfflineAdmissionAction $confirmAdmission,
     ) {}
@@ -38,12 +38,13 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
         string $ticketTypeId,
         array $participant,
         string $actorId,
+        string $requestId,
         string $paymentState = 'confirmed',
         string $paymentMethod = 'cash',
         ?string $paymentReference = null,
         ?string $notes = null,
     ): array {
-        foreach ([$eventId, $ticketTypeId, $actorId] as $id) {
+        foreach ([$eventId, $ticketTypeId, $actorId, $requestId] as $id) {
             if (! Str::isUuid($id)) {
                 throw new InvalidArgumentException('Invalid offline admission identifier.');
             }
@@ -65,6 +66,7 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
             ticketTypeId: $ticketTypeId,
             participant: $participant,
             actor: $actor,
+            requestId: $requestId,
             paymentState: $paymentState,
             method: $method,
             paymentReference: $paymentReference,
@@ -86,6 +88,7 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
                     ],
                 );
             },
+            evidenceFingerprint: $this->evidenceFingerprint($participant),
         ))->toArray();
     }
 
@@ -99,6 +102,18 @@ final readonly class IssueOfflineAdmissionAction implements AdmissionIssuance
         ?string $notes = null,
     ): array {
         return $this->confirmAdmission->confirm($eventId, $orderId, $actorId, $paymentMethod, $paymentReference, $notes);
+    }
+
+    /** @param  array<string, mixed>  $participant */
+    private function evidenceFingerprint(array $participant): string
+    {
+        $metadata = $participant['metadata'] ?? [];
+        if (is_array($metadata)) {
+            data_forget($metadata, 'event_checkout.agreement.accepted_at');
+            data_forget($metadata, 'event_checkout.identity_document.value_encrypted');
+        }
+
+        return hash_hmac('sha256', json_encode($metadata, JSON_THROW_ON_ERROR), (string) config('app.key'));
     }
 
     /**

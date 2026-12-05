@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Registration\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Events\Features\Commerce\Actions\ManageOfflineAdmissionAction;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
 use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionReceipt;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionService;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -17,7 +17,7 @@ use InvalidArgumentException;
 
 final readonly class ConfirmOfflineAdmissionAction
 {
-    public function __construct(private ManageOfflineAdmissionAction $admissions) {}
+    public function __construct(private OfflineAdmissionService $admissions) {}
 
     /** @return array{order_id: string, registration_id: string, pass_ids: list<string>, amount: int, currency: string} */
     public function confirm(

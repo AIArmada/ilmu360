@@ -173,13 +173,13 @@ it('rejects malformed offline admission identifiers', function (): void {
         [$event->getKey(), 'invalid', $organizer->getKey()],
         [$event->getKey(), $ticket->getKey(), 'invalid'],
     ] as [$eventId, $ticketId, $actorId]) {
-        expect(fn () => $action->issue($eventId, $ticketId, ['name' => 'Invalid'], $actorId))
+        expect(fn () => $action->issue($eventId, $ticketId, ['name' => 'Invalid'], $actorId, (string) Str::uuid()))
             ->toThrow(InvalidArgumentException::class);
     }
 
     expect(fn () => $action->issue($event->getKey(), $ticket->getKey(), [
         'name' => 'Invalid', 'participant_id' => 'invalid',
-    ], $organizer->getKey()))->toThrow(InvalidArgumentException::class)
+    ], $organizer->getKey(), (string) Str::uuid()))->toThrow(InvalidArgumentException::class)
         ->and(Registration::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
 });
 
@@ -220,4 +220,22 @@ it('settles complimentary offline admissions without inventing a payment', funct
         ->and($registration->status)->toBeInstanceOf(Confirmed::class)
         ->and($registration->passes()->count())->toBe(1)
         ->and($ticket->fresh()->getTotalAvailable())->toBe(2);
+});
+
+it('replays the same offline request without creating another order registration or pass', function (): void {
+    $organizer = User::factory()->create();
+    ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
+    $action = app(App\Features\Registration\Api\AdmissionIssuance::class);
+    $requestId = (string) Str::uuid();
+    $participant = ['name' => 'Replay Participant'];
+    $first = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
+    $replayed = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
+
+    expect($replayed)->toBe($first)
+        ->and(Registration::query()->where('event_id', $event->id)->where('source', 'offline_admission')->count())->toBe(1)
+        ->and(Order::query()->findOrFail($first['order_id'])->payments()->count())->toBe(1)
+        ->and($ticket->fresh()->getTotalAvailable())->toBe(2);
+
+    expect(fn () => $action->issue($event->id, $ticket->id, ['name' => 'Different participant'], $organizer->id, $requestId))
+        ->toThrow(InvalidArgumentException::class, 'This admission request ID was already used with different inputs.');
 });
