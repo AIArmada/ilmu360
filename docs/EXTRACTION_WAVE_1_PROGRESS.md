@@ -36,4 +36,6 @@ Target: Ilmu360 refactor.
 - Exact-ref consumer caller audit found two missed public UI paths: invitation preview now uses the canonical verified-identity snapshot and mapped role resolver; super-admin initial ownership delegates to bootstrapOwner under the existing subject lock and gate. UI acceptance and initial-owner regression coverage added.
 - Commerce candidate `21ef3466` passed the dedicated PostgreSQL concurrency job (5 membership tests, 36 assertions), PHPStan, Pint, Rector and Dune. Prior consumer candidate `cda4ffa9` passed PHPStan, Pint, Rector, namespace, targeted integration and Chromium smoke; the consumer UI correction requires fresh validation.
 
+- Retain the style bot's Rector correction on invitation preview; bot-authored revision `c692a86b` had `action_required` without jobs. Normalize pending-recipient lookups through the same registered channel as invitation creation; invalid recipients and unregistered channels fail closed. Extend the existing invitation boundary regression for case, whitespace and invalid inputs.
+
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.

@@ -321,6 +321,9 @@ it('writes the invitation lifecycle through the invitation boundary', function (
         ->and($invited->role)->toBe('admin')
         ->and($invited->isValid)->toBeTrue()
         ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'boundary-invitee@example.com'))->toBeTrue()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, ' BOUNDARY-INVITEE@example.com '))->toBeTrue()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'invalid-email'))->toBeFalse()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, 'unregistered-channel', 'boundary-invitee@example.com'))->toBeFalse()
         ->and(fn () => $invitations->invite(
             MemberSubjectType::Institution,
             $institutionId,

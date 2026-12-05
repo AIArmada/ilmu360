@@ -15,6 +15,7 @@ use AIArmada\Membership\Exceptions\InvalidInvitationException;
 use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
 use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use App\Features\Membership\Api\MembershipInvitationDetail;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class MembershipInvitationsService implements MembershipInvitations
@@ -33,6 +35,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         private InviteMemberAction $inviteMember,
         private AcceptInvitationAction $acceptInvitation,
         private RevokeInvitationAction $revokeInvitation,
+        private InvitationChannelManager $channels,
     ) {}
 
     public function find(string $invitationId): ?MembershipInvitationDetail
@@ -105,9 +108,15 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             return false;
         }
 
+        try {
+            $normalizedRecipient = $this->channels->channel($channel)->normalize($recipient);
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+
         return $this->pendingQuery($subjectType, $subjectId)
             ->where('channel', $channel)
-            ->where('recipient', $recipient)
+            ->where('recipient', $normalizedRecipient)
             ->exists();
     }
 
