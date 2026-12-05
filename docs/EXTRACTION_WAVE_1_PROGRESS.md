@@ -61,3 +61,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Wave 4: primary organizer, event locations, escalation recording and change-announcement persistence delegate to Commerce; occurrence/space deletion and seat-map lifecycle remain.
 
 - Candidate 5ae45419 corrects three upstream PHPStan errors and the identified Communications and Events feature boundaries. Consumer CI on a90a7a30 was action_required; the new candidate must still run full quality and runtime checks. No merge before all 18 gates are satisfied.
+
+- Wave 4: Venue-space deletion guard and atomic facility cleanup are now package-owned. Removed the local pre-delete guard and redundant transaction. The candidate base migration adds a restrictive space reference FK, so concurrent attachments cannot create dangling locations. Existing host institution cleanup remains in its observer. PostgreSQL rebuild and runtime verification are pending.
