@@ -4,8 +4,10 @@ import math
 import os
 import re
 import statistics
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -141,11 +143,107 @@ def collect_reports(directory, files):
     return {path: round(seconds, 6) for path, seconds in sorted(timings.items())}
 
 
+def worker_configuration(source, destination, token, database):
+    ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
+    tree = ET.parse(source)
+    root = tree.getroot()
+    root.set("cacheResult", "false")
+    root.set("cacheDirectory", f".phpunit.cache/worker_{token}")
+    settings = root.find("php")
+    if settings is None:
+        raise ValueError("Missing PHPUnit environment configuration")
+    values = {
+        "DB_DATABASE": database,
+        "TEST_TOKEN": str(token),
+        "APP_CONFIG_CACHE": f"bootstrap/cache/config.testing_{token}.php",
+        "APP_EVENTS_CACHE": f"bootstrap/cache/events.testing_{token}.php",
+        "APP_ROUTES_CACHE": f"bootstrap/cache/routes.testing_{token}.php",
+        "VIEW_COMPILED_PATH": f"storage/framework/views/testing_{token}",
+    }
+    for tag in ("server", "env"):
+        for name, value in values.items():
+            matches = [entry for entry in settings.findall(tag) if entry.get("name") == name]
+            if len(matches) > 1:
+                raise ValueError(f"Duplicate PHPUnit {tag} setting: {name}")
+            entry = matches[0] if matches else ET.SubElement(settings, tag, {"name": name})
+            entry.set("value", value)
+            if tag == "env":
+                entry.set("force", "true")
+    tree.write(destination, encoding="utf-8", xml_declaration=True)
+
+
+def combine_reports(reports, destination):
+    combined = ET.Element("testsuites")
+    for report in reports:
+        root = ET.parse(report).getroot()
+        if root.tag == "testsuite":
+            combined.append(root)
+        elif root.tag == "testsuites":
+            combined.extend(root.findall("testsuite"))
+        else:
+            raise ValueError(f"Invalid JUnit report: {report}")
+    if not len(combined):
+        raise ValueError("No JUnit test suites found")
+    for attribute in ("tests", "assertions", "failures", "errors", "skipped"):
+        combined.set(attribute, str(sum(int(suite.get(attribute, "0")) for suite in combined)))
+    combined.set("time", str(sum(float(suite.get("time", "0")) for suite in combined)))
+    ET.ElementTree(combined).write(destination, encoding="utf-8", xml_declaration=True)
+
+
+def create_worker_database(database):
+    container = os.environ.get("POSTGRES_CONTAINER")
+    if not container or os.environ.get("DB_DATABASE") != "ilmu360_test":
+        raise ValueError("Parallel CI workers require the disposable PostgreSQL service")
+    if not re.fullmatch(r"ilmu360_test_test_[1-4]", database):
+        raise ValueError("Invalid worker database name")
+    subprocess.run(["docker", "exec", container, "psql", "-v", "ON_ERROR_STOP=1",
+                    "-U", "postgres", "-d", "ilmu360_test", "-c",
+                    f'CREATE DATABASE "{database}"'], check=True)
+
+
+def run_workers(shard, weights, workers, destination):
+    assignments = balance(shard, weights, min(workers, len(shard)))
+    configs = []
+    with TemporaryDirectory(prefix="ilmu360-pest-") as directory:
+        reports = []
+        commands = []
+        try:
+            for token, files in enumerate(assignments, 1):
+                database = f"ilmu360_test_test_{token}"
+                create_worker_database(database)
+                config = Path(f".phpunit-shard-worker-{token}.xml")
+                if config.exists():
+                    raise ValueError(f"Refusing to overwrite {config}")
+                configs.append(config)
+                worker_configuration("phpunit.xml", config, token, database)
+                report = Path(directory) / f"worker-{token}.xml"
+                reports.append(report)
+                commands.append(["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
+                                 "--configuration", str(config), "--log-junit", str(report), *files])
+                print(f"Worker {token}: {len(files)} files, database {database}, "
+                      f"estimated {sum(weights[path] for path in files):.1f}s", flush=True)
+            with ThreadPoolExecutor(max_workers=len(commands)) as pool:
+                statuses = list(pool.map(lambda command: subprocess.run(command, check=False).returncode,
+                                         commands))
+            if all(report.is_file() for report in reports):
+                combine_reports(reports, destination)
+            else:
+                print("A worker did not produce JUnit output", file=sys.stderr)
+                return 1
+            return 1 if any(status != 0 for status in statuses) else 0
+        finally:
+            for config in configs:
+                config.unlink(missing_ok=True)
+
+
 def self_test():
     files = [f"tests/Feature/{i:02d}Test.php" for i in range(36)]
     weights = {path: float(i + 1) for i, path in enumerate(files)}
     plan = balance(files, weights)
     assert len(plan) == SHARDS and plan == balance(files, weights)
+    for shard in plan:
+        workers = balance(shard, weights, min(2, len(shard)))
+        validate(workers, shard, len(workers))
     totals = [sum(weights[path] for path in shard) for shard in plan]
     assert max(totals) - min(totals) <= max(weights.values())
     assert estimates(files, {}, {})[files[0]] == 5
@@ -178,6 +276,17 @@ def self_test():
         collected = collect_reports(directory, files)
         assert set(collected) == set(files)
         assert sum(collected.values()) == 63
+        source = Path(directory) / "phpunit.xml"
+        source.write_text('<phpunit><php><env name="DB_DATABASE" value="ilmu360_test" force="true"/>'
+                          '<server name="DB_DATABASE" value="ilmu360_test"/></php></phpunit>')
+        config = Path(directory) / "worker.xml"
+        worker_configuration(source, config, 2, "ilmu360_test_test_2")
+        parsed = ET.parse(config).getroot()
+        assert parsed.find("./php/env[@name='DB_DATABASE']").get("value") == "ilmu360_test_test_2"
+        assert parsed.find("./php/server[@name='TEST_TOKEN']").get("value") == "2"
+        merged = Path(directory) / "merged.xml"
+        combine_reports([Path(directory) / str(i) / "pest-results.xml" for i in range(SHARDS)], merged)
+        assert len(ET.parse(merged).getroot().findall(".//testcase")) == len(files)
     print("Shard planner self-tests passed", file=sys.stderr)
 
 
@@ -204,19 +313,22 @@ def main():
         plan = balance(files, weights)
         for i, shard in enumerate(plan, 1):
             print(f"Shard {i}: {len(shard)} files, estimated {sum(weights[p] for p in shard):.1f}s", file=sys.stderr)
-        print("plan=" + json.dumps(plan, separators=(",", ":")))
+        print("plan=" + json.dumps({"shards": plan, "weights": weights}, separators=(",", ":")))
     elif command == "run":
-        plan = json.loads(os.environ["SHARD_PLAN"])
+        payload = json.loads(os.environ["SHARD_PLAN"])
+        plan, weights = payload["shards"], payload["weights"]
         validate(plan, files)
+        if set(weights) != set(files) or any(positive(value) is None for value in weights.values()):
+            raise ValueError("Invalid shard timing weights")
         index, workers = map(int, sys.argv[2:4])
         if not 1 <= index <= SHARDS or workers not in (1, 2, 4):
             raise ValueError("Invalid shard or worker count")
         shard = plan[index - 1]
         args = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
                 "--log-junit", sys.argv[4]]
-        if workers > 1:
-            args += ["--parallel", f"--processes={workers}"]
         print(f"Running {len(shard)} files in shard {index}/{SHARDS} with {workers} worker(s)", flush=True)
+        if workers > 1:
+            sys.exit(run_workers(shard, weights, workers, sys.argv[4]))
         os.execv(args[0], args + shard)
     elif command == "collect":
         timings = collect_reports(sys.argv[2], files)
