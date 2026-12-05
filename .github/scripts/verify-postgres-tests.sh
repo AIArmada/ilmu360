@@ -17,3 +17,19 @@ fi
 
 printf 'PostgreSQL version=%s data_directory=%s storage=%s\n' "$version" "$data_dir" "$storage"
 docker exec "$container" df -h "$data_dir"
+
+for setting in "fsync = off" "synchronous_commit = off" "full_page_writes = off" "checkpoint_timeout = '1h'"; do
+    query "ALTER SYSTEM SET $setting"
+done
+query 'SELECT pg_reload_conf()' | grep -qx t
+
+for attempt in {1..20}; do
+    actual=$(query "SELECT string_agg(name || '=' || setting, ',' ORDER BY name) FROM pg_settings WHERE name IN ('fsync','synchronous_commit','full_page_writes','checkpoint_timeout')")
+    if [[ "$actual" == "checkpoint_timeout=3600,fsync=off,full_page_writes=off,synchronous_commit=off" ]]; then
+        echo "Ephemeral PostgreSQL settings: $actual"
+        exit 0
+    fi
+    sleep 0.25
+done
+echo "PostgreSQL did not apply CI settings: $actual" >&2
+exit 1
