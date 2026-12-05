@@ -231,7 +231,12 @@ it('replays the same offline request without creating another order registration
     $first = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
     $replayed = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
 
-    expect($replayed)->toBe($first)
+    app(\AIArmada\Events\Contracts\RegistrationServiceInterface::class)->complete($first['registration_id']);
+    $completedReplay = $action->issue($event->id, $ticket->id, $participant, $organizer->id, $requestId);
+
+    expect($completedReplay)->toBe($first)
+        ->and(Registration::query()->findOrFail($first['registration_id'])->status->getValue())->toBe('completed')
+        ->and($replayed)->toBe($first)
         ->and(Registration::query()->where('event_id', $event->id)->where('source', 'offline_admission')->count())->toBe(1)
         ->and(Order::query()->findOrFail($first['order_id'])->payments()->count())->toBe(1)
         ->and($ticket->fresh()->getTotalAvailable())->toBe(2)

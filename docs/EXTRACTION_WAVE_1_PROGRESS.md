@@ -117,3 +117,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Removed the two stale architecture exceptions for offline order metadata and ticket seating-option writes. Pinned Commerce `6cbd87e82dd3b699d4316d7b1a82b4ed6faf094c` with explicit seat-map transfer and replay-safe event admission configuration. Fresh CI pending.
 
 - Offline admission caller supplies a mandatory request UUID; Livewire locks it and rotates only after successful issuance. Consumer passes an HMAC of stable agreement/identity evidence (excludes fresh timestamp and ciphertext) and resolves the conditionally bound public service. Added replay and conflicting-input regression, updated exact known callers. Pin Commerce `73f3ccbebd40169019d3fe20db4284ae215e8ad4`. Exact CI pending.
+
+- Extended offline admission replay coverage through registration completion; the same request must preserve the completed lifecycle and existing receipt. Pinned Commerce `94676f61f655371c2a6bf7e8959d9ad8844f9ff0`, including stale seat attachment protection and dedicated PostgreSQL contention coverage. CI pending.
