@@ -20,9 +20,7 @@ final readonly class SpatialAddressQuery
 {
     public function isPostgisActive(ConnectionInterface $connection): bool
     {
-        return $connection instanceof Connection
-            && $connection->getDriverName() === 'pgsql'
-            && config('addressing.features.spatial.postgis') === true;
+        return config('addressing.features.spatial.postgis') === true;
     }
 
     /**
@@ -142,7 +140,6 @@ final readonly class SpatialAddressQuery
             return;
         }
 
-        $driver = $connection instanceof Connection ? $connection->getDriverName() : null;
         $box = GeoDistance::boundingBox($lat, $lng, (float) $radiusKm);
         $distanceBindings = GeoDistance::haversineBindings($lat, $lng);
 
@@ -151,8 +148,8 @@ final readonly class SpatialAddressQuery
             ->whereNotNull("{$addressesAlias}.longitude")
             ->whereBetween("{$addressesAlias}.latitude", [$box['min_lat'], $box['max_lat']])
             ->whereBetween("{$addressesAlias}.longitude", [$box['min_lng'], $box['max_lng']])
-            ->addSelect(SpatialAddressSql::haversineDistance($addressesAlias, $driver))
-            ->whereRaw(SpatialAddressSql::haversineWithin($addressesAlias, $driver), [...$distanceBindings, $radiusKm])
+            ->addSelect(SpatialAddressSql::haversineDistance($addressesAlias))
+            ->whereRaw(SpatialAddressSql::haversineWithin($addressesAlias), [...$distanceBindings, $radiusKm])
             ->orderBy('distance_km');
         $query->getQuery()->addBinding($distanceBindings, 'select');
     }
@@ -190,11 +187,10 @@ final readonly class SpatialAddressQuery
             return;
         }
 
-        $driver = $connection instanceof Connection ? $connection->getDriverName() : null;
         $distanceBindings = GeoDistance::haversineBindings($lat, $lng);
 
         $query
-            ->addSelect(SpatialAddressSql::haversineDistance($addressesAlias, $driver, nullable: true))
+            ->addSelect(SpatialAddressSql::haversineDistance($addressesAlias, nullable: true))
             ->orderBy(SpatialAddressSql::missingCoordinates($addressesAlias, postgis: false))
             ->orderBy('distance_km');
         $query->getQuery()->addBinding($distanceBindings, 'select');
@@ -313,7 +309,7 @@ final readonly class SpatialAddressQuery
             throw new InvalidArgumentException('Polygon spatial queries require an active database connection.');
         }
 
-        SpatialLocation::requireEnabled($connection, 'postgis');
+        SpatialLocation::requireEnabled('postgis');
 
         $normalizedWkt = $this->normalizePolygonWkt($wkt);
         if ($normalizedWkt === null) {
@@ -419,7 +415,6 @@ final readonly class SpatialAddressQuery
             })
             ->leftJoin("{$addressesTable} as institution_addresses", 'institution_addresses.id', '=', 'institution_addressables.address_id');
 
-        $driver = $connection instanceof Connection ? $connection->getDriverName() : null;
         $latitudeExpression = SpatialAddressSql::eventCoordinate($effectiveVenueSql, $venueExistsSql, $grammar, 'latitude');
         $longitudeExpression = SpatialAddressSql::eventCoordinate($effectiveVenueSql, $venueExistsSql, $grammar, 'longitude');
         $box = GeoDistance::boundingBox($lat, $lng, (float) $radiusKm);
@@ -428,11 +423,11 @@ final readonly class SpatialAddressQuery
         $query
             ->whereNotNull($latitudeExpression)
             ->whereNotNull($longitudeExpression)
-            ->whereRaw(SpatialAddressSql::coordinateBounds($latitudeExpression, $driver), [$box['min_lat'], $box['max_lat']])
-            ->whereRaw(SpatialAddressSql::coordinateBounds($longitudeExpression, $driver), [$box['min_lng'], $box['max_lng']])
+            ->whereRaw(SpatialAddressSql::coordinateBounds($latitudeExpression), [$box['min_lat'], $box['max_lat']])
+            ->whereRaw(SpatialAddressSql::coordinateBounds($longitudeExpression), [$box['min_lng'], $box['max_lng']])
             ->select($columns ?? ["{$eventsTable}.*"])
-            ->addSelect(SpatialAddressSql::eventHaversineDistance($latitudeExpression, $longitudeExpression, $driver))
-            ->whereRaw(SpatialAddressSql::eventHaversineWithin($latitudeExpression, $longitudeExpression, $driver), [...$distanceBindings, $radiusKm])
+            ->addSelect(SpatialAddressSql::eventHaversineDistance($latitudeExpression, $longitudeExpression))
+            ->whereRaw(SpatialAddressSql::eventHaversineWithin($latitudeExpression, $longitudeExpression), [...$distanceBindings, $radiusKm])
             ->orderBy('distance_km', 'asc');
         $query->getQuery()->addBinding($distanceBindings, 'select');
     }
@@ -501,7 +496,7 @@ final readonly class SpatialAddressQuery
             throw new InvalidArgumentException('Polygon spatial queries require an active database connection.');
         }
 
-        SpatialLocation::requireEnabled($connection, 'postgis');
+        SpatialLocation::requireEnabled('postgis');
 
         $normalizedWkt = $this->normalizePolygonWkt($wkt);
         if ($normalizedWkt === null) {
