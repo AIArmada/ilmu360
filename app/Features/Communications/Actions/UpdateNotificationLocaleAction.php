@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Actions;
 
-use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
-use App\Shared\Auth\UserMorphType;
+use AIArmada\Communications\Features\RecipientRouting\Actions\UpdateRecipientLocale;
+use App\Shared\Auth\AccountDirectory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
@@ -13,9 +14,7 @@ final readonly class UpdateNotificationLocaleAction
 {
     use AsAction;
 
-    public function __construct(
-        private UserMorphType $userMorphType,
-    ) {}
+    public function __construct(private AccountDirectory $accounts, private UpdateRecipientLocale $updateLocale) {}
 
     public function handle(string $accountId, string $locale): void
     {
@@ -23,12 +22,9 @@ final readonly class UpdateNotificationLocaleAction
             return;
         }
 
-        CommunicationPreference::query()
-            ->where('recipient_type', $this->userMorphType->morphClass())
-            ->where('recipient_id', $accountId)
-            ->whereNull('channel')
-            ->whereNull('category')
-            ->whereNull('scope_type')
-            ->update(['locale' => $locale]);
+        $account = $this->accounts->resolveNotifiable($accountId);
+        if ($account instanceof Model) {
+            $this->updateLocale->handle($account, $locale);
+        }
     }
 }
