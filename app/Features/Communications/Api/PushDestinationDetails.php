@@ -18,6 +18,7 @@ final readonly class PushDestinationDetails
         public string $timezone,
         public ?string $lastSeenAt,
     ) {}
+
     public function toPackageData(): PushDestinationData
     {
         return new PushDestinationData(
