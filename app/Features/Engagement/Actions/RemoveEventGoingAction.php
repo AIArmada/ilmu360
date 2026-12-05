@@ -32,11 +32,11 @@ final readonly class RemoveEventGoingAction
     {
         return DB::transaction(function () use ($event, $user): array {
             $response = $this->engagement->cancelResponse($user, $event, responseType: 'going');
-            $deleted = $response !== null;
+            $deleted = $response instanceof \AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 
             $this->engagementCounter->recalculateResponses($event, 'going');
 
-            if ($response !== null) {
+            if ($response instanceof \AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData) {
                 $this->shareOutcomes->reverseResponse(
                     responseId: $response->id,
                     reason: 'going_removed',

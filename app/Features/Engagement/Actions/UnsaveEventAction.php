@@ -27,9 +27,9 @@ final readonly class UnsaveEventAction
     {
         return DB::transaction(function () use ($event, $user): UnsaveEventResult {
             $bookmark = $this->engagement->removeBookmark($user, $event);
-            $removed = $bookmark !== null;
+            $removed = $bookmark instanceof \AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData;
 
-            if ($bookmark !== null) {
+            if ($bookmark instanceof \AIArmada\Engagement\Features\Interactions\Data\RemovedInteractionData) {
                 $this->shareOutcomes->reverseBookmark(
                     bookmarkId: $bookmark->id,
                     reason: 'save_removed',
