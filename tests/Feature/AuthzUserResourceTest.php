@@ -155,9 +155,8 @@ it('displays protected ownership without exposing a direct demotion command', fu
         ->assertSee('Ownership cannot be removed or downgraded directly.')
         ->assertDontSee('Replacement role');
 
-    expect(method_exists($component->instance(), 'applyProtectedScopedRole'))->toBeFalse();
-
-    expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'owner'))->toBeTrue()
+    expect(method_exists($component->instance(), 'applyProtectedScopedRole'))->toBeFalse()
+        ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'owner'))->toBeTrue()
         ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'editor'))->toBeFalse()
         ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $other->getKey(), 'owner'))->toBeTrue();
 });
