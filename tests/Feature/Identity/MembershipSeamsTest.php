@@ -399,7 +399,6 @@ it('enforces single ownership directly in each host membership pivot', function 
         $subjectKey => $subject->getKey(),
         'user_id' => $secondUser->getKey(),
         'role' => $role,
-    ])))->toThrow(UniqueConstraintViolationException::class);
-
-    expect(DB::table($table)->where($subjectKey, $subject->getKey())->where('role', $role)->count())->toBe(1);
+    ])))->toThrow(UniqueConstraintViolationException::class)
+        ->and(DB::table($table)->where($subjectKey, $subject->getKey())->where('role', $role)->count())->toBe(1);
 })->with(['institution', 'person', 'reference', 'event']);
