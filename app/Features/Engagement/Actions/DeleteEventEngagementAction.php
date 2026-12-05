@@ -4,29 +4,24 @@ declare(strict_types=1);
 
 namespace App\Features\Engagement\Actions;
 
-use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
-use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Engagement\Enums\BookmarkStatus;
+use AIArmada\Engagement\Features\Interactions\Actions\DeleteSubjectEngagementAction;
 use App\Features\Engagement\Api\EventEngagementDeletion;
+use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
-/**
- * Deletes the active event bookmarks and all event-going responses.
- *
- * Package model queries preserve the configured tables and owner scopes.
- */
 final readonly class DeleteEventEngagementAction implements EventEngagementDeletion
 {
-    public function deleteForEvent(string $eventId, string $eventMorphType): void
-    {
-        Bookmark::query()
-            ->where('bookmarkable_type', $eventMorphType)
-            ->where('bookmarkable_id', $eventId)
-            ->active()
-            ->delete();
+    public function __construct(
+        private DeleteSubjectEngagementAction $deletion,
+    ) {}
 
-        Response::query()
-            ->where('respondable_type', $eventMorphType)
-            ->where('respondable_id', $eventId)
-            ->where('response_type', 'going')
-            ->delete();
+    public function deleteForEvent(Model $event): void
+    {
+        if ($event->getMorphClass() !== 'event') {
+            throw new InvalidArgumentException('Event engagement deletion requires an event.');
+        }
+
+        $this->deletion->execute($event, BookmarkStatus::Active, 'going');
     }
 }
