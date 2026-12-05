@@ -253,3 +253,19 @@ it('keeps the first selected primary name and uses the host default language', f
     expect($first->fresh()->language_code)->toBe('ms')
         ->and($first->fresh()->is_primary)->toBeTrue();
 });
+
+it('preserves affiliation roles on retained records and removes them on detach', function (): void {
+    $person = Person::factory()->create();
+    $institution = Institution::factory()->create();
+    $action = app(SyncPersonAffiliationsAction::class);
+    $id = $action->attach($person, (string) $institution->getKey(), ['position' => 'Original', 'is_primary' => true]);
+    $role = AffiliationRole::query()->create(['affiliation_id' => $id, 'role_name' => 'Teacher']);
+
+    $action->handle($person, [['institution_id' => (string) $institution->getKey(), 'position' => 'Edited']]);
+
+    expect(Affiliation::query()->findOrFail($id)->position)->toBe('Edited')
+        ->and($role->fresh())->not->toBeNull();
+
+    expect($action->detach($person, [(string) $institution->getKey()]))->toBe(1)
+        ->and($role->fresh())->toBeNull();
+});
