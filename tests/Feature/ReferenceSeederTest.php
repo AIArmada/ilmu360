@@ -19,7 +19,7 @@ it('seeds embedded production references with authors as person links', function
     $reference = Reference::query()->where('slug', 'al-fiqh-al-manhaji')->first();
 
     expect($reference)->not->toBeNull()
-        ->and((string) $reference?->status)->toBe('verified')
+        ->and($reference?->status->value)->toBe('verified')
         ->and($reference?->year)->toBeNull()
         ->and($reference?->published_at)->not->toBeNull()
         ->and($reference?->slug)->toBe('al-fiqh-al-manhaji')

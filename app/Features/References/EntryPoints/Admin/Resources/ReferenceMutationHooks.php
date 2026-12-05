@@ -149,7 +149,7 @@ final readonly class ReferenceMutationHooks implements AdminMutationHooks
             return $defaults;
         }
 
-        $defaults['status'] = $record->status;
+        $defaults['status'] = $record->status->value;
         $defaults['clear_front_cover'] = false;
         $defaults['clear_back_cover'] = false;
         $defaults['clear_gallery'] = false;
