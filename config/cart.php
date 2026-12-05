@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 return [
     'database' => [
-        'json_column_type' => env('CART_JSON_COLUMN_TYPE', 'jsonb'),
         'table' => env('CART_DB_TABLE', 'carts'),
         'conditions_table' => env('CART_CONDITIONS_TABLE', 'conditions'),
         'tables' => [

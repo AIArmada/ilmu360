@@ -9,7 +9,6 @@ use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Addressing\Support\GeoDistance;
 use AIArmada\Addressing\Support\SpatialLocation;
 use Illuminate\Contracts\Database\Query\Expression;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -123,10 +122,9 @@ final readonly class SpatialAddressQuery
         SpatialLocation::validateCoordinates($lat, $lng);
 
         $radiusKm = max(1, $radiusKm);
-        $connection = $query->getConnection();
         [, $addressesAlias] = $this->joinPrimaryAddress($query, $ownerTable, $ownerKeyColumn, $morphType, $aliasPrefix, false, $columns);
 
-        if ($this->isPostgisActive($connection)) {
+        if ($this->isPostgisActive()) {
             $radiusMeters = $radiusKm * 1000.0;
 
             $query
@@ -173,10 +171,9 @@ final readonly class SpatialAddressQuery
     ): void {
         SpatialLocation::validateCoordinates($lat, $lng);
 
-        $connection = $query->getConnection();
         [, $addressesAlias] = $this->joinPrimaryAddress($query, $ownerTable, $ownerKeyColumn, $morphType, $aliasPrefix, true, $columns);
 
-        if ($this->isPostgisActive($connection)) {
+        if ($this->isPostgisActive()) {
             $query
                 ->addSelect(SpatialAddressSql::postgisDistance($addressesAlias, nullable: true))
                 ->orderBy(SpatialAddressSql::missingCoordinates($addressesAlias, postgis: true))
@@ -260,8 +257,7 @@ final readonly class SpatialAddressQuery
 
         $addressablesTable = AddressingTableResolver::resolve('addressables');
         $addressesTable = AddressingTableResolver::resolve('addresses');
-        $connection = $query->getConnection();
-        $isPostgis = $this->isPostgisActive($connection);
+        $isPostgis = $this->isPostgisActive();
 
         $query->whereExists(function ($subQuery) use ($addressablesTable, $addressesTable, $ownerTable, $ownerKeyColumn, $morphType, $isPostgis, $west, $south, $east, $north): void {
             $subQuery
@@ -303,11 +299,6 @@ final readonly class SpatialAddressQuery
         string $morphType,
         string $wkt,
     ): void {
-        $connection = $query->getConnection();
-        if (! $connection instanceof Connection) {
-            throw new InvalidArgumentException('Polygon spatial queries require an active database connection.');
-        }
-
         SpatialLocation::requireEnabled('postgis');
 
         $normalizedWkt = $this->normalizePolygonWkt($wkt);
@@ -365,7 +356,7 @@ final readonly class SpatialAddressQuery
         $connection = $query->getConnection();
         $grammar = $query->getQuery()->getGrammar();
 
-        if ($this->isPostgisActive($connection)) {
+        if ($this->isPostgisActive()) {
             $nearbyOwners = $connection->table("{$addressesTable} as nearby_addresses")
                 ->join("{$addressablesTable} as nearby_addressables", 'nearby_addressables.address_id', '=', 'nearby_addresses.id')
                 ->where('nearby_addressables.is_primary', true)
@@ -452,7 +443,7 @@ final readonly class SpatialAddressQuery
 
         $addressablesTable = AddressingTableResolver::resolve('addressables');
         $addressesTable = AddressingTableResolver::resolve('addresses');
-        $isPostgis = $this->isPostgisActive($query->getConnection());
+        $isPostgis = $this->isPostgisActive();
 
         $constrainAddress = static function ($subQuery) use ($addressesTable, $isPostgis, $west, $south, $east, $north): void {
             if ($isPostgis) {
@@ -490,11 +481,6 @@ final readonly class SpatialAddressQuery
         string $venueMorphType,
         string $institutionMorphType,
     ): void {
-        $connection = $query->getConnection();
-        if (! $connection instanceof Connection) {
-            throw new InvalidArgumentException('Polygon spatial queries require an active database connection.');
-        }
-
         SpatialLocation::requireEnabled('postgis');
 
         $normalizedWkt = $this->normalizePolygonWkt($wkt);
@@ -526,7 +512,7 @@ final readonly class SpatialAddressQuery
 
         $probe = AddressArea::query();
 
-        if (! $this->isPostgisActive($probe->getConnection())) {
+        if (! $this->isPostgisActive()) {
             return $probe->getModel()->newCollection();
         }
 

@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Grammars\PostgresGrammar;
 use Illuminate\Database\Query\Processors\PostgresProcessor;
-use Illuminate\Database\SQLiteConnection;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class);
@@ -224,20 +223,19 @@ it('builds PostGIS dual-owner ST_DWithin, ST_MakeEnvelope, and ST_GeomFromText S
     expect($polygonEvents->toSql())->toContain('ST_GeomFromText(?, 4326)::geography');
 });
 
-it('falls back to GeoDistance Haversine and bounding-box SQL on sqlite connections', function (): void {
-    config()->set('database.connections.sqlite', ['driver' => 'sqlite', 'database' => ':memory:']);
+it('falls back to GeoDistance Haversine and bounding-box SQL when PostGIS is disabled', function (): void {
+    config()->set('addressing.features.spatial.postgis', false);
     $spatial = new SpatialAddressQuery;
-    $query = Institution::on('sqlite');
+    $query = makePostgresEloquentBuilder(Institution::class);
 
-    expect($query->getConnection())->toBeInstanceOf(SQLiteConnection::class)
-        ->and($spatial->isPostgisActive($query->getConnection()))->toBeFalse();
+    expect($spatial->isPostgisActive())->toBeFalse();
 
-    $spatial->applyPrimaryAddressNearby($query, 'institutions', 'id', 'institution', 3.1390, 101.6869, 10, 'sqlite_inst', ['institutions.*']);
+    $spatial->applyPrimaryAddressNearby($query, 'institutions', 'id', 'institution', 3.1390, 101.6869, 10, 'plain_inst', ['institutions.*']);
     $sql = strtolower($query->toSql());
     $box = GeoDistance::boundingBox(3.1390, 101.6869, 10.0);
 
     expect($sql)->not->toContain('st_dwithin')
-        ->and($sql)->toContain('sqlite_inst_addresses')
+        ->and($sql)->toContain('plain_inst_addresses')
         ->and($sql)->toContain('distance_km')
         ->and($query->getBindings())->toBe([
             3.1390,
@@ -255,7 +253,7 @@ it('falls back to GeoDistance Haversine and bounding-box SQL on sqlite connectio
             10,
         ]);
 
-    $boundsQuery = Institution::on('sqlite');
+    $boundsQuery = makePostgresEloquentBuilder(Institution::class);
     $spatial->applyPrimaryAddressWithinBounds($boundsQuery, 'institutions', 'id', 'institution', 101.5, 3.0, 101.8, 3.3);
     $boundsSql = strtolower($boundsQuery->toSql());
 
@@ -264,13 +262,13 @@ it('falls back to GeoDistance Haversine and bounding-box SQL on sqlite connectio
         ->and($boundsQuery->getBindings())->toBe(['institution', true, 3.0, 3.3, 101.5, 101.8]);
 });
 
-it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries on sqlite connections', function (): void {
-    config()->set('database.connections.sqlite', ['driver' => 'sqlite', 'database' => ':memory:']);
+it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries when PostGIS is disabled', function (): void {
+    config()->set('addressing.features.spatial.postgis', false);
     $spatial = new SpatialAddressQuery;
     $effectiveVenue = PrimaryLocationSql::effectiveVenue('events');
     $venueExists = PrimaryLocationSql::venueExists('events', 'venues');
 
-    $nearbyEvents = Event::on('sqlite');
+    $nearbyEvents = makePostgresEloquentBuilder(Event::class);
     $spatial->applyEventNearby(
         $nearbyEvents,
         3.1390,
@@ -290,7 +288,8 @@ it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries 
     expect($nearbySql)->not->toContain('st_dwithin')
         ->and($nearbySql)->toContain('venue_addresses')
         ->and($nearbySql)->toContain('institution_addresses')
-        ->and($nearbySql)->toContain('between cast(? as real) and cast(? as real)')
+        ->and($nearbySql)->toContain('least(1.0, greatest(-1.0,')
+        ->and($nearbySql)->toContain('between cast(? as double precision) and cast(? as double precision)')
         ->and($nearbyEvents->getBindings())->toBe([
             3.1390,
             101.6869,
@@ -309,7 +308,7 @@ it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries 
             20,
         ]);
 
-    $boundsEvents = Event::on('sqlite');
+    $boundsEvents = makePostgresEloquentBuilder(Event::class);
     $spatial->applyEventWithinBounds($boundsEvents, 101.5, 3.0, 101.8, 3.3, 'events', $effectiveVenue, $venueExists, 'venue', 'institution');
     $boundsSql = strtolower($boundsEvents->toSql());
 
