@@ -33,4 +33,7 @@ Target: Ilmu360 refactor.
 - Retain and review detached-applicant history without attempting a notification to a null recipient. Added a host regression through the application review boundary after actual account deletion.
 - Sibling lockfiles at audited revisions confirm the four applications do not install membership/organizations or their Filament adapters, including transitively. Exact caller inventory for later waves is still outstanding.
 
+- Exact-ref consumer caller audit found two missed public UI paths: invitation preview now uses the canonical verified-identity snapshot and mapped role resolver; super-admin initial ownership delegates to bootstrapOwner under the existing subject lock and gate. UI acceptance and initial-owner regression coverage added.
+- Commerce candidate `21ef3466` passed the dedicated PostgreSQL concurrency job (5 membership tests, 36 assertions), PHPStan, Pint, Rector and Dune. Prior consumer candidate `cda4ffa9` passed PHPStan, Pint, Rector, namespace, targeted integration and Chromium smoke; the consumer UI correction requires fresh validation.
+
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
