@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `0c9422e28c053fc1692e8d09d3c07eb8ea87e702`.
+Candidate upstream: Commerce PR 89, `4a7a04fafdbfbebade4f2a5ba4347aa83b1ff491`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -15,5 +15,7 @@ Target: Ilmu360 refactor.
 - Explicit PHPStan fixture proves local invitation and foreign application writes are prohibited. Approval and rejection wrappers no longer have write authorization.
 - Retain the existing narrowly authorized evidence-discard and account snapshot/restore seams; these are host lifecycle operations, not ordinary application or invitation writers.
 - Recovery is revoke/reissue; the upstream regression exercises a committed invitation with failed delivery and a fresh replacement token.
+
+- Added regression coverage for rejecting stale invitations when the recipient already holds membership; existing role remains unchanged.
 
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, account restoration conflict review, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.

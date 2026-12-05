@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Contracts\InvitationChannel;
@@ -366,6 +367,20 @@ it('rejects an unverified mailbox and a mismatched invitation token', function (
 
     acceptMemberInvitation($invitation, $invitee, $token);
     expect($invitation->fresh()->isAccepted())->toBeTrue();
+});
+
+it('does not elevate a member using an older pending invitation', function (): void {
+    $institution = Institution::factory()->create();
+    $inviter = User::factory()->create();
+    $invitee = User::factory()->create(['email_verified_at' => now()]);
+    $invitation = issueMemberInvitation($institution, 'email', $invitee->email, 'admin', $inviter);
+    $token = str_repeat('a', max(32, (int) config('membership.invitations.token_length', 64)));
+
+    OwnerContext::withOwner(null, fn () => app(AddMemberAction::class)->handle($institution, $invitee, MemberRole::Viewer));
+
+    expect(fn () => acceptMemberInvitation($invitation, $invitee, $token))->toThrow(ValidationException::class)
+        ->and($invitation->fresh()->status)->toBe(InvitationStatus::Pending)
+        ->and(app(MemberRoleCatalog::class)->roleNamesFor($invitee, MemberSubjectType::Institution))->toBe(['viewer']);
 });
 
 function issueMemberInvitation(Model $subject, string $channel, string $recipient, string $role, Model $inviter, ?CarbonInterface $expiresAt = null): MembershipInvitation
