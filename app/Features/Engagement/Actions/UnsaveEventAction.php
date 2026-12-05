@@ -7,7 +7,6 @@ namespace App\Features\Engagement\Actions;
 use AIArmada\Engagement\Contracts\Bookmarkable;
 use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -15,13 +14,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
-/**
- * Engagement-owned remove-save writer for the package-canonical bookmark rows.
- *
- * Locks the caller's active bookmark inside the same transaction that removes
- * it, then reverses the event-save share outcome through the
- * EngagementShareOutcomes contract only when a row was actually present.
- */
 final readonly class UnsaveEventAction
 {
     use AsAction;
@@ -34,19 +26,12 @@ final readonly class UnsaveEventAction
     public function handle(Model&Bookmarkable $event, Model&CanInteract&Authenticatable&AccountActor $user): UnsaveEventResult
     {
         return DB::transaction(function () use ($event, $user): UnsaveEventResult {
-            $bookmark = Bookmark::forBookmarker($user)
-                ->forBookmarkable($event)
-                ->active()
-                ->lockForUpdate()
-                ->first();
+            $bookmark = $this->engagement->removeBookmark($user, $event);
+            $removed = $bookmark !== null;
 
-            $removed = $bookmark instanceof Bookmark;
-
-            $this->engagement->removeBookmark($user, $event);
-
-            if ($removed && $bookmark instanceof Bookmark) {
+            if ($bookmark !== null) {
                 $this->shareOutcomes->reverseBookmark(
-                    bookmarkId: (string) $bookmark->getKey(),
+                    bookmarkId: $bookmark->id,
                     reason: 'save_removed',
                     actor: $user,
                 );

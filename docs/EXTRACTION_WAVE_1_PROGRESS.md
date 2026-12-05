@@ -73,3 +73,7 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Checkout metadata writes delegate directly to Commerce's typed, event-scoped, protected-evidence merge. Removed the local metadata writer and manifest declaration. Existing free checkout transaction and veto regressions remain intact; exact-candidate CI is pending.
 
 - Pinned package registration-deletion and protected-metadata regressions. Runtime results remain pending. Earlier Commerce candidate bfc4cf4d passed PHPStan and Rector but failed Dune and Pint; shared guards moved into Platform and repository auto-fix workflow requested for the latest branch.
+
+## Wave 6 — engagement removal
+
+- Follow, bookmark, and going-response removal now use the atomic package result rather than querying/locking the same interaction twice. Preserve the active-only follow outcome, response-type restriction, counter recalculation, and transaction around share-outcome reversal. Candidate e6417d0b95f63a28b49fd8b3ea8582b771b09bee pinned; full CI pending.
