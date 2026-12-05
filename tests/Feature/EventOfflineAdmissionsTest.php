@@ -197,3 +197,27 @@ it('rejects confirmation of a nonexistent order without creating an admission', 
 
     expect(Registration::query()->where('event_id', $event->getKey())->count())->toBe($registrationCount);
 });
+
+it('settles complimentary offline admissions without inventing a payment', function (): void {
+    $organizer = User::factory()->create();
+    ['event' => $event, 'ticket' => $ticket] = offlineAdmissionFixture($organizer);
+
+    Livewire::actingAs($organizer)
+        ->test(OfflineAdmissions::class, ['event' => $event])
+        ->set('ticketId', (string) $ticket->getKey())
+        ->set('participant.name', 'Complimentary Participant')
+        ->set('agreementAccepted', true)
+        ->set('paymentState', 'confirmed')
+        ->set('paymentMethod', 'complimentary')
+        ->call('submit')
+        ->assertHasNoErrors();
+
+    $registration = Registration::query()->where('source', 'offline_admission')->firstOrFail();
+    $order = Order::query()->findOrFail($registration->external_order_id);
+
+    expect((int) $order->grand_total)->toBe(0)
+        ->and($order->payments()->count())->toBe(0)
+        ->and($registration->status)->toBeInstanceOf(Confirmed::class)
+        ->and($registration->passes()->count())->toBe(1)
+        ->and($ticket->fresh()->getTotalAvailable())->toBe(2);
+});

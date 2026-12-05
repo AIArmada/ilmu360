@@ -111,3 +111,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Pin Commerce `ca3c5afd567d5d672ae7f613ccc6c8fd6fcb667b` with ticket-reference protection for seating lifecycle, restrictive base FK and atomic descendant deletion. Migration rebuild and exact-candidate CI pending.
 
 - Wave 5: offline issue/confirmation and settlement now delegate to Commerce. Ilmu360 retains scalar actor resolution, host permissions, explicit global order context, and unattributed participation recording inside the creation transaction. UI consumes the canonical payment-method enum. Removed local offline payment enum and writer declarations; pinned Commerce `453e6c3dfd9cab21002131aabe81e0c66fc2efb1`. Exact CI pending.
+
+- Follow-up: add end-to-end complimentary admission regression (zero order total, no payment row, confirmed registration, pass issuance, inventory consumption); pin Commerce 4cf673660aa454b052f2156461dfc308997963fd. CI pending.
