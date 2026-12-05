@@ -13,6 +13,7 @@ use App\Features\Membership\Api\MemberInvitationAccess;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\EntryPoints\Livewire\Pages\ShowInvitation;
 use App\Features\Membership\Models\MemberInvitation;
+use App\Features\Membership\Notifications\MemberInvitationNotification;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -69,7 +70,7 @@ it('lets institution admins create and revoke institution member invitations fro
         $administrator,
     );
 
-    Notification::assertNothingSent();
+    Notification::assertSentOnDemand(MemberInvitationNotification::class);
 
     expect($invitation)->not->toBeNull()
         ->and($invitation?->subject_id)->toBe($institution->getKey())

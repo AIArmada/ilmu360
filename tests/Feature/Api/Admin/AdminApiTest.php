@@ -4,6 +4,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
+use AIArmada\References\Enums\ReferenceStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\RegistrationMode as PackageRegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
@@ -2882,9 +2883,9 @@ it('exposes admin reference write schema and can create and update references th
         ->and($reference->isbn)->toBe('9780306406157')
         ->and($reference->language)->toBe('ms')
         ->and($reference->url)->toBe('https://example.com/references/admin-api-reference')
-        ->and($reference->status)->toBe('verified')
+        ->and($reference->status)->toBe(ReferenceStatus::Verified)
         ->and($reference->published_at)->not->toBeNull()
-        ->and((string) $reference->status)->toBeIn(['verified', 'pending'])
+        ->and($reference->status)->toBeIn([ReferenceStatus::Verified, ReferenceStatus::Pending])
         ->and($reference->authorIdsValue())->toBe([(string) $author->getKey()])
         ->and($reference->socialProfiles)->toHaveCount(1)
         ->and($reference->socialProfiles->first()?->platform)->toBe('website');
@@ -2939,7 +2940,7 @@ it('exposes admin reference write schema and can create and update references th
         ->and($reference->type)->toBe('article')
         ->and($reference->year)->toBeNull()
         ->and($reference->publisher)->toBe('Admin API Review')
-        ->and((string) $reference->status)->toBe('inactive')
+        ->and($reference->status)->toBe(ReferenceStatus::Inactive)
         ->and($reference->socialProfiles)->toHaveCount(1)
         ->and($reference->socialProfiles->first()?->platform)->toBe('youtube');
 

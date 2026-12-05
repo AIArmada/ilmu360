@@ -31,9 +31,8 @@ use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 it('binds the membership seams to feature services and the subject catalog to its root adapter', function (): void {
@@ -296,7 +295,7 @@ it('submits, cancels and discards applications through the feature boundary', fu
 });
 
 it('writes the invitation lifecycle through the invitation boundary', function (): void {
-    Queue::fake([SendQueuedNotifications::class]);
+    Notification::fake();
 
     $inviter = User::factory()->create();
     $invitee = User::factory()->create(['email' => 'boundary-invitee@example.com']);

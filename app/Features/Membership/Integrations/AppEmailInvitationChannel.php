@@ -10,7 +10,6 @@ use AIArmada\Membership\Drivers\EmailInvitationChannel;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Membership\Notifications\MemberInvitationNotification;
-use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Notifications\AnonymousNotifiable;
 use RuntimeException;
@@ -19,7 +18,6 @@ final readonly class AppEmailInvitationChannel implements InvitationChannel
 {
     public function __construct(
         private EmailInvitationChannel $email,
-        private Dispatcher $notifications,
     ) {}
 
     public function channel(): string
@@ -55,7 +53,7 @@ final readonly class AppEmailInvitationChannel implements InvitationChannel
         $notifiable = new AnonymousNotifiable;
         $notifiable->route('mail', $delivery->recipient);
 
-        $this->notifications->send($notifiable, new MemberInvitationNotification(
+        $notifiable->notify(new MemberInvitationNotification(
             inviterName: (string) ($inviter->getAttribute('name') ?? ''),
             subjectLabel: $delivery->subjectType,
             subjectName: (string) ($subject->getAttribute('name') ?? $subject->getAttribute('title') ?? ''),
