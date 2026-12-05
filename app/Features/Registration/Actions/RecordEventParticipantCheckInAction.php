@@ -7,11 +7,12 @@ namespace App\Features\Registration\Actions;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
+use AIArmada\Events\Features\Registrations\Api\ParticipantAttendancePass;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
-use App\Features\Registration\Support\ParticipantAttendancePass;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -78,6 +79,7 @@ final readonly class RecordEventParticipantCheckInAction
         $registrationClass = MorphModelResolver::resolve('registration');
 
         return DB::transaction(function () use ($registrationClass, $event, $participant, $staff, $occurrenceId, $sessionId): array {
+            EventWriteGuard::findOrFail($event, lockForUpdate: true);
             $passId = null;
 
             if ($sessionId !== null) {

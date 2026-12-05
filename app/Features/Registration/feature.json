@@ -20,15 +20,10 @@
       "App\\Features\\Registration\\Actions\\IssueOfflineAdmissionAction"
     ],
     "table:event_attendances": [
-      "App\\Features\\Registration\\Actions\\RecordSelfCheckInAction",
-      "App\\Features\\Registration\\Actions\\RecordEventParticipantCheckInAction",
-      "App\\Features\\Registration\\Actions\\UpdateEventParticipantAttendanceAction",
       "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction"
-    ],
-    "table:event_attendance_logs": [
-      "App\\Features\\Registration\\Actions\\RecordSelfCheckInAction",
-      "App\\Features\\Registration\\Actions\\RecordEventParticipantCheckInAction",
-      "App\\Features\\Registration\\Actions\\UpdateEventParticipantAttendanceAction"
     ]
-  }
+  },
+  "package_owned": [
+    "table:event_attendance_logs"
+  ]
 }
