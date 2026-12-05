@@ -7,12 +7,13 @@ namespace App\Features\Membership\Services;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\ChangeMemberRoleAction;
 use AIArmada\Membership\Actions\RemoveMemberAction;
+use AIArmada\Membership\Actions\TransferOwnershipAction;
 use AIArmada\Membership\Enums\MemberRole;
-use App\Features\Membership\Actions\DetachSubjectMembersAction;
-use App\Features\Membership\Actions\TransferPersonOwnershipAction;
+use App\Features\Membership\Api\MembershipAuthorization;
 use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
@@ -29,8 +30,8 @@ final readonly class MembershipCommandsService implements MembershipCommands
         private AddMemberAction $addMember,
         private ChangeMemberRoleAction $changeMemberRole,
         private RemoveMemberAction $removeMember,
-        private TransferPersonOwnershipAction $transferPersonOwnership,
-        private DetachSubjectMembersAction $detachSubjectMembers,
+        private TransferOwnershipAction $transferOwnership,
+        private MembershipAuthorization $authorization,
     ) {}
 
     public function assignOwner(
@@ -38,10 +39,9 @@ final readonly class MembershipCommandsService implements MembershipCommands
         string $subjectId,
         string $accountId,
     ): void {
-        $this->addMember->handle(
+        $this->addMember->bootstrapOwner(
             $this->subject($subjectType, $subjectId),
             $this->account($accountId),
-            MemberRole::Owner,
         );
     }
 
@@ -82,23 +82,20 @@ final readonly class MembershipCommandsService implements MembershipCommands
         );
     }
 
-    public function removeAllMembers(
-        MemberSubjectType $subjectType,
-        string $subjectId,
-    ): void {
-        $this->detachSubjectMembers->handle($subjectType, $subjectId);
-    }
-
     public function transferPersonOwnership(
         string $personId,
         string $actorId,
         string $newOwnerId,
     ): void {
-        $this->transferPersonOwnership->handle(
-            $this->subject(MemberSubjectType::Person, $personId),
-            $this->account($actorId),
-            $this->account($newOwnerId),
-        );
+        $person = $this->subject(MemberSubjectType::Person, $personId);
+        $actor = $this->account($actorId);
+        $newOwner = $this->account($newOwnerId);
+
+        if (! $this->authorization->can($actorId, 'person.transfer-ownership', MemberSubjectType::Person, $personId)) {
+            throw new AuthorizationException('Only the current speaker owner can transfer ownership.');
+        }
+
+        $this->transferOwnership->handle($person, $actor, $newOwner);
     }
 
     private function subject(MemberSubjectType $subjectType, string $subjectId): Model

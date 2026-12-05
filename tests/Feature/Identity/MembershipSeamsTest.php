@@ -215,13 +215,6 @@ it('writes membership pivots through the command boundary', function (): void {
     expect($directory->hasRole($accountId, MemberSubjectType::Institution, $institutionId, 'editor'))->toBeFalse();
 });
 
-it('rejects bulk detachment of package-owned organization memberships', function (): void {
-    expect(fn () => app(MembershipCommands::class)->removeAllMembers(
-        MemberSubjectType::Organization,
-        (string) Illuminate\Support\Str::uuid(),
-    ))->toThrow(InvalidArgumentException::class, 'Organization membership is owned by the Organizations package.');
-});
-
 it('reads applications and invitations through the feature query boundaries', function (): void {
     $applicant = User::factory()->create();
     $reviewer = User::factory()->create();
@@ -382,7 +375,5 @@ it('rejects malformed membership mutation identifiers before querying UUID colum
     expect(fn () => $commands->assignOwner(MemberSubjectType::Person, 'invalid', (string) $account->getKey()))
         ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $commands->assignOwner(MemberSubjectType::Person, (string) $person->getKey(), 'invalid'))
-        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
-        ->and(fn () => $commands->removeAllMembers(MemberSubjectType::Person, 'invalid'))
-        ->toThrow(InvalidArgumentException::class);
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });

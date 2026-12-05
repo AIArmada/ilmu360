@@ -9,8 +9,7 @@ namespace App\Features\Membership\Api;
  *
  * The package InviteMemberAction, AcceptInvitationAction and
  * RevokeInvitationAction remain the canonical external writers. This boundary
- * owns the app-side invite notification, duplicate/owner-role guards and the
- * expiry/status checks around acceptance.
+ * owns the host notification integration and error translation.
  */
 interface MembershipInvitations
 {
@@ -65,7 +64,7 @@ interface MembershipInvitations
      * Accept one invitation on behalf of an account.
      *
      * Delegates the lifecycle transition and membership grant to the canonical
-     * package action after app-side expiry, status, email and owner-role guards.
+     * package action, including expiry, status, identity and owner-role guards.
      */
     public function accept(string $invitationId, string $accountId, string $token): MembershipInvitationDetail;
 

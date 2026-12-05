@@ -9,16 +9,13 @@ use App\Features\Events\Api\EventDeletion;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Support\EventModel;
-use App\Features\Membership\Api\MembershipCommands;
-use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Registration\Api\EventRegistrationDeletion;
 
 /**
  * Owns the application-level cleanup that runs before the event row is
  * deleted.
  *
- * Cleanup here includes membership pivots (through the Membership boundary),
- * event involvements/key people, access policies, reference records,
+ * Cleanup here includes event involvements/key people, access policies, reference records,
  * submissions, moderation reviews, change announcements and media links.
  * Engagement and Registration cleanup delegate to their owning features before
  * the event row is deleted. The vendor DeleteCatalogScopeDependents cascade runs
@@ -32,7 +29,6 @@ use App\Features\Registration\Api\EventRegistrationDeletion;
 final readonly class CleanupEventAction implements EventDeletion
 {
     public function __construct(
-        private MembershipCommands $membership,
         private EventEngagementDeletion $engagementDeletion,
         private EventRegistrationDeletion $registrationDeletion,
         private EventModeration $eventModeration,
@@ -47,11 +43,6 @@ final readonly class CleanupEventAction implements EventDeletion
         }
 
         $this->registrationDeletion->assertEventRegistrationsCanBeDeleted($eventId);
-
-        $this->membership->removeAllMembers(
-            MemberSubjectType::Event,
-            $eventId,
-        );
 
         $event->involvements()->delete();
         $event->accessPolicies()->delete();

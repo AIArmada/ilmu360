@@ -58,12 +58,12 @@ final readonly class ApproveMembershipApplicationAction
                 throw new AuthorizationException('This action is unauthorized.');
             }
 
-            $this->approveApplication->handle(
-                $application,
-                $reviewer,
-                MemberRole::from($grantedRole),
-                $note,
-            );
+            $role = MemberRole::from($grantedRole);
+            if ($role === MemberRole::Owner) {
+                $this->approveApplication->approveInitialOwner($application, $reviewer, $note);
+            } else {
+                $this->approveApplication->handle($application, $reviewer, $role, $note);
+            }
 
             return $this->applicationClass()::query()->findOrFail($applicationId);
         });

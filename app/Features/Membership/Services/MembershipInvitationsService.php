@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Services;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Membership\Actions\AcceptInvitationAction;
+use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Enums\InvitationStatus;
+use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Exceptions\AlreadyMemberException;
+use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
+use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
-use App\Features\Membership\Actions\AcceptSubjectMemberInvitation;
-use App\Features\Membership\Actions\InviteSubjectMember;
 use App\Features\Membership\Api\MembershipInvitationDetail;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
@@ -21,19 +26,11 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
-/**
- * Membership invitation boundary.
- *
- * App-side invitations delegate to the feature invite action (raw token plus
- * app-only email). Acceptance and revocation delegate to the canonical package
- * actions, preserving lazy expiry semantics: an expired pending row is still
- * returned by pending lookups only when its expires_at has not passed.
- */
 final readonly class MembershipInvitationsService implements MembershipInvitations
 {
     public function __construct(
-        private InviteSubjectMember $inviteSubjectMember,
-        private AcceptSubjectMemberInvitation $acceptSubjectMemberInvitation,
+        private InviteMemberAction $inviteMember,
+        private AcceptInvitationAction $acceptInvitation,
         private RevokeInvitationAction $revokeInvitation,
     ) {}
 
@@ -125,13 +122,17 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             throw ValidationException::withMessages(['invitation' => 'Invalid subject or inviter identifier.']);
         }
 
-        return MembershipValueMapper::invitation($this->inviteSubjectMember->handle(
-            $this->subject($subjectType, $subjectId),
-            $channel,
-            $recipient,
-            $role,
-            $this->account($inviterId),
-        ));
+        try {
+            return OwnerContext::withOwner(null, fn (): MembershipInvitationDetail => MembershipValueMapper::invitation($this->inviteMember->handle(
+                $this->subject($subjectType, $subjectId),
+                $recipient,
+                MemberRole::from($role),
+                $this->account($inviterId),
+                channel: $channel,
+            )));
+        } catch (PendingInvitationExistsException|PendingApplicationConflictException|AlreadyMemberException $exception) {
+            throw ValidationException::withMessages(['inviteRecipient' => $exception->getMessage()]);
+        }
     }
 
     public function accept(string $invitationId, string $accountId, string $token): MembershipInvitationDetail
@@ -146,11 +147,27 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             throw new RuntimeException('The member invitation model must extend the package invitation.');
         }
 
-        $this->acceptSubjectMemberInvitation->handle(
-            $invitation,
-            User::query()->findOrFail($accountId),
-            $token,
-        );
+        try {
+            OwnerContext::withOwner(null, fn () => $this->acceptInvitation->handle(
+                $invitation,
+                User::query()->findOrFail($accountId),
+                $token,
+            ));
+        } catch (RuntimeException $exception) {
+            if (! in_array($exception->getMessage(), [
+                'Cannot accept an invitation whose subject no longer exists.',
+                'Membership request subject changed during processing.',
+                'Invitation is no longer valid.',
+                'Invitation token is invalid.',
+                'Invitation recipient identity could not be verified.',
+                'Invitation contains an invalid membership role.',
+                'Ownership invitations cannot be accepted through the standard flow.',
+            ], true)) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages(['invitation' => $exception->getMessage()]);
+        }
 
         return MembershipValueMapper::invitation($this->query()->findOrFail($invitationId));
     }

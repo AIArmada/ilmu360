@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 return [
+    'models' => [
+        'invitation' => App\Features\Membership\Models\MemberInvitation::class,
+    ],
     'role_mapping' => [
         'owner' => env('MEMBERSHIP_ROLE_OWNER_NAME', 'owner'),
         'admin' => env('MEMBERSHIP_ROLE_ADMIN_NAME', 'admin'),

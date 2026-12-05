@@ -3,33 +3,24 @@
   "name": "Membership",
   "owns": {
     "table:institution_members": [
-      "App\\Features\\Membership\\Actions\\DetachSubjectMembersAction",
       "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
     ],
     "table:person_members": [
-      "App\\Features\\Membership\\Actions\\DetachSubjectMembersAction",
-      "App\\Features\\Membership\\Actions\\MembershipAccountStateAction",
-      "App\\Features\\Membership\\Actions\\TransferPersonOwnershipAction"
+      "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
     ],
     "table:reference_members": [
-      "App\\Features\\Membership\\Actions\\DetachSubjectMembersAction",
       "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
     ],
     "table:event_members": [
-      "App\\Features\\Membership\\Actions\\DetachSubjectMembersAction",
       "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
     ],
     "table:membership_applications": [
-      "App\\Features\\Membership\\Actions\\SubmitMembershipApplicationAction",
       "App\\Features\\Membership\\Actions\\DiscardMembershipApplicationAction",
       "App\\Features\\Membership\\Actions\\ApproveMembershipApplicationAction",
       "App\\Features\\Membership\\Actions\\RejectMembershipApplicationAction",
       "App\\Features\\Membership\\Actions\\MembershipAccountStateAction"
     ],
-    "table:membership_invitations": [
-      "App\\Features\\Membership\\Actions\\InviteSubjectMember",
-      "App\\Features\\Membership\\Actions\\AcceptSubjectMemberInvitation"
-    ]
+    "table:membership_invitations": []
   },
   "aliases": {
     "membership_application": "table:membership_applications",
