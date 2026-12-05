@@ -36,6 +36,7 @@ final readonly class RecordEventParticipantCheckInAction
 {
     public function __construct(
         private EventCheckInService $checkIns,
+        private ParticipantAttendancePass $passes,
         private UpdateEventParticipantAttendanceAction $updateAttendance,
         private ParticipationAttribution $attribution,
     ) {}
@@ -94,7 +95,7 @@ final readonly class RecordEventParticipantCheckInAction
                 throw new InvalidArgumentException('The selected occurrence does not belong to this event.');
             }
 
-            $passId = ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId);
+            $passId = $this->passes->resolve((string) $participant->getKey(), $occurrenceId, $sessionId);
 
             if ($passId !== null) {
                 Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
@@ -106,7 +107,7 @@ final readonly class RecordEventParticipantCheckInAction
                 throw new InvalidArgumentException('The selected participant does not belong to this event.');
             }
 
-            if (ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId) !== $passId) {
+            if ($this->passes->resolve((string) $participant->getKey(), $occurrenceId, $sessionId) !== $passId) {
                 throw new InvalidArgumentException('The participant pass changed during check-in.');
             }
 

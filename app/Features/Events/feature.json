@@ -16,7 +16,6 @@
             "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
             "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
             "App\\Features\\Events\\Actions\\Delete\\DeleteEventAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
             "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
@@ -72,11 +71,9 @@
             "App\\Features\\Events\\Actions\\Authoring\\CreateInitialEventAccessPolicyAction",
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
             "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
+            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
         ],
         "table:event_occurrences": [
-            "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
             "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
         ],
@@ -107,19 +104,6 @@
         ],
         "table:event_submission_logs": [
             "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
-        ],
-        "table:seat_maps": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventSeatMapsAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-        ],
-        "table:seat_sections": [
-            "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-        ],
-        "table:seats": [
-            "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-        ],
-        "table:ticket_ticket_type_seating_options": [
-            "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
         ],
         "table:media_links": [
             "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
@@ -170,6 +154,10 @@
         ]
     },
     "package_owned": [
-        "table:event_languages"
+        "table:event_languages",
+        "table:seat_maps",
+        "table:seat_sections",
+        "table:seats",
+        "table:ticket_ticket_type_seating_options"
     ]
 }
