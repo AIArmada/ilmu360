@@ -1,9 +1,10 @@
 {
   "schema": 1,
   "name": "Communications",
-  "owns": {
-    "table:communication_destinations": [],
-    "table:communication_preferences": [],
-    "table:notification_inboxes": []
-  }
+  "owns": {},
+  "package_owned": [
+    "table:communication_destinations",
+    "table:communication_preferences",
+    "table:notification_inboxes"
+  ]
 }

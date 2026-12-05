@@ -79,3 +79,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Follow, bookmark, and going-response removal now use the atomic package result rather than querying/locking the same interaction twice. Preserve the active-only follow outcome, response-type restriction, counter recalculation, and transaction around share-outcome reversal. Candidate e6417d0b95f63a28b49fd8b3ea8582b771b09bee pinned; full CI pending.
 
 - Subject engagement deletion now delegates through the package cleanup action, passing the existing event model and explicit active/going filters. Remove the host write permissions for the deletion adapter. Event cascade regression includes bookmark collection-item removal while preserving the collection. Candidate 0fd3e1872d057f1ba3179fbe88ee2b4130bc3194 pinned; full CI pending.
+
+- Fixed prior Quality run 47531529642 package-discovery failure: Communications' three fully delegated tables now use the existing package_owned declaration instead of invalid empty local-writer lists. Declare bookmark collection items package-owned as well. Architecture validation remains strict; fresh CI required.

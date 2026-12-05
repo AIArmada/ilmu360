@@ -11,5 +11,8 @@
     "table:responses": [
       "App\\Features\\Engagement\\Actions\\ManageEngagementAccountLifecycleAction"
     ]
-  }
+  },
+  "package_owned": [
+    "table:bookmark_collection_items"
+  ]
 }
