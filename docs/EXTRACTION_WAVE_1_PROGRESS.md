@@ -83,3 +83,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Fixed prior Quality run 47531529642 package-discovery failure: Communications' three fully delegated tables now use the existing package_owned declaration instead of invalid empty local-writer lists. Declare bookmark collection items package-owned as well. Architecture validation remains strict; fresh CI required.
 
 - Wave 6 engagement: pin Commerce `c3b6eab38796568d20f777acb0152e84d5af4e17` with four PostgreSQL two-connection contention regressions covering atomic removal and stale response-type cancellation. Execution remains pending CI.
+
+- Wave 6 Persons titles: delegate both assignment payload and title-ID sync to package actions. Host adapter validates form input and maps package validation errors; package owns locking, assignment identity and rollback. Remove the direct-write exception and declare title_assignments package_owned. Existing veto regression retained with package cancellation terminology; pinned 68566b4585a6b222fd679163da06c8163517a608. CI pending.

@@ -56,15 +56,6 @@
     },
     {
       "rule": "architecture.writeLocation",
-      "file": "app/Features/Persons/Actions/SyncPersonTitleAssignmentsAction.php",
-      "target": "table:title_assignments",
-      "model": "AIArmada\\Persons\\Features\\Titles\\Models\\TitleAssignment",
-      "reason": "The Persons package owns title assignments and has no assignment mutation action; this exact Persons action synchronizes them.",
-      "owner": "Persons",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
       "file": "app/Features/Events/Actions/Authoring/ConfigureEventAdmissionAction.php",
       "target": "table:ticket_ticket_type_seating_options",
       "model": "AIArmada\\Ticketing\\Features\\TicketTypes\\Models\\TicketTypeSeatingOption",

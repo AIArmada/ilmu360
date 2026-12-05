@@ -51,5 +51,8 @@
     "membership.subject-records": [
       "App\\Features\\Persons\\Extensions\\PersonMemberSubjectReader"
     ]
-  }
+  },
+  "package_owned": [
+    "table:title_assignments"
+  ]
 }
