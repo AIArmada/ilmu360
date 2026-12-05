@@ -11,6 +11,7 @@ use AIArmada\Membership\Actions\RevokeInvitationAction;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Exceptions\AlreadyMemberException;
+use AIArmada\Membership\Exceptions\InvalidInvitationException;
 use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
 use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
 use AIArmada\Membership\Models\MembershipInvitation;
@@ -153,19 +154,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
                 User::query()->findOrFail($accountId),
                 $token,
             ));
-        } catch (RuntimeException $exception) {
-            if (! in_array($exception->getMessage(), [
-                'Cannot accept an invitation whose subject no longer exists.',
-                'Membership request subject changed during processing.',
-                'Invitation is no longer valid.',
-                'Invitation token is invalid.',
-                'Invitation recipient identity could not be verified.',
-                'Invitation contains an invalid membership role.',
-                'Ownership invitations cannot be accepted through the standard flow.',
-            ], true)) {
-                throw $exception;
-            }
-
+        } catch (InvalidInvitationException $exception) {
             throw ValidationException::withMessages(['invitation' => $exception->getMessage()]);
         }
 
