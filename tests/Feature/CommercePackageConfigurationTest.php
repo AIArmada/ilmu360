@@ -12,6 +12,10 @@ it('does not retain removed Commerce configuration keys', function (): void {
         ->and(config('communications.features'))->not->toHaveKey('dispatch_through_package')
         ->and(config('filament-authz'))->not->toHaveKeys(['super_admin_role', 'wildcard_permissions', 'authz_scopes', 'permissions', 'custom_permissions', 'sync'])
         ->and(config('filament-authz.impersonate'))->not->toHaveKey('guard');
+
+    foreach (['cart', 'events', 'persons', 'ticketing', 'signals'] as $package) {
+        expect(config("{$package}.database"))->not->toHaveKey('json_column_type');
+    }
 });
 
 it('preserves current Commerce configuration options in host overrides', function (): void {
@@ -34,9 +38,6 @@ it('retains canonical nested Commerce settings alongside application overrides',
         ->and(config('affiliates.tax.pdf_driver'))->toBe(Env::get('AFFILIATES_TAX_PDF_DRIVER', 'browsershot'))
         ->and(config('authz.scopes'))->toMatchArray(['enabled' => true, 'auto_create' => true, 'enforce' => false])
         ->and(config('cart.database.tables.snapshots'))->toBe(Env::get('CART_SNAPSHOTS_TABLE', 'cart_snapshots'))
-        ->and(config('cart.database.json_column_type'))->toBe(Env::get('CART_JSON_COLUMN_TYPE', 'jsonb'))
-        ->and(config('persons.database.json_column_type'))->toBe(Env::get('PERSONS_JSON_COLUMN_TYPE', 'jsonb'))
-        ->and(config('ticketing.database.json_column_type'))->toBe(Env::get('TICKETING_JSON_COLUMN_TYPE', 'json'))
         ->and(config('filament-authz.role_resource.tabs.panels'))->toBeTrue()
         ->and(config('filament-authz.user_resource.form.role_scope_mode'))->toBe('global_only')
         ->and(config('signals.database.tables.interaction_rules'))->toBe('signal_interaction_rules')
@@ -55,8 +56,7 @@ it('retains canonical nested Commerce settings alongside application overrides',
 it('inherits the canonical event database configuration and preserves host integration overrides', function (): void {
     $prefix = Env::get('EVENTS_TABLE_PREFIX', '');
 
-    expect(config('events.database.json_column_type'))->toBe(Env::get('EVENTS_JSON_COLUMN_TYPE', 'jsonb'))
-        ->and(config('events.database.tables.events'))->toBe(Env::get('EVENTS_TABLE_EVENTS', $prefix.'events'))
+    expect(config('events.database.tables.events'))->toBe(Env::get('EVENTS_TABLE_EVENTS', $prefix.'events'))
         ->and(config('events.database.tables.event_organizers'))->toBe(Env::get('EVENTS_TABLE_EVENT_ORGANIZERS', $prefix.'event_organizers'))
         ->and(config('events.database.tables.event_registration_questions'))->toBe(Env::get('EVENTS_TABLE_REGISTRATION_QUESTIONS', $prefix.'event_registration_questions'))
         ->and(config('events.search.queue_indexing'))->toBe(Env::get('EVENTS_SEARCH_QUEUE_INDEXING', false))

@@ -8,7 +8,6 @@ return [
     'ticketable_types' => [Event::class],
     'database' => [
         'table_prefix' => env('TICKETING_TABLE_PREFIX', 'ticket_'),
-        'json_column_type' => env('TICKETING_JSON_COLUMN_TYPE', 'json'),
         'tables' => [
             'ticket_types' => env('TICKETING_TICKET_TYPES_TABLE', 'ticket_ticket_types'),
             'ticket_type_components' => env('TICKETING_TICKET_TYPE_COMPONENTS_TABLE', 'ticket_ticket_type_components'),

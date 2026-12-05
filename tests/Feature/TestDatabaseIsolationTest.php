@@ -11,16 +11,8 @@ it('migrates only a disposable test database', function (): void {
     expect(app()->environment())->toBe('testing')
         ->and(config('database.connections'))->toHaveCount(1)
         ->and($connection->getConfig('url'))->toBeNull()
-        ->and(Schema::hasTable('migrations'))->toBeTrue();
-
-    if (getenv('GITHUB_ACTIONS') === 'true' && getenv('ILMU360_TEST_POSTGRES') === '1') {
-        expect($connection->getDriverName())->toBe('pgsql')
-            ->and($connection->getConfig('host'))->toBe('127.0.0.1')
-            ->and($connection->getDatabaseName())->toMatch('/^test(?:_test_[0-9]+)?$/');
-
-        return;
-    }
-
-    expect($connection->getDriverName())->toBe('sqlite')
-        ->and($connection->getDatabaseName())->toBe(':memory:');
+        ->and(Schema::hasTable('migrations'))->toBeTrue()
+        ->and($connection->getDriverName())->toBe('pgsql')
+        ->and($connection->getConfig('host'))->toBe('127.0.0.1')
+        ->and($connection->getDatabaseName())->toMatch('/^ilmu360_test(?:_test_[0-9]+)?$/');
 });

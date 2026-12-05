@@ -30,7 +30,7 @@ ensure_testing() {
     exit 2
   fi
   case "${DB_DATABASE:-}" in
-    test|test_*|verify_*) ;;
+    ilmu360_test|ilmu360_test_test_*|verify_*) ;;
     *) echo "Use an explicit test or verify database, not a normal application database." >&2; exit 2 ;;
   esac
   if [[ "${DB_CONNECTION:-}" != "pgsql" ]]; then

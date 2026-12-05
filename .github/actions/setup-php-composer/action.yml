@@ -7,7 +7,7 @@ inputs:
     default: '8.5'
   extensions:
     description: PHP extensions
-    default: 'mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql'
+    default: 'mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql'
   coverage:
     description: Coverage driver
     default: 'none'

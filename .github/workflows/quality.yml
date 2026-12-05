@@ -242,9 +242,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Create SQLite database
-        run: touch database/database.sqlite
-
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -264,8 +261,8 @@ jobs:
         id: run-phpstan
         env:
           APP_ENV: testing
-          DB_CONNECTION: sqlite
-          DB_DATABASE: ':memory:'
+          DB_CONNECTION: pgsql
+          DB_DATABASE: ilmu360_test
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
@@ -300,13 +297,13 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: test
+          POSTGRES_DB: ilmu360_test
         ports:
           - 5432:5432
         options: >-
           --tmpfs /var/lib/postgresql:rw,size=1g
           --shm-size=256m
-          --health-cmd "pg_isready -U postgres -d test"
+          --health-cmd "pg_isready -U postgres -d ilmu360_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -324,11 +321,10 @@ jobs:
       REDIS_CLIENT: phpredis
       REDIS_HOST: 127.0.0.1
       REDIS_PORT: '6379'
-      ILMU360_TEST_POSTGRES: '1'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
-      DB_DATABASE: test
+      DB_DATABASE: ilmu360_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
     steps:
@@ -342,7 +338,7 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd, redis
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
 
       - name: Install Share Cards renderer runtime
         run: |
@@ -482,22 +478,21 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: test
+          POSTGRES_DB: ilmu360_test
         ports:
           - 5432:5432
         options: >-
           --tmpfs /var/lib/postgresql:rw,size=1g
           --shm-size=256m
-          --health-cmd "pg_isready -U postgres -d test"
+          --health-cmd "pg_isready -U postgres -d ilmu360_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
-      ILMU360_TEST_POSTGRES: '1'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
-      DB_DATABASE: test
+      DB_DATABASE: ilmu360_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
     strategy:
@@ -516,7 +511,7 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
       - name: Install Share Cards renderer runtime
         run: |
@@ -557,22 +552,21 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: test
+          POSTGRES_DB: ilmu360_test
         ports:
           - 5432:5432
         options: >-
           --tmpfs /var/lib/postgresql:rw,size=1g
           --shm-size=256m
-          --health-cmd "pg_isready -U postgres -d test"
+          --health-cmd "pg_isready -U postgres -d ilmu360_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     env:
-      ILMU360_TEST_POSTGRES: '1'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
-      DB_DATABASE: test
+      DB_DATABASE: ilmu360_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
     steps:
@@ -586,7 +580,7 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
-          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_sqlite, sqlite3, pgsql, gd
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
       - name: Setup Node
         uses: actions/setup-node@v7

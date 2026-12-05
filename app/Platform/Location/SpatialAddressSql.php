@@ -33,18 +33,18 @@ final readonly class SpatialAddressSql implements Expression
         return new self(($nullable ? "case when {$alias}.location is not null then {$distance} end" : $distance).' as distance_km');
     }
 
-    public static function haversineDistance(string $alias, ?string $driver, bool $nullable = false): self
+    public static function haversineDistance(string $alias, bool $nullable = false): self
     {
         $alias = self::identifier($alias);
-        $distance = GeoDistance::haversineSql("{$alias}.latitude", "{$alias}.longitude", $driver);
+        $distance = GeoDistance::haversineSql("{$alias}.latitude", "{$alias}.longitude");
 
         return new self(($nullable ? "case when {$alias}.latitude is not null and {$alias}.longitude is not null then {$distance} end" : $distance).' as distance_km');
     }
 
-    public static function haversineWithin(string $alias, ?string $driver): self
+    public static function haversineWithin(string $alias): self
     {
         $alias = self::identifier($alias);
-        $distance = GeoDistance::haversineSql("{$alias}.latitude", "{$alias}.longitude", $driver);
+        $distance = GeoDistance::haversineSql("{$alias}.latitude", "{$alias}.longitude");
 
         return new self("{$distance} <= ?");
     }
@@ -69,21 +69,19 @@ final readonly class SpatialAddressSql implements Expression
         return new self("case when ({$venueSql}) is null then institution_addresses.{$coordinate} when {$existsSql} then venue_addresses.{$coordinate} end");
     }
 
-    public static function coordinateBounds(self $coordinate, ?string $driver): self
+    public static function coordinateBounds(self $coordinate): self
     {
-        $cast = $driver === 'sqlite' ? 'real' : 'double precision';
-
-        return new self("({$coordinate->sql}) between cast(? as {$cast}) and cast(? as {$cast})");
+        return new self("({$coordinate->sql}) between cast(? as double precision) and cast(? as double precision)");
     }
 
-    public static function eventHaversineDistance(self $latitude, self $longitude, ?string $driver): self
+    public static function eventHaversineDistance(self $latitude, self $longitude): self
     {
-        return new self(GeoDistance::haversineSql($latitude->sql, $longitude->sql, $driver).' as distance_km');
+        return new self(GeoDistance::haversineSql($latitude->sql, $longitude->sql).' as distance_km');
     }
 
-    public static function eventHaversineWithin(self $latitude, self $longitude, ?string $driver): self
+    public static function eventHaversineWithin(self $latitude, self $longitude): self
     {
-        return new self(GeoDistance::haversineSql($latitude->sql, $longitude->sql, $driver).' <= ?');
+        return new self(GeoDistance::haversineSql($latitude->sql, $longitude->sql).' <= ?');
     }
 
     private static function identifier(string $alias): string

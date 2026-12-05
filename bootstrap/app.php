@@ -120,19 +120,14 @@ if (($_SERVER['ILMU360_TEST_SUITE'] ?? null) === '1') {
         }
 
         $config = $app['config'];
-        $useCiPostgres = getenv('GITHUB_ACTIONS') === 'true' && getenv('ILMU360_TEST_POSTGRES') === '1';
-        $driver = $useCiPostgres ? 'pgsql' : 'sqlite';
-        $connection = $config->get("database.connections.{$driver}");
+        $connection = $config->get('database.connections.pgsql');
         $connection['url'] = null;
-        $connection['database'] = $useCiPostgres ? 'test' : ':memory:';
+        $connection['database'] = 'ilmu360_test';
+        $connection['host'] = '127.0.0.1';
+        $connection['port'] = 5432;
 
-        if ($useCiPostgres) {
-            $connection['host'] = '127.0.0.1';
-            $connection['port'] = 5432;
-        }
-
-        $config->set('database.default', $driver);
-        $config->set('database.connections', [$driver => $connection]);
+        $config->set('database.default', 'pgsql');
+        $config->set('database.connections', ['pgsql' => $connection]);
     });
 }
 
