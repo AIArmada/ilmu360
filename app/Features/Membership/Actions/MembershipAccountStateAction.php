@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Actions;
 
+use AIArmada\Membership\Enums\MemberRole;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Snapshot, detach and restore membership-owned account state.
@@ -83,13 +85,17 @@ final readonly class MembershipAccountStateAction
      */
     public function restore(string $accountId, array $snapshot): void
     {
-        foreach (array_keys(self::MEMBER_TABLES) as $table) {
-            $rows = array_filter($this->rows($snapshot[$table] ?? []), static fn (array $row): bool => ($row['user_id'] ?? null) === $accountId);
+        DB::transaction(function () use ($accountId, $snapshot): void {
+            foreach (self::MEMBER_TABLES as $table => $subjectKey) {
+                $rows = array_filter($this->rows($snapshot[$table] ?? []), static fn (array $row): bool => ($row['user_id'] ?? null) === $accountId);
 
-            foreach (array_chunk($rows, 100) as $batch) {
-                DB::table($table)->insertOrIgnore($batch);
+                $this->assertOwnerRestorationAvailable($table, $subjectKey, $accountId, $rows);
+
+                foreach (array_chunk($rows, 100) as $batch) {
+                    DB::table($table)->insertOrIgnore($batch);
+                }
             }
-        }
+        });
 
         $applicationClass = $this->applicationClass();
         $applicantIds = $this->stringIds($snapshot['membership_application_ids'] ?? []);
@@ -108,6 +114,47 @@ final readonly class MembershipAccountStateAction
                 ->whereKey($batch)
                 ->whereNull('reviewer_id')
                 ->update(['reviewer_id' => $accountId]);
+        }
+    }
+
+    /**
+     * @param  array<array-key, array<string, mixed>>  $rows
+     */
+    private function assertOwnerRestorationAvailable(string $table, string $subjectKey, string $accountId, array $rows): void
+    {
+        $ownerRole = MemberRole::Owner->spatieRoleName();
+        $subjectIds = [];
+
+        foreach ($rows as $row) {
+            if (($row['role'] ?? null) !== $ownerRole) {
+                continue;
+            }
+
+            $subjectId = $row[$subjectKey] ?? null;
+            if (! is_string($subjectId) || ! Str::isUuid($subjectId)) {
+                throw new RuntimeException('Invalid ownership restoration subject.');
+            }
+
+            $subjectIds[] = $subjectId;
+        }
+
+        if ($subjectIds === []) {
+            return;
+        }
+
+        $subjectClass = MorphModelResolver::resolve(substr($subjectKey, 0, -3));
+        sort($subjectIds, SORT_STRING);
+
+        foreach (array_unique($subjectIds) as $subjectId) {
+            $subjectClass::query()->whereKey($subjectId)->lockForUpdate()->firstOrFail();
+
+            $members = DB::table($table)->where($subjectKey, $subjectId);
+            $anotherOwner = (clone $members)->where('role', $ownerRole)->where('user_id', '!=', $accountId)->exists();
+            $existingRole = (clone $members)->where('user_id', $accountId)->first();
+
+            if ($anotherOwner || ($existingRole !== null && $existingRole->role !== $ownerRole)) {
+                throw new RuntimeException('Membership ownership changed after the account was deleted.');
+            }
         }
     }
 

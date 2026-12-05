@@ -14,8 +14,9 @@ Target: Ilmu360 refactor.
 
 - Explicit PHPStan fixture proves local invitation and foreign application writes are prohibited. Approval and rejection wrappers no longer have write authorization.
 - Retain the existing narrowly authorized evidence-discard and account snapshot/restore seams; these are host lifecycle operations, not ordinary application or invitation writers.
+- Account restore retains the previous owner role only if no replacement owner or changed live membership exists. Conflicts abort the restore transaction before scoped role replay; ordinary account deletion behavior is unchanged.
 - Recovery is revoke/reissue; the upstream regression exercises a committed invitation with failed delivery and a fresh replacement token.
 
 - Added regression coverage for rejecting stale invitations when the recipient already holds membership; existing role remains unchanged.
 
-Pending: full CI on candidate, exact caller inventory, concurrency test execution, account restoration conflict review, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
+Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.

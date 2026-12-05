@@ -1432,3 +1432,22 @@ it('preserves live communication destinations when restoring an older snapshot',
 
     expect($destination->fresh()->external_id)->toBe('live-token');
 });
+
+
+it('rolls back account restoration when a membership has a replacement owner', function (): void {
+    $formerOwner = User::factory()->create();
+    $replacement = User::factory()->create();
+    $person = Person::factory()->create();
+    $ownerRole = MemberRole::Owner->spatieRoleName();
+    $person->members()->attach($formerOwner->id, ['role' => $ownerRole]);
+
+    $formerOwnerId = $formerOwner->getKey();
+    $formerOwner->delete();
+    $person->members()->attach($replacement->id, ['role' => $ownerRole]);
+
+    expect(fn () => User::restoreDeletedUser($formerOwnerId))
+        ->toThrow(RuntimeException::class, 'Membership ownership changed after the account was deleted.');
+
+    expect(User::query()->whereKey($formerOwnerId)->exists())->toBeFalse()
+        ->and($person->members()->wherePivot('role', $ownerRole)->sole()->getKey())->toBe($replacement->getKey());
+});
