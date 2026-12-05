@@ -2,26 +2,6 @@ name: fix-code-style
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['**']
-    paths:
-      - '**/*.php'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'pint.json'
-      - 'rector.php'
-      - '.github/workflows/fix-code-style.yml'
-      - '.github/actions/**'
-  pull_request:
-    branches: [main, refactor, develop]
-    paths:
-      - '**/*.php'
-      - 'composer.json'
-      - 'composer.lock'
-      - 'pint.json'
-      - 'rector.php'
-      - '.github/workflows/fix-code-style.yml'
-      - '.github/actions/**'
 
 env:
   APP_ENV: testing
@@ -38,11 +18,11 @@ jobs:
   fix-code-style:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    if: github.actor != 'github-actions[bot]' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+    if: github.actor != 'github-actions[bot]'
     permissions:
       contents: write
     env:
-      TARGET_REF: ${{ github.head_ref || github.ref_name }}
+      TARGET_REF: ${{ github.ref_name }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
