@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'models' => [
+        'application' => App\Features\Membership\Models\MembershipApplication::class,
         'invitation' => App\Features\Membership\Models\MemberInvitation::class,
     ],
     'role_mapping' => [

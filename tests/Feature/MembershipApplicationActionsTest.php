@@ -324,3 +324,19 @@ it('validates both invitation write identifiers before database access', functio
         ->and(fn () => $invitations->revoke('invalid', $id))->toThrow(ValidationException::class)
         ->and(fn () => $invitations->revoke($id, 'invalid'))->toThrow(ValidationException::class);
 });
+
+it('preserves host application model save hooks during package submission and review', function (): void {
+    $institution = Institution::factory()->create();
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $statuses = [];
+
+    MembershipApplication::saved(static function (MembershipApplication $application) use (&$statuses): void {
+        $statuses[] = $application->status;
+    });
+
+    $claim = submitMembershipApplicationClaim($institution, $claimant, 'I manage this institution.');
+    app(RejectMembershipApplicationAction::class)->handle($claim, $reviewer);
+
+    expect($statuses)->toBe([ApplicationStatus::Pending, ApplicationStatus::Rejected]);
+});

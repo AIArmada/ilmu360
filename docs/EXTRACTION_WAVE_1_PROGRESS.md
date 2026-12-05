@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `4a7a04fafdbfbebade4f2a5ba4347aa83b1ff491`.
+Candidate upstream: Commerce PR 89, `a32a605fad50276a603f5ffb0ac8d982032c30e9`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -18,5 +18,7 @@ Target: Ilmu360 refactor.
 - Recovery is revoke/reissue; the upstream regression exercises a committed invitation with failed delivery and a fresh replacement token.
 
 - Added regression coverage for rejecting stale invitations when the recipient already holds membership; existing role remains unchanged.
+
+- Configure the host application subclass for package writes to preserve audit and pending-count cache hooks; add submission/review regression coverage.
 
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
