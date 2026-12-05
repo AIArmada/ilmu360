@@ -493,6 +493,8 @@ jobs:
             tests/Feature/PersonShowEventSaveTest.php
 
       - name: Audit locked Composer dependencies
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: composer audit --locked
 
       - name: Verify production-only Composer installation
@@ -559,7 +561,7 @@ jobs:
         env:
           TEST_SHARD: ${{ matrix.shard }}
           SHARD_PLAN: ${{ needs.changes.outputs.shard-plan }}
-          PEST_WORKERS: ${{ inputs.pest-workers || '1' }}
+          PEST_WORKERS: ${{ inputs.pest-workers || (contains(github.event.pull_request.labels.*.name, 'pest-2-workers') && '2' || '1') }}
         run: |
           start=$SECONDS
           status=0
