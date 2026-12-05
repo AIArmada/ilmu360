@@ -170,7 +170,7 @@ class ShowInvitation extends Component
 
         $role = $this->invitation->role === null ? null : MemberRole::fromSpatieRoleName($this->invitation->role);
 
-        if (! $subjectType instanceof MemberSubjectType || $role === null) {
+        if (! $subjectType instanceof MemberSubjectType || ! $role instanceof MemberRole) {
             return __('This invitation is no longer valid.');
         }
 
