@@ -3,6 +3,7 @@
 namespace App\Features\Contributions\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Exceptions\ContributionRequestNotPendingException;
@@ -88,7 +89,7 @@ class RejectContributionRequestAction
                     } elseif ($entity instanceof Model && ContributionModel::isPerson($entity)) {
                         $this->personWorkflow->changeStatus((string) $entity->getKey(), 'rejected');
                     } elseif ($entity instanceof Model && ContributionModel::isReference($entity)) {
-                        $this->referenceWorkflow->changeStatus((string) $entity->getKey(), 'rejected');
+                        $this->referenceWorkflow->changeStatus((string) $entity->getKey(), ReferenceStatus::Rejected);
                     }
                 }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\References\Actions;
 
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\References\Api\Enums\ReferencePartType;
 use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Api\ReferenceWorkflow;
@@ -25,27 +26,10 @@ final readonly class PrepareReferencePersistenceAction
             $reference->slug = $this->workflow->buildSlug($reference->displayTitle(), (string) $reference->getKey());
         }
 
-        if ($reference->isDirty('status')) {
-            $now = now();
-            $reference->setAttribute('last_state_change_at', $now);
-            $status = (string) $reference->status;
-
-            match ($status) {
-                'verified' => $reference->getAttribute('verified_at') ?? $reference->setAttribute('verified_at', $now),
-                'published' => $reference->getAttribute('published_at') ?? $reference->setAttribute('published_at', $now),
-                'rejected' => $reference->getAttribute('rejected_at') ?? $reference->setAttribute('rejected_at', $now),
-                default => null,
-            };
-
-            if (in_array($status, ['verified', 'pending'], true)
-                && ! $reference->isDirty('published_at')
-                && ($reference->exists || ! array_key_exists('published_at', $reference->getAttributes()))) {
-                $reference->setAttribute('published_at', $now);
-            }
-
-            if ($status === 'verified' && $reference->getAttribute('verified_by') === null) {
-                $reference->setAttribute('verified_by', auth()->id());
-            }
+        if ($reference->isDirty('status')
+            && $reference->status === ReferenceStatus::Verified
+            && $reference->verified_by === null) {
+            $reference->verified_by = auth()->id();
         }
     }
 

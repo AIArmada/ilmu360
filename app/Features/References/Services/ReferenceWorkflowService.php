@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Features\References\Services;
 
 use App\Features\References\Actions\ApplyReferenceContributionAction;
-use App\Features\References\Actions\ChangeReferenceStatusAction;
+use AIArmada\References\Actions\TransitionReferenceStatus;
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\References\Actions\CreateReferenceAction;
 use App\Features\References\Actions\DeleteReferenceAction;
 use App\Features\References\Actions\DetachReferenceVerifierAction;
@@ -19,6 +20,7 @@ use App\Features\References\Actions\SyncReferenceRelationsAction;
 use App\Features\References\Actions\SyncReferenceSearchIndexAction;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -31,7 +33,7 @@ final readonly class ReferenceWorkflowService implements ReferenceWorkflow
         private SaveReferenceAction $saveReference,
         private ApplyReferenceContributionAction $applyReferenceContribution,
         private DeleteReferenceAction $deleteReference,
-        private ChangeReferenceStatusAction $changeReferenceStatus,
+        private TransitionReferenceStatus $transitionReferenceStatus,
         private GenerateReferenceSlugAction $generateReferenceSlug,
         private SyncReferenceHierarchyAction $syncReferenceHierarchy,
         private SyncReferenceContributorsAction $syncReferenceContributors,
@@ -44,7 +46,7 @@ final readonly class ReferenceWorkflowService implements ReferenceWorkflow
 
     public function createFromContribution(array $payload): string
     {
-        return (string) $this->createReference->handle($payload, 'pending')->getKey();
+        return (string) $this->createReference->handle($payload, ReferenceStatus::Pending)->getKey();
     }
 
     public function createFromForm(array $payload): string
@@ -52,9 +54,9 @@ final readonly class ReferenceWorkflowService implements ReferenceWorkflow
         return (string) $this->saveReference->handle($payload)->getKey();
     }
 
-    public function createVerifiedFromContribution(array $payload): string
+    public function createVerifiedFromContribution(array $payload, ?string $verifiedBy = null): string
     {
-        return (string) $this->createReference->handle($payload, 'verified')->getKey();
+        return (string) $this->createReference->handle($payload, ReferenceStatus::Verified, $verifiedBy)->getKey();
     }
 
     public function saveFromAdmin(array $payload, ?string $referenceId = null): string
@@ -89,9 +91,13 @@ final readonly class ReferenceWorkflowService implements ReferenceWorkflow
         $this->syncReferenceContributors->clear($this->reference($referenceId));
     }
 
-    public function changeStatus(string $referenceId, string $status): void
+    public function changeStatus(string $referenceId, ReferenceStatus $status, ?string $verifiedBy = null): void
     {
-        $this->changeReferenceStatus->handle($referenceId, $status);
+        if (! Str::isUuid($referenceId)) {
+            throw new RuntimeException('Invalid reference identifier.');
+        }
+
+        $this->transitionReferenceStatus->handle($this->reference($referenceId), $status, $verifiedBy);
     }
 
     public function delete(array $referenceIds): int

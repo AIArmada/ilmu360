@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `75772606ac79ffb1390316444422bc6c06ea2c3e`.
+Candidate upstream: Commerce PR 89, `0b45489d60986781d5a03bdf3a4ae8239af3eb72`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -46,3 +46,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Delegate passive landing navigation timestamp updates to the owner-scoped package API, preserving the existing transaction and lock ordering.
 - Remove the local write declarations and passive attribution architecture exception; venue facilities and event languages are package-owned resources.
 - Candidate includes dedicated scope-row concurrency tests. Reference lifecycle and later waves remain open; fresh end-to-end CI required.
+
+- Canonical reference status enum, transition matrix and lifecycle timestamps now come from Commerce. Remove local ChangeReferenceStatusAction and status extension override, pass actual reviewer identity to package transitions and creation, and keep only host actor attribution for direct model saves. Remaining scalar projections and regression updates are tracked before final verification.

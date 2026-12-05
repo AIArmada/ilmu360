@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\References\Api;
 
+use AIArmada\References\Enums\ReferenceStatus;
+
 /**
  * Reference contribution, admin, lifecycle and indexing workflow boundary.
  *
@@ -32,7 +34,7 @@ interface ReferenceWorkflow
      *
      * @param  array<string, mixed>  $payload
      */
-    public function createVerifiedFromContribution(array $payload): string;
+    public function createVerifiedFromContribution(array $payload, ?string $verifiedBy = null): string;
 
     /**
      * Create or update a reference from the admin form.
@@ -63,7 +65,7 @@ interface ReferenceWorkflow
 
     public function clearContributors(string $referenceId): void;
 
-    public function changeStatus(string $referenceId, string $status): void;
+    public function changeStatus(string $referenceId, ReferenceStatus $status, ?string $verifiedBy = null): void;
 
     /**
      * Delete references through the owning feature; returns the deleted count.
