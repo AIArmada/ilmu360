@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `df081ce4e060b270df6547ed0c10be1bff8e2a75`.
+Candidate upstream: Commerce PR 89, `0c9422e28c053fc1692e8d09d3c07eb8ea87e702`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -12,4 +12,8 @@ Target: Ilmu360 refactor.
 - Map invalid acceptance using the typed InvalidInvitationException, not exception-message matching.
 - Pin the candidate containing the separate-connection PostgreSQL membership races and ownership rollback regressions. Runtime verification remains pending.
 
-Pending: full CI on candidate, exact caller inventory, concurrency tests, account lifecycle ownership policy review, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
+- Explicit PHPStan fixture proves local invitation and foreign application writes are prohibited. Approval and rejection wrappers no longer have write authorization.
+- Retain the existing narrowly authorized evidence-discard and account snapshot/restore seams; these are host lifecycle operations, not ordinary application or invitation writers.
+- Recovery is revoke/reissue; the upstream regression exercises a committed invitation with failed delivery and a fresh replacement token.
+
+Pending: full CI on candidate, exact caller inventory, concurrency test execution, account restoration conflict review, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.
