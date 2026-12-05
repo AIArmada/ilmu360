@@ -16,7 +16,7 @@ use AIArmada\Orders\Models\Order;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionIssuance;
-use App\Features\Registration\Api\Enums\OfflineAdmissionPaymentMethod;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
 use App\Features\Registration\Models\Registration;
 use App\Features\Registration\Support\ParticipantIdentity;
 use App\Models\User;
