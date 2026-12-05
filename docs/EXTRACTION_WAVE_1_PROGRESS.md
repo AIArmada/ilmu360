@@ -59,3 +59,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Landing/outbound attribution, touchpoints and public link detachment delegate to typed package APIs. Affiliate pruning invokes guarded package deletion with public redirect retention. Canonical member profile creation uses the package owner-row lock and host identity marker. Payout reversal catches the typed open-reservation conflict and records the existing deferred effect.
 
 - Wave 4: primary organizer, event locations, escalation recording and change-announcement persistence delegate to Commerce; occurrence/space deletion and seat-map lifecycle remain.
+
+- Candidate 5ae45419 corrects three upstream PHPStan errors and the identified Communications and Events feature boundaries. Consumer CI on a90a7a30 was action_required; the new candidate must still run full quality and runtime checks. No merge before all 18 gates are satisfied.
