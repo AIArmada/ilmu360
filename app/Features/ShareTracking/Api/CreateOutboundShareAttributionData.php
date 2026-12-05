@@ -23,6 +23,7 @@ final readonly class CreateOutboundShareAttributionData
         public ?string $subjectTitleSnapshot,
         public string $channel,
     ) {}
+
     public function toPackageData(): PackageData
     {
         return new PackageData(

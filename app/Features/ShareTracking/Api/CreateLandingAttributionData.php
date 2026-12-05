@@ -31,6 +31,7 @@ final readonly class CreateLandingAttributionData
         public ?string $ownerType,
         public ?string $ownerId,
     ) {}
+
     public function toPackageData(): PackageData
     {
         return new PackageData(

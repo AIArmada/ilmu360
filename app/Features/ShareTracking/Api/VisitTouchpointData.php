@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking\Api;
 
 use AIArmada\Affiliates\Features\Attribution\Data\VisitTouchpointData as PackageData;
-
 use Carbon\CarbonImmutable;
 
 /**
@@ -34,6 +33,7 @@ final readonly class VisitTouchpointData
         public ?string $subjectId,
         public CarbonImmutable $touchedAt,
     ) {}
+
     public function toPackageData(): PackageData
     {
         return new PackageData(

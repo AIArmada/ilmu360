@@ -26,6 +26,7 @@ final readonly class OutboundShareTouchpointData
         public string $channel,
         public ?string $origin,
     ) {}
+
     public function toPackageData(): PackageData
     {
         return new PackageData(

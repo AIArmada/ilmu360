@@ -40,5 +40,4 @@ final readonly class CreateLandingAttributionAction implements LandingAttributio
             acceptedAt: $acceptedAt,
         );
     }
-
 }
