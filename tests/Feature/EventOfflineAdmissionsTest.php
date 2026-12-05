@@ -234,8 +234,6 @@ it('replays the same offline request without creating another order registration
     expect($replayed)->toBe($first)
         ->and(Registration::query()->where('event_id', $event->id)->where('source', 'offline_admission')->count())->toBe(1)
         ->and(Order::query()->findOrFail($first['order_id'])->payments()->count())->toBe(1)
-        ->and($ticket->fresh()->getTotalAvailable())->toBe(2);
-
-    expect(fn () => $action->issue($event->id, $ticket->id, ['name' => 'Different participant'], $organizer->id, $requestId))
-        ->toThrow(InvalidArgumentException::class, 'This admission request ID was already used with different inputs.');
+        ->and($ticket->fresh()->getTotalAvailable())->toBe(2)
+        ->and(fn () => $action->issue($event->id, $ticket->id, ['name' => 'Different participant'], $organizer->id, $requestId))->toThrow(InvalidArgumentException::class, 'This admission request ID was already used with different inputs.');
 });
