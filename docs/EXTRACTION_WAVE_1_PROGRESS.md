@@ -1,6 +1,6 @@
 # Membership extraction consumer checkpoint
 
-Candidate upstream: Commerce PR 89, `90f70f0a93115073b9729334be14ead98abaef7a`.
+Candidate upstream: Commerce PR 89, `21ef34668026c4755a53155f6a1b1e82a49eace0`.
 Target: Ilmu360 refactor.
 
 - Replaced invitation writers with package actions and configured audited invitation model.
@@ -29,5 +29,8 @@ Target: Ilmu360 refactor.
 
 - Remove the redundant host application reload now that the configured package writer returns the host model. Check applicant attribution under a row lock in the same cancellation transaction. Extend restoration atomicity across membership pivots and application attribution with a uniqueness-conflict rollback regression.
 - Prior consumer candidate `74d24ccf` passed PHPStan, Pint, Rector and Commerce namespace checks; exact new candidate runtime verification remains pending.
+
+- Retain and review detached-applicant history without attempting a notification to a null recipient. Added a host regression through the application review boundary after actual account deletion.
+- Sibling lockfiles at audited revisions confirm the four applications do not install membership/organizations or their Filament adapters, including transitively. Exact caller inventory for later waves is still outstanding.
 
 Pending: full CI on candidate, exact caller inventory, concurrency test execution, candidate migration rebuild verification. Do not merge before green upstream and consumer checks.

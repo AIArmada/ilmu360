@@ -355,3 +355,19 @@ it('rejects cancellation by a former applicant after attribution changes', funct
         ->and($application->fresh()->status)->toBe(ApplicationStatus::Pending)
         ->and($applications->cancelForApplicant((string) $replacement->getKey(), $id)?->application->status)->toBe('cancelled');
 });
+
+it('can reject an application retained after the applicant account is deleted', function (): void {
+    $institution = Institution::factory()->create();
+    $claimant = User::factory()->create();
+    $reviewer = User::factory()->create();
+    $reviewer->assignRole('moderator');
+    $claim = submitMembershipApplicationClaim($institution, $claimant, 'I manage this institution.');
+    $claimant->delete();
+
+    expect($claim->fresh()->applicant_id)->toBeNull();
+
+    $result = app(MembershipApplications::class)->reject((string) $claim->getKey(), (string) $reviewer->getKey(), 'Applicant account removed.');
+
+    expect($result->application->status)->toBe('rejected')
+        ->and($claim->fresh()->applicant_id)->toBeNull();
+});
