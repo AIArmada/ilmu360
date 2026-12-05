@@ -125,7 +125,7 @@ it('shows read only membership summaries on the authz user edit page', function 
         ->assertSee('read-only', false);
 });
 
-it('shows and applies protected scoped role overrides from the authz user edit page', function () {
+it('displays protected ownership without exposing a direct demotion command', function () {
     setPermissionsTeamId(null);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
@@ -152,17 +152,13 @@ it('shows and applies protected scoped role overrides from the authz user edit p
     $directory = app(App\Features\Membership\Api\MembershipDirectory::class);
     $component = Livewire::actingAs($administrator)
         ->test(EditUser::class, ['record' => $targetUser->getKey()])
-        ->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())
-        ->assertNotified('Select a different role for an owned subject.');
+        ->assertSee('Ownership cannot be removed or downgraded directly.')
+        ->assertDontSee('Replacement role');
 
-    expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'owner'))->toBeTrue();
-
-    $component
-        ->set('protectedRoleSelections.institution.'.$institution->getKey(), 'editor')
-        ->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())
-        ->assertHasNoErrors();
+    expect(method_exists($component->instance(), 'applyProtectedScopedRole'))->toBeFalse();
 
     expect($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'owner'))->toBeTrue()
+        ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'editor'))->toBeFalse()
         ->and($directory->hasRole((string) $targetUser->getKey(), MemberSubjectType::Institution, (string) $other->getKey(), 'owner'))->toBeTrue();
 });
 

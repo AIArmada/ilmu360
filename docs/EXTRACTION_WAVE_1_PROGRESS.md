@@ -135,3 +135,9 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 ### Final race and audit coverage
 
 Commerce is pinned to `7642e5022dd4896d93658996f9c494751b91972c`, adding PostgreSQL person, communication, addressing and referral contention coverage. The caller inventory derives symbols from the exact Commerce baseline diff, in addition to the explicit changed-method inventory, and distinguishes retired app names from canonical package names. Schema assertions now use the effective configured owner role and exact partial-index key/predicate. All new acceptance checks require execution on the synchronized heads.
+
+### Runtime verification corrections
+
+- Quality 47550348007 passed PHPStan, Pint, Rector and Chromium smoke. Corrected stale registration API test callers and writer assertions, canonical enum/exception expectations, system-managed email test fixtures, configured seat-section FK name and the schema workflow shell quoting. Exact caller inventory, schema rebuild and full runtime checks must pass on the synchronized candidate.
+- Removed the obsolete direct owner-demotion admin command and replacement-role controls, retaining read-only ownership visibility. The package rejects ordinary owner demotion; the UI must not offer or report success for that prohibited operation. Test now asserts the command is absent and existing owners remain intact.
+- Pin Commerce `d809cc0502aec94be3dd677832e1aa8bd8e9ae52` with strict routing/inbox restoration coverage. No owner-protection or credential-exclusion requirement was weakened.
