@@ -69,7 +69,7 @@ final readonly class UpdateEventParticipantAttendanceAction
         $event->getConnection()->transaction(function () use ($data): void {
             $result = $this->attendance->clear($data);
 
-            if ($result !== null && $result->reversesCheckIn()) {
+            if ($result instanceof \AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceMutation && $result->reversesCheckIn()) {
                 $this->attribution->reverseCheckIn(
                     checkinId: $result->attendanceId,
                     reason: 'attendance_cleared',
