@@ -10,7 +10,6 @@ use AIArmada\Addressing\Support\GeoDistance;
 use AIArmada\Addressing\Support\SpatialLocation;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Connection;
-use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -18,7 +17,7 @@ use InvalidArgumentException;
 
 final readonly class SpatialAddressQuery
 {
-    public function isPostgisActive(ConnectionInterface $connection): bool
+    public function isPostgisActive(): bool
     {
         return config('addressing.features.spatial.postgis') === true;
     }
