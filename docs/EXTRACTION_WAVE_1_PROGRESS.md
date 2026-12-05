@@ -97,3 +97,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Exact Commerce candidate `ba82b425297e85c04264fc161992439dfc1fbc5c` adds PostgreSQL two-connection coverage for contributor attachment/deletion contention; execution pending.
 
 - Wave 6 referrals: remove host duplicate landing state machine and stale contact checks; delegate to the canonical locked package acceptance/landing API, preserving public scalar outcomes and locale-specific UI. Declare referral tables package-owned. Exact candidate `d60a370d7d6c83cd7df1ddbc7440c0ea0132bf89` pinned; runtime validation pending.
+
+- Wave 6 Addressing: Directory and Organization primary-address persistence/clear now delegate to the package atomic writer; host region validation, hidden-field retention, assignment selection and donation-country policy remain. Shared-address edits are rejected, clearing only detaches the selected primary and preserves remaining links. Removed three direct-write architecture exceptions. Exact Commerce candidate `6f9c1ff96ef463cd058e7c9e2ee5078f49c7dbe5` pinned; runtime validation pending.

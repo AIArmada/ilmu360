@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Directory;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Actions\SyncAddressAreaAssignmentsAction;
+use AIArmada\Addressing\Features\AddressLifecycle\Actions\SavePrimaryAddressAction;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAssignments;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressFormState;
@@ -69,10 +69,7 @@ final readonly class EntityRelationSync
 
         if (! $hasContent) {
             if ($existingAddress instanceof Address && method_exists($model, 'addresses')) {
-                $model->addresses()->detach($existingAddress->getKey());
-                if (! $existingAddress->delete()) {
-                    throw new RuntimeException('Directory address was not deleted.');
-                }
+                app(SavePrimaryAddressAction::class)->clear($model->getMorphClass(), (string) $model->getKey(), (string) $existingAddress->getKey());
             }
 
             return;
@@ -194,31 +191,20 @@ final readonly class EntityRelationSync
             'waze_url' => $payload['waze_url'] ?? null,
         ];
 
-        if ($existingAddress instanceof Address) {
-            if (! $existingAddress->fill($attributes)->save()) {
-                throw new RuntimeException('Directory address was not saved.');
-            }
+        $areaAssignments = $existingAddress instanceof Address
+            ? ($assignmentsProvided || $stateChanged || $countryChanged
+                ? ($assignmentsProvided || $countryChanged ? $assignments : AddressAssignments::forAddress($existingAddress))
+                : null)
+            : $assignments;
 
-            if ($assignmentsProvided || $stateChanged || $countryChanged) {
-                app(SyncAddressAreaAssignmentsAction::class)->execute(
-                    (string) $existingAddress->getKey(),
-                    $assignmentsProvided || $countryChanged ? $assignments : AddressAssignments::forAddress($existingAddress),
-                    $attributes['state_id'],
-                    ['source' => 'ilmu360'],
-                );
-            }
-
-            return;
-        }
-
-        $address = Address::query()->create($attributes);
-
-        if (! $address->exists) {
-            throw new RuntimeException('Directory address was not created.');
-        }
-
-        $model->attachAddress($address, type: 'primary', isPrimary: true);
-        app(SyncAddressAreaAssignmentsAction::class)->execute((string) $address->getKey(), $assignments, $attributes['state_id'], ['source' => 'ilmu360']);
+        app(SavePrimaryAddressAction::class)->save(
+            $model->getMorphClass(),
+            (string) $model->getKey(),
+            $existingAddress instanceof Address ? (string) $existingAddress->getKey() : null,
+            $attributes,
+            $areaAssignments,
+            ['source' => 'ilmu360'],
+        );
     }
 
     public function syncContactMethods(Model $model, mixed $contactPayload): void
