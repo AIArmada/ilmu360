@@ -437,6 +437,7 @@ jobs:
             tests/Feature/AiUsageLoggingTest.php \
             tests/Feature/EventMediaExtractionServiceTest.php \
             tests/Feature/AiBudgetPolicyTest.php \
+            tests/Feature/SubmitEventAiExtractionTest.php \
             tests/Feature/Events/EventMediaSeamTest.php \
             tests/Unit/BatchEventIdentifierLookupTest.php \
             tests/Feature/MediaConversionsTest.php \
@@ -498,6 +499,8 @@ jobs:
         run: composer audit --locked
 
       - name: Verify production-only Composer installation
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
           composer validate --no-check-publish
           composer install --no-dev --no-interaction --no-progress --prefer-dist
