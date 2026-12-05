@@ -7,6 +7,12 @@ on:
     branches: [main, refactor, develop]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
+    inputs:
+      pest-workers:
+        description: 'Experimental Pest workers per shard (1 is the supported default)'
+        type: choice
+        options: ['1', '2', '4']
+        default: '1'
 
 permissions:
   contents: read
@@ -33,6 +39,7 @@ jobs:
       php: ${{ steps.filter.outputs.php }}
       tests: ${{ steps.filter.outputs.tests }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      shard-plan: ${{ steps.shards.outputs.plan }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -43,7 +50,7 @@ jobs:
         uses: dorny/paths-filter@v4
         id: filter
         with:
-          base: ${{ github.ref_name }}
+          base: ${{ github.base_ref || github.ref_name }}
           predicate-quantifier: some-with-excludes
           filters: |
             php:
@@ -57,6 +64,7 @@ jobs:
               - 'app/Features/**/feature.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
+              - '.github/scripts/**'
               - '.github/commerce-revision'
               - '!**/*.md'
               - '!docs/**'
@@ -83,6 +91,7 @@ jobs:
               - 'app/Features/**/feature.json'
               - '.github/workflows/quality.yml'
               - '.github/actions/**'
+              - '.github/scripts/**'
               - '.github/commerce-revision'
               - '!**/*.md'
               - '!docs/**'
@@ -96,7 +105,24 @@ jobs:
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
+              - '.github/scripts/**'
               - '.github/commerce-revision'
+
+      - name: Restore historical test timings
+        if: steps.filter.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ilmu360-shard-timings.json
+          key: ilmu360-shard-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ilmu360-shard-timings-v1-
+
+      - name: Verify and plan complete test sharding
+        id: shards
+        if: steps.filter.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+        run: |
+          python3 .github/scripts/test-shards.py self-test
+          python3 .github/scripts/test-shards.py plan "$RUNNER_TEMP/ilmu360-shard-timings.json" >> "$GITHUB_OUTPUT"
 
   workflow-lint:
     name: Validate workflow configuration
@@ -131,7 +157,7 @@ jobs:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
           cache-mode: read-write
-          download-only: 'true'
+          run-scripts: 'false'
 
   rector:
     name: Rector (check)
@@ -153,23 +179,23 @@ jobs:
           run-scripts: 'false'
 
       - name: Restore rector cache
+        id: rector-cache
         uses: actions/cache/restore@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-
+          key: ${{ runner.os }}-rector-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}
 
       - name: Check Rector (dry-run)
         id: run-rector
         run: vendor/bin/rector process --dry-run --no-progress-bar --ansi
 
       - name: Save rector cache
-        if: ${{ !cancelled() && steps.run-rector.outcome != 'skipped' }}
+        if: ${{ steps.run-rector.outcome == 'success' && steps.rector-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-${{ hashFiles('composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-rector-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}
 
   pint:
     name: Pint (check)
@@ -249,13 +275,13 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Restore phpstan cache
+        id: phpstan-cache
         uses: actions/cache/restore@v6
         with:
           path: |
             storage/phpstan
             storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}
 
       - name: Run PHPStan, feature boundaries and owned writes
         id: run-phpstan
@@ -269,14 +295,14 @@ jobs:
         run: composer arch:check
 
       - name: Save phpstan cache
-        if: ${{ !cancelled() && steps.run-phpstan.outcome != 'skipped' }}
+        if: ${{ steps.run-phpstan.outcome == 'success' && steps.phpstan-cache.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: |
             storage/phpstan
             storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ${{ runner.os }}-phpstan-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}
 
       - name: Verify optimized Platform and Laravel bootstrap
         run: |
@@ -287,7 +313,7 @@ jobs:
 
   commerce-contract-tests:
     name: Commerce targeted integration contracts
-    needs: [changes, dependencies, phpstan]
+    needs: [changes, dependencies]
     if: needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -301,8 +327,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
           --health-cmd "pg_isready -U postgres -d ilmu360_test"
           --health-interval 10s
           --health-timeout 5s
@@ -333,6 +359,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/verify-postgres-tests.sh
+
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -342,8 +373,10 @@ jobs:
 
       - name: Install Share Cards renderer runtime
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
+          if ! command -v pango-view >/dev/null || ! command -v fc-list >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
+          fi
           command -v pango-view
           php -r 'if (!extension_loaded("gd")) exit(1);'
 
@@ -358,13 +391,18 @@ jobs:
       - name: Verify real Redis cache and queue semantics
         run: vendor/bin/pest --no-tia --compact tests/Feature/Wave2InfrastructureTest.php
 
+      - name: Run Share Cards renderer integration tests
+        env:
+          ILMU360_TEST_REDIS: '0'
+        run: python3 .github/scripts/test-shards.py renderer
+
       - name: Run focused Commerce integration tests
         if: >-
           github.event_name == 'pull_request'
           && github.event.pull_request.draft
           && !contains(github.event.pull_request.labels.*.name, 'run-tests')
         run: |
-          vendor/bin/pest --no-tia --compact \
+          python3 .github/scripts/test-shards.py focused \
             tests/Feature/TicketingConfigTest.php \
             tests/Feature/CommerceOwnerScopeConfigurationTest.php \
             tests/Feature/CommerceOwnerJobContextTest.php \
@@ -417,7 +455,6 @@ jobs:
             tests/Feature/OctaneCompatibilityTest.php \
             tests/Feature/AuditedMediaObserverTest.php \
             tests/Unit/SearchHealthCheckTest.php \
-            tests/Feature/ShareCards/Wp3ShareCardTest.php \
             tests/Feature/AddressableObserverTest.php \
             tests/Feature/AddressSearchSyncTest.php \
             tests/Unit/Institutions/SyncAddressChangeEffectsActionTest.php \
@@ -466,7 +503,7 @@ jobs:
           php artisan about --only=environment
 
   tests:
-    needs: [changes, dependencies, phpstan]
+    needs: [changes, dependencies]
     if: >-
       (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
       && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
@@ -482,8 +519,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
           --health-cmd "pg_isready -U postgres -d ilmu360_test"
           --health-interval 10s
           --health-timeout 5s
@@ -506,6 +543,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/verify-postgres-tests.sh
+
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -513,34 +555,31 @@ jobs:
           github-token: ${{ github.token }}
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
-      - name: Install Share Cards renderer runtime
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends pango1.0-tools fontconfig
-          command -v pango-view
-          php -r 'if (!extension_loaded("gd")) exit(1);'
-
-      - name: Run tests (sharded batch without Paratest WrapperRunner)
+      - name: Run balanced Pest shard
         env:
           TEST_SHARD: ${{ matrix.shard }}
-          SHARD_TOTAL: 18
+          SHARD_PLAN: ${{ needs.changes.outputs.shard-plan }}
+          PEST_WORKERS: ${{ inputs.pest-workers || '1' }}
         run: |
-          set -euo pipefail
-          mapfile -t files < <(find tests/Feature tests/Unit -type f -name '*Test.php' | LC_ALL=C sort)
-          shard_files=()
-          for index in "${!files[@]}"; do
-            if (( index % SHARD_TOTAL == TEST_SHARD - 1 )); then
-              shard_files+=("${files[index]}")
-            fi
-          done
-          echo "Running ${#shard_files[@]} test files in shard ${TEST_SHARD}/${SHARD_TOTAL}"
-          if (( ${#shard_files[@]} > 0 )); then
-            vendor/bin/pest --no-tia --colors=always --compact "${shard_files[@]}"
-          fi
+          start=$SECONDS
+          status=0
+          python3 .github/scripts/test-shards.py run "$TEST_SHARD" "$PEST_WORKERS" "$RUNNER_TEMP/pest-results.xml" || status=$?
+          printf '### Pest shard %s/18\n\n- Workers: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$TEST_SHARD" "$PEST_WORKERS" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload shard timing data
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: pest-timing-${{ matrix.shard }}
+          path: ${{ runner.temp }}/pest-results.xml
+          if-no-files-found: warn
+          retention-days: 7
 
   browser:
     name: Browser smoke (Chromium)
-    needs: [changes, dependencies, phpstan]
+    needs: [changes, dependencies]
     if: >-
       (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
       && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
@@ -556,8 +595,8 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --tmpfs /var/lib/postgresql:rw,size=1g
-          --shm-size=256m
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
           --health-cmd "pg_isready -U postgres -d ilmu360_test"
           --health-interval 10s
           --health-timeout 5s
@@ -574,6 +613,11 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/verify-postgres-tests.sh
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
@@ -642,6 +686,28 @@ jobs:
             tests/Browser/Screenshots
             tests/Browser/Traces
           if-no-files-found: ignore
+
+  shard-timings:
+    name: Refresh historical test timings
+    needs: [changes, tests]
+    if: github.event_name == 'push' && needs.tests.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pest-timing-*
+          path: ${{ runner.temp }}/pest-timings
+      - name: Collect measured file durations
+        run: python3 .github/scripts/test-shards.py collect "$RUNNER_TEMP/pest-timings" "$RUNNER_TEMP/ilmu360-shard-timings.json"
+      - uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/ilmu360-shard-timings.json
+          key: ilmu360-shard-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
   quality:
     name: Quality
