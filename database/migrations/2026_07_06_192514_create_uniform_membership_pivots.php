@@ -1,7 +1,9 @@
 <?php
 
+use AIArmada\Membership\Enums\MemberRole;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -51,6 +53,21 @@ return new class extends Migration
             $table->primary(['event_id', 'user_id']);
             $table->index('role');
         });
+
+        $connection = DB::connection();
+        $ownerRole = $connection->getPdo()->quote(MemberRole::Owner->spatieRoleName());
+
+        if ($ownerRole === false) {
+            throw new RuntimeException('Unable to quote the configured membership owner role.');
+        }
+
+        foreach (['institution', 'person', 'reference', 'event'] as $subject) {
+            $table = $connection->getQueryGrammar()->wrapTable($subject.'_members');
+            $column = $connection->getQueryGrammar()->wrap($subject.'_id');
+            $index = $subject.'_members_single_owner_unique';
+
+            $connection->statement("CREATE UNIQUE INDEX {$index} ON {$table} ({$column}) WHERE role = {$ownerRole}");
+        }
     }
 
     public function down(): void

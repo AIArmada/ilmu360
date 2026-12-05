@@ -5,7 +5,6 @@ namespace App\Features\Places\Models;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Places\Actions\Spaces\GuardSpaceDeletionAction;
 use App\Platform\Auditing\AuditsModelChanges;
 use Database\Factories\SpaceFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -34,19 +33,6 @@ class Space extends VenueSpace implements AuditableContract
     public function getTable(): string
     {
         return $this->table ?? throw new \LogicException('A table must be configured for venue_spaces.');
-    }
-
-    protected static function booted(): void
-    {
-        // The app event-reference guard registers BEFORE the parent
-        // deleting cleanup, so a rejected Space deletion leaves its
-        // facilities intact.
-        static::deleting(static function (self $space): void {
-            app(GuardSpaceDeletionAction::class)->handle($space);
-        });
-
-        parent::booted();
-
     }
 
     /**

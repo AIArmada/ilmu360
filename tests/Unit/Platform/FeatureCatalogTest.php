@@ -251,3 +251,20 @@ it('rejects a writer outside the owning action or persistence directories', func
     'another feature action' => ['Billing', 'Actions'],
     'another feature contributor' => ['Billing', 'Contributors'],
 ]);
+
+it('declares package-owned resources without authorizing any local writes', function (): void {
+    $this->project->feature('Membership');
+    $this->project->write('app/Features/Membership/feature.json', json_encode([
+        'schema' => 1,
+        'name' => 'Membership',
+        'owns' => [],
+        'package_owned' => ['table:membership_invitations'],
+        'aliases' => ['member_invitation' => 'table:membership_invitations'],
+    ], JSON_THROW_ON_ERROR));
+
+    $catalog = FeatureCatalog::scan($this->project->path);
+
+    expect($catalog['owners'])->toHaveKey('table:membership_invitations', 'Membership')
+        ->and($catalog['writes'])->toBeEmpty()
+        ->and($catalog['aliases']['Membership'])->toBe(['member_invitation' => 'table:membership_invitations']);
+});

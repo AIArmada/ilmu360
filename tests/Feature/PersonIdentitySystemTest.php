@@ -230,3 +230,41 @@ it('rejects vetoed person edits', function (): void {
     expect(fn () => SavePersonAction::run(['name' => 'Changed person'], $actor, $person))->toThrow(RuntimeException::class, 'not saved')
         ->and($person->refresh()->name)->toBe('Original person');
 });
+
+it('keeps the first selected primary name and uses the host default language', function (): void {
+    $person = Person::factory()->create();
+    $action = app(SyncPersonNamesAction::class);
+
+    $action->handle($person, [
+        ['full_name' => 'First', 'is_primary' => true],
+        ['full_name' => 'Second', 'language_code' => 'ar', 'is_primary' => true],
+    ]);
+
+    $first = $person->names()->where('full_name', 'First')->sole();
+    $second = $person->names()->where('full_name', 'Second')->sole();
+
+    expect($first->language_code)->toBe('ms')
+        ->and($first->is_primary)->toBeTrue()
+        ->and($second->language_code)->toBe('ar')
+        ->and($second->is_primary)->toBeFalse();
+
+    $action->save($person, ['full_name' => 'Edited'], (string) $first->getKey());
+
+    expect($first->fresh()->language_code)->toBe('ms')
+        ->and($first->fresh()->is_primary)->toBeTrue();
+});
+
+it('preserves affiliation roles on retained records and removes them on detach', function (): void {
+    $person = Person::factory()->create();
+    $institution = Institution::factory()->create();
+    $action = app(SyncPersonAffiliationsAction::class);
+    $id = $action->attach($person, (string) $institution->getKey(), ['position' => 'Original', 'is_primary' => true]);
+    $role = AffiliationRole::query()->create(['affiliation_id' => $id, 'role_name' => 'Teacher']);
+
+    $action->handle($person, [['institution_id' => (string) $institution->getKey(), 'position' => 'Edited']]);
+
+    expect(Affiliation::query()->findOrFail($id)->position)->toBe('Edited')
+        ->and($role->fresh())->not->toBeNull()
+        ->and($action->detach($person, [(string) $institution->getKey()]))->toBe(1)
+        ->and($role->fresh())->toBeNull();
+});

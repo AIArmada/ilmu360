@@ -39,16 +39,6 @@ interface MembershipCommands
         string $accountId,
     ): void;
 
-    /**
-     * Remove an app-owned member pivot without revoking scoped roles.
-     *
-     * @throws \InvalidArgumentException when the subject is an Organization
-     */
-    public function removeAllMembers(
-        MemberSubjectType $subjectType,
-        string $subjectId,
-    ): void;
-
     public function transferPersonOwnership(
         string $personId,
         string $actorId,

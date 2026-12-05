@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Actions\OutboundAttribution;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
+use AIArmada\Affiliates\Features\Attribution\Actions\CreateOutboundAttribution;
 use App\Features\ShareTracking\Api\CreateOutboundShareAttributionData;
 use App\Features\ShareTracking\Api\OutboundShareAttributionReceipt;
 use App\Features\ShareTracking\Api\OutboundShareAttributionWriter;
@@ -15,34 +15,11 @@ use App\Features\ShareTracking\Api\OutboundShareAttributionWriter;
  */
 final readonly class CreateOutboundShareAttributionAction implements OutboundShareAttributionWriter
 {
+    public function __construct(private CreateOutboundAttribution $writer) {}
+
     public function createOutboundShareAttribution(CreateOutboundShareAttributionData $data): OutboundShareAttributionReceipt
     {
-        $attribution = AffiliateAttribution::query()->firstOrCreate(
-            [
-                'affiliate_id' => $data->affiliateId,
-                'cookie_value' => null,
-                'subject_type' => $data->subjectType,
-                'subject_key' => $data->lookupSubjectKey,
-                'subject_id' => $data->subjectId,
-                'subject_instance' => $data->subjectInstance,
-            ],
-            [
-                'affiliate_code' => $data->affiliateCode,
-                'user_id' => $data->userId,
-                'affiliate_link_id' => $data->affiliateLinkId,
-                'subject_type' => $data->subjectType,
-                'subject_id' => $data->subjectId,
-                'subject_instance' => $data->subjectInstance,
-                'subject_key' => $data->subjectKey,
-                'origin' => $data->origin,
-                'subject_title_snapshot' => $data->subjectTitleSnapshot,
-                'attribution_type' => 'outbound_share',
-                'channel' => $data->channel,
-                'sharer_user_id' => $data->userId,
-                'first_seen_at' => now(),
-                'last_seen_at' => now(),
-            ],
-        );
+        $attribution = $this->writer->handle($data->toPackageData());
 
         return new OutboundShareAttributionReceipt(
             attributionId: (string) $attribution->getKey(),

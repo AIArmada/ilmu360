@@ -3,6 +3,7 @@
 namespace App\Features\Contributions\Actions;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Exceptions\ContributionRequestNotPendingException;
@@ -101,7 +102,7 @@ class CancelContributionRequestAction
         }
 
         if (ContributionModel::isReference($entity)) {
-            $this->referenceWorkflow->changeStatus((string) $entity->getKey(), 'inactive');
+            $this->referenceWorkflow->changeStatus((string) $entity->getKey(), ReferenceStatus::Inactive);
         }
     }
 }

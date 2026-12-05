@@ -4,6 +4,7 @@ namespace App\Features\Contributions\Actions;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressAssignments;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Contracts\InstitutionClaimGuard;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
@@ -86,7 +87,7 @@ class ApproveContributionRequestAction
                 Gate::forUser($reviewer)->authorize('review', $request);
 
                 if ($request->type === ContributionRequestType::Create) {
-                    $entity = $this->approveCreateRequest($request);
+                    $entity = $this->approveCreateRequest($request, (string) $reviewer->getKey());
 
                     $request->forceFill([
                         'entity_type' => $entity->getMorphClass(),
@@ -329,7 +330,7 @@ class ApproveContributionRequestAction
     /**
      * @param  \App\Features\Contributions\Models\ContributionRequest  $request
      */
-    private function approveCreateRequest(Model $request): Model
+    private function approveCreateRequest(Model $request, string $reviewerId): Model
     {
         /** @var array<string, mixed> $payload */
         $payload = $request->proposed_data ?? [];
@@ -354,7 +355,7 @@ class ApproveContributionRequestAction
 
         if ($entity instanceof Model && ContributionModel::isReference($entity)) {
             $entity = ContributionModel::assert($entity, 'reference');
-            $this->referenceWorkflow->changeStatus((string) $entity->getKey(), 'verified');
+            $this->referenceWorkflow->changeStatus((string) $entity->getKey(), ReferenceStatus::Verified, $reviewerId);
 
             return $entity;
         }
@@ -362,7 +363,7 @@ class ApproveContributionRequestAction
         return match ($request->subject_type) {
             ContributionSubjectType::Institution => $this->createInstitutionFromRequest($payload),
             ContributionSubjectType::Person => $this->createPersonFromRequest($request, $payload),
-            ContributionSubjectType::Reference => $this->createReferenceFromRequest($payload),
+            ContributionSubjectType::Reference => $this->createReferenceFromRequest($payload, $reviewerId),
             default => throw new RuntimeException('Unsupported create request subject.'),
         };
     }
@@ -531,9 +532,9 @@ class ApproveContributionRequestAction
      * @param  array<string, mixed>  $payload
      * @return \App\Features\References\Models\Reference
      */
-    private function createReferenceFromRequest(array $payload): Model
+    private function createReferenceFromRequest(array $payload, string $reviewerId): Model
     {
-        $referenceId = $this->referenceWorkflow->createVerifiedFromContribution($payload);
+        $referenceId = $this->referenceWorkflow->createVerifiedFromContribution($payload, $reviewerId);
 
         return ContributionModel::query('reference')->withoutOwnerScope()->findOrFail($referenceId);
     }

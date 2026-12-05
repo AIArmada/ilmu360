@@ -13,6 +13,7 @@ use App\Features\Membership\Api\MemberInvitationAccess;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\EntryPoints\Livewire\Pages\ShowInvitation;
 use App\Features\Membership\Models\MemberInvitation;
+use App\Features\Membership\Notifications\MemberInvitationNotification;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -69,7 +70,7 @@ it('lets institution admins create and revoke institution member invitations fro
         $administrator,
     );
 
-    Notification::assertNothingSent();
+    Notification::assertSentOnDemand(MemberInvitationNotification::class);
 
     expect($invitation)->not->toBeNull()
         ->and($invitation?->subject_id)->toBe($institution->getKey())
@@ -303,4 +304,29 @@ it('locks the invitation redirect destination against client tampering', functio
         ->set('subjectPresentation.redirect_url', 'https://example.test'))
         ->toThrow(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class)
         ->and($invitation->fresh()->accepted_at)->toBeNull();
+});
+
+it('rejects a matching but unverified email on the invitation page', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $inviter = User::factory()->create();
+    $invitee = User::factory()->unverified()->create();
+    $token = 'member-invite-unverified-email';
+    $invitation = new MemberInvitation;
+    $invitation->fill([
+        'subject_type' => 'institution',
+        'subject_id' => $institution->getKey(),
+        'channel' => EmailInvitationChannel::CHANNEL,
+        'recipient' => $invitee->email,
+        'role' => MemberRole::Viewer->spatieRoleName(),
+        'invited_by' => $inviter->getKey(),
+    ]);
+    $invitation->issue($token)->save();
+
+    Livewire::actingAs($invitee)
+        ->test(ShowInvitation::class, ['token' => $token])
+        ->assertSee('your account cannot verify that identity')
+        ->call('accept');
+
+    expect($invitation->fresh()->accepted_at)->toBeNull()
+        ->and($institution->members()->whereKey($invitee->getKey())->exists())->toBeFalse();
 });

@@ -33,6 +33,7 @@ jobs:
       php: ${{ steps.filter.outputs.php }}
       tests: ${{ steps.filter.outputs.tests }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -93,6 +94,9 @@ jobs:
               - '!.gemini/**'
               - '!.opencode/**'
               - '!.workbuddy-ai/**'
+            commerce_revision:
+              - '.github/commerce-revision'
+              - '.github/scripts/extraction-caller-inventory.sh'
             workflows:
               - '.github/workflows/**'
               - '.github/actions/**'
@@ -196,14 +200,22 @@ jobs:
   commerce-contracts:
     name: Commerce namespace contracts
     needs: [changes]
-    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || needs.changes.outputs.commerce_revision == 'true' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Verify exact candidate checkout
+        env:
+          CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          git fetch --depth 1 origin "$CANDIDATE_REVISION"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_REVISION"
 
       - name: Obtain Commerce package sources
         run: |
@@ -216,6 +228,19 @@ jobs:
 
       - name: Check Commerce namespace references
         run: php tools/commerce-contract-check.php ../commerce
+
+      - name: Inventory extraction callers across exact repository revisions
+        id: extraction-inventory
+        if: needs.changes.outputs.commerce_revision == 'true' || github.event_name == 'workflow_dispatch'
+        run: bash .github/scripts/extraction-caller-inventory.sh ../commerce "$RUNNER_TEMP/extraction-caller-inventory"
+
+      - name: Upload extraction caller inventory
+        if: ${{ !cancelled() && steps.extraction-inventory.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: extraction-caller-inventory
+          path: ${{ runner.temp }}/extraction-caller-inventory
+          if-no-files-found: error
 
       - name: Enforce canonical application owner scopes
         run: |
@@ -354,6 +379,20 @@ jobs:
               composer why "$package"
             fi
           done
+
+      - name: Rebuild and verify extracted PostgreSQL schema
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres extraction_schema_test
+          DB_DATABASE=extraction_schema_test php artisan migrate --force --no-interaction
+          owner_role=$(DB_DATABASE=extraction_schema_test php <<'PHP'
+          <?php require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo \AIArmada\Membership\Enums\MemberRole::Owner->spatieRoleName();
+          PHP
+          )
+          test -n "$owner_role"
+          docker exec -i "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -v owner_role="$owner_role" -U postgres -d extraction_schema_test < .github/scripts/extraction-schema-check.sql
+          docker exec "$POSTGRES_CONTAINER" dropdb -U postgres extraction_schema_test
 
       - name: Verify real Redis cache and queue semantics
         run: vendor/bin/pest --no-tia --compact tests/Feature/Wave2InfrastructureTest.php

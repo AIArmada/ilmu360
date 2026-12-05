@@ -5,237 +5,149 @@ declare(strict_types=1);
 namespace App\Features\Persons\Actions;
 
 use AIArmada\Persons\Enums\AffiliationType;
+use AIArmada\Persons\Features\Affiliations\Actions\SyncPersonAffiliationsAction as PackageSync;
+use AIArmada\Persons\Features\Affiliations\Data\AffiliationPatchData;
+use AIArmada\Persons\Features\Affiliations\Data\InstitutionAffiliationData;
 use App\Features\Institutions\Api\InstitutionLookup;
+use App\Features\Persons\Integrations\InstitutionAffiliationValidator;
 use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
-/**
- * Synchronize a person's institution affiliations and the primary invariant.
- *
- * Also serves the Filament relation-manager attach/edit/detach operations so
- * affiliation pivot writes never run outside owning featureship.
- */
 final readonly class SyncPersonAffiliationsAction
 {
-    public function __construct(private InstitutionLookup $institutions) {}
+    public function __construct(
+        private InstitutionLookup $institutions,
+        private InstitutionAffiliationValidator $validator,
+        private PackageSync $sync,
+    ) {}
 
-    /**
-     * @param  mixed  $institutionsPayload  List of affiliation rows.
-     */
     public function handle(Person $person, mixed $institutionsPayload): void
     {
         if (! is_array($institutionsPayload)) {
             throw ValidationException::withMessages(['institutions' => __('The institution affiliations must be a list.')]);
         }
 
-        $person->getConnection()->transaction(function () use ($person, $institutionsPayload): void {
-            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
-            $this->syncLocked($locked, $institutionsPayload);
-        });
-    }
-
-    /** @param array<array-key, mixed> $institutionsPayload */
-    private function syncLocked(Person $person, array $institutionsPayload): void
-    {
-        $beforeAffiliations = $this->auditState($person);
-        $current = $this->affiliationsQuery($person)->get();
-        $currentIds = $current
-            ->pluck('institution_id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-        $currentIds = array_fill_keys($currentIds, true);
         $rows = [];
+        $primaryId = null;
+
         foreach ($institutionsPayload as $index => $row) {
             $institutionId = is_array($row) && is_string($row['institution_id'] ?? null) ? trim($row['institution_id']) : '';
-            if (! Str::isUuid($institutionId) || isset($rows[$institutionId])) {
+
+            if (! Str::isUuid($institutionId) || array_key_exists($institutionId, $rows)) {
                 throw ValidationException::withMessages(["institutions.{$index}.institution_id" => __('The selected institution is invalid or duplicated.')]);
             }
 
-            $rows[$institutionId] = $row;
-        }
-
-        $knownInstitutions = $this->institutions->rawNamesByIds(array_keys($rows));
-
-        foreach (array_keys($rows) as $institutionId) {
-            if (! array_key_exists($institutionId, $knownInstitutions)) {
-                throw ValidationException::withMessages(['institutions' => __('The selected institution is invalid.')]);
-            }
-        }
-
-        $retainedIds = [];
-        $primaryId = null;
-
-        $this->affiliationsQuery($person)->update(['is_primary' => false, 'updated_at' => now()]);
-
-        foreach ($rows as $institutionId => $row) {
-            $retainedIds[] = $institutionId;
+            $rows[$institutionId] = $this->normalizeOptionalString($row['position'] ?? null);
 
             if ($primaryId === null && (bool) ($row['is_primary'] ?? false)) {
                 $primaryId = $institutionId;
             }
+        }
 
-            $position = $this->normalizeOptionalString($row['position'] ?? null);
+        $primaryId ??= array_key_first($rows);
 
-            if (isset($currentIds[$institutionId])) {
-                $this->affiliationsQuery($person)
-                    ->where('institution_id', $institutionId)
-                    ->update(['position' => $position, 'updated_at' => now()]);
+        try {
+            $selection = [];
 
-                continue;
+            foreach ($rows as $institutionId => $position) {
+                $selection[] = new InstitutionAffiliationData($institutionId, AffiliationType::Member, $position, $institutionId === $primaryId);
             }
 
-            $this->affiliationsQuery($person)->create($this->affiliationAttributes($person, $institutionId, [
-                'position' => $position,
-                'is_primary' => false,
-            ]));
+            $person->getConnection()->transaction(function () use ($person, $selection): void {
+                $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+                $before = $this->auditState($locked);
+                $this->sync->handle($locked, $selection, $this->validator);
+                $this->recordAudit($locked, $before);
+            });
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['institutions' => $exception->getMessage()]);
         }
-
-        if ($primaryId === null && $retainedIds !== []) {
-            $primaryId = $retainedIds[0];
-        }
-
-        if ($primaryId !== null) {
-            $this->affiliationsQuery($person)
-                ->where('institution_id', $primaryId)
-                ->update(['is_primary' => true, 'updated_at' => now()]);
-        }
-
-        foreach (array_chunk(array_keys(array_diff_key($currentIds, $rows)), 500) as $batch) {
-            $this->affiliationsQuery($person)->whereIn('institution_id', $batch)->delete();
-        }
-
-        $this->recordAudit($person, $beforeAffiliations);
     }
 
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
+    /** @param array<string, mixed> $attributes */
     public function attach(Person $person, string $institutionId, array $attributes): string
     {
-        return $person->getConnection()->transaction(function () use ($person, $institutionId, $attributes): string {
-            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
+        try {
+            $data = $this->patch($attributes, AffiliationType::Member);
 
-            if (! Str::isUuid($institutionId) || ! $this->institutions->exists($institutionId)) {
-                throw ValidationException::withMessages(['institution_id' => __('The selected institution is invalid.')]);
-            }
-
-            if ((bool) ($attributes['is_primary'] ?? false)) {
-                $this->affiliationsQuery($locked)->update(['is_primary' => false, 'updated_at' => now()]);
-            }
-
-            $affiliation = $this->affiliationsQuery($locked)->create($this->affiliationAttributes($locked, $institutionId, $attributes));
-
-            return (string) $affiliation->getKey();
-        });
+            return (string) $this->sync->attach($person, $institutionId, $data, $this->validator)->getKey();
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['institution_id' => $exception->getMessage()]);
+        }
     }
 
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
+    /** @param array<string, mixed> $attributes */
     public function update(Person $person, string $affiliationId, array $attributes): void
     {
-        $person->getConnection()->transaction(function () use ($person, $affiliationId, $attributes): void {
-            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
-            $affiliation = $this->affiliationsQuery($locked)->findOrFail($affiliationId);
-
-            $this->updateRecord($locked, $affiliation, $attributes);
-        });
+        try {
+            $this->sync->update($person, $affiliationId, $this->patch($attributes));
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['institutions' => $exception->getMessage()]);
+        }
     }
 
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
+    /** @param array<string, mixed> $attributes */
     public function updateForInstitution(Person $person, string $institutionId, array $attributes): void
     {
-        $person->getConnection()->transaction(function () use ($person, $institutionId, $attributes): void {
-            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
-            $affiliation = $this->affiliationsQuery($locked)->where('institution_id', $institutionId)->firstOrFail();
-
-            $this->updateRecord($locked, $affiliation, $attributes);
-        });
+        try {
+            $this->sync->updateForInstitution($person, $institutionId, $this->patch($attributes));
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['institutions' => $exception->getMessage()]);
+        }
     }
 
-    /**
-     * @param  list<string>  $institutionIds
-     */
+    /** @param list<string> $institutionIds */
     public function detach(Person $person, array $institutionIds): int
     {
-        return $this->deleteByIds($person, 'institution_id', $institutionIds);
+        return $this->sync->detach($person, $institutionIds);
     }
 
-    /**
-     * @param  list<string>  $affiliationIds
-     */
+    /** @param list<string> $affiliationIds */
     public function deleteRecords(Person $person, array $affiliationIds): int
     {
-        return $this->deleteByIds($person, 'id', $affiliationIds);
+        return $this->sync->deleteRecords($person, $affiliationIds);
     }
 
-    /** @param list<string> $ids */
-    private function deleteByIds(Person $person, string $column, array $ids): int
+    /** @param array<string, mixed> $attributes */
+    private function patch(array $attributes, ?AffiliationType $defaultType = null): AffiliationPatchData
     {
-        $ids = array_values(array_unique(array_filter($ids, Str::isUuid(...))));
+        $rawType = $attributes['affiliation_type'] ?? $defaultType;
+        $type = $rawType instanceof AffiliationType ? $rawType : (is_string($rawType) ? AffiliationType::tryFrom($rawType) : null);
 
-        if ($ids === []) {
-            return 0;
+        if ($rawType !== null && $type === null) {
+            throw new InvalidArgumentException('The affiliation type is invalid.');
         }
 
-        return $person->getConnection()->transaction(function () use ($person, $column, $ids): int {
-            $locked = $person->newQuery()->whereKey($person->getKey())->lockForUpdate()->firstOrFail();
-            $count = 0;
+        $position = $this->normalizeOptionalString($attributes['position'] ?? null);
+        $joinedAt = $this->date($attributes['joined_at'] ?? null);
+        $leftAt = $this->date($attributes['left_at'] ?? null);
 
-            foreach (array_chunk($ids, 500) as $batch) {
-                $count += $this->affiliationsQuery($locked)->whereIn($column, $batch)->delete();
-            }
-
-            return $count;
-        });
+        return new AffiliationPatchData(
+            type: $type,
+            position: $position,
+            joinedAt: $joinedAt,
+            leftAt: $leftAt,
+            isPrimary: isset($attributes['is_primary']) ? (bool) $attributes['is_primary'] : null,
+            clearPosition: array_key_exists('position', $attributes) && $position === null,
+            clearJoinedAt: array_key_exists('joined_at', $attributes) && $joinedAt === null,
+            clearLeftAt: array_key_exists('left_at', $attributes) && $leftAt === null,
+        );
     }
 
-    /**
-     * @param  array<string, mixed>  $attributes
-     */
-    private function updateRecord(Person $person, Affiliation $affiliation, array $attributes): void
+    private function date(mixed $value): DateTimeInterface|string|null
     {
-        if ((bool) ($attributes['is_primary'] ?? false)) {
-            $this->affiliationsQuery($person)
-                ->whereKeyNot($affiliation->getKey())
-                ->update(['is_primary' => false, 'updated_at' => now()]);
+        if ($value !== null && ! is_string($value) && ! $value instanceof DateTimeInterface) {
+            throw new InvalidArgumentException('The affiliation date is invalid.');
         }
 
-        $affiliation->update($this->affiliationAttributes(
-            $person,
-            (string) $affiliation->getAttribute('institution_id'),
-            $attributes,
-            $affiliation,
-        ));
-    }
-
-    /**
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    private function affiliationAttributes(Person $person, string $institutionId, array $attributes, ?Affiliation $existing = null): array
-    {
-        $type = $attributes['affiliation_type'] ?? $existing?->getAttribute('affiliation_type') ?? AffiliationType::Member;
-
-        return [
-            'affiliatable_type' => $existing?->getAttribute('affiliatable_type') ?? $person->getMorphClass(),
-            'affiliatable_id' => $existing?->getAttribute('affiliatable_id') ?? $person->getKey(),
-            'institution_id' => $institutionId,
-            'affiliation_type' => $type instanceof AffiliationType ? $type->value : (string) $type,
-            'position' => array_key_exists('position', $attributes)
-                ? $this->normalizeOptionalString($attributes['position'])
-                : $existing?->getAttribute('position'),
-            'joined_at' => array_key_exists('joined_at', $attributes) ? $attributes['joined_at'] : $existing?->getAttribute('joined_at'),
-            'left_at' => array_key_exists('left_at', $attributes) ? $attributes['left_at'] : $existing?->getAttribute('left_at'),
-            'is_primary' => (bool) ($attributes['is_primary'] ?? $existing?->getAttribute('is_primary') ?? false),
-        ];
+        return $value;
     }
 
     /**

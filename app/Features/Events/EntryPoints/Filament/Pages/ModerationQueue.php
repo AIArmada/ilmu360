@@ -3,6 +3,7 @@
 namespace App\Features\Events\EntryPoints\Filament\Pages;
 
 use AIArmada\Events\Data\EventEscalationType;
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Filament\Support\EventModerationActions;
@@ -296,13 +297,13 @@ class ModerationQueue extends Page implements HasTable
                             return 'None';
                         }
 
-                        $needsReview = $record->references->where('status', '!=', 'verified')->count();
+                        $needsReview = $record->references->where('status', '!=', ReferenceStatus::Verified)->count();
 
                         return $needsReview === 0 ? 'All verified' : $needsReview.' needs review';
                     })
                     ->tooltip(function (Event $record): ?string {
                         $pendingReferences = $record->references
-                            ->filter(fn ($reference): bool => (string) $reference->getAttribute('status') !== 'verified')
+                            ->filter(fn ($reference): bool => $reference->getAttribute('status') !== ReferenceStatus::Verified)
                             ->pluck('title')
                             ->filter(fn (mixed $title): bool => filled($title))
                             ->implode(', ');

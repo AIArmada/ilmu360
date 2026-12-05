@@ -22,9 +22,6 @@
       "App\\Features\\Places\\Actions\\Spaces\\SaveSpaceAction",
       "App\\Features\\Places\\Persistence\\SpaceWriter"
     ],
-    "table:venue_facilities": [
-      "App\\Features\\Places\\Actions\\Venues\\SyncVenueFacilitiesAction"
-    ],
     "store:venue-search": [
       "App\\Features\\Places\\Persistence\\VenueSearchCacheStore"
     ]
@@ -33,5 +30,8 @@
     "institution_space": "table:institution_space",
     "venue": "table:venues",
     "space": "table:venue_spaces"
-  }
+  },
+  "package_owned": [
+    "table:venue_facilities"
+  ]
 }

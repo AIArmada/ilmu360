@@ -140,7 +140,7 @@ it('quick creates a publicly pending part with bibliographic fields and one prim
 
     $part = Reference::query()->active()->findOrFail($id);
     expect($part->parent_id)->toBe($edition->id)
-        ->and($part->status)->toBe('pending')
+        ->and($part->status)->toBe(AIArmada\References\Enums\ReferenceStatus::Pending)
         ->and($part->published_at)->not->toBeNull()
         ->and($part->year)->toBe(2024)
         ->and($part->isbn)->toBe('0306406152')

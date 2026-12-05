@@ -9,13 +9,6 @@ use App\Features\Places\Persistence\SpaceWriter;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Delete a space through the owning feature while preserving the event-
- * location guard.
- *
- * The model's pre-delete hook delegates the guard to GuardSpaceDeletionAction;
- * the writer then performs the transactional delete and link cleanup.
- */
 final readonly class DeleteSpaceAction
 {
     public function __construct(

@@ -1,1 +1,10 @@
-{"schema": 1,"name":"Referrals","owns":{}}
+{
+  "schema": 1,
+  "name": "Referrals",
+  "owns": {},
+  "package_owned": [
+    "table:referral_programs",
+    "table:referral_invites",
+    "table:referral_rewards"
+  ]
+}

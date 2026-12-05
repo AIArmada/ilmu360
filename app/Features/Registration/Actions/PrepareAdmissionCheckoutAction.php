@@ -10,7 +10,10 @@ use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
 use AIArmada\Cart\Runtime\CartManagerInterface;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
+use AIArmada\Events\Features\Registrations\Actions\MergeEventRegistrationMetadataAction;
+use AIArmada\Events\Features\Registrations\Data\RegistrationCheckoutMetadata;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Ticketing\Features\TicketTypes\Actions\AddTicketTypeToCartAction;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
@@ -46,7 +49,7 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         private ActiveAttribution $activeAttribution,
         private AttributionConversionReader $attributionConversions,
         private AffiliateProfileReader $affiliateProfiles,
-        private RecordFreeCheckoutMetadataAction $freeCheckoutMetadata,
+        private MergeEventRegistrationMetadataAction $freeCheckoutMetadata,
         private AdmissionRegistration $admissions,
     ) {}
 
@@ -78,7 +81,11 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
             )), 'registration_id');
 
             if ($createdIds !== []) {
-                $this->freeCheckoutMetadata->recordCheckoutMetadata($createdIds, (string) Str::uuid(), $agreement);
+                OwnerContext::withOwner(null, fn () => $this->freeCheckoutMetadata->handle(
+                    $eventId,
+                    $createdIds,
+                    new RegistrationCheckoutMetadata((string) Str::uuid(), $agreement),
+                ));
             }
 
             if ($result['primary_registration_id'] === null) {

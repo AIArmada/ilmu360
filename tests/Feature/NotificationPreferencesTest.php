@@ -322,7 +322,7 @@ it('rolls back notification settings when a family preference write is vetoed', 
     expect(fn () => $settings->save($id, [
         'settings' => ['quiet_hours_start' => '22:00'],
         'families' => ['event_updates' => ['enabled' => false]],
-    ]))->toThrow(RuntimeException::class, 'Notification preference was not persisted.')
+    ]))->toThrow(RuntimeException::class, 'Recipient preference save was cancelled.')
         ->and($settings->stateFor($id)['settings']['quiet_hours_start'])->toBe('21:00:00');
 });
 
@@ -336,7 +336,7 @@ it('retains the previous email destination when its replacement is vetoed', func
     Illuminate\Support\Facades\Event::listen('eloquent.saving: '.CommunicationDestination::class, static fn (): bool => false);
 
     expect(fn () => $settings->syncSystemEmailDestination($id))
-        ->toThrow(RuntimeException::class, 'System email destination was not persisted.');
+        ->toThrow(RuntimeException::class, 'System email destination save was cancelled.');
 
     $destinations = CommunicationDestination::query()->where('recipient_id', $id)->where('channel', 'email')->get();
     expect($destinations)->toHaveCount(1)

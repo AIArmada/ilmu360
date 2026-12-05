@@ -2,8 +2,8 @@
 
 namespace App\Features\Membership\EntryPoints\Livewire\Pages;
 
-use AIArmada\Membership\Data\InvitationActorData;
 use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Membership\Support\InvitationActorSnapshot;
 use AIArmada\Membership\Support\InvitationChannelManager;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\Events\Models\Event;
@@ -72,7 +72,7 @@ class ShowInvitation extends Component
         }
 
         $role = $this->invitation->role ?? throw new RuntimeException('Invitation role is not valid.');
-        $this->roleLabel = MemberRole::tryFrom($role)?->label() ?? $role;
+        $this->roleLabel = MemberRole::fromSpatieRoleName($role)?->label() ?? $role;
 
         try {
             $this->subject = app(MemberSubjectResolver::class)->resolve($subjectType, (string) $this->invitation->subject_id);
@@ -168,11 +168,13 @@ class ShowInvitation extends Component
 
         $subjectType = $this->invitation->subject_type;
 
-        if (! $subjectType instanceof MemberSubjectType || $this->invitation->role === null || MemberRole::tryFrom($this->invitation->role) === null) {
+        $role = $this->invitation->role === null ? null : MemberRole::fromSpatieRoleName($this->invitation->role);
+
+        if (! $subjectType instanceof MemberSubjectType || ! $role instanceof MemberRole) {
             return __('This invitation is no longer valid.');
         }
 
-        if ($this->invitation->role === MemberRole::Owner->value) {
+        if ($role === MemberRole::Owner) {
             return __('This invitation is no longer valid.');
         }
 
@@ -191,17 +193,10 @@ class ShowInvitation extends Component
 
     private function recipientIsVerified(User $user): bool
     {
-        if ($this->invitation->channel === 'email' && ! $user->hasVerifiedEmail()) {
-            return false;
-        }
-
         return app(InvitationChannelManager::class)->verifyRecipient(
             (string) $this->invitation->channel,
             (string) $this->invitation->recipient,
-            new InvitationActorData(
-                id: (string) $user->getKey(),
-                email: $user->getEmailForVerification(),
-            ),
+            InvitationActorSnapshot::fromUser($user),
         );
     }
 

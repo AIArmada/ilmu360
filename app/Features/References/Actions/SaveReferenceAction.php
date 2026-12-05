@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\References\Actions;
 
 use AIArmada\References\Enums\ReferenceRecordKind;
+use AIArmada\References\Enums\ReferenceStatus;
 use AIArmada\References\Rules\Isbn;
 use App\Features\References\Api\Enums\ReferencePartType;
 use App\Features\References\Api\Enums\ReferenceType;
@@ -34,11 +35,12 @@ final readonly class SaveReferenceAction
     /**
      * @param  array<string, mixed>  $data
      */
-    public function handle(array $data, ?Model $reference = null): Model
+    public function handle(array $data, ?Model $reference = null, ?string $verifiedBy = null): Model
     {
         Validator::make($data, [
             'title' => ['sometimes', 'required', 'string', 'max:255'],
             'type' => ['sometimes', Rule::enum(ReferenceType::class)],
+            'status' => ['sometimes', 'required', Rule::enum(ReferenceStatus::class)],
             'record_kind' => ['sometimes', Rule::enum(ReferenceRecordKind::class)],
             'parent_id' => ['nullable', 'uuid'],
             'part_type' => ['nullable', Rule::enum(ReferencePartType::class)],
@@ -56,7 +58,7 @@ final readonly class SaveReferenceAction
             'publisher' => ['nullable', 'string', 'max:255'],
         ])->validate();
 
-        return DB::transaction(function () use ($data, $reference): Model {
+        return DB::transaction(function () use ($data, $reference, $verifiedBy): Model {
             $creating = ! $reference instanceof Model || ! $reference->exists;
             $reference ??= new Reference;
             /** @var Reference $reference */
@@ -66,8 +68,8 @@ final readonly class SaveReferenceAction
                 $reference = $reference->newQuery()->whereKey($reference->getKey())->lockForUpdate()->firstOrFail();
             }
             $status = array_key_exists('status', $data)
-                ? (string) $data['status']
-                : ($creating ? 'verified' : (string) $reference->getAttribute('status'));
+                ? ($data['status'] instanceof ReferenceStatus ? $data['status'] : ReferenceStatus::from((string) $data['status']))
+                : ($creating ? ReferenceStatus::Verified : $reference->status);
 
             $reference->fill([
                 'title' => ReferencePayload::requiredString($data['title'] ?? $reference->getAttribute('title'), 'Reference'),
@@ -94,8 +96,8 @@ final readonly class SaveReferenceAction
                 'status' => $status,
             ]);
 
-            if (in_array($status, ['verified', 'pending'], true) && $reference->getAttribute('published_at') === null) {
-                $reference->published_at = now();
+            if ($verifiedBy !== null && $status === ReferenceStatus::Verified && ($creating || $reference->isDirty('status'))) {
+                $reference->verified_by = $verifiedBy;
             }
 
             if (! $reference->save()) {
