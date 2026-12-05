@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
+use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageWriter;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Owns event-level event_locations rows behind Event::syncLocation and the
@@ -20,109 +18,12 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class SyncEventLocationsAction implements EventLocations
 {
-    /**
-     * @param  list<string>  $spaceIds
-     */
-    public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
-    {
-        if ($venueId !== null && ! Str::isUuid($venueId)) {
-            throw ValidationException::withMessages(['venue_id' => 'Select a valid venue.']);
-        }
-
-        foreach ($spaceIds as $spaceId) {
-            if (! is_string($spaceId) || ! Str::isUuid($spaceId)) {
-                throw ValidationException::withMessages(['space_ids' => 'Select valid spaces.']);
-            }
-        }
-
-        $spaceIds = array_values(array_unique($spaceIds));
-
-        DB::transaction(function () use ($eventId, $venueId, $spaceIds): void {
-            EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
-            $this->replaceLocations($eventId, $venueId, $spaceIds);
-        });
-    }
+    public function __construct(private PackageWriter $writer) {}
 
     /** @param list<string> $spaceIds */
-    private function replaceLocations(string $eventId, ?string $venueId, array $spaceIds): void
+    public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
     {
-        $existingSnapshots = EventLocation::query()
-            ->where('event_id', $eventId)
-            ->whereNull('event_occurrence_id')
-            ->whereNull('event_session_id')
-            ->whereNotNull('venue_space_id')
-            ->pluck('space_name_snapshot', 'venue_space_id')
-            ->all();
-
-        $spaces = EventModel::query('space')
-            ->whereKey($spaceIds)
-            ->get(['id', 'name', 'space_type'])
-            ->keyBy(fn (Model $space): string => (string) $space->getKey());
-
-        if ($spaces->count() !== count($spaceIds)) {
-            throw ValidationException::withMessages(['space_ids' => 'One or more selected spaces are unavailable.']);
-        }
-
-        if ($venueId !== null && ! EventModel::query('venue')->whereKey($venueId)->exists()) {
-            throw ValidationException::withMessages(['venue_id' => 'The selected venue is unavailable.']);
-        }
-
-        $spaceTypeIds = VenueSpaceType::query()
-            ->whereIn('code', $spaces->pluck('space_type')->filter()->unique()->values())
-            ->pluck('id', 'code')
-            ->all();
-
-        EventLocation::query()
-            ->where('event_id', $eventId)
-            ->whereNull('event_occurrence_id')
-            ->whereNull('event_session_id')
-            ->delete();
-
-        if (($venueId !== null && $venueId !== '') || $spaceIds !== []) {
-            $first = true;
-
-            foreach ($spaceIds as $i => $spaceId) {
-                $location = EventLocation::query()->create([
-                    'event_id' => $eventId,
-                    'event_occurrence_id' => null,
-                    'event_session_id' => null,
-                    'location_role' => $first ? 'primary' : 'additional',
-                    'venue_id' => $first ? $venueId : null,
-                    'venue_space_id' => $spaceId,
-                    'venue_space_type_id' => isset($spaces[$spaceId])
-                        ? ($spaceTypeIds[(string) $spaces[$spaceId]->getAttribute('space_type')] ?? null)
-                        : null,
-                    'space_name_snapshot' => array_key_exists($spaceId, $existingSnapshots)
-                        ? $existingSnapshots[$spaceId]
-                        : ($spaces[$spaceId] ?? null)?->getAttribute('name'),
-                    'visibility' => 'public',
-                    'status' => 'active',
-                    'sort_order' => $i,
-                ]);
-
-                if (array_key_exists($spaceId, $existingSnapshots)) {
-                    $location->updateQuietly([
-                        'space_name_snapshot' => $existingSnapshots[$spaceId],
-                    ]);
-                }
-
-                $first = false;
-            }
-
-            if ($first && $venueId !== null && $venueId !== '') {
-                EventLocation::query()->create([
-                    'event_id' => $eventId,
-                    'event_occurrence_id' => null,
-                    'event_session_id' => null,
-                    'location_role' => 'primary',
-                    'venue_id' => $venueId,
-                    'venue_space_id' => null,
-                    'visibility' => 'public',
-                    'status' => 'active',
-                    'sort_order' => 0,
-                ]);
-            }
-        }
+        $this->writer->sync($eventId, $venueId, $spaceIds);
     }
 
     public function syncSelectedPrimaryLocation(Event $event): void
@@ -172,7 +73,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
                 $primaryLocation instanceof EventLocation
                 && $primaryLocation->getAttribute('venue_id') !== null
             ) {
-                $this->replaceLocations($eventId, null, []);
+                $this->writer->sync($eventId, null, []);
 
                 return true;
             }
@@ -187,7 +88,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
             return false;
         }
 
-        $this->replaceLocations($eventId, $venueId, []);
+        $this->writer->sync($eventId, $venueId, []);
 
         return true;
     }

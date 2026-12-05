@@ -57,3 +57,5 @@ Pending: full CI on candidate, exact caller inventory, concurrency test executio
 - Push lifecycle, routing and inbox retention now delegate to package writers. Remove all direct communications write permissions from the host manifest. Keep existing account lifecycle snapshot shape and exclude routing credentials.
 
 - Landing/outbound attribution, touchpoints and public link detachment delegate to typed package APIs. Affiliate pruning invokes guarded package deletion with public redirect retention. Canonical member profile creation uses the package owner-row lock and host identity marker. Payout reversal catches the typed open-reservation conflict and records the existing deferred effect.
+
+- Wave 4: primary organizer, event locations, escalation recording and change-announcement persistence delegate to Commerce; occurrence/space deletion and seat-map lifecycle remain.
