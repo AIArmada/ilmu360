@@ -74,15 +74,6 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
     }
 
     /**
-     * @param  array<string, mixed>  $parentFilters
-     * @param  array<string, mixed>  $timeFilters
-     */
-    public function publicScheduleFactSetForWindow(?string $query, array $parentFilters, array $timeFilters): EventScheduleFactSet
-    {
-        return $this->schedulePaginator->publicScheduleFactSetForWindow($query, $parentFilters, $timeFilters);
-    }
-
-    /**
      * @param  list<string>  $personIds
      * @param  list<string>  $institutionIds
      * @param  list<string>  $referenceIds

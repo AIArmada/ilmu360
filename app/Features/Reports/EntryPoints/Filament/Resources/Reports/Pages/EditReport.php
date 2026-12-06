@@ -9,6 +9,7 @@ use App\Features\Reports\Actions\SaveReportAction;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Support\ReportModerationActions;
 use App\Features\Reports\Models\Report;
+use App\Shared\Auth\AccountActor;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
@@ -44,7 +45,10 @@ class EditReport extends EditRecord
             ReportModerationActions::openEntityAction(),
             DeleteAction::make()
                 ->using(function (Report $record): bool {
-                    app(DeleteReportAction::class)->handle($record);
+                    $actor = Filament::auth()->user();
+                    abort_unless($actor instanceof AccountActor, 403);
+
+                    app(DeleteReportAction::class)->handle($record, $actor);
 
                     ReportResource::flushNavigationBadgeCache();
 

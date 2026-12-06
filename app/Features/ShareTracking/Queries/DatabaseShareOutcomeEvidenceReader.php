@@ -20,7 +20,6 @@ use App\Platform\Models\MorphModelResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use InvalidArgumentException;
 
 /**
  * Reads only aggregate evidence from affiliate source facts. Participant
@@ -115,7 +114,7 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
      */
     private function paidRegistrationIds(Builder $evidence): array
     {
-        $registrationExpression = $this->metadataRegistrationIdExpression();
+        $registrationExpression = "(c.metadata->>'registration_id')";
 
         $candidateIds = (clone $evidence)
             ->where('c.conversion_type', ShareOutcomeType::EventRegistration->value)
@@ -143,12 +142,8 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
             return $query;
         }
 
-        $registrationExpression = $this->metadataRegistrationIdExpression();
-        $paidRegistrations = match (DB::getDriverName()) {
-            'pgsql' => 'SELECT value FROM jsonb_array_elements_text(CAST(? AS jsonb))',
-            'sqlite' => 'SELECT value FROM json_each(?)',
-            default => throw new InvalidArgumentException('Community releases support only sqlite and pgsql drivers.'),
-        };
+        $registrationExpression = "(c.metadata->>'registration_id')";
+        $paidRegistrations = 'SELECT value FROM jsonb_array_elements_text(CAST(? AS jsonb))';
         $paidIdsJson = json_encode($paidRegistrationIds, JSON_THROW_ON_ERROR);
 
         return $query->where(static fn (Builder $eligible): Builder => $eligible
@@ -262,16 +257,6 @@ final readonly class DatabaseShareOutcomeEvidenceReader implements ShareOutcomeE
                 ->whereColumn("mhr.{$morphKey}", $outerUserColumn)
                 ->whereIn('r.name', self::STAFF_ROLES);
         });
-    }
-
-    /** @return literal-string */
-    private function metadataRegistrationIdExpression(): string
-    {
-        return match (DB::getDriverName()) {
-            'pgsql' => "(c.metadata->>'registration_id')",
-            'sqlite' => "json_extract(c.metadata, '$.registration_id')",
-            default => throw new InvalidArgumentException('Community releases support only sqlite and pgsql drivers.'),
-        };
     }
 
     /** @return literal-string */

@@ -147,7 +147,6 @@ it('keeps reference directory family and count queries bounded for 1, 12, and 50
     $connection->enableQueryLog();
     $queryCounts = [];
     $plans = [];
-    $driver = DB::connection()->getDriverName();
 
     try {
         foreach ([1, 12, 50] as $pageSize) {
@@ -157,12 +156,10 @@ it('keeps reference directory family and count queries bounded for 1, 12, and 50
             $queryLog = $connection->getQueryLog();
             $queryCounts[$pageSize] = count($queryLog);
 
-            if ($driver === 'pgsql') {
-                $countQuery = array_last($queryLog);
-                $connection->flushQueryLog();
-                $planRows = DB::select('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$countQuery['query'], $countQuery['bindings']);
-                $plans[$pageSize] = json_decode((string) array_first((array) $planRows[0]), true, 512, JSON_THROW_ON_ERROR);
-            }
+            $countQuery = array_last($queryLog);
+            $connection->flushQueryLog();
+            $planRows = DB::select('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$countQuery['query'], $countQuery['bindings']);
+            $plans[$pageSize] = json_decode((string) array_first((array) $planRows[0]), true, 512, JSON_THROW_ON_ERROR);
         }
     } finally {
         if (! $wasLoggingQueries) {
@@ -172,17 +169,15 @@ it('keeps reference directory family and count queries bounded for 1, 12, and 50
 
     expect($queryCounts)->toBe([1 => 4, 12 => 4, 50 => 4]);
 
-    if ($driver === 'pgsql') {
-        $planPath = sys_get_temp_dir().'/ilmu360-reference-count-plans-'.getmypid().'.json';
+    $planPath = sys_get_temp_dir().'/ilmu360-reference-count-plans-'.getmypid().'.json';
 
-        file_put_contents($planPath, json_encode([
-            'driver' => $driver,
-            'query_counts' => $queryCounts,
-            'plans' => $plans,
-        ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+    file_put_contents($planPath, json_encode([
+        'driver' => 'pgsql',
+        'query_counts' => $queryCounts,
+        'plans' => $plans,
+    ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
 
-        expect($plans)->toHaveKeys([1, 12, 50]);
-    }
+    expect($plans)->toHaveKeys([1, 12, 50]);
 });
 
 it('counts distinct public events by reference family in SQL', function (): void {

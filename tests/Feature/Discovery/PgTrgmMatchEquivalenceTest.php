@@ -8,10 +8,6 @@ use Illuminate\Support\Facades\DB;
 it('preserves trigram threshold boundaries and match direction on PostgreSQL', function (): void {
     $connection = DB::connection();
 
-    if ($connection->getDriverName() !== 'pgsql') {
-        $this->markTestSkipped('Requires PostgreSQL pg_trgm.');
-    }
-
     $predicate = new PgTrgmMatch('candidate')->getValue($connection->getQueryGrammar());
 
     foreach ([

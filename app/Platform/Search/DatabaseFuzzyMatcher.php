@@ -6,7 +6,6 @@ namespace App\Platform\Search;
 
 use AIArmada\CommerceSupport\Support\StringSimilarity;
 use Closure;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
@@ -141,18 +140,6 @@ final class DatabaseFuzzyMatcher
         return '%'.implode('%', $characters).'%';
     }
 
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     */
-    public function isPostgres(Builder $query): bool
-    {
-        $connection = $query->getConnection();
-
-        return $connection instanceof Connection && $connection->getDriverName() === 'pgsql';
-    }
-
     public function pgTrgmThreshold(): float
     {
         $configured = config('discovery.search.pg_trgm_threshold', 0.25);
@@ -161,11 +148,6 @@ final class DatabaseFuzzyMatcher
     }
 
     /**
-     * Apply driver-aware fuzzy candidate prefiltering across one or more columns.
-     *
-     * Uses pg_trgm (`%` and `word_similarity`) on PostgreSQL and normalized
-     * subsequence `LIKE` patterns on SQLite and other drivers.
-     *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
@@ -178,27 +160,11 @@ final class DatabaseFuzzyMatcher
             return $query;
         }
 
-        if ($this->isPostgres($query)) {
-            $threshold = $this->pgTrgmThreshold();
+        $threshold = $this->pgTrgmThreshold();
 
-            return $query->where(function (Builder $candidateQuery) use ($columns, $normalizedSearch, $threshold): void {
-                foreach ($columns as $column) {
-                    $this->orWherePgTrgm($candidateQuery, $column, $normalizedSearch, $threshold);
-                }
-            });
-        }
-
-        $patterns = $this->candidatePatterns($normalizedSearch);
-
-        if ($patterns === []) {
-            return $query;
-        }
-
-        return $query->where(function (Builder $candidateQuery) use ($columns, $patterns): void {
-            foreach ($patterns as $pattern) {
-                foreach ($columns as $column) {
-                    $candidateQuery->orWhereLike($column, $pattern);
-                }
+        return $query->where(function (Builder $candidateQuery) use ($columns, $normalizedSearch, $threshold): void {
+            foreach ($columns as $column) {
+                $this->orWherePgTrgm($candidateQuery, $column, $normalizedSearch, $threshold);
             }
         });
     }

@@ -16,8 +16,6 @@ return new class extends Migration
             $table->index(['person_id', 'term']);
         });
 
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement('CREATE INDEX person_search_terms_term_trgm_idx ON person_search_terms USING gin (lower(term) gin_trgm_ops)');
-        }
+        DB::statement('CREATE INDEX person_search_terms_term_trgm_idx ON person_search_terms USING gin (lower(term) gin_trgm_ops)');
     }
 };

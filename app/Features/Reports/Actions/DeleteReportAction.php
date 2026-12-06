@@ -6,6 +6,7 @@ namespace App\Features\Reports\Actions;
 
 use App\Features\Reports\Api\ReportCommands;
 use App\Features\Reports\Models\Report;
+use App\Shared\Auth\AccountActor;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class DeleteReportAction
@@ -16,8 +17,8 @@ final readonly class DeleteReportAction
         private ReportCommands $commands,
     ) {}
 
-    public function handle(Report|string $report): void
+    public function handle(Report|string $report, AccountActor $actor): void
     {
-        $this->commands->delete($report instanceof Report ? (string) $report->getKey() : $report);
+        $this->commands->delete($report instanceof Report ? (string) $report->getKey() : $report, $actor);
     }
 }

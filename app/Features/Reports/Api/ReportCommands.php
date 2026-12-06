@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\Api;
 
+use App\Shared\Auth\AccountActor;
+
 interface ReportCommands
 {
     public function submit(SubmitReportInput $input): ReportSnapshot;
@@ -12,7 +14,7 @@ interface ReportCommands
 
     public function triage(TriageReportInput $input): ReportSnapshot;
 
-    public function delete(string $reportId): void;
+    public function delete(string $reportId, AccountActor $actor): void;
 
     /** @return array{reporter: list<string>, handler: list<string>} */
     public function actorLinks(string $accountId): array;

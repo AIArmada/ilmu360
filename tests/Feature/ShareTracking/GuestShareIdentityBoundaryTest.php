@@ -20,6 +20,7 @@ use App\Features\Identity\Models\SignupAttribution;
 use App\Features\ShareTracking\Api\GuestClaims;
 use App\Features\ShareTracking\Api\GuestShareClaims;
 use App\Features\ShareTracking\Api\ShareGuestClaimResult;
+use App\Features\ShareTracking\EntryPoints\Livewire\Pages\DakwahLinkShow;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Services\Analytics\AffiliatesShareTrackingAnalyticsService;
 use App\Features\ShareTracking\Services\ShareProfileScope;
@@ -28,6 +29,8 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 it('excludes unrelated package claims from share history and cleanup', function (array $metadata, bool $owned, string $purpose): void {
     config(['affiliates.owner.enabled' => false]);
@@ -134,9 +137,21 @@ it('claims reads and revokes guest history with ownership enabled', function (bo
     expect($credential->status)->toBe('revoked')
         ->and($claim->owner_id)->toBeNull();
 
+    $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
+    $linkData = $analytics->findLinkForUser($claimant, (string) $link->getKey());
+    expect($linkData)->not->toBeNull()
+        ->and($analytics->linkDetailReport($claimant, $linkData, 14, 'UTC')->summary['outbound_shares'])->toBeGreaterThanOrEqual(1)
+        ->and(fn () => $analytics->linkDetailReport($unrelated, $linkData, 14, 'UTC'))->toThrow(NotFoundHttpException::class);
+
+    $page = Livewire::actingAs($claimant)->test(DakwahLinkShow::class, ['link' => (string) $link->getKey()]);
+    $page->assertStatus(200);
+
     OwnerContext::withOwner($unrelated, fn () => $service->deleteUserTracking($claimant));
 
-    expect($claim->fresh()->status)->toBe('revoked')
+    $page->call('$refresh')->assertStatus(404);
+
+    expect(fn () => $analytics->linkDetailReport($claimant, $linkData, 14, 'UTC'))->toThrow(NotFoundHttpException::class)
+        ->and($claim->fresh()->status)->toBe('revoked')
         ->and($claim->fresh()->revoked_at)->not->toBeNull()
         ->and($link->fresh()->deactivated_at)->not->toBeNull()
         ->and(ShareProfileScope::affiliateIdsForUser($claimant))->toBeEmpty()

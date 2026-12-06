@@ -7,8 +7,9 @@ Read this index before driving, then open the feature file that matches the jour
 ## Baseline preconditions
 
 - Work from the repository root.
+- Provision an isolated PostgreSQL 19 test server and `ilmu360_test` database; verify `.env.testing` points to it, not the persistent application database.
 - Run `.claude/skills/verify/bin/doctor.sh` and require `READY`.
-- Drive through `vendor/bin/pest --agent='...'`; each probe boots a disposable app with `.env.testing` (`APP_ENV=testing`, SQLite `:memory:`, `RefreshDatabase`).
+- Drive through `vendor/bin/pest --agent='...'`; each probe boots a disposable app with `.env.testing` (`APP_ENV=testing`, isolated PostgreSQL 19 database `ilmu360_test`, `RefreshDatabase`).
 - Require `.claude/skills/verify/bin/boot.php` first in every probe so built CSS is linked.
 - Create fixtures inside `withGlobalOwnerContext(...)`, or owner-scoped models throw `NoCurrentOwnerException`.
 - Give Chromium `\Pest\Browser\Playwright\Playwright::setTimeout(30000)` and pass `["timeout" => 30000]` to `visit()`.

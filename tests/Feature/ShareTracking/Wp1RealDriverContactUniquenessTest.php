@@ -12,8 +12,8 @@ declare(strict_types=1);
 // database backstop itself must reject the second primary. If the owning
 // these tests would fail.
 //
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
+// Guarded test-only worker databases: private Unix sockets and isolated databases
+// only. Never the persistent application database.
 
 use AIArmada\Contacting\Features\ContactMethods\Models\ContactMethod;
 use App\Models\User;

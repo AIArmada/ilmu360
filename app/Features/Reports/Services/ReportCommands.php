@@ -19,6 +19,8 @@ use App\Features\Reports\Api\SubmitReportInput;
 use App\Features\Reports\Api\TriageReportInput;
 use App\Features\Reports\Models\Report;
 use App\Models\User;
+use App\Shared\Auth\AccountActor;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -83,9 +85,13 @@ final readonly class ReportCommands implements ReportCommandsContract
         return $this->snapshot($report);
     }
 
-    public function delete(string $reportId): void
+    public function delete(string $reportId, AccountActor $actor): void
     {
-        $this->deleteReports->execute([$reportId]);
+        if (! $actor instanceof User) {
+            throw new AuthorizationException;
+        }
+
+        $this->deleteReports->execute([$reportId], $actor);
     }
 
     public function actorLinks(string $accountId): array
