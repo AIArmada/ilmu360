@@ -37,7 +37,6 @@ require_once dirname(__DIR__, 3).'/Support/FrontendApiParityFixtures.php';
 beforeEach(function () {
     fakePrayerTimesApi();
     withGlobalOwnerContext(function () {
-        $this->seed(PermissionSeeder::class);
         $this->seed(EventRoleSeeder::class);
         setPermissionsTeamId(null);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -323,6 +322,11 @@ it('returns card image metadata on public events index responses', function () {
 });
 
 it('serializes institution directory payloads with card media aliases for mobile clients', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     Storage::fake('public');
     config()->set('media-library.disk_name', 'public');
     $malaysiaId = ensureFrontendApiMalaysiaCountryExists();
@@ -381,6 +385,11 @@ it('serializes institution directory payloads with card media aliases for mobile
 });
 
 it('returns authenticated follow state in the frontend institution api', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     $user = User::factory()->create();
 
     $institution = Institution::factory()->create([
@@ -398,6 +407,11 @@ it('returns authenticated follow state in the frontend institution api', functio
 });
 
 it('reads follow state from the configured engagement follows table', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     $user = User::factory()->create();
 
     $institution = Institution::factory()->create([
@@ -464,6 +478,11 @@ it('reads follow state from the configured engagement follows table', function (
 });
 
 it('returns the total followed institution count for the full institution query, not just the current page', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     $user = User::factory()->create();
 
     $followedInstitutions = Institution::factory()->count(3)->create([
@@ -488,6 +507,11 @@ it('returns the total followed institution count for the full institution query,
 });
 
 it('supports server-side filtering to only followed institutions in the frontend institution api', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     $user = User::factory()->create();
 
     $followedInstitution = Institution::factory()->create([
@@ -720,6 +744,11 @@ it('exposes the institution public image url in the frontend institution detail 
 });
 
 it('returns institution follow state on the authenticated detail route response', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     $user = User::factory()->create();
     $institution = Institution::factory()->create([
         'name' => 'Masjid Follow State API',
@@ -737,6 +766,11 @@ it('returns institution follow state on the authenticated detail route response'
 });
 
 it('returns institution follow state on the detail route for bearer token requests', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     $user = User::factory()->create();
     $institution = Institution::factory()->create([
         'name' => 'Masjid Bearer Follow State API',
@@ -755,6 +789,11 @@ it('returns institution follow state on the detail route for bearer token reques
 });
 
 it('serializes institution detail payloads with address and donation metadata for mobile clients', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     Storage::fake('public');
     config()->set('media-library.disk_name', 'public');
 

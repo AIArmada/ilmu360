@@ -36,8 +36,6 @@ require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {
-        $this->seed(PermissionSeeder::class);
-        $this->seed(RoleSeeder::class);
         // Set locale to English for tests
         app()->setLocale('en');
         // Get an actual state for filtering
@@ -78,6 +76,9 @@ describe('Event Search Filters', function () {
     });
 
     it('filters the events index to the current user saved majlis', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         config(['scout.driver' => 'database']);
 
         $user = User::factory()->create();
@@ -110,6 +111,9 @@ describe('Event Search Filters', function () {
     });
 
     it('shows the saved majlis empty state when the user has no saved events', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         config(['scout.driver' => 'database']);
 
         $user = User::factory()->create();
@@ -130,6 +134,9 @@ describe('Event Search Filters', function () {
     });
 
     it('renders only saved majlis for the saved filter on the events index', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         config(['scout.driver' => 'database']);
 
         $user = User::factory()->create();
@@ -161,6 +168,9 @@ describe('Event Search Filters', function () {
     });
 
     it('renders only going majlis for the going filter on the events index', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         config(['scout.driver' => 'database']);
 
         $user = User::factory()->create();
@@ -199,6 +209,9 @@ describe('Event Search Filters', function () {
     });
 
     it('toggles the going filter from the events index', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         config(['scout.driver' => 'database']);
 
         $user = User::factory()->create();
@@ -238,6 +251,9 @@ describe('Event Search Filters', function () {
     });
 
     it('shows the going majlis empty state when the user has no going events', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         config(['scout.driver' => 'database']);
 
         $user = User::factory()->create();
@@ -349,6 +365,9 @@ describe('Event Search Filters', function () {
     });
 
     it('reuses the computed event paginator when resolving saved event ids', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         config()->set('cache.default', 'array');
         config()->set('location.geoip.enabled', false);
         config()->set('location.default_country_code', '');
@@ -673,6 +692,9 @@ describe('Event Search Filters', function () {
     });
 
     it('hides the saved searches re-entry prompt for authenticated users without active filters', function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
         $user = User::factory()->create();
 
         $response = $this->actingAs($user)->get(eventsIndexUrl());
