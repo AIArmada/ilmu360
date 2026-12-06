@@ -48,6 +48,7 @@ use App\Features\Reports\Models\Report;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Models\User;
 use Database\Factories\SavedSearchFactory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\DeletedModels\Models\DeletedModel;
@@ -1167,7 +1168,11 @@ it('preserves moderation attribution for different actor types', function (): vo
         expect($own->fresh()->actioned_by_id)->toBeNull()
             ->and($other->fresh()->actioned_by_id)->toBe($accountId);
 
-        $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey(), 'invalid-id']);
+        expect(fn () => $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey(), 'invalid-id']))
+            ->toThrow(InvalidArgumentException::class)
+            ->and($own->fresh()->actioned_by_id)->toBeNull();
+
+        $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey()]);
 
         expect($own->fresh()->actioned_by_type)->toBe($user->getMorphClass())
             ->and($own->fresh()->actioned_by_id)->toBe($accountId)
@@ -1282,7 +1287,8 @@ it('rejects scoped authorization snapshot rows for another account', function ()
     expect($snapshot['scoped_roles'])->not->toBeEmpty();
 
     $store->detach((string) $other->getKey());
-    $store->restore((string) $user->getKey(), $snapshot);
+    expect(fn () => $store->restore((string) $user->getKey(), $snapshot))
+        ->toThrow(AuthorizationException::class);
 
     expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toBeEmpty()
         ->and($store->snapshot((string) $user->getKey())['scoped_roles'])->toBeEmpty();
@@ -1310,7 +1316,8 @@ it('does not restore global authorization from another account snapshot', functi
     $values['deleted_relations_snapshot']['authorization'] = $otherDeleted->values['deleted_relations_snapshot']['authorization'];
     $userDeleted->forceFill(['values' => $values])->save();
 
-    User::restoreDeletedUser($user->getKey());
+    expect(fn () => User::restoreDeletedUser($user->getKey()))
+        ->toThrow(AuthorizationException::class);
 
     $table = (string) config('permission.table_names.model_has_roles');
     $modelKey = (string) config('permission.column_names.model_morph_key');
@@ -1371,7 +1378,8 @@ it('restores saved searches only for the expected owner', function (): void {
     $search->deleteQuietly();
 
     $commands = app(SavedSearchCommands::class);
-    $commands->restore($user->getMorphClass(), (string) $user->getKey(), [$attributes]);
+    expect(fn () => $commands->restore($user->getMorphClass(), (string) $user->getKey(), [$attributes]))
+        ->toThrow(InvalidArgumentException::class);
 
     assertDatabaseMissing('saved_searches', ['id' => $search->getKey()]);
 
