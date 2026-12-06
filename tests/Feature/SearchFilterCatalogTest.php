@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 it('exposes canonical discovery filter values', function (string $key, array $expected): void {
     expect(app(SearchFilterCatalog::class)->allowedValues($key))->toBe($expected);
 })->with([
-    'format' => ['event_format', ['physical', 'online', 'hybrid']],
+    'format' => ['event_format', ['in_person', 'online', 'hybrid']],
     'gender' => ['gender', ['all', 'men_only', 'women_only']],
     'age' => ['age_group', ['all_ages', 'adults', 'youth', 'children', 'warga_emas']],
     'roles' => ['key_person_roles', ['moderator', 'person_in_charge', 'imam', 'khatib', 'bilal']],

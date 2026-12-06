@@ -742,7 +742,7 @@ function createSlugRedirectEvent(string $id, string $title, string $slug, Carbon
         'gender' => 'all',
         'age_group' => ['all_ages'],
         'children_allowed' => true,
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'visibility' => 'public',
         'status' => 'approved',
     ]);

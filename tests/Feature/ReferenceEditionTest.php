@@ -103,7 +103,7 @@ it('shows edition parts and their events on the work detail page', function (): 
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'published',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
 
     $this->get(route('references.show', $work))->assertOk()->assertSee('Edisi Semakan')->assertSee('Jilid 2')->assertSee('Kuliah Edisi Semakan');
