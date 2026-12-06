@@ -48,6 +48,7 @@ test('users can not authenticate with invalid password', function () {
 test('register screen hides email registration by default', function () {
     $response = $this->get('/register');
     $response->assertStatus(200)
+        ->assertSee('<title>'.__('Register').' - ', false)
         ->assertDontSee('autocomplete="name"', false)
         ->assertDontSee('autocomplete="email"', false)
         ->assertDontSee('autocomplete="new-password"', false);
