@@ -9,6 +9,7 @@ use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Scheduled;
+use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
 use App\Features\Events\Actions\Authoring\SyncEventAssociationsAction;
 use App\Features\Events\Actions\Scheduling\ResolveInstitutionalPrayerSlotGroupAction;
@@ -25,6 +26,7 @@ final readonly class PersistNewEventSubmissionAction
         private ResolveInstitutionalPrayerSlotGroupAction $groupResolver,
         private PersistOccurrenceSubmissionAction $persistOccurrence,
         private SyncEventAssociationsAction $syncAssociations,
+        private CreateScopedEventSubmissionAction $submissions,
     ) {}
 
     /**
@@ -79,20 +81,7 @@ final readonly class PersistNewEventSubmissionAction
             $submissionData['notes'] = $submission->state['notes'];
         }
 
-        $eventSubmission = EventModel::query('event_submission')->create([
-            'event_id' => $event->getKey(),
-            'event_occurrence_id' => $occurrence->getKey(),
-            'event_session_id' => null,
-            'status' => 'pending',
-            'submitted_at' => now(),
-            'submission_data' => $submissionData,
-            'submitter_type' => $submission->submitter?->getMorphClass(),
-            'submitter_id' => $submission->submitter?->getKey(),
-        ]);
-
-        if (! $eventSubmission instanceof PackageEventSubmission) {
-            throw new RuntimeException('Expected the event submission model to extend the events package model.');
-        }
+        $eventSubmission = $this->submissions->handle($occurrence, $submission->submitter, $submissionData);
 
         return [
             'event' => $event,

@@ -9,6 +9,7 @@ use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\EventTimeExpressionWrite;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -33,6 +34,7 @@ final readonly class PersistOccurrenceSubmissionAction
         private EventContentNormalizer $contentNormalizer,
         private SubmissionRelationSync $relationSync,
         private SyncEventTimeExpressionAction $timeExpressions,
+        private SyncEventScopeContentAction $content,
     ) {}
 
     /**
@@ -145,39 +147,24 @@ final readonly class PersistOccurrenceSubmissionAction
             'event_session_id' => null,
         ];
 
+        $links = [];
+
         foreach (['event_url' => 'external', 'live_url' => 'streaming', 'recording_url' => 'recording'] as $field => $type) {
-            if (filled($state[$field] ?? null)) {
-                $occurrence->links()->create($scope + [
-                    'link_type' => $type,
-                    'url' => $state[$field],
-                    'visibility' => 'public',
-                ]);
-            }
+            $value = $state[$field] ?? null;
+            $links[$type] = filled($value) ? (string) $value : null;
         }
 
-        $occurrence->audiences()->create($scope + [
-            'audience_type' => 'gender',
-            'value' => $state['gender'] ?? EventGenderRestriction::All->value,
-        ]);
-
-        foreach ($state['age_group'] ?? [EventAgeGroup::AllAges->value] as $order => $ageGroup) {
-            $occurrence->audiences()->create($scope + [
-                'audience_type' => 'age_group',
-                'value' => $ageGroup,
-                'sort_order' => $order,
-            ]);
-        }
-
-        if ($state['is_muslim_only'] ?? false) {
-            $occurrence->audiences()->create($scope + [
-                'audience_type' => 'religion',
-                'value' => 'muslim_only',
-            ]);
-        }
-
-        $occurrence->audienceProfiles()->create($scope + [
-            'is_child_friendly' => $state['children_allowed'] ?? true,
-        ]);
+        $this->content->handle(
+            $occurrence,
+            links: $links,
+            audiences: [
+                'gender' => [(string) ($state['gender'] ?? EventGenderRestriction::All->value)],
+                'age_group' => array_values(array_unique(array_map(strval(...), $state['age_group'] ?? [EventAgeGroup::AllAges->value]))),
+                'religion' => ($state['is_muslim_only'] ?? false) ? ['muslim_only'] : [],
+            ],
+            writeChildFriendly: true,
+            childFriendly: (bool) ($state['children_allowed'] ?? true),
+        );
 
         $this->persistPrayerExpression($occurrence, $submission);
 

@@ -8,10 +8,12 @@ use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventTimeExpressionWrite;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
@@ -34,6 +36,8 @@ final readonly class PersistSessionSubmissionAction
         private SyncEventLanguagesAction $syncLanguages,
         private SubmissionRelationSync $relationSync,
         private SyncEventTimeExpressionAction $timeExpressions,
+        private SyncEventScopeContentAction $content,
+        private CreateScopedEventSubmissionAction $submissions,
     ) {}
 
     /**
@@ -56,7 +60,6 @@ final readonly class PersistSessionSubmissionAction
         }
 
         $occurrence = $this->resolveTargetOccurrence($event, $submission->occurrenceId, $submission->validationKeyPrefix);
-        $occurrenceId = (string) $occurrence->getKey();
 
         // The package uniquifies the slug within the event scope.
         $sessionDescription = $state['description'] ?? null;
@@ -106,20 +109,7 @@ final readonly class PersistSessionSubmissionAction
             $submissionData['notes'] = $state['notes'];
         }
 
-        $eventSubmission = EventModel::query('event_submission')->create([
-            'event_id' => $event->getKey(),
-            'event_occurrence_id' => $occurrenceId,
-            'event_session_id' => $session->getKey(),
-            'status' => 'pending',
-            'submitted_at' => now(),
-            'submission_data' => $submissionData,
-            'submitter_type' => $submission->submitter->getMorphClass(),
-            'submitter_id' => $submission->submitter->getKey(),
-        ]);
-
-        if (! $eventSubmission instanceof PackageEventSubmission) {
-            throw new \RuntimeException('Expected the event submission model to extend the events package model.');
-        }
+        $eventSubmission = $this->submissions->handle($session, $submission->submitter, $submissionData);
 
         return ['event' => $event, 'session' => $session, 'submission' => $eventSubmission];
     }
@@ -129,23 +119,24 @@ final readonly class PersistSessionSubmissionAction
         $state = $submission->state;
         $scope = ['event_id' => $session->event_id, 'event_occurrence_id' => $session->event_occurrence_id];
 
+        $links = [];
+
         foreach (['event_url' => 'external', 'live_url' => 'streaming', 'recording_url' => 'recording'] as $field => $type) {
-            if (filled($state[$field] ?? null)) {
-                $session->links()->create($scope + ['link_type' => $type, 'url' => $state[$field], 'visibility' => 'public']);
-            }
+            $value = $state[$field] ?? null;
+            $links[$type] = filled($value) ? (string) $value : null;
         }
 
-        $session->audiences()->create($scope + ['audience_type' => 'gender', 'value' => $state['gender'] ?? EventGenderRestriction::All->value]);
-
-        foreach ($state['age_group'] ?? [EventAgeGroup::AllAges->value] as $order => $ageGroup) {
-            $session->audiences()->create($scope + ['audience_type' => 'age_group', 'value' => $ageGroup, 'sort_order' => $order]);
-        }
-
-        if ($state['is_muslim_only'] ?? false) {
-            $session->audiences()->create($scope + ['audience_type' => 'religion', 'value' => 'muslim_only']);
-        }
-
-        $session->audienceProfiles()->create($scope + ['is_child_friendly' => $state['children_allowed'] ?? true]);
+        $this->content->handle(
+            $session,
+            links: $links,
+            audiences: [
+                'gender' => [(string) ($state['gender'] ?? EventGenderRestriction::All->value)],
+                'age_group' => array_values(array_unique(array_map(strval(...), $state['age_group'] ?? [EventAgeGroup::AllAges->value]))),
+                'religion' => ($state['is_muslim_only'] ?? false) ? ['muslim_only'] : [],
+            ],
+            writeChildFriendly: true,
+            childFriendly: (bool) ($state['children_allowed'] ?? true),
+        );
 
         if ($submission->prayerTime instanceof EventPrayerTime && ! $submission->prayerTime->isCustomTime()) {
             $offset = $submission->prayerOffset ?? 5;
