@@ -393,5 +393,5 @@ test('discovery criteria sanitize structured filters before either search engine
         ->toHaveKey('key_person_roles', ['moderator'])
         ->not->toHaveKey('gender')
         ->toHaveKey('area_assignments', ['administrative_district' => $id])
-        ->and(exposedTypesenseDiscovery()->exposedBuildTypesenseFilterParts($criteria->filters))->toContain('moderator_ids:['.$id.']', 'imam_ids:['.$id.']', 'khatib_ids:['.$id.']', 'bilal_ids:['.$id.']', 'language_codes:[ms,en-US]', 'event_format:[physical]', 'age_group:[adults]', 'key_person_roles:[moderator]', 'administrative_district:='.$id);
+        ->and(exposedTypesenseDiscovery()->exposedBuildTypesenseFilterParts($criteria->filters))->toContain('moderator_ids:['.$id.']', 'imam_ids:['.$id.']', 'khatib_ids:['.$id.']', 'bilal_ids:['.$id.']', 'language_codes:[ms,en-US]', 'event_format:[in_person]', 'age_group:[adults]', 'key_person_roles:[moderator]', 'administrative_district:='.$id);
 });
