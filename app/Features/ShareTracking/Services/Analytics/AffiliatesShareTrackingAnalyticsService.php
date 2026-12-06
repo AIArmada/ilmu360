@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
+use stdClass;
 
 final readonly class AffiliatesShareTrackingAnalyticsService
 {
@@ -128,9 +129,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
 
         $withholdMeasurements = ! ShareTrackingMeasurement::isConfigured();
 
-        $outboundShares = $withholdMeasurements ? collect() : $this->outboundSharesQuery($user, $affiliateIds)->get()->groupBy('affiliate_link_id');
-        $visits = $withholdMeasurements ? collect() : $this->visitTouchpointsQuery($user, $affiliateIds)->get()->groupBy('affiliate_link_id');
-        $conversions = $withholdMeasurements ? collect() : $this->conversionsQuery($user, $affiliateIds)->get()->groupBy('affiliate_link_id');
+        $outboundShares = $withholdMeasurements ? collect() : $this->touchpointLinkTotals($this->outboundSharesQuery($user, $affiliateIds))->groupBy('affiliate_link_id');
+        $visits = $withholdMeasurements ? collect() : $this->touchpointLinkTotals($this->visitTouchpointsQuery($user, $affiliateIds))->groupBy('affiliate_link_id');
+        $conversions = $withholdMeasurements ? collect() : $this->conversionLinkTotals($this->conversionsQuery($user, $affiliateIds))->groupBy('affiliate_link_id');
 
         $links = AffiliateLink::query()
             ->forAffiliateOwner($user, includeGlobal: true)
@@ -499,9 +500,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     }
 
     /**
-     * @param  Collection<int, AffiliateTouchpoint>|null  $outboundShares
-     * @param  Collection<int, AffiliateTouchpoint>|null  $visits
-     * @param  Collection<int, AffiliateConversion>|null  $conversions
+     * @param  Collection<int, stdClass>|null  $outboundShares
+     * @param  Collection<int, stdClass>|null  $visits
+     * @param  Collection<int, stdClass>|null  $conversions
      */
     private function buildLinkData(
         User $user,
@@ -534,9 +535,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             );
         }
 
-        $outboundShares ??= $this->outboundSharesQueryForLink($user, $link->id)->get();
-        $visits ??= $this->visitTouchpointsQueryForLink($user, $link->id)->get();
-        $conversions ??= $this->conversionsQueryForLink($user, $link->id)->get();
+        $outboundShares ??= $this->touchpointLinkTotals($this->outboundSharesQueryForLink($user, $link->id));
+        $visits ??= $this->touchpointLinkTotals($this->visitTouchpointsQueryForLink($user, $link->id));
+        $conversions ??= $this->conversionLinkTotals($this->conversionsQueryForLink($user, $link->id));
 
         return new ShareTrackingLinkData(
             id: (string) $link->id,
@@ -547,17 +548,43 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             destinationUrl: (string) $link->destination_url,
             canonicalUrl: (string) $link->destination_url,
             titleSnapshot: (string) ($link->subject_title_snapshot ?: config('app.name')),
-            lastSharedAt: $this->asCarbon($outboundShares->max('touched_at')),
-            outboundShares: $outboundShares->count(),
-            visitsCount: $visits->count(),
-            outcomesCount: $conversions->count(),
-            signupsCount: $conversions->where('conversion_type', 'signup')->count(),
-            eventRegistrationsCount: $conversions->where('conversion_type', 'event_registration')->count(),
-            eventCheckinsCount: $conversions->where('conversion_type', 'event_checkin')->count(),
-            eventSubmissionsCount: $conversions->where('conversion_type', 'event_submission')->count(),
-            latestVisitAt: $this->asCarbon($visits->max('touched_at')),
-            latestOutcomeAt: $this->asCarbon($conversions->max('occurred_at')),
+            lastSharedAt: $this->asCarbon($outboundShares->max('latest_at')),
+            outboundShares: (int) $outboundShares->sum('total'),
+            visitsCount: (int) $visits->sum('total'),
+            outcomesCount: (int) $conversions->sum('total'),
+            signupsCount: (int) $conversions->where('conversion_type', 'signup')->sum('total'),
+            eventRegistrationsCount: (int) $conversions->where('conversion_type', 'event_registration')->sum('total'),
+            eventCheckinsCount: (int) $conversions->where('conversion_type', 'event_checkin')->sum('total'),
+            eventSubmissionsCount: (int) $conversions->where('conversion_type', 'event_submission')->sum('total'),
+            latestVisitAt: $this->asCarbon($visits->max('latest_at')),
+            latestOutcomeAt: $this->asCarbon($conversions->max('latest_at')),
         );
+    }
+
+    /**
+     * @param  Builder<AffiliateTouchpoint>  $query
+     * @return Collection<int, stdClass>
+     */
+    private function touchpointLinkTotals(Builder $query): Collection
+    {
+        return $query->toBase()
+            ->select('affiliate_link_id')
+            ->selectRaw('COUNT(*) AS total, MAX(touched_at) AS latest_at')
+            ->groupBy('affiliate_link_id')
+            ->get();
+    }
+
+    /**
+     * @param  Builder<AffiliateConversion>  $query
+     * @return Collection<int, stdClass>
+     */
+    private function conversionLinkTotals(Builder $query): Collection
+    {
+        return $query->toBase()
+            ->select('affiliate_link_id', 'conversion_type')
+            ->selectRaw('COUNT(*) AS total, MAX(occurred_at) AS latest_at')
+            ->groupBy('affiliate_link_id', 'conversion_type')
+            ->get();
     }
 
     /**
