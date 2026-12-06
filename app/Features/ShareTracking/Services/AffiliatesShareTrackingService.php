@@ -1361,6 +1361,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
         if ($claim instanceof AffiliateClaim) {
             $mine = $claim->isActive()
+                && hash_equals((string) $claim->capability_verifier_hash, $capability->verifier_hash)
                 && $claim->claimant_type === $user->getMorphClass()
                 && (string) $claim->claimant_id === (string) $user->getKey();
 

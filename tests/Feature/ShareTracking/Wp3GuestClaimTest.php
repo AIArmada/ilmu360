@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
@@ -948,4 +949,40 @@ it('preserves settlement and the public redirect when a claimant is deleted', fu
 
     // No new credit accrues on the disarmed source.
     expect(AffiliateAttribution::query()->count())->toBe(1);
+});
+
+it('refuses a superseded guest capability even to the successful claimant', function (): void {
+    $guest = wp3gcGuestShare();
+
+    AffiliateOwnershipCapability::query()
+        ->where('affiliate_id', $guest['affiliate_id'])
+        ->update(['expires_at' => now()->subMinute()]);
+
+    $affiliate = Affiliate::query()->whereKey($guest['affiliate_id'])->firstOrFail();
+    $replacement = app(IssueOwnershipCapability::class)->run($affiliate);
+    $claims = app(GuestShareClaims::class);
+    $claimantId = (string) $this->claimant->getKey();
+    $morphType = $this->claimant->getMorphClass();
+
+    expect($claims->claim($claimantId, $morphType, $replacement['plaintext_secret'], true))
+        ->toBe(ShareGuestClaimResult::Claimed)
+        ->and($claims->claim($claimantId, $morphType, $guest['capability'], true)->publicCode())
+        ->toBe('unverified')
+        ->and($claims->claim($claimantId, $morphType, $replacement['plaintext_secret'], true))
+        ->toBe(ShareGuestClaimResult::AlreadyClaimedByYou);
+
+    $service = app(AffiliatesShareTrackingService::class);
+    $expiredRequest = Request::create(route('share.claim.show'), server: [
+        'HTTP_X_CLAIM_CAPABILITY' => $guest['capability'],
+    ]);
+    $validRequest = Request::create(route('share.claim.show'), server: [
+        'HTTP_X_CLAIM_CAPABILITY' => $replacement['plaintext_secret'],
+    ]);
+
+    expect($service->claimPageState($this->claimant, $expiredRequest))
+        ->toBe(['state' => 'unavailable'])
+        ->and($service->claimPageState($this->claimant, $validRequest))
+        ->toBe(['state' => 'claimed_by_you'])
+        ->and(AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->count())
+        ->toBe(1);
 });
