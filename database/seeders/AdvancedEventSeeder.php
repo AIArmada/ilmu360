@@ -12,10 +12,10 @@ use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventCategoryCatalog;
@@ -226,7 +226,7 @@ class AdvancedEventSeeder extends Seeder
             'timezone' => $event->timezone ?: 'Asia/Kuala_Lumpur',
             'status' => 'published',
             'visibility' => EventVisibility::Public->value,
-            'delivery_mode' => EventFormat::Physical->value,
+            'delivery_mode' => EventFormat::InPerson->value,
         ]);
 
         $session->forceFill([
@@ -317,7 +317,7 @@ class AdvancedEventSeeder extends Seeder
             'slug' => Str::slug($title).'-'.Str::lower(Str::random(6)),
             'description' => $description,
             'timezone' => $tz,
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'visibility' => EventVisibility::Public,
             'gender' => EventGenderRestriction::All,
             'age_group' => [EventAgeGroup::AllAges->value],

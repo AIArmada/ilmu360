@@ -10,9 +10,9 @@ use AIArmada\Events\Features\Catalog\Models\EventLink;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Models\Event;
@@ -143,12 +143,12 @@ class EventFactory extends PackageEventFactory
 
         // Determine event format: 60% physical, 25% online, 15% hybrid
         $defaultEventFormat = fake()->randomElement([
-            EventFormat::Physical,
-            EventFormat::Physical,
-            EventFormat::Physical,
-            EventFormat::Physical,
-            EventFormat::Physical,
-            EventFormat::Physical,
+            EventFormat::InPerson,
+            EventFormat::InPerson,
+            EventFormat::InPerson,
+            EventFormat::InPerson,
+            EventFormat::InPerson,
+            EventFormat::InPerson,
             EventFormat::Online,
             EventFormat::Online,
             EventFormat::Online,
@@ -406,14 +406,14 @@ class EventFactory extends PackageEventFactory
             return EventFormat::from($eventFormat);
         }
 
-        return EventFormat::Physical;
+        return EventFormat::InPerson;
     }
 
     private function ensureFactoryUrlLinks(Event $event): void
     {
         $eventFormat = $this->eventFormatFromAttributes($event->getAttributes());
 
-        if ($eventFormat !== EventFormat::Physical) {
+        if ($eventFormat !== EventFormat::InPerson) {
             EventLink::query()->create([
                 'event_id' => (string) $event->getKey(),
                 'link_type' => 'streaming',
