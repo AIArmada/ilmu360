@@ -3,9 +3,8 @@
 namespace App\Features\Communications\Support\Normalization;
 
 use AIArmada\Communications\Enums\NotificationFamily as PackageNotificationFamily;
-use AIArmada\Communications\Enums\NotificationPriority as PackageNotificationPriority;
+use AIArmada\Communications\Enums\NotificationPriority;
 use App\Features\Communications\Api\NotificationFamily;
-use App\Features\Communications\Api\NotificationPriority;
 use Illuminate\Support\Str;
 
 final readonly class NotificationInboxPresentation
@@ -78,21 +77,21 @@ final readonly class NotificationInboxPresentation
 
     public static function priorityLabel(string $priorityValue): string
     {
-        $packagePriority = PackageNotificationPriority::tryFrom($priorityValue);
+        $packagePriority = NotificationPriority::tryFrom($priorityValue);
 
         return $packagePriority !== null
-            ? __('notifications.options.priority.'.EnumMapper::toAppPriority($packagePriority)->value)
+            ? __('notifications.options.priority.'.$packagePriority->value)
             : Str::headline($priorityValue);
     }
 
     public static function priorityTone(string $priorityValue): string
     {
-        $packagePriority = PackageNotificationPriority::tryFrom($priorityValue);
+        $packagePriority = NotificationPriority::tryFrom($priorityValue);
 
-        return $packagePriority === null ? 'zinc' : match (EnumMapper::toAppPriority($packagePriority)) {
+        return $packagePriority === null ? 'zinc' : match ($packagePriority) {
             NotificationPriority::Urgent => 'red',
             NotificationPriority::High => 'amber',
-            NotificationPriority::Medium => 'sky',
+            NotificationPriority::Normal => 'sky',
             default => 'zinc',
         };
     }

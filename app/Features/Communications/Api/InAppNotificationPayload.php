@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Communications\Api;
 
+use AIArmada\Communications\Enums\NotificationPriority;
+
 final readonly class InAppNotificationPayload
 {
     /**
