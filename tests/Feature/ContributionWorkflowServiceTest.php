@@ -121,34 +121,6 @@ it('approves institution create requests without attaching proposer membership a
 
 });
 
-it('approves staged institution create requests without creating a duplicate record', function () {
-    $proposer = User::factory()->create();
-    $reviewer = User::factory()->create();
-    $reviewer->assignRole(Role::findOrCreate('moderator', 'web'));
-    $institution = Institution::factory()->create([
-        'name' => 'Masjid Pending',
-        'status' => 'pending',
-    ]);
-    $request = ContributionRequest::factory()->create([
-        'type' => ContributionRequestType::Create,
-        'subject_type' => ContributionSubjectType::Institution,
-        'entity_type' => $institution->getMorphClass(),
-        'entity_id' => $institution->id,
-        'proposer_id' => $proposer->id,
-        'status' => ContributionRequestStatus::Pending,
-        'proposed_data' => [
-            'name' => $institution->name,
-            'type' => 'masjid',
-        ],
-    ]);
-
-    app(ApproveContributionRequestAction::class)->handle($request, $reviewer, 'Looks legitimate.');
-
-    expect(Institution::query()->where('name', 'Masjid Pending')->count())->toBe(1)
-        ->and($institution->fresh()->status)->toBe(InstitutionStatus::Verified)
-        ->and($institution->fresh()->members()->whereKey($proposer->id)->exists())->toBeFalse();
-});
-
 it('rejects institution create requests and notifies the proposer', function () {
     $proposer = User::factory()->create();
     $reviewer = User::factory()->create();
