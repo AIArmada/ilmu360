@@ -273,9 +273,6 @@ final class ShareMetricReader
     }
 
     /**
-     * Viewer-local day buckets as indexed per-day range aggregates: exact
-     * on every driver, with no timezone SQL dialect and no row fetching.
-     *
      * @param  list<string>  $affiliateIds
      * @return array<string, int>
      */
@@ -288,24 +285,22 @@ final class ShareMetricReader
         CarbonImmutable $windowStart,
         CarbonImmutable $windowEnd,
     ): array {
+        $counts = DB::table($touchpointTable)
+            ->whereIn('affiliate_id', $affiliateIds)
+            ->where('touchpoint_type', 'outbound_share')
+            ->where('touched_at', '>=', $windowStart)
+            ->where('touched_at', '<=', $windowEnd)
+            ->selectRaw('timezone(?, touched_at)::date as local_day, COUNT(*) as total', [$tz->getName()])
+            ->groupBy('local_day')
+            ->pluck('total', 'local_day');
+
         $cursor = $fromLocal->setTimezone($tz)->startOfDay();
         $lastDay = $toLocal->setTimezone($tz)->startOfDay();
         $byDay = [];
 
         while (! $cursor->greaterThan($lastDay)) {
-            $dayStart = $cursor->setTimezone('UTC');
-            $dayEnd = $cursor->endOfDay()->setTimezone('UTC');
-
-            $from = $dayStart->greaterThan($windowStart) ? $dayStart : $windowStart;
-            $to = $dayEnd->lessThan($windowEnd) ? $dayEnd : $windowEnd;
-
-            $byDay[$cursor->toDateString()] = $from->greaterThan($to) ? 0 : (int) DB::table($touchpointTable)
-                ->whereIn('affiliate_id', $affiliateIds)
-                ->where('touchpoint_type', 'outbound_share')
-                ->where('touched_at', '>=', $from)
-                ->where('touched_at', '<=', $to)
-                ->count();
-
+            $day = $cursor->toDateString();
+            $byDay[$day] = (int) ($counts[$day] ?? 0);
             $cursor = $cursor->addDay();
         }
 

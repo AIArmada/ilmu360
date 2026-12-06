@@ -21,3 +21,8 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 
 - W6-I2 partial: guest profile creation and separate proof issuance now use package-owned CreateGlobalAffiliateIdentity with typed input and immutable result. Host retains display/purpose/marker/cookie transport and retry policy. Credential usage is delegated to TouchActivityCredential under explicit global context after marked-profile validation. Removed direct affiliate creation and credential last-used mutation from service. Existing guest claim and race tests remain relevant.
 - Pin synchronized to Commerce candidate `4a06f43930ef82b5ef38a1fad53cac72e3594bd0` (previous `6b3fa6c8449ddd85777cf25f608c59c39006f6ec`). This is a usable contract for integration testing, not the final accepted revision. Full test gates still pending; PR remains draft.
+
+## Wave 6 batch 3 — bounded daily analytics
+
+- W6-I5 partial: replaced per-day query loop in ShareMetricReader with one PostgreSQL timezone-aware grouped aggregate over the same host-authorized affiliate IDs and UTC reporting bounds; zero-fill days in memory. Verified touched_at is timestampTz in upstream owning migration. No fallback or schema change.
+- Structural count improvement: for a 91-day nonempty scope, daily series executes one grouped query instead of up to 91 indexed count queries. Added executable query-count regression and DST/zero-day parity cases. Actual PostgreSQL execution and measurements still pending CI.

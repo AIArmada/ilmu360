@@ -27,6 +27,7 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -409,4 +410,62 @@ it('agrees with member and admin surfaces on the same definitions', function ():
 
 it('rejects unknown drivers loudly instead of bucketing silently', function (): void {
     expect(ShareCohortAuthority::MATURITY_DAYS)->toBe(30);
+});
+
+it('uses one daily aggregate for a bounded window and preserves empty days', function (): void {
+    $payload = smrPayload($this, $this->sharer, route('events.show', $this->event));
+    Carbon::setTestNow(CarbonImmutable::parse('2026-05-10T16:30:00Z'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $summary = (new ShareMetricReader)->summarize(
+            'Asia/Kuala_Lumpur',
+            CarbonImmutable::parse('2026-05-01', 'Asia/Kuala_Lumpur'),
+            CarbonImmutable::parse('2026-07-30', 'Asia/Kuala_Lumpur'),
+            $this->sharer,
+        );
+        $dailyQueries = collect(DB::getQueryLog())->filter(
+            static fn (array $query): bool => str_contains($query['query'], 'timezone(')
+                && str_contains($query['query'], 'local_day'),
+        );
+
+        expect($dailyQueries)->toHaveCount(1)
+            ->and($summary['by_day'])->toHaveCount(91)
+            ->and($summary['by_day']['2026-05-11'])->toBe(1)
+            ->and($summary['by_day']['2026-05-10'])->toBe(0)
+            ->and($summary['by_day']['2026-07-30'])->toBe(0)
+            ->and(array_sum($summary['by_day']))->toBe(1);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+});
+
+it('groups local days correctly across a daylight-saving boundary', function (): void {
+    $payload = smrPayload($this, $this->sharer, route('events.show', $this->event));
+
+    Carbon::setTestNow(CarbonImmutable::parse('2026-10-31T23:30:00-04:00'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow(CarbonImmutable::parse('2026-11-01T01:30:00-04:00'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'whatsapp');
+    Carbon::setTestNow(CarbonImmutable::parse('2026-11-01T01:30:00-05:00'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow();
+
+    $summary = (new ShareMetricReader)->summarize(
+        'America/New_York',
+        CarbonImmutable::parse('2026-10-31', 'America/New_York'),
+        CarbonImmutable::parse('2026-11-02', 'America/New_York'),
+        $this->sharer,
+    );
+
+    expect($summary['by_day'])->toBe([
+        '2026-10-31' => 1,
+        '2026-11-01' => 2,
+        '2026-11-02' => 0,
+    ]);
 });
