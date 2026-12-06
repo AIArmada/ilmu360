@@ -42,6 +42,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reject outdated PostgreSQL major version pins
+        run: |
+          status=0
+          git grep -n -i -E 'postgres(ql)?([[:space:]:/@_-]+|\)[[:space:]]+)18([^0-9]|$)|pg1[8]_bin_dir' -- app bootstrap config database tests scripts .github/workflows .github/scripts || status=$?
+          test "$status" -eq 1
+
       - name: Resolve test execution scope
         id: execution
         env:
