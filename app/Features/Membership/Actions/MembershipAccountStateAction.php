@@ -89,6 +89,14 @@ final readonly class MembershipAccountStateAction
             foreach (self::MEMBER_TABLES as $table => $subjectKey) {
                 $rows = array_filter($this->rows($snapshot[$table] ?? []), static fn (array $row): bool => ($row['user_id'] ?? null) === $accountId);
 
+                foreach ($rows as $row) {
+                    $role = $row['role'] ?? null;
+
+                    if (! is_string($role) || MemberRole::fromSpatieRoleName($role) === null) {
+                        throw new RuntimeException('Invalid membership restoration role.');
+                    }
+                }
+
                 $this->assertOwnerRestorationAvailable($table, $subjectKey, $accountId, $rows);
 
                 foreach (array_chunk($rows, 100) as $batch) {
