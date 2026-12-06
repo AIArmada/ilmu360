@@ -13,12 +13,62 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 SHARDS = 10
-REAL_DRIVER_SHARDS = 2
+REAL_DRIVER_SHARDS = 1
 
 
 RENDERER_PATTERN = re.compile(r"pango|share[._ -]?cards?|renderShareCard|cardUrl\s*\(", re.IGNORECASE)
 
-REAL_DRIVER_PATTERN = re.compile(r"\b(?:RealDriverFixture|RewardFinanceWorkerDb|ILMU360_PG19_BIN_DIR|ShareMetricRaceHarness|Wp1RealDriverHarness|Wp2RealDriverHarness|Wp3RealDriverHarness|CommittedShareLateArrivalWorker)\b")
+REAL_DRIVER_PATTERN = re.compile(
+    r"\b(?:RealDriverFixture|RewardFinanceWorkerDb|ILMU360_PG19_BIN_DIR"
+    r"|ShareMetricRaceHarness|Wp1RealDriverHarness|Wp2RealDriverHarness"
+    r"|Wp3RealDriverHarness|CommittedShareLateArrivalWorker)\b"
+)
+
+COMMITTED_DATABASE_TESTS = frozenset({
+    "tests/Feature/AiBudgetPolicyTest.php",
+    "tests/Feature/EventMediaExtractionServiceTest.php",
+    "tests/Feature/SubmitEventAiExtractionTest.php",
+    "tests/Feature/TestBaselineTruncationTest.php",
+})
+
+GUARD_COMMANDS = (
+    (
+        "baseline-default",
+        ["--order-by=default",
+         "tests/Feature/TestBaselineTransactionTest.php",
+         "tests/Feature/TestBaselineTruncationTest.php"],
+    ),
+    (
+        "baseline-reverse",
+        ["--order-by=reverse",
+         "tests/Feature/TestBaselineTransactionTest.php",
+         "tests/Feature/TestBaselineTruncationTest.php"],
+    ),
+    (
+        "db-free-random-360",
+        ["--order-by=random", "--random-order-seed=360",
+         "tests/Feature/CommercePackageConfigurationTest.php",
+         "tests/Feature/FilamentScriptVersionTest.php",
+         "tests/Feature/OctaneCompatibilityTest.php",
+         "tests/Feature/RouteCachingGuardTest.php",
+         "tests/Feature/SocialIconTest.php",
+         "tests/Unit/GeneratedImageFixtureTest.php",
+         "tests/Feature/SubmitterContactRulesTest.php"],
+    ),
+    (
+        "mixed-tier-random-361",
+        ["--order-by=random", "--random-order-seed=361",
+         "tests/Feature/TestBaselineTransactionTest.php",
+         "tests/Feature/TestBaselineTruncationTest.php",
+         "tests/Feature/SubmitEventSubmitterContactTest.php",
+         "tests/Feature/SubmitterContactRulesTest.php",
+         "tests/Feature/PersonSlugGenerationTest.php",
+         "tests/Feature/MediaChangeListenerTest.php",
+         "tests/Feature/EventCardFactsTest.php",
+         "tests/Feature/DonationBankCatalogTest.php",
+         "tests/Feature/SignalsIntegrationTest.php"],
+    ),
+)
 
 
 def discover_all():
@@ -70,6 +120,11 @@ def read_timings(path):
         return {}
 
 
+def seed_timings():
+    raw = read_timings("tests/.pest/shards.json").get("timings", {})
+    return {name.casefold(): value for name, value in raw.items()} if isinstance(raw, dict) else {}
+
+
 def estimates(files, seed, measured):
     known = {}
     for path in files:
@@ -98,6 +153,19 @@ def balance(files, weights, count=SHARDS):
     result = [sorted(bins[i]) for i in order]
     validate(result, files, count)
     return result
+
+
+def order_worker_files(files):
+    """Run seeded RefreshDatabase Feature files first on the pre-migrated template,
+    Unit files second, and DatabaseTruncation files last to avoid redundant resets."""
+    def priority(path):
+        if path in COMMITTED_DATABASE_TESTS:
+            return (2, path)
+        if path.startswith("tests/Unit/"):
+            return (1, path)
+        return (0, path)
+
+    return sorted(files, key=priority)
 
 
 def validate(plan, files, count=SHARDS):
@@ -162,7 +230,7 @@ def collect_reports(directory, files, count=SHARDS + REAL_DRIVER_SHARDS):
     return {path: round(seconds, 6) for path, seconds in sorted(timings.items())}
 
 
-def worker_configuration(source, destination, token, database):
+def worker_configuration(source, destination, token, database, premigrated_seeded=False):
     ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
     tree = ET.parse(source)
     root = tree.getroot()
@@ -174,6 +242,7 @@ def worker_configuration(source, destination, token, database):
     values = {
         "DB_DATABASE": database,
         "ILMU360_CI_WORKER_DATABASE": database,
+        "ILMU360_CI_PREMIGRATED_SEEDED": "1" if premigrated_seeded else "0",
         "TEST_TOKEN": str(token),
         "APP_CONFIG_CACHE": f"bootstrap/cache/config.testing_{token}.php",
         "APP_EVENTS_CACHE": f"bootstrap/cache/events.testing_{token}.php",
@@ -222,15 +291,72 @@ def worker_count(shard, cpus):
     return min(len(shard), cpus)
 
 
-def create_worker_database(database):
+def require_postgres_service():
     container = os.environ.get("POSTGRES_CONTAINER")
     if not container or os.environ.get("DB_DATABASE") != "ilmu360_test":
         raise ValueError("Parallel CI workers require the disposable PostgreSQL service")
+    return container
+
+
+def validate_worker_database(database):
     if not re.fullmatch(r"ilmu360_test_test_[1-9][0-9]*", database):
-        raise ValueError("Invalid worker database name")
-    subprocess.run(["docker", "exec", container, "psql", "-v", "ON_ERROR_STOP=1",
-                    "-U", "postgres", "-d", "ilmu360_test", "-c",
-                    f'CREATE DATABASE "{database}"'], check=True)
+        raise ValueError(f"Invalid worker database name: {database}")
+
+
+def psql_admin(container, sql):
+    subprocess.run(
+        ["docker", "exec", container, "psql", "-v", "ON_ERROR_STOP=1",
+         "-U", "postgres", "-d", "postgres", "-c", sql],
+        check=True,
+    )
+
+
+def prepare_template_database():
+    container = require_postgres_service()
+    start = time.perf_counter()
+    env = {
+        **os.environ,
+        "APP_ENV": "testing",
+        "DB_CONNECTION": "pgsql",
+        "DB_DATABASE": "ilmu360_test",
+        "CACHE_STORE": "array",
+        "SESSION_DRIVER": "array",
+        "QUEUE_CONNECTION": "sync",
+        "BCRYPT_ROUNDS": "4",
+    }
+    subprocess.run(
+        ["php", "artisan", "migrate:fresh",
+         "--seed", "--seeder=Tests\\Support\\Database\\TestBaselineSeeder",
+         "--force", "--no-interaction"],
+        env=env,
+        check=True,
+    )
+    psql_admin(
+        container,
+        "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+        "WHERE datname = 'ilmu360_test' AND pid <> pg_backend_pid()",
+    )
+    elapsed = time.perf_counter() - start
+    print(f"Prepared pre-migrated PostgreSQL 19 template database ilmu360_test in {elapsed:.2f}s", flush=True)
+    return elapsed
+
+
+def create_worker_database(database, template=None):
+    container = require_postgres_service()
+    validate_worker_database(database)
+    if template is not None and template != "ilmu360_test":
+        raise ValueError(f"Unsupported template database: {template}")
+    psql_admin(container, f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)')
+    if template is not None:
+        psql_admin(container, f'CREATE DATABASE "{database}" TEMPLATE "{template}" STRATEGY = FILE_COPY')
+    else:
+        psql_admin(container, f'CREATE DATABASE "{database}"')
+
+
+def drop_worker_database(database):
+    container = require_postgres_service()
+    validate_worker_database(database)
+    psql_admin(container, f'DROP DATABASE IF EXISTS "{database}" WITH (FORCE)')
 
 
 def fixture_inventory(paths):
@@ -279,9 +405,12 @@ def write_worker_metrics(destination, metrics):
         json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
 
 
-def run_workers(shard, weights, workers, destination):
-    assignments = balance(shard, weights, workers)
+def run_workers(shard, weights, workers, destination=None, use_template=True, write_metrics=True):
+    assignments = [order_worker_files(group) for group in balance(shard, weights, workers)]
     configs = []
+    databases = []
+    template_prep_seconds = prepare_template_database() if use_template else None
+    template_name = "ilmu360_test" if use_template else None
     with TemporaryDirectory(prefix="ilmu360-pest-") as directory:
         reports = []
         commands = []
@@ -289,37 +418,94 @@ def run_workers(shard, weights, workers, destination):
             for token, files in enumerate(assignments, 1):
                 database = f"ilmu360_test_test_{token}"
                 start = time.perf_counter()
-                create_worker_database(database)
+                create_worker_database(database, template=template_name)
+                databases.append(database)
                 database_creation = time.perf_counter() - start
                 config = Path(f".phpunit-shard-worker-{token}.xml")
                 if config.exists():
                     raise ValueError(f"Refusing to overwrite {config}")
                 configs.append(config)
-                worker_configuration("phpunit.xml", config, token, database)
-                report = Path(directory) / f"worker-{token}.xml"
-                reports.append(report)
-                commands.append((["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
-                                  "--configuration", str(config), "--log-junit", str(report), *files],
-                                 {**os.environ, "DB_DATABASE": database,
-                                  "ILMU360_CI_WORKER_DATABASE": database},
-                                 Path(directory) / f"worker-{token}.rss",
+                worker_configuration("phpunit.xml", config, token, database, premigrated_seeded=use_template)
+                cmd = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
+                       "--configuration", str(config)]
+                if destination is not None:
+                    report = Path(directory) / f"worker-{token}.xml"
+                    reports.append(report)
+                    cmd.extend(["--log-junit", str(report)])
+                cmd.extend(files)
+                env = {
+                    **os.environ,
+                    "DB_DATABASE": database,
+                    "ILMU360_CI_WORKER_DATABASE": database,
+                    "ILMU360_CI_PREMIGRATED_SEEDED": "1" if use_template else "0",
+                }
+                commands.append((cmd, env, Path(directory) / f"worker-{token}.rss",
                                  {"worker": token, "database": database, "files": files,
                                   "estimated_seconds": round(sum(weights[path] for path in files), 6),
-                                  "empty_database_creation_seconds": round(database_creation, 6)}))
-                print(f"Worker {token}: {len(files)} files, database {database}, "
+                                  "template_preparation_seconds": round(template_prep_seconds, 6) if template_prep_seconds is not None else None,
+                                  "database_creation_seconds": round(database_creation, 6)}))
+                print(f"Worker {token}: {len(files)} files, database {database} "
+                      f"({'template' if use_template else 'empty'} in {database_creation:.2f}s), "
                       f"estimated {sum(weights[path] for path in files):.1f}s", flush=True)
             with ThreadPoolExecutor(max_workers=len(commands)) as pool:
                 metrics = list(pool.map(run_measured_worker, commands))
-            write_worker_metrics(destination, metrics)
-            if all(report.is_file() for report in reports):
-                combine_reports(reports, destination)
-            else:
-                print("A worker did not produce JUnit output", file=sys.stderr)
-                return 1
+            if destination is not None and write_metrics:
+                write_worker_metrics(destination, metrics)
+            if destination is not None:
+                if all(report.is_file() for report in reports):
+                    combine_reports(reports, destination)
+                else:
+                    print("A worker did not produce JUnit output", file=sys.stderr)
+                    return 1
             return 1 if any(worker["exit_code"] != 0 for worker in metrics) else 0
         finally:
             for config in configs:
                 config.unlink(missing_ok=True)
+            for database in databases:
+                try:
+                    drop_worker_database(database)
+                except Exception as error:
+                    print(f"Warning: failed to drop worker database {database}: {error}", file=sys.stderr)
+
+
+def run_guards():
+    configs = []
+    databases = []
+    with TemporaryDirectory(prefix="ilmu360-guard-") as directory:
+        commands = []
+        try:
+            for token, (label, args) in enumerate(GUARD_COMMANDS, 1):
+                database = f"ilmu360_test_test_{token}"
+                create_worker_database(database, template=None)
+                databases.append(database)
+                config = Path(f".phpunit-guard-{token}.xml")
+                if config.exists():
+                    raise ValueError(f"Refusing to overwrite {config}")
+                configs.append(config)
+                worker_configuration("phpunit.xml", config, token, database, premigrated_seeded=False)
+                cmd = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
+                       "--configuration", str(config), *args]
+                env = {
+                    **os.environ,
+                    "DB_DATABASE": database,
+                    "ILMU360_CI_WORKER_DATABASE": database,
+                    "ILMU360_CI_PREMIGRATED_SEEDED": "0",
+                    "REDIS_DB": str(token * 2),
+                    "REDIS_CACHE_DB": str(token * 2 + 1),
+                }
+                commands.append((cmd, env, Path(directory) / f"guard-{token}.rss",
+                                 {"guard": label, "token": token, "database": database}))
+            with ThreadPoolExecutor(max_workers=len(commands)) as pool:
+                metrics = list(pool.map(run_measured_worker, commands))
+            for item in metrics:
+                print(f"Guard {item['guard']} ({item['database']}): "
+                      f"exit={item['exit_code']} elapsed={item['elapsed_seconds']:.2f}s", flush=True)
+            return 1 if any(item["exit_code"] != 0 for item in metrics) else 0
+        finally:
+            for config in configs:
+                config.unlink(missing_ok=True)
+            for database in databases:
+                drop_worker_database(database)
 
 
 def self_test():
@@ -344,13 +530,27 @@ def self_test():
     assert RENDERER_PATTERN.search("share_card_url")
     assert RENDERER_PATTERN.search("PangoShareCardRenderer")
     assert not RENDERER_PATTERN.search("ShareTracking")
-    assert SHARDS == 10 and REAL_DRIVER_SHARDS == 2
+    assert SHARDS == 10 and REAL_DRIVER_SHARDS == 1
     for marker in ("RealDriverFixture", "RewardFinanceWorkerDb", "ILMU360_PG19_BIN_DIR",
                    "ShareMetricRaceHarness", "Wp1RealDriverHarness", "Wp2RealDriverHarness",
                    "Wp3RealDriverHarness", "CommittedShareLateArrivalWorker"):
         assert REAL_DRIVER_PATTERN.search(marker)
         assert not REAL_DRIVER_PATTERN.search(marker + "Extra")
     assert not REAL_DRIVER_PATTERN.search("ShareTracking")
+    ordered = order_worker_files([
+        "tests/Feature/TestBaselineTruncationTest.php",
+        "tests/Unit/AlphaTest.php",
+        "tests/Feature/BetaTest.php",
+    ])
+    assert ordered == [
+        "tests/Feature/BetaTest.php",
+        "tests/Unit/AlphaTest.php",
+        "tests/Feature/TestBaselineTruncationTest.php",
+    ]
+    for _label, guard_args in GUARD_COMMANDS:
+        for arg in guard_args:
+            if arg.startswith("tests/"):
+                assert Path(arg).is_file(), f"Missing guard test file: {arg}"
     real_files = [f"tests/Feature/Real{i}Test.php" for i in range(4)]
     real_plan = balance(real_files, dict.fromkeys(real_files, 1.0), REAL_DRIVER_SHARDS)
     validate(real_plan, real_files, REAL_DRIVER_SHARDS)
@@ -411,7 +611,7 @@ def self_test():
         source.write_text('<phpunit><php><env name="DB_DATABASE" value="ilmu360_test" force="true"/>'
                           '<server name="DB_DATABASE" value="ilmu360_test"/></php></phpunit>')
         config = Path(directory) / "worker.xml"
-        worker_configuration(source, config, 12, "ilmu360_test_test_12")
+        worker_configuration(source, config, 12, "ilmu360_test_test_12", premigrated_seeded=True)
         parsed = ET.parse(config).getroot()
         assert parsed.get("recordTestRunHistory") == "false"
         assert "cacheResult" not in parsed.attrib
@@ -419,6 +619,12 @@ def self_test():
         assert parsed.find("./php/server[@name='TEST_TOKEN']").get("value") == "12"
         assert parsed.find("./php/server[@name='ILMU360_CI_WORKER_DATABASE']").get("value") == "ilmu360_test_test_12"
         assert parsed.find("./php/env[@name='ILMU360_CI_WORKER_DATABASE']").get("force") == "true"
+        assert parsed.find("./php/server[@name='ILMU360_CI_PREMIGRATED_SEEDED']").get("value") == "1"
+        assert parsed.find("./php/env[@name='ILMU360_CI_PREMIGRATED_SEEDED']").get("value") == "1"
+        guard_config = Path(directory) / "guard.xml"
+        worker_configuration(source, guard_config, 2, "ilmu360_test_test_2", premigrated_seeded=False)
+        parsed_guard = ET.parse(guard_config).getroot()
+        assert parsed_guard.find("./php/server[@name='ILMU360_CI_PREMIGRATED_SEEDED']").get("value") == "0"
         merged = Path(directory) / "merged.xml"
         combine_reports([Path(directory) / str(i) / "pest-results.xml" for i in range(SHARDS)], merged)
         assert len(ET.parse(merged).getroot().findall(".//testcase")) == len(files)
@@ -447,24 +653,39 @@ def main():
     if command == "inventory":
         write_fixture_inventory(sys.argv[2])
         return
+    if command == "guard":
+        sys.exit(run_guards())
     files, renderer, real_driver = partition()
     if command == "renderer":
-        print(f"Running {len(renderer)} renderer-related files: {renderer}", flush=True)
-        args = ["vendor/bin/pest", "--no-tia", "--compact"]
+        destination = None
         if len(sys.argv) == 3:
-            args.extend(["--log-junit", sys.argv[2]])
+            destination = sys.argv[2]
         elif len(sys.argv) != 2:
             raise ValueError("Expected optional renderer JUnit destination")
+        cpus = available_cpus()
+        workers = worker_count(renderer, cpus)
+        print(f"Running {len(renderer)} renderer-related files with {workers} worker(s): {renderer}", flush=True)
+        if workers > 1 and os.environ.get("POSTGRES_CONTAINER"):
+            weights = estimates(renderer, seed_timings(), {})
+            sys.exit(run_workers(renderer, weights, workers, destination=destination, use_template=True, write_metrics=False))
+        args = ["vendor/bin/pest", "--no-tia", "--compact"]
+        if destination is not None:
+            args.extend(["--log-junit", destination])
         os.execv(args[0], args + renderer)
     elif command == "focused":
         selected = [path for path in sys.argv[2:] if path not in renderer]
         if selected:
+            cpus = available_cpus()
+            workers = worker_count(selected, cpus)
+            print(f"Running {len(selected)} focused integration files with {workers} worker(s) on {cpus} CPUs", flush=True)
+            if workers > 1 and os.environ.get("POSTGRES_CONTAINER"):
+                weights = estimates(selected, seed_timings(), {})
+                sys.exit(run_workers(selected, weights, workers, destination=None, use_template=True, write_metrics=False))
             args = ["vendor/bin/pest", "--no-tia", "--compact"]
             os.execv(args[0], args + selected)
     elif command == "plan":
         print(f"Renderer contract files ({len(renderer)}): {renderer}", file=sys.stderr)
-        raw = read_timings("tests/.pest/shards.json").get("timings", {})
-        seed = {name.casefold(): value for name, value in raw.items()} if isinstance(raw, dict) else {}
+        seed = seed_timings()
         measured = read_timings(sys.argv[2])
         for output, partition_files, count in (("plan", files, SHARDS), ("real-driver-plan", real_driver, REAL_DRIVER_SHARDS)):
             weights = estimates(partition_files, seed, measured)
@@ -494,15 +715,16 @@ def main():
             with open(summary, "a", encoding="utf-8") as output:
                 print(f"### Pest shard {index}/{count}\n\n- Workers: {workers} (auto-detected from {cpus} available CPUs)", file=output)
         if workers > 1:
-            sys.exit(run_workers(shard, weights, workers, destination))
+            sys.exit(run_workers(shard, weights, workers, destination=destination, use_template=True, write_metrics=True))
         args = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
                 "--log-junit", destination]
         with TemporaryDirectory(prefix="ilmu360-pest-") as directory:
-            measured = run_measured_worker((args + shard, os.environ, Path(directory) / "worker.rss",
+            measured = run_measured_worker((args + order_worker_files(shard), os.environ, Path(directory) / "worker.rss",
                                             {"worker": 1, "database": os.environ.get("DB_DATABASE"),
                                              "files": shard,
                                              "estimated_seconds": round(sum(weights[path] for path in shard), 6),
-                                             "empty_database_creation_seconds": None}))
+                                             "template_preparation_seconds": None,
+                                             "database_creation_seconds": None}))
             write_worker_metrics(destination, [measured])
             sys.exit(measured["exit_code"])
     elif command == "collect":

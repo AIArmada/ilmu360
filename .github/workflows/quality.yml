@@ -150,11 +150,15 @@ jobs:
               - '.github/scripts/**'
               - '.github/commerce-revision'
 
+      - name: Resolve sibling Commerce path
+        id: commerce-dir
+        run: echo "path=$(dirname "$GITHUB_WORKSPACE")/commerce" >> "$GITHUB_OUTPUT"
+
       - name: Probe exact Commerce source cache
         id: commerce-probe
         uses: actions/cache/restore@v6
         with:
-          path: ${{ github.workspace }}/../commerce
+          path: ${{ steps.commerce-dir.outputs.path }}
           key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
           lookup-only: true
 
@@ -165,7 +169,8 @@ jobs:
           path: |
             vendor
             !vendor/filament/blueprint
-          key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-vendor-v4-true-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+            bootstrap/cache/packages.php
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-vendor-v5-true-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
           lookup-only: true
 
       - name: Restore historical test timings
@@ -223,6 +228,7 @@ jobs:
           github-token: ${{ github.token }}
           cache-mode: read-write
           run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
   rector:
     name: Rector (check)
@@ -284,24 +290,54 @@ jobs:
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo
 
-      - name: Check Pint (test)
+      - name: Resolve Pint check scope
+        id: mode
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             git fetch --quiet --depth 1 origin "$BASE_SHA"
             if git diff --quiet "$BASE_SHA" HEAD -- pint.json composer.lock; then
-              git diff --name-only -z --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.php' > "$RUNNER_TEMP/pint-files"
-              mapfile -d '' -t files < "$RUNNER_TEMP/pint-files"
-              if (( ${#files[@]} )); then
-                vendor/bin/pint --test --parallel -- "${files[@]}"
-              else
-                echo 'No changed PHP files'
-              fi
+              echo "full=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
-          vendor/bin/pint --test --parallel
+          echo "full=true" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Pint cache
+        if: steps.mode.outputs.full == 'true'
+        id: pint-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .pint.cache
+          key: ${{ runner.os }}-pint-v1-${{ hashFiles('pint.json', 'composer.lock') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-pint-v1-${{ hashFiles('pint.json', 'composer.lock') }}-
+
+      - name: Check Pint (test)
+        id: run-pint
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          FULL_LINT: ${{ steps.mode.outputs.full }}
+        run: |
+          if [[ "$FULL_LINT" != true ]]; then
+            git diff --name-only -z --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.php' > "$RUNNER_TEMP/pint-files"
+            mapfile -d '' -t files < "$RUNNER_TEMP/pint-files"
+            if (( ${#files[@]} )); then
+              vendor/bin/pint --test --parallel -- "${files[@]}"
+            else
+              echo 'No changed PHP files'
+            fi
+            exit 0
+          fi
+          vendor/bin/pint --test --parallel --cache-file=.pint.cache
+
+      - name: Save Pint cache
+        if: ${{ steps.mode.outputs.full == 'true' && steps.run-pint.outcome == 'success' && steps.pint-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/refactor') }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .pint.cache
+          key: ${{ runner.os }}-pint-v1-${{ hashFiles('pint.json', 'composer.lock') }}-${{ github.sha }}
 
   commerce-contracts:
     name: Commerce namespace contracts
@@ -323,27 +359,48 @@ jobs:
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = "$CANDIDATE_REVISION"
 
+      - name: Resolve sibling Commerce path
+        id: commerce-dir
+        run: echo "path=$(dirname "$GITHUB_WORKSPACE")/commerce" >> "$GITHUB_OUTPUT"
+
+      - name: Restore sibling Commerce sources
+        id: commerce-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.commerce-dir.outputs.path }}
+          key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
+
       - name: Obtain Commerce package sources
+        if: steps.commerce-cache.outputs.cache-hit != 'true'
+        env:
+          COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
         run: |
           revision=$(cat .github/commerce-revision)
-          git init ../commerce
-          git -C ../commerce remote add origin https://github.com/AIArmada/commerce.git
-          git -C ../commerce fetch --depth 1 origin "$revision"
-          git -C ../commerce checkout --detach FETCH_HEAD
-          test "$(git -C ../commerce rev-parse HEAD)" = "$revision"
+          git init "$COMMERCE_DIR"
+          git -C "$COMMERCE_DIR" remote add origin https://github.com/AIArmada/commerce.git
+          git -C "$COMMERCE_DIR" fetch --depth 1 origin "$revision"
+          git -C "$COMMERCE_DIR" checkout --detach FETCH_HEAD
+
+      - name: Verify pinned Commerce sources
+        env:
+          COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
+        run: test "$(git -C "$COMMERCE_DIR" rev-parse HEAD)" = "$(cat .github/commerce-revision)"
 
       - name: Check Commerce namespace references
-        run: php tools/commerce-contract-check.php ../commerce
+        env:
+          COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
+        run: php tools/commerce-contract-check.php "$COMMERCE_DIR"
 
       - name: Inventory extraction callers across exact repository revisions
         id: extraction-inventory
         if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit')
         env:
           BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+          COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
         run: |
           git fetch --quiet --depth 1 origin "$BASE_REVISION"
           commerce_base=$(git show "$BASE_REVISION:.github/commerce-revision")
-          bash .github/scripts/extraction-caller-inventory.sh ../commerce "$RUNNER_TEMP/extraction-caller-inventory" "$commerce_base"
+          bash .github/scripts/extraction-caller-inventory.sh "$COMMERCE_DIR" "$RUNNER_TEMP/extraction-caller-inventory" "$commerce_base"
 
       - name: Upload extraction caller inventory
         if: ${{ !cancelled() && steps.extraction-inventory.outcome != 'skipped' }}
@@ -383,6 +440,8 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
+          run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
       - name: Restore phpstan cache
         id: phpstan-cache
@@ -472,6 +531,9 @@ jobs:
         run: bash .github/scripts/verify-postgres-tests.sh
 
       - name: Provision PostgreSQL 19 isolated fixture binaries
+        if: >-
+          github.event_name == 'pull_request'
+          && needs.changes.outputs.full-suite == 'false'
         run: bash .github/scripts/setup-postgres19-fixture.sh
 
       - name: Setup PHP and Composer
@@ -519,54 +581,20 @@ jobs:
       - name: Run Share Cards renderer integration tests
         env:
           ILMU360_TEST_REDIS: '0'
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: python3 .github/scripts/test-shards.py renderer "$RUNNER_TEMP/renderer-junit.xml"
 
       - name: Verify test harness isolation and guarded tiers
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          cleanup() {
-            local token status=0
-            for token in 1 2 3 4; do
-              docker exec "$POSTGRES_CONTAINER" dropdb --if-exists --force -U postgres "ilmu360_test_test_$token" || status=1
-              rm -f ".phpunit-guard-$token.xml" || status=1
-            done
-            return "$status"
-          }
-          trap cleanup EXIT
-          for token in 1 2 3 4; do
-            docker exec "$POSTGRES_CONTAINER" createdb -U postgres "ilmu360_test_test_$token"
-            python3 - "$token" <<'PY'
-          import runpy
-          import sys
-
-          token = int(sys.argv[1])
-          runpy.run_path(".github/scripts/test-shards.py")["worker_configuration"](
-              "phpunit.xml", f".phpunit-guard-{token}.xml", token, f"ilmu360_test_test_{token}"
-          )
-          PY
-          done
-          pids=()
-          (token=1; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=default tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php) &
-          pids+=("$!")
-          (token=2; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=reverse tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php) &
-          pids+=("$!")
-          (token=3; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=random --random-order-seed=360 tests/Feature/CommercePackageConfigurationTest.php tests/Feature/FilamentScriptVersionTest.php tests/Feature/OctaneCompatibilityTest.php tests/Feature/RouteCachingGuardTest.php tests/Feature/SocialIconTest.php tests/Unit/GeneratedImageFixtureTest.php tests/Feature/SubmitterContactRulesTest.php) &
-          pids+=("$!")
-          (token=4; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=random --random-order-seed=361 tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php tests/Feature/SubmitEventSubmitterContactTest.php tests/Feature/SubmitterContactRulesTest.php tests/Feature/PersonSlugGenerationTest.php tests/Feature/MediaChangeListenerTest.php tests/Feature/EventCardFactsTest.php tests/Feature/DonationBankCatalogTest.php tests/Feature/SignalsIntegrationTest.php) &
-          pids+=("$!")
-          status=0
-          for pid in "${pids[@]}"; do
-            wait "$pid" || status=1
-          done
-          cleanup
-          trap - EXIT
-          exit "$status"
+        run: python3 .github/scripts/test-shards.py guard
 
       - name: Run focused Commerce integration tests
         if: >-
           github.event_name == 'pull_request'
           && needs.changes.outputs.full-suite == 'false'
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           python3 .github/scripts/test-shards.py focused \
             tests/Feature/TicketingConfigTest.php \
@@ -783,6 +811,7 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
+          run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
       - name: Run balanced Pest shard
@@ -810,6 +839,7 @@ jobs:
           retention-days: 7
 
   real-driver-tests:
+    name: Pest real-driver (PHP 8.5)
     needs: [changes, dependencies]
     if: >-
       always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
@@ -840,11 +870,6 @@ jobs:
       DB_DATABASE: ilmu360_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
-    name: Pest real-driver (PHP 8.5) - Shard ${{ matrix.shard }}/2
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -864,17 +889,17 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
+          run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
-      - name: Run balanced Pest shard
+      - name: Run real-driver Pest suite
         env:
-          TEST_SHARD: ${{ matrix.shard }}
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
           REAL_DRIVER_SHARD_PLAN: ${{ needs.changes.outputs.real-driver-shard-plan }}
         run: |
           start=$SECONDS
           status=0
-          python3 .github/scripts/test-shards.py run-real-driver "$TEST_SHARD" "$RUNNER_TEMP/pest-results.xml" || status=$?
+          python3 .github/scripts/test-shards.py run-real-driver 1 "$RUNNER_TEMP/pest-results.xml" || status=$?
           printf '\n- Elapsed: %s seconds\n- Exit code: %s\n' "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
@@ -883,7 +908,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: pest-timing-rd-${{ matrix.shard }}
+          name: pest-timing-rd-1
           path: |
             ${{ runner.temp }}/pest-results.xml
             ${{ runner.temp }}/pest-worker-metrics.json
@@ -912,21 +937,11 @@ jobs:
           --health-interval 1s
           --health-timeout 2s
           --health-retries 15
-      redis:
-        image: redis:8
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 1s
-          --health-timeout 2s
-          --health-retries 15
     env:
       BCRYPT_ROUNDS: '4'
-      ILMU360_TEST_REDIS: '1'
-      REDIS_CLIENT: phpredis
-      REDIS_HOST: 127.0.0.1
-      REDIS_PORT: '6379'
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -949,6 +964,8 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
+          run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
       - name: Rebuild and seed PostgreSQL schema
         run: php artisan migrate:fresh --seed --force --no-interaction
@@ -1001,6 +1018,7 @@ jobs:
         with:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
+          run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
       - name: Setup Node

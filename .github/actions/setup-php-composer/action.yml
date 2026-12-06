@@ -39,35 +39,46 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Resolve sibling Commerce path
+      if: inputs.include-commerce == 'true'
+      id: commerce-dir
+      shell: bash
+      run: echo "path=$(dirname "$GITHUB_WORKSPACE")/commerce" >> "$GITHUB_OUTPUT"
+
     - name: Restore sibling Commerce sources
       if: inputs.include-commerce == 'true'
       id: commerce-cache
       uses: actions/cache/restore@v6
       with:
-        path: ${{ github.workspace }}/../commerce
+        path: ${{ steps.commerce-dir.outputs.path }}
         key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
 
     - name: Obtain sibling Commerce package sources
       if: inputs.include-commerce == 'true' && steps.commerce-cache.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
       run: |
         revision=$(cat .github/commerce-revision)
-        git init ../commerce
-        git -C ../commerce remote add origin https://github.com/AIArmada/commerce.git
-        git -C ../commerce fetch --depth 1 origin "$revision"
-        git -C ../commerce checkout --detach FETCH_HEAD
+        git init "$COMMERCE_DIR"
+        git -C "$COMMERCE_DIR" remote add origin https://github.com/AIArmada/commerce.git
+        git -C "$COMMERCE_DIR" fetch --depth 1 origin "$revision"
+        git -C "$COMMERCE_DIR" checkout --detach FETCH_HEAD
+
     - name: Verify pinned Commerce sources
       if: inputs.include-commerce == 'true'
       shell: bash
+      env:
+        COMMERCE_DIR: ${{ steps.commerce-dir.outputs.path }}
       run: |
-        test "$(git -C ../commerce rev-parse HEAD)" = "$(cat .github/commerce-revision)"
-        test -f ../commerce/packages/commerce-support/composer.json
+        test "$(git -C "$COMMERCE_DIR" rev-parse HEAD)" = "$(cat .github/commerce-revision)"
+        test -f "$COMMERCE_DIR/packages/commerce-support/composer.json"
 
     - name: Save sibling Commerce sources
       if: inputs.include-commerce == 'true' && inputs.cache-mode == 'read-write' && steps.commerce-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
-        path: ${{ github.workspace }}/../commerce
+        path: ${{ steps.commerce-dir.outputs.path }}
         key: ${{ steps.commerce-cache.outputs.cache-primary-key }}
 
     - name: Setup PHP
@@ -93,7 +104,8 @@ runs:
         path: |
           vendor
           !vendor/filament/blueprint
-        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v4-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+          bootstrap/cache/packages.php
+        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v5-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
 
     - name: Get Composer cache directory
       if: steps.vendor-cache.outputs.cache-hit != 'true'
@@ -204,7 +216,7 @@ runs:
           !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
         key: ${{ steps.warm-cache.outputs.cache-primary-key }}
 
-    - name: Move licensed package outside vendor before shared cache save
+    - name: Prepare public vendor cache and package manifest
       if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
       id: public-vendor
       shell: bash
@@ -213,20 +225,54 @@ runs:
         private_dir=$(mktemp -d "$RUNNER_TEMP/ilmu360-private-vendor.XXXXXX")
         cp vendor/composer/installed.json "$private_dir/installed.json"
         cp vendor/composer/installed.php "$private_dir/installed.php"
+        cp vendor/composer/autoload_classmap.php "$private_dir/autoload_classmap.php"
+        cp vendor/composer/autoload_static.php "$private_dir/autoload_static.php"
         jq '.packages |= map(select(.name != "filament/blueprint"))' "$private_dir/installed.json" > vendor/composer/installed.json.tmp
         python3 - <<'PY'
         import re
         from pathlib import Path
 
-        path = Path("vendor/composer/installed.php")
-        sanitized, count = re.subn(r"(?ms)^        'filament/blueprint' => array\(\n.*?^        \),\n", "", path.read_text())
+        installed = Path("vendor/composer/installed.php")
+        sanitized_installed, count = re.subn(
+            r"(?ms)^        'filament/blueprint' => array\(\n.*?^        \),\n",
+            "",
+            installed.read_text(encoding="utf-8"),
+        )
         if count != 1:
-            raise ValueError("Expected exactly one Blueprint metadata entry")
-        path.with_suffix(".php.tmp").write_text(sanitized)
+            raise ValueError(f"Expected exactly one Blueprint metadata entry, found {count}")
+        installed.with_suffix(".php.tmp").write_text(sanitized_installed, encoding="utf-8")
+
+        classmap = Path("vendor/composer/autoload_classmap.php")
+        sanitized_cm, cm_count = re.subn(
+            r"(?m)^    '[^']+' => \$baseDir \. '/(?:app|database|tests|tools)/[^']+',\n",
+            "",
+            classmap.read_text(encoding="utf-8"),
+        )
+        if cm_count < 1:
+            raise ValueError("Expected root PSR-4 entries in autoload_classmap.php")
+        classmap.with_suffix(".php.tmp").write_text(sanitized_cm, encoding="utf-8")
+
+        static = Path("vendor/composer/autoload_static.php")
+        static_text = static.read_text(encoding="utf-8")
+        marker = "public static $classMap = array ("
+        start = static_text.index(marker)
+        sanitized_static_cm, static_count = re.subn(
+            r"(?m)^        '[^']+' => __DIR__ \. '/\.\./\.\.' \. '/(?:app|database|tests|tools)/[^']+',\n",
+            "",
+            static_text[start:],
+        )
+        if static_count != cm_count:
+            raise ValueError(f"autoload_static.php stripped {static_count} entries vs {cm_count} in autoload_classmap.php")
+        static.with_suffix(".php.tmp").write_text(static_text[:start] + sanitized_static_cm, encoding="utf-8")
+        print(f"Sanitized public vendor cache: stripped Blueprint and {cm_count} root classmap entries")
         PY
         mv vendor/composer/installed.json.tmp vendor/composer/installed.json
         mv vendor/composer/installed.php.tmp vendor/composer/installed.php
+        mv vendor/composer/autoload_classmap.php.tmp vendor/composer/autoload_classmap.php
+        mv vendor/composer/autoload_static.php.tmp vendor/composer/autoload_static.php
         mv vendor/filament/blueprint "$private_dir/blueprint"
+        php artisan package:discover --ansi --no-interaction
+        test -f bootstrap/cache/packages.php
         echo "private-dir=$private_dir" >> "$GITHUB_OUTPUT"
 
     - name: Save installed Composer dependencies
@@ -236,6 +282,7 @@ runs:
         path: |
           vendor
           !vendor/filament/blueprint
+          bootstrap/cache/packages.php
         key: ${{ steps.vendor-cache.outputs.cache-primary-key }}
 
     - name: Restore licensed package after shared cache save
@@ -247,17 +294,21 @@ runs:
         mv "$PRIVATE_DIR/blueprint" vendor/filament/blueprint
         mv "$PRIVATE_DIR/installed.json" vendor/composer/installed.json
         mv "$PRIVATE_DIR/installed.php" vendor/composer/installed.php
+        mv "$PRIVATE_DIR/autoload_classmap.php" vendor/composer/autoload_classmap.php
+        mv "$PRIVATE_DIR/autoload_static.php" vendor/composer/autoload_static.php
         rmdir "$PRIVATE_DIR"
 
+    - name: Ensure Laravel package manifest exists on cold miss
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && steps.vendor-cache.outputs.cache-hit != 'true' && inputs.run-scripts != 'true'
+      shell: bash
+      run: |
+        if [[ ! -f bootstrap/cache/packages.php ]]; then
+          php artisan package:discover --ansi --no-interaction
+        fi
+
     - name: Refresh autoload and run job-specific Composer scripts
-      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && (steps.vendor-cache.outputs.cache-hit != 'true' || inputs.run-scripts == 'true')
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && inputs.run-scripts == 'true'
       shell: bash
       env:
         COMPOSER_AUTH: ${{ inputs.composer-auth }}
-        RUN_SCRIPTS: ${{ inputs.run-scripts }}
-      run: |
-        args=(dump-autoload --no-interaction)
-        if [[ "$RUN_SCRIPTS" != true ]]; then
-          args+=(--no-scripts)
-        fi
-        composer "${args[@]}"
+      run: composer dump-autoload --no-interaction
