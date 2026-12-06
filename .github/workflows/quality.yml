@@ -532,9 +532,13 @@ jobs:
             tests/Feature/PersonShowEventSaveTest.php
 
       - name: Audit locked Composer dependencies
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: composer audit --locked
 
       - name: Verify production-only Composer installation
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
           composer validate --no-check-publish
           composer install --no-dev --no-interaction --no-progress --prefer-dist
