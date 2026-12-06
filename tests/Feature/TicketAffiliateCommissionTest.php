@@ -31,6 +31,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\States\EventStatus\Approved as EventApproved;
 use App\Features\Events\States\EventStatus\Transitions\CancelEvent;
 use App\Features\Registration\Models\Registration;
+use App\Features\ShareTracking\Api\EffectReceipts;
 use App\Features\ShareTracking\Api\PendingShareEffects;
 use App\Features\ShareTracking\Enums\ShareEffectStatus;
 use App\Features\ShareTracking\Models\ShareEffectReceipt;
@@ -453,6 +454,32 @@ it('finishes a registration refund and retries a payout-reserved commission reve
 
     expect($conversion->fresh()->status)->toBeInstanceOf(ReversedConversion::class)
         ->and($receipt->fresh()->status)->toBe(ShareEffectStatus::Succeeded);
+});
+
+it('rejects a deferred reversal receipt referencing another registration conversion', function (): void {
+    $fixture = seedTicketAffiliateCommissionCheckout();
+    $first = $fixture['registrations'][0];
+    $second = $fixture['registrations'][1];
+    $registrationIds = [(string) $first->getKey(), (string) $second->getKey()];
+    app(TicketAffiliateCommissions::class)->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds);
+
+    $orderId = (string) $fixture['order']->getKey();
+    $firstConversion = AffiliateConversion::query()->where('external_reference', 'ticket:'.$orderId.':registration:'.$first->getKey())->firstOrFail();
+    $secondConversion = AffiliateConversion::query()->where('external_reference', 'ticket:'.$orderId.':registration:'.$second->getKey())->firstOrFail();
+
+    $receipt = app(EffectReceipts::class)->ensureTicketReversal(
+        'ticket-affiliate-reversal:'.hash('sha256', (string) $secondConversion->getKey()),
+        (string) $first->getKey(),
+        (string) $secondConversion->getKey(),
+        $orderId,
+        'Mismatched receipt',
+    );
+
+    app(PendingShareEffects::class)->dispatch(50, 'mismatched-ticket-receipt');
+
+    expect(ShareEffectReceipt::query()->findOrFail($receipt->id)->status)->toBe(ShareEffectStatus::Failed)
+        ->and($firstConversion->fresh()->status)->not->toBeInstanceOf(ReversedConversion::class)
+        ->and($secondConversion->fresh()->status)->not->toBeInstanceOf(ReversedConversion::class);
 });
 
 it('ships with the share cash door and affiliate bonus programs disabled', function (): void {

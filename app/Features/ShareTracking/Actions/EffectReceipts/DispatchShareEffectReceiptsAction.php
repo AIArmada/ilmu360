@@ -153,6 +153,7 @@ final readonly class DispatchShareEffectReceiptsAction implements PendingShareEf
             : null;
 
         if (! $registration instanceof EventRegistration || ! is_string($reason) || $reason === ''
+            || $receipt->sourceType !== 'event_registration' || $receipt->sourceId !== $registrationId
             || ! is_string($orderId) || $orderId === '' || $registration->external_order_id !== $orderId) {
             $this->effectReceipts->markFailed($receipt->id, $workerId, $leaseToken);
 
