@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       pest-workers:
-        description: 'Independent Pest processes per shard (1 is the supported default)'
+        description: 'Independent Pest processes per shard (2 and 4 are benchmark candidates)'
         type: choice
         options: ['1', '2', '4']
         default: '1'
@@ -565,7 +565,7 @@ jobs:
           TEST_SHARD: ${{ matrix.shard }}
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
           SHARD_PLAN: ${{ needs.changes.outputs.shard-plan }}
-          PEST_WORKERS: ${{ inputs.pest-workers || (contains(github.event.pull_request.labels.*.name, 'pest-2-workers') && '2' || '1') }}
+          PEST_WORKERS: ${{ inputs.pest-workers || (contains(github.event.pull_request.labels.*.name, 'pest-4-workers') && '4' || contains(github.event.pull_request.labels.*.name, 'pest-2-workers') && '2' || '1') }}
         run: |
           start=$SECONDS
           status=0
