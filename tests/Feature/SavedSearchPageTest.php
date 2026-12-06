@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\Addressing\Features\Geography\Models\State;
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
@@ -9,9 +10,9 @@ use App\Features\Persons\Models\Person;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\References\Models\Reference;
 use App\Features\SavedSearches\EntryPoints\Livewire\Pages\SavedSearchesIndex;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
+use Database\Factories\SavedSearchFactory;
 use Livewire\Livewire;
 
 function savedSearchTerm(string $name): EventTerm
@@ -34,12 +35,12 @@ it('shows only authenticated user saved searches on the page', function () {
     $user = User::factory()->create();
     $otherUser = User::factory()->create();
 
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'My Search',
     ]);
 
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $otherUser->id,
         'name' => 'Other Search',
     ]);
@@ -55,7 +56,7 @@ it('opens saved searches with the advanced filter panel closed', function () {
     $user = User::factory()->create();
     $institution = Institution::factory()->create();
 
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Majlis Lepas Institusi',
         'query' => null,
@@ -286,7 +287,7 @@ it('accepts multiple prayer time filters when saving from the page', function ()
 it('enforces the max 10 saved searches rule on the page', function () {
     $user = User::factory()->create();
 
-    SavedSearch::factory()->count(10)->create([
+    SavedSearchFactory::new()->count(10)->create([
         'user_id' => $user->id,
     ]);
 
@@ -468,7 +469,7 @@ it('renders state filter chips using human-readable state names', function () {
         'name' => 'Selangor',
     ]);
 
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Search Negeri',
         'filters' => [
@@ -541,7 +542,7 @@ it('hides the create saved search form when only a keyword is present without fi
 it('allows authenticated users to edit a saved search name and notification', function () {
     $user = User::factory()->create();
 
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Original Name',
         'notify' => 'off',
@@ -568,7 +569,7 @@ it('allows authenticated users to edit a saved search name and notification', fu
 it('validates edit name field is required', function () {
     $user = User::factory()->create();
 
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'My Search',
         'notify' => 'daily',
@@ -586,7 +587,7 @@ it('validates edit name field is required', function () {
 it('cancels editing and clears edit state', function () {
     $user = User::factory()->create();
 
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'My Search',
         'notify' => 'daily',
@@ -606,7 +607,7 @@ it('cancels editing and clears edit state', function () {
 it('renders saved searches page copy and notify labels naturally in malay', function () {
     $user = User::factory()->create();
 
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Kuliah Maghrib Shah Alam',
         'query' => 'maghrib',
@@ -637,7 +638,7 @@ it('renders saved searches page copy and notify labels naturally in malay', func
 
 it('reverses attribution when a saved search is deleted from the web', function (): void {
     $user = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $user->id]);
+    $search = SavedSearchFactory::new()->create(['user_id' => $user->id]);
     $this->mock(App\Features\ShareTracking\Api\SavedSearchShareOutcomes::class)
         ->shouldReceive('reverseDeleted')->once()->with((string) $search->getKey(), Mockery::on(fn ($actor) => $actor instanceof User && $actor->is($user)));
 

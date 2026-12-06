@@ -8,10 +8,10 @@ use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Api\SavedSearchExecutionResult;
 use App\Features\SavedSearches\Api\SavedSearchExecutor;
 use App\Features\SavedSearches\Api\SavedSearchReader;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\ShareTracking\Api\ShareTrackingContract;
 use App\Models\User;
 use App\Platform\ApiDocumentation\ApiDocumentationConfigFactory;
+use Database\Factories\SavedSearchFactory;
 use Dedoc\Scramble\Generator;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -67,7 +67,7 @@ it('documents saved-search execution as an event array with pagination and prese
 
 it('preserves the complete serialized API record through public snapshot binding and updates', function (): void {
     $owner = User::factory()->create();
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_id' => $owner->id,
         'query' => 'kuliah',
         'filters' => ['language_codes' => ['ms']],
@@ -104,7 +104,7 @@ it('preserves creation payload keys without adding database defaults through a r
 
 it('does not resolve another owner type through the public owned reader', function (): void {
     $owner = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $owner->id]);
+    $search = SavedSearchFactory::new()->create(['user_id' => $owner->id]);
     $reader = app(SavedSearchReader::class);
 
     expect($reader->findForOwner($owner->getMorphClass(), $owner->id, $search->id)?->id)->toBe($search->id)
@@ -113,7 +113,7 @@ it('does not resolve another owner type through the public owned reader', functi
 
 it('refuses a public update across owner types before mutating the row', function (): void {
     $owner = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $owner->id, 'name' => 'Protected search']);
+    $search = SavedSearchFactory::new()->create(['user_id' => $owner->id, 'name' => 'Protected search']);
 
     expect(fn () => app(SavedSearchCommands::class)->update('institution', $owner->id, $search->id, ['name' => 'Tampered']))
         ->toThrow(ModelNotFoundException::class);
@@ -123,7 +123,7 @@ it('refuses a public update across owner types before mutating the row', functio
 
 it('refuses a public delete across owner types before deleting the row', function (): void {
     $owner = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $owner->id]);
+    $search = SavedSearchFactory::new()->create(['user_id' => $owner->id]);
 
     expect(fn () => app(SavedSearchCommands::class)->delete('institution', $owner->id, $search->id))
         ->toThrow(ModelNotFoundException::class);
@@ -142,7 +142,7 @@ it('returns immutable primitive execution results from the public executor port'
         'published_at' => now(),
         'starts_at' => now()->addDays(2),
     ]);
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_id' => $owner->id,
         'query' => $event->title,
         'filters' => null,

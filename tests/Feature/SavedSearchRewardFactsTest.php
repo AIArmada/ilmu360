@@ -2,24 +2,25 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\Rewards\Data\RewardBeneficiaryRole;
 use AIArmada\Rewards\Data\RewardSourceCorrectionStatus;
 use AIArmada\Rewards\Data\RewardSourceFraudStatus;
 use AIArmada\Rewards\Data\RewardVerificationLevel;
 use App\Features\Rewards\Queries\ActivityRewardSourceFactReader;
 use App\Features\Rewards\Queries\ShareAttributionRewardSourceFactReader;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\ShareTracking\Api\ActivityRewardBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Support\Str;
 use Tests\Feature\Rewards\Host\Support\RewardHostFixtures;
 
 it('reads accepted unattributed saved-search activity for its authenticated owner', function (): void {
     $owner = User::factory()->create();
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_id' => $owner->getKey(),
         'created_at' => '2025-03-10 12:30:00',
     ]);
@@ -58,11 +59,11 @@ it('bases saved-search first-time activity only on strictly earlier records for 
 ): void {
     $owner = User::factory()->create();
     $occurredAt = CarbonImmutable::parse('2025-03-10 12:30:00', 'UTC');
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_id' => $owner->getKey(),
         'created_at' => $occurredAt,
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_type' => $otherOwnerType === 'same' ? $owner->getMorphClass() : $otherOwnerType,
         'user_id' => $sameOwnerId ? $owner->getKey() : (string) Str::uuid(),
         'created_at' => $occurredAt->addDays($dayOffset),
@@ -85,7 +86,7 @@ it('bases saved-search first-time activity only on strictly earlier records for 
 ]);
 
 it('refuses saved-search activity when the user owner no longer exists', function (): void {
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_type' => (new User)->getMorphClass(),
         'user_id' => (string) Str::uuid(),
     ]);
@@ -101,7 +102,7 @@ it('refuses saved-search activity when the user owner no longer exists', functio
 
 it('refuses saved-search activity owned by another morph type even when the identity matches a user', function (): void {
     $user = User::factory()->create();
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_type' => 'another-owner-type',
         'user_id' => $user->getKey(),
     ]);
@@ -127,7 +128,7 @@ it('refuses saved-search activity when the source record is missing', function (
 });
 
 it('refuses saved-search activity without a creation instant', function (): void {
-    $search = SavedSearch::factory()->create();
+    $search = SavedSearchFactory::new()->create();
     SavedSearch::query()->whereKey($search->getKey())->update(['created_at' => null]);
     $key = ActivityRewardBusinessKey::for(
         ShareOutcomeType::SavedSearchCreated,
@@ -142,7 +143,7 @@ it('refuses saved-search activity without a creation instant', function (): void
 it('invalidates attributed saved-search facts when the source is deleted while preserving receipt evidence', function (): void {
     $owner = User::factory()->create();
     $sharer = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $owner->getKey()]);
+    $search = SavedSearchFactory::new()->create(['user_id' => $owner->getKey()]);
     $key = ShareOutcomeBusinessKey::savedSearch((string) $search->getKey());
     $occurredAt = CarbonImmutable::parse('2025-03-10 12:30:00', 'UTC');
     RewardHostFixtures::receipt($key, 'saved_search:'.$search->getKey(), [
