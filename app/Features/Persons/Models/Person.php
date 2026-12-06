@@ -48,7 +48,6 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
@@ -722,7 +721,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     protected function publicDirectoryOrder(Builder $query, ?string $sessionSeed = null): void
     {
         $offset = self::publicDirectoryOrderOffset($sessionSeed ?? self::publicDirectorySessionSeed());
-        $idExpression = self::publicDirectoryOrderIdExpression($query);
+        $idExpression = "replace(cast(persons.id as text), '-', '')";
 
         $query->orderByRaw("substr({$idExpression}, ?, 32)", [$offset])
             ->orderByRaw($idExpression.' asc');
@@ -774,19 +773,6 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
         $session->put(self::PUBLIC_DIRECTORY_SESSION_KEY, $seed);
 
         return $seed;
-    }
-
-    /**
-     * @param  Builder<self>  $query
-     * @return literal-string
-     */
-    private function publicDirectoryOrderIdExpression(Builder $query): string
-    {
-        $driver = DB::connection($query->getModel()->getConnectionName())->getDriverName();
-
-        return $driver === 'pgsql'
-            ? "replace(cast(persons.id as text), '-', '')"
-            : "replace(persons.id, '-', '')";
     }
 
     /**

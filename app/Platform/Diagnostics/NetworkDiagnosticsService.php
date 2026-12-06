@@ -181,12 +181,11 @@ class NetworkDiagnosticsService
      */
     protected function probeDatabase(array $connection, int $sampleCount, int $timeoutMs): array
     {
-        $resolvedIps = $this->resolveHost($connection['host']);
-        $tcpMetric = $connection['networked'] && is_string($connection['host']) && is_int($connection['port'])
+        $validationError = $this->connectionValidationError($connection);
+        $resolvedIps = $validationError === null ? $this->resolveHost($connection['host']) : [];
+        $tcpMetric = $validationError === null && $connection['networked'] && is_string($connection['host']) && is_int($connection['port'])
             ? $this->probeTcpMetric($connection['host'], $connection['port'], $sampleCount, $timeoutMs)
             : null;
-
-        $validationError = $this->connectionValidationError($connection);
 
         if ($validationError !== null) {
             return [
@@ -331,20 +330,10 @@ class NetworkDiagnosticsService
      */
     protected function createPdo(array $connection, int $timeoutMs): PDO
     {
-        $driver = $connection['driver'];
-
-        if (! is_string($driver) || $driver === '') {
-            throw new InvalidArgumentException('Database driver is not configured.');
-        }
-
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ];
-
-        if (in_array($driver, ['sqlite', 'sqlsrv'], true)) {
-            $options[PDO::ATTR_TIMEOUT] = max(1, (int) ceil($timeoutMs / 1000));
-        }
 
         return new PDO(
             $this->buildDsn($connection, $timeoutMs),
@@ -359,25 +348,10 @@ class NetworkDiagnosticsService
      */
     protected function buildDsn(array $connection, int $timeoutMs): string
     {
-        $driver = $connection['driver'];
-
-        if (! is_string($driver) || $driver === '') {
-            throw new InvalidArgumentException('Database driver is not configured.');
+        if ($connection['driver'] !== 'pgsql') {
+            throw new InvalidArgumentException('PostgreSQL is required.');
         }
 
-        return match ($driver) {
-            'pgsql' => $this->buildPgSqlDsn($connection, $timeoutMs),
-            'sqlsrv' => $this->buildSqlSrvDsn($connection, $timeoutMs),
-            'sqlite' => $this->buildSqliteDsn($connection),
-            default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $driver)),
-        };
-    }
-
-    /**
-     * @param  NormalizedConnection  $connection
-     */
-    protected function buildPgSqlDsn(array $connection, int $timeoutMs): string
-    {
         if (! is_string($connection['host']) || $connection['host'] === '') {
             throw new InvalidArgumentException('PostgreSQL target needs a host.');
         }
@@ -394,46 +368,6 @@ class NetworkDiagnosticsService
         }
 
         return 'pgsql:'.implode(';', $segments);
-    }
-
-    /**
-     * @param  NormalizedConnection  $connection
-     */
-    protected function buildSqlSrvDsn(array $connection, int $timeoutMs): string
-    {
-        if (! is_string($connection['host']) || $connection['host'] === '') {
-            throw new InvalidArgumentException('SQL Server target needs a host.');
-        }
-
-        $server = $connection['host'];
-
-        if (is_int($connection['port'])) {
-            $server .= ','.$connection['port'];
-        }
-
-        $segments = [
-            'Server='.$server,
-            'Database='.($connection['database'] ?? ''),
-            'LoginTimeout='.max(1, (int) ceil($timeoutMs / 1000)),
-        ];
-
-        return 'sqlsrv:'.implode(';', $segments);
-    }
-
-    /**
-     * @param  NormalizedConnection  $connection
-     */
-    protected function buildSqliteDsn(array $connection): string
-    {
-        if (! is_string($connection['database']) || $connection['database'] === '') {
-            throw new InvalidArgumentException('SQLite target needs a database path.');
-        }
-
-        if ($connection['database'] === ':memory:') {
-            return 'sqlite::memory:';
-        }
-
-        return 'sqlite:'.$connection['database'];
     }
 
     protected function serverVersion(PDO $pdo): ?string
@@ -639,6 +573,11 @@ class NetworkDiagnosticsService
         $url = $this->nullableString($connection['url'] ?? null);
         $parsedUrl = $this->parseDatabaseUrl($url);
         $driver = $this->normalizeDriver($this->nullableString($connection['driver'] ?? null) ?? ($parsedUrl['driver'] ?? null));
+
+        if (isset($parsedUrl['driver']) && $parsedUrl['driver'] !== 'pgsql') {
+            $driver = $parsedUrl['driver'];
+        }
+
         $host = $this->nullableString($connection['host'] ?? null) ?? ($parsedUrl['host'] ?? null);
         $port = $this->nullableInt($connection['port'] ?? null) ?? ($parsedUrl['port'] ?? null) ?? $this->defaultPort($driver);
         $database = $this->nullableString($connection['database'] ?? null) ?? ($parsedUrl['database'] ?? null);
@@ -665,7 +604,7 @@ class NetworkDiagnosticsService
             'charset' => $charset,
             'sslmode' => $sslmode,
             'using_url' => $url !== null,
-            'networked' => $driver !== 'sqlite' && $host !== null && $port !== null,
+            'networked' => $driver === 'pgsql' && $host !== null && $port !== null,
         ];
     }
 
@@ -694,9 +633,7 @@ class NetworkDiagnosticsService
 
         $database = null;
 
-        if ($driver === 'sqlite') {
-            $database = isset($parts['path']) ? rawurldecode($parts['path']) : null;
-        } elseif (isset($parts['path']) && is_string($parts['path'])) {
+        if (isset($parts['path']) && is_string($parts['path'])) {
             $trimmedPath = ltrim($parts['path'], '/');
             $database = $trimmedPath !== '' ? rawurldecode($trimmedPath) : null;
         }
@@ -726,10 +663,7 @@ class NetworkDiagnosticsService
         }
 
         return match ($driver) {
-            'sqlite' => ! is_string($connection['database']) || $connection['database'] === ''
-                ? 'SQLite diagnostics require a database path.'
-                : null,
-            'pgsql', 'sqlsrv' => ! is_string($connection['host']) || $connection['host'] === ''
+            'pgsql' => ! is_string($connection['host']) || $connection['host'] === ''
                 ? 'This database driver requires a host to probe latency.'
                 : ((! is_string($connection['database']) || $connection['database'] === '')
                     ? 'This database driver requires a database name.'
@@ -794,10 +728,6 @@ class NetworkDiagnosticsService
             return $connection['socket'];
         }
 
-        if ($connection['driver'] === 'sqlite') {
-            return $connection['database'];
-        }
-
         return null;
     }
 
@@ -833,18 +763,13 @@ class NetworkDiagnosticsService
 
         return match ($normalizedDriver) {
             'postgres', 'postgresql' => 'pgsql',
-            'pgsql', 'sqlite', 'sqlsrv' => $normalizedDriver,
             default => $normalizedDriver !== '' ? $normalizedDriver : null,
         };
     }
 
     protected function defaultPort(?string $driver): ?int
     {
-        return match ($driver) {
-            'pgsql' => 5432,
-            'sqlsrv' => 1433,
-            default => null,
-        };
+        return $driver === 'pgsql' ? 5432 : null;
     }
 
     /**

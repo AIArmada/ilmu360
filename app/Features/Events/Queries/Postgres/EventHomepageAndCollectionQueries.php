@@ -1334,7 +1334,6 @@ final readonly class EventHomepageAndCollectionQueries
     {
         $familyMap = null;
         $counts = [];
-        $uuidCast = DB::connection()->getDriverName() === 'pgsql' ? '::uuid' : '';
 
         foreach ($referenceFamilies as $familyId => $ids) {
             $counts[(string) $familyId] = 0;
@@ -1345,7 +1344,7 @@ final readonly class EventHomepageAndCollectionQueries
             )));
 
             foreach ($familyReferenceIds as $referenceId) {
-                $familyRow = DB::query()->selectRaw("?{$uuidCast} as family_id, ?{$uuidCast} as reference_id", [(string) $familyId, $referenceId]);
+                $familyRow = DB::query()->selectRaw('?::uuid as family_id, ?::uuid as reference_id', [(string) $familyId, $referenceId]);
 
                 if ($familyMap === null) {
                     $familyMap = $familyRow;

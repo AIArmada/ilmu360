@@ -789,7 +789,7 @@ vendor/bin/phpstan analyse --ansi
 # Query Safety Notes
 
 ## Qualified Columns in Scopes
-- When scopes are reused inside joined queries, qualify columns by table name to avoid ambiguous-column failures (especially in SQLite tests).
+- When scopes are reused inside joined queries, qualify columns by table name to avoid ambiguous-column failures.
 - Example: in `Event::active()`, use `events.is_active` instead of plain `is_active`.
 
 ## Public Listing Visibility

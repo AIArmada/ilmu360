@@ -18,7 +18,7 @@ it('accepts only the isolated PostgreSQL base connection', function (): void {
     RealDriverFixture::guardBaseConfig($connection);
 
     foreach ([
-        ['driver' => 'sqlite'],
+        ['driver' => 'unsupported'],
         ['host' => 'localhost'],
         ['port' => 5432],
         ['database' => 'ilmu360'],

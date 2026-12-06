@@ -451,7 +451,6 @@ final readonly class EventScheduleOccurrencePaginator
         if (
             $timingMode === TimingMode::Absolute->value
             && ($startsTimeFrom !== null || $startsTimeUntil !== null)
-            && $this->filterQueryBuilder->databaseDriver() === 'pgsql'
         ) {
             $timezone = UserDateTimeFormatter::resolveTimezone();
             $localTimeExpression = "to_char(occ.starts_at AT TIME ZONE ?, 'HH24:MI')";
