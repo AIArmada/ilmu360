@@ -1,8 +1,8 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Actions\CreateSavedSearch;
 use App\Features\References\Models\Reference;
 use App\Features\Reports\Models\Report;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 
 it('filters active references to verified and pending status', function () {
@@ -37,21 +37,27 @@ it('does not override explicit reporter_type on report creation', function () {
     expect($report->reporter_type)->toBe('custom_bot');
 });
 
-it('sets user_type to user morph class on saved search creation', function () {
+it('sets the canonical owner identity through the saved search writer', function (): void {
     $user = User::factory()->create();
 
-    $search = SavedSearch::factory()->create([
-        'user_type' => null,
-        'user_id' => $user->id,
+    $search = app(CreateSavedSearch::class)->execute($user, [
+        'name' => 'Canonical search',
     ]);
 
-    expect($search->user_type)->toBe((new User)->getMorphClass());
+    expect($search->user_type)->toBe($user->getMorphClass())
+        ->and($search->user_id)->toBe((string) $user->getKey());
 });
 
-it('does not override explicit user_type on saved search creation', function () {
-    $search = SavedSearch::factory()->create([
+it('does not accept a forged saved search owner identity', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    $search = app(CreateSavedSearch::class)->execute($user, [
+        'name' => 'Protected search',
         'user_type' => 'custom_type',
+        'user_id' => $other->getKey(),
     ]);
 
-    expect($search->user_type)->toBe('custom_type');
+    expect($search->user_type)->toBe($user->getMorphClass())
+        ->and($search->user_id)->toBe((string) $user->getKey());
 });

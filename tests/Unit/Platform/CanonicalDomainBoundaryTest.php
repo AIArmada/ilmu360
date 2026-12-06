@@ -14,6 +14,7 @@ it('does not recreate consolidated feature enums or redundant person models', fu
         'NotificationPriority.php',
         'PersonName.php',
         'Affiliation.php',
+        'SavedSearch.php',
     ];
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     $duplicates = [];
@@ -27,7 +28,7 @@ it('does not recreate consolidated feature enums or redundant person models', fu
     expect($duplicates)->toBeEmpty();
 });
 
-it('keeps engagement and moderation resources under package ownership', function (): void {
+it('keeps engagement, moderation and saved search resources under package ownership', function (): void {
     $root = dirname(__DIR__, 3).'/app/Features';
 
     foreach ([

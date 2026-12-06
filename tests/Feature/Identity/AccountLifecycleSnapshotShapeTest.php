@@ -6,8 +6,8 @@ use App\Features\Identity\Api\PrayerType;
 use App\Features\Identity\Models\SocialAccount;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Reports\Models\Report;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Support\Facades\DB;
 use Spatie\DeletedModels\Models\DeletedModel;
 
@@ -25,7 +25,7 @@ it('stores lifecycle state under contributor and authorization keys', function (
         'reporter_id' => $user->id,
         'handled_by' => $user->id,
     ]);
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Snapshot Shape Search',
     ]);
@@ -137,7 +137,7 @@ it('captures owned events in global context and restores only still-ownerless ca
 
 it('rolls back a vetoed account deletion and clears the captured snapshot', function (): void {
     $user = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $user->getKey()]);
+    $search = SavedSearchFactory::new()->create(['user_id' => $user->getKey()]);
     $veto = true;
 
     User::deleting(static function (User $candidate) use ($user, &$veto): ?bool {
@@ -179,7 +179,7 @@ it('captures account deletion in global context and restores owned events', func
 
 it('does not retain a captured deletion snapshot after an enclosing rollback', function (): void {
     $user = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $user->getKey()]);
+    $search = SavedSearchFactory::new()->create(['user_id' => $user->getKey()]);
 
     DB::beginTransaction();
     try {

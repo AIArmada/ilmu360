@@ -46,8 +46,8 @@ use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\Reports\Models\Report;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\DeletedModels\Models\DeletedModel;
@@ -123,7 +123,7 @@ it('restores a deleted user together with key relationships and child records', 
         'event_id' => $sharedEvent->id,
         'verified_by_user_id' => $user->id,
     ]);
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Restore Search',
     ]);
@@ -931,7 +931,7 @@ it('restores an api self-deleted user from the deleted users admin page', functi
         'event_id' => $sharedEvent->id,
         'verified_by_user_id' => $user->id,
     ]);
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'API Restore Search',
     ]);
@@ -1366,7 +1366,7 @@ it('preserves a social identity linked to a different account after deletion', f
 it('restores saved searches only for the expected owner', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
-    $search = SavedSearch::factory()->create(['user_id' => $other->getKey()]);
+    $search = SavedSearchFactory::new()->create(['user_id' => $other->getKey()]);
     $attributes = $search->attributesToArray();
     $search->deleteQuietly();
 
