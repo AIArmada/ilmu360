@@ -13,9 +13,9 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Support\EventModel;
 use App\Features\Prayer\Api\EventPrayerTime;
@@ -67,7 +67,7 @@ final readonly class PersistOccurrenceSubmissionAction
             'timezone' => $submission->timezone,
             'status' => $pendingReview ? EventOccurrence::DRAFT : EventOccurrence::SCHEDULED,
             'visibility' => $pendingReview ? PackageEvent::PRIVATE : $requestedVisibility,
-            'delivery_mode' => $this->enumValue($state['event_format'] ?? EventFormat::Physical->value),
+            'delivery_mode' => $this->enumValue($state['event_format'] ?? EventFormat::InPerson->value),
             'metadata' => $occurrenceMetadata,
         ]);
 
@@ -179,7 +179,7 @@ final readonly class PersistOccurrenceSubmissionAction
 
         $this->persistPrayerExpression($scope, $submission);
 
-        if (($state['event_format'] ?? EventFormat::Physical->value) !== EventFormat::Online->value) {
+        if (($state['event_format'] ?? EventFormat::InPerson->value) !== EventFormat::Online->value) {
             $this->persistOccurrenceLocations($scope, $submission);
         }
 

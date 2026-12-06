@@ -8,9 +8,9 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\AdvancedBuilderContext;
 use App\Features\Events\Api\AdvancedBuilderMembershipOptions;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
 use App\Features\Prayer\Api\EventPrayerTime;
@@ -93,8 +93,8 @@ final readonly class ResolveAdvancedBuilderContextAction implements AdvancedBuil
                 'space_ids' => [],
                 'default_event_category_ids' => $categoryIds,
                 'event_category_ids' => $categoryIds,
-                'default_event_format' => EventFormat::Physical->value,
-                'event_format' => EventFormat::Physical->value,
+                'default_event_format' => EventFormat::InPerson->value,
+                'event_format' => EventFormat::InPerson->value,
                 'visibility' => EventVisibility::Public->value,
                 'domain_tags' => $domainId !== null ? (string) $domainId : null,
                 'discipline_tags' => [],

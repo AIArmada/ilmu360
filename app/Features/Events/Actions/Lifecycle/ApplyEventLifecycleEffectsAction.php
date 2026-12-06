@@ -6,7 +6,7 @@ use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
 use AIArmada\CommerceSupport\Persistence\CanonicalSlug;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\ShareCardWarmScheduler;
 use App\Features\Events\Models\Event;

@@ -13,7 +13,7 @@ use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSu
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\SubmissionValues;
@@ -172,7 +172,7 @@ final readonly class PersistSessionSubmissionAction
             ]);
         }
 
-        if (($state['event_format'] ?? EventFormat::Physical->value) === EventFormat::Online->value) {
+        if (($state['event_format'] ?? EventFormat::InPerson->value) === EventFormat::Online->value) {
             return;
         }
 

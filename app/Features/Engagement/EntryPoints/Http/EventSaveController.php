@@ -7,7 +7,7 @@ use App\Features\Engagement\Api\Data\EventSaveStateData;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventSaveCommands;
 use App\Features\Engagement\EntryPoints\Http\Data\EventEngagementListItemData;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
 use App\Http\Controllers\Controller;

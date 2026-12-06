@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Submission;
 
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use App\Features\Events\Api\EventVisibilityPolicy;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Series;
 use App\Features\Prayer\Api\EventPrayerTime;
 use BackedEnum;
@@ -163,7 +164,7 @@ final readonly class ValidateEventSubmissionInputAction
         return [
             'title' => ['required', 'string', 'max:255'],
             'event_format' => ['nullable', Rule::enum(EventFormat::class)],
-            'visibility' => ['nullable', Rule::enum(EventVisibility::class)],
+            'visibility' => ['nullable', Rule::in(EventVisibilityPolicy::values())],
             'gender' => ['nullable', Rule::enum(EventGenderRestriction::class)],
             'prayer_time' => ['nullable', Rule::enum(EventPrayerTime::class)],
             'age_group' => ['nullable', 'array', 'min:1'],
@@ -333,7 +334,7 @@ final readonly class ValidateEventSubmissionInputAction
 
         unset($normalized['taxonomy_term_ids']);
 
-        $normalized['event_format'] = $this->enumValue($state['event_format'] ?? null, EventFormat::Physical->value);
+        $normalized['event_format'] = $this->enumValue($state['event_format'] ?? null, EventFormat::InPerson->value);
         $normalized['visibility'] = $this->enumValue($state['visibility'] ?? null, EventVisibility::Public->value);
         $normalized['gender'] = $this->enumValue($state['gender'] ?? null, EventGenderRestriction::All->value);
         $normalized['prayer_time'] = $this->enumValue($state['prayer_time'] ?? null, '');

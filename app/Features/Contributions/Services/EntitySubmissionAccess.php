@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Contributions\Services;
 
 use App\Features\Contributions\Api\SubmissionEntityAccess;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\SubmissionValues;
 use App\Features\Institutions\Api\InstitutionAuthoringCandidates;
 use App\Features\Persons\Api\PersonAuthoringCandidates;
@@ -100,7 +100,7 @@ final readonly class EntitySubmissionAccess implements SubmissionEntityAccess
             ]);
         }
 
-        $eventFormat = SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::Physical->value);
+        $eventFormat = SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::InPerson->value);
         $requiresLocationChoice = $organizerKind === 'person' || ! ($validated['location_same_as_institution'] ?? true);
         $usesLocationInstitution = $eventFormat !== EventFormat::Online->value
             && $requiresLocationChoice
@@ -151,7 +151,7 @@ final readonly class EntitySubmissionAccess implements SubmissionEntityAccess
         string $validationKeyPrefix = '',
     ): void {
         $primaryOrganizerId = (string) ($validated['primary_organizer_id'] ?? '');
-        $eventFormat = SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::Physical->value);
+        $eventFormat = SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::InPerson->value);
         $requiresLocationChoice = $organizerKind === 'person' || ! ($validated['location_same_as_institution'] ?? true);
         $locationType = (string) ($validated['location_type'] ?? 'institution');
 
