@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Membership\Models;
 
 use AIArmada\Membership\Enums\InvitationStatus;
@@ -40,5 +42,4 @@ class MemberInvitation extends PackageMembershipInvitation implements Auditable
             'subject_type' => MemberSubjectType::class,
         ];
     }
-
 }

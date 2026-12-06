@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "name": "Moderation",
+  "owns": {},
   "aliases": {
     "moderation_review": "table:moderation_actions"
   },

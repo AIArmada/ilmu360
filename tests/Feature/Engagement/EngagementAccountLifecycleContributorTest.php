@@ -217,8 +217,7 @@ it('preserves private responses and never overwrites existing attendance on rest
         ->and($restored->metadata)->toBe(['preference' => 'private'])
         ->and($current->fresh()->isCancelled())->toBeTrue()
         ->and($current->fresh()->visibility)->toBe('public')
-        ->and(Response::query()->forResponder($user)->forRespondable($private)->public()->exists())->toBeFalse();
-
-    expect(fn () => $contributor->restore($accountId, ['responses' => [['respondable_id' => 'invalid']]]))->toThrow(InvalidArgumentException::class);
-    expect(Response::query()->forResponder($user)->count())->toBe(2);
+        ->and(Response::query()->forResponder($user)->forRespondable($private)->public()->exists())->toBeFalse()
+        ->and(fn () => $contributor->restore($accountId, ['responses' => [['respondable_id' => 'invalid']]]))->toThrow(InvalidArgumentException::class)
+        ->and(Response::query()->forResponder($user)->count())->toBe(2);
 });
