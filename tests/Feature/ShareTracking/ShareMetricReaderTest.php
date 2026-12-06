@@ -394,7 +394,21 @@ it('agrees with member and admin surfaces on the same definitions', function ():
     );
 
     $service = app(ShareTrackingAnalyticsService::class)->summaryForAccount($this->sharer);
-    $admin = app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $admin = app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin);
+        $browserQueries = collect(DB::getQueryLog())->filter(
+            static fn (array $query): bool => str_contains($query['query'], 'browser_union'),
+        );
+
+        expect($browserQueries)->toHaveCount(3);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
 
     expect($service['outbound_shares'])->toBe($member['totals']['recorded_shares'])
         ->and($service['visits'])->toBe($member['totals']['recorded_visits'])
@@ -405,7 +419,9 @@ it('agrees with member and admin surfaces on the same definitions', function ():
         ->and($admin['summary']['distinct_browsers'])->toBe($global['totals']['distinct_sharing_browsers'])
         ->and($admin['summary']['signups'])->toBe(1)
         ->and($admin['summary']['total_outcomes'])->toBe($global['totals']['accepted_participations'])
-        ->and(collect($admin['provider_breakdown'])->sum('outbound_shares'))->toBe(1);
+        ->and(collect($admin['provider_breakdown'])->sum('outbound_shares'))->toBe(1)
+        ->and($admin['top_sharers'][0]['distinct_browsers'])->toBe(1)
+        ->and($admin['top_links'][0]['distinct_browsers'])->toBe(1);
 });
 
 it('rejects unknown drivers loudly instead of bucketing silently', function (): void {
