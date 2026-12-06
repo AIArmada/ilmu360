@@ -87,9 +87,9 @@ final readonly class SaveSpaceAction
             ]);
         }
 
-        $attributes = Arr::only($data, $space->getFillable());
+        $attributes = Arr::only($data, ['name', 'slug', 'code', 'space_type', 'level', 'unit_no', 'block', 'wing', 'capacity', 'status', 'visibility']);
         $attributes['venue_id'] = $venueId;
-        $this->validateSpaceType($this->normalizeOptionalString($attributes['space_type'] ?? $space->space_type));
+        $this->validateSpaceType($this->normalizeOptionalString(array_key_exists('space_type', $attributes) ? $attributes['space_type'] : $space->space_type));
 
         $saved = $this->manageVenueSpace->save($creating ? null : (string) $space->getKey(), $attributes, $actor);
 
