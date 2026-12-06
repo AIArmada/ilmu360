@@ -22,8 +22,7 @@
             "App\\Features\\Events\\Persistence\\EventStatusWriter"
         ],
         "table:event_series_items": [
-            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction"
+            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction"
         ],
         "table:event_series": [
             "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
@@ -41,18 +40,12 @@
         ],
         "table:event_involvements": [
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventKeyPeopleAction",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-        ],
-        "table:event_references": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
         ],
         "table:event_access_policies": [
             "App\\Features\\Events\\Actions\\Authoring\\CreateInitialEventAccessPolicyAction",
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
+            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction"
         ],
         "table:event_occurrences": [
             "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
@@ -127,6 +120,7 @@
         "table:event_links",
         "table:event_audiences",
         "table:event_audience_profiles",
-        "table:event_locations"
+        "table:event_locations",
+        "table:event_references"
     ]
 }
