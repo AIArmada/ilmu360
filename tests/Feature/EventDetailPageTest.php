@@ -1,0 +1,259 @@
+<?php
+
+use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
+use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use App\Features\Events\Models\Event;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Models\Person;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+require_once dirname(__DIR__). '/Support/EventSearchFixtures.php';
+
+describe('Event Detail Page', function () {
+    beforeEach(function () {
+        app()->setLocale('en');
+    });
+
+    it('displays event details', function () {
+        $event = Event::factory()->create([
+            'title' => 'My Amazing Event',
+            'description' => 'This is the description',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('My Amazing Event')
+            ->assertSee('This is the description')
+            ->assertDontSee('data-testid="event-status-notice"', false);
+    });
+
+    it('shows pending events on detail page with warning banner', function (string $locale, string $label, bool $multipleDates) {
+        app()->setLocale($locale);
+
+        $event = Event::factory()->create([
+            'title' => 'Pending Detail Event',
+            'status' => 'pending',
+            'visibility' => 'public',
+        ]);
+
+        if ($multipleDates) {
+            app(CreateEventOccurrenceAction::class)->handle($event, [
+                'title' => 'Second public date',
+                'starts_at' => now()->addDays(2),
+                'status' => 'scheduled',
+                'visibility' => 'public',
+            ]);
+        }
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('Pending Detail Event')
+            ->assertSee('data-testid="event-status-notice"', false)
+            ->assertSeeText($label);
+    })->with(['single English' => ['en', 'Pending Approval', false], 'single Malay' => ['ms', 'Menunggu Kelulusan', false], 'overview English' => ['en', 'Pending Approval', true]]);
+
+    it('shows cancelled events on detail page with cancellation banner', function (string $locale, string $label, bool $multipleDates) {
+        app()->setLocale($locale);
+
+        $event = Event::factory()->create([
+            'title' => 'Cancelled Detail Event',
+            'status' => 'cancelled',
+            'visibility' => 'public',
+        ]);
+
+        if ($multipleDates) {
+            app(CreateEventOccurrenceAction::class)->handle($event, [
+                'title' => 'Second public date',
+                'starts_at' => now()->addDays(2),
+                'status' => 'scheduled',
+                'visibility' => 'public',
+            ]);
+        }
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('Cancelled Detail Event')
+            ->assertSee('data-testid="event-status-notice"', false)
+            ->assertSeeText($label)
+            ->assertSee('https://schema.org/EventCancelled');
+    })->with(['single English' => ['en', 'Cancelled', false], 'single Malay' => ['ms', 'Dibatalkan', false], 'overview English' => ['en', 'Cancelled', true]]);
+
+    it('shows 404 for draft events', function () {
+        $event = Event::factory()->create([
+            'status' => 'draft',
+            'visibility' => 'public',
+        ]);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertNotFound();
+    });
+
+    it('shows 404 for private events', function () {
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'private',
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertNotFound();
+    });
+
+    it('includes JSON-LD structured data', function () {
+        $event = Event::factory()->create([
+            'title' => 'SEO Test Event',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('application/ld+json', false);
+    });
+
+    it('includes OpenGraph meta tags', function () {
+        $event = Event::factory()->create([
+            'title' => 'OG Test Event',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('og:title', false);
+    });
+
+    it('displays persons', function () {
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+        ]);
+
+        $personOne = Person::factory()->create([
+            'name' => 'Ustaz Person One',
+            'status' => 'verified',
+        ]);
+
+        $personTwo = Person::factory()->create([
+            'name' => 'Ustaz Person Two',
+            'status' => 'verified',
+        ]);
+
+        // Guests only see public involvements; the app sync always writes an
+        // explicit visibility, so mirror that instead of a bare NULL attach.
+        $event->persons()->attach($personOne->id, ['visibility' => 'public']);
+        $event->persons()->attach($personTwo->id, ['visibility' => 'public']);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('Speakers')
+            ->assertSee('Ustaz Person One')
+            ->assertSee('Ustaz Person Two');
+    });
+
+    it('displays the gallery and uploaded images when gallery media exists', function () {
+        Storage::fake('public');
+        config()->set('media-library.disk_name', 'public');
+
+        $event = Event::factory()->create([
+            'title' => 'Gallery Event',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+        ]);
+
+        $firstImage = $event->addMedia(UploadedFile::fake()->image('gallery-1.jpg', 1200, 800))
+            ->toMediaCollection('gallery');
+        $secondImage = $event->addMedia(UploadedFile::fake()->image('gallery-2.jpg', 1200, 800))
+            ->toMediaCollection('gallery');
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('id="shared-event-gallery-title"', false)
+            ->assertSeeText('Gallery')
+            ->assertSee('src="'.$firstImage->refresh()->getAvailableUrl(['thumb']).'"', false)
+            ->assertSee('src="'.$secondImage->refresh()->getAvailableUrl(['thumb']).'"', false);
+    });
+
+    it('displays related events section', function () {
+        $institution = Institution::factory()->create();
+        $sharedTerm = EventTerm::factory()->create([
+            'event_taxonomy_id' => EventTaxonomy::factory()->create(['code' => 'discipline', 'is_active' => true])->id,
+            'is_active' => true,
+        ]);
+
+        $event = Event::factory()->for($institution)->create([
+            'title' => 'Main Related Event',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+            'starts_at' => now()->addDay(),
+        ]);
+        attachTermToEventForTest($event, $sharedTerm);
+
+        Event::factory()->for($institution)->create([
+            'title' => 'Institution Related Event',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+            'starts_at' => now()->addDays(2),
+        ]);
+
+        $tagRelatedEvent = Event::factory()->create([
+            'title' => 'Tag Related Event',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+            'starts_at' => now()->addDays(3),
+        ]);
+        attachTermToEventForTest($tagRelatedEvent, $sharedTerm);
+
+        Event::factory()->create([
+            'title' => 'Private Hidden Event',
+            'status' => 'approved',
+            'visibility' => 'private',
+            'published_at' => now(),
+            'starts_at' => now()->addDays(4),
+        ]);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('Main Related Event')
+            ->assertDontSee('Private Hidden Event');
+    });
+
+    it('renders the event share dialog and copy-link action', function () {
+        $event = Event::factory()->create([
+            'title' => 'Shareable Event',
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+        ]);
+
+        $response = $this->get(eventShowUrl($event));
+
+        $response->assertOk()
+            ->assertSee('role="dialog"', false)
+            ->assertSee('aria-label="Kongsi majlis"', false)
+            ->assertSee('Copy Link')
+            ->assertSee('@click="copyLink()"', false);
+    });
+});

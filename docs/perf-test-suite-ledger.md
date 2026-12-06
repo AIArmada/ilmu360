@@ -33,7 +33,7 @@ All 18 JUnit timing artifacts were downloaded and parsed. 605 files, 210 dataset
 | 1 | Implemented, verification pending | Worker XML deprecation, canonical user factory, projection guards, batched languages, immutable image bytes and regression tests |
 | 2 | Implemented, verification pending | Native test-only baseline seeding for Feature/Browser; no duplicate hooks; reset mode includes seed profile; transaction/truncation probe; broader mutable fixture audit and deterministic cross-mode run pending |
 | 3 | Implemented, verification pending | Five audited Feature files use DB-free tier with beforeExecuting guard; all 97 Unit file bindings inspected; browser and real-driver partition retained |
-| 4 | Pending | Split using JUnit timings; verify identities and partition |
+| 4 | Implemented, verification pending | Five highest-priority monoliths split; original declaration sequence and renderer classification validated mechanically; CI timings and runtime parity pending |
 | 5 | Pending | Individual RBAC/media/bulk fixture audit |
 | 6 | Conditional | Only with measured evidence |
 | 7 | Pending | Static, isolation, parity and exact-head full Quality |
@@ -76,3 +76,17 @@ Wave 1 first commit: `49eacc8e4d11c9e0ae839ee2c14b62cad92448fe`.
 - Inspected all 97 Unit files (including the new image fixture regression). Thirty files have no application TestCase binding; the other 67 opt in explicitly. No global Laravel binding or filesystem hook was added for Unit. Existing explicitly database-bound Unit files retain their own reset semantics.
 - Five Feature files (CommercePackageConfiguration, FilamentScriptVersion, OctaneCompatibility, RouteCachingGuard, SocialIcon) only exercise application configuration, routing, assets or filesystem behavior in their test bodies. Excluded them from seeded RefreshDatabase and attached a beforeExecuting SQL rejection hook. Existing non-seed application hooks remain in place. CI must verify indirect boot/hook behavior before treating this tier as proven.
 - Real-driver group and Browser partition unchanged. No LazilyRefreshDatabase introduced.
+
+### Wave 4 split inventory
+
+Original test declarations, body ranges, datasets, hooks and helpers preserved. Shared fixture functions extracted to `tests/Support/*Fixtures.php` and explicitly loaded from each split. All split files remain in the ordinary 18-shard partition (renderer regex checked). Existing `describe` labels retained. File identity changes are intentional relocations, not test removals. Normalize final JUnit file paths using the following relocation table before comparing test names and dataset rows with Wave 0.
+
+| Original | Declarations | Destination files (declarations) |
+| --- | ---: | --- |
+| `tests/Feature/Api/Frontend/FrontendApiParityTest.php` | 112 | `FrontendApiParityTest.php` (9), `FrontendContributionUpdateTest.php` (26), `FrontendInstitutionDirectoryTest.php` (26), `FrontendContributionCreateTest.php` (8), `FrontendPersonReferenceDirectoryTest.php` (22), `FrontendMembershipWorkspaceTest.php` (9), `FrontendEventSubmissionTest.php` (7), `FrontendDetailPayloadTest.php` (5) |
+| `tests/Feature/Api/Admin/AdminApiTest.php` | 89 | `AdminApiTest.php` (20), `AdminResourceWorkflowTest.php` (20), `AdminPersonInstitutionWriteTest.php` (16), `AdminSchemaReferenceTest.php` (9), `AdminGeographyEventWriteTest.php` (12), `AdminBatchWriteTest.php` (12) |
+| `tests/Feature/ContributionPagesTest.php` | 90 | `ContributionPagesTest.php` (25), `ContributionMediaAndUpdateTest.php` (20), `ContributionMaintainerUpdateTest.php` (20), `ContributionInboxAndAccessTest.php` (15), `ContributionChangeDetectionTest.php` (10) |
+| `tests/Feature/Mcp/AdminServerTest.php` | 90 | `AdminServerTest.php` (23), `AdminWorkflowSchemaTest.php` (16), `AdminWriteToolsTest.php` (16), `AdminTransportDocumentationTest.php` (18), `AdminBatchToolsTest.php` (14), `AdminIssueSecurityTest.php` (3) |
+| `tests/Feature/EventSearchTest.php` | 120 | `EventSearchTest.php` (35), `EventSearchTextTest.php` (25), `EventSearchLocationTimingTest.php` (20), `EventSearchPeopleVisibilityTest.php` (24), `EventDetailPageTest.php` (11), `EventRegistrationTest.php` (5) |
+
+Weight refresh: pending post-split CI JUnit artifacts; do not claim benchmark improvement before measurement.
