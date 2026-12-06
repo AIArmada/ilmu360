@@ -346,7 +346,7 @@ it('filters and searches report submissions by status, text and record name', fu
         ->assertSee('Alamat salah.')
         ->assertSee('Sudah selesai.');
 
-    expect($open->fresh()->status)->toBe('open');
+    expect($open->fresh()->status)->toBe(\AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus::Open);
 });
 
 it('filters event submissions by status group and title search', function (): void {
