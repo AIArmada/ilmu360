@@ -30,7 +30,7 @@
     $cardFormat = $event->delivery_mode instanceof \AIArmada\Events\Data\EventFormat
         ? $event->delivery_mode
         : (\AIArmada\Events\Data\EventFormat::tryFrom((string) $event->delivery_mode) ?? \AIArmada\Events\Data\EventFormat::InPerson);
-    $cardFormatLabel = $formatLabel ?? $cardFormat->getLabel();
+    $cardFormatLabel = $formatLabel ?? \App\Features\Events\Api\EventFormatPresenter::label($cardFormat);
     $cardApprovalLabel = (string) $event->status === 'approved' ? __('Diluluskan') : null;
     $cardStatusLabel = $statusLabel ?? $event->public_change_badge_label;
     $cardStatusClass = $statusClass !== '' ? $statusClass : 'border-sky-200 bg-sky-50 text-sky-800';
