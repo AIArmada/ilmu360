@@ -102,10 +102,10 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return collect();
         }
 
-        $outboundShares = $this->outboundSharesQuery($user, $affiliateIds)->get();
-        $visits = $this->visitTouchpointsQuery($user, $affiliateIds)->get();
-        $conversions = $this->conversionsQuery($user, $affiliateIds)->get();
-        $attributions = $this->landingAttributionsQuery($user, $affiliateIds)->get();
+        $outboundShares = $this->outboundSharesQuery($user, $affiliateIds);
+        $visits = $this->visitTouchpointsQuery($user, $affiliateIds);
+        $conversions = $this->conversionsQuery($user, $affiliateIds);
+        $attributions = $this->landingAttributionsQuery($user, $affiliateIds);
 
         return $this->providerBreakdown($outboundShares, $visits, $conversions, $attributions);
     }
@@ -299,10 +299,10 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return collect();
         }
 
-        $outboundShares = $this->outboundSharesQueryForLink($user, $link->id)->get();
-        $visits = $this->visitTouchpointsQueryForLink($user, $link->id)->get();
-        $conversions = $this->conversionsQueryForLink($user, $link->id)->get();
-        $attributions = $this->landingAttributionsQueryForLink($user, $link->id)->get();
+        $outboundShares = $this->outboundSharesQueryForLink($user, $link->id);
+        $visits = $this->visitTouchpointsQueryForLink($user, $link->id);
+        $conversions = $this->conversionsQueryForLink($user, $link->id);
+        $attributions = $this->landingAttributionsQueryForLink($user, $link->id);
 
         return $this->providerBreakdown($outboundShares, $visits, $conversions, $attributions);
     }
@@ -607,10 +607,10 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     }
 
     /**
-     * @param  Collection<int, AffiliateTouchpoint>  $outboundShares
-     * @param  Collection<int, AffiliateTouchpoint>  $visits
-     * @param  Collection<int, AffiliateConversion>  $conversions
-     * @param  Collection<int, AffiliateAttribution>  $attributions
+     * @param  Builder<AffiliateTouchpoint>  $outboundShares
+     * @param  Builder<AffiliateTouchpoint>  $visits
+     * @param  Builder<AffiliateConversion>  $conversions
+     * @param  Builder<AffiliateAttribution>  $attributions
      * @return Collection<int, array{
      *     provider: string,
      *     label: string,
@@ -624,29 +624,57 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      *     event_submissions: int
      * }>
      */
-    private function providerBreakdown(Collection $outboundShares, Collection $visits, Collection $conversions, Collection $attributions): Collection
+    private function providerBreakdown(Builder $outboundShares, Builder $visits, Builder $conversions, Builder $attributions): Collection
     {
-        return $this->providersForBreakdown($outboundShares, $visits, $conversions, $attributions)
-            ->map(function (string $provider) use ($outboundShares, $visits, $conversions, $attributions): array {
-                $providerOutbound = $outboundShares->filter(fn (AffiliateTouchpoint $touchpoint): bool => ($this->nullableString($touchpoint->channel) ?? 'direct') === $provider);
-                $providerVisits = $visits->filter(fn (AffiliateTouchpoint $touchpoint): bool => ($this->nullableString($touchpoint->channel) ?? 'direct') === $provider);
-                $providerConversions = $conversions->filter(fn (AffiliateConversion $conversion): bool => ($this->nullableString($conversion->channel) ?? 'direct') === $provider);
-                $providerAttributions = $attributions->filter(fn (AffiliateAttribution $attribution): bool => ($this->nullableString($attribution->channel) ?? 'direct') === $provider);
+        $provider = "COALESCE(NULLIF(channel, ''), 'direct') AS provider";
+        $outboundRows = $outboundShares->toBase()
+            ->selectRaw("$provider, 'outbound' AS kind, NULL::text AS outcome, NULL::text AS visitor");
+        $visitRows = $visits->toBase()
+            ->selectRaw("$provider, 'visit' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
+        $conversionRows = $conversions->toBase()
+            ->selectRaw("$provider, 'conversion' AS kind, conversion_type AS outcome, NULL::text AS visitor");
+        $landingRows = $attributions->toBase()
+            ->selectRaw("$provider, 'landing' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
+
+        $facts = $outboundRows->unionAll($visitRows)->unionAll($conversionRows)->unionAll($landingRows);
+
+        $rows = $facts->getConnection()->query()
+            ->fromSub($facts, 'provider_facts')
+            ->select('provider')
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'outbound') AS outbound_shares")
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'visit') AS visits")
+            ->selectRaw('COUNT(DISTINCT visitor) AS distinct_browsers')
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'conversion') AS outcomes")
+            ->selectRaw("COUNT(*) FILTER (WHERE outcome = 'signup') AS signups")
+            ->selectRaw("COUNT(*) FILTER (WHERE outcome = 'event_registration') AS event_registrations")
+            ->selectRaw("COUNT(*) FILTER (WHERE outcome = 'event_checkin') AS event_checkins")
+            ->selectRaw("COUNT(*) FILTER (WHERE outcome = 'event_submission') AS event_submissions")
+            ->groupBy('provider')
+            ->orderBy('provider')
+            ->get()
+            ->keyBy('provider');
+
+        return collect($this->shareTrackingService->supportedProviders())
+            ->merge($rows->keys())
+            ->unique()
+            ->filter(fn (string $provider): bool => $rows->has($provider))
+            ->map(function (string $provider) use ($rows): array {
+                $row = $rows->get($provider);
 
                 return [
                     'provider' => $provider,
                     'label' => $this->providerLabel($provider),
-                    'outbound_shares' => $providerOutbound->count(),
-                    'visits' => $providerVisits->count(),
-                    'distinct_browsers' => $this->distinctBrowsersForProvider($providerVisits, $providerAttributions),
-                    'outcomes' => $providerConversions->count(),
-                    'signups' => $providerConversions->where('conversion_type', 'signup')->count(),
-                    'event_registrations' => $providerConversions->where('conversion_type', 'event_registration')->count(),
-                    'event_checkins' => $providerConversions->where('conversion_type', 'event_checkin')->count(),
-                    'event_submissions' => $providerConversions->where('conversion_type', 'event_submission')->count(),
+                    'outbound_shares' => (int) $row->outbound_shares,
+                    'visits' => (int) $row->visits,
+                    'distinct_browsers' => (int) $row->distinct_browsers,
+                    'outcomes' => (int) $row->outcomes,
+                    'signups' => (int) $row->signups,
+                    'event_registrations' => (int) $row->event_registrations,
+                    'event_checkins' => (int) $row->event_checkins,
+                    'event_submissions' => (int) $row->event_submissions,
                 ];
             })
-            ->filter(fn (array $provider): bool => collect([$provider['outbound_shares'], $provider['visits'], $provider['outcomes'], $provider['distinct_browsers']])->some(fn (int $count): bool => $count > 0))
+            ->filter(fn (array $provider): bool => $provider['outbound_shares'] > 0 || $provider['visits'] > 0 || $provider['outcomes'] > 0 || $provider['distinct_browsers'] > 0)
             ->sort(fn (array $left, array $right): int => [
                 $right['outcomes'],
                 $right['visits'],
@@ -657,39 +685,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
                 $left['outbound_shares'],
             ])
             ->values();
-    }
-
-    /**
-     * @param  Collection<int, AffiliateTouchpoint>  $outboundShares
-     * @param  Collection<int, AffiliateTouchpoint>  $visits
-     * @param  Collection<int, AffiliateConversion>  $conversions
-     * @param  Collection<int, AffiliateAttribution>  $attributions
-     * @return Collection<int, non-empty-string>
-     */
-    private function providersForBreakdown(Collection $outboundShares, Collection $visits, Collection $conversions, Collection $attributions): Collection
-    {
-        return collect($this->shareTrackingService->supportedProviders())
-            ->merge($outboundShares->pluck('channel'))
-            ->merge($visits->pluck('channel'))
-            ->merge($conversions->pluck('channel'))
-            ->merge($attributions->pluck('channel'))
-            ->map(fn (mixed $provider) => $this->nullableString($provider) ?? 'direct')
-            ->unique()
-            ->values();
-    }
-
-    /**
-     * @param  Collection<int, AffiliateTouchpoint>  $visits
-     * @param  Collection<int, AffiliateAttribution>  $attributions
-     */
-    private function distinctBrowsersForProvider(Collection $visits, Collection $attributions): int
-    {
-        return $visits
-            ->pluck('visitor_key')
-            ->merge($attributions->pluck('visitor_key'))
-            ->filter(fn (mixed $value): bool => is_string($value) && $value !== '')
-            ->unique()
-            ->count();
     }
 
     private function providerLabel(string $provider): string
