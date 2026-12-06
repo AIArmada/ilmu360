@@ -287,11 +287,18 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     #[Scope]
     protected function orWherePartTextLike(Builder $query, string $pattern): void
     {
+        $labels = ReferencePartTypePresenter::options();
+        $cases = implode(' ', array_fill(0, count($labels), 'WHEN ? THEN ?'));
+        $bindings = [];
+
+        foreach ($labels as $type => $label) {
+            $bindings[] = $type;
+            $bindings[] = $label;
+        }
+
         $query->orWhereRaw(
-            $query->getModel()->getConnection()->getDriverName() === 'pgsql'
-                ? "COALESCE(\"references\".\"reference_parts\"::text, '') ILIKE ?"
-                : "COALESCE(CAST(\"references\".\"reference_parts\" AS TEXT), '') LIKE ?",
-            [$pattern],
+            "COALESCE(references.reference_parts::text, '') ILIKE ? OR concat_ws(' ', CASE references.reference_parts->0->>'type' {$cases} END, references.reference_parts->0->>'value') ILIKE ?",
+            [$pattern, ...$bindings, $pattern],
         );
     }
 
