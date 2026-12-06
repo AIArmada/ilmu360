@@ -424,6 +424,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Verify and tune PostgreSQL 19 RAM-backed storage
         env:
@@ -640,6 +641,23 @@ jobs:
         with:
           name: test-profile-comparison
           path: ${{ runner.temp }}/test-profile/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Measure extraction lifecycle on exact historical and candidate pairs
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit')
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha }}
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: python3 .github/scripts/benchmark-extraction-lifecycle.py "$RUNNER_TEMP/extraction-lifecycle-benchmark"
+
+      - name: Upload extraction lifecycle benchmark evidence
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit') && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extraction-lifecycle-benchmark
+          path: ${{ runner.temp }}/extraction-lifecycle-benchmark/
           if-no-files-found: error
           retention-days: 7
 
