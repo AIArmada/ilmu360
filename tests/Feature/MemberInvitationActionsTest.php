@@ -23,6 +23,7 @@ use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Membership\Services\MemberRoleCatalog;
 use App\Models\User;
 use Carbon\CarbonInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -381,6 +382,28 @@ it('does not elevate a member using an older pending invitation', function (): v
     expect(fn () => acceptMemberInvitation($invitation, $invitee, $token))->toThrow(ValidationException::class)
         ->and($invitation->fresh()->status)->toBe(InvitationStatus::Pending)
         ->and(app(MemberRoleCatalog::class)->roleNamesFor($invitee, MemberSubjectType::Institution))->toBe(['viewer']);
+});
+
+it('rejects invitation management by an actor without access to the target subject', function (): void {
+    $subject = Institution::factory()->create();
+    $otherSubject = Institution::factory()->create();
+    $inviter = User::factory()->create();
+    $actor = User::factory()->create();
+    $invitation = issueMemberInvitation($subject, 'email', 'invitee@example.com', 'viewer', $inviter);
+
+    OwnerContext::withOwner(null, fn () => app(AddMemberAction::class)->handle($otherSubject, $actor, MemberRole::Admin));
+
+    $service = app(MembershipInvitations::class);
+
+    expect(fn () => $service->invite(MemberSubjectType::Institution, (string) $subject->getKey(), 'email', 'other@example.com', 'viewer', (string) $actor->getKey()))->toThrow(AuthorizationException::class)
+        ->and(fn () => $service->revoke((string) $invitation->getKey(), (string) $actor->getKey()))->toThrow(AuthorizationException::class)
+        ->and($invitation->fresh()->status)->toBe(InvitationStatus::Pending);
+
+    OwnerContext::withOwner(null, fn () => app(AddMemberAction::class)->handle($subject, $actor, MemberRole::Admin));
+
+    $service->revoke((string) $invitation->getKey(), (string) $actor->getKey());
+
+    expect($invitation->fresh()->status)->toBe(InvitationStatus::Revoked);
 });
 
 function issueMemberInvitation(Model $subject, string $channel, string $recipient, string $role, Model $inviter, ?CarbonInterface $expiresAt = null): MembershipInvitation

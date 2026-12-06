@@ -14,14 +14,15 @@ use AIArmada\Membership\Exceptions\AlreadyMemberException;
 use AIArmada\Membership\Exceptions\InvalidInvitationException;
 use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
 use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
-use AIArmada\Membership\Models\MembershipInvitation;
 use AIArmada\Membership\Support\InvitationChannelManager;
+use App\Features\Membership\Api\MemberInvitationAccess;
 use App\Features\Membership\Api\MembershipInvitationDetail;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Models\User;
 use App\Platform\Models\MorphModelResolver;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -132,12 +133,15 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             throw ValidationException::withMessages(['invitation' => 'Invalid subject or inviter identifier.']);
         }
 
+        $inviter = User::query()->findOrFail($inviterId);
+        $this->authorizeSubject($inviter, $subjectType, $subjectId);
+
         try {
             return OwnerContext::withOwner(null, fn (): MembershipInvitationDetail => MembershipValueMapper::invitation($this->inviteMember->handle(
                 $this->subject($subjectType, $subjectId),
                 $recipient,
                 MemberRole::from($role),
-                $this->account($inviterId),
+                $inviter,
                 channel: $channel,
             )));
         } catch (PendingInvitationExistsException|PendingApplicationConflictException|AlreadyMemberException $exception) {
@@ -178,11 +182,20 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
 
         $invitation = $this->query()->findOrFail($invitationId);
 
-        if (! $invitation instanceof MembershipInvitation) {
+        if (! $invitation instanceof MemberInvitation) {
             throw new RuntimeException('The member invitation model must extend the package invitation.');
         }
 
-        $this->revokeInvitation->handle($invitation, $this->account($actorId));
+        $actor = User::query()->findOrFail($actorId);
+        $subjectType = $invitation->subject_type;
+
+        if (! $subjectType instanceof MemberSubjectType) {
+            throw new AuthorizationException;
+        }
+
+        $this->authorizeSubject($actor, $subjectType, (string) $invitation->subject_id);
+
+        OwnerContext::withOwner(null, fn () => $this->revokeInvitation->handle($invitation, $actor));
     }
 
     private function subject(MemberSubjectType $subjectType, string $subjectId): Model
@@ -192,11 +205,11 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         return $modelClass::query()->findOrFail($subjectId);
     }
 
-    private function account(string $accountId): Model
+    private function authorizeSubject(User $actor, MemberSubjectType $subjectType, string $subjectId): void
     {
-        $modelClass = MorphModelResolver::resolve('user');
-
-        return $modelClass::query()->findOrFail($accountId);
+        if (! app(MemberInvitationAccess::class)->canInvite($actor, $subjectType, $subjectId)) {
+            throw new AuthorizationException;
+        }
     }
 
     /**
