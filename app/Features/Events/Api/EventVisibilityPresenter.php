@@ -6,7 +6,7 @@ namespace App\Features\Events\Api;
 
 use AIArmada\Events\Data\EventVisibility;
 
-final class EventVisibilityPresenter
+final readonly class EventVisibilityPresenter
 {
     public static function label(?EventVisibility $visibility): ?string
     {

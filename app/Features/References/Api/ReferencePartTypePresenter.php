@@ -6,7 +6,7 @@ namespace App\Features\References\Api;
 
 use AIArmada\References\Enums\ReferencePartType;
 
-final class ReferencePartTypePresenter
+final readonly class ReferencePartTypePresenter
 {
     public static function label(ReferencePartType $type): string
     {

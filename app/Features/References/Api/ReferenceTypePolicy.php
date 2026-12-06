@@ -6,7 +6,7 @@ namespace App\Features\References\Api;
 
 use AIArmada\References\Enums\ReferenceType;
 
-final class ReferenceTypePolicy
+final readonly class ReferenceTypePolicy
 {
     /** @return list<ReferenceType> */
     public static function cases(): array

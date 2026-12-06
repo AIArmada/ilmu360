@@ -24,7 +24,7 @@ it('does not recreate consolidated feature enums or redundant person models', fu
         }
     }
 
-    expect($duplicates)->toBe([]);
+    expect($duplicates)->toBeEmpty();
 });
 
 it('keeps engagement and moderation resources under package ownership', function (): void {

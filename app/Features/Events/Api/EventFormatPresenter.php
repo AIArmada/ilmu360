@@ -6,7 +6,7 @@ namespace App\Features\Events\Api;
 
 use AIArmada\Events\Data\EventFormat;
 
-final class EventFormatPresenter
+final readonly class EventFormatPresenter
 {
     public static function label(?EventFormat $format): ?string
     {

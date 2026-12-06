@@ -6,7 +6,7 @@ namespace App\Features\References\Api;
 
 use AIArmada\References\Enums\ReferenceType;
 
-final class ReferenceTypePresenter
+final readonly class ReferenceTypePresenter
 {
     public static function label(?ReferenceType $type): ?string
     {

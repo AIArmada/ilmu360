@@ -6,7 +6,7 @@ namespace App\Features\Events\Api;
 
 use AIArmada\Events\Data\EventVisibility;
 
-final class EventVisibilityPolicy
+final readonly class EventVisibilityPolicy
 {
     /** @return list<EventVisibility> */
     public static function cases(): array
