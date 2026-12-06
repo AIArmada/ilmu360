@@ -2,6 +2,8 @@
 
 namespace App\Features\Events\Notifications;
 
+use AIArmada\Communications\Enums\NotificationPriority;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use App\Features\Communications\Api\InAppNotificationPayload;
 use App\Features\Communications\Api\NotificationCadence;
@@ -9,13 +11,11 @@ use App\Features\Communications\Api\NotificationCatalog;
 use App\Features\Communications\Api\NotificationDispatch;
 use App\Features\Communications\Api\NotificationDispatchData;
 use App\Features\Communications\Api\NotificationMessageRendering;
-use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Api\EventRegistrationNotifications;
 use App\Features\Events\Contracts\EventReminderNotificationDispatch;
@@ -65,7 +65,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             actionUrl: route('notifications'),
             entityType: Event::class,
             entityId: $event->id,
-            priority: NotificationPriority::Medium,
+            priority: NotificationPriority::Normal,
             fingerprint: 'submission-received:'.$event->id,
             meta: [
                 'event_title' => $event->title,
@@ -211,7 +211,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             actionUrl: route('notifications'),
             entityType: Event::class,
             entityId: $event->id,
-            priority: NotificationPriority::Medium,
+            priority: NotificationPriority::Normal,
             fingerprint: 'submission-remoderated:'.$event->id.':'.sha1((string) $note),
             meta: ['note' => $note],
         ));
@@ -393,7 +393,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             actionUrl: route('events.show', $event),
             entityType: Event::class,
             entityId: $event->id,
-            priority: NotificationPriority::Medium,
+            priority: NotificationPriority::Normal,
             fingerprint: 'registration-confirmed:'.$facts->registrationId,
         ));
     }
@@ -427,7 +427,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             actionUrl: route('events.show', $event),
             entityType: Event::class,
             entityId: $event->id,
-            priority: NotificationPriority::Medium,
+            priority: NotificationPriority::Normal,
             fingerprint: 'checkin-confirmed:'.$checkinId,
         ));
     }
@@ -590,7 +590,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             actionUrl: route('events.show', $event),
             entityType: Event::class,
             entityId: $event->id,
-            priority: NotificationPriority::Medium,
+            priority: NotificationPriority::Normal,
             fingerprint: 'event-approved:'.$event->id.':'.sha1((string) $event->updated_at?->toIso8601String()),
         ));
     }
@@ -879,7 +879,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             return NotificationPriority::High;
         }
 
-        return NotificationPriority::Medium;
+        return NotificationPriority::Normal;
     }
 
     /**
@@ -950,7 +950,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
                         actionUrl: route('events.show', $event),
                         entityType: Event::class,
                         entityId: $event->id,
-                        priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Medium : NotificationPriority::Urgent,
+                        priority: $trigger === NotificationTrigger::Reminder24Hours ? NotificationPriority::Normal : NotificationPriority::Urgent,
                         fingerprint: 'reminder:'.$trigger->value.':'.$event->id.':'.$occurrence->getKey().':'.$startsAt->timestamp,
                         bypassQuietHours: $trigger !== NotificationTrigger::Reminder24Hours,
                     ));
@@ -1044,7 +1044,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         ?string $actionUrl = null,
         ?string $entityType = null,
         ?string $entityId = null,
-        NotificationPriority $priority = NotificationPriority::Medium,
+        NotificationPriority $priority = NotificationPriority::Normal,
         ?NotificationCadence $forcedCadence = null,
         ?string $fingerprint = null,
         array $meta = [],

@@ -152,8 +152,8 @@
     $galleryImages = $this->galleryImages;
 
     $eventFormatLabel = match ((string) $event->delivery_mode) {
-        \App\Features\Events\Api\Enums\EventFormat::Online->value => __('Dalam talian'),
-        \App\Features\Events\Api\Enums\EventFormat::Hybrid->value => __('Hibrid'),
+        \AIArmada\Events\Data\EventFormat::Online->value => __('Dalam talian'),
+        \AIArmada\Events\Data\EventFormat::Hybrid->value => __('Hibrid'),
         default => __('Fizikal'),
     };
 

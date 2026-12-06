@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use App\Features\Institutions\EntryPoints\Livewire\Pages\Show;
@@ -34,7 +34,7 @@ function groupedEndInstantEvent(string $title, Institution $institution, array $
         'visibility' => EventVisibility::Public,
         'published_at' => now()->subDay(),
         'starts_at' => null,
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'metadata' => ['public_submission_group' => ['key' => 'group-'.Str::uuid()]],
     ]);
 
@@ -50,7 +50,7 @@ function groupedEndInstantEvent(string $title, Institution $institution, array $
             'timezone' => 'Asia/Kuala_Lumpur',
             'status' => 'published',
             'visibility' => EventVisibility::Public->value,
-            'delivery_mode' => EventFormat::Physical->value,
+            'delivery_mode' => EventFormat::InPerson->value,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
             ...$occurrence,

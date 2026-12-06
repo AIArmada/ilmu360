@@ -223,7 +223,7 @@ final class PersonDashboard extends Component
         $user = $this->currentUser();
         $this->authorizeManageMembers($person);
 
-        $invitation = $membershipInvitations->find($invitationId);
+        $invitation = $membershipInvitations->find($invitationId, $user);
 
         abort_unless(
             $invitation instanceof MembershipInvitationDetail
@@ -271,6 +271,7 @@ final class PersonDashboard extends Component
         return app(MembershipInvitations::class)->recentForSubject(
             MemberSubjectType::Person,
             (string) $this->selectedPerson()->getKey(),
+            $this->currentUser(),
             20,
         );
     }

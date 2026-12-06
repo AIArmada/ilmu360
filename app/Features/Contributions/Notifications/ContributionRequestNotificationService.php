@@ -2,12 +2,12 @@
 
 namespace App\Features\Contributions\Notifications;
 
+use AIArmada\Communications\Enums\NotificationPriority;
 use App\Features\Communications\Api\InAppNotificationPayload;
 use App\Features\Communications\Api\NotificationCatalog;
 use App\Features\Communications\Api\NotificationDispatch;
 use App\Features\Communications\Api\NotificationDispatchData;
 use App\Features\Communications\Api\NotificationMessageRendering;
-use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\EntryPoints\Ui\ContributionsHubPresenter;
@@ -117,7 +117,7 @@ class ContributionRequestNotificationService implements ContributionRequestNotif
         string $bodyKey,
         array $bodyParams = [],
         ?string $actionUrl = null,
-        NotificationPriority $priority = NotificationPriority::Medium,
+        NotificationPriority $priority = NotificationPriority::Normal,
         ?string $fingerprint = null,
     ): void {
         $data = $this->withUserLocale($user, function () use (

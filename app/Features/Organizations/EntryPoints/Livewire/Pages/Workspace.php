@@ -230,7 +230,7 @@ final class Workspace extends Component
         $user = $this->currentUser();
         $this->authorizeManageMembers($organization);
 
-        $invitation = $membershipInvitations->find($invitationId);
+        $invitation = $membershipInvitations->find($invitationId, $user);
 
         abort_unless(
             $invitation instanceof MembershipInvitationDetail
@@ -534,6 +534,7 @@ final class Workspace extends Component
         return app(MembershipInvitations::class)->recentForSubject(
             MemberSubjectType::Organization,
             (string) $this->selectedOrganization()->getKey(),
+            $this->currentUser(),
             20,
         );
     }

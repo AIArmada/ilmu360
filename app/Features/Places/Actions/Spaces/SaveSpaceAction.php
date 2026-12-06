@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Features\Places\Actions\Spaces;
 
+use AIArmada\Events\Features\Venues\Actions\ManageVenueSpaceAction;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
 use App\Platform\Models\MorphModelResolver;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -20,28 +24,38 @@ use RuntimeException;
  */
 final readonly class SaveSpaceAction
 {
-    public function __construct(private SyncInstitutionSpacesAction $syncInstitutionSpaces) {}
+    public function __construct(
+        private SyncInstitutionSpacesAction $syncInstitutionSpaces,
+        private ManageVenueSpaceAction $manageVenueSpace,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
      */
-    public function handle(array $data, ?Model $space = null): Model
+    public function handle(?Authenticatable $actor, array $data, ?Model $space = null): Model
     {
+        if (! $actor instanceof Authenticatable) {
+            throw new AuthorizationException;
+        }
+
         $space ??= new Space;
         /** @var Space $space */
         $space = MorphModelResolver::assert($space, 'space');
 
-        return $space->getConnection()->transaction(function () use ($data, $space): Model {
+        return $space->getConnection()->transaction(function () use ($actor, $data, $space): Model {
             $locked = $space->exists ? $space->newQuery()->whereKey($space->getKey())->lockForUpdate()->firstOrFail() : $space;
 
-            return $this->save($data, $locked);
+            Gate::forUser($actor)->authorize($locked->exists ? 'update' : 'create', $locked->exists ? $locked : Space::class);
+
+            return $this->save($actor, $data, $locked);
         });
     }
 
     /** @param array<string, mixed> $data */
-    private function save(array $data, Space $space): Space
+    private function save(Authenticatable $actor, array $data, Space $space): Space
     {
         $creating = ! $space->exists;
+        $venueId = $space->venue_id;
 
         if (array_key_exists('venue_id', $data)) {
             $venueId = $this->normalizeOptionalString($data['venue_id']);
@@ -62,12 +76,10 @@ final readonly class SaveSpaceAction
                     'venue_id' => __('Detach institution links before assigning the space to a venue.'),
                 ]);
             }
-
-            $space->setAttribute('venue_id', $venueId);
         }
 
         if (
-            $space->getAttribute('venue_id') !== null
+            $venueId !== null
             && (array_key_exists('institutions', $data) || array_key_exists('institution_space_overrides', $data))
         ) {
             throw ValidationException::withMessages([
@@ -75,31 +87,17 @@ final readonly class SaveSpaceAction
             ]);
         }
 
-        $space->fill([
-            'name' => $this->normalizeRequiredString($data['name'] ?? $space->getAttribute('name'), 'name'),
-            'slug' => $this->normalizeRequiredString($data['slug'] ?? $space->getAttribute('slug'), 'slug'),
-            'code' => array_key_exists('code', $data) ? $this->normalizeOptionalString($data['code']) : $space->getAttribute('code'),
-            'space_type' => array_key_exists('space_type', $data) ? $this->normalizeOptionalString($data['space_type']) : $space->getAttribute('space_type'),
-            'level' => array_key_exists('level', $data) ? $this->normalizeOptionalString($data['level']) : $space->getAttribute('level'),
-            'unit_no' => array_key_exists('unit_no', $data) ? $this->normalizeOptionalString($data['unit_no']) : $space->getAttribute('unit_no'),
-            'block' => array_key_exists('block', $data) ? $this->normalizeOptionalString($data['block']) : $space->getAttribute('block'),
-            'wing' => array_key_exists('wing', $data) ? $this->normalizeOptionalString($data['wing']) : $space->getAttribute('wing'),
-            'capacity' => array_key_exists('capacity', $data)
-                ? $this->normalizeCapacity($data['capacity'])
-                : $space->getAttribute('capacity'),
-            'status' => array_key_exists('status', $data)
-                ? $this->normalizeStatus($data['status'])
-                : ($creating ? 'active' : (string) $space->getAttribute('status')),
-            'visibility' => array_key_exists('visibility', $data)
-                ? $this->normalizeVisibility($data['visibility'])
-                : ($creating ? 'public' : (string) ($space->getAttribute('visibility') ?? 'public')),
-        ]);
+        $attributes = Arr::only($data, ['name', 'slug', 'code', 'space_type', 'level', 'unit_no', 'block', 'wing', 'capacity', 'status', 'visibility']);
+        $attributes['venue_id'] = $venueId;
+        $this->validateSpaceType($this->normalizeOptionalString(array_key_exists('space_type', $attributes) ? $attributes['space_type'] : $space->space_type));
 
-        $this->validateSpaceType($space->getAttribute('space_type'));
-        $this->ensureUniqueSlug($space, (string) $space->getAttribute('slug'));
-        if (! $space->save()) {
-            throw new RuntimeException('Space save was cancelled.');
+        $saved = $this->manageVenueSpace->save($creating ? null : (string) $space->getKey(), $attributes, $actor);
+
+        if (! $saved instanceof Space) {
+            throw new RuntimeException('The configured venue space model must be a Space.');
         }
+
+        $space = $saved;
 
         $hasInstitutionIds = array_key_exists('institutions', $data);
         $hasInstitutionSpaceOverrideField = array_key_exists('institution_space_overrides', $data);
@@ -252,72 +250,6 @@ final readonly class SaveSpaceAction
                 'space_type' => __('The selected space type is invalid.'),
             ]);
         }
-    }
-
-    private function ensureUniqueSlug(Model $space, string $slug): void
-    {
-        $query = Space::query()
-            ->where('slug', $slug)
-            ->where(function (Builder $scope) use ($space): void {
-                $venueId = $space->getAttribute('venue_id');
-
-                if ($venueId === null) {
-                    $scope->whereNull('venue_id');
-
-                    return;
-                }
-
-                $scope->where('venue_id', $venueId);
-            });
-
-        if ($space->exists) {
-            $query->whereKeyNot($space->getKey());
-        }
-
-        if ($query->exists()) {
-            throw ValidationException::withMessages([
-                'slug' => __('The slug has already been taken.'),
-            ]);
-        }
-    }
-
-    private function normalizeStatus(mixed $value): string
-    {
-        $status = is_scalar($value) ? trim((string) $value) : '';
-
-        if (! in_array($status, ['active', 'inactive'], true)) {
-            throw ValidationException::withMessages([
-                'status' => __('The selected status is invalid.'),
-            ]);
-        }
-
-        return $status;
-    }
-
-    private function normalizeVisibility(mixed $value): string
-    {
-        $visibility = is_scalar($value) ? trim((string) $value) : '';
-
-        if (! in_array($visibility, ['public', 'unlisted', 'private'], true)) {
-            throw ValidationException::withMessages([
-                'visibility' => __('The selected visibility is invalid.'),
-            ]);
-        }
-
-        return $visibility;
-    }
-
-    private function normalizeRequiredString(mixed $value, string $field): string
-    {
-        $normalized = $this->normalizeOptionalString($value);
-
-        if ($normalized === null) {
-            throw ValidationException::withMessages([
-                $field => __('This field is required.'),
-            ]);
-        }
-
-        return $normalized;
     }
 
     private function normalizeOptionalString(mixed $value): ?string

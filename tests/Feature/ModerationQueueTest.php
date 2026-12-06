@@ -1,5 +1,8 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\EventEscalationType;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -18,7 +21,6 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\References\Models\Reference;
-use App\Features\Reports\Models\Report;
 use App\Models\User;
 use App\Shared\Signals\SignalRecorder;
 use Database\Seeders\PermissionSeeder;
@@ -272,10 +274,9 @@ it('shows only events with open reports on the reports tab', function () {
         'status' => 'approved',
     ]);
 
-    $reportedEvent->reports()->create([
-        'reporter_id' => $reporter->id,
-        'category' => 'other',
-        'description' => 'Potentially misleading event information.',
+    app(CreateReport::class)->execute($reportedEvent, $reporter, [
+        'report_type' => 'other',
+        'message' => 'Potentially misleading event information.',
     ]);
 
     $notOpenReportedEvent = Event::factory()->create([
@@ -283,14 +284,11 @@ it('shows only events with open reports on the reports tab', function () {
         'status' => 'pending',
     ]);
 
-    $resolvedReport = $notOpenReportedEvent->reports()->create([
-        'reporter_id' => $reporter->id,
-        'handled_by' => $moderator->id,
-        'category' => 'other',
-        'description' => 'Already handled.',
-        'resolution_note' => 'Reviewed and resolved.',
+    $resolvedReport = app(CreateReport::class)->execute($notOpenReportedEvent, $reporter, [
+        'report_type' => 'other',
+        'message' => 'Already handled.',
     ]);
-    $resolvedReport->transitionStatus(Report::STATUS_RESOLVED);
+    app(TransitionReport::class)->execute((string) $resolvedReport->getKey(), ReportStatus::Resolved, $moderator, 'Reviewed and resolved.');
 
     $this->actingAs($moderator)
         ->get('/admin/moderation-queue?tab=reports')
@@ -552,10 +550,9 @@ it('counts distinct reported events without retrieving the report identifiers an
     $event = Event::factory()->create(['status' => 'approved']);
 
     foreach (User::factory()->count(2)->create() as $reporter) {
-        $event->reports()->create([
-            'reporter_id' => $reporter->getKey(),
-            'category' => 'other',
-            'description' => 'Review this event.',
+        app(CreateReport::class)->execute($event, $reporter, [
+            'report_type' => 'other',
+            'message' => 'Review this event.',
         ]);
     }
 

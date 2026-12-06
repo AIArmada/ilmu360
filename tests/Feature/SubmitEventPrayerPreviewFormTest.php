@@ -1,7 +1,7 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Services\SubmitEventPrefill;
 use App\Features\Institutions\Models\Institution;

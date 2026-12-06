@@ -3,7 +3,8 @@
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Models\Event;
@@ -14,7 +15,6 @@ use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -300,7 +300,7 @@ it('uses the shared majlis card design on person page', function () {
     $event = Event::factory()->create([
         'status' => 'approved',
         'visibility' => 'public',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'starts_at' => now()->addDays(3),
         'title' => 'Kuliah Kalender Penceramah',
     ]);
@@ -356,7 +356,7 @@ it('shows dedicated venue name for event location on person page when available'
     $event = Event::factory()->create([
         'status' => 'approved',
         'visibility' => 'public',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'institution_id' => $institution->id,
         'default_venue_id' => $venue->id,
         'starts_at' => now()->addDay()->setTime(17, 45),
@@ -387,7 +387,7 @@ it('falls back to institution name for event location on person page when venue 
     $event = Event::factory()->create([
         'status' => 'approved',
         'visibility' => 'public',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'institution_id' => $institution->id,
         'default_venue_id' => null,
         'starts_at' => now()->addDay()->setTime(17, 45),

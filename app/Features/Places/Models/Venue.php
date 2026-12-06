@@ -5,6 +5,7 @@ namespace App\Features\Places\Models;
 use AIArmada\Addressing\Features\AddressLifecycle\Traits\HasAddresses;
 use AIArmada\Contacting\Features\ContactMethods\Concerns\HasContactMethods;
 use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
+use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Events\Features\Venues\Models\Venue as PackageVenue;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use App\Features\Events\Models\Event;
@@ -49,7 +50,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  *
  * @extends PackageVenue<Space>
  */
-class Venue extends PackageVenue implements AuditableContract, HasAddressRelatedEvents
+class Venue extends PackageVenue implements AuditableContract, Followable, HasAddressRelatedEvents
 {
     /** @use HasFactory<VenueFactory> */
     use AuditsModelChanges, HasAddresses, HasContactMethods, HasFactory, HasSocialProfiles, KeepsDeletedModels;
@@ -155,6 +156,26 @@ class Venue extends PackageVenue implements AuditableContract, HasAddressRelated
     protected function active(Builder $query): void
     {
         $query->whereIn('status', ['verified', 'pending']);
+    }
+
+    public function followableName(): string
+    {
+        return $this->name;
+    }
+
+    public function followableUrl(): ?string
+    {
+        return route('venues.show', ['venue' => $this->slug]);
+    }
+
+    public function followableImage(): ?string
+    {
+        return $this->public_main_url ?: null;
+    }
+
+    public function defaultFollowNotificationLevel(): ?string
+    {
+        return null;
     }
 
     public function getPublicMainUrlAttribute(): string

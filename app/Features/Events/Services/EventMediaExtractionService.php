@@ -5,17 +5,18 @@ declare(strict_types=1);
 namespace App\Features\Events\Services;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Ai\Api\AiBudget;
 use App\Features\Events\Agents\EventMediaExtractionAgent;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventMediaExtraction;
 use App\Features\Events\Api\EventMediaExtractionResult;
 use App\Features\Events\Api\EventMediaExtractionSource;
 use App\Features\Events\Api\EventTaxonomyCode;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Persistence\EventMediaExtractionCacheStore;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Shared\Cache\SelectionCatalog;
@@ -209,7 +210,7 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
                 fn (EventPrayerTime $case): array => [$case->value => $case->getLabel()]
             )->all(),
             'event_format_values' => array_column(EventFormat::cases(), 'value'),
-            'visibility_values' => array_column(EventVisibility::cases(), 'value'),
+            'visibility_values' => array_column(EventVisibilityPolicy::cases(), 'value'),
             'gender_values' => array_column(EventGenderRestriction::cases(), 'value'),
             'age_group_values' => array_column(EventAgeGroup::cases(), 'value'),
             'language_codes' => $this->availableLanguageCodes(),

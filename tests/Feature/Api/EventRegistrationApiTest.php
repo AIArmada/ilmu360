@@ -2,8 +2,8 @@
 
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Seating\Contracts\SeatingMode;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\Data\RegistrationConfirmationFacts;
 use App\Features\Registration\Api\RegistrationConfirmationFactsReader;

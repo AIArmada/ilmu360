@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\References\Actions;
 
+use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceStatus;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
+use App\Features\References\Api\ReferenceTypePolicy;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Features\References\Support\ReferenceInputValues;
@@ -20,6 +21,10 @@ final readonly class PrepareReferencePersistenceAction
 
     public function handle(Reference $reference): void
     {
+        if (! in_array($reference->typeValue(), ReferenceTypePolicy::values(), true)) {
+            throw ValidationException::withMessages(['type' => __('Select a valid reference type.')]);
+        }
+
         $this->normalizeReferencePartFields($reference);
 
         if (blank($reference->slug)) {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Identity\Actions\ClaimAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -16,6 +17,7 @@ use App\Features\Identity\Api\SignupAttributionSource;
 use App\Features\Identity\Api\SignupAttributionSourceType;
 use App\Features\Identity\Api\SignupAttributionWorkflow;
 use App\Features\Identity\Models\SignupAttribution;
+use App\Features\ShareTracking\Api\GuestClaims;
 use App\Features\ShareTracking\Api\GuestShareClaims;
 use App\Features\ShareTracking\Api\ShareGuestClaimResult;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
@@ -55,7 +57,9 @@ it('excludes unrelated package claims from share history and cleanup', function 
     ]);
     $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
 
-    expect(ShareProfileScope::affiliateIdsForUser($user))->toBeEmpty()
+    expect(app(GuestClaims::class)->lockMarkedGuestAffiliate((string) $affiliate->getKey()))->toBeFalse()
+        ->and(app(GuestClaims::class)->activeClaimantId((string) $affiliate->getKey(), true))->toBeNull()
+        ->and(ShareProfileScope::affiliateIdsForUser($user))->toBeEmpty()
         ->and($analytics->linksForUser($user))->toBeEmpty()
         ->and($analytics->findLinkForUser($user, (string) $link->getKey()))->toBeNull();
 
@@ -84,7 +88,7 @@ it('claims reads and revokes guest history with ownership enabled', function (bo
     $service = app(AffiliatesShareTrackingService::class);
     $identityService = app(AffiliatesShareTrackingService::class);
     $payload = $service->sharePayload(null, route('events.index'), 'Share', 'Page', 'web', ShareRequestContext::fromRequest(Request::create(route('events.index'))));
-    $link = AffiliateLink::query()->withoutGlobalScope(OwnerScope::class)->where('custom_slug', $payload['tracking_token'])->firstOrFail();
+    $link = AffiliateLink::query()->forAffiliateOwner(null)->where('custom_slug', $payload['tracking_token'])->firstOrFail();
     $request = Request::create(route('share.claim.show'));
     $request->headers->set('X-Claim-Capability', $payload['guest_claim_capability']);
     $context = new SignupAttributionContext(
@@ -109,6 +113,14 @@ it('claims reads and revokes guest history with ownership enabled', function (bo
         expect($analytics->findLinkForUser($claimant, (string) $link->getKey()))->not->toBeNull()
             ->and($analytics->linksForUser($claimant))->toHaveCount(1)
             ->and($analytics->findLinkForUser($unrelated, (string) $link->getKey()))->toBeNull()
+            ->and((string) OwnerContext::resolve()?->getKey())->toBe((string) $unrelated->getKey());
+
+        $identityService->recordShareAction('copy_link', $claimant, (string) $payload['tracking_token']);
+
+        expect(AffiliateTouchpoint::query()->globalOnly()
+            ->where('affiliate_link_id', $link->getKey())
+            ->where('touchpoint_type', 'outbound_share')
+            ->exists())->toBeTrue()
             ->and((string) OwnerContext::resolve()?->getKey())->toBe((string) $unrelated->getKey());
     });
 

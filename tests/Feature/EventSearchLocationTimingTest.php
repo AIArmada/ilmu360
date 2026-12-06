@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
@@ -170,7 +170,7 @@ describe('Event Search Filters', function () {
             'title' => 'Physical Format Event',
             'status' => 'approved',
             'visibility' => 'public',
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
         ]);
@@ -195,7 +195,7 @@ describe('Event Search Filters', function () {
             'title' => 'Muslim Only Event',
             'status' => 'approved',
             'visibility' => 'public',
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'is_muslim_only' => true,
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
@@ -207,7 +207,7 @@ describe('Event Search Filters', function () {
             'title' => 'Open Event',
             'status' => 'approved',
             'visibility' => 'public',
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'is_muslim_only' => false,
             'published_at' => now(),
             'starts_at' => now()->addDays(1),

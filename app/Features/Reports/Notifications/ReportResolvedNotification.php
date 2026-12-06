@@ -28,11 +28,11 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
     public function __construct(Report $report)
     {
         $this->reportId = (string) $report->getKey();
-        $this->entityType = (string) $report->entity_type;
-        $this->entityId = (string) $report->entity_id;
-        $this->status = (string) $report->status;
-        $this->category = (string) $report->category;
-        $this->resolutionNote = $report->resolution_note;
+        $this->entityType = (string) $report->reportable_type;
+        $this->entityId = (string) $report->reportable_id;
+        $this->status = $report->status->value;
+        $this->category = (string) $report->report_type;
+        $this->resolutionNote = $report->resolution;
         $this->afterCommit();
     }
 

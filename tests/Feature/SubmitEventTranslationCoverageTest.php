@@ -1,11 +1,11 @@
 <?php
 
 use AIArmada\Contacting\Enums\SocialPlatform;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Api\EventTaxonomyCode;
 use App\Features\Prayer\Api\EventPrayerTime;
-use App\Features\References\Api\Enums\ReferenceType;
 use Database\Seeders\AIArmada\EventTaxonomySeeder;
 use Illuminate\Support\Facades\App;
 
@@ -13,11 +13,11 @@ it('returns translated labels for submit-event enums', function () {
     App::setLocale('en');
     app(EventTaxonomySeeder::class)->run();
 
-    expect(EventFormat::Physical->label())->toBe('Physical')
+    expect(\App\Features\Events\Api\EventFormatPresenter::label(EventFormat::InPerson))->toBe('Physical')
         ->and(EventPrayerTime::SelepasSubuh->getLabel())->toBe('After Fajr')
         ->and(EventTerm::query()->where('code', 'kuliah_ceramah')->value('name'))->toBe('Kuliah / Ceramah')
         ->and(EventTerm::query()->where('code', 'kelas_kursus')->value('name'))->toBe('Kursus / Kelas')
-        ->and(ReferenceType::Book->getLabel())->toBe('Book')
+        ->and(\App\Features\References\Api\ReferenceTypePresenter::label(ReferenceType::Book))->toBe('Book')
         ->and(SocialPlatform::X->label())->toBe('X / Twitter')
         ->and(SocialPlatform::Telegram->label())->toBe('Telegram')
         ->and(EventTaxonomyCode::Discipline->label())->toBe('Discipline');

@@ -2,10 +2,10 @@
 
 namespace Database\Seeders;
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventRole;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
@@ -61,7 +61,7 @@ final class SpeakerEventSeeder extends Seeder
                         'starts_at' => $startsAt,
                         'ends_at' => $startsAt->copy()->addHours(2),
                         'timezone' => 'Asia/Kuala_Lumpur',
-                        'delivery_mode' => EventFormat::Physical->value,
+                        'delivery_mode' => EventFormat::InPerson->value,
                         'visibility' => EventVisibility::Public->value,
                         'status' => 'approved',
                         'published_at' => $startsAt->copy()->subDays(7),

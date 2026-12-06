@@ -2,7 +2,7 @@
 
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Authz\Features\Authorization\Models\Role;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Inspirations\Enums\InspirationCategory;
 use App\Features\Inspirations\Models\Inspiration;

@@ -3,7 +3,6 @@
 namespace App\Features\Events\Models;
 
 use AIArmada\Events\Features\Changes\Models\EventUpdate;
-use AIArmada\Events\Features\Changes\Models\EventUpdateItem;
 use App\Features\Events\Actions\Changes\InitializeEventChangeAnnouncementAction;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventChangeSeverity;
@@ -12,26 +11,12 @@ use Database\Factories\EventChangeAnnouncementFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** @property-read Event|null $event */
 class EventChangeAnnouncement extends EventUpdate
 {
     #[\Override]
     protected $table = 'event_updates';
-
-    /**
-     * The inherited items relation resolves its foreign key from the parent
-     * class name (event_change_announcement_id), which does not exist. Pin
-     * the real key.
-     *
-     * @return HasMany<EventUpdateItem, $this>
-     */
-    #[\Override]
-    public function items(): HasMany
-    {
-        return $this->hasMany(EventUpdateItem::class, 'event_update_id');
-    }
 
     #[\Override]
     protected $fillable = [

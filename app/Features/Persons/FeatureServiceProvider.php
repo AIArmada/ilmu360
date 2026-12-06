@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Persons;
 
-use AIArmada\Persons\Features\Identity\Models\PersonName as PackagePersonName;
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
+use AIArmada\Persons\Features\Identity\Models\PersonName;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleCategory;
@@ -38,9 +39,7 @@ use App\Features\Persons\EntryPoints\Filament\Resources\Persons\PersonResource;
 use App\Features\Persons\EntryPoints\Filament\Stats\PendingPersonsStat;
 use App\Features\Persons\EntryPoints\Sitemap\PersonSitemapUrls;
 use App\Features\Persons\Listeners\PersonMediaCacheListener;
-use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
-use App\Features\Persons\Models\PersonName;
 use App\Features\Persons\Observers\PersonLifecycleObserver;
 use App\Features\Persons\Observers\PersonNameObserver;
 use App\Features\Persons\Observers\PersonObserver;
@@ -121,7 +120,6 @@ class FeatureServiceProvider extends FeatureModule
         Person::observe(PersonLifecycleObserver::class);
         Person::observe(PersonObserver::class);
         PersonName::observe(PersonNameObserver::class);
-        PackagePersonName::observe(PersonNameObserver::class);
         Title::observe(PersonTitleObserver::class);
         TitleAssignment::observe(PersonTitleObserver::class);
         TitleCategory::observe(TitleCategoryObserver::class);

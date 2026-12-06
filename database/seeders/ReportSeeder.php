@@ -38,9 +38,9 @@ class ReportSeeder extends Seeder
         $events = Event::query()->take(4)->get();
         foreach ($events as $event) {
             Report::factory()->create([
-                'entity_type' => 'event',
-                'entity_id' => $event->id,
-                'category' => fake()->randomElement($categories),
+                'reportable_type' => 'event',
+                'reportable_id' => $event->id,
+                'report_type' => fake()->randomElement($categories),
                 'reporter_id' => $reporters->random()->id,
             ]);
         }
@@ -48,9 +48,9 @@ class ReportSeeder extends Seeder
         $institutions = Institution::query()->take(2)->get();
         foreach ($institutions as $institution) {
             Report::factory()->create([
-                'entity_type' => 'institution',
-                'entity_id' => $institution->id,
-                'category' => fake()->randomElement($categories),
+                'reportable_type' => 'institution',
+                'reportable_id' => $institution->id,
+                'report_type' => fake()->randomElement($categories),
                 'reporter_id' => $reporters->random()->id,
             ]);
         }
@@ -58,9 +58,9 @@ class ReportSeeder extends Seeder
         $persons = Person::query()->take(1)->get();
         foreach ($persons as $person) {
             Report::factory()->create([
-                'entity_type' => 'person',
-                'entity_id' => $person->id,
-                'category' => fake()->randomElement($categories),
+                'reportable_type' => 'person',
+                'reportable_id' => $person->id,
+                'report_type' => fake()->randomElement($categories),
                 'reporter_id' => $reporters->random()->id,
             ]);
         }
@@ -68,9 +68,9 @@ class ReportSeeder extends Seeder
         $donationChannels = DonationChannel::query()->take(1)->get();
         foreach ($donationChannels as $donationChannel) {
             Report::factory()->create([
-                'entity_type' => 'donation_channel',
-                'entity_id' => $donationChannel->id,
-                'category' => 'donation_scam',
+                'reportable_type' => 'donation_channel',
+                'reportable_id' => $donationChannel->id,
+                'report_type' => 'donation_scam',
                 'reporter_id' => $reporters->random()->id,
             ]);
         }

@@ -1,8 +1,9 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
@@ -10,8 +11,8 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Prayer\Api\EventPrayerTime;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -30,8 +31,8 @@ describe('Saved Search API Endpoints', function () {
 
         describe('GET /api/v1/saved-searches', function () {
             it('returns user saved searches', function () {
-                SavedSearch::factory()->count(3)->create(['user_id' => $this->user->id]);
-                SavedSearch::factory()->count(2)->create(); // Other user's searches
+                SavedSearchFactory::new()->count(3)->create(['user_id' => $this->user->id]);
+                SavedSearchFactory::new()->count(2)->create(); // Other user's searches
 
                 $response = $this->getJson('/api/v1/saved-searches');
 
@@ -360,7 +361,7 @@ describe('Saved Search API Endpoints', function () {
             });
 
             it('enforces max 10 saved searches per user', function () {
-                SavedSearch::factory()->count(10)->create(['user_id' => $this->user->id]);
+                SavedSearchFactory::new()->count(10)->create(['user_id' => $this->user->id]);
 
                 $response = $this->postJson('/api/v1/saved-searches', [
                     'name' => 'Eleventh Search',
@@ -425,7 +426,7 @@ describe('Saved Search API Endpoints', function () {
 
         describe('GET /api/v1/saved-searches/{id}', function () {
             it('returns a specific saved search', function () {
-                $search = SavedSearch::factory()->create(['user_id' => $this->user->id]);
+                $search = SavedSearchFactory::new()->create(['user_id' => $this->user->id]);
 
                 $response = $this->getJson("/api/v1/saved-searches/{$search->id}");
 
@@ -434,7 +435,7 @@ describe('Saved Search API Endpoints', function () {
             });
 
             it('denies access to other users searches', function () {
-                $otherSearch = SavedSearch::factory()->create();
+                $otherSearch = SavedSearchFactory::new()->create();
 
                 $response = $this->getJson("/api/v1/saved-searches/{$otherSearch->id}");
 
@@ -444,7 +445,7 @@ describe('Saved Search API Endpoints', function () {
 
         describe('PUT /api/v1/saved-searches/{id}', function () {
             it('updates a saved search', function () {
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'name' => 'Old Name',
                 ]);
@@ -459,7 +460,7 @@ describe('Saved Search API Endpoints', function () {
             });
 
             it('updates only supplied filters and preserves the rest of the saved search', function () {
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'name' => 'Preserved Name',
                     'query' => 'preserved query',
@@ -487,7 +488,7 @@ describe('Saved Search API Endpoints', function () {
             });
 
             it('rejects unsupported or malformed filters on partial updates without changing the saved search', function (mixed $filters) {
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'name' => 'Guarded Name',
                     'filters' => ['language_codes' => ['ms']],
@@ -509,7 +510,7 @@ describe('Saved Search API Endpoints', function () {
             ]);
 
             it('prevents updating other users searches', function () {
-                $otherSearch = SavedSearch::factory()->create();
+                $otherSearch = SavedSearchFactory::new()->create();
 
                 $response = $this->putJson("/api/v1/saved-searches/{$otherSearch->id}", [
                     'name' => 'Hacked',
@@ -521,7 +522,7 @@ describe('Saved Search API Endpoints', function () {
 
         describe('DELETE /api/v1/saved-searches/{id}', function () {
             it('deletes a saved search', function () {
-                $search = SavedSearch::factory()->create(['user_id' => $this->user->id]);
+                $search = SavedSearchFactory::new()->create(['user_id' => $this->user->id]);
 
                 $response = $this->deleteJson("/api/v1/saved-searches/{$search->id}");
 
@@ -530,7 +531,7 @@ describe('Saved Search API Endpoints', function () {
             });
 
             it('prevents deleting other users searches', function () {
-                $otherSearch = SavedSearch::factory()->create();
+                $otherSearch = SavedSearchFactory::new()->create();
 
                 $response = $this->deleteJson("/api/v1/saved-searches/{$otherSearch->id}");
 
@@ -541,7 +542,7 @@ describe('Saved Search API Endpoints', function () {
 
         describe('POST /api/v1/saved-searches/{id}/execute', function () {
             it('executes a saved search and returns results', function () {
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'query' => 'test',
                     'filters' => ['language_codes' => ['ms']],
@@ -574,7 +575,7 @@ describe('Saved Search API Endpoints', function () {
                     'visibility' => 'public',
                 ]);
 
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'query' => null,
                     'filters' => [
@@ -609,7 +610,7 @@ describe('Saved Search API Endpoints', function () {
                     'starts_at' => now()->addDays(2),
                 ])->refresh();
 
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'query' => 'Saved Search Rich Payload Match',
                     'filters' => null,
@@ -643,7 +644,7 @@ describe('Saved Search API Endpoints', function () {
                     'starts_at' => now()->addDays(2),
                 ]);
 
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'query' => null,
                     'filters' => null,
@@ -672,7 +673,7 @@ describe('Saved Search API Endpoints', function () {
                     ->assertJsonPath('meta.pagination.has_more', false)
                     ->assertJsonPath('meta.pagination.next_page', null);
 
-                $emptySearch = SavedSearch::factory()->create([
+                $emptySearch = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'query' => 'Saved Search Without Any Match',
                     'filters' => null,
@@ -709,7 +710,7 @@ describe('Saved Search API Endpoints', function () {
                     'starts_at' => now()->addDays(2),
                 ]);
 
-                $search = SavedSearch::factory()->create([
+                $search = SavedSearchFactory::new()->create([
                     'user_id' => $this->user->id,
                     'query' => 'free text is ignored by the nearby branch',
                     'filters' => null,
@@ -727,7 +728,7 @@ describe('Saved Search API Endpoints', function () {
             });
 
             it('prevents executing other users saved searches', function () {
-                $otherSearch = SavedSearch::factory()->create();
+                $otherSearch = SavedSearchFactory::new()->create();
 
                 $this->postJson("/api/v1/saved-searches/{$otherSearch->id}/execute")
                     ->assertForbidden();

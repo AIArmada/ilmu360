@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Events\Queries\Postgres;
 
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use App\Features\Events\Api\Data\AdminEventCard;
@@ -14,7 +15,6 @@ use App\Features\Events\Api\Data\PersonDashboardEvent;
 use App\Features\Events\Api\Data\PersonDashboardEventPage;
 use App\Features\Events\Api\Data\PlannerEventCard;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventDirectorySqlColumn;
 use App\Features\Events\Api\EventDirectorySqlProjection;
 use App\Features\Events\Api\EventScheduleFactSet;

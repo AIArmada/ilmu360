@@ -73,7 +73,7 @@ final class ShareProfileScope
     {
         $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
         $affiliate = Affiliate::query()
-            ->withoutOwnerScope()
+            ->forOwner($user)
             ->where($config->ownerTypeColumn, $user->getMorphClass())
             ->where($config->ownerIdColumn, $user->getKey())
             ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)

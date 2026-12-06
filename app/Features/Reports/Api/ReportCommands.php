@@ -14,13 +14,11 @@ interface ReportCommands
 
     public function delete(string $reportId): void;
 
-    public function detachReporter(string $reporterId): void;
+    /** @return array{reporter: list<string>, handler: list<string>} */
+    public function actorLinks(string $accountId): array;
 
-    public function detachHandler(string $handlerId): void;
+    public function detachActor(string $accountId): void;
 
-    /** @param list<string> $reportIds */
-    public function restoreReporterLinks(string $reporterId, array $reportIds): void;
-
-    /** @param list<string> $reportIds */
-    public function restoreHandlerLinks(string $handlerId, array $reportIds): void;
+    /** @param array{reporter: list<string>, handler: list<string>} $snapshot */
+    public function restoreActorLinks(string $accountId, array $snapshot): void;
 }

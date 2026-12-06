@@ -1,13 +1,13 @@
 <?php
 
 use AIArmada\Events\Contracts\EventRefundEligibility;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use AIArmada\Ticketing\Features\Passes\Models\PassHolder;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AttendanceCommands;
-use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\Participants;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
@@ -65,7 +65,7 @@ it('lets a permissioned staff member check in a participant at event scope', fun
         ->first();
 
     expect($checkin)->not->toBeNull()
-        ->and($checkin?->attendance_type)->toBe(EventAttendanceStatus::Attended->value)
+        ->and($checkin?->attendance_type)->toBe(ParticipantAttendanceStatus::Attended->value)
         ->and($checkin?->check_in_source)->toBe('staff_manual')
         ->and($checkin?->verified_by_user_id)->toBe((string) $staff->getKey())
         ->and(EventAttendanceLog::query()
@@ -130,14 +130,14 @@ it('clears attendance evidence when an attended participant is marked absent', f
 
     $component = Livewire::actingAs($staff)->test(Participants::class, ['event' => $event]);
     $component->call('checkInParticipant', (string) $participant->getKey());
-    $component->call('markParticipantAttendance', (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value);
+    $component->call('markParticipantAttendance', (string) $participant->getKey(), ParticipantAttendanceStatus::DidNotAttend->value);
 
     $attendance = EventCheckin::query()
         ->where('event_registration_participant_id', $participant->getKey())
         ->whereNull('cancelled_at')
         ->firstOrFail();
 
-    expect($attendance->attendance_type)->toBe(EventAttendanceStatus::DidNotAttend->value)
+    expect($attendance->attendance_type)->toBe(ParticipantAttendanceStatus::DidNotAttend->value)
         ->and($attendance->checked_in_at)->toBeNull()
         ->and(data_get($attendance->metadata, 'attendance.original_checked_in_at'))->toBeString()
         ->and(app(EventRefundEligibility::class)->hasAttendanceEvidence((string) $registration->getKey()))->toBeFalse();
@@ -217,8 +217,8 @@ it('allows later attendance correction and protects identity lookup', function (
         ->set('search', '900101145678')
         ->assertSee('Hana Identity')
         ->assertDontSee('Unrelated Metadata')
-        ->call('markParticipantAttendance', (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value)
-        ->call('markParticipantAttendance', (string) $participant->getKey(), EventAttendanceStatus::NotRecorded->value);
+        ->call('markParticipantAttendance', (string) $participant->getKey(), ParticipantAttendanceStatus::DidNotAttend->value)
+        ->call('markParticipantAttendance', (string) $participant->getKey(), ParticipantAttendanceStatus::NotRecorded->value);
 
     $component->assertSee('Hana Identity');
 
@@ -280,11 +280,11 @@ it('does not attach an occurrence-specific pass to event-wide attendance', funct
     ]);
 
     $commands = app(AttendanceCommands::class);
-    $id = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value, (string) $staff->getKey());
+    $id = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), ParticipantAttendanceStatus::DidNotAttend->value, (string) $staff->getKey());
 
     expect(EventCheckin::query()->findOrFail($id)->pass_id)->toBeNull();
 
-    $scopedId = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), EventAttendanceStatus::DidNotAttend->value, (string) $staff->getKey(), $occurrenceId);
+    $scopedId = $commands->setParticipantAttendance((string) $event->getKey(), (string) $participant->getKey(), ParticipantAttendanceStatus::DidNotAttend->value, (string) $staff->getKey(), $occurrenceId);
 
     expect(EventCheckin::query()->findOrFail($scopedId)->pass_id)->toBe($pass->getKey());
 });
@@ -316,14 +316,14 @@ it('does not record attendance corrections or logs when saving the attendance is
     $eventId = (string) $event->getKey();
     $participantId = (string) $participant->getKey();
     $staffId = (string) $staff->getKey();
-    $id = $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::Attended->value, $staffId);
+    $id = $commands->setParticipantAttendance($eventId, $participantId, ParticipantAttendanceStatus::Attended->value, $staffId);
     Illuminate\Support\Facades\Event::listen('eloquent.saving: '.EventCheckin::class, static fn (EventCheckin $checkin): ?bool => $checkin->getKey() === $id ? false : null);
 
-    expect(fn () => $commands->setParticipantAttendance($eventId, $participantId, EventAttendanceStatus::DidNotAttend->value, $staffId))
+    expect(fn () => $commands->setParticipantAttendance($eventId, $participantId, ParticipantAttendanceStatus::DidNotAttend->value, $staffId))
         ->toThrow(RuntimeException::class, 'Attendance persistence failed.')
         ->and(fn () => $commands->clearAttendance($eventId, $participantId, $staffId))
         ->toThrow(RuntimeException::class, 'Attendance persistence failed.')
-        ->and(EventCheckin::query()->findOrFail($id)->attendance_type)->toBe(EventAttendanceStatus::Attended->value)
+        ->and(EventCheckin::query()->findOrFail($id)->attendance_type)->toBe(ParticipantAttendanceStatus::Attended->value)
         ->and(EventAttendanceLog::query()->where('event_attendance_id', $id)->count())->toBe(1);
 });
 
@@ -351,7 +351,7 @@ it('guards malformed scope and participant UUIDs and bounds attendance selection
         ->test(Participants::class, ['event' => $event])
         ->set('scope', 'event')
         ->set('selectedParticipantIds', array_fill(0, 101, (string) str()->uuid()))
-        ->call('markSelectedAttendance', EventAttendanceStatus::Attended->value)
+        ->call('markSelectedAttendance', ParticipantAttendanceStatus::Attended->value)
         ->assertHasErrors('selectedParticipantIds');
 });
 

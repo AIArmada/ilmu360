@@ -27,10 +27,10 @@
 ])
 
 @php
-    $cardFormat = $event->delivery_mode instanceof \App\Features\Events\Api\Enums\EventFormat
+    $cardFormat = $event->delivery_mode instanceof \AIArmada\Events\Data\EventFormat
         ? $event->delivery_mode
-        : (\App\Features\Events\Api\Enums\EventFormat::tryFrom((string) $event->delivery_mode) ?? \App\Features\Events\Api\Enums\EventFormat::Physical);
-    $cardFormatLabel = $formatLabel ?? $cardFormat->getLabel();
+        : (\AIArmada\Events\Data\EventFormat::tryFrom((string) $event->delivery_mode) ?? \AIArmada\Events\Data\EventFormat::InPerson);
+    $cardFormatLabel = $formatLabel ?? \App\Features\Events\Api\EventFormatPresenter::label($cardFormat);
     $cardApprovalLabel = (string) $event->status === 'approved' ? __('Diluluskan') : null;
     $cardStatusLabel = $statusLabel ?? $event->public_change_badge_label;
     $cardStatusClass = $statusClass !== '' ? $statusClass : 'border-sky-200 bg-sky-50 text-sky-800';
@@ -98,7 +98,7 @@
         $eventTime .= ' — '.\AIArmada\CommerceSupport\Support\UserDateTimeFormatter::format($event->ends_at, 'g:i A');
     }
 
-    if ($cardFormat === \App\Features\Events\Api\Enums\EventFormat::Online) {
+    if ($cardFormat === \AIArmada\Events\Data\EventFormat::Online) {
         $eventLocation = __('Online');
         $eventLocationSubtitle = '';
     } elseif ($locationPrimary !== null) {
@@ -145,7 +145,7 @@
                 </div>
             @endif
             <div class="mt-4 space-y-2 text-sm text-[#56716a]">
-                @if(! $hideLocation && $cardFormat !== \App\Features\Events\Api\Enums\EventFormat::Online)
+                @if(! $hideLocation && $cardFormat !== \AIArmada\Events\Data\EventFormat::Online)
                     <div class="flex items-start gap-2" data-testid="event-card-location">
                         <flux:icon.map-pin class="mt-0.5 size-4 shrink-0 text-[#087f59]" />
                         <div class="min-w-0">
@@ -172,18 +172,18 @@
             </div>
             <div class="mt-auto flex flex-wrap items-center gap-2 pt-4">
                 <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700" data-testid="event-card-type-badge">{{ $event->eventType?->name ?? __('Kuliah') }}</span>
-                @if($cardFormat === \App\Features\Events\Api\Enums\EventFormat::Hybrid)
+                @if($cardFormat === \AIArmada\Events\Data\EventFormat::Hybrid)
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700" data-testid="event-card-format-badge">
                         <flux:icon.map-pin class="size-3.5 shrink-0" />
-                        {{ \App\Features\Events\Api\Enums\EventFormat::Physical->getLabel() }}
+                        {{ \App\Features\Events\Api\EventFormatPresenter::label(\AIArmada\Events\Data\EventFormat::InPerson) }}
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700" data-testid="event-card-format-online-badge">
                         <flux:icon.video-camera class="size-3.5 shrink-0" />
-                        {{ \App\Features\Events\Api\Enums\EventFormat::Online->getLabel() }}
+                        {{ \App\Features\Events\Api\EventFormatPresenter::label(\AIArmada\Events\Data\EventFormat::Online) }}
                     </span>
                 @else
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700" data-testid="event-card-format-badge">
-                        @if($cardFormat === \App\Features\Events\Api\Enums\EventFormat::Online)<flux:icon.video-camera class="size-3.5 shrink-0" />@else<flux:icon.map-pin class="size-3.5 shrink-0" />@endif
+                        @if($cardFormat === \AIArmada\Events\Data\EventFormat::Online)<flux:icon.video-camera class="size-3.5 shrink-0" />@else<flux:icon.map-pin class="size-3.5 shrink-0" />@endif
                         {{ $cardFormatLabel }}
                     </span>
                 @endif

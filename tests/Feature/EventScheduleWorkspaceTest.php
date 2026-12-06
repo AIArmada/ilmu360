@@ -27,7 +27,7 @@ it('lets a draft event creator add and edit occurrences and sessions', function 
         'created_by_type' => $organizer->getMorphClass(),
         'created_by_id' => $organizer->getKey(),
         'timezone' => 'Asia/Kuala_Lumpur',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'starts_at' => CarbonImmutable::parse('2026-10-10 12:00:00', 'UTC'),
         'ends_at' => CarbonImmutable::parse('2026-10-10 14:00:00', 'UTC'),
     ]);
@@ -160,7 +160,7 @@ it('reviews proposed occurrence and session changes before changing the publishe
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now(),
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
     addTestMember($event, $organizer, MemberRole::Owner);
     $occurrence = $event->occurrences()->where('status', EventOccurrence::SCHEDULED)->firstOrFail();

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Support\PublicScheduleLeaf;
@@ -36,7 +36,7 @@ function d0TimezoneEvent(string $title, string $startsAtUtc, ?string $institutio
         'title' => $title,
         'institution_id' => $institutionId ?? Institution::factory(),
         'default_venue_id' => null,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),

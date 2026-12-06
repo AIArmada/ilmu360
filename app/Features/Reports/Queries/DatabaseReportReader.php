@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\Queries;
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Reports\Actions\ResolveReportCategoryOptionsAction;
 use App\Features\Reports\Api\ReportPage;
 use App\Features\Reports\Api\ReportReader;
@@ -12,6 +13,7 @@ use App\Features\Reports\Api\ReportSubjectResolver;
 use App\Features\Reports\Models\Report;
 use App\Features\Reports\Support\ReportPresenter;
 use App\Platform\Models\MorphModelResolver;
+use App\Shared\Auth\UserMorphType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 
@@ -20,6 +22,7 @@ final readonly class DatabaseReportReader implements ReportReader
     public function __construct(
         private ReportSubjectResolver $subjects,
         private ResolveReportCategoryOptionsAction $categories,
+        private UserMorphType $userMorphType,
     ) {}
 
     public function find(string $reportId): ?ReportSnapshot
@@ -76,7 +79,7 @@ final readonly class DatabaseReportReader implements ReportReader
     public function countsByStatusForReporter(string $reporterId): array
     {
         $rows = Report::query()
-            ->where('reporter_id', $reporterId)
+            ->where('reporter_type', $this->userMorphType->morphClass())->where('reporter_id', $reporterId)
             ->select('status')
             ->selectRaw('count(*) as aggregate')
             ->groupBy('status')
@@ -85,7 +88,7 @@ final readonly class DatabaseReportReader implements ReportReader
         $counts = [];
 
         foreach ($rows as $row) {
-            $counts[(string) $row->getAttribute('status')] = (int) $row->getAttribute('aggregate');
+            $counts[$row->status->value] = (int) $row->getAttribute('aggregate');
         }
 
         return $counts;
@@ -103,10 +106,10 @@ final readonly class DatabaseReportReader implements ReportReader
         }
 
         if (in_array($normalizedStatus, [
-            Report::STATUS_OPEN,
-            Report::STATUS_TRIAGED,
-            Report::STATUS_RESOLVED,
-            Report::STATUS_DISMISSED,
+            ReportStatus::Open->value,
+            ReportStatus::Triaged->value,
+            ReportStatus::Resolved->value,
+            ReportStatus::Dismissed->value,
         ], true)) {
             $query->where('status', $normalizedStatus);
         }
@@ -138,7 +141,7 @@ final readonly class DatabaseReportReader implements ReportReader
             }
 
             $searchQuery->orWhereHasMorph(
-                'entity',
+                'reportable',
                 array_keys($columns),
                 function (Builder $entityQuery, string $type) use ($columns, $pattern): void {
                     $entityQuery->where(function (Builder $titleQuery) use ($columns, $type, $pattern): void {
@@ -181,30 +184,12 @@ final readonly class DatabaseReportReader implements ReportReader
     public function openEntityIds(string $entityType): array
     {
         return array_values(Report::query()
-            ->where('status', Report::STATUS_OPEN)
-            ->where('entity_type', $entityType)
+            ->where('status', ReportStatus::Open->value)
+            ->where('reportable_type', $entityType)
             ->distinct()
-            ->pluck('entity_id')
+            ->pluck('reportable_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
-            ->all());
-    }
-
-    public function reporterReportIds(string $reporterId): array
-    {
-        return array_values(Report::query()
-            ->where('reporter_id', $reporterId)
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
-    }
-
-    public function handlerReportIds(string $handlerId): array
-    {
-        return array_values(Report::query()
-            ->where('handled_by', $handlerId)
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
             ->all());
     }
 
@@ -213,7 +198,7 @@ final readonly class DatabaseReportReader implements ReportReader
      */
     private function query(): Builder
     {
-        return Report::query()->with(['entity']);
+        return Report::query()->with(['reportable']);
     }
 
     /**
@@ -221,24 +206,24 @@ final readonly class DatabaseReportReader implements ReportReader
      */
     private function reporterQuery(string $reporterId): Builder
     {
-        return $this->query()->where('reporter_id', $reporterId);
+        return $this->query()->where('reporter_type', $this->userMorphType->morphClass())->where('reporter_id', $reporterId);
     }
 
     private function snapshot(Report $report): ReportSnapshot
     {
-        $entityType = (string) $report->entity_type;
-        $category = (string) $report->category;
+        $entityType = (string) $report->reportable_type;
+        $category = (string) $report->report_type;
 
         return new ReportSnapshot(
             id: (string) $report->getKey(),
             entityType: $entityType,
-            entityId: (string) $report->entity_id,
+            entityId: (string) $report->reportable_id,
             category: $category,
-            description: $report->description,
-            status: (string) $report->getAttribute('status'),
-            resolutionNote: $report->resolution_note,
+            description: $report->message,
+            status: $report->status->value,
+            resolutionNote: $report->resolution,
             reporterId: $report->reporter_id !== null ? (string) $report->reporter_id : null,
-            handledBy: $report->handled_by !== null ? (string) $report->handled_by : null,
+            handledBy: $report->reviewed_by_id !== null ? (string) $report->reviewed_by_id : null,
             reportedAt: $report->reported_at,
             createdAt: $report->created_at?->toImmutable(),
             entityTitle: ReportPresenter::entityTitle($report),

@@ -7,8 +7,8 @@ use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Tests\Support\Discovery\D0CountingEventSearchService;
 use Tests\Support\Discovery\D0SavedSearchNotificationRecorder;
 
@@ -25,7 +25,7 @@ it('selects IDs without card hydration per saved-search candidate and groups mat
         'starts_at' => now()->addDays(2),
     ]);
 
-    $textSearchOne = SavedSearch::factory()->create([
+    $textSearchOne = SavedSearchFactory::new()->create([
         'user_id' => $owner->id,
         'name' => 'D0 text one',
         'query' => 'kuliah tafsir',
@@ -35,7 +35,7 @@ it('selects IDs without card hydration per saved-search candidate and groups mat
         'radius_km' => null,
         'notify' => 'instant',
     ]);
-    $textSearchTwo = SavedSearch::factory()->create([
+    $textSearchTwo = SavedSearchFactory::new()->create([
         'user_id' => $owner->id,
         'name' => 'D0 text two',
         'query' => 'tauhid',
@@ -45,7 +45,7 @@ it('selects IDs without card hydration per saved-search candidate and groups mat
         'radius_km' => null,
         'notify' => 'weekly',
     ]);
-    $nearbySearch = SavedSearch::factory()->create([
+    $nearbySearch = SavedSearchFactory::new()->create([
         'user_id' => $owner->id,
         'name' => 'D0 nearby',
         'query' => null,

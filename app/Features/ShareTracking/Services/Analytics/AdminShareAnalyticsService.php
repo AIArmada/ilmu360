@@ -109,11 +109,14 @@ final readonly class AdminShareAnalyticsService
      * @return ShareAnalyticsDashboard
      */
     public function dashboard(
+        User $actor,
         int $topSharersLimit = 8,
         int $topLinksLimit = 10,
         int $recentVisitsLimit = 10,
         int $recentOutcomesLimit = 10,
     ): array {
+        abort_unless($actor->hasGlobalAdminAccess(), 403);
+
         if (! ShareTrackingMeasurement::isConfigured()) {
             return [
                 'summary' => [
@@ -141,7 +144,10 @@ final readonly class AdminShareAnalyticsService
 
         // Marker scope: share analytics reads only marked share profiles.
         // Commercial profiles and their facts never enter this report.
-        $affiliates = Affiliate::query()->withoutOwnerScope()->with('owner')->get()
+        $affiliates = Affiliate::query()->withoutOwnerScope()
+            ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
+            ->whereIn('metadata->'.ShareTrackingProfile::KIND_KEY, [ShareTrackingProfile::KIND_MEMBER, ShareTrackingProfile::KIND_GUEST])
+            ->with('owner')->get()
             ->filter(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarked($affiliate))
             ->values();
         $affiliateIds = array_values($affiliates->map(fn (Affiliate $affiliate): string => (string) $affiliate->id)->all());

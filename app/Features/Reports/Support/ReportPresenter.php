@@ -23,7 +23,7 @@ class ReportPresenter
     {
         $subject = self::resolve($report);
 
-        return $subject->title ?? (string) $report->entity_id;
+        return $subject->title ?? (string) $report->reportable_id;
     }
 
     public static function entityAdminUrl(Report $report): ?string
@@ -37,17 +37,17 @@ class ReportPresenter
         $groups = [];
 
         foreach ($reports as $report) {
-            $groups[(string) $report->entity_type][] = $report;
+            $groups[(string) $report->reportable_type][] = $report;
         }
 
         $resolver = app(ReportSubjectResolver::class);
 
         foreach ($groups as $type => $records) {
-            $ids = array_map(static fn (Report $report): string => (string) $report->entity_id, $records);
+            $ids = array_map(static fn (Report $report): string => (string) $report->reportable_id, $records);
             $subjects = $resolver->findMany($type, $ids);
 
             foreach ($records as $report) {
-                $this->resolvedSubjects[$report] = [$subjects[(string) $report->entity_id] ?? null];
+                $this->resolvedSubjects[$report] = [$subjects[(string) $report->reportable_id] ?? null];
             }
         }
     }

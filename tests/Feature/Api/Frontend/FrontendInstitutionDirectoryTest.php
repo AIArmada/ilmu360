@@ -1,8 +1,8 @@
 <?php
 
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\DonationChannels\Models\DonationChannel;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventListPayloadPresenter;
 use App\Features\Institutions\Api\Enums\InstitutionNameType;

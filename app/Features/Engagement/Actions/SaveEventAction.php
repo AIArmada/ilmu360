@@ -36,8 +36,9 @@ final readonly class SaveEventAction
     public function handle(Model&Bookmarkable $event, Model&CanInteract&Authenticatable&AccountActor $user, ?Request $request = null): SaveEventResult
     {
         return DB::transaction(function () use ($event, $user, $request): SaveEventResult {
-            $bookmark = $this->engagement->bookmark($user, $event);
-            $created = $bookmark->wasRecentlyCreated;
+            $result = $this->engagement->bookmarkResult($user, $event);
+            $bookmark = $result->record;
+            $created = $result->created;
 
             if ($created) {
                 $this->shareOutcomes->recordBookmark(

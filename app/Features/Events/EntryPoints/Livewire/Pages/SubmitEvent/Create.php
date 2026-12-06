@@ -4,13 +4,13 @@ namespace App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent;
 
 use AIArmada\Addressing\Contracts\GooglePlaceDetailsLookup;
 use AIArmada\Addressing\Contracts\GooglePlacePhotoLookup;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Contributions\Api\SubmissionEntityAccess;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventInstitutionQuickAddMapsProof;
 use App\Features\Events\Api\EventInstitutionQuickAddMapsProofStore;
@@ -97,7 +97,7 @@ class Create extends Component implements HasActions, HasForms
     public function updatedData(mixed $value, ?string $key = null): void
     {
         if ($key === 'event_category_ids' && EventSubmissionFormSchema::hasCommunityCategorySelection($value)) {
-            $this->data['event_format'] = EventFormat::Physical->value;
+            $this->data['event_format'] = EventFormat::InPerson->value;
         }
 
         $this->refreshPrayerPreview($key);
@@ -224,7 +224,7 @@ class Create extends Component implements HasActions, HasForms
                 ? EventPrayerTime::SelepasMaghrib->value
                 : EventPrayerTime::LainWaktu->value,
             'custom_time' => $defaultIsReligious ? null : EventSubmissionFormSchema::DEFAULT_SUBMISSION_TIME,
-            'event_format' => EventFormat::Physical->value,
+            'event_format' => EventFormat::InPerson->value,
             'visibility' => EventVisibility::Public->value,
             'primary_organizer_kind' => 'institution',
             'location_same_as_institution' => true,

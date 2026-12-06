@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\Policies;
 
-use App\Features\SlugRedirects\Models\SlugRedirect;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use App\Shared\Auth\AccountActor;
 
 class SlugRedirectPolicy

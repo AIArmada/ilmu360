@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Registration\Actions;
 
 use AIArmada\Events\Contracts\EventCheckInService;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Registrations\Api\ParticipantAttendancePass;
@@ -12,7 +13,6 @@ use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
-use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -137,8 +137,8 @@ final readonly class RecordEventParticipantCheckInAction
             $existingAttendance = $this->findActiveEventScopeAttendance($event, $participant);
 
             if ($existingAttendance instanceof EventAttendance
-                && $existingAttendance->attendance_type !== EventAttendanceStatus::DidNotAttend->value
-                && ($existingAttendance->attendance_type === EventAttendanceStatus::Attended->value
+                && $existingAttendance->attendance_type !== ParticipantAttendanceStatus::DidNotAttend->value
+                && ($existingAttendance->attendance_type === ParticipantAttendanceStatus::Attended->value
                     || $existingAttendance->checked_in_at !== null)) {
                 return ['status' => 'duplicate', 'checkin_id' => (string) $existingAttendance->getKey()];
             }
@@ -146,7 +146,7 @@ final readonly class RecordEventParticipantCheckInAction
             $checkinId = $this->updateAttendance->handle(
                 eventId: (string) $event->getKey(),
                 participantId: (string) $participant->getKey(),
-                status: EventAttendanceStatus::Attended->value,
+                status: ParticipantAttendanceStatus::Attended->value,
                 actorId: (string) $staff->getKey(),
                 source: 'staff_manual',
             );
@@ -171,7 +171,7 @@ final readonly class RecordEventParticipantCheckInAction
             $checkinId = $this->updateAttendance->handle(
                 eventId: (string) $event->getKey(),
                 participantId: (string) $participant->getKey(),
-                status: EventAttendanceStatus::Attended->value,
+                status: ParticipantAttendanceStatus::Attended->value,
                 actorId: (string) $staff->getKey(),
                 occurrenceId: $occurrenceId,
                 sessionId: $sessionId,
@@ -198,7 +198,7 @@ final readonly class RecordEventParticipantCheckInAction
             'event_registration_id' => (string) $registration->getKey(),
             'event_registration_participant_id' => (string) $participant->getKey(),
             'pass_id' => $passId,
-            'attendance_type' => EventAttendanceStatus::Attended->value,
+            'attendance_type' => ParticipantAttendanceStatus::Attended->value,
             'check_in_source' => 'staff_manual',
             'verified_by_user_id' => (string) $staff->getKey(),
             'performed_by_type' => $staff->getMorphClass(),
@@ -256,7 +256,7 @@ final readonly class RecordEventParticipantCheckInAction
         return $checkinClass::query()
             ->where('event_id', $event->getKey())
             ->where('event_registration_participant_id', $participant->getKey())
-            ->where('attendance_type', EventAttendanceStatus::DidNotAttend->value)
+            ->where('attendance_type', ParticipantAttendanceStatus::DidNotAttend->value)
             ->whereNull('cancelled_at')
             ->where('event_occurrence_id', $occurrenceId)
             ->when(

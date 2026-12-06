@@ -6,8 +6,8 @@ namespace App\Features\Organizations\Services;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\AddressLifecycle\Queries\PrimaryAddressReader;
 use App\Platform\Models\MorphModelResolver;
-use Illuminate\Support\Str;
 
 /**
  * Canonical organization profile reads over the addressing package.
@@ -18,6 +18,8 @@ use Illuminate\Support\Str;
  */
 final readonly class OrganizationProfileService
 {
+    public function __construct(private PrimaryAddressReader $addresses) {}
+
     public function addressableType(): string
     {
         $modelClass = MorphModelResolver::resolve('organization');
@@ -41,19 +43,7 @@ final readonly class OrganizationProfileService
 
     public function primaryAttachmentFor(string $organizationId): ?Addressable
     {
-        if (! Str::isUuid($organizationId)) {
-            return null;
-        }
-
-        $attachment = Addressable::query()
-            ->where('addressable_type', $this->addressableType())
-            ->where('addressable_id', $organizationId)
-            ->where('type', 'primary')
-            ->where('is_primary', true)
-            ->validNow()
-            ->first();
-
-        return $attachment instanceof Addressable ? $attachment : null;
+        return $this->addresses->attachment($this->addressableType(), $organizationId, 'primary');
     }
 
     /**

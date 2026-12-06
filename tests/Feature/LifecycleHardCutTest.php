@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Actions\CancelContributionRequestAction;
 use App\Features\Contributions\Actions\RejectContributionRequestAction;
@@ -10,7 +12,6 @@ use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\States\EventStatus\Approved;
 use App\Features\Events\States\EventStatus\Cancelled;
@@ -27,6 +28,7 @@ use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Models\User;
 use App\Shared\Captcha\CaptchaVerifier;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 it('sets cancelled_at when cancelling an event', function () {
     $moderator = User::factory()->create();
@@ -151,40 +153,34 @@ it('does not expose is_active on event searchable payload', function () {
 
 it('centralises report status timestamps on transition', function () {
     $person = Person::factory()->create(['status' => 'verified']);
+    $actor = User::factory()->create();
+    $actor->assignRole(Role::findOrCreate('super_admin', 'web'));
+    $actorId = (string) $actor->getKey();
+    $action = app(SaveReportAction::class);
+    $data = [
+        'reportable_type' => 'person',
+        'reportable_id' => (string) $person->getKey(),
+        'report_type' => 'wrong_info',
+        'message' => 'Test report',
+    ];
 
-    $report = app(SaveReportAction::class)->handle([
-        'entity_type' => 'person',
-        'entity_id' => (string) $person->getKey(),
-        'category' => 'wrong_info',
-        'description' => 'Test report',
-        'status' => 'open',
-    ]);
+    $report = $action->handle([...$data, 'status' => ReportStatus::Open], $actorId);
 
-    expect($report->status)->toBe('open')
+    expect($report->status)->toBe(ReportStatus::Open)
         ->and($report->reported_at)->not->toBeNull()
         ->and($report->resolved_at)->toBeNull();
 
-    $resolved = app(SaveReportAction::class)->handle([
-        'entity_type' => 'person',
-        'entity_id' => (string) $person->getKey(),
-        'category' => 'wrong_info',
-        'description' => 'Test report',
-        'status' => 'resolved',
-    ], $report);
+    $resolved = $action->handle([...$data, 'status' => ReportStatus::Resolved], $actorId, $report);
 
-    expect($resolved->status)->toBe('resolved')
-        ->and($resolved->resolved_at)->not->toBeNull();
+    expect($resolved->status)->toBe(ReportStatus::Resolved)
+        ->and($resolved->resolved_at)->not->toBeNull()
+        ->and(fn () => $action->handle([...$data, 'status' => ReportStatus::Dismissed], $actorId, $resolved))->toThrow(ValidationException::class);
 
-    $dismissed = app(SaveReportAction::class)->handle([
-        'entity_type' => 'person',
-        'entity_id' => (string) $person->getKey(),
-        'category' => 'wrong_info',
-        'description' => 'Test report',
-        'status' => 'dismissed',
-    ], $resolved->fresh() ?? $resolved);
+    $reopened = $action->handle([...$data, 'status' => ReportStatus::Open], $actorId, $resolved);
+    $dismissed = $action->handle([...$data, 'status' => ReportStatus::Dismissed], $actorId, $reopened);
 
-    expect($dismissed->status)->toBe('dismissed')
-        ->and($dismissed->rejected_at)->not->toBeNull();
+    expect($dismissed->status)->toBe(ReportStatus::Dismissed)
+        ->and($dismissed->dismissed_at)->not->toBeNull();
 });
 
 it('binds optional integration contracts without conditional call-site checks', function () {

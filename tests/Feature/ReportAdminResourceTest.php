@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Institutions\Models\Institution;
 use App\Features\References\EntryPoints\Filament\Resources\References\ReferenceResource;
@@ -38,7 +39,7 @@ it('shows the reported subject title and admin link on the reports index', funct
     ]);
 
     $reference->reports()->create([
-        'category' => 'fake_reference',
+        'report_type' => 'fake_reference',
     ]);
 
     $this->actingAs($administrator)
@@ -58,7 +59,7 @@ it('shows a donation channel account name when the label is missing', function (
     ]);
 
     $donationChannel->reports()->create([
-        'category' => 'donation_scam',
+        'report_type' => 'donation_scam',
     ]);
 
     $this->actingAs($administrator)
@@ -67,29 +68,29 @@ it('shows a donation channel account name when the label is missing', function (
         ->assertSee('Tabung Amal Utama');
 });
 
-it('sorts and filters reports through the report type column behind the category alias', function () {
+it('sorts and filters reports through the canonical report type column', function () {
     $moderator = User::factory()->create();
     $moderator->assignRole('moderator');
 
     $wrongInfo = Report::factory()->create([
-        'status' => Report::STATUS_OPEN,
+        'status' => ReportStatus::Open,
         'report_type' => 'wrong_info',
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
     $fakeReference = Report::factory()->create([
-        'status' => Report::STATUS_OPEN,
+        'status' => ReportStatus::Open,
         'report_type' => 'fake_reference',
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
 
     Livewire::actingAs($moderator)
         ->test(ListReports::class)
         ->assertCanSeeTableRecords([$wrongInfo, $fakeReference])
-        ->sortTable('category', 'asc')
+        ->sortTable('report_type', 'asc')
         ->assertCanSeeTableRecords([$fakeReference, $wrongInfo], true)
-        ->filterTable('category', 'fake_reference')
+        ->filterTable('report_type', 'fake_reference')
         ->assertCanSeeTableRecords([$fakeReference])
         ->assertCanNotSeeTableRecords([$wrongInfo]);
 });
@@ -99,34 +100,34 @@ it('defaults the reports list to the open tab and switches status tabs', functio
     $moderator->assignRole('moderator');
 
     $open = Report::factory()->create([
-        'status' => Report::STATUS_OPEN,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Open,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
     $triaged = Report::factory()->create([
-        'status' => Report::STATUS_TRIAGED,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Triaged,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
     $resolved = Report::factory()->create([
-        'status' => Report::STATUS_RESOLVED,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Resolved,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
     $dismissed = Report::factory()->create([
-        'status' => Report::STATUS_DISMISSED,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Dismissed,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
 
     $component = Livewire::actingAs($moderator)->test(ListReports::class);
 
     expect(array_keys($component->instance()->getTabs()))
         ->toBe(['open', 'triaged', 'resolved', 'dismissed', 'all'])
-        ->and($component->instance()->getDefaultActiveTab())->toBe(Report::STATUS_OPEN);
+        ->and($component->instance()->getDefaultActiveTab())->toBe(ReportStatus::Open->value);
 
     $component
-        ->assertSet('activeTab', Report::STATUS_OPEN)
+        ->assertSet('activeTab', ReportStatus::Open->value)
         ->assertCanSeeTableRecords([$open])
         ->assertCanNotSeeTableRecords([$triaged, $resolved, $dismissed])
         ->set('activeTab', 'triaged')
@@ -152,14 +153,14 @@ it('moderates reports from the admin list through the shared actions', function 
     $attributes = [
         'reporter_id' => $reporter->getKey(),
         'reporter_type' => (new User)->getMorphClass(),
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ];
 
-    $open = Report::factory()->create($attributes + ['status' => Report::STATUS_OPEN]);
-    $toResolve = Report::factory()->create($attributes + ['status' => Report::STATUS_TRIAGED]);
-    $toDismiss = Report::factory()->create($attributes + ['status' => Report::STATUS_TRIAGED]);
-    $toReopen = Report::factory()->create($attributes + ['status' => Report::STATUS_DISMISSED]);
+    $open = Report::factory()->create($attributes + ['status' => ReportStatus::Open]);
+    $toResolve = Report::factory()->create($attributes + ['status' => ReportStatus::Triaged]);
+    $toDismiss = Report::factory()->create($attributes + ['status' => ReportStatus::Triaged]);
+    $toReopen = Report::factory()->create($attributes + ['status' => ReportStatus::Dismissed]);
 
     $component = Livewire::actingAs($moderator)->test(ListReports::class);
 
@@ -168,15 +169,15 @@ it('moderates reports from the admin list through the shared actions', function 
         ->assertHasNoTableActionErrors()
         ->assertNotified('Report marked as triaged');
 
-    expect($open->fresh()->status)->toBe(Report::STATUS_TRIAGED)
-        ->and($open->fresh()->handled_by)->toBe($moderator->getKey());
+    expect($open->fresh()->status)->toBe(ReportStatus::Triaged)
+        ->and($open->fresh()->reviewed_by_id)->toBe($moderator->getKey());
 
     $component->set('activeTab', 'triaged')
         ->callTableAction('resolve', $toResolve->getKey(), data: ['resolution_note' => 'Fixed upstream.'])
         ->assertNotified('Report resolved');
 
-    expect($toResolve->fresh()->status)->toBe(Report::STATUS_RESOLVED)
-        ->and($toResolve->fresh()->resolution_note)->toBe('Fixed upstream.');
+    expect($toResolve->fresh()->status)->toBe(ReportStatus::Resolved)
+        ->and($toResolve->fresh()->resolution)->toBe('Fixed upstream.');
 
     Notification::assertSentTo($reporter, ReportResolvedNotification::class);
 
@@ -184,7 +185,7 @@ it('moderates reports from the admin list through the shared actions', function 
         ->callTableAction('dismiss', $toDismiss->getKey(), data: ['resolution_note' => 'Not actionable.'])
         ->assertNotified('Report dismissed');
 
-    expect($toDismiss->fresh()->status)->toBe(Report::STATUS_DISMISSED);
+    expect($toDismiss->fresh()->status)->toBe(ReportStatus::Dismissed);
 
     Notification::assertSentToTimes($reporter, ReportResolvedNotification::class, 2);
 
@@ -192,9 +193,9 @@ it('moderates reports from the admin list through the shared actions', function 
         ->callTableAction('reopen', $toReopen->getKey())
         ->assertNotified('Report reopened');
 
-    expect($toReopen->fresh()->status)->toBe(Report::STATUS_OPEN)
-        ->and($toReopen->fresh()->handled_by)->toBeNull()
-        ->and($toReopen->fresh()->resolution_note)->toBeNull();
+    expect($toReopen->fresh()->status)->toBe(ReportStatus::Open)
+        ->and($toReopen->fresh()->reviewed_by_id)->toBeNull()
+        ->and($toReopen->fresh()->resolution)->toBeNull();
 });
 
 it('moderates a report from the edit page and returns to the edit page', function () {
@@ -202,9 +203,9 @@ it('moderates a report from the edit page and returns to the edit page', functio
     $moderator->assignRole('moderator');
 
     $report = Report::factory()->create([
-        'status' => Report::STATUS_OPEN,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Open,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
 
     Livewire::actingAs($moderator)
@@ -214,9 +215,9 @@ it('moderates a report from the edit page and returns to the edit page', functio
         ->assertNotified('Report resolved')
         ->assertRedirect(ReportResource::getUrl('edit', ['record' => $report]));
 
-    expect($report->fresh()->status)->toBe(Report::STATUS_RESOLVED)
-        ->and($report->fresh()->handled_by)->toBe($moderator->getKey())
-        ->and($report->fresh()->resolution_note)->toBe('Handled from the edit page.');
+    expect($report->fresh()->status)->toBe(ReportStatus::Resolved)
+        ->and($report->fresh()->reviewed_by_id)->toBe($moderator->getKey())
+        ->and($report->fresh()->resolution)->toBe('Handled from the edit page.');
 });
 
 it('rejects stale report triage transitions with a validation error', function () {
@@ -224,9 +225,9 @@ it('rejects stale report triage transitions with a validation error', function (
     $administrator->assignRole('super_admin');
 
     $report = Report::factory()->create([
-        'status' => Report::STATUS_RESOLVED,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Resolved,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
 
     expect(fn () => app(TriageReportAction::class)->handle(
@@ -235,7 +236,7 @@ it('rejects stale report triage transitions with a validation error', function (
         null,
         $administrator,
     ))->toThrow(ValidationException::class)
-        ->and($report->fresh()->status)->toBe(Report::STATUS_RESOLVED);
+        ->and($report->fresh()->status)->toBe(ReportStatus::Resolved);
 });
 
 it('shows a danger notification when a report transition is stale on the edit page', function () {
@@ -243,10 +244,10 @@ it('shows a danger notification when a report transition is stale on the edit pa
     $moderator->assignRole('moderator');
 
     $report = Report::factory()->create([
-        'status' => Report::STATUS_OPEN,
-        'handled_by' => null,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Open,
+        'reviewed_by_id' => null,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
 
     $this->mock(ReportCommands::class, function (MockInterface $mock): void {
@@ -263,8 +264,8 @@ it('shows a danger notification when a report transition is stale on the edit pa
         ->assertNotified(__('This report is no longer in a status that allows this action. Please refresh.'))
         ->assertRedirect(ReportResource::getUrl('edit', ['record' => $report]));
 
-    expect($report->fresh()->status)->toBe(Report::STATUS_OPEN)
-        ->and($report->fresh()->handled_by)->toBeNull();
+    expect($report->fresh()->status)->toBe(ReportStatus::Open)
+        ->and($report->fresh()->reviewed_by_id)->toBeNull();
 });
 
 it('keeps the report transition when the reporter notification fails', function () {
@@ -275,9 +276,9 @@ it('keeps the report transition when the reporter notification fails', function 
     $report = Report::factory()->create([
         'reporter_id' => $reporter->getKey(),
         'reporter_type' => (new User)->getMorphClass(),
-        'status' => Report::STATUS_OPEN,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Open,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
 
     $notifiable = Mockery::mock(User::class);
@@ -294,18 +295,18 @@ it('keeps the report transition when the reporter notification fails', function 
         $administrator,
     );
 
-    expect($updated->status)->toBe(Report::STATUS_RESOLVED)
-        ->and($report->fresh()->status)->toBe(Report::STATUS_RESOLVED);
+    expect($updated->status)->toBe(ReportStatus::Resolved)
+        ->and($report->fresh()->status)->toBe(ReportStatus::Resolved);
 });
 
 it('resolves report subjects in batches and reuses missing-subject results', function (): void {
     $institutions = Institution::factory()->count(3)->create();
     $reports = $institutions->map(static fn (Institution $institution): Report => Report::factory()->create([
-        'entity_type' => 'institution',
-        'entity_id' => $institution->getKey(),
+        'reportable_type' => 'institution',
+        'reportable_id' => $institution->getKey(),
     ]));
     $missing = new Report;
-    $missing->forceFill(['entity_type' => 'institution', 'entity_id' => (string) Illuminate\Support\Str::uuid()]);
+    $missing->forceFill(['reportable_type' => 'institution', 'reportable_id' => (string) Illuminate\Support\Str::uuid()]);
     $reports->push($missing);
 
     DB::enableQueryLog();
@@ -319,7 +320,7 @@ it('resolves report subjects in batches and reuses missing-subject results', fun
             ReportPresenter::entityAdminUrl($report);
         }
 
-        expect(ReportPresenter::entityTitle($missing))->toBe((string) $missing->entity_id)
+        expect(ReportPresenter::entityTitle($missing))->toBe((string) $missing->reportable_id)
             ->and(ReportPresenter::entityAdminUrl($missing))->toBeNull()
             ->and(DB::getQueryLog())->toHaveCount(1);
     } finally {
@@ -330,10 +331,10 @@ it('resolves report subjects in batches and reuses missing-subject results', fun
 it('rejects direct report triage by an account without moderation privileges', function (): void {
     $actor = User::factory()->create();
     $report = Report::factory()->create([
-        'status' => Report::STATUS_OPEN,
-        'handled_by' => null,
-        'entity_type' => 'institution',
-        'entity_id' => Institution::factory(),
+        'status' => ReportStatus::Open,
+        'reviewed_by_id' => null,
+        'reportable_type' => 'institution',
+        'reportable_id' => Institution::factory(),
     ]);
 
     expect(fn () => app(TriageReportAction::class)->handle(
@@ -342,6 +343,6 @@ it('rejects direct report triage by an account without moderation privileges', f
         'Unauthorized resolution.',
         $actor,
     ))->toThrow(AuthorizationException::class)
-        ->and($report->fresh()->status)->toBe(Report::STATUS_OPEN)
-        ->and($report->fresh()->handled_by)->toBeNull();
+        ->and($report->fresh()->status)->toBe(ReportStatus::Open)
+        ->and($report->fresh()->reviewed_by_id)->toBeNull();
 });

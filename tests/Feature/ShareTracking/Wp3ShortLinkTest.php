@@ -196,6 +196,17 @@ it('rejects unknown, branded, and non-share slugs honestly', function (): void {
     $this->get(route('share.short', ['slug' => $commercial->slug]))->assertNotFound();
 });
 
+it('rejects short links whose affiliate is not marked for share tracking', function (): void {
+    $link = wp3slLink($this->sharer, route('events.index'));
+    $slug = wp3slShortSlug($link);
+
+    OwnerContext::withOwner($this->sharer, function () use ($link): void {
+        Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->update(['metadata' => []]);
+    });
+
+    $this->get(route('share.short', ['slug' => $slug]))->assertNotFound();
+});
+
 it('keeps opening the public destination with credit cleared after deactivation', function (): void {
     $event = wp3slEvent();
     $link = wp3slLink($this->sharer, route('events.show', $event));

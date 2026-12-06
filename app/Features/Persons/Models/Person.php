@@ -574,7 +574,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
      */
     public function reports(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('report'), 'entity');
+        return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
     /**

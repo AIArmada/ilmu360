@@ -1,12 +1,12 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminCreateEventTool;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminGetEventModerationSchemaTool;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminSearchEventsTool;
@@ -483,7 +483,7 @@ it('emulates production yasin create flow with validate-only then actual create'
         'event_date' => '2026-05-07',
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'timezone' => 'Asia/Kuala_Lumpur',
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -569,7 +569,7 @@ it('creates a tazkirah event with person_keys via admin-create-event', function 
             'event_date' => '2026-06-15',
             'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
             'timezone' => 'Asia/Kuala_Lumpur',
-            'event_format' => EventFormat::Physical->value,
+            'event_format' => EventFormat::InPerson->value,
             'visibility' => EventVisibility::Public->value,
             'gender' => EventGenderRestriction::All->value,
             'age_group' => [EventAgeGroup::AllAges->value],
@@ -614,7 +614,7 @@ it('allows admin event create payload to control workflow-ready status', functio
         'event_date' => '2026-05-08',
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'timezone' => 'Asia/Kuala_Lumpur',
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -729,7 +729,7 @@ it('returns default autofill hints and conditional requirement feedback for admi
             ->where('error.details.feedback.validate_only', true)
             ->where('error.details.feedback.apply_defaults', true)
             ->where('error.details.feedback.normalized_payload.timezone', 'Asia/Kuala_Lumpur')
-            ->where('error.details.feedback.normalized_payload.event_format', EventFormat::Physical->value)
+            ->where('error.details.feedback.normalized_payload.event_format', EventFormat::InPerson->value)
             ->where('error.details.feedback.normalized_payload.prayer_time', EventPrayerTime::LainWaktu->value)
             ->where('error.details.feedback.issues.0.field', 'custom_time')
             ->where('error.details.feedback.issues.0.severity', 'blocking_error')
@@ -749,15 +749,15 @@ it('returns enum suggestions for invalid admin MCP dry-run values', function () 
                 'title' => 'AI Feedback Invalid Enum Preview',
                 'event_date' => '2026-06-10',
                 'custom_time' => '8:30 PM',
-                'event_format' => 'physicl',
+                'event_format' => 'in_persn',
             ],
         ])
         ->assertStructuredContent(fn ($json) => $json
             ->where('error.code', 'validation_error')
             ->where('error.details.feedback.issues.0.field', 'event_format')
-            ->where('error.details.feedback.issues.0.allowed_values.0', EventFormat::Physical->value)
-            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::Physical->value)
-            ->where('error.details.feedback.issues.0.suggested', EventFormat::Physical->value)
+            ->where('error.details.feedback.issues.0.allowed_values.0', EventFormat::InPerson->value)
+            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::InPerson->value)
+            ->where('error.details.feedback.issues.0.suggested', EventFormat::InPerson->value)
             ->where('error.details.feedback.issues.0.severity', 'blocking_error')
             ->etc());
 });
@@ -788,7 +788,7 @@ it('returns structured admin MCP validation feedback outside validate-only previ
                 'domain_tag' => $domainTag,
                 'discipline_tag' => $disciplineTag,
             ], [
-                'event_format' => 'physicl',
+                'event_format' => 'in_persn',
             ]),
         ])
         ->assertStructuredContent(fn ($json) => $json
@@ -796,7 +796,7 @@ it('returns structured admin MCP validation feedback outside validate-only previ
             ->where('error.details.feedback.validate_only', false)
             ->where('error.details.feedback.apply_defaults', false)
             ->where('error.details.feedback.issues.0.field', 'event_format')
-            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::Physical->value)
+            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::InPerson->value)
             ->etc());
 });
 

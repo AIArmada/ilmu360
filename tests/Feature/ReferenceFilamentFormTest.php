@@ -1,8 +1,8 @@
 <?php
 
+use AIArmada\References\Enums\ReferencePartType;
+use AIArmada\References\Enums\ReferenceType;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\EntryPoints\Filament\Forms\ReferenceFormSchema;
 use App\Features\References\EntryPoints\Filament\Resources\References\Pages\CreateReference;
 use App\Features\References\EntryPoints\Filament\Resources\References\Pages\EditReference;
@@ -36,7 +36,7 @@ it('persists a selected parent book through the direct Filament reference form',
             'type' => ReferenceType::Book->value,
             'record_kind' => 'part',
             'parent_id' => $parent->id,
-            'part_type' => ReferencePartType::Jilid->value,
+            'part_type' => ReferencePartType::Volume->value,
             'part_number' => '2',
             'year' => '2024',
             'status' => 'verified',
@@ -50,7 +50,7 @@ it('persists a selected parent book through the direct Filament reference form',
         ->firstOrFail();
 
     expect($part->parent_id)->toBe($parent->id)
-        ->and($part->partTypeValue())->toBe(ReferencePartType::Jilid->value)
+        ->and($part->partTypeValue())->toBe(ReferencePartType::Volume->value)
         ->and($part->partNumberValue())->toBe('2')
         ->and($part->year)->toBe(2024);
 });
@@ -133,7 +133,7 @@ it('quick creates a publicly pending part with bibliographic fields and one prim
 
     $id = ReferenceFormSchema::createPending([
         'title' => 'Quick Work', 'type' => 'book', 'record_kind' => 'part', 'parent_id' => $edition->id,
-        'part_type' => 'jilid', 'part_number' => '2', 'publication_year' => 2024,
+        'part_type' => 'volume', 'part_number' => '2', 'publication_year' => 2024,
         'publisher' => 'Sample Publisher', 'isbn' => '0-306-40615-2', 'language' => 'ms',
         'url' => 'https://example.com/part',
     ]);
@@ -172,7 +172,7 @@ it('clears the parent when an admin changes a part into a work', function (): vo
     $work = Reference::factory()->create(['type' => 'book']);
     $part = Reference::factory()->create([
         'type' => 'book', 'record_kind' => 'part', 'parent_id' => $work->id,
-        'part_type' => 'jilid', 'part_number' => '2',
+        'part_type' => 'volume', 'part_number' => '2',
     ]);
 
     Livewire::actingAs($administrator)->test(EditReference::class, ['record' => $part->getRouteKey()])
@@ -212,7 +212,7 @@ it('allows admins to save a part under an inactive parent', function (): void {
     Livewire::actingAs($administrator)->test(CreateReference::class)
         ->fillForm([
             'title' => 'Inactive Parent Part', 'type' => 'book', 'record_kind' => 'part',
-            'parent_id' => $work->id, 'part_type' => 'jilid', 'part_number' => '2',
+            'parent_id' => $work->id, 'part_type' => 'volume', 'part_number' => '2',
             'status' => 'verified', 'socialProfiles' => [],
         ])->call('create')->assertHasNoFormErrors();
 
@@ -264,11 +264,11 @@ it('previews the same localized part title that quick create saves', function (s
     expect($preview)->toBe('Riyadhus Solihin — Edisi Semakan — '.$expectedLabel)
         ->and($reference->displayTitle())->toBe($preview);
 })->with([
-    ['ms', 'jilid', null, 'Jilid 2'],
-    ['ms', 'bahagian', null, 'Bahagian 2'],
-    ['en', 'jilid', null, 'Volume 2'],
-    ['en', 'bahagian', null, 'Part 2'],
-    ['ms', 'bahagian', 'Bab Taharah', 'Bab Taharah'],
+    ['ms', 'volume', null, 'Jilid 2'],
+    ['ms', 'section', null, 'Bahagian 2'],
+    ['en', 'volume', null, 'Volume 2'],
+    ['en', 'section', null, 'Part 2'],
+    ['ms', 'section', 'Bab Taharah', 'Bab Taharah'],
 ]);
 
 it('offers the full language catalog as initial options in the reference form', function (): void {
