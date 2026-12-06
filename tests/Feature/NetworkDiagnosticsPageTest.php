@@ -187,7 +187,7 @@ it('rejects unsupported candidate database drivers and URL schemes before probin
 
     expect($target)->not->toBeNull()
         ->and($target['errors'])->toBe(['Unsupported database driver [unsupported].'])
-        ->and($target['resolved_ips'])->toBe([])
+        ->and($target['resolved_ips'])->toBeEmpty()
         ->and($target['tcp_metric'])->toBeNull()
         ->and($target['connect_metric']['success_count'])->toBe(0)
         ->and($target['query_metric']['success_count'])->toBe(0);
