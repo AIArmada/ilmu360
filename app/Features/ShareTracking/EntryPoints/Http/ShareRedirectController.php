@@ -44,7 +44,11 @@ final class ShareRedirectController extends Controller
             abort(404);
         }
 
-        $tracked = Link::query()->withoutOwnerScope()->where('slug', $slug)->first();
+        $tracked = Link::query()->withoutOwnerScope()
+            ->where('slug', $slug)
+            ->whereNull('slug_prefix')
+            ->where('subject_type', (new AffiliateLink)->getMorphClass())
+            ->first();
 
         // Inactive rows resolve too: disabled credit still opens the public
         // destination. Branded rows never resolve under the short entry.

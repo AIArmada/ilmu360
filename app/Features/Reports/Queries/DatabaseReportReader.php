@@ -193,24 +193,6 @@ final readonly class DatabaseReportReader implements ReportReader
             ->all());
     }
 
-    public function reporterReportIds(string $reporterId): array
-    {
-        return array_values(Report::query()
-            ->where('reporter_type', $this->userMorphType->morphClass())->where('reporter_id', $reporterId)
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
-    }
-
-    public function handlerReportIds(string $handlerId): array
-    {
-        return array_values(Report::query()
-            ->where('reviewed_by_type', $this->userMorphType->morphClass())->where('reviewed_by_id', $handlerId)
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
-    }
-
     /**
      * @return Builder<Report>
      */

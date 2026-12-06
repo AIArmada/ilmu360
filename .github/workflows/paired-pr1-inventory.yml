@@ -45,3 +45,13 @@ jobs:
           git grep -n -E 'Report::STATUS_|ReportLifecycle|Report::makeOpen|reporterReportIds\(|handlerReportIds\(|detachReporter\(|detachHandler\(|restoreReporterLinks\(|restoreHandlerLinks\(|reports\.(entity_id|entity_type|handled_by)|new SaveReportInput|reportAdmin->save|SaveReportAction::class|reportable_type|reviewed_by_id' -- app tests database resources tools config || true
           echo '=== ROLE WRITES ==='
           git grep -n -E 'model_has_roles|permission.table_names.model_has_roles' -- app tools || true
+
+          echo '=== SHARE ANALYTICS CALLERS ==='
+          git grep -n -E 'summaryForLink\(|providerBreakdownForLink\(|dailyPerformanceForLink\(|outcomeBreakdownForLink\(|recentVisitsForLink\(|recentOutcomesForLink\(|activityWindowForLink\(|AdminShareAnalyticsService::class|\$analytics->dashboard\(' -- app tests || true
+      - name: Exact formatter output
+        run: |
+          composer global require laravel/pint:1.32.3 --no-interaction --no-progress
+          "$(composer global config bin-dir --absolute)/pint" --parallel --quiet
+          echo '=== PINT PATCH START ==='
+          git diff --no-ext-diff --binary
+          echo '=== PINT PATCH END ==='

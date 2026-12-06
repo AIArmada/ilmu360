@@ -25,9 +25,4 @@ interface ReportReader
     /** @return list<string> */
     public function openEntityIds(string $entityType): array;
 
-    /** @return list<string> */
-    public function reporterReportIds(string $reporterId): array;
-
-    /** @return list<string> */
-    public function handlerReportIds(string $handlerId): array;
 }
