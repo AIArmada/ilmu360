@@ -14,16 +14,12 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Models\Reference;
-use Database\Seeders\PermissionSeeder;
-use Database\Seeders\RoleSeeder;
 use Livewire\Livewire;
 
 require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {
-        $this->seed(PermissionSeeder::class);
-        $this->seed(RoleSeeder::class);
         // Set locale to English for tests
         app()->setLocale('en');
         // Get an actual state for filtering

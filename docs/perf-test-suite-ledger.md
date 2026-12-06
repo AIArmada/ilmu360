@@ -30,10 +30,10 @@ All 18 JUnit timing artifacts were downloaded and parsed. 605 files, 210 dataset
 | Wave | Status | Verification |
 | --- | --- | --- |
 | 0 | Partial | Exact-base run, all 18 JUnit reports and job durations verified; separate partitions and profiling outstanding |
-| 1 | Implemented, verification pending | Worker XML deprecation, canonical user factory, projection guards, batched languages, immutable image bytes and regression tests |
-| 2 | Implemented, verification pending | Native test-only baseline seeding for Feature/Browser; no duplicate hooks; reset mode includes seed profile; transaction/truncation probe; broader mutable fixture audit and deterministic cross-mode run pending |
-| 3 | Implemented, verification pending | Five audited Feature files use DB-free tier with beforeExecuting guard; all 97 Unit file bindings inspected; browser and real-driver partition retained |
-| 4 | Implemented, verification pending | Five highest-priority monoliths split; original declaration sequence and renderer classification validated mechanically; CI timings and runtime parity pending |
+| 1 | Full-suite verified at f9145842 | Worker XML deprecation, canonical user factory, projection guards, batched languages, immutable image bytes and regression tests |
+| 2 | Full-suite verified at f9145842; fixture audit pending | Native test-only baseline seeding for Feature/Browser; no duplicate hooks; reset mode includes seed profile; transaction/truncation probe; broader mutable fixture audit and deterministic cross-mode run pending |
+| 3 | Full-suite verified at f9145842 | Five audited Feature files use DB-free tier with beforeExecuting guard; all 97 Unit file bindings inspected; browser and real-driver partition retained |
+| 4 | Full-suite verified at f9145842 | Five highest-priority monoliths split; original declaration sequence and renderer classification validated mechanically; CI timings and runtime parity pending |
 | 5 | In progress | Real 1,001-row attribution fixture batched; two attachment/audit suites use smaller real images; protected conversion suites unchanged; complete per-file audits pending |
 | 6 | Conditional | Only with measured evidence |
 | 7 | Pending | Static, isolation, parity and exact-head full Quality |
@@ -149,3 +149,38 @@ Draft Quality run 47633690516 on merged candidate `be5af4fec8df2e026299d5e184869
 ### Full benchmark execution gate
 
 Run 47634100834 on `2448b139805613774ba1ad70a02b1cf40fda0461` was requested with the run-tests label applied, but both the matrix and browser jobs were skipped despite test changes. Resolve the current draft/label state in the existing changes job via the read-only GitHub PR API, verify the expected PR head, and publish one authoritative full-suite output. Both test jobs and the focused integration selector consume that output. The harness isolation proof now runs in both draft and full verification. Successful full runs also validate complete JUnit coverage and refresh timing weights, including PR runs; the aggregate Quality job rejects skipped full-suite requirements. No worker or shard changes, no skipped test bypass, no changes to production runtime. This prevents a falsely green full benchmark.
+
+### Wave 7 benchmark checkpoint — green candidate f9145842
+
+[Quality run 47634459434](https://github.com/AIArmada/ilmu360/actions/runs/47634459434), attempt 1, exact head `f9145842532d6f7c44444cfdb3805fe44f163739`: all 29 jobs passed including all 18 actual Pest shards, Chromium smoke, focused integration, harness isolation, Pint, Rector, PHPStan and timing-weight refresh. All 18 candidate shard logs confirm four workers on four available CPUs and vendor cache hits. Both measured runs use ubuntu-latest. Original Wave 0 remains historical; matched comparison uses synchronized refactor run 47630930638. Job and step durations are taken from GitHub Actions jobs API timestamps, not actual billing.
+
+| Metric | Synchronized baseline | Green candidate | Reduction |
+| --- | ---: | ---: | ---: |
+| Aggregate elapsed (all jobs) | 61m 41s | 47m 42s | 22.7% |
+| Rounded per-job minute estimate | 79 | 61 | 22.8% |
+| Shard job elapsed sum | 51m 52s | 39m 21s | 24.1% |
+| Shard Pest step elapsed sum | 35m 07s | 23m 38s | 32.7% |
+| Shard non-Pest overhead sum | 16m 45s | 15m 43s | 6.2% |
+| Shard PHP/Composer setup sum | 6m 48s | 5m 58s | 12.3% |
+| Slowest shard job | 4m 18s | 2m 57s | 31.4% |
+| Slowest Pest step | 3m 21s | 2m 00s | 40.3% |
+| Summed JUnit testcase seconds | 7114.941190 | 4614.044378 | 35.1% |
+| Sum of worker-reported seconds | Not collected for synchronized baseline | 4626.06 | Not comparable |
+| Test cases | 5948 | 5955 | +7 |
+| Dataset rows | 903 | 910 | +7 |
+| Assertions | 39482 | 39597 | +115 |
+| Test files in ordinary shards | 605 | 634 | +29 |
+| Skipped / failures / errors | 4 / 0 / 0 | 4 / 0 / 0 | Unchanged |
+
+Candidate per-shard job/Pest seconds, shards 1–18: 98/51, 123/78, 119/66, 146/93, 163/105, 140/78, 177/120, 112/68, 139/89, 118/62, 132/80, 165/110, 141/84, 107/60, 108/60, 110/62, 114/60, 149/92. Worker durations span 17.44s–118.21s. All 72 workers reported durations.
+
+Downloaded all 36 JUnit archives (18 synchronized baseline, 18 candidate), parsed every testcase and normalized relocated paths using Wave 4's relocation table. Zero missing original identities, zero duplicate identities, zero files executed in multiple shards. The four skipped identities are exactly unchanged. Seven additions: two transaction baseline datasets, two truncation baseline datasets and three generated-image fixture datasets; each executes 16 assertions. Of 5,948 original identities, 5,946 retain identical assertion counts and result status. The only differences are the unchanged RewardDigestRaceTest.php dispatch/cancel case (39→43) and RewardPayoutRaceTest.php submit/cancel case (39→38). Both files have identical blob SHAs at the synchronized base and candidate. Their outcome-dependent branches explain the respective four-assertion and one-assertion differences; no assertion was removed. Do not force a race outcome to make aggregate counts identical.
+
+Normalized candidate identity digest: `563d59b317b4e86502cac812f841d650b19e7895ef526985b3af28970490894a`. Full path/name/assertion/status digest: `a4b12415cf080b1991d8f20c3f4c8e0fac85c0ece78783d1119a3c433af2dc15`. These use the same tab-delimited UTF-8 format and final newline as the synchronized baseline.
+
+Waves 1–4 now have passing full-suite and harness evidence at f9145842. Wave 5 remains incomplete; Wave 6 remains conditional and no template cloning or Scramble bypass is justified by the measured evidence. Separate-partition per-case parity, full per-file RBAC/media audit, baseline/candidate SQL counts, migration counts, initialization time, conversion-job counts and peak memory remain outstanding. No final sign-off yet.
+
+### Wave 5 continued after green candidate
+
+- Audited all 25 guest-only EventSearchText declarations and fixture helpers. The saved-search case exercises filter normalization without an authenticated actor. Key-person role codes are event taxonomy values, not application RBAC assignments. RoleSeeder and PermissionSeeder populate application authorization definitions only; removed their per-test execution from this file, retaining all assertions, datasets, event fixtures and the real 252-result fuzzy search cap proof. New exact-head full CI and parity are required.
+- Retained existing role/event-role seeders in ContributionEventPrayer, SubmitEventSubmissionTimezone and SubmitEventEndTime because they exercise contribution permissions or public event submission setup. Retained media fixtures in EventShowPage and InstitutionContributionLocationPicker because they prove hierarchical cover rendering and media preservation/QR lifecycle. DashboardPages authorization and membership proofs remain unchanged.
