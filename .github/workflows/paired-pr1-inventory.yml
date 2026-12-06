@@ -31,3 +31,9 @@ jobs:
 
           echo '=== SLUG REDIRECT PACKAGE CUTOVER ==='
           git grep -n -F -e 'App\Features\SlugRedirects\Models\SlugRedirect' -e 'App\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction' -e 'App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction' -e 'PrepareSlugRedirectInputAction' -- app database tests config tools || true
+          echo '=== SPACE WRITERS ==='
+          git grep -n -E 'SaveSpaceAction|DeleteSpaceAction|SpaceWriter|SpaceWorkflow' -- app tests database || true
+          echo '=== REPORT CONSUMERS ==='
+          git grep -l -F -e 'App\Features\Reports\Models\Report' -e 'Report::' -e "table('reports')" -e 'table("reports")' -- app tests database resources tools config || true
+          echo '=== INVITATION READERS ==='
+          git grep -n -E 'MembershipInvitations::class|MembershipInvitations \$|MemberInvitation::query\(' -- app tests || true
