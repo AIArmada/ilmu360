@@ -8,10 +8,11 @@ use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
 use AIArmada\Affiliates\Exceptions\SealedIdentityException as PackageSealedIdentityException;
 use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Affiliates\Features\Attribution\Support\AffiliateLinkDestination;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -33,7 +34,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
-use AIArmada\Links\Actions\UpdateLink;
 use AIArmada\Links\Models\Link;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
 use App\Features\Referrals\Api\ReferralOutcomeWorkflow;
@@ -101,6 +101,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     public function __construct(
         private ShareTrackingUrlService $shareTrackingUrlService,
         private CreateTrackingLink $createTrackingLink,
+        private UpdateTrackingLink $updateTrackingLink,
         private OutcomePosting $recordAffiliateOutcome,
         private FinancialObligationReader $financialObligations,
         private TrackedShareLinkDetacher $trackedShareLinkDetacher,
@@ -1628,7 +1629,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     }
 
     /**
-     * @param  array<string, mixed>  $target
+     * @param array{subject_type: string, subject_id: string|null, subject_key: string, destination_url: string, canonical_url: string, title_snapshot: string, metadata: array<string, mixed>} $target
      */
     private function createOrReuseAffiliateLinkInTransaction(Affiliate $affiliate, array $target, string $resolvedOrigin, ?string $guestCredential = null): AffiliateLink
     {
@@ -1669,30 +1670,20 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 throw new InvalidArgumentException('This share link predates issued share tokens and cannot be shared. Ask an administrator to review it before sharing again.');
             }
 
-            $link->fill([
-                'destination_url' => $target['destination_url'],
-                'subject_type' => $target['subject_type'],
-                'subject_key' => $target['subject_key'],
-                'subject_id' => $target['subject_id'],
-                'subject_instance' => 'default',
-                'origin' => $resolvedOrigin,
-                'subject_title_snapshot' => Str::limit((string) ($target['title_snapshot'] ?? ''), 200, ''),
-                'subject_metadata' => $target['metadata'] ?? null,
-            ]);
-
-            if ($link->isDirty()) {
-                if (! $link->save()) {
-                    throw new \RuntimeException('Persistence was vetoed.');
-                }
-            } else {
-                if (! $link->touch()) {
-                    throw new \RuntimeException('Persistence was vetoed.');
-                }
-            }
-
-            $this->syncTrackedDestination($link);
-
-            return $link;
+            return $this->updateTrackingLink->refreshIdentitySubject(
+                (string) $lockedAffiliate->getKey(),
+                (string) $link->getKey(),
+                new TrackingLinkSubjectData(
+                    destinationUrl: $target['destination_url'],
+                    origin: $resolvedOrigin,
+                    type: $target['subject_type'],
+                    key: $target['subject_key'],
+                    id: $target['subject_id'],
+                    instance: 'default',
+                    title: $target['title_snapshot'],
+                    metadata: $target['metadata'],
+                ),
+            );
         }
 
         // tracking_url stays links-managed (prohibited input); the opaque
@@ -1714,25 +1705,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 'custom_slug' => $this->generateShareToken(),
             ],
         );
-    }
-
-    /**
-     * Keep the single links-managed tracked row pointed at the current
-     * app-owned destination. Reuse may refresh the destination page URL;
-     * the managed short URL must follow it as the one redirect authority.
-     */
-    private function syncTrackedDestination(AffiliateLink $link): void
-    {
-        $tracked = $link->trackedLink()->first();
-
-        if ($tracked instanceof Link && $tracked->destination_url !== $link->destination_url) {
-            UpdateLink::run(
-                $tracked,
-                ['destination_url' => $link->destination_url],
-                false,
-                AffiliateLinkDestination::allowedHosts($link->destination_url),
-            );
-        }
     }
 
     private function ensureAffiliateForUser(User $user): Affiliate

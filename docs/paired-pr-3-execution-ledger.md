@@ -26,3 +26,8 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 
 - W6-I5 partial: replaced per-day query loop in ShareMetricReader with one PostgreSQL timezone-aware grouped aggregate over the same host-authorized affiliate IDs and UTC reporting bounds; zero-fill days in memory. Verified touched_at is timestampTz in upstream owning migration. No fallback or schema change.
 - Structural count improvement: for a 91-day nonempty scope, daily series executes one grouped query instead of up to 91 indexed count queries. Added executable query-count regression and DST/zero-day parity cases. Actual PostgreSQL execution and measurements still pending CI.
+
+## Wave 6 batch 4 — link reuse cutover
+
+- W6-I3 partial: the existing host eligibility, token issuance and locked destination/origin lookup are retained. Subject refresh now delegates to Commerce UpdateTrackingLink with a typed TrackingLinkSubjectData; direct model fill/save/touch and host managed redirect synchronization removed. Existing missing-managed-row direct redirect behavior remains deliberate and tested, not a compatibility writer.
+- Candidate pin updated to `5b5339410086c6cf9afe7e46b09470f493bd3bdb`. Existing Wp3ShortLinkTest covers destination synchronization without duplicate rows; upstream added its own typed refresh regression. Full integration CI pending.
