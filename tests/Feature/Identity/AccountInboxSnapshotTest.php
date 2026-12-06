@@ -7,6 +7,7 @@ use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use App\Features\Communications\Actions\ManageCommunicationsAccountLifecycleAction;
 use App\Features\Communications\Persistence\AccountInboxSnapshotStore;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Spatie\DeletedModels\Models\DeletedModel;
 
@@ -123,4 +124,61 @@ it('rolls back the whole account restoration when a durable inbox row is corrupt
         ->and(NotificationInbox::query()->where('recipient_id', $id)->count())->toBe(0)
         ->and(NotificationInbox::query()->where('recipient_id', $other->getKey())->count())->toBe(0)
         ->and(DB::table('account_inbox_snapshots')->where('id', $manifest['id'])->value('consumed_at'))->toBeNull();
+});
+
+it('keeps complete account inbox lifecycle memory and reads bounded as history grows', function (): void {
+    $reads = 0;
+    $measuring = false;
+
+    DB::listen(static function (QueryExecuted $query) use (&$reads, &$measuring): void {
+        if ($measuring && str_starts_with(mb_strtolower(ltrim($query->sql)), 'select')
+            && (str_contains($query->sql, 'notification_inboxes') || str_contains($query->sql, 'account_inbox_snapshot_chunks'))) {
+            $reads++;
+        }
+    });
+
+    $measure = static function (int $count) use (&$reads, &$measuring): array {
+        $user = User::factory()->create();
+        $id = (string) $user->getKey();
+
+        for ($index = 0; $index < $count; $index++) {
+            createTestRecord(NotificationInbox::class, [
+                'recipient_type' => $user->getMorphClass(),
+                'recipient_id' => $id,
+                'family' => NotificationFamily::EventUpdate->value,
+                'priority' => NotificationPriority::Normal->value,
+                'trigger' => NotificationTrigger::EventCancelled->value,
+                'title' => 'Retained notification '.$index,
+                'body' => $index.':'.str_repeat('x', 65536),
+            ]);
+        }
+
+        gc_collect_cycles();
+        $reads = 0;
+        $measuring = true;
+        memory_reset_peak_usage();
+        $start = memory_get_usage();
+
+        try {
+            $user->delete();
+            User::restoreDeletedUser($id);
+            $peak = memory_get_peak_usage() - $start;
+        } finally {
+            $measuring = false;
+        }
+
+        expect(NotificationInbox::query()->where('recipient_id', $id)->count())->toBe($count)
+            ->and(NotificationInbox::query()->where('recipient_id', $id)->where('body', ($count - 1).':'.str_repeat('x', 65536))->exists())->toBeTrue();
+
+        return ['reads' => $reads, 'peak' => $peak];
+    };
+
+    $small = $measure(205);
+    $large = $measure(605);
+
+    fwrite(STDOUT, sprintf("\nInbox lifecycle: 205 rows = %d SELECTs, %d peak bytes; 605 rows = %d SELECTs, %d peak bytes\n", $small['reads'], $small['peak'], $large['reads'], $large['peak']));
+
+    expect($small['reads'])->toBeGreaterThan(0)
+        ->and($large['reads'])->toBeLessThanOrEqual($small['reads'] + 20)
+        ->and($large['peak'])->toBeLessThanOrEqual($small['peak'] + 12 * 1024 * 1024);
 });

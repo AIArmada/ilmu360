@@ -435,6 +435,8 @@ it('bounds preference reads independently of notification catalog size and prese
     $triggers = array_fill_keys(array_keys(NotificationCatalog::triggers()), ['enabled' => false]);
     $save = $countReads(fn () => $preferences->save($id, ['families' => $families, 'triggers' => $triggers]));
 
+    fwrite(STDOUT, sprintf("\nPreference SELECTs: cold=%d warm=%d full-save=%d\n", $cold, $warm, $save));
+
     expect($cold)->toBeLessThanOrEqual(4)
         ->and($warm)->toBeLessThanOrEqual(4)
         ->and($save)->toBeLessThanOrEqual(8)
