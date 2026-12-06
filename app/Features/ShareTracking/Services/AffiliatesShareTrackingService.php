@@ -8,12 +8,14 @@ use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
 use AIArmada\Affiliates\Exceptions\SealedIdentityException as PackageSealedIdentityException;
 use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Actions\DisarmAffiliateTracking;
 use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Conversions\Actions\RemoveNonfinancialConversions;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
@@ -23,8 +25,10 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\RevalidateIdentitySeal;
+use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateActivityCredentials;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
@@ -118,6 +122,9 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private VisitTouchpointWriter $visitTouchpoints,
         private CreateGlobalAffiliateIdentity $createGlobalAffiliateIdentity,
         private TouchActivityCredential $touchActivityCredential,
+        private RevokeAffiliateActivityCredentials $revokeActivityCredentials,
+        private DisarmAffiliateTracking $disarmAffiliateTracking,
+        private RemoveNonfinancialConversions $removeNonfinancialConversions,
     ) {}
 
     /**
@@ -1195,19 +1202,21 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             // nonzero money/held counters, including signed reversal legs)
             // are never deleted by tracking cleanup, and the source facts
             // they reference stay as reward evidence.
+            $affiliate = Affiliate::query()->forOwner($user, includeGlobal: false)->whereKey($affiliate->getKey())->lockForUpdate()->firstOrFail();
+            if (! ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())) {
+                throw new LogicException('Share profile changed during account cleanup.');
+            }
+
             $preservedConversionIds = $this->monetaryConversionIds($affiliate);
             $referencedLinkIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_link_id');
             $referencedAttributionIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_attribution_id');
             $hasFinancialRecords = $preservedConversionIds !== [] || $this->financialObligations->hasNonConversionFinancialRecords((string) $affiliate->getKey());
 
-            $this->revokeGuestCredentials($affiliate);
+            $this->revokeActivityCredentials->handle($affiliate->lifecycleReference());
 
             // Non-monetary conversions only; preserved rows keep their ids,
             // values and payout links untouched.
-            AffiliateConversion::query()
-                ->where('affiliate_id', $affiliate->getKey())
-                ->when($preservedConversionIds !== [], fn ($query) => $query->whereNotIn('id', $preservedConversionIds))
-                ->delete();
+            $this->removeNonfinancialConversions->handle($affiliate->lifecycleReference());
 
             // Attributions referenced by preserved conversions stay: model
             // deletion would null the preserved row's attribution reference.
@@ -1247,7 +1256,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             // disabled and retained cookie capabilities are expired so no
             // new credit can accrue after the owner is gone.
             if ($hasFinancialRecords) {
-                $this->disarmPreservedShareFacts($affiliate, $referencedLinkIds, $referencedAttributionIds);
+                $this->disarmAffiliateTracking->handle($affiliate->lifecycleReference(), expireAttributions: true);
 
                 return;
             }
@@ -1490,45 +1499,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         $touchpoints->delete();
     }
 
-    /**
-     * @param  list<string>  $linkIds
-     * @param  list<string>  $attributionIds
-     */
-    private function disarmPreservedShareFacts(Affiliate $affiliate, array $linkIds, array $attributionIds): void
-    {
-        if ($linkIds !== []) {
-            AffiliateLink::query()
-                ->where('affiliate_id', $affiliate->id)
-                ->whereIn('id', $linkIds)
-                ->whereNull('deactivated_at')
-                ->update(['deactivated_at' => now()]);
-        }
-
-        if ($attributionIds !== []) {
-            AffiliateAttribution::query()
-                ->where('affiliate_id', $affiliate->id)
-                ->whereIn('id', $attributionIds)
-                ->where(function ($query): void {
-                    $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                })
-                ->update(['expires_at' => now()]);
-        }
-    }
-
-    private function revokeGuestCredentials(Affiliate $affiliate): void
-    {
-        $credentials = AffiliateCredential::query()
-            ->where('affiliate_id', $affiliate->id)
-            ->where('status', 'active')
-            ->get();
-
-        foreach ($credentials as $credential) {
-            if (! $credential->forceFill(['status' => 'revoked', 'revoked_at' => now()])->save()) {
-                throw new \RuntimeException('Credential revocation was vetoed.');
-            }
-        }
-    }
-
     private function revokeGuestClaimsForClaimant(User $user): void
     {
         // Claim rows are preserved as permanent revoked ownership records:
@@ -1566,17 +1536,14 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return;
         }
 
-        OwnerContext::withOwner(null, static function () use ($guestIds): void {
-            AffiliateCredential::query()
-                ->globalOnly()
-                ->whereIn('affiliate_id', $guestIds)
-                ->where('status', 'active')
-                ->update(['status' => 'revoked', 'revoked_at' => now()]);
+        OwnerContext::withOwner(null, function () use ($guestIds): void {
+            sort($guestIds);
 
-            AffiliateLink::query()
-                ->whereIn('affiliate_id', $guestIds)
-                ->whereNull('deactivated_at')
-                ->update(['deactivated_at' => now()]);
+            foreach ($guestIds as $guestId) {
+                $reference = new AffiliateLifecycleReference($guestId, null, null);
+                $this->revokeActivityCredentials->handle($reference);
+                $this->disarmAffiliateTracking->handle($reference, expireAttributions: false);
+            }
         });
     }
 
