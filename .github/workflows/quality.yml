@@ -7,12 +7,6 @@ on:
     branches: [main, refactor, develop]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
   workflow_dispatch:
-    inputs:
-      pest-workers:
-        description: 'Experimental Pest workers per shard (1 is the supported default)'
-        type: choice
-        options: ['1', '2', '4']
-        default: '1'
 
 permissions:
   contents: read
@@ -437,6 +431,7 @@ jobs:
             tests/Feature/AiUsageLoggingTest.php \
             tests/Feature/EventMediaExtractionServiceTest.php \
             tests/Feature/AiBudgetPolicyTest.php \
+            tests/Feature/SubmitEventAiExtractionTest.php \
             tests/Feature/Events/EventMediaSeamTest.php \
             tests/Unit/BatchEventIdentifierLookupTest.php \
             tests/Feature/MediaConversionsTest.php \
@@ -493,9 +488,13 @@ jobs:
             tests/Feature/PersonShowEventSaveTest.php
 
       - name: Audit locked Composer dependencies
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: composer audit --locked
 
       - name: Verify production-only Composer installation
+        env:
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
           composer validate --no-check-publish
           composer install --no-dev --no-interaction --no-progress --prefer-dist
@@ -558,13 +557,13 @@ jobs:
       - name: Run balanced Pest shard
         env:
           TEST_SHARD: ${{ matrix.shard }}
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
           SHARD_PLAN: ${{ needs.changes.outputs.shard-plan }}
-          PEST_WORKERS: ${{ inputs.pest-workers || '1' }}
         run: |
           start=$SECONDS
           status=0
-          python3 .github/scripts/test-shards.py run "$TEST_SHARD" "$PEST_WORKERS" "$RUNNER_TEMP/pest-results.xml" || status=$?
-          printf '### Pest shard %s/18\n\n- Workers: %s\n- Elapsed: %s seconds\n- Exit code: %s\n' "$TEST_SHARD" "$PEST_WORKERS" "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          python3 .github/scripts/test-shards.py run "$TEST_SHARD" "$RUNNER_TEMP/pest-results.xml" || status=$?
+          printf '\n- Elapsed: %s seconds\n- Exit code: %s\n' "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
       - name: Upload shard timing data
