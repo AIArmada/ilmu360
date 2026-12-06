@@ -186,7 +186,7 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
             }
 
             $prepared = $this->prepareCheckout->handle(
-                $locked,
+                (string) $locked->getKey(),
                 $ticketType,
                 $buyer,
                 $intent,
