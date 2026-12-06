@@ -1,8 +1,8 @@
 <?php
 
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
-use App\Features\Events\Models\Event;
 use AIArmada\References\Enums\ReferenceType;
+use App\Features\Events\Models\Event;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Features\References\Observers\ReferenceObserver;

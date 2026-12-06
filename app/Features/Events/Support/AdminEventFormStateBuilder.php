@@ -2,14 +2,14 @@
 
 namespace App\Features\Events\Support;
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Prayer\Api\EventPrayerTime;
 use BackedEnum;

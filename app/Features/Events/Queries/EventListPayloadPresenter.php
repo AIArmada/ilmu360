@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Features\Events\Queries;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
-use App\Features\Events\Api\EventFormatPresenter;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
-use App\Features\Discovery\Api\Data\EventListData;
 use AIArmada\Events\Data\EventFormat;
+use App\Features\Discovery\Api\Data\EventListData;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\Data\EventListInstitutionData;
 use App\Features\Events\Queries\Data\EventListPersonData;

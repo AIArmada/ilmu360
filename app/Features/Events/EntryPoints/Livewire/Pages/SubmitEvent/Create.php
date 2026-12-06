@@ -4,13 +4,13 @@ namespace App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent;
 
 use AIArmada\Addressing\Contracts\GooglePlaceDetailsLookup;
 use AIArmada\Addressing\Contracts\GooglePlacePhotoLookup;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Contributions\Api\SubmissionEntityAccess;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventInstitutionQuickAddMapsProof;
 use App\Features\Events\Api\EventInstitutionQuickAddMapsProofStore;

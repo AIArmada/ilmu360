@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Submission;
 
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -11,7 +12,6 @@ use AIArmada\Events\Features\Catalog\States\OccurrenceStatus\Scheduled;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
 use App\Features\Events\Actions\Authoring\SyncEventAssociationsAction;
 use App\Features\Events\Actions\Scheduling\ResolveInstitutionalPrayerSlotGroupAction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Support\EventModel;
 use App\Models\User;

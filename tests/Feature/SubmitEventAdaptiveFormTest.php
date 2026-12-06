@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
@@ -7,10 +9,8 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;

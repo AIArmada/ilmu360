@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Prayer\Api\EventPrayerTime;

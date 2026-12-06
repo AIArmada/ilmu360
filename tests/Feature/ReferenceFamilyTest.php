@@ -1,11 +1,11 @@
 <?php
 
-use App\Features\Discovery\Services\CatalogDispatcher;
 use AIArmada\Events\Data\EventVisibility;
-use App\Features\Events\Api\EventScheduleReads;
-use App\Features\Events\Models\Event;
 use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceType;
+use App\Features\Discovery\Services\CatalogDispatcher;
+use App\Features\Events\Api\EventScheduleReads;
+use App\Features\Events\Models\Event;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use Database\Seeders\LanguageSeeder;

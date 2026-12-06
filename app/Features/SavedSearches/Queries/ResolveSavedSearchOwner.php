@@ -19,7 +19,7 @@ final readonly class ResolveSavedSearchOwner
         private UserMorphType $userMorphType,
     ) {}
 
-    public function resolve(string $ownerType, string $ownerId): Model & Authenticatable
+    public function resolve(string $ownerType, string $ownerId): Model&Authenticatable
     {
         $owner = $ownerType === $this->userMorphType->morphClass() && Str::isUuid($ownerId)
             ? $this->accounts->resolveNotifiable($ownerId)

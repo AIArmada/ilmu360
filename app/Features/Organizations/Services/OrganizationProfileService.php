@@ -9,7 +9,6 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\AddressLifecycle\Queries\PrimaryAddressReader;
 use App\Platform\Models\MorphModelResolver;
 
-
 /**
  * Canonical organization profile reads over the addressing package.
  *

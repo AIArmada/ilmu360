@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\RemoveMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Livewire\Pages\Dashboard\Events\CreateAdvanced;

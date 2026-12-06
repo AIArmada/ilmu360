@@ -2,8 +2,8 @@
 
 namespace App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent;
 
-use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Api\Filament\EventContributionFormContext;
 use App\Features\Events\Api\Filament\EventContributionFormFields;
 use App\Features\Events\Api\Filament\EventContributionFormMode;

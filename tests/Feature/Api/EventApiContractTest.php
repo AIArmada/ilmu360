@@ -1,9 +1,10 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventChangeType;
 use AIArmada\Events\Data\EventFormat;
-use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use AIArmada\Events\Data\EventVisibility;
+use AIArmada\References\Enums\ReferenceType;
+use App\Features\Events\Api\Enums\EventChangeType;
+use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Models\Event;
@@ -12,7 +13,6 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerReference;
-use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use Illuminate\Support\Carbon;

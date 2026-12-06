@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\FilamentEvents\Resources\EventOccurrenceResource;
@@ -9,7 +10,6 @@ use AIArmada\FilamentEvents\Resources\EventSessionResource;
 use AIArmada\FilamentSeating\RelationManagers\SeatMapsRelationManager;
 use AIArmada\FilamentTicketing\RelationManagers\TicketTypesRelationManager;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\CreateEvent;

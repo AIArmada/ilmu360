@@ -1,9 +1,9 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventAgeGroup;
 use AIArmada\Events\Data\EventFormat;
-use App\Features\Events\Api\Enums\EventGenderRestriction;
 use AIArmada\Events\Data\EventVisibility;
+use App\Features\Events\Api\Enums\EventAgeGroup;
+use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\EventMediaExtraction;
 use App\Features\Events\Api\EventMediaExtractionResult;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;

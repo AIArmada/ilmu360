@@ -2,13 +2,12 @@
 
 namespace App\Features\Events\EntryPoints\Http;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Organizations\Models\Organization;
-use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Api\AdvancedEventCreator;
 use App\Features\Events\Api\AdvancedProgramPreparation;
-use AIArmada\Events\Data\EventFormat;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\InstitutionLookup;

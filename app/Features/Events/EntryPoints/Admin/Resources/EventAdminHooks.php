@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\Features\Events\EntryPoints\Admin\Resources;
 
 use AIArmada\Events\Data\EventFormat;
-use App\Features\Events\Api\EventFormatPresenter;
-use App\Features\Events\Api\EventVisibilityPresenter;
-use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
+use App\Features\Events\Api\EventVisibilityPolicy;
+use App\Features\Events\Api\EventVisibilityPresenter;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;
 use App\Features\Prayer\Api\PrayerReference;

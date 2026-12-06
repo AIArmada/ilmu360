@@ -1,9 +1,9 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventAgeGroup;
 use AIArmada\Events\Data\EventFormat;
-use App\Features\Events\Api\Enums\EventGenderRestriction;
 use AIArmada\Events\Data\EventVisibility;
+use App\Features\Events\Api\Enums\EventAgeGroup;
+use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;

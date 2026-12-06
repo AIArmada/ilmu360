@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Submission;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
@@ -13,7 +14,6 @@ use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSu
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\SubmissionValues;

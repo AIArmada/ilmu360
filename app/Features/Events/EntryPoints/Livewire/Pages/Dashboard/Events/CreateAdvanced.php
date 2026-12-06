@@ -3,9 +3,7 @@
 namespace App\Features\Events\EntryPoints\Livewire\Pages\Dashboard\Events;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
-use App\Features\Events\Api\EventFormatPresenter;
-use App\Features\Events\Api\EventVisibilityPresenter;
-use App\Features\Events\Api\EventVisibilityPolicy;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
@@ -15,12 +13,14 @@ use App\Features\Events\Api\AdmissionEventCreator;
 use App\Features\Events\Api\AdvancedBuilderContext;
 use App\Features\Events\Api\AdvancedProgramPreparation;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventCategoryPolicyResolver;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Api\EventTaxonomyCode;
+use App\Features\Events\Api\EventVisibilityPolicy;
+use App\Features\Events\Api\EventVisibilityPresenter;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\Enums\Terms\DomainTermCode;
 use App\Features\Events\Support\SubmissionTimingPolicy;

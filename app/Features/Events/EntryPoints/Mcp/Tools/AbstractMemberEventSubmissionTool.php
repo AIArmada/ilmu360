@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Mcp\Tools;
 
-use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Events\Data\EventFormat;
-use App\Features\Events\Api\Enums\EventGenderRestriction;
 use AIArmada\Events\Data\EventVisibility;
+use App\Features\Events\Api\Enums\EventAgeGroup;
+use App\Features\Events\Api\Enums\EventGenderRestriction;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Platform\Mcp\Tools\Member\AbstractMemberTool;
 use Illuminate\Contracts\JsonSchema\JsonSchema;

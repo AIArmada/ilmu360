@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\EntryPoints\Livewire\Pages;
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
-use App\Features\Events\Api\EventFormatPresenter;
 use AIArmada\Organizations\Models\Organization;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Data\PricingMode;
-use AIArmada\Events\Data\EventFormat;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Membership\Api\OrganizationEventAccessContract;
 use App\Features\Organizations\Api\OrganizationEventCreator;
 use App\Models\User;

@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Actions\Discovery\RefreshOccurrenceDiscoveryAction;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCards;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;

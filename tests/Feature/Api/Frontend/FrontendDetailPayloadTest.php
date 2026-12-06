@@ -369,7 +369,7 @@ it('mirrors the public person page payload for app clients', function () {
         ->and($response->json('data.upcoming_events.0.reference_study_subtitle'))->toBe('Kitab API')
         ->and($response->json('data.upcoming_events.0.event_categories.0.name'))->toBe('Kuliah / Ceramah')
         ->and($response->json('data.upcoming_events.0.event_format'))->toBe('hybrid')
-        ->and($response->json('data.upcoming_events.0.event_format_label'))->toBe(\App\Features\Events\Api\EventFormatPresenter::label(EventFormat::Hybrid))
+        ->and($response->json('data.upcoming_events.0.event_format_label'))->toBe(App\Features\Events\Api\EventFormatPresenter::label(EventFormat::Hybrid))
         ->and($response->json('data.upcoming_events.0.timing_display'))->not->toBeEmpty()
         ->and($response->json('data.upcoming_events.0.location'))->toBe('Dewan Seri API, Mentakab, Temerloh, Pahang')
         ->and($response->json('data.upcoming_events.0.is_remote'))->toBeTrue()

@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Catalog\Models\EventAudienceProfile;
@@ -14,9 +16,7 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;

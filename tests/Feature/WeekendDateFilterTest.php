@@ -1,7 +1,7 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use AIArmada\Events\Data\EventVisibility;
+use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index as EventsIndex;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;

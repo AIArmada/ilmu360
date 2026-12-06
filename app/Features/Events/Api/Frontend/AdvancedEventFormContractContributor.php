@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api\Frontend;
 
-use App\Features\Events\Api\AdvancedBuilderContext;
-use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Events\Data\EventFormat;
-use AIArmada\Events\Data\EventVisibility;
+use App\Features\Events\Api\AdvancedBuilderContext;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Api\RegistrationScope;
 use App\Models\User;
 use App\Platform\Api\Frontend\Contracts\FrontendFormContractContributor;

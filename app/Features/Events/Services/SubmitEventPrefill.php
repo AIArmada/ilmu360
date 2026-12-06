@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Services;
 
-use App\Features\Contributions\Api\SubmissionEntityAccess;
 use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
+use App\Features\Contributions\Api\SubmissionEntityAccess;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;

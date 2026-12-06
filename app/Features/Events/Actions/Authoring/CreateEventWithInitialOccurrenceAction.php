@@ -3,10 +3,10 @@
 namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
 use App\Features\Events\Api\AdvancedEventCreator;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventScheduleInput;

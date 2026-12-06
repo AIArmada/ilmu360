@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Contributions\Services;
 
-use App\Features\Contributions\Api\SubmissionEntityAccess;
 use AIArmada\Events\Data\EventFormat;
+use App\Features\Contributions\Api\SubmissionEntityAccess;
 use App\Features\Events\Api\SubmissionValues;
 use App\Features\Institutions\Api\InstitutionAuthoringCandidates;
 use App\Features\Persons\Api\PersonAuthoringCandidates;

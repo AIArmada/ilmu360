@@ -1,7 +1,7 @@
 <?php
 
-use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use AIArmada\Events\Data\EventFormat;
+use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventDiscoveryFilterSet;

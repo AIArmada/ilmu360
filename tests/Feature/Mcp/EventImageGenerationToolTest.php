@@ -2,13 +2,14 @@
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\ScheduleKind;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Mcp\EventCoverPromptBuilder;
 use App\Features\Events\EntryPoints\Mcp\Prompts\Concerns\BuildsEventImagePrompt;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminCreateEventTool;
@@ -21,7 +22,6 @@ use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Models\Series;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
-use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Mcp\Servers\AdminServer;

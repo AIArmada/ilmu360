@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Features\Events\EntryPoints\Filament\Resources\Events;
 
 use AIArmada\Events\Contracts\EventCloneService;
-use App\Features\Events\Api\EventFormatPresenter;
-use App\Features\Events\Api\EventVisibilityPresenter;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\FilamentEvents\Resources\EventResource as PackageEventResource;
 use AIArmada\Ticketing\Data\PricingMode;
-use AIArmada\Events\Data\EventFormat;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
+use App\Features\Events\Api\EventFormatPresenter;
+use App\Features\Events\Api\EventVisibilityPresenter;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\CreateEvent;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\EditEvent;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\ListEvents;

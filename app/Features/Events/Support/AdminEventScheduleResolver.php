@@ -2,9 +2,9 @@
 
 namespace App\Features\Events\Support;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerLocationData;
 use App\Features\Prayer\Api\PrayerLocationResolver;

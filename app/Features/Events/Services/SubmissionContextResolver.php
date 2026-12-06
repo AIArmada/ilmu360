@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Services;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Contributions\Api\ContributionOrganizer;
 use App\Features\Contributions\Api\SubmissionEntityAccess;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\OrganizerLookup;
 use App\Features\Events\Api\SubmissionTimingContract;
 use App\Features\Events\Api\SubmissionValues;

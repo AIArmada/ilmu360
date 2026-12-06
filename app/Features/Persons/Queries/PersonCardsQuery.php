@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Persons\Queries;
 
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Persons\Api\Data\PersonListData;
 use App\Features\Persons\Api\PersonCards;

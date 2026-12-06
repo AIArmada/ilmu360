@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Queries;
 
-use App\Features\Events\Api\ContributionProjection;
-use App\Features\Events\Api\EventVisibilityPolicy;
-use App\Features\Events\Api\Enums\EventAgeGroup;
 use AIArmada\Events\Data\EventFormat;
+use App\Features\Events\Api\ContributionProjection;
+use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\Series;
 use App\Features\Prayer\Api\EventPrayerTime;

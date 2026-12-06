@@ -2,10 +2,10 @@
 
 namespace Database\Seeders;
 
-use AIArmada\Events\Features\Catalog\Models\EventRole;
 use AIArmada\Events\Data\EventFormat;
-use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use AIArmada\Events\Data\EventVisibility;
+use AIArmada\Events\Features\Catalog\Models\EventRole;
+use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;

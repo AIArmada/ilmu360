@@ -1,8 +1,8 @@
 <?php
 
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceType;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\References\EntryPoints\Filament\Forms\ReferenceFormSchema;
 use App\Features\References\EntryPoints\Filament\Resources\References\Pages\CreateReference;
 use App\Features\References\EntryPoints\Filament\Resources\References\Pages\EditReference;

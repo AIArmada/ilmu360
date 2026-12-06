@@ -3,6 +3,7 @@
 namespace App\Features\Events\Notifications;
 
 use AIArmada\Communications\Enums\NotificationPriority;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use App\Features\Communications\Api\InAppNotificationPayload;
 use App\Features\Communications\Api\NotificationCadence;
@@ -15,7 +16,6 @@ use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Events\Api\Enums\EventChangeType;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Api\EventRegistrationNotifications;
 use App\Features\Events\Contracts\EventReminderNotificationDispatch;

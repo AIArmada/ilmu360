@@ -2,12 +2,11 @@
 
 namespace App\Features\Events\EntryPoints\Http;
 
-use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Events\Data\EventFormat;
+use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\OrganizerResolver;
 use App\Features\Events\Support\SubmitterContactRules;

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Discovery\Services;
 
-use App\Features\Discovery\Api\SearchFilterCatalog;
-use App\Features\Events\Api\EventFormatPresenter;
-use App\Features\Events\Api\Enums\EventAgeGroup;
 use AIArmada\Events\Data\EventFormat;
+use App\Features\Discovery\Api\SearchFilterCatalog;
+use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Prayer\Api\EventPrayerTime;
 
 final readonly class EventSearchFilterCatalog implements SearchFilterCatalog

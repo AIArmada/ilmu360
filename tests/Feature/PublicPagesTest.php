@@ -2,11 +2,12 @@
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Contacting\Enums\ContactMethodType;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -15,7 +16,6 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\EventPrayerTime;
-use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use Database\Seeders\AIArmada\EventRoleSeeder;

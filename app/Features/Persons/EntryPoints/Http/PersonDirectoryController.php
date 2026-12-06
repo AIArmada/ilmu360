@@ -6,9 +6,9 @@ namespace App\Features\Persons\EntryPoints\Http;
 
 use AIArmada\Addressing\Data\AddressLocationData;
 use AIArmada\Addressing\Support\AddressLocationScope;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCollections;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\InstitutionCards;

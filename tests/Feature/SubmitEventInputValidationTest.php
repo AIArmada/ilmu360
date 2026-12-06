@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Catalog\Models\EventAudienceProfile;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
@@ -7,9 +9,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Actions\Submission\ValidateEventSubmissionInputAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Http\SubmitEventRequestHandler;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;

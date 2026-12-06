@@ -3,7 +3,6 @@
 namespace App\Features\Events\EntryPoints\Livewire\Pages;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressFormState;
-use App\Features\Events\Api\EventFormatPresenter;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
@@ -18,6 +17,7 @@ use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Api\InstitutionLookup;

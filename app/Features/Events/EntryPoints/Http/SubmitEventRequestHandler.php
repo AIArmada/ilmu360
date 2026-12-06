@@ -2,10 +2,10 @@
 
 namespace App\Features\Events\EntryPoints\Http;
 
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Events\Actions\Submission\PrepareEventSubmissionAction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventSubmissionCompletion;
 use App\Features\Events\Api\EventSubmissions;
 use App\Features\Events\Api\SubmissionValues;
