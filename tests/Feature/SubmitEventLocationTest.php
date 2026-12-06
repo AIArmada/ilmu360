@@ -1,9 +1,9 @@
 <?php
 
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
@@ -42,7 +42,7 @@ function submitEventLocationFormData(array $overrides = []): array
         'event_date' => now()->addDays(7)->format('Y-m-d'),
         'prayer_time' => 'selepas_maghrib',
         'event_category_ids' => eventCategoryId('kuliah_ceramah'),
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -60,7 +60,7 @@ it('prefills the existing venue when an institution organizer adds a session', f
         'created_by_type' => $this->user->getMorphClass(),
         'created_by_id' => $this->user->getKey(),
         'default_venue_id' => $venue->getKey(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ]);
     $event->setPrimaryOrganizer($institution);
 
@@ -79,7 +79,7 @@ it('preserves a separate location institution when prefilling a session', functi
     $event = Event::factory()->create([
         'institution_id' => $location->getKey(),
         'default_venue_id' => null,
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ]);
     $event->setPrimaryOrganizer($organizer);
 

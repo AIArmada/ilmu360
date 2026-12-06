@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 use Filament\Forms\Components\Select;
@@ -13,8 +13,8 @@ beforeEach(function () {
 
 test('event format can be set to physical', function () {
     Livewire::test(Create::class)
-        ->set('data.event_format', EventFormat::Physical->value)
-        ->assertSet('data.event_format', EventFormat::Physical->value);
+        ->set('data.event_format', EventFormat::InPerson->value)
+        ->assertSet('data.event_format', EventFormat::InPerson->value);
 });
 
 test('event format can be set to online', function () {
@@ -42,7 +42,7 @@ test('community event type forces physical format', function () {
     Livewire::test(Create::class)
         ->set('data.event_format', EventFormat::Online->value)
         ->set('data.event_category_ids', eventCategoryId('komuniti_kebajikan'))
-        ->assertSet('data.event_format', EventFormat::Physical->value);
+        ->assertSet('data.event_format', EventFormat::InPerson->value);
 });
 
 test('non-community event type does not force physical format', function () {
