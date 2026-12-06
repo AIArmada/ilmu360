@@ -8,8 +8,10 @@ use AIArmada\Affiliates\Features\Attribution\Actions\RestoreAttributionHistory;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributionHistory;
 use AIArmada\Affiliates\Features\Conversions\Actions\RestoreNonfinancialConversionHistory;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Queries\ReadConversionHistory;
 use AIArmada\Affiliates\Features\Identity\Actions\RestoreOwnedAffiliateHistory;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateHistoryRow;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
@@ -29,6 +31,8 @@ final readonly class ManageShareTrackingAccountLifecycleAction
         private RestoreOwnedAffiliateHistory $restoreProfile,
         private RestoreAttributionHistory $restoreAttribution,
         private RestoreNonfinancialConversionHistory $restoreConversion,
+        private ReadAttributionHistory $attributionHistory,
+        private ReadConversionHistory $conversionHistory,
     ) {}
 
     /** @return array<string, mixed> */
@@ -36,37 +40,36 @@ final readonly class ManageShareTrackingAccountLifecycleAction
     {
         $user = User::query()->findOrFail($accountId);
 
-        return OwnerContext::withOwner($user, function () use ($user): array {
-            // Canonical owned share records only. An unmarked commercial
-            // profile is never snapshotted, and financial rows are preserved
-            // by non-deletion rather than snapshot replay.
+        $connection = $user->getConnection();
+
+        if ($connection !== (new Affiliate)->getConnection()) {
+            throw new LogicException('Share history capture requires a shared account database connection.');
+        }
+
+        return OwnerContext::withOwner($user, fn (): array => $connection->transaction(function () use ($user): array {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
             $affiliate = Affiliate::query()
                 ->where($config->ownerTypeColumn, $user->getMorphClass())
                 ->where($config->ownerIdColumn, $user->getKey())
-                ->get()
-                ->first(fn (Affiliate $candidate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
-                    $candidate,
-                    $user->getMorphClass(),
-                    (string) $user->getKey(),
-                ));
+                ->whereJsonContains('metadata', ShareTrackingProfile::memberMetadata())
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
 
-            if (! $affiliate instanceof Affiliate) {
+            if (! ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())
+                || ! $affiliate instanceof Affiliate) {
                 return [];
             }
 
+            $reference = $affiliate->lifecycleReference();
+
             return [
                 'affiliate' => $affiliate->getAttributes(),
-                'links' => AffiliateLink::query()->where('affiliate_id', $affiliate->getKey())->get()->map(fn (AffiliateLink $link): array => $link->getAttributes())->all(),
-                'attributions' => AffiliateAttribution::query()->where('affiliate_id', $affiliate->getKey())->get()->map(fn (AffiliateAttribution $attribution): array => $attribution->getAttributes())->all(),
-                'touchpoints' => AffiliateTouchpoint::query()
-                    ->where('affiliate_id', $affiliate->id)
-                    ->get()
-                    ->map(fn (AffiliateTouchpoint $touchpoint): array => $touchpoint->getAttributes())
-                    ->all(),
-                'conversions' => AffiliateConversion::query()->where('affiliate_id', $affiliate->getKey())->get()->map(fn (AffiliateConversion $conversion): array => $conversion->getAttributes())->all(),
+                ...$this->attributionHistory->handle($reference),
+                'conversions' => $this->conversionHistory->handle($reference),
             ];
-        });
+        }));
     }
 
     public function detach(string $accountId): void
@@ -95,8 +98,6 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 return;
             }
 
-            // Marker plus owner match, validated before any write. A foreign
-            // or tampered snapshot is skipped, never force-assigned.
             if (! $this->snapshotAffiliateBelongsToRestoredUser($user, $affiliateAttributes)) {
                 return;
             }
@@ -175,10 +176,6 @@ final readonly class ManageShareTrackingAccountLifecycleAction
         $existing = Affiliate::query()->forOwner($user, includeGlobal: false)->whereKey($id)->lockForUpdate()->first();
 
         if ($existing instanceof Affiliate) {
-            // A retained live finance/profile row is never overwritten from
-            // a stale snapshot. It must still be the restored user's own
-            // marked profile; a foreign row under this id is left untouched
-            // and the share restore stops.
             if (! ShareTrackingProfile::isMarkedMemberForOwner(
                 $existing,
                 $user->getMorphClass(),

@@ -46,6 +46,7 @@ use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\Reports\Models\Report;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
+use App\Features\ShareTracking\Actions\AccountLifecycle\ManageShareTrackingAccountLifecycleAction;
 use App\Models\User;
 use Database\Factories\SavedSearchFactory;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -346,6 +347,37 @@ it('restores a deleted user together with key relationships and child records', 
         'occurred_at' => now(),
     ]);
     $affiliateConversion->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
+
+    $history = app(ManageShareTrackingAccountLifecycleAction::class);
+    $snapshot = $history->snapshot((string) $user->getKey());
+
+    expect($snapshot['affiliate']['id'])->toBe($affiliate->id)
+        ->and(array_column($snapshot['links'], 'id'))->toBe([$affiliateLink->id])
+        ->and(array_column($snapshot['attributions'], 'id'))->toBe([$affiliateAttribution->id])
+        ->and(array_column($snapshot['touchpoints'], 'id'))->toBe([$affiliateTouchpoint->id])
+        ->and(array_column($snapshot['conversions'], 'id'))->toBe([$affiliateConversion->id]);
+
+    foreach ([$affiliateAttribution, $affiliateTouchpoint, $affiliateConversion] as $record) {
+        DB::table($record->getTable())->where('id', $record->getKey())->update(['owner_id' => $otherUser->id]);
+    }
+
+    $scopeEnabled = config('affiliates.owner.enabled');
+    config(['affiliates.owner.enabled' => false]);
+
+    try {
+        $foreignSnapshot = $history->snapshot((string) $user->getKey());
+
+        expect($foreignSnapshot['attributions'])->toBeEmpty()
+            ->and($foreignSnapshot['touchpoints'])->toBeEmpty()
+            ->and($foreignSnapshot['conversions'])->toBeEmpty()
+            ->and(array_column($foreignSnapshot['links'], 'id'))->toBe([$affiliateLink->id]);
+    } finally {
+        config(['affiliates.owner.enabled' => $scopeEnabled]);
+
+        foreach ([$affiliateAttribution, $affiliateTouchpoint, $affiliateConversion] as $record) {
+            DB::table($record->getTable())->where('id', $record->getKey())->update(['owner_id' => $user->id]);
+        }
+    }
 
     $institutionJoinedAt = now()->subDays(5)->startOfSecond();
     $personJoinedAt = now()->subDays(4)->startOfSecond();
