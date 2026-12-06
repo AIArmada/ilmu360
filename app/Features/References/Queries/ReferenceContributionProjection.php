@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace App\Features\References\Queries;
 
 use AIArmada\Contacting\Enums\SocialPlatform;
+use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
+use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Rules\Isbn;
 use App\Features\References\Api\ContributionProjection;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
+use App\Features\References\Api\ReferenceTypePolicy;
 use App\Features\References\Models\Reference;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Validation\Rule;
@@ -30,7 +31,7 @@ final readonly class ReferenceContributionProjection implements ContributionProj
             'fields' => [
                 $this->field('title', 'string', maxLength: 255),
                 $this->field('author_ids', 'array<string>', catalog: route('api.client.catalogs.reference-authors')),
-                $this->field('type', 'string', allowedValues: $this->enumValues(ReferenceType::class)),
+                $this->field('type', 'string', allowedValues: ReferenceTypePolicy::values()),
                 $this->field('parent_id', 'uuid'),
                 $this->field('record_kind', 'string', allowedValues: $this->enumValues(ReferenceRecordKind::class)),
                 $this->field('edition_number', 'integer'),
@@ -66,7 +67,7 @@ final readonly class ReferenceContributionProjection implements ContributionProj
             'title' => ['sometimes', 'string', 'max:255'],
             'author_ids' => ['sometimes', 'nullable', 'array'],
             'author_ids.*' => ['uuid', Rule::exists('persons', 'id')->whereIn('status', ['verified', 'pending'])],
-            'type' => ['sometimes', Rule::in($this->enumValues(ReferenceType::class))],
+            'type' => ['sometimes', Rule::in(ReferenceTypePolicy::values())],
             'parent_id' => ['nullable', 'uuid', Rule::exists('references', 'id')->where('type', ReferenceType::Book->value)->whereIn('record_kind', ['work', 'edition'])],
             'record_kind' => ['sometimes', Rule::enum(ReferenceRecordKind::class)],
             'edition_number' => ['nullable', 'integer', 'min:1'],
