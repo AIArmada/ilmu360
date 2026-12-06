@@ -31,3 +31,16 @@ jobs:
 
           echo '=== SLUG REDIRECT PACKAGE CUTOVER ==='
           git grep -n -F -e 'App\Features\SlugRedirects\Models\SlugRedirect' -e 'App\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction' -e 'App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction' -e 'PrepareSlugRedirectInputAction' -- app database tests config tools || true
+      - name: Setup PHP for exact Pint diagnostics
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+      - name: Produce exact formatter diff
+        run: |
+          composer global require laravel/pint:1.32.3 --no-interaction --no-progress --no-plugins --no-scripts
+          "$(composer global config bin-dir --absolute)/pint" --parallel --quiet
+          echo '=== PINT DIFF START ==='
+          git diff --no-ext-diff --no-color -- app database tests config tools
+          echo '=== PINT DIFF END ==='
