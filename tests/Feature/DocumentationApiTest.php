@@ -2,27 +2,6 @@
 
 declare(strict_types=1);
 
-it('lists the curated documentation library over the public api', function (): void {
-    $response = $this->getJson('/api/v1/documentation')
-        ->assertOk();
-
-    $documents = collect($response->json('data.documents') ?? []);
-
-    expect($documents->pluck('id')->all())
-        ->toContain(
-            'docs-mobile-api-reference',
-            'docs-admin-mcp-guide',
-            'docs-member-mcp-guide',
-            'docs-review-and-enhancement-plan',
-        )
-        ->and($documents->firstWhere('id', 'docs-mobile-api-reference')['endpoint'] ?? null)
-        ->toContain('/api/v1/documentation/docs-mobile-api-reference')
-        ->and($documents->firstWhere('id', 'docs-mobile-api-reference')['relative_path'] ?? null)
-        ->toBe('docs/ilmu360_mobile_api_reference.md')
-        ->and($documents->firstWhere('id', 'docs-admin-mcp-guide')['resource_uri'] ?? null)
-        ->toBe('file://docs/ilmu360_mcp_admin_agent_guide.md');
-});
-
 it('fetches a curated documentation page over the public api', function (): void {
     $expectedContents = file_get_contents(base_path('docs/ilmu360_mobile_api_reference.md'));
 

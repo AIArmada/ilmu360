@@ -32,18 +32,35 @@ it('updates event card engagement through the parent without nested components',
 
     $page->call('toggleSave', (string) $event->id)
         ->assertSee('data-save-state="saved"', false);
+    $this->assertDatabaseHas('engagement_bookmarks', [
+        'bookmarker_type' => $user->getMorphClass(),
+        'bookmarker_id' => $user->id,
+        'bookmarkable_type' => $event->getMorphClass(),
+        'bookmarkable_id' => $event->id,
+        'status' => 'active',
+    ]);
     expect(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(1);
 
     $page->call('toggleGoing', (string) $event->id)
         ->assertSee('data-going-state="going"', false);
-    expect($event->goingBy()->forResponder($user)->active()->exists())->toBeTrue();
+    expect($event->goingBy()->forResponder($user)->active()->exists())->toBeTrue()
+        ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(1);
 
     $page->call('toggleSave', (string) $event->id)
         ->assertSee('data-save-state="unsaved"', false)
         ->call('toggleGoing', (string) $event->id)
         ->assertSee('data-going-state="not-going"', false);
 
-    expect(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(0)
+    $this->assertDatabaseMissing('engagement_bookmarks', [
+        'bookmarker_type' => $user->getMorphClass(),
+        'bookmarker_id' => $user->id,
+        'bookmarkable_type' => $event->getMorphClass(),
+        'bookmarkable_id' => $event->id,
+        'status' => 'active',
+    ]);
+
+    expect($event->goingBy()->forResponder($user)->active()->exists())->toBeFalse()
+        ->and(app(UpdateEngagementCountersAction::class)->countBookmarks($event))->toBe(0)
         ->and(app(UpdateEngagementCountersAction::class)->countResponses($event, 'going'))->toBe(0);
 });
 
@@ -80,4 +97,6 @@ it('redirects guest card actions to login with the original listing', function (
     Livewire::test('pages.events.index')
         ->call($action, (string) $event->id)
         ->assertRedirect(route('login', ['redirect' => route('events.index', absolute: false)]));
+
+    expect($event->goingBy()->active()->exists())->toBeFalse();
 })->with(['toggleSave', 'toggleGoing']);

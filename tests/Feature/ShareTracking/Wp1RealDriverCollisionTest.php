@@ -10,7 +10,7 @@ declare(strict_types=1);
 // for the winner requery. These tests prove that construct through the
 // actual public workflow - AffiliatesShareTrackingService::createOrReuseLink with
 // persisted User fixtures - on worker-namespaced databases built from the
-// 11.4 fixtures. If the application creation fix were deleted, the
+// PostgreSQL 19 fixture. If the application creation fix were deleted, the
 // collision case would poison the PostgreSQL outer transaction (25P02)
 // and the race case would fail or duplicate: no copied closure can pass
 // these tests.

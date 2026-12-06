@@ -87,7 +87,8 @@ it('supports concurrent cold PostgreSQL fixture initialization', function (): vo
             expect($process->getExitCode())->toBe(0, 'Fixture worker failed: '.$output.' '.$process->getErrorOutput())
                 ->and($decoded)->toBeArray()
                 ->and($decoded['ok'] ?? false)->toBeTrue()
-                ->and($decoded['drivers'] ?? [])->toBe(['pgsql']);
+                ->and($decoded['drivers'] ?? [])->toBe(['pgsql'])
+                ->and($decoded['server_version'] ?? '')->toStartWith('19.');
         }
     } finally {
         file_put_contents($readyDirectory.'/release', 'ready');

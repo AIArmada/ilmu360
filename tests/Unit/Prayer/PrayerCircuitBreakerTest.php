@@ -88,11 +88,11 @@ it('fails open when the cache store is down', function () {
     expect(app(PrayerCircuitBreaker::class)->allow('jakim'))->toBeTrue()
         ->and(app(PrayerCircuitBreaker::class)->state('jakim'))->toBe(['failures' => 0, 'open' => false]);
 
-    // Recording must not throw either.
     app(PrayerCircuitBreaker::class)->recordFailure('jakim');
     app(PrayerCircuitBreaker::class)->recordSuccess('jakim');
 
-    expect(true)->toBeTrue();
+    expect(app(PrayerCircuitBreaker::class)->allow('jakim'))->toBeTrue()
+        ->and(app(PrayerCircuitBreaker::class)->state('jakim'))->toBe(['failures' => 0, 'open' => false]);
 });
 
 it('opens from an empty database store', function () {

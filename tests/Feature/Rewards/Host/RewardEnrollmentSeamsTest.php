@@ -296,7 +296,7 @@ it('records the web enrollment signal once and never on api enrollment', functio
 
     test()->postJson('/api/v1/rewards/programs/'.$program->getKey().'/enrollments', [
         'version_id' => (string) $apiVersion->getKey(),
-    ])->assertCreated();
+    ])->assertCreated()->assertJsonPath('data.status', 'active');
 
     expect($signals->count())->toBe(1);
 });

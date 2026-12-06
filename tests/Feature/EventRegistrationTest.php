@@ -74,10 +74,11 @@ describe('Event Registration', function () {
 
         expect($registration)->not->toBeNull()
             ->and($registration?->resolvedName())->toBe('Ahmad')
-            ->and($registration?->resolvedEmail())->toBe('ahmad@example.com');
+            ->and($registration?->resolvedEmail())->toBe('ahmad@example.com')
+            ->and(Registration::query()->where('event_id', $event->id)->count())->toBe(1);
     });
 
-    it('prevents duplicate registration', function () {
+    it('allows repeated guest registration with the same contact', function () {
         $event = Event::factory()
             ->has(EventAccessPolicy::factory()->state([
                 'registration_required' => true,
@@ -90,13 +91,11 @@ describe('Event Registration', function () {
                 'published_at' => now(),
             ]);
 
-        // First registration
         $this->postJson(eventRegistrationUrl($event), [
             'name' => 'Ahmad',
             'email' => 'ahmad@example.com',
-        ]);
+        ])->assertCreated();
 
-        // Duplicate (currently allowed — no unique constraint on email)
         $response = $this->postJson(eventRegistrationUrl($event), [
             'name' => 'Ahmad Again',
             'email' => 'ahmad@example.com',
@@ -105,7 +104,7 @@ describe('Event Registration', function () {
         $response->assertCreated();
     });
 
-    it('enforces capacity limits', function () {
+    it('allows ticketless api registration when the access policy capacity is reached', function () {
         $event = Event::factory()
             ->has(EventAccessPolicy::factory()->state([
                 'registration_required' => true,

@@ -7,10 +7,10 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 
 it('reconnects cached database connections that may be missing their PDO instances', function () {
-    $sqliteConnection = $this->createMock(Connection::class);
+    $secondaryConnection = $this->createMock(Connection::class);
     $pgsqlConnection = $this->createMock(Connection::class);
 
-    $sqliteConnection->expects($this->once())
+    $secondaryConnection->expects($this->once())
         ->method('reconnectIfMissingConnection');
 
     $pgsqlConnection->expects($this->once())
@@ -20,7 +20,7 @@ it('reconnects cached database connections that may be missing their PDO instanc
     $databaseManager->expects($this->once())
         ->method('getConnections')
         ->willReturn([
-            'sqlite' => $sqliteConnection,
+            'pgsql_secondary' => $secondaryConnection,
             'pgsql' => $pgsqlConnection,
         ]);
 

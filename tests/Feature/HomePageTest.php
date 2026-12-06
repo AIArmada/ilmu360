@@ -27,24 +27,18 @@ use App\Platform\Location\VisitorCountryResolver;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
-it('displays the homepage successfully', function () {
+it('renders the homepage content and Livewire assets', function () {
     $response = $this->get('/');
 
     $response->assertSuccessful();
     $response->assertSee('Cari');
     $response->assertSee('Majlis');
     $response->assertSee('Ilmu');
-    $response->assertDontSee('Majlis Berdekatan');
-    $response->assertDontSee('grainy-gradients.vercel.app', false);
-});
-
-it('contains livewire components on the homepage', function () {
-    $response = $this->get('/');
-
-    $response->assertSuccessful();
-    // The page should contain Livewire component markers
+    $response->assertSee(__('Hidup Lebih Bermakna.'));
     $response->assertSee('wire:snapshot', false);
     $response->assertSee('livewire.js', false);
+    $response->assertDontSee('Majlis Berdekatan');
+    $response->assertDontSee('grainy-gradients.vercel.app', false);
 });
 
 it('links the homepage saved and attending filters to the majlis listing', function () {

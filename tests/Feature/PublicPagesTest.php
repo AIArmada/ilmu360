@@ -33,7 +33,13 @@ it('loads public index pages', function () {
         ->assertSuccessful()
         ->assertSee('Majlis Ilmu')
         ->assertSee('href="'.route('submit-event.create').'"', false);
-    $this->get(route('events.index'))->assertSuccessful()->assertSee('Majlis Ilmu');
+    $this->get(route('events.index'))
+        ->assertSuccessful()
+        ->assertSee('Majlis Ilmu')
+        ->assertSee(__('Temui majlis ilmu yang'))
+        ->assertSee(__('Circle of Knowledge'))
+        ->assertSee('data-testid="events-index-submit-cta"', false)
+        ->assertSee('href="'.route('submit-event.create').'"', false);
     $this->get(route('institutions.index'))->assertSuccessful()->assertSee('Ilmu & Komuniti');
     $this->get(route('persons.index'))->assertSuccessful()->assertSee(__('Cari ustaz, ustazah'));
     $this->get(route('venues.index'))->assertSuccessful()->assertSee('Majlis Ilmu');
@@ -65,13 +71,6 @@ it('renders the events index loading skeleton inside a full width wrapper', func
     $this->get(route('events.index'))
         ->assertSuccessful()
         ->assertSee('data-testid="events-loading-skeleton" class="w-full"', false);
-});
-
-it('shows the add-event call to action on the events index', function () {
-    $this->get(route('events.index'))
-        ->assertSuccessful()
-        ->assertSee('data-testid="events-index-submit-cta"', false)
-        ->assertSee('href="'.route('submit-event.create').'"', false);
 });
 
 it('shows the reference suggestion call to action on the references index', function () {

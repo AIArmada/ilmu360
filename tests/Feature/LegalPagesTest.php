@@ -7,15 +7,21 @@ use function Pest\Laravel\get;
 it('loads the legal pages', function (): void {
     get(route('privacy'))
         ->assertOk()
+        ->assertSee('rounded-[2rem]', false)
+        ->assertSee('pt-48', false)
         ->assertSee('Notis Privasi')
         ->assertDontSee('admin@ilmu360.com');
 
     get(route('terms'))
         ->assertOk()
-        ->assertSee('Terma Penggunaan');
+        ->assertSee('Terma Penggunaan')
+        ->assertSee('rounded-[2rem]', false)
+        ->assertSee('pt-48', false);
 
     get(route('contact'))
         ->assertOk()
+        ->assertSee('rounded-[2rem]', false)
+        ->assertSee('pt-48', false)
         ->assertSee('Hubungi Kami')
         ->assertSee('Dedahkan alamat email')
         ->assertDontSee('admin@ilmu360.com')
@@ -41,19 +47,6 @@ it('renders the legal pages in English', function (): void {
         ->assertSee('Show email address')
         ->assertDontSee('admin@ilmu360.com')
         ->assertDontSee('youtube.svg');
-});
-
-it('uses the floating menu header on the legal pages', function (): void {
-    collect([
-        route('privacy'),
-        route('terms'),
-        route('contact'),
-    ])->each(function (string $url): void {
-        $this->get($url)
-            ->assertOk()
-            ->assertSee('rounded-[2rem]', false)
-            ->assertSee('pt-48', false);
-    });
 });
 
 it('links the legal pages from the public footer', function (): void {

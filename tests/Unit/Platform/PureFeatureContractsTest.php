@@ -45,14 +45,8 @@ it('keeps corrected cross-feature contracts pure and free of mutable Eloquent ty
     }
 });
 
-it('does not retain the deleted ORM boundary declarations', function (): void {
-    foreach ([
-        'app/Features/Events/Api/Orm/AdminEventModeration.php',
-        'app/Features/Events/Api/Orm/EventRegistrationNotifications.php',
-        'app/Features/Events/Api/Orm/EventOccurrenceDeletionPreflight.php',
-        'app/Features/ShareTracking/Api/Orm/GuestClaimScope.php',
-        'app/Features/ShareTracking/Api/Orm/ShareTrackingAnalytics.php',
-    ] as $oldFile) {
-        expect(file_exists(dirname(__DIR__, 3).'/'.$oldFile))->toBeFalse();
-    }
+it('does not expose cross-feature ORM ports from feature APIs', function (): void {
+    $ports = glob(dirname(__DIR__, 3).'/app/Features/*/Api/Orm', GLOB_ONLYDIR);
+
+    expect($ports === false ? [] : $ports)->toBeEmpty();
 });

@@ -30,6 +30,7 @@ it('refuses emoji with a typed unsupported-text error instead of tofu', function
 
     expect($result->ok)->toBeFalse()
         ->and($result->error)->toBe(ShareCardError::UnsupportedText)
+        ->and(ShareCardError::UnsupportedText->value)->toBe('unsupported_text')
         ->and($result->pngBytes)->toBeNull()
         ->and($result->width)->toBe(1200)
         ->and($result->height)->toBe(630)
@@ -154,11 +155,6 @@ it('keeps the unsupported-text failure contract truthful for future fallback', f
         ->and($result->errorMessage)->toBeString()
         ->and($result->errorMessage)->not->toContain('MARKER-should-never-echo')
         ->and($result->errorMessage)->not->toContain('🎉');
-});
-
-it('pins the unsupported-text error value for future fallback mapping', function (): void {
-    expect(ShareCardError::UnsupportedText->value)->toBe('unsupported_text')
-        ->and(ShareCardError::cases())->toContain(ShareCardError::UnsupportedText);
 });
 
 it('documents refusal instead of tofu in the vendored support policy', function (): void {

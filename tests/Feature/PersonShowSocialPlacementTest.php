@@ -76,7 +76,7 @@ it('does not render the verified tick for an unverified person', function () {
         ->assertDontSee('data-testid="verified-badge"', false);
 });
 
-it('keeps person profile actions side by side on mobile with compact labels', function () {
+it('renders compact profile actions, sharing controls and stable hero totals', function () {
     $person = Person::factory()->create(['status' => 'verified']);
 
     $this->get(route('persons.show', $person))
@@ -85,27 +85,16 @@ it('keeps person profile actions side by side on mobile with compact labels', fu
         ->assertSee('class="sm:hidden">Ikuti</span>', false)
         ->assertSee('class="hidden sm:inline">Ikuti Penceramah</span>', false)
         ->assertSee('class="sm:hidden">Kongsi</span>', false)
-        ->assertSee('class="hidden sm:inline">Kongsi Profil</span>', false);
-});
-
-it('uses Malay labels for the profile share controls', function () {
-    $person = Person::factory()->create(['status' => 'verified']);
-
-    $this->get(route('persons.show', $person))
-        ->assertSuccessful()
+        ->assertSee('class="hidden sm:inline">Kongsi Profil</span>', false)
         ->assertSee('grid grid-cols-2 gap-3', false)
         ->assertSee('Kongsi')
-        ->assertSee(__('Copy Link'));
-});
-
-it('keeps profile update and report actions side by side on mobile', function () {
-    $person = Person::factory()->create(['status' => 'verified']);
-
-    $this->get(route('persons.show', $person))
-        ->assertSuccessful()
+        ->assertSee(__('Copy Link'))
         ->assertSee('grid grid-cols-2 gap-2', false)
         ->assertSee('Cadang Kemaskini')
-        ->assertSee('Lapor');
+        ->assertSee('Lapor')
+        ->assertSee('data-testid="hero-upcoming-total"', false)
+        ->assertSee('data-testid="hero-past-total"', false)
+        ->assertSee('person-share-panel', false);
 });
 
 it('displays public contacts and hides private contacts on person show page', function () {

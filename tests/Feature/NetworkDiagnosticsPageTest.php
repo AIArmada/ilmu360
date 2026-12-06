@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Platform\Diagnostics\NetworkDiagnosticsEnvironment;
 use App\Platform\Diagnostics\NetworkDiagnosticsService;
+use Illuminate\Support\Facades\DB;
 use Mockery\MockInterface;
 
 const NETWORK_DIAGNOSTICS_ENV_KEYS = [
@@ -79,36 +80,39 @@ it('denies access when disabled even if a matching token is supplied', function 
 });
 
 it('reads target database credentials from the raw env file when runtime env values are unavailable', function (): void {
-    $originalDatabaseDefault = config('database.default');
-    $originalSqliteConnection = config('database.connections.sqlite');
+    $connection = DB::connection();
+    expect($connection->getDriverName())->toBe('pgsql')
+        ->and($connection->getConfig('host'))->toBe('127.0.0.1')
+        ->and($connection->getDatabaseName())->toMatch('/^ilmu360_test(?:_test_[0-9]+)?$/');
 
-    config()->set('database.default', 'sqlite');
-    config()->set('database.connections.sqlite', [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-        'foreign_key_constraints' => false,
-    ]);
-
-    $environmentFilePath = bindNetworkDiagnosticsEnvironmentFile(<<<'ENV'
+    $environmentFilePath = bindNetworkDiagnosticsEnvironmentFile(sprintf(
+        <<<'ENV'
 NETWORK_DIAGNOSTICS_ENABLED=true
 NETWORK_DIAGNOSTICS_TOKEN=secret-network-token
+NETWORK_DIAGNOSTICS_SAMPLE_COUNT=1
 NETWORK_DIAGNOSTICS_TARGET_DB_LABEL="Production candidate database"
-NETWORK_DIAGNOSTICS_TARGET_DB_DRIVER=sqlite
-NETWORK_DIAGNOSTICS_TARGET_DB_DATABASE=:memory:
-ENV
-    );
+NETWORK_DIAGNOSTICS_TARGET_DB_DRIVER=pgsql
+NETWORK_DIAGNOSTICS_TARGET_DB_HOST=127.0.0.1
+NETWORK_DIAGNOSTICS_TARGET_DB_PORT=%s
+NETWORK_DIAGNOSTICS_TARGET_DB_DATABASE=%s
+NETWORK_DIAGNOSTICS_TARGET_DB_USERNAME=%s
+NETWORK_DIAGNOSTICS_TARGET_DB_PASSWORD=%s
+ENV,
+        (string) $connection->getConfig('port'),
+        $connection->getDatabaseName(),
+        json_encode((string) $connection->getConfig('username'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+        json_encode((string) $connection->getConfig('password'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES),
+    ));
 
     try {
         $this->withHeader('X-Diagnostics-Token', 'secret-network-token')
             ->get(route('network-diagnostics'))
             ->assertSuccessful()
             ->assertSee('Production candidate database')
+            ->assertSee($connection->getDatabaseName())
             ->assertDontSee('Target database credentials are not configured yet.');
     } finally {
         @unlink($environmentFilePath);
-        config()->set('database.default', $originalDatabaseDefault);
-        config()->set('database.connections.sqlite', $originalSqliteConnection);
     }
 });
 
@@ -222,7 +226,7 @@ function fakeDatabaseDiagnosticsReport(bool $targetConfigured = true): array
             'using_url' => false,
             'network_target' => '127.0.0.1:5432',
             'resolved_ips' => ['127.0.0.1'],
-            'server_version' => 'PostgreSQL 16',
+            'server_version' => 'PostgreSQL 19',
             'summary' => 'Healthy query round-trip latency for most application workloads.',
             'errors' => [],
             'tcp_metric' => fakeMetric('TCP connect', 1.9),
@@ -243,7 +247,7 @@ function fakeDatabaseDiagnosticsReport(bool $targetConfigured = true): array
                 'using_url' => false,
                 'network_target' => '128.199.152.47:5432',
                 'resolved_ips' => ['128.199.152.47'],
-                'server_version' => 'PostgreSQL 16',
+                'server_version' => 'PostgreSQL 19',
                 'summary' => 'Excellent query round-trip latency for database work.',
                 'errors' => [],
                 'tcp_metric' => fakeMetric('TCP connect', 1.4),
