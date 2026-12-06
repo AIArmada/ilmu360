@@ -8,7 +8,6 @@ use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Api\EventVisibilityPresenter;
 use App\Features\Events\Api\EventVisibilityPolicy;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
@@ -49,17 +48,13 @@ final readonly class EventAdminHooks implements AdminResourceHooks
                 'key' => 'visibility',
                 'label' => 'Visibility',
                 'type' => 'select',
-                'options' => collect(EventVisibilityPolicy::cases())->mapWithKeys(
-                    static fn (EventVisibility $visibility): array => [$visibility->value => EventVisibilityPresenter::label($visibility)]
-                )->all(),
+                'options' => EventVisibilityPresenter::options(),
             ],
             [
                 'key' => 'event_format',
                 'label' => 'Event Format',
                 'type' => 'select',
-                'options' => collect(EventFormat::cases())->mapWithKeys(
-                    static fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)]
-                )->all(),
+                'options' => EventFormatPresenter::options(),
             ],
             [
                 'key' => 'event_category_ids',
