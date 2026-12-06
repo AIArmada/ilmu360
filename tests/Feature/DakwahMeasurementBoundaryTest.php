@@ -94,7 +94,7 @@ test('landing browser history remains visible in channel breakdowns without visi
 
     expect($analytics->summaryForAccount($user)['distinct_browsers'])->toBe(1)
         ->and($analytics->providerBreakdownForUser($user)->firstWhere('provider', 'telegram'))->toBe($expected)
-        ->and($analytics->providerBreakdownForLink($linkData)->firstWhere('provider', 'telegram'))->toBe($expected);
+        ->and($analytics->providerBreakdownForLink($user, $linkData)->firstWhere('provider', 'telegram'))->toBe($expected);
 });
 
 function dakwahBoundaryFacts(AffiliateLink $linkedPage, AffiliateLink $factOwner, CarbonInterface $at): AffiliateAttribution
@@ -168,7 +168,7 @@ test('future facts are excluded from user and link measurements even later on th
         'event_submissions' => 0,
         'total_outcomes' => 1,
     ])
-        ->and($analytics->summaryForLink($linkData))->toMatchArray([
+        ->and($analytics->summaryForLink($user, $linkData))->toMatchArray([
             'outbound_shares' => 1,
             'visits' => 1,
             'distinct_browsers' => 1,
@@ -177,14 +177,14 @@ test('future facts are excluded from user and link measurements even later on th
         ])
         ->and($analytics->linksForUser($user)->first()->visitsCount)->toBe(1)
         ->and($analytics->providerBreakdownForUser($user)->sum('visits'))->toBe(1)
-        ->and($analytics->providerBreakdownForLink($linkData)->sum('visits'))->toBe(1)
-        ->and($analytics->dailyPerformanceForLink($linkData, 14, 'UTC')->sum('visits'))->toBe(1)
-        ->and($analytics->dailyPerformanceForLink($linkData, 14, 'UTC')->sum('outcomes'))->toBe(1)
-        ->and($analytics->outcomeBreakdownForLink($linkData)->sum('count'))->toBe(1)
-        ->and($analytics->recentVisitsForLink($linkData))->toHaveCount(1)
-        ->and($analytics->recentOutcomesForLink($linkData))->toHaveCount(1)
+        ->and($analytics->providerBreakdownForLink($user, $linkData)->sum('visits'))->toBe(1)
+        ->and($analytics->dailyPerformanceForLink($user, $linkData, 14, 'UTC')->sum('visits'))->toBe(1)
+        ->and($analytics->dailyPerformanceForLink($user, $linkData, 14, 'UTC')->sum('outcomes'))->toBe(1)
+        ->and($analytics->outcomeBreakdownForLink($user, $linkData)->sum('count'))->toBe(1)
+        ->and($analytics->recentVisitsForLink($user, $linkData))->toHaveCount(1)
+        ->and($analytics->recentOutcomesForLink($user, $linkData))->toHaveCount(1)
         ->and($analytics->recentOutcomesForUser($user))->toHaveCount(1)
-        ->and($analytics->activityWindowForLink($linkData)['last_visit_at']->equalTo(now()->subMinute()))->toBeTrue();
+        ->and($analytics->activityWindowForLink($user, $linkData)['last_visit_at']->equalTo(now()->subMinute()))->toBeTrue();
 })->with([
     'later today' => 1,
     'tomorrow' => 24,
@@ -205,7 +205,7 @@ test('link detail excludes foreign affiliate facts incorrectly pointing at an ow
     $linkData = $analytics->findLinkForUser($user, $link->id);
 
     expect($analytics->summaryForAccount($user)['total_outcomes'])->toBe(0)
-        ->and($analytics->summaryForLink($linkData))->toBe([
+        ->and($analytics->summaryForLink($user, $linkData))->toBe([
             'outbound_shares' => 0,
             'visits' => 0,
             'distinct_browsers' => 0,
@@ -215,13 +215,13 @@ test('link detail excludes foreign affiliate facts incorrectly pointing at an ow
             'event_checkins' => 0,
             'event_submissions' => 0,
         ])
-        ->and($analytics->providerBreakdownForLink($linkData))->toBeEmpty()
-        ->and($analytics->dailyPerformanceForLink($linkData, 14, 'UTC')->sum('visits'))->toBe(0)
-        ->and($analytics->dailyPerformanceForLink($linkData, 14, 'UTC')->sum('outcomes'))->toBe(0)
-        ->and($analytics->outcomeBreakdownForLink($linkData))->toBeEmpty()
-        ->and($analytics->recentVisitsForLink($linkData))->toBeEmpty()
-        ->and($analytics->recentOutcomesForLink($linkData))->toBeEmpty()
-        ->and($analytics->activityWindowForLink($linkData)['latest_activity_at'])->toBeNull();
+        ->and($analytics->providerBreakdownForLink($user, $linkData))->toBeEmpty()
+        ->and($analytics->dailyPerformanceForLink($user, $linkData, 14, 'UTC')->sum('visits'))->toBe(0)
+        ->and($analytics->dailyPerformanceForLink($user, $linkData, 14, 'UTC')->sum('outcomes'))->toBe(0)
+        ->and($analytics->outcomeBreakdownForLink($user, $linkData))->toBeEmpty()
+        ->and($analytics->recentVisitsForLink($user, $linkData))->toBeEmpty()
+        ->and($analytics->recentOutcomesForLink($user, $linkData))->toBeEmpty()
+        ->and($analytics->activityWindowForLink($user, $linkData)['latest_activity_at'])->toBeNull();
 });
 
 test('deactivated links keep their historical detail report readable without creating a replacement link', function (): void {
@@ -240,5 +240,5 @@ test('deactivated links keep their historical detail report readable without cre
 
     expect(AffiliateLink::query()->count())->toBe(1)
         ->and($analytics->summaryForAccount($user)['visits'])->toBe(1)
-        ->and($analytics->summaryForLink($analytics->findLinkForUser($user, $link->id))['signups'])->toBe(1);
+        ->and($analytics->summaryForLink($user, $analytics->findLinkForUser($user, $link->id))['signups'])->toBe(1);
 });

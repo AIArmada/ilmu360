@@ -1418,7 +1418,7 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
 
     expect($eventLinkData)->not->toBeNull();
 
-    $recentVisits = app(ShareTrackingAnalyticsService::class)->recentVisitsForLink($eventLinkData);
+    $recentVisits = app(ShareTrackingAnalyticsService::class)->recentVisitsForLink($this->sharer, $eventLinkData);
     $recentResponses = app(ShareTrackingAnalyticsService::class)->recentOutcomesForUser($this->sharer);
 
     expect($recentVisits->first())->not->toBeNull()
@@ -1683,7 +1683,7 @@ test('link outcome breakdown returns integer counts ordered by volume', function
 
     expect($linkData)->not->toBeNull();
 
-    $breakdown = app(ShareTrackingAnalyticsService::class)->outcomeBreakdownForLink($linkData);
+    $breakdown = app(ShareTrackingAnalyticsService::class)->outcomeBreakdownForLink($this->sharer, $linkData);
 
     expect($breakdown)->toHaveCount(2)
         ->and($breakdown->pluck('outcome_type')->all())->toBe(['event_checkin', 'event_submission'])

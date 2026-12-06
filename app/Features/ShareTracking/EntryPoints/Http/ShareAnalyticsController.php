@@ -131,7 +131,7 @@ class ShareAnalyticsController extends FrontendController
         $shareText = trim(($linkData->titleSnapshot ?: config('app.name')).' - '.config('app.name'));
 
         try {
-            $dailyPerformance = $this->analytics->dailyPerformanceForLink($linkData, 14, $timezone);
+            $dailyPerformance = $this->analytics->dailyPerformanceForLink($user, $linkData, 14, $timezone);
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
@@ -139,14 +139,14 @@ class ShareAnalyticsController extends FrontendController
         return response()->json([
             'data' => [
                 'link' => $this->linkRow($linkData),
-                'summary' => $this->analytics->summaryForLink($linkData),
-                'provider_breakdown' => $this->arrayRows($this->analytics->providerBreakdownForLink($linkData)),
+                'summary' => $this->analytics->summaryForLink($user, $linkData),
+                'provider_breakdown' => $this->arrayRows($this->analytics->providerBreakdownForLink($user, $linkData)),
                 'share_links' => $this->shareTrackingService->redirectLinks($linkData->destinationUrl, $shareText, $linkData->titleSnapshot),
                 'daily_performance' => $this->arrayRows($dailyPerformance),
-                'outcome_breakdown' => $this->arrayRows($this->analytics->outcomeBreakdownForLink($linkData)),
-                'recent_visits' => $this->visitRows($this->analytics->recentVisitsForLink($linkData, 20)),
-                'recent_outcomes' => $this->outcomeRows($this->analytics->recentOutcomesForLink($linkData, 20)),
-                'activity_window' => $this->activityWindowRow($this->analytics->activityWindowForLink($linkData)),
+                'outcome_breakdown' => $this->arrayRows($this->analytics->outcomeBreakdownForLink($user, $linkData)),
+                'recent_visits' => $this->visitRows($this->analytics->recentVisitsForLink($user, $linkData, 20)),
+                'recent_outcomes' => $this->outcomeRows($this->analytics->recentOutcomesForLink($user, $linkData, 20)),
+                'activity_window' => $this->activityWindowRow($this->analytics->activityWindowForLink($user, $linkData)),
             ],
             'meta' => [
                 'measurement' => $this->measurementMeta(),
