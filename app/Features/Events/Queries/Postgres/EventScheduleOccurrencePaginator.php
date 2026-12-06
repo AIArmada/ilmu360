@@ -22,7 +22,6 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
@@ -42,47 +41,6 @@ final readonly class EventScheduleOccurrencePaginator
             $this->filterQueryBuilder->buildPublicEventQuery($query, $filters)
                 ->with($this->scheduleHydrator->scheduleFactRelations()),
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $parentFilters
-     * @param  array<string, mixed>  $timeFilters
-     */
-    public function publicScheduleFactSetForWindow(?string $query, array $parentFilters, array $timeFilters): EventScheduleFactSet
-    {
-        $occurrencesTable = (new EventOccurrence)->getTable();
-        $publicScheduleScope = $this->scheduleHydrator->constrainPublicSchedule(...);
-
-        $events = $this->filterQueryBuilder->buildPublicEventQuery($query, $parentFilters)
-            ->whereHas('occurrences', function (Builder $occurrences) use ($timeFilters, $occurrencesTable): void {
-                $occurrences
-                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
-                $this->applyOccurrenceWindowFilters($occurrences, $timeFilters, $occurrencesTable);
-            })
-            ->with([
-                'timeExpressions',
-                'occurrences' => function (Relation $relation) use ($publicScheduleScope, $timeFilters, $occurrencesTable): void {
-                    $publicScheduleScope($relation);
-                    $this->applyOccurrenceWindowFilters($relation->getQuery(), $timeFilters, $occurrencesTable);
-                    $relation
-                        ->orderBy('starts_at')
-                        ->orderBy('created_at')
-                        ->orderBy('id');
-                },
-                'occurrences.timeExpressions',
-                'occurrences.sessions' => function (Relation $relation) use ($publicScheduleScope): void {
-                    $publicScheduleScope($relation);
-                    $relation
-                        ->orderBy('sort_order')
-                        ->orderBy('starts_at')
-                        ->orderBy('created_at')
-                        ->orderBy('id');
-                },
-                'occurrences.sessions.timeExpressions',
-            ]);
-
-        return $this->collectFactBatches($events);
     }
 
     /** @param Builder<Event> $query */
@@ -451,7 +409,6 @@ final readonly class EventScheduleOccurrencePaginator
         if (
             $timingMode === TimingMode::Absolute->value
             && ($startsTimeFrom !== null || $startsTimeUntil !== null)
-            && $this->filterQueryBuilder->databaseDriver() === 'pgsql'
         ) {
             $timezone = UserDateTimeFormatter::resolveTimezone();
             $localTimeExpression = "to_char(occ.starts_at AT TIME ZONE ?, 'HH24:MI')";

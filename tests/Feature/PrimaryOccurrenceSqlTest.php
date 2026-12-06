@@ -31,3 +31,16 @@ it('uses the supplied event table for dashboard status ordering', function (): v
     expect($query->toSql())->toContain("CASE WHEN custom_events.status IN ('draft', 'pending', 'needs_changes') THEN 0 ELSE 1 END asc")
         ->and(fn () => PrimaryOccurrenceSql::personDashboardStatusPriority('events; select 1'))->toThrow(InvalidArgumentException::class);
 });
+
+it('compiles native PostgreSQL time and grouped submission expressions', function (): void {
+    $grammar = Event::query()->getQuery()->getGrammar();
+
+    expect(PrimaryOccurrenceSql::forOccurrenceUserTime(480)->getValue($grammar))
+        ->toContain("interval '480 minutes'", 'to_char(')
+        ->and(PrimaryOccurrenceSql::forUserTime(-60)->getValue($grammar))
+        ->toContain("interval '-60 minutes'", 'to_char(')
+        ->and(PrimaryOccurrenceSql::forPlannerStartsAt()->getValue($grammar))
+        ->toContain('jsonb_typeof(', "->'public_submission_group'->'key'")
+        ->and(PrimaryOccurrenceSql::forEndInstant()->getValue($grammar))
+        ->toContain("->'public_submission_group'->>'key' is not null");
+});

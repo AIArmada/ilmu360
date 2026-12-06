@@ -171,7 +171,7 @@ class AppServiceProvider extends ServiceProvider
      * Ensure all installed AIArmada package migrations are loaded.
      *
      * Some packages use spatie/laravel-package-tools runsMigrations() which
-     * doesn't reliably register in the test (SQLite) environment. This
+     * doesn't reliably register in the PostgreSQL test environment. This
      * explicitly loads migrations from every installed package directory.
      */
     private function registerPackageMigrations(): void

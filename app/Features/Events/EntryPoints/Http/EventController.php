@@ -40,7 +40,6 @@ use App\Shared\Signals\SignalRecorder;
 use Closure;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\QueryParameter;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -401,7 +400,7 @@ class EventController extends Controller
                 $query->where(function (Builder $searchQuery) use ($searchTerm): void {
                     $searchQuery
                         ->whereLike('title', "%{$searchTerm}%")
-                        ->orWhereRaw($this->descriptionSearchSql(), ["%{$searchTerm}%"]);
+                        ->orWhereRaw("COALESCE(description::text, '') ILIKE ?", ["%{$searchTerm}%"]);
                 });
             }),
             AllowedFilter::callback('prayer_time', function (Builder $query, mixed $value) use ($request): void {
@@ -1232,23 +1231,6 @@ class EventController extends Controller
         $normalized = trim((string) $value);
 
         return $normalized === '' ? null : $normalized;
-    }
-
-    /** @return literal-string */
-    private function descriptionSearchSql(): string
-    {
-        return match ($this->databaseDriver()) {
-            'pgsql' => "COALESCE(description::text, '') ILIKE ?",
-            default => "COALESCE(CAST(description AS TEXT), '') LIKE ?",
-        };
-    }
-
-    private function databaseDriver(): string
-    {
-        /** @var Connection $connection */
-        $connection = Event::query()->getConnection();
-
-        return $connection->getDriverName();
     }
 
     private function userUtcOffsetMinutes(?Request $request = null): int

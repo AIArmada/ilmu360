@@ -33,7 +33,7 @@ return new class extends Migration
     public function enableExtensions(Connection $connection): void
     {
         if ($connection->getDriverName() !== 'pgsql') {
-            return;
+            throw new RuntimeException('PostgreSQL is required.');
         }
 
         if ($connection->pretending()) {

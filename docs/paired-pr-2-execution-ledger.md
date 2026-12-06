@@ -30,3 +30,5 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - W5-I3: host commission adapters delegate to optional Events actions. Deferred reversal still writes the existing exact registration/conversion/order effect receipt; existing feature tests remain. Pin updated to 04c68e94723e2bdaa582d12bc3e9404455ba8167. Verification pending.
 
 - W5-I4/I6: strict canonical pricing default adopted; documented domain combinations and full operational/editorial transition comparison in docs/event-commerce-lifecycle-boundary.md. Retain genuinely distinct host moderation workflow and effects; no state aliases or fallback. Pin 8ef854cc9ccfd4635605fcf93dffad9de04c3488. Verification pending.
+
+- Base sync: three-way recursive tree comparison of creation base 32aa266a135bbb142e5c92c5ca0d0751fb0e008b, target af85e91a12513eb6ff457714af1aeba9055876c5, and branch fe02e8a9a270cd3e08d99936cd71bd7322b26286 found 53 target changes and zero overlapping divergent changes. Adopted all target changes with actual merge parents. Paired Commerce pin d3c4cac8318ea1ea87e48d0d7c14b7c37f37a192. #18 remains unmerged; final dependency synchronization still pending.

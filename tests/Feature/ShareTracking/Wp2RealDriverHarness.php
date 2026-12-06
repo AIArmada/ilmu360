@@ -21,8 +21,8 @@ use Tests\Support\RealDriverFixture;
  * PostgreSQL workers run the full original migration set through the WP1
  * schema entrypoint, which already includes every required table.
  *
- * Guarded test-only worker databases: loopback isolated ports/databases
- * only. Never the live application database (ilmu360 / 127.0.0.1:5432).
+ * Guarded test-only worker databases: private Unix sockets and isolated databases
+ * only. Never the persistent application database.
  */
 final class Wp2RealDriverHarness
 {

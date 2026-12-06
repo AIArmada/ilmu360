@@ -328,7 +328,7 @@ final readonly class SpatialAddressQuery
     /**
      * Join the event's effective venue (default, else selected package primary venue)
      * and institution owner address, using GiST-indexed PostGIS ST_DWithin/ST_Distance
-     * on PostgreSQL when enabled and GeoDistance Haversine on SQLite/fallback.
+     * when PostGIS is enabled and GeoDistance Haversine otherwise.
      *
      * @template TModel of Model
      *

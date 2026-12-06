@@ -36,7 +36,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -1287,13 +1286,7 @@ class Index extends Component
      */
     private function applyProposedDataSearch(Builder $query, string $pattern): void
     {
-        $connection = DB::connection();
-        $query->orWhereRaw(
-            $connection->getDriverName() === 'pgsql'
-                ? "COALESCE(\"proposed_data\"::text, '') ILIKE ?"
-                : "COALESCE(CAST(\"proposed_data\" AS TEXT), '') LIKE ?",
-            [$pattern],
-        );
+        $query->orWhereRaw("COALESCE(\"proposed_data\"::text, '') ILIKE ?", [$pattern]);
     }
 
     /**

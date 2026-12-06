@@ -34,25 +34,10 @@ it('scores candidates using FuzzySearchPolicy and optional short-query token gua
         ->toBe(1.0);
 });
 
-it('applies LIKE candidate patterns on non-postgres drivers', function (): void {
-    config()->set('database.connections.sqlite', ['driver' => 'sqlite', 'database' => ':memory:']);
-    $matcher = new DatabaseFuzzyMatcher;
-
-    $query = $matcher->applyColumnsFilter(
-        Institution::on('sqlite'),
-        ['institutions.name'],
-        'hidayh',
-    );
-
-    expect(strtolower($query->toSql()))->toContain('like')
-        ->and(strtolower($query->toSql()))->not->toContain('word_similarity');
-});
-
 it('applies pg_trgm similarity predicates on pgsql connections', function (): void {
     config()->set('discovery.search.pg_trgm_threshold', 0.31);
 
     $mockConnection = Mockery::mock(Connection::class);
-    $mockConnection->shouldReceive('getDriverName')->andReturn('pgsql');
     $mockConnection->shouldReceive('getTablePrefix')->andReturn('');
     $mockConnection->shouldReceive('getQueryGrammar')->andReturn(new PostgresGrammar($mockConnection));
     $mockConnection->shouldReceive('getPostProcessor')->andReturn(new Illuminate\Database\Query\Processors\PostgresProcessor);

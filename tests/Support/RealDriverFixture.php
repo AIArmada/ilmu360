@@ -57,7 +57,6 @@ final class RealDriverFixture
             $server = $state['server'] ?? null;
             $dataDirectory = self::dataDirectory();
             $binary = $binaries['server'];
-            $port = (int) self::POSTGRES_PORT;
 
             if ($state['leases'] !== []) {
                 if (! is_array($server) || ! (bool) ($server['owned_by_fixture'] ?? false)) {
@@ -66,12 +65,12 @@ final class RealDriverFixture
 
                 self::assertOwnerMarker($binary, $dataDirectory);
 
-                if (! self::listenerIsOpen($port) || ! self::serverProcessMatches($binary, $dataDirectory, self::readServerPid())) {
+                if (! self::listenerIsOpen() || ! self::serverProcessMatches($binary, $dataDirectory, self::readServerPid())) {
                     throw new RuntimeException('The owned PostgreSQL fixture stopped while parallel workers still held leases.');
                 }
             } else {
-                if (self::listenerIsOpen($port)) {
-                    throw new RuntimeException("Port {$port} is occupied by a foreign process; refusing to use or stop it for PostgreSQL tests.");
+                if (self::listenerIsOpen()) {
+                    throw new RuntimeException('The private PostgreSQL socket is occupied by a foreign process; refusing to use or stop it.');
                 }
 
                 self::prepareDataDirectory($binaries, $binary, $dataDirectory);
@@ -120,7 +119,7 @@ final class RealDriverFixture
 
         $config = [
             'driver' => 'pgsql',
-            'host' => '127.0.0.1',
+            'host' => self::socketDirectory(),
             'port' => (int) self::POSTGRES_PORT,
             'database' => self::BASE_DATABASE,
             'username' => self::DATABASE_ROLE,
@@ -129,7 +128,7 @@ final class RealDriverFixture
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => 'prefer',
+            'sslmode' => 'disable',
         ];
         self::guardBaseConfig($config);
 
@@ -145,9 +144,14 @@ final class RealDriverFixture
     public static function guardBaseConfig(array $config): void
     {
         Assert::assertSame('pgsql', (string) ($config['driver'] ?? ''), 'The real-driver fixture supports PostgreSQL only.');
-        Assert::assertSame('127.0.0.1', (string) ($config['host'] ?? ''), 'Isolated fixtures are loopback only.');
-        Assert::assertSame((int) self::POSTGRES_PORT, (int) ($config['port'] ?? 0), 'Refusing a non-isolated database port.');
+        Assert::assertSame(self::socketDirectory(), (string) ($config['host'] ?? ''), 'Isolated fixtures require their private Unix socket.');
+        Assert::assertSame((int) self::POSTGRES_PORT, (int) ($config['port'] ?? 0), 'Refusing a non-isolated database socket port.');
         Assert::assertSame(self::BASE_DATABASE, (string) ($config['database'] ?? ''), 'Refusing a non-isolated database.');
+    }
+
+    public static function socketDirectory(): string
+    {
+        return dirname(self::dataDirectory());
     }
 
     public static function guardWorkerDatabaseName(string $database): void
@@ -189,6 +193,7 @@ final class RealDriverFixture
     {
         $version = (string) $connection->selectOne('select version() as version')->version;
         Assert::assertStringStartsWith('PostgreSQL 19.', $version, 'Expected the isolated PostgreSQL 19 fixture.');
+        Assert::assertSame(1, (int) $connection->scalar('select case when inet_server_addr() is null then 1 else 0 end'), 'Expected a private Unix socket connection.');
     }
 
     public static function createWorkerDatabase(
@@ -326,9 +331,9 @@ final class RealDriverFixture
     private static function startPostgres(array $binaries, string $dataDirectory): void
     {
         $directory = dirname($dataDirectory);
-        $options = '-h 127.0.0.1 -p '.self::POSTGRES_PORT
-            .' -c listen_addresses=127.0.0.1'
-            .' -c unix_socket_directories='.$directory;
+        $options = "-h '' -p ".self::POSTGRES_PORT
+            .' -c unix_socket_directories='.escapeshellarg($directory)
+            .' -c unix_socket_permissions=0700';
         try {
             self::runProcess([
                 $binaries['pg_ctl'],
@@ -352,17 +357,16 @@ final class RealDriverFixture
     private static function waitForServer(string $binary, string $dataDirectory): void
     {
         $deadline = microtime(true) + 30;
-        $port = (int) self::POSTGRES_PORT;
 
         do {
-            if (self::listenerIsOpen($port) && self::serverProcessMatches($binary, $dataDirectory, self::readServerPid())) {
+            if (self::listenerIsOpen() && self::serverProcessMatches($binary, $dataDirectory, self::readServerPid())) {
                 return;
             }
 
             usleep(100_000);
         } while (microtime(true) < $deadline);
 
-        throw new RuntimeException("PostgreSQL did not become ready on 127.0.0.1:{$port}.");
+        throw new RuntimeException('PostgreSQL did not become ready on its private Unix socket.');
     }
 
     /** @param array<string, string> $binaries */
@@ -370,7 +374,7 @@ final class RealDriverFixture
     {
         $arguments = [
             $binaries['psql'],
-            '-h', '127.0.0.1', '-p', self::POSTGRES_PORT,
+            '-h', self::socketDirectory(), '-p', self::POSTGRES_PORT,
             '-U', self::DATABASE_ROLE,
             '-d', 'postgres',
             '-v', 'ON_ERROR_STOP=1',
@@ -387,7 +391,7 @@ final class RealDriverFixture
 
         self::runProcess([
             $binaries['createdb'],
-            '-h', '127.0.0.1', '-p', self::POSTGRES_PORT,
+            '-h', self::socketDirectory(), '-p', self::POSTGRES_PORT,
             '-U', self::DATABASE_ROLE,
             '-O', self::DATABASE_ROLE,
             self::BASE_DATABASE,
@@ -410,8 +414,8 @@ final class RealDriverFixture
 
             if ($pid !== null && self::serverProcessMatches($binary, $dataDirectory, $pid)) {
                 self::stopServer($binaries, $dataDirectory, $binary);
-            } elseif (self::listenerIsOpen((int) self::POSTGRES_PORT)) {
-                throw new RuntimeException('The isolated PostgreSQL port is open but its owner cannot be proven.');
+            } elseif (self::listenerIsOpen()) {
+                throw new RuntimeException('The isolated PostgreSQL socket is open but its owner cannot be proven.');
             } else {
                 self::removeStalePidFile($dataDirectory);
             }
@@ -419,8 +423,8 @@ final class RealDriverFixture
             return;
         }
 
-        if (self::listenerIsOpen((int) self::POSTGRES_PORT)) {
-            throw new RuntimeException('Port 45432 is occupied by a process not owned by this fixture.');
+        if (self::listenerIsOpen()) {
+            throw new RuntimeException('The private PostgreSQL socket is occupied by a process not owned by this fixture.');
         }
 
         if (is_file($dataDirectory.'/postmaster.pid')) {
@@ -438,7 +442,7 @@ final class RealDriverFixture
         $server = $state['server'] ?? null;
 
         if (! is_array($server) || ! (bool) ($server['owned_by_fixture'] ?? false)) {
-            if (self::listenerIsOpen((int) self::POSTGRES_PORT)) {
+            if (self::listenerIsOpen()) {
                 throw new RuntimeException('Refusing to stop a PostgreSQL process without fixture ownership.');
             }
 
@@ -452,8 +456,8 @@ final class RealDriverFixture
 
         if ($pid !== null && self::serverProcessMatches($binary, $dataDirectory, $pid)) {
             self::stopServer($binaries, $dataDirectory, $binary);
-        } elseif (self::listenerIsOpen((int) self::POSTGRES_PORT)) {
-            throw new RuntimeException('The isolated PostgreSQL port is open but its owner cannot be proven.');
+        } elseif (self::listenerIsOpen()) {
+            throw new RuntimeException('The isolated PostgreSQL socket is open but its owner cannot be proven.');
         } else {
             self::removeStalePidFile($dataDirectory);
         }
@@ -472,7 +476,7 @@ final class RealDriverFixture
         $deadline = microtime(true) + 20;
 
         do {
-            if (! self::processExists($pid) && ! self::listenerIsOpen((int) self::POSTGRES_PORT)) {
+            if (! self::processExists($pid) && ! self::listenerIsOpen()) {
                 return;
             }
 
@@ -724,9 +728,10 @@ final class RealDriverFixture
         return $entries !== false && count($entries) > 2;
     }
 
-    private static function listenerIsOpen(int $port): bool
+    private static function listenerIsOpen(): bool
     {
-        $socket = @fsockopen('127.0.0.1', $port, $errorCode, $errorMessage, 0.2);
+        $address = 'unix://'.self::socketDirectory().'/.s.PGSQL.'.self::POSTGRES_PORT;
+        $socket = @stream_socket_client($address, $errorCode, $errorMessage, 0.2);
         if ($socket === false) {
             return false;
         }

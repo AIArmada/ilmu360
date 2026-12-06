@@ -14,7 +14,6 @@ use App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
-use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
 use App\Features\Events\Api\EventScheduleFactSet;
 use App\Features\Events\Api\EventScheduleReads;
@@ -29,7 +28,6 @@ use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Collection;
@@ -81,13 +79,11 @@ final readonly class PublicScheduleDiscoveryService
         $eventFilters['time_scope'] = 'all';
 
         $currentPage = max(1, (int) Paginator::resolveCurrentPage());
-        $hasExpressionFilters = $this->hasExpressionFilters($criteria->filters);
 
         if (
             $criteria->latitude === null
             && $criteria->longitude === null
             && $sort !== 'distance'
-            && ! $hasExpressionFilters
         ) {
             $pageResult = $this->paginateSchedulePageWithOptionalCache(
                 $criteria,
@@ -145,9 +141,7 @@ final readonly class PublicScheduleDiscoveryService
                 ),
             );
         } else {
-            $directFactSet = $hasExpressionFilters
-                ? $this->scheduleFacts->publicScheduleFactSetForWindow($criteria->text, $eventFilters, $criteria->filters)
-                : $this->scheduleFacts->publicScheduleFactSet($criteria->text, $eventFilters);
+            $directFactSet = $this->scheduleFacts->publicScheduleFactSet($criteria->text, $eventFilters);
 
             if ($criteria->text === null || $directFactSet->eventIds !== []) {
                 $factSet = $directFactSet;
@@ -305,22 +299,6 @@ final readonly class PublicScheduleDiscoveryService
         unset($filters['country_id'], $filters['time_scope']);
 
         return $filters === [];
-    }
-
-    /**
-     * @param  array<string, mixed>  $filters
-     */
-    private function hasExpressionFilters(array $filters): bool
-    {
-        $hasTimeRange = filled($filters['starts_time_from'] ?? null) || filled($filters['starts_time_until'] ?? null);
-
-        if (! $hasTimeRange || ($filters['timing_mode'] ?? null) !== TimingMode::Absolute->value) {
-            return false;
-        }
-
-        $connection = Event::query()->getConnection();
-
-        return ! ($connection instanceof Connection) || $connection->getDriverName() !== 'pgsql';
     }
 
     /**

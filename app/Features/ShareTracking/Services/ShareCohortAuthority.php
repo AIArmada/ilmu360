@@ -17,7 +17,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use RuntimeException;
 
 /**
  * Canonical cohort authority: landing → signup → first COMMITTED
@@ -47,8 +46,8 @@ use RuntimeException;
  * Ownership is primary member facts (frozen sharer_user_id) plus
  * actively claimed guest history, matching ShareProfileScope. Until
  * the operator declares a canonical reporting start, cohorts are
- * withheld as not_configured. Reads are bounded per-day aggregates on
- * every driver; no subject-level rows leave.
+ * withheld as not_configured. Reads are bounded per-day aggregates;
+ * no subject-level rows leave.
  */
 final class ShareCohortAuthority
 {
@@ -110,7 +109,7 @@ final class ShareCohortAuthority
             'fraud' => (new AffiliateFraudSignal)->getTable(),
         ];
 
-        $windowEnd = $this->windowEndExpression();
+        $windowEnd = "(u.created_at + INTERVAL '30 days')";
         $asOfString = $asOf->format('Y-m-d H:i:s');
         $startString = $startedAt->format('Y-m-d H:i:s');
         $anchorString = $anchor->format('Y-m-d H:i:s');
@@ -205,16 +204,6 @@ final class ShareCohortAuthority
         ];
     }
 
-    /** @return literal-string */
-    private function windowEndExpression(): string
-    {
-        return match (DB::getDriverName()) {
-            'sqlite' => "datetime(u.created_at, '+30 days')",
-            'pgsql' => "(u.created_at + INTERVAL '30 days')",
-            default => throw new RuntimeException('Cohort maturation supports only sqlite and pgsql drivers.'),
-        };
-    }
-
     /**
      * Claimant morph discriminator for package identity claims. Host
      * claimants are always users; the package itself stays polymorphic.
@@ -225,20 +214,13 @@ final class ShareCohortAuthority
     }
 
     /**
-     * Claimant identity match that survives strict databases: the package
-     * stores the claimant id as text while users.id is a native uuid, so
-     * PostgreSQL needs an explicit cast that SQLite must not see.
+     * Package claimant IDs are text while users.id is a native UUID.
      */
     private static function whereClaimantMatches(Builder $query, string $alias): void
     {
         $query->where("{$alias}.claimant_type", self::hostClaimantType())
-            ->whereIn("{$alias}.id", ShareProfileScope::guestClaims()->select((new AffiliateClaim)->getQualifiedKeyName()));
-
-        if (DB::getDriverName() === 'pgsql') {
-            $query->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
-        } else {
-            $query->whereColumn("{$alias}.claimant_id", 'u.id');
-        }
+            ->whereIn("{$alias}.id", ShareProfileScope::guestClaims()->select((new AffiliateClaim)->getQualifiedKeyName()))
+            ->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
     }
 
     /**

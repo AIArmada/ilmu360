@@ -14,8 +14,8 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 // exactly-one claim key, the single-use capability consume, or the
 // create-or-reuse convergence were deleted, these tests fail.
 //
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
+// Guarded test-only worker databases: private Unix sockets and isolated databases
+// only. Never the persistent application database.
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;

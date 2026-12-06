@@ -36,10 +36,8 @@ final class TestProfile
         $this->started = hrtime(true);
         $events = app('events');
 
-        $events->listen(QueryExecuted::class, function (QueryExecuted $event): void {
-            if ($event->connection->getDriverName() === 'pgsql') {
-                $this->queries++;
-            }
+        $events->listen(QueryExecuted::class, function (): void {
+            $this->queries++;
         });
         $events->listen(MigrationEnded::class, function (): void {
             $this->migrations++;
