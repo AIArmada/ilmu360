@@ -15,7 +15,7 @@
 | I01/F01 | Validate and lock every subject before restoration; reject or explicitly reconcile conflicts atomically; no stale pivots | Implemented; CI pending | All-role subject locks, fail-closed conflicts, regression tests |
 | I02/F01 | Scoped authz restoration must match live memberships/subjects and authorization; bidirectional PostgreSQL races and rollback | Pending | |
 | I03/F02 | Adopt typed Commerce batch preference initialization and save; preserve host policy, query budgets | Implemented; CI pending | Typed batch integration; quantitative host evidence pending |
-| I04/F04 | Integrate bounded full inbox snapshot storage and restore; no credential replay, truncation or legacy format adapters | Pending | |
+| I04/F04 | Integrate bounded full inbox snapshot storage and restore; no credential replay, truncation or legacy format adapters | Implemented; CI pending | Durable ordered chunks, completeness validation, consumed marker, orphan pruning |
 | I05/F05 | Adapt application/Filament presentation consumers as required, no duplicate domain logic | Pending | |
 | I06/F06 | Host query budgets, isolation, deletion/restore and end-to-end regression tests | Pending | |
 | I07 | Exact Commerce pin, migration-policy/architecture verification, full 18-shard Quality and caller inventory | Pending | |
@@ -25,3 +25,5 @@ Read the PR description, AGENTS.md and active guidelines, current branch diff an
 
 ## Implementation checkpoint
 Synchronized refactor 32aa266a135bbb142e5c92c5ca0d0751fb0e008b (merged #14). Adopted candidate Commerce f15ef2aa0e07e019686616919846a1a2ade89422. I01 uses fail-closed atomic restoration rather than discarding stale rows; same-role replay retains live data. I02 scoped authorization policy, independent race tests, I04–I07 remain pending. No local Composer/Pest/static runtime available; exact-head Quality required.
+
+I04: host persists each at-most-100-row batch in account_inbox_snapshot_chunks with a small manifest in deleted_models JSONB. Restoration validates manifest owner, row count, positions, consumes stream within account transaction, deletes chunks and marks consumed for idempotence. Daily orphan cleanup checks exact deleted_models reference, with a one-day grace for standalone captures; no archive is purged while referenced. New schema folded into owning deleted-model base migration; no legacy format or backfill. Full restore, failure, retention and replay tests added. Candidate pin fe46b7d29255ac66e5f3cafb9b7b6afc896cc786. CI required.

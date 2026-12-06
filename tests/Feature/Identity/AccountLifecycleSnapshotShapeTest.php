@@ -79,7 +79,7 @@ it('stores lifecycle state under contributor and authorization keys', function (
         ->and($snapshot['saved_searches']['records'][0]['id'])->toBe($savedSearch->id)
         ->and($snapshot['engagement'])->toHaveKeys(['follows', 'bookmarks', 'responses', 'collection_items'])
         ->and($snapshot['ai'])->toHaveKey('ai_usage_log_ids')
-        ->and($snapshot['communications'])->toHaveKeys(['notification_setting', 'notification_destinations', 'notification_inboxes'])
+        ->and($snapshot['communications'])->toHaveKeys(['notification_setting', 'notification_destinations', 'notification_inbox_snapshot'])
         ->and($snapshot['authorization'])->toHaveKeys(['model_has_roles', 'model_has_permissions'])
         ->and(DB::table('user_prayer_institutions')->where('user_id', $userId)->count())->toBe(1);
 
