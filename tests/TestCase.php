@@ -12,10 +12,13 @@ use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
     private static ?string $databaseResetMode = null;
+
+    private static bool $workerDatabaseVerified = false;
 
     /** @var array<string, bool> */
     private static array $tableExists = [];
@@ -37,6 +40,15 @@ abstract class TestCase extends BaseTestCase
             isset($traits[DatabaseTransactions::class]) => DatabaseTransactions::class,
             default => null,
         };
+
+        $workerDatabase = $_SERVER['ILMU360_CI_WORKER_DATABASE'] ?? null;
+        if ($mode !== null && $workerDatabase !== null && self::$workerDatabaseVerified === false) {
+            if (DB::connection('pgsql')->scalar('select current_database()') !== $workerDatabase) {
+                throw new RuntimeException('The test worker is connected to the wrong PostgreSQL database.');
+            }
+
+            self::$workerDatabaseVerified = true;
+        }
 
         // Truncation and transactional tests share Laravel's migrated flag.
         // Rebuild at a mode boundary so committed rows never leak into rollback tests.
