@@ -27,23 +27,6 @@ it('queues institution reindex when an addressable is created for an institution
     Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($institution));
 });
 
-it('queues institution and related event reindex when an addressable is created', function () {
-    $institution = Institution::factory()->create(['status' => 'verified']);
-    $event = Event::factory()->for($institution)->create([
-        'status' => 'approved',
-        'visibility' => 'public',
-        'published_at' => now(),
-    ]);
-
-    syncPrimaryAddressForTest($institution, [
-        'line1' => 'Jalan Event',
-        'country' => 'Malaysia',
-        'country_code' => 'MY',
-    ]);
-
-    Queue::assertPushed(ReconcileSearchIndexJob::class, fn (ReconcileSearchIndexJob $job): bool => $job->targets($institution));
-});
-
 it('queues person reindex when an addressable is created for a person', function () {
     $person = Person::factory()->create(['status' => 'verified']);
 

@@ -17,8 +17,14 @@ beforeEach(function () {
     ]);
 });
 
-test('authenticated user can save an event', function () {
+test('records a save and returns the current saved state', function () {
     Sanctum::actingAs($this->user);
+
+    $this->getJson(route('api.events.me.show', $this->event))
+        ->assertOk()
+        ->assertJsonPath('data.saved.is_saved', false)
+        ->assertJsonPath('data.saved.saves_count', 0)
+        ->assertJsonPath('meta.request_id', fn (string $requestId) => filled($requestId));
 
     $response = $this->putJson(route('api.events.saved.update', $this->event));
 
@@ -35,6 +41,12 @@ test('authenticated user can save an event', function () {
         'bookmarkable_id' => $this->event->id,
         'status' => 'active',
     ]);
+
+    $this->getJson(route('api.events.me.show', $this->event))
+        ->assertOk()
+        ->assertJsonPath('data.saved.is_saved', true)
+        ->assertJsonPath('data.saved.saves_count', 1)
+        ->assertJsonPath('meta.request_id', fn (string $requestId) => filled($requestId));
 });
 
 test('unauthenticated user cannot save an event', function () {
@@ -114,24 +126,6 @@ test('removing a save is idempotent even when it was not set', function () {
         ->assertJsonPath('message', 'Event was not saved.')
         ->assertJsonPath('data.is_saved', false)
         ->assertJsonPath('data.saves_count', 0);
-});
-
-test('event me shows whether the event is saved', function () {
-    Sanctum::actingAs($this->user);
-
-    $this->getJson(route('api.events.me.show', $this->event))
-        ->assertOk()
-        ->assertJsonPath('data.saved.is_saved', false)
-        ->assertJsonPath('data.saved.saves_count', 0)
-        ->assertJsonPath('meta.request_id', fn (string $requestId) => filled($requestId));
-
-    $this->putJson(route('api.events.saved.update', $this->event));
-
-    $this->getJson(route('api.events.me.show', $this->event))
-        ->assertOk()
-        ->assertJsonPath('data.saved.is_saved', true)
-        ->assertJsonPath('data.saved.saves_count', 1)
-        ->assertJsonPath('meta.request_id', fn (string $requestId) => filled($requestId));
 });
 
 test('saving an event recalculates stale saves_count from source rows', function () {

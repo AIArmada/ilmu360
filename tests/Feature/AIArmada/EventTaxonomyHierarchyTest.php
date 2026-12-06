@@ -49,7 +49,17 @@ it('applies activity policies to the new category terms', function (): void {
     expect(app(EventCategoryPolicyResolver::class)->requiresSpeaker([(string) $lecture->getKey()]))
         ->toBeTrue()
         ->and(app(EventCategoryPolicyResolver::class)->requiresPhysicalDelivery([(string) $community->getKey()]))
-        ->toBeTrue();
+        ->toBeTrue()
+        ->and(EventTermPolicy::query()
+            ->where('event_term_id', (string) $lecture->getKey())
+            ->where('policy_code', 'requires_speaker')
+            ->where('is_enabled', true)
+            ->exists())->toBeTrue()
+        ->and(EventTermPolicy::query()
+            ->where('event_term_id', (string) $community->getKey())
+            ->where('policy_code', 'requires_physical_delivery')
+            ->where('is_enabled', true)
+            ->exists())->toBeTrue();
 });
 
 it('validates the flat category IDs before minimizing them', function (): void {
@@ -85,32 +95,6 @@ it('hides an inactive taxonomy from active hierarchy reads', function (): void {
     EventTaxonomy::query()->where('code', 'event_category')->update(['is_active' => false]);
 
     expect(app(EventTaxonomyHierarchy::class)->options('event_category'))->toBeEmpty();
-});
-
-it('seeds policy rows for terms with requires_speaker', function (): void {
-    seed(FoundationSeeder::class);
-
-    $term = EventTerm::query()->where('code', 'kuliah_ceramah')->firstOrFail();
-
-    expect(EventTermPolicy::query()
-        ->where('event_term_id', (string) $term->getKey())
-        ->where('policy_code', 'requires_speaker')
-        ->where('is_enabled', true)
-        ->exists()
-    )->toBeTrue();
-});
-
-it('seeds policy rows for terms with requires_physical_delivery', function (): void {
-    seed(FoundationSeeder::class);
-
-    $term = EventTerm::query()->where('code', 'komuniti_kebajikan')->firstOrFail();
-
-    expect(EventTermPolicy::query()
-        ->where('event_term_id', (string) $term->getKey())
-        ->where('policy_code', 'requires_physical_delivery')
-        ->where('is_enabled', true)
-        ->exists()
-    )->toBeTrue();
 });
 
 it('rejects cross-taxonomy parents through the canonical term writer', function (): void {
