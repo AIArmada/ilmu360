@@ -7,8 +7,10 @@ namespace App\Features\ShareTracking\Services\Analytics;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
@@ -341,7 +343,6 @@ final readonly class AdminShareAnalyticsService
 
         $linkTable = (new AffiliateLink)->getTable();
         $touchpointTable = (new AffiliateTouchpoint)->getTable();
-        $attributionTable = (new AffiliateAttribution)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
         $linksByAffiliate = DB::table($linkTable)
@@ -395,7 +396,7 @@ final readonly class AdminShareAnalyticsService
 
         $topIds = array_values($ranked->map(fn (array $row): string => (string) $row['affiliate']->id)->all());
 
-        $browserCounts = $this->distinctBrowsersByDimension($touchpointTable, $attributionTable, $topIds, $startedAt, $now);
+        $browserCounts = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateActivityMetrics::class)->distinctVisitorsByDimension($topIds, $startedAt, $now));
         $signupsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'signup', $startedAt, $now);
         $registrationsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'event_registration', $startedAt, $now);
 
@@ -476,7 +477,6 @@ final readonly class AdminShareAnalyticsService
 
         $linkTable = (new AffiliateLink)->getTable();
         $touchpointTable = (new AffiliateTouchpoint)->getTable();
-        $attributionTable = (new AffiliateAttribution)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
         $touchpoints = DB::table($touchpointTable)
@@ -516,7 +516,7 @@ final readonly class AdminShareAnalyticsService
             ->get();
 
         $linkIds = array_values($links->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
-        $browserCounts = $this->distinctBrowsersByDimension($touchpointTable, $attributionTable, $affiliateIds, $startedAt, $now, $linkIds);
+        $browserCounts = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateActivityMetrics::class)->distinctVisitorsByDimension($affiliateIds, $startedAt, $now, $linkIds));
         $affiliatesById = $affiliates->keyBy('id');
 
         return array_values($links
@@ -627,54 +627,6 @@ final readonly class AdminShareAnalyticsService
                 ];
             })
             ->all());
-    }
-
-    /**
-     * @param  list<string>  $affiliateIds
-     * @param  list<string>|null  $linkIds
-     * @return array<string, int>
-     */
-    private function distinctBrowsersByDimension(
-        string $touchpointTable,
-        string $attributionTable,
-        array $affiliateIds,
-        CarbonImmutable $startedAt,
-        CarbonImmutable $now,
-        ?array $linkIds = null,
-    ): array {
-        if ($affiliateIds === [] || $linkIds === []) {
-            return [];
-        }
-
-        $dimension = $linkIds === null ? 'affiliate_id' : 'affiliate_link_id';
-        $landingKeys = DB::table($attributionTable)
-            ->select($dimension, 'visitor_key')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('attribution_type', 'landing')
-            ->whereBetween('first_seen_at', [$startedAt, $now])
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
-        $visitKeys = DB::table($touchpointTable)
-            ->select($dimension, 'visitor_key')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('touchpoint_type', 'visit')
-            ->whereBetween('touched_at', [$startedAt, $now])
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
-
-        if ($linkIds !== null) {
-            $landingKeys->whereIn('affiliate_link_id', $linkIds);
-            $visitKeys->whereIn('affiliate_link_id', $linkIds);
-        }
-
-        return DB::query()
-            ->fromSub($landingKeys->union($visitKeys), 'browser_union')
-            ->select($dimension)
-            ->selectRaw('COUNT(*) AS total')
-            ->groupBy($dimension)
-            ->pluck('total', $dimension)
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
     }
 
     /**
