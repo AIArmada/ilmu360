@@ -157,3 +157,5 @@ Commerce is pinned to `7642e5022dd4896d93658996f9c494751b91972c`, adding Postgre
 - User approved database rule correction: prohibit foreign keys and referential cascades; permit business unique indexes. Schema verification now rejects foreign keys on the two affected tables, retains all owner/invitation uniqueness checks, and pins upstream 76d2250617ea5ecc52cee9dc0c2aab18f6755ba6. No forward migrations, backfill or legacy path.
 
 - Synchronized refactor after PR #12 while preserving all 18 shards and automatic worker detection. Commerce candidate 179c8377c9b3b43952d89e352f09445e585010af includes PR #87 consolidation plus extraction-specific regressions. No FK constraints; fresh verification required.
+
+- Exact head bc814eec passed Quality 47624846123 (28 successful, 1 skipped). Updated Commerce pin to afe61b18600e9ed6e350a25a1e6aedc46a7c6b53 after upstream architecture fixes, corrected concurrency fixture and latest main sync. Full consumer verification required on this new revision.
