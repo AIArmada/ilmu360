@@ -430,26 +430,56 @@ function createTestRecord(string $modelClass, array $attributes): Model
 
 function fakeGeneratedImageUpload(string $name = 'image.png', int $width = 1200, int $height = 800): UploadedFile
 {
-    $image = imagecreatetruecolor($width, $height);
-
-    if ($image === false) {
-        throw new RuntimeException('Unable to create image fixture.');
-    }
-
-    $background = imagecolorallocate($image, 24, 90, 160);
-    $overlay = imagecolorallocate($image, 245, 248, 250);
-
-    imagefill($image, 0, 0, $background);
-    imagefilledrectangle(
-        $image,
-        (int) ($width * 0.12),
-        (int) ($height * 0.12),
-        (int) ($width * 0.88),
-        (int) ($height * 0.88),
-        $overlay,
-    );
+    static $encodedImages = [];
 
     $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION)) ?: 'png';
+    $quality = match ($extension) {
+        'jpg', 'jpeg', 'webp' => 90,
+        default => -1,
+    };
+    $key = $extension.':'.$width.':'.$height.':'.$quality;
+
+    if (! isset($encodedImages[$key])) {
+        $image = imagecreatetruecolor($width, $height);
+
+        if ($image === false) {
+            throw new RuntimeException('Unable to create image fixture.');
+        }
+
+        $background = imagecolorallocate($image, 24, 90, 160);
+        $overlay = imagecolorallocate($image, 245, 248, 250);
+
+        imagefill($image, 0, 0, $background);
+        imagefilledrectangle(
+            $image,
+            (int) ($width * 0.12),
+            (int) ($height * 0.12),
+            (int) ($width * 0.88),
+            (int) ($height * 0.88),
+            $overlay,
+        );
+
+        ob_start();
+
+        try {
+            $encoded = match ($extension) {
+                'jpg', 'jpeg' => imagejpeg($image, null, $quality),
+                'gif' => imagegif($image),
+                'webp' => function_exists('imagewebp') && imagewebp($image, null, $quality),
+                default => imagepng($image),
+            };
+            $bytes = ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+
+        if (! $encoded || $bytes === false || $bytes === '') {
+            throw new RuntimeException('Unable to encode image fixture.');
+        }
+
+        $encodedImages[$key] = $bytes;
+    }
+
     $temporaryPath = tempnam(sys_get_temp_dir(), 'ilmu360-test-image-');
 
     if ($temporaryPath === false) {
@@ -458,23 +488,20 @@ function fakeGeneratedImageUpload(string $name = 'image.png', int $width = 1200,
 
     $imagePath = $temporaryPath.'.'.$extension;
 
-    if (! @rename($temporaryPath, $imagePath)) {
-        @unlink($temporaryPath);
+    if (! rename($temporaryPath, $imagePath)) {
+        unlink($temporaryPath);
 
         throw new RuntimeException('Unable to prepare temporary image fixture path.');
     }
 
-    $encoded = match ($extension) {
-        'jpg', 'jpeg' => imagejpeg($image, $imagePath, 90),
-        'gif' => imagegif($image, $imagePath),
-        'webp' => function_exists('imagewebp') && imagewebp($image, $imagePath, 90),
-        default => imagepng($image, $imagePath),
-    };
+    register_shutdown_function(static function () use ($imagePath): void {
+        if (is_file($imagePath)) {
+            unlink($imagePath);
+        }
+    });
 
-    if (! $encoded || ! is_file($imagePath) || filesize($imagePath) === 0) {
-        @unlink($imagePath);
-
-        throw new RuntimeException('Unable to encode image fixture.');
+    if (file_put_contents($imagePath, $encodedImages[$key]) !== strlen($encodedImages[$key])) {
+        throw new RuntimeException('Unable to write image fixture.');
     }
 
     $mimeType = match ($extension) {
