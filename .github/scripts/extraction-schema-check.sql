@@ -77,4 +77,4 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Event locations and ticket seating options must not declare foreign keys';
     END IF;
-END $;
+END $$;
