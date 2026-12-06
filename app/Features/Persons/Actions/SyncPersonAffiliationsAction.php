@@ -173,7 +173,8 @@ final readonly class SyncPersonAffiliationsAction
         );
 
         /** @var Collection<int, array{id: string, name: string, position: ?string, is_primary: bool}> $state */
-        $state = $affiliations->map(static function (Model $affiliation) use ($institutionNames): array {
+        $state = $affiliations
+            ->map(static function (Model $affiliation) use ($institutionNames): array {
                 $institutionId = (string) $affiliation->getAttribute('institution_id');
 
                 return [
