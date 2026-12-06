@@ -191,11 +191,23 @@ def combine_reports(reports, destination):
     ET.ElementTree(combined).write(destination, encoding="utf-8", xml_declaration=True)
 
 
+def available_cpus():
+    if hasattr(os, "sched_getaffinity"):
+        return len(os.sched_getaffinity(0))
+    return os.cpu_count() or 1
+
+
+def worker_count(shard, cpus):
+    if not shard or cpus < 1:
+        raise ValueError("Cannot determine workers for an empty shard or invalid CPU count")
+    return min(len(shard), cpus)
+
+
 def create_worker_database(database):
     container = os.environ.get("POSTGRES_CONTAINER")
     if not container or os.environ.get("DB_DATABASE") != "ilmu360_test":
         raise ValueError("Parallel CI workers require the disposable PostgreSQL service")
-    if not re.fullmatch(r"ilmu360_test_test_[1-4]", database):
+    if not re.fullmatch(r"ilmu360_test_test_[1-9][0-9]*", database):
         raise ValueError("Invalid worker database name")
     subprocess.run(["docker", "exec", container, "psql", "-v", "ON_ERROR_STOP=1",
                     "-U", "postgres", "-d", "ilmu360_test", "-c",
@@ -203,7 +215,7 @@ def create_worker_database(database):
 
 
 def run_workers(shard, weights, workers, destination):
-    assignments = balance(shard, weights, min(workers, len(shard)))
+    assignments = balance(shard, weights, workers)
     configs = []
     with TemporaryDirectory(prefix="ilmu360-pest-") as directory:
         reports = []
@@ -245,9 +257,13 @@ def self_test():
     plan = balance(files, weights)
     assert len(plan) == SHARDS and plan == balance(files, weights)
     for shard in plan:
-        for worker_count in (2, 4):
-            workers = balance(shard, weights, worker_count)
-            validate(workers, shard, worker_count)
+        for cpus in (1, 2, 4, 8, 16):
+            count = worker_count(shard, cpus)
+            workers = balance(shard, weights, count)
+            validate(workers, shard, count)
+    assert worker_count(files, 16) == 16
+    assert worker_count(files[:3], 16) == 3
+    assert available_cpus() >= 1
     totals = [sum(weights[path] for path in shard) for shard in plan]
     assert max(totals) - min(totals) <= max(weights.values())
     assert estimates(files, {}, {})[files[0]] == 5
@@ -284,11 +300,11 @@ def self_test():
         source.write_text('<phpunit><php><env name="DB_DATABASE" value="ilmu360_test" force="true"/>'
                           '<server name="DB_DATABASE" value="ilmu360_test"/></php></phpunit>')
         config = Path(directory) / "worker.xml"
-        worker_configuration(source, config, 2, "ilmu360_test_test_2")
+        worker_configuration(source, config, 12, "ilmu360_test_test_12")
         parsed = ET.parse(config).getroot()
-        assert parsed.find("./php/env[@name='DB_DATABASE']").get("value") == "ilmu360_test_test_2"
-        assert parsed.find("./php/server[@name='TEST_TOKEN']").get("value") == "2"
-        assert parsed.find("./php/server[@name='ILMU360_CI_WORKER_DATABASE']").get("value") == "ilmu360_test_test_2"
+        assert parsed.find("./php/env[@name='DB_DATABASE']").get("value") == "ilmu360_test_test_12"
+        assert parsed.find("./php/server[@name='TEST_TOKEN']").get("value") == "12"
+        assert parsed.find("./php/server[@name='ILMU360_CI_WORKER_DATABASE']").get("value") == "ilmu360_test_test_12"
         assert parsed.find("./php/env[@name='ILMU360_CI_WORKER_DATABASE']").get("force") == "true"
         merged = Path(directory) / "merged.xml"
         combine_reports([Path(directory) / str(i) / "pest-results.xml" for i in range(SHARDS)], merged)
@@ -326,15 +342,21 @@ def main():
         validate(plan, files)
         if set(weights) != set(files) or any(positive(value) is None for value in weights.values()):
             raise ValueError("Invalid shard timing weights")
-        index, workers = map(int, sys.argv[2:4])
-        if not 1 <= index <= SHARDS or workers not in (1, 2, 4):
-            raise ValueError("Invalid shard or worker count")
+        index = int(sys.argv[2])
+        if len(sys.argv) != 4 or not 1 <= index <= SHARDS:
+            raise ValueError("Expected a shard index and JUnit destination")
         shard = plan[index - 1]
-        args = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
-                "--log-junit", sys.argv[4]]
-        print(f"Running {len(shard)} files in shard {index}/{SHARDS} with {workers} worker(s)", flush=True)
+        cpus = available_cpus()
+        workers = worker_count(shard, cpus)
+        destination = sys.argv[3]
+        print(f"Running {len(shard)} files in shard {index}/{SHARDS} with {workers} worker(s) on {cpus} available CPUs", flush=True)
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(summary, "a", encoding="utf-8") as output:
+                print(f"### Pest shard {index}/{SHARDS}\n\n- Workers: {workers} (auto-detected from {cpus} available CPUs)", file=output)
         if workers > 1:
-            sys.exit(run_workers(shard, weights, workers, sys.argv[4]))
+            sys.exit(run_workers(shard, weights, workers, destination))
+        args = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
+                "--log-junit", destination]
         os.execv(args[0], args + shard)
     elif command == "collect":
         timings = collect_reports(sys.argv[2], files)
