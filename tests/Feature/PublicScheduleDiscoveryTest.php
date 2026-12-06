@@ -7,7 +7,7 @@ use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Discovery\Api\EventSearchReader;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
 use App\Features\Events\Api\EventScheduleReads;
@@ -43,7 +43,7 @@ it('lists occurrences with meaningful sessions nested under their occurrence', f
         'visibility' => 'public',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
     ]);
 
     $occurrenceWithoutSessions = $event->occurrences()->firstOrFail();
@@ -168,7 +168,7 @@ it('renders schedule locations whose venue is the package model', function (): v
         'visibility' => 'public',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'institution_id' => null,
         'default_venue_id' => null,
     ]);
@@ -377,7 +377,7 @@ it('does not expose private child schedules or allow cross-parent slug traversal
         // Pin physical so the event carries an institution address and stays
         // inside the default country scope; online events have no location
         // signal and fall outside it.
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
     ]);
     $occurrence = $event->occurrences()->firstOrFail();
     $occurrence->update([

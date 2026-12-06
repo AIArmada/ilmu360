@@ -2,7 +2,7 @@
 
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;

@@ -7,7 +7,7 @@ use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Communications\EntryPoints\Livewire\NotificationsIndex;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;

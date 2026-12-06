@@ -14,9 +14,9 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\OccurrenceSubmissionReviews;
 use App\Features\Events\Api\PublicScheduleSlug;
 use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;
@@ -61,7 +61,7 @@ function publicOccurrenceGroupingPayload(Institution $institution, array $overri
         'event_date' => now()->addDays(8)->toDateString(),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::WomenOnly->value,
         'age_group' => [EventAgeGroup::Adults->value],

@@ -4,9 +4,9 @@ use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -273,7 +273,7 @@ it('renders poster actions on public event detail pages', function () {
         'published_at' => now(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'institution_id' => $institution->id,
     ]);
     $portraitEvent->addMedia(UploadedFile::fake()->image('portrait-poster.jpg', 800, 1200))
@@ -286,7 +286,7 @@ it('renders poster actions on public event detail pages', function () {
         'published_at' => now(),
         'starts_at' => now()->addDays(2),
         'ends_at' => now()->addDays(2)->addHour(),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'institution_id' => $institution->id,
     ]);
     $wideEvent->addMedia(UploadedFile::fake()->image('wide-poster.jpg', 1600, 900))
@@ -319,7 +319,7 @@ it('uses a wide placeholder aspect ratio for public events index cards without p
         'published_at' => now(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'institution_id' => $institution->id,
     ]);
 
@@ -398,7 +398,7 @@ it('shows federal territory event cards on series pages with subdistrict and sta
         'published_at' => now()->subMinute(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'default_venue_id' => $venue->id,
     ]);
 
@@ -421,7 +421,7 @@ it('uses a 16:9 placeholder aspect ratio in the shared series event card partial
         'published_at' => now()->subMinute(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ]);
 
     $html = view('components.pages.series._event-card', [
@@ -459,7 +459,7 @@ it('shows comma-separated location hierarchy text on public events index cards',
         'published_at' => now()->subMinute(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'institution_id' => $institution->id,
     ]);
 
@@ -484,7 +484,7 @@ it('renders the date and event-type badges on public events index cards', functi
         'published_at' => now()->subMinute(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'institution_id' => $institution->id,
     ]);
 
@@ -514,7 +514,7 @@ it('renders the book title on public event and series cards without parentheses'
         'published_at' => now()->subMinute(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ]);
 
     $articleEvent = Event::factory()->create([
@@ -524,7 +524,7 @@ it('renders the book title on public event and series cards without parentheses'
         'published_at' => now()->subMinute(),
         'starts_at' => now()->addDays(2),
         'ends_at' => now()->addDays(2)->addHour(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ]);
 
     $bookReference = Reference::factory()->create([

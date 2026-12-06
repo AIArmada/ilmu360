@@ -8,9 +8,9 @@ use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Livewire\Components\EventFilters;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
@@ -120,7 +120,7 @@ function seedPublicDirectoryPerformanceData(): array
             $event = Event::factory()->create([
                 'status' => 'approved',
                 'visibility' => EventVisibility::Public->value,
-                'delivery_mode' => EventFormat::Physical->value,
+                'delivery_mode' => EventFormat::InPerson->value,
                 'timing_mode' => TimingMode::Absolute->value,
                 'institution_id' => $institutions[$index % $institutions->count()]->getKey(),
                 'default_venue_id' => null,

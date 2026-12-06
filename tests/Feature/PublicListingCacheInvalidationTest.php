@@ -2,10 +2,10 @@
 
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventHomepageStats;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
@@ -137,7 +137,7 @@ it('clears majlis listing cache when event is submitted from public submit form'
             'event_date' => now()->addDays(6)->toDateString(),
             'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
             'event_category_ids' => eventCategoryId('kuliah_ceramah'),
-            'event_format' => EventFormat::Physical->value,
+            'event_format' => EventFormat::InPerson->value,
             'visibility' => EventVisibility::Public->value,
             'gender' => EventGenderRestriction::All->value,
             'age_group' => [EventAgeGroup::AllAges->value],
