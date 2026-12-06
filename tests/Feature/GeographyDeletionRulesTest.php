@@ -1,6 +1,9 @@
 <?php
 
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceMaintenance;
+use AIArmada\Addressing\Features\AddressLifecycle\Api\AddressReferenceReader;
 use App\Features\Institutions\Models\Institution;
+use Illuminate\Validation\ValidationException;
 
 it('allows deleting an unused country record', function () {
     $country = ensureTestMalaysiaCountry();
@@ -10,30 +13,38 @@ it('allows deleting an unused country record', function () {
     $this->assertModelMissing($country);
 });
 
-it('allows deleting a state and orphans its child districts', function () {
+it('rejects deleting a state until its child districts have been removed', function () {
     $country = ensureTestAddressCountry('TL', 'Testland', 'TST', ['UTC'], '999');
     $state = createTestAddressArea('Central State', 1, country: $country);
     $district = createTestAddressArea('Main District', 2, parent: $state, country: $country);
 
-    $state->delete();
+    expect(fn () => $state->delete())->toThrow(ValidationException::class, 'Delete or reassign')
+        ->and($district->fresh()?->parent_id)->toBe($state->getKey());
+    $this->assertModelExists($state);
 
+    expect($district->delete())->toBeTrue()
+        ->and($state->delete())->toBeTrue();
     $this->assertModelMissing($state);
-    expect($district->fresh()?->parent_id)->toBeNull();
+    $this->assertModelMissing($district);
 });
 
-it('allows deleting a district and orphans its child subdistricts', function () {
+it('rejects deleting a district until its child subdistricts have been removed', function () {
     $country = ensureTestAddressCountry('TL', 'Testland', 'TST', ['UTC'], '999');
     $state = createTestAddressArea('Central State', 1, country: $country);
     $district = createTestAddressArea('Main District', 2, parent: $state, country: $country);
     $subdistrict = createTestAddressArea('Mukim One', 3, parent: $district, country: $country);
 
-    $district->delete();
+    expect(fn () => $district->delete())->toThrow(ValidationException::class, 'Delete or reassign')
+        ->and($subdistrict->fresh()?->parent_id)->toBe($district->getKey());
+    $this->assertModelExists($district);
 
+    expect($subdistrict->delete())->toBeTrue()
+        ->and($district->delete())->toBeTrue();
     $this->assertModelMissing($district);
-    expect($subdistrict->fresh()?->parent_id)->toBeNull();
+    $this->assertModelMissing($subdistrict);
 });
 
-it('allows deleting a subdistrict that is still referenced by an address and cascades cleanup', function () {
+it('rejects deleting an address-referenced subdistrict until canonical reference removal', function () {
     $country = ensureTestMalaysiaCountry();
     $geo = createTestPackageGeography('Selangor', 'Petaling', 'Shah Alam', country: $country);
 
@@ -49,8 +60,20 @@ it('allows deleting a subdistrict that is still referenced by an address and cas
     ]);
 
     $subdistrict = $geo['subdistrict'];
-    $subdistrict->delete();
+    $references = app(AddressReferenceReader::class);
+    $key = (string) $subdistrict->getKey();
+    $districtKey = (string) $geo['district']->getKey();
 
+    expect(fn () => $subdistrict->delete())->toThrow(ValidationException::class, 'still referenced')
+        ->and($references->hasAreaReferences($key))->toBeTrue()
+        ->and($references->hasAreaReferences($districtKey))->toBeTrue();
+    $this->assertModelExists($subdistrict);
+
+    app(AddressReferenceMaintenance::class)->clearArea($key);
+
+    expect($references->hasAreaReferences($key))->toBeFalse()
+        ->and($references->hasAreaReferences($districtKey))->toBeTrue()
+        ->and($subdistrict->delete())->toBeTrue();
     $this->assertModelMissing($subdistrict);
 });
 

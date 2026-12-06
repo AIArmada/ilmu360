@@ -154,6 +154,8 @@ it('keeps complete account inbox lifecycle memory and reads bounded as history g
         }
 
         gc_collect_cycles();
+        expect(DB::connection()->logging())->toBeFalse()
+            ->and(config('clockwork.enable'))->toBeFalse();
         $reads = 0;
         $measuring = true;
         memory_reset_peak_usage();
@@ -161,6 +163,8 @@ it('keeps complete account inbox lifecycle memory and reads bounded as history g
 
         try {
             $user->delete();
+            $deletePeak = memory_get_peak_usage() - $start;
+            $afterDelete = memory_get_usage() - $start;
             User::restoreDeletedUser($id);
             $peak = memory_get_peak_usage() - $start;
         } finally {
@@ -170,13 +174,15 @@ it('keeps complete account inbox lifecycle memory and reads bounded as history g
         expect(NotificationInbox::query()->where('recipient_id', $id)->count())->toBe($count)
             ->and(NotificationInbox::query()->where('recipient_id', $id)->where('body', ($count - 1).':'.str_repeat('x', 65536))->exists())->toBeTrue();
 
-        return ['reads' => $reads, 'peak' => $peak];
+        return ['reads' => $reads, 'peak' => $peak, 'delete_peak' => $deletePeak, 'after_delete' => $afterDelete];
     };
 
     $small = $measure(205);
     $large = $measure(605);
 
     fwrite(STDOUT, sprintf("\nInbox lifecycle: 205 rows = %d SELECTs, %d peak bytes; 605 rows = %d SELECTs, %d peak bytes\n", $small['reads'], $small['peak'], $large['reads'], $large['peak']));
+
+    fwrite(STDOUT, sprintf("\nInbox delete phase: 205 rows peak=%d retained=%d; 605 rows peak=%d retained=%d\n", $small['delete_peak'], $small['after_delete'], $large['delete_peak'], $large['after_delete']));
 
     expect($small['reads'])->toBeGreaterThan(0)
         ->and($large['reads'])->toBeLessThanOrEqual($small['reads'] + 20)
