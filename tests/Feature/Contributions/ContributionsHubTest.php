@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
@@ -346,7 +347,7 @@ it('filters and searches report submissions by status, text and record name', fu
         ->assertSee('Alamat salah.')
         ->assertSee('Sudah selesai.');
 
-    expect($open->fresh()->status)->toBe(\AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus::Open);
+    expect($open->fresh()->status)->toBe(ReportStatus::Open);
 });
 
 it('filters event submissions by status group and title search', function (): void {
