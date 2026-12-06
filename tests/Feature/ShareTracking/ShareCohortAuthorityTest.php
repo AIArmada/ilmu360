@@ -303,3 +303,16 @@ it('withholds cohorts before the reporting start', function (): void {
     expect($report['status'])->toBe('not_configured')
         ->and($report['cohorts'])->toBeEmpty();
 });
+
+it('excludes future signups from the current partial cohort week', function (): void {
+    User::factory()->create(['created_at' => CarbonImmutable::parse('2026-06-15T10:00:00Z')]);
+    User::factory()->create(['created_at' => CarbonImmutable::parse('2026-06-17T12:00:01Z')]);
+
+    $report = (new ShareCohortAuthority)->summarize(CarbonImmutable::parse('2026-06-17T12:00:00Z'), 1);
+    $week = $report['cohorts'][0];
+
+    expect($week['cohort_week'])->toBe('2026-06-15')
+        ->and($week['denominator'])->toBe(1)
+        ->and($week['pending'])->toBe(1)
+        ->and($week['first_shares'])->toBeNull();
+});

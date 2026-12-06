@@ -10,8 +10,11 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
+use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -154,8 +157,6 @@ final class ShareCohortAuthority
         for ($i = 0; $i < $weeks; $i++) {
             $weekStart = $cursor->toDateString();
             $weekEnd = $cursor->addDays(6);
-            // The week matures only once its LAST signup matured: a
-            // signup near the week end is never called mature early.
             $mature = $weekEnd->endOfDay()->addDays(self::MATURITY_DAYS)->lessThanOrEqualTo($asOf);
 
             $denominator = 0;
@@ -219,10 +220,11 @@ final class ShareCohortAuthority
      */
     private static function whereClaimantMatches(Builder $query, string $alias): void
     {
-        $query->where("{$alias}.claimant_type", self::hostClaimantType())
-            ->whereIn("{$alias}.id", ShareProfileScope::guestClaims()->select((new AffiliateClaim)->getQualifiedKeyName()));
+        $claimIds = OwnerContext::withOwner(null, static fn (): Builder => app(ReadAffiliateIdentitiesByMetadata::class)
+            ->activeGlobalClaimIdsForType(self::hostClaimantType(), ShareTrackingProfile::guestMetadata()));
 
-        $query->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
+        $query->whereIn("{$alias}.id", $claimIds)
+            ->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
     }
 
     /**
@@ -276,9 +278,7 @@ final class ShareCohortAuthority
                                 ->whereColumn('cl.affiliate_id', 't.affiliate_id')
                                 ->where(static function (Builder $claimant): void {
                                     self::whereClaimantMatches($claimant, 'cl');
-                                })
-                                ->where('cl.status', 'active')
-                                ->whereNull('cl.revoked_at');
+                                });
                         });
                 })
                 ->where('t.touched_at', '>=', DB::raw('u.created_at'))
@@ -316,9 +316,7 @@ final class ShareCohortAuthority
                                 ->whereColumn('cl2.affiliate_id', 'c2.affiliate_id')
                                 ->where(static function (Builder $claimant): void {
                                     self::whereClaimantMatches($claimant, 'cl2');
-                                })
-                                ->where('cl2.status', 'active')
-                                ->whereNull('cl2.revoked_at');
+                                });
                         });
                 })
                 ->where('c2.occurred_at', '>=', DB::raw('u.created_at'))
@@ -360,9 +358,7 @@ final class ShareCohortAuthority
                                             ->whereColumn('clf.affiliate_id', 'cf.affiliate_id')
                                             ->where(static function (Builder $claimant): void {
                                                 self::whereClaimantMatches($claimant, 'clf');
-                                            })
-                                            ->where('clf.status', 'active')
-                                            ->whereNull('clf.revoked_at');
+                                            });
                                     });
                             });
                     })->orWhereExists(static function (Builder $touchpoint) use (
@@ -381,9 +377,7 @@ final class ShareCohortAuthority
                                             ->whereColumn('clt.affiliate_id', 'tf.affiliate_id')
                                             ->where(static function (Builder $claimant): void {
                                                 self::whereClaimantMatches($claimant, 'clt');
-                                            })
-                                            ->where('clt.status', 'active')
-                                            ->whereNull('clt.revoked_at');
+                                            });
                                     });
                             });
                     });
@@ -411,9 +405,7 @@ final class ShareCohortAuthority
                                 ->whereColumn('clr.affiliate_id', 'cr.affiliate_id')
                                 ->where(static function (Builder $claimant): void {
                                     self::whereClaimantMatches($claimant, 'clr');
-                                })
-                                ->where('clr.status', 'active')
-                                ->whereNull('clr.revoked_at');
+                                });
                         });
                 });
         });
@@ -451,9 +443,7 @@ final class ShareCohortAuthority
                                             ->whereColumn('clfn.affiliate_id', 'cfn.affiliate_id')
                                             ->where(static function (Builder $claimant): void {
                                                 self::whereClaimantMatches($claimant, 'clfn');
-                                            })
-                                            ->where('clfn.status', 'active')
-                                            ->whereNull('clfn.revoked_at');
+                                            });
                                     });
                             });
                     })->orWhereExists(static function (Builder $touchpoint) use (
@@ -472,9 +462,7 @@ final class ShareCohortAuthority
                                             ->whereColumn('cltn.affiliate_id', 'tfn.affiliate_id')
                                             ->where(static function (Builder $claimant): void {
                                                 self::whereClaimantMatches($claimant, 'cltn');
-                                            })
-                                            ->where('cltn.status', 'active')
-                                            ->whereNull('cltn.revoked_at');
+                                            });
                                     });
                             });
                     });
