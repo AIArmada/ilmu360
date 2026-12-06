@@ -749,7 +749,7 @@ it('returns enum suggestions for invalid admin MCP dry-run values', function () 
                 'title' => 'AI Feedback Invalid Enum Preview',
                 'event_date' => '2026-06-10',
                 'custom_time' => '8:30 PM',
-                'event_format' => 'physicl',
+                'event_format' => 'in_persn',
             ],
         ])
         ->assertStructuredContent(fn ($json) => $json
@@ -788,7 +788,7 @@ it('returns structured admin MCP validation feedback outside validate-only previ
                 'domain_tag' => $domainTag,
                 'discipline_tag' => $disciplineTag,
             ], [
-                'event_format' => 'physicl',
+                'event_format' => 'in_persn',
             ]),
         ])
         ->assertStructuredContent(fn ($json) => $json
