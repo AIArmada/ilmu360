@@ -4,6 +4,7 @@ namespace App\Features\ShareTracking\EntryPoints\Livewire\Pages;
 
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\ShareTracking\Api\Data\ShareTrackingLinkData;
+use App\Features\ShareTracking\Api\Data\ShareTrackingLinkReport;
 use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingVisitData;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
@@ -23,6 +24,8 @@ class DakwahLinkShow extends Component
 {
     #[Locked]
     public string $linkId;
+
+    private ?ShareTrackingLinkReport $detailReport = null;
 
     public function mount(string $link): void
     {
@@ -62,7 +65,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function summary(): array
     {
-        return $this->analytics()->summaryForLink($this->currentUser(), $this->linkData());
+        return $this->detailReport()->summary;
     }
 
     /**
@@ -82,7 +85,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function providerBreakdown(): Collection
     {
-        return $this->analytics()->providerBreakdownForLink($this->currentUser(), $this->linkData());
+        return $this->detailReport()->providerBreakdown;
     }
 
     /**
@@ -119,7 +122,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function dailyPerformance(): Collection
     {
-        return $this->analytics()->dailyPerformanceForLink($this->currentUser(), $this->linkData(), 14, UserDateTimeFormatter::resolveTimezone());
+        return $this->detailReport()->dailyPerformance;
     }
 
     /**
@@ -128,7 +131,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function outcomeBreakdown(): Collection
     {
-        return $this->analytics()->outcomeBreakdownForLink($this->currentUser(), $this->linkData());
+        return $this->detailReport()->outcomeBreakdown;
     }
 
     /**
@@ -137,7 +140,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function recentVisits(): Collection
     {
-        return $this->analytics()->recentVisitsForLink($this->currentUser(), $this->linkData(), 20);
+        return $this->detailReport()->recentVisits;
     }
 
     /**
@@ -146,7 +149,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function recentOutcomes(): Collection
     {
-        return $this->analytics()->recentOutcomesForLink($this->currentUser(), $this->linkData(), 20);
+        return $this->detailReport()->recentOutcomes;
     }
 
     /**
@@ -160,7 +163,17 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function activityWindow(): array
     {
-        return $this->analytics()->activityWindowForLink($this->currentUser(), $this->linkData());
+        return $this->detailReport()->activityWindow;
+    }
+
+    private function detailReport(): ShareTrackingLinkReport
+    {
+        return $this->detailReport ??= $this->analytics()->linkDetailReport(
+            $this->currentUser(),
+            $this->linkData(),
+            14,
+            UserDateTimeFormatter::resolveTimezone(),
+        );
     }
 
     protected function analytics(): ShareTrackingAnalyticsService
