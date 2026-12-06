@@ -705,7 +705,7 @@
                                             ? $event->delivery_mode
                                             : \AIArmada\Events\Data\EventFormat::tryFrom((string) $event->delivery_mode);
                                         $formatValue = $eventFormat?->value ?? \AIArmada\Events\Data\EventFormat::InPerson->value;
-                                        $formatLabel = $eventFormat?->getLabel() ?? __('Physical');
+                                        $formatLabel = \App\Features\Events\Api\EventFormatPresenter::label($eventFormat) ?? __('Physical');
                                         $scheduleLocation = $primaryOccurrence->locations->first()
                                             ?? $scheduleLeaf->sessions->first()?->locations->first()
                                             ?? $event->primaryLocation;
