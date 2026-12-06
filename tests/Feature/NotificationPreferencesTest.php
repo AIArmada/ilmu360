@@ -411,7 +411,6 @@ it('retains the previous email destination when its replacement is vetoed', func
         ->and($destinations->first()?->address)->toBe('original@example.test');
 });
 
-
 it('bounds preference reads independently of notification catalog size and preserves existing choices', function (): void {
     $user = User::factory()->create();
     $id = (string) $user->getKey();

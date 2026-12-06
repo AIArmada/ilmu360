@@ -94,7 +94,6 @@ it('does not consume another account inbox snapshot', function (): void {
         ->and(DB::table('account_inbox_snapshot_chunks')->where('snapshot_id', $snapshot['notification_inbox_snapshot']['id'])->count())->toBe(1);
 });
 
-
 it('rolls back the whole account restoration when a durable inbox row is corrupt', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();

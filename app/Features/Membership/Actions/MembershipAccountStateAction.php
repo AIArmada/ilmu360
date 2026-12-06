@@ -130,10 +130,12 @@ final readonly class MembershipAccountStateAction
                 || ($row['user_id'] ?? null) !== $accountId
                 || ! is_string($row[$subjectKey] ?? null)
                 || ! Str::isUuid($row[$subjectKey])
-                || ! is_string($row['role'] ?? null)
-                || ! MemberRole::fromSpatieRoleName($row['role']) instanceof MemberRole
                 || array_diff(array_keys($row), [$subjectKey, 'user_id', 'role', 'joined_at', 'created_at', 'updated_at']) !== []) {
                 throw new RuntimeException('Invalid membership restoration row.');
+            }
+
+            if (! is_string($row['role'] ?? null) || ! MemberRole::fromSpatieRoleName($row['role']) instanceof MemberRole) {
+                throw new RuntimeException('Invalid membership restoration role.');
             }
 
             $subjectId = mb_strtolower($row[$subjectKey]);
@@ -176,7 +178,7 @@ final readonly class MembershipAccountStateAction
                 $subjectMembers = $members->get($subjectId, collect());
                 $existing = $subjectMembers->firstWhere('user_id', $accountId);
 
-                if ($row['role'] === $ownerRole && $subjectMembers->contains(static fn (object $member): bool => $member->role === $ownerRole && $member->user_id !== $accountId)) {
+                if ($row['role'] === $ownerRole && $subjectMembers->contains(static fn (object $member): bool => ((array) $member)['role'] === $ownerRole && ((array) $member)['user_id'] !== $accountId)) {
                     throw new RuntimeException('Membership ownership changed after the account was deleted.');
                 }
 

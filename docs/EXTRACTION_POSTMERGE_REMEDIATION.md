@@ -33,3 +33,8 @@ I02: scoped membership restoration now uses the upstream typed policy under auth
 I03/I06: added host catalog-sized cold, warm, and full-save preference SELECT budgets (4/4/8) and verified preservation of disabled choices in assertions. These are unexecuted test assertions, not measured results. Remaining quantitative, race, caller and schema checks are still open. Upstream candidate: 707f756e204e6580eb249b13062564dc51e25ae2.
 
 I04/I07: added full deleted-account transaction rollback regression for corrupted inbox recipient, required the new manifest key (no silent legacy snapshot handling), and synchronized the exact upstream race-test candidate 432ba2b0f19a47de12ff699dfb226a671bdfe11c. Full Quality remains required. I05 consumer adaptation and I06/I07 outstanding measurements, schema validation and verification remain unchecked.
+
+### Follow-up CI remediation
+- Applied concrete Rector/Pint and architecture PHPStan findings. Preserve specific invalid-role error; foreign-account membership snapshots now explicitly fail closed instead of silently ignoring foreign rows, with the existing no-write regression strengthened.
+- Inspected 36 exact-ref Events administration/Filament PHP files; no affected occurrence/registration presentation consumers found. The host EventStatus presentation is independent. Browser smoke and namespace contracts passed on b69f5a00; new exact-head verification is required.
+- Pin Commerce 4f408ffe72ad25b2b4046e2b99a8dbd3b8ab8a55 for the next paired run.

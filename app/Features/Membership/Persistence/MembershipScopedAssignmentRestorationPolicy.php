@@ -29,7 +29,7 @@ final readonly class MembershipScopedAssignmentRestorationPolicy implements Scop
             throw new AuthorizationException('The scoped authorization subject no longer exists.');
         }
 
-        if ($role && MemberRole::fromSpatieRoleName($name) !== null
+        if ($role && MemberRole::fromSpatieRoleName($name) instanceof MemberRole
             && ! $this->memberships->hasRole($actor->id, $type, $subject->id, $name)) {
             throw new AuthorizationException('The scoped membership role no longer matches the current membership.');
         }

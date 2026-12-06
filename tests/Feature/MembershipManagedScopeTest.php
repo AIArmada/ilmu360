@@ -95,7 +95,6 @@ it('restores only assignments with surviving managed scopes and definitions', fu
         ->and(Authz::withScope($survivingScope, fn (): array => $user->getRoleNames()->all(), $user))->toBe(['viewer']);
 });
 
-
 it('rejects a stale mapped membership assignment while preserving current roles', function (): void {
     $user = User::factory()->create();
     $institution = Institution::factory()->create();
