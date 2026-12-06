@@ -1,0 +1,24 @@
+# Extraction post-merge remediation — Ilmu360 progress ledger
+
+## Starting checkpoint (2026-12-07)
+- Base: refactor @ 72c06dba1874ced8698cca1f6722014097eda92e
+- Original upstream: https://github.com/AIArmada/commerce/pull/89, final head afe61b18600e9ed6e350a25a1e6aedc46a7c6b53, merge 5568573d17ebe448375b62770b9b34b671de7f5d; CI 47628760980 green.
+- Original downstream: #10, final head 1e8cca6dd3ed95f2a91efb522c301f8c7a0e838c, merge 939d96323254c72961541c637a7983127ede2dd2; Quality 47628797286 green.
+- Current base .github/commerce-revision: afe61b18600e9ed6e350a25a1e6aedc46a7c6b53. Preserve until a verified upstream candidate is available; no speculative pin.
+- Paired upstream working branch: https://github.com/AIArmada/commerce/tree/fix/extraction-postmerge-remediation
+- Coordination: #14/#96 paired canonical domains; #17/#98 PostgreSQL hard cut. In particular #14 touches EloquentScopedMembershipRoleStore and ownership enforcement; reconcile before finalizing F01. Do not duplicate those PRs.
+- Status: draft handover only. No runtime fix or new test has yet been implemented. Prior CI is historical.
+
+## Work ledger
+| ID | Work | Status | Commit / test evidence |
+| --- | --- | --- | --- |
+| I01/F01 | Validate and lock every subject before restoration; reject or explicitly reconcile conflicts atomically; no stale pivots | Pending | |
+| I02/F01 | Scoped authz restoration must match live memberships/subjects and authorization; bidirectional PostgreSQL races and rollback | Pending | |
+| I03/F02 | Adopt typed Commerce batch preference initialization and save; preserve host policy, query budgets | Pending | |
+| I04/F04 | Integrate bounded full inbox snapshot storage and restore; no credential replay, truncation or legacy format adapters | Pending | |
+| I05/F05 | Adapt application/Filament presentation consumers as required, no duplicate domain logic | Pending | |
+| I06/F06 | Host query budgets, isolation, deletion/restore and end-to-end regression tests | Pending | |
+| I07 | Exact Commerce pin, migration-policy/architecture verification, full 18-shard Quality and caller inventory | Pending | |
+
+## Resume protocol
+Read the PR description, AGENTS.md and active guidelines, current branch diff and this ledger. Verify counterpart and target heads. Reconcile overlapping work without undoing merged changes or changing unrelated packages. Record each item, source, commit SHA, actual tests/CI and measured budgets here. Keep draft until both exact heads pass and the upstream dependency is synchronized. Never merge or deploy without explicit authorization. Do not introduce legacy, backward compatibility, aliases, backfills, unsupported database paths or temporary diagnostic leftovers. Retain this intentional handover record.
