@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches\Actions;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Actions\CreateSavedSearch;
 use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationCadence;
+use AIArmada\CommerceSupport\Features\UserPreferences\Exceptions\SavedSearchQuotaExceeded;
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Features\Discovery\Api\SearchFilterNormalizer;
 use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
-use App\Features\SavedSearches\Models\SavedSearch;
-use App\Shared\Auth\AccountDirectory;
+use App\Features\SavedSearches\Queries\ResolveSavedSearchOwner;
 use App\Shared\Auth\UserMorphType;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -21,11 +22,10 @@ final readonly class CreateSavedSearchAction
 {
     use AsAction;
 
-    public const int MAX_SAVED_SEARCHES_PER_USER = 10;
-
     public function __construct(
         private SearchFilterNormalizer $filterNormalizer,
-        private AccountDirectory $accounts,
+        private ResolveSavedSearchOwner $owners,
+        private CreateSavedSearch $writer,
         private UserMorphType $userMorphType,
     ) {}
 
@@ -48,24 +48,11 @@ final readonly class CreateSavedSearchAction
             'notify' => ['required', Rule::enum(NotificationCadence::class)],
         ])->validate();
 
-        return DB::transaction(function () use ($ownerType, $ownerId, $attributes): SavedSearch {
-            $this->accounts->lockForUpdate($ownerId);
-
-            if (SavedSearch::query()->where('user_type', $ownerType)->where('user_id', $ownerId)->count() >= self::MAX_SAVED_SEARCHES_PER_USER) {
-                throw new SavedSearchLimitReachedException(self::MAX_SAVED_SEARCHES_PER_USER);
-            }
-
-            $savedSearch = SavedSearch::query()->create(array_merge($this->normalizeAttributes($attributes), [
-                'user_type' => $ownerType,
-                'user_id' => $ownerId,
-            ]));
-
-            if (! $savedSearch->exists) {
-                throw new \RuntimeException('Saved search creation was cancelled.');
-            }
-
-            return $savedSearch;
-        });
+        try {
+            return $this->writer->execute($this->owners->resolve($ownerType, $ownerId), $this->normalizeAttributes($attributes));
+        } catch (SavedSearchQuotaExceeded $exception) {
+            throw new SavedSearchLimitReachedException($exception->maximum);
+        }
     }
 
     /**

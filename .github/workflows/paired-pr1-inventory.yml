@@ -25,3 +25,6 @@ jobs:
           git grep -n -E "['\"](physical|jilid|bahagian|medium)['\"]" -- app database resources tests config || true
           echo '=== OWNER SCOPE ==='
           git grep -n -E 'withoutOwnerScope\(|withoutGlobalScope\(' -- app/Features/ShareTracking || true
+
+          echo '=== SAVED SEARCH PACKAGE CUTOVER ==='
+          git grep -n -F -e 'App\Features\SavedSearches\Models\SavedSearch' -e 'SavedSearch::factory(' -e 'MAX_SAVED_SEARCHES_PER_USER' -e 'AssignSavedSearchUserMorphTypeAction' -- app database tests config tools || true
