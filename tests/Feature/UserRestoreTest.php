@@ -1247,9 +1247,8 @@ it('rejects invalid membership restoration roles without restoring any pivots', 
     unset($snapshot['person_members'][0]['role']);
 
     expect(fn () => $action->restore((string) $user->getKey(), $snapshot))
-        ->toThrow(RuntimeException::class, 'Invalid membership restoration role.');
-
-    expect($institution->members()->whereKey($user->getKey())->exists())->toBeFalse()
+        ->toThrow(RuntimeException::class, 'Invalid membership restoration role.')
+        ->and($institution->members()->whereKey($user->getKey())->exists())->toBeFalse()
         ->and($person->members()->whereKey($user->getKey())->exists())->toBeFalse();
 });
 

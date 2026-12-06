@@ -92,7 +92,7 @@ final readonly class MembershipAccountStateAction
                 foreach ($rows as $row) {
                     $role = $row['role'] ?? null;
 
-                    if (! is_string($role) || MemberRole::fromSpatieRoleName($role) === null) {
+                    if (! is_string($role) || ! MemberRole::fromSpatieRoleName($role) instanceof MemberRole) {
                         throw new RuntimeException('Invalid membership restoration role.');
                     }
                 }
