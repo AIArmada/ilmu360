@@ -122,7 +122,15 @@ if (($_SERVER['ILMU360_TEST_SUITE'] ?? null) === '1') {
         $config = $app['config'];
         $connection = $config->get('database.connections.pgsql');
         $connection['url'] = null;
-        $connection['database'] = 'ilmu360_test';
+        $workerDatabase = $_SERVER['ILMU360_CI_WORKER_DATABASE'] ?? null;
+        if ($workerDatabase !== null) {
+            $token = (string) ($_SERVER['TEST_TOKEN'] ?? '');
+            if (preg_match('/^[1-9][0-9]*$/D', $token) !== 1 || $workerDatabase !== 'ilmu360_test_test_'.$token) {
+                throw new RuntimeException('Invalid isolated CI test worker database.');
+            }
+        }
+
+        $connection['database'] = $workerDatabase ?? 'ilmu360_test';
         $connection['host'] = '127.0.0.1';
         $connection['port'] = 5432;
 

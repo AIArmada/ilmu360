@@ -74,9 +74,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -403,20 +401,6 @@ class AppServiceProvider extends ServiceProvider
                 ]);
 
                 return $model;
-            });
-        }
-
-        if ($this->app->runningUnitTests()) {
-            ParallelTesting::setUpProcess(function (int $token): void {
-                if (config('database.default') !== 'pgsql') {
-                    return;
-                }
-
-                $database = "test_test_{$token}";
-
-                config()->set('database.connections.pgsql.database', $database);
-                DB::purge('pgsql');
-                DB::reconnect('pgsql');
             });
         }
     }

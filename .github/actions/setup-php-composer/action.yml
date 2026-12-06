@@ -76,42 +76,60 @@ runs:
         ini-values: memory_limit=-1
         tools: composer:v2
 
+    - name: Verify licensed dependency cache exclusions
+      if: inputs.install-dependencies == 'true'
+      shell: bash
+      run: |
+        jq -e '[(.packages + ."packages-dev")[] | select([.dist.url, .source.url] | any((. // "") | contains("packages.filamentphp.com"))) | .name] | all(. == "filament/blueprint")' composer.lock
+
     - name: Restore installed Composer dependencies
       if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
       id: vendor-cache
       uses: actions/cache/restore@v6
       with:
-        path: vendor
-        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v1-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+        path: |
+          vendor
+          !vendor/filament/blueprint
+        key: ${{ runner.os }}-${{ runner.arch }}-php-${{ inputs.php-version }}-vendor-v3-${{ inputs.include-commerce }}-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
 
     - name: Get Composer cache directory
       id: composer-cache
       shell: bash
       run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-    - name: Cache Composer dependencies (read-write)
+    - name: Restore Composer archive cache (read-write)
       if: inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
       id: warm-cache
-      uses: actions/cache@v6
+      uses: actions/cache/restore@v6
       with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
-        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
+        path: |
+          ${{ steps.composer-cache.outputs.dir }}
+          !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
+        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-
 
     - name: Restore Composer dependencies cache
       if: inputs.cache-mode == 'restore-only' && steps.vendor-cache.outputs.cache-hit != 'true'
       uses: actions/cache/restore@v6
       with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
-        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-
+        path: |
+          ${{ steps.composer-cache.outputs.dir }}
+          !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
+        key: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-${{ hashFiles('composer.lock', '.github/commerce-revision') }}
+        restore-keys: ${{ runner.os }}-php-${{ inputs.php-version }}-composer-public-v3-
 
     - name: Configure Composer authentication
       if: inputs.install-dependencies == 'true'
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
-      run: composer config --global github-oauth.github.com "$GITHUB_TOKEN"
+        COMPOSER_AUTH: ${{ inputs.composer-auth }}
+      run: |
+        if ! jq -e 'type == "object" and length > 0' <<< "$COMPOSER_AUTH" > /dev/null 2>&1; then
+          echo 'Composer authentication JSON is missing or invalid' >&2
+          exit 1
+        fi
+        composer config --global github-oauth.github.com "$GITHUB_TOKEN"
 
     - name: Install Composer dependencies
       if: inputs.install-dependencies == 'true' && steps.vendor-cache.outputs.cache-hit != 'true' && (inputs.download-only != 'true' || steps.warm-cache.outputs.cache-hit != 'true')
@@ -135,15 +153,83 @@ runs:
         done
         exit 1
 
-    - name: Save installed Composer dependencies
-      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
+    - name: Restore licensed dependency on vendor cache hit
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && steps.vendor-cache.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        COMPOSER_AUTH: ${{ inputs.composer-auth }}
+        COMPOSER_MAX_PARALLEL_HTTP: 4
+      run: |
+        if [[ ! -f vendor/filament/blueprint/composer.json && -f vendor/composer/installed.json ]]; then
+          metadata=vendor/composer/installed.json
+          jq '.packages |= map(select(.name != "filament/blueprint"))' "$metadata" > "$metadata.tmp"
+          mv "$metadata.tmp" "$metadata"
+        fi
+        for attempt in 1 2 3; do
+          if composer install --prefer-dist --no-interaction --no-progress --no-scripts; then
+            exit 0
+          fi
+          if [[ "$attempt" -lt 3 ]]; then
+            sleep $((attempt * 15 + RANDOM % 10))
+          fi
+        done
+        exit 1
+
+    - name: Verify licensed dependency was installed
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
+      shell: bash
+      run: |
+        test -f vendor/filament/blueprint/composer.json
+        composer show filament/blueprint --no-interaction > /dev/null
+
+    - name: Remove licensed archives before shared cache save
+      if: inputs.install-dependencies == 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true' && steps.warm-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        CACHE_FILES_DIR: ${{ steps.composer-cache.outputs.dir }}
+      run: |
+        test -n "$CACHE_FILES_DIR"
+        rm -rf -- "$CACHE_FILES_DIR/filament/blueprint"
+
+    - name: Save public Composer archives
+      if: inputs.install-dependencies == 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true' && steps.warm-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@v6
       with:
-        path: vendor
+        path: |
+          ${{ steps.composer-cache.outputs.dir }}
+          !${{ steps.composer-cache.outputs.dir }}/filament/blueprint
+        key: ${{ steps.warm-cache.outputs.cache-primary-key }}
+
+    - name: Move licensed package outside vendor before shared cache save
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true'
+      id: public-vendor
+      shell: bash
+      run: |
+        test -d vendor/filament/blueprint
+        private_dir=$(mktemp -d "$RUNNER_TEMP/ilmu360-private-vendor.XXXXXX")
+        mv vendor/filament/blueprint "$private_dir/blueprint"
+        echo "private-dir=$private_dir" >> "$GITHUB_OUTPUT"
+
+    - name: Save installed Composer dependencies
+      if: steps.public-vendor.outcome == 'success'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          vendor
+          !vendor/filament/blueprint
         key: ${{ steps.vendor-cache.outputs.cache-primary-key }}
 
+    - name: Restore licensed package after shared cache save
+      if: always() && steps.public-vendor.outcome == 'success'
+      shell: bash
+      env:
+        PRIVATE_DIR: ${{ steps.public-vendor.outputs.private-dir }}
+      run: |
+        mv "$PRIVATE_DIR/blueprint" vendor/filament/blueprint
+        rmdir "$PRIVATE_DIR"
+
     - name: Refresh autoload and run job-specific Composer scripts
-      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && (steps.vendor-cache.outputs.cache-hit != 'true' || inputs.run-scripts == 'true')
       shell: bash
       env:
         COMPOSER_AUTH: ${{ inputs.composer-auth }}

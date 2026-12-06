@@ -155,3 +155,5 @@ Commerce is pinned to `7642e5022dd4896d93658996f9c494751b91972c`, adding Postgre
 - Hard cut only: base migrations are authoritative; no forward reconciliation migrations, legacy data conversion, compatibility aliases, fallback role restoration, or backfills. Reject membership snapshots with missing or invalid roles atomically. Fresh PostgreSQL 19 database required before deployment; no destructive operations performed. Pin Commerce 617fb401eefe11b32af747db363705cf9b9a7150 with PHPStan list-contract correction.
 
 - User approved database rule correction: prohibit foreign keys and referential cascades; permit business unique indexes. Schema verification now rejects foreign keys on the two affected tables, retains all owner/invitation uniqueness checks, and pins upstream 76d2250617ea5ecc52cee9dc0c2aab18f6755ba6. No forward migrations, backfill or legacy path.
+
+- Synchronized refactor after PR #12 while preserving all 18 shards and automatic worker detection. Commerce candidate 179c8377c9b3b43952d89e352f09445e585010af includes PR #87 consolidation plus extraction-specific regressions. No FK constraints; fresh verification required.
