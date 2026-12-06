@@ -33,7 +33,7 @@ it('keeps extracted domain resources under package ownership', function (): void
     $root = dirname(__DIR__, 3).'/app/Features';
 
     foreach ([
-        'Engagement' => ['table:bookmarks', 'table:follows', 'table:responses', 'table:bookmark_collection_items'],
+        'Engagement' => ['table:bookmarks', 'table:follows', 'table:responses', 'table:bookmark_collection_items', 'table:engagement_bookmarks', 'table:engagement_follows', 'table:engagement_responses', 'table:engagement_bookmark_collection_items'],
         'Moderation' => ['table:moderation_actions'],
         'SavedSearches' => ['table:saved_searches'],
         'SlugRedirects' => ['table:slug_redirects'],
