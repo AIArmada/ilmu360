@@ -48,10 +48,8 @@ function measureExtractionLifecycle(string $operation, Closure $callback): void
             $inboxReads += (int) (str_contains($query->sql, 'notification_inboxes') || str_contains($query->sql, 'account_inbox_snapshot_chunks'));
         }
     });
-    Events::listen(TransactionBeginning::class, static function () use (&$active, &$transactions): void {
-        if ($active) {
-            $transactions++;
-        }
+    Events::listen(TransactionBeginning::class, static function () use (&$transactions): void {
+        $transactions++;
     });
 
     expect(DB::connection()->logging())->toBeFalse();
@@ -143,7 +141,7 @@ it('measures full account inbox retention for both fixture sizes', function (int
         $seen[$index] = true;
     }
 
-    expect(count($seen))->toBe($count)
+    expect($seen)->toHaveCount($count)
         ->and(array_diff(range(0, $count - 1), array_keys($seen)))->toBeEmpty();
 })->with([205, 605]);
 

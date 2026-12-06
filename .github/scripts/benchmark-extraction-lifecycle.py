@@ -111,6 +111,7 @@ def main():
     fixture = root / "tests/Support/Performance/ExtractionLifecycleBenchmark.php"
     for label in ("baseline", "candidate"):
         (output / label).mkdir(parents=True, exist_ok=False)
+    after = measure(root, commerce, fixture, output / "candidate", "ilmu360_test_test_9012", container)
     with tempfile.TemporaryDirectory(prefix="extraction-benchmark-", dir=os.environ["RUNNER_TEMP"]) as workspace:
         baseline = Path(workspace) / "ilmu360"
         baseline_commerce = Path(workspace) / "commerce"
@@ -124,7 +125,6 @@ def main():
                     raise RuntimeError("Historical pair checkout mismatch")
                 command(["composer", "install", "--no-interaction", "--no-progress", "--prefer-dist"], baseline)
                 before = measure(baseline, baseline_commerce, fixture, output / "baseline", "ilmu360_test_test_9011", container)
-                after = measure(root, commerce, fixture, output / "candidate", "ilmu360_test_test_9012", container)
                 comparison = {
                     operation: {
                         key: {"before": before["metrics"][operation][key], "after": value,
