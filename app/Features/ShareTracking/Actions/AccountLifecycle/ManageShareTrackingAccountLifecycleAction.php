@@ -57,8 +57,8 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 ->lockForUpdate()
                 ->first();
 
-            if (! ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())
-                || ! $affiliate instanceof Affiliate) {
+            if (! $affiliate instanceof Affiliate
+                || ! ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())) {
                 return [];
             }
 
