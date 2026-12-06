@@ -31,7 +31,7 @@ All 18 JUnit timing artifacts were downloaded and parsed. 605 files, 210 dataset
 | --- | --- | --- |
 | 0 | Partial | Exact-base run, all 18 JUnit reports and job durations verified; separate partitions and profiling outstanding |
 | 1 | Implemented, verification pending | Worker XML deprecation, canonical user factory, projection guards, batched languages, immutable image bytes and regression tests |
-| 2 | Pending | Audit mutable fixtures before native committed baseline |
+| 2 | Implemented, verification pending | Native test-only baseline seeding for Feature/Browser; no duplicate hooks; reset mode includes seed profile; transaction/truncation probe; broader mutable fixture audit and deterministic cross-mode run pending |
 | 3 | Pending | Explicit tiers and SQL guard |
 | 4 | Pending | Split using JUnit timings; verify identities and partition |
 | 5 | Pending | Individual RBAC/media/bulk fixture audit |
@@ -62,3 +62,11 @@ Wave 1 first commit: `49eacc8e4d11c9e0ae839ee2c14b62cad92448fe`.
 - Existing runner configuration remains 18 shards and automatic worker allocation; all base logs show four CPUs/four workers. No Composer or Commerce changes.
 - Worker distribution baseline: eight shards assign a single dominant file to one worker (1, 5, 6, 8, 9, 11, 15, and 18); shard 9 assigns the largest estimated file 122.2s against approximately 32s for each remaining worker. Actual elapsed times vary independently of weights.
 - Wave 1 image/ledger commit: `65047a5abc383d980fe4975a3154c818c527e344`.
+
+### Wave 2 implementation and audit
+
+- Confirmed exact Laravel 13.44.1 source: RefreshDatabase runs configured migrate:fresh before opening the transaction; DatabaseTruncation invokes the seeder on initial migration and after truncation. Native properties on SeedsTestBaseline are applied only to Feature/Browser DB tiers, preserving explicitly bound Unit database tests without new fixtures.
+- The reset boundary now distinguishes seeded and unseeded modes in addition to reset trait, preventing Unit/Feature ordering from sharing an incorrectly initialized database. Existing worker identity check remains intact. Removed the schema-existence memoization introduced by PR #12 solely for the retired global tracked-property guard.
+- Reviewed DonationBankAdminTest, DonationBankCatalogTest, DonationChannelInternationalTest, SaveDonationChannelActionTest, SignalsIntegrationTest, CommittedShareSignalsTest, ProductSignalsTelemetryTest, AppFeedbackSignalsTest and PlaywrightSmokeTest. Existing explicit scenario setup, foreign-country catalog initialization, deleted/retired-bank proofs, missing tracked-property deletion and browser domain override remain unchanged. Further exact-reference audit is pending.
+- New regression probes use an independently connected PostgreSQL session to verify the baseline is committed before a transaction starts; each dataset case mutates English and checks visibility from that connection. Both reset tiers check country, timezone, title, bank catalog, language and tracked-property fixtures, plus database identity. A deterministic mixed-mode execution is still required to prove both boundary directions.
+- No global per-test baseline seed or exception swallowing remains. Existing non-seed global setup remains unchanged.
