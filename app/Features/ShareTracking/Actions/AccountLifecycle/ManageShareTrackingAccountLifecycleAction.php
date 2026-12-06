@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Actions\AccountLifecycle;
 
+use AIArmada\Affiliates\Features\Attribution\Actions\RestoreAttributionHistory;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Conversions\Actions\RestoreNonfinancialConversionHistory;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Actions\RestoreOwnedAffiliateHistory;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateHistoryRow;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
-use App\Features\ShareTracking\Support\ShareTrackingFinance;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
-use App\Shared\Contracts\AffiliateSnapshotPersistence;
-use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use LogicException;
 
@@ -25,7 +26,9 @@ final readonly class ManageShareTrackingAccountLifecycleAction
 {
     public function __construct(
         private AffiliatesShareTrackingService $shareTracking,
-        private AffiliateSnapshotPersistence $snapshots,
+        private RestoreOwnedAffiliateHistory $restoreProfile,
+        private RestoreAttributionHistory $restoreAttribution,
+        private RestoreNonfinancialConversionHistory $restoreConversion,
     ) {}
 
     /** @return array<string, mixed> */
@@ -187,17 +190,13 @@ final readonly class ManageShareTrackingAccountLifecycleAction
             return $existing;
         }
 
-        // A missing profile is recreated disabled: no automatic reactivation
-        // of referral tracking until an explicit authorized fresh activation.
-        $attributes['deactivated_at'] ??= now()->toDateTimeString();
+        $reference = new AffiliateLifecycleReference($id, $user->getMorphClass(), (string) $user->getKey());
 
-        if ((new Affiliate)->newQueryWithoutScopes()->whereKey($id)->exists()) {
+        if (! $this->restoreProfile->handle(new AffiliateHistoryRow($reference, $attributes))) {
             return null;
         }
 
-        $restoredId = $this->snapshots->restoreProfile($attributes);
-
-        return Affiliate::query()->forOwner($user)->find($restoredId);
+        return Affiliate::query()->forOwner($user, includeGlobal: false)->find($id);
     }
 
     /**
@@ -206,114 +205,21 @@ final readonly class ManageShareTrackingAccountLifecycleAction
      */
     private function restoreShareChildren(Affiliate $affiliate, string $modelClass, array $records): void
     {
-        $primaryKey = (new $modelClass)->getKeyName();
+        $reference = $affiliate->lifecycleReference();
 
         foreach ($records as $attributes) {
             if (! is_array($attributes)) {
                 continue;
             }
 
-            // Monetary conversions are preserved by non-deletion, never by
-            // snapshot replay. A snapshot copy is skipped even when missing.
-            if ($modelClass === AffiliateConversion::class
-                && ShareTrackingFinance::isMonetaryConversionAttributes($attributes)) {
-                continue;
-            }
+            $row = new AffiliateHistoryRow($reference, $attributes);
 
-            $id = $attributes[$primaryKey] ?? null;
-
-            if (! is_string($id) || ! Str::isUuid($id)) {
-                continue;
-            }
-
-            $kind = match ($modelClass) {
-                AffiliateLink::class => 'link',
-                AffiliateAttribution::class => 'attribution',
-                AffiliateTouchpoint::class => 'touchpoint',
-                AffiliateConversion::class => 'conversion',
-                default => throw new \LogicException('Unexpected affiliate snapshot model.'),
+            match ($modelClass) {
+                AffiliateLink::class => $this->restoreAttribution->restoreLink($row),
+                AffiliateAttribution::class => $this->restoreAttribution->restoreAttribution($row),
+                AffiliateTouchpoint::class => $this->restoreAttribution->restoreTouchpoint($row),
+                AffiliateConversion::class => $this->restoreConversion->handle($row),
             };
-
-            if ((new $modelClass)->newQueryWithoutScopes()->whereKey($id)->exists()) {
-                continue;
-            }
-
-            if (! $this->snapshotChildReferencesMatch($affiliate, $modelClass, $attributes)) {
-                continue;
-            }
-
-            $this->snapshots->restoreChild($kind, $this->sanitizeShareSnapshotAttributes($modelClass, $attributes));
         }
-    }
-
-    /**
-     * @param  class-string<AffiliateLink|AffiliateAttribution|AffiliateTouchpoint|AffiliateConversion>  $modelClass
-     * @param  array<string, mixed>  $attributes
-     */
-    private function snapshotChildReferencesMatch(Affiliate $affiliate, string $modelClass, array $attributes): bool
-    {
-        $affiliateId = (string) $affiliate->getKey();
-
-        if (($attributes['affiliate_id'] ?? null) !== $affiliateId) {
-            return false;
-        }
-
-        if ($modelClass !== AffiliateLink::class
-            && (($attributes['owner_type'] ?? null) !== $affiliate->owner_type
-                || ($attributes['owner_id'] ?? null) !== $affiliate->owner_id)) {
-            return false;
-        }
-
-        if ($modelClass === AffiliateLink::class) {
-            return true;
-        }
-
-        $linkId = $attributes['affiliate_link_id'] ?? null;
-        if ($linkId !== null && (! is_string($linkId) || ! Str::isUuid($linkId)
-            || ! AffiliateLink::query()->whereKey($linkId)->where('affiliate_id', $affiliateId)->exists())) {
-            return false;
-        }
-
-        $attributionId = $attributes['affiliate_attribution_id'] ?? null;
-        if ($modelClass === AffiliateAttribution::class) {
-            return true;
-        }
-
-        return $attributionId === null || (is_string($attributionId) && Str::isUuid($attributionId)
-            && AffiliateAttribution::query()->whereKey($attributionId)
-                ->where('affiliate_id', $affiliateId)
-                ->where('owner_type', $affiliate->owner_type)
-                ->where('owner_id', $affiliate->owner_id)
-                ->exists());
-    }
-
-    /**
-     * @param  class-string<Model>  $modelClass
-     * @param  array<string, mixed>  $attributes
-     * @return array<string, mixed>
-     */
-    private function sanitizeShareSnapshotAttributes(string $modelClass, array $attributes): array
-    {
-        if ($modelClass === AffiliateLink::class) {
-            // Restored links stay disabled: the public token survives as an
-            // identifier but earns nothing until a fresh activation.
-            $attributes['deactivated_at'] ??= now()->toDateTimeString();
-        }
-
-        if ($modelClass === AffiliateAttribution::class) {
-            // Expired/deleted private cookie capabilities are never restored
-            // as usable capabilities: a missing or future expiry is clamped
-            // to now while the historical ids/evidence are retained.
-            $expiresAt = $attributes['expires_at'] ?? null;
-            $isUsable = $expiresAt === null
-                || ($expiresAt instanceof CarbonInterface && $expiresAt->isFuture())
-                || (is_string($expiresAt) && strtotime($expiresAt) > time());
-
-            if ($isUsable) {
-                $attributes['expires_at'] = now()->toDateTimeString();
-            }
-        }
-
-        return $attributes;
     }
 }

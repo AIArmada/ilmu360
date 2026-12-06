@@ -1407,6 +1407,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ->where('affiliate_id', $affiliate->id)
             ->where(function ($query): void {
                 $query->whereNotNull('affiliate_payout_id')
+                    ->orWhereNotNull('paid_at')
                     ->orWhere('commission_minor', '!=', 0)
                     ->orWhere('held_minor', '!=', 0)
                     ->orWhere('value_minor', '!=', 0)
