@@ -14,7 +14,7 @@ use App\Features\Events\Api\Data\PersonDashboardEvent;
 use App\Features\Events\Api\Data\PersonDashboardEventPage;
 use App\Features\Events\Api\Data\PlannerEventCard;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventDirectorySqlColumn;
 use App\Features\Events\Api\EventDirectorySqlProjection;
 use App\Features\Events\Api\EventScheduleFactSet;

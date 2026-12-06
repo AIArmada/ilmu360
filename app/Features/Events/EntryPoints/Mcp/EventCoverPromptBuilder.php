@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Features\Events\EntryPoints\Mcp;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use App\Features\Events\Api\EventFormatPresenter;
+use App\Features\Events\Api\EventVisibilityPresenter;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use AIArmada\References\Enums\ReferenceType;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventTaxonomyCode;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
@@ -1037,19 +1040,19 @@ class EventCoverPromptBuilder
     private function formatLabel(mixed $format): ?string
     {
         if ($format instanceof EventFormat) {
-            return $format->label();
+            return EventFormatPresenter::label($format);
         }
 
-        return EventFormat::tryFrom((string) $format)?->label();
+        return EventFormatPresenter::label(EventFormat::tryFrom((string) $format));
     }
 
     private function visibilityLabel(mixed $visibility): ?string
     {
         if ($visibility instanceof EventVisibility) {
-            return $visibility->getLabel();
+            return EventVisibilityPresenter::label($visibility);
         }
 
-        return EventVisibility::tryFrom((string) $visibility)?->getLabel();
+        return EventVisibilityPresenter::label(EventVisibilityPolicy::tryFrom((string) $visibility));
     }
 
     private function stringAttribute(Model $model, string $attribute): ?string

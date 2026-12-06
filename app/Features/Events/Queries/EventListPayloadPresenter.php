@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Features\Events\Queries;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
+use App\Features\Events\Api\EventFormatPresenter;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\Discovery\Api\Data\EventListData;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\Data\EventListInstitutionData;
 use App\Features\Events\Queries\Data\EventListPersonData;
@@ -88,10 +89,10 @@ final readonly class EventListPayloadPresenter
     private function eventFormatLabel(string $eventFormatValue): string
     {
         if ($eventFormatValue === '') {
-            return EventFormat::Physical->getLabel();
+            return EventFormatPresenter::label(EventFormat::InPerson);
         }
 
-        return EventFormat::tryFrom($eventFormatValue)?->getLabel() ?? Str::headline($eventFormatValue);
+        return EventFormatPresenter::label(EventFormat::tryFrom($eventFormatValue)) ?? Str::headline($eventFormatValue);
     }
 
     private function eventLocation(Event $event): ?string

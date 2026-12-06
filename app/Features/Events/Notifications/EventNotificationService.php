@@ -15,7 +15,7 @@ use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Api\EventRegistrationNotifications;
 use App\Features\Events\Contracts\EventReminderNotificationDispatch;

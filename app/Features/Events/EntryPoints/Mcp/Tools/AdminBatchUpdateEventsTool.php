@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace App\Features\Events\EntryPoints\Mcp\Tools;
 
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use App\Features\Events\Api\EventVisibilityPolicy;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\EntryPoints\Mcp\Support\BatchEventIdentifierLookup;
@@ -311,7 +312,7 @@ class AdminBatchUpdateEventsTool extends AbstractAdminWriteTool
             'end_time' => $schema->string()->nullable()->description('Optional end time (HH:MM).'),
             'timezone' => $schema->string(),
             'event_format' => $schema->string()->enum($this->enumValues(EventFormat::class)),
-            'visibility' => $schema->string()->enum($this->enumValues(EventVisibility::class)),
+            'visibility' => $schema->string()->enum(EventVisibilityPolicy::values()),
             'event_url' => $schema->string()->nullable(),
             'live_url' => $schema->string()->nullable(),
             'recording_url' => $schema->string()->nullable(),
