@@ -7,6 +7,7 @@ namespace App\Features\Membership\Contributors;
 use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Api\ScopedMembershipRoleStore;
 use App\Shared\Auth\AccountLifecycleContributor;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Preserves membership state across account deletion and restoration.
@@ -53,12 +54,14 @@ final readonly class MembershipAccountLifecycleContributor implements AccountLif
 
     public function restore(string $accountId, array $snapshot): void
     {
-        $this->accountState->restore($accountId, $snapshot);
+        DB::transaction(function () use ($accountId, $snapshot): void {
+            $this->accountState->restore($accountId, $snapshot);
 
-        $this->scopedRoles->restore($accountId, [
-            'scoped_roles' => $snapshot['scoped_roles'] ?? [],
-            'scoped_permissions' => $snapshot['scoped_permissions'] ?? [],
-        ]);
+            $this->scopedRoles->restore($accountId, [
+                'scoped_roles' => $snapshot['scoped_roles'] ?? [],
+                'scoped_permissions' => $snapshot['scoped_permissions'] ?? [],
+            ]);
+        });
     }
 
     public function afterRestore(string $accountId): void {}

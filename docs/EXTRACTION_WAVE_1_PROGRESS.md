@@ -145,3 +145,9 @@ Commerce is pinned to `7642e5022dd4896d93658996f9c494751b91972c`, adding Postgre
 - Merge refactor `9f02c18aefb0dd009fa1b7c59b9e17dcdb51c0a2` (PR #11 CI optimizations). Preserve all 18 balanced shards, renderer partition, dependency/source caches, PostgreSQL tmpfs verification, and exact-ref extraction caller/schema gates. Retain the style-bot correction; merged candidate requires fresh CI.
 
 - Pin synchronized Commerce `51b6a5ef964cfa5a3bf31adeaf6cd9621728a0d4`, which includes current main CI optimizations and preserves all extraction verification suites.
+
+### Final audit follow-up
+
+- Quality 47610498799 on 710b70e1 passed all 18 shards and targeted integration, including authenticated Composer audit and production-only install, with only Rector's chained-expect formatting failure. Apply exact dry-run diff. Pin Commerce d3c2e78f92935e1f252f14bcc964d860d6c7a774.
+- Account restoration already executes lifecycle contributors and global Authz restoration inside the outer database transaction with explicit global owner context (HasUserRestoration); scoped roles are restored by MembershipAccountLifecycleContributor. Add local contributor transaction to preserve atomicity for standalone calls. Existing tests cover scoped-role restoration and conflicting replacement owner rollback.
+- Make cross-repository inventory opt-in via extraction-audit PR label, with baseline derived from exact target branch pin; ordinary Commerce bumps retain namespace/architecture checks without cloning siblings. Restore script executable permissions. Preserve PostgreSQL 19 exact-major gate, fresh base migrations, and full audit ledgers for handover. Deployment requires a fresh schema rebuild; no destructive deployment action authorized or performed.

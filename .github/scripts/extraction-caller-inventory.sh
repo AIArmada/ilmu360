@@ -8,7 +8,8 @@ workspace="$(mktemp -d)"
 trap 'rm -rf "$workspace"' EXIT
 
 commerce_revision="$(tr -d '\r\n' < "$root/.github/commerce-revision")"
-commerce_base='c78acb5d905c4758751c1a0eba3c5fd9a68af74e'
+commerce_base="${3:?Pass the exact Commerce baseline revision}"
+[[ "$commerce_base" =~ ^[0-9a-f]{40}$ ]]
 git -C "$commerce" fetch --quiet --depth 1 --no-tags origin "$commerce_base"
 git -C "$commerce" diff --name-only "$commerce_base" "$commerce_revision" -- packages \
     | awk -F/ '/\/src\/.*\.php$/ { sub(/\.php$/, "", $NF); if ($NF ~ /^[A-Za-z_][A-Za-z0-9_]*$/) print $NF }' \

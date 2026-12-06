@@ -257,8 +257,13 @@ jobs:
 
       - name: Inventory extraction callers across exact repository revisions
         id: extraction-inventory
-        if: needs.changes.outputs.commerce_revision == 'true' || github.event_name == 'workflow_dispatch'
-        run: bash .github/scripts/extraction-caller-inventory.sh ../commerce "$RUNNER_TEMP/extraction-caller-inventory"
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit')
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --quiet --depth 1 origin "$BASE_REVISION"
+          commerce_base=$(git show "$BASE_REVISION:.github/commerce-revision")
+          bash .github/scripts/extraction-caller-inventory.sh ../commerce "$RUNNER_TEMP/extraction-caller-inventory" "$commerce_base"
 
       - name: Upload extraction caller inventory
         if: ${{ !cancelled() && steps.extraction-inventory.outcome != 'skipped' }}

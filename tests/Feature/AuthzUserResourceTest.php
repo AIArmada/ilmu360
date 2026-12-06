@@ -431,14 +431,8 @@ it('denies account updates when the actor loses directory write access after mou
     $this->actingAs($admin->fresh());
     $component->call('save')->assertForbidden();
 
-    expect($target->fresh()->name)->toBe($originalName);
-
-    expect(app(App\Features\Membership\Api\MembershipDirectory::class)->hasRole(
-        (string) $target->getKey(),
-        MemberSubjectType::Institution,
-        (string) $institution->getKey(),
-        'owner',
-    ))->toBeTrue();
+    expect($target->fresh()->name)->toBe($originalName)
+        ->and(app(App\Features\Membership\Api\MembershipDirectory::class)->hasRole((string) $target->getKey(), MemberSubjectType::Institution, (string) $institution->getKey(), 'owner'))->toBeTrue();
 });
 
 it('prevents ordinary administrators from assigning the reserved global super admin role', function (): void {
