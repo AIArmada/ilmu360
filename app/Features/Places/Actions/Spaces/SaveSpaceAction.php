@@ -13,6 +13,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -86,28 +87,10 @@ final readonly class SaveSpaceAction
             ]);
         }
 
-        $attributes = [
-            'venue_id' => $venueId,
-            'name' => $this->normalizeRequiredString($data['name'] ?? $space->getAttribute('name'), 'name'),
-            'slug' => $this->normalizeRequiredString($data['slug'] ?? $space->getAttribute('slug'), 'slug'),
-            'code' => array_key_exists('code', $data) ? $this->normalizeOptionalString($data['code']) : $space->getAttribute('code'),
-            'space_type' => array_key_exists('space_type', $data) ? $this->normalizeOptionalString($data['space_type']) : $space->getAttribute('space_type'),
-            'level' => array_key_exists('level', $data) ? $this->normalizeOptionalString($data['level']) : $space->getAttribute('level'),
-            'unit_no' => array_key_exists('unit_no', $data) ? $this->normalizeOptionalString($data['unit_no']) : $space->getAttribute('unit_no'),
-            'block' => array_key_exists('block', $data) ? $this->normalizeOptionalString($data['block']) : $space->getAttribute('block'),
-            'wing' => array_key_exists('wing', $data) ? $this->normalizeOptionalString($data['wing']) : $space->getAttribute('wing'),
-            'capacity' => array_key_exists('capacity', $data)
-                ? $this->normalizeCapacity($data['capacity'])
-                : $space->getAttribute('capacity'),
-            'status' => array_key_exists('status', $data)
-                ? $this->normalizeStatus($data['status'])
-                : ($creating ? 'active' : (string) $space->getAttribute('status')),
-            'visibility' => array_key_exists('visibility', $data)
-                ? $this->normalizeVisibility($data['visibility'])
-                : ($creating ? 'public' : (string) ($space->getAttribute('visibility') ?? 'public')),
-        ];
+        $attributes = Arr::only($data, $space->getFillable());
+        $attributes['venue_id'] = $venueId;
+        $this->validateSpaceType($this->normalizeOptionalString($attributes['space_type'] ?? $space->space_type));
 
-        $this->validateSpaceType($attributes['space_type']);
         $saved = $this->manageVenueSpace->save($creating ? null : (string) $space->getKey(), $attributes, $actor);
 
         if (! $saved instanceof Space) {
@@ -267,45 +250,6 @@ final readonly class SaveSpaceAction
                 'space_type' => __('The selected space type is invalid.'),
             ]);
         }
-    }
-
-    private function normalizeStatus(mixed $value): string
-    {
-        $status = is_scalar($value) ? trim((string) $value) : '';
-
-        if (! in_array($status, ['active', 'inactive'], true)) {
-            throw ValidationException::withMessages([
-                'status' => __('The selected status is invalid.'),
-            ]);
-        }
-
-        return $status;
-    }
-
-    private function normalizeVisibility(mixed $value): string
-    {
-        $visibility = is_scalar($value) ? trim((string) $value) : '';
-
-        if (! in_array($visibility, ['public', 'unlisted', 'private'], true)) {
-            throw ValidationException::withMessages([
-                'visibility' => __('The selected visibility is invalid.'),
-            ]);
-        }
-
-        return $visibility;
-    }
-
-    private function normalizeRequiredString(mixed $value, string $field): string
-    {
-        $normalized = $this->normalizeOptionalString($value);
-
-        if ($normalized === null) {
-            throw ValidationException::withMessages([
-                $field => __('This field is required.'),
-            ]);
-        }
-
-        return $normalized;
     }
 
     private function normalizeOptionalString(mixed $value): ?string
