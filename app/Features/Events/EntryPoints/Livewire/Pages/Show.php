@@ -15,7 +15,7 @@ use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventGoingCommands;
 use App\Features\Engagement\Api\EventSaveCommands;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
 use App\Features\Events\Models\EventKeyPerson;

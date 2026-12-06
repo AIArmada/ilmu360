@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Features\Events\EntryPoints\Filament\Resources\Events;
 
 use AIArmada\Events\Contracts\EventCloneService;
+use App\Features\Events\Api\EventFormatPresenter;
+use App\Features\Events\Api\EventVisibilityPresenter;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\FilamentEvents\Resources\EventResource as PackageEventResource;
 use AIArmada\Ticketing\Data\PricingMode;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\CreateEvent;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\EditEvent;
@@ -66,17 +69,17 @@ final class EventResource extends PackageEventResource
                         ->hiddenOn('edit')
                         ->required(),
                     Select::make('visibility')
-                        ->options(collect(EventVisibility::cases())->mapWithKeys(fn (EventVisibility $visibility): array => [
-                            $visibility->value => $visibility->getLabel(),
+                        ->options(collect(EventVisibilityPolicy::cases())->mapWithKeys(fn (EventVisibility $visibility): array => [
+                            $visibility->value => EventVisibilityPresenter::label($visibility),
                         ])->all())
                         ->default(EventVisibility::Public->value)
                         ->hiddenOn('edit')
                         ->required(),
                     Select::make('event_format')
                         ->options(collect(EventFormat::cases())->mapWithKeys(fn (EventFormat $format): array => [
-                            $format->value => $format->getLabel(),
+                            $format->value => EventFormatPresenter::label($format),
                         ])->all())
-                        ->default(EventFormat::Physical->value)
+                        ->default(EventFormat::InPerson->value)
                         ->required(),
                 ])
                 ->columns(3),
@@ -178,7 +181,7 @@ final class EventResource extends PackageEventResource
                 ->state(fn (Event $record): ?string => $record->delivery_mode)
                 ->formatStateUsing(fn (mixed $state): string => self::eventFormatLabel($state))
                 ->color(fn (mixed $state): string => match (self::extractString($state)) {
-                    'physical' => 'info',
+                    'in_person' => 'info',
                     'online' => 'success',
                     'hybrid' => 'warning',
                     default => 'gray',
@@ -265,7 +268,7 @@ final class EventResource extends PackageEventResource
     private static function eventFormatOptions(): array
     {
         return collect(EventFormat::cases())
-            ->mapWithKeys(fn (EventFormat $format): array => [$format->value => $format->getLabel()])
+            ->mapWithKeys(fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)])
             ->all();
     }
 
@@ -274,8 +277,8 @@ final class EventResource extends PackageEventResource
      */
     private static function eventVisibilityOptions(): array
     {
-        return collect(EventVisibility::cases())
-            ->mapWithKeys(fn (EventVisibility $visibility): array => [$visibility->value => $visibility->getLabel()])
+        return collect(EventVisibilityPolicy::cases())
+            ->mapWithKeys(fn (EventVisibility $visibility): array => [$visibility->value => EventVisibilityPresenter::label($visibility)])
             ->all();
     }
 
@@ -283,6 +286,6 @@ final class EventResource extends PackageEventResource
     {
         $format = EventFormat::tryFrom(self::extractString($value));
 
-        return $format?->getLabel() ?? self::extractString($value);
+        return EventFormatPresenter::label($format) ?? self::extractString($value);
     }
 }

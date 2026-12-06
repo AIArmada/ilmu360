@@ -3,10 +3,11 @@
 namespace App\Features\Events\EntryPoints\Http;
 
 use AIArmada\Organizations\Models\Organization;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Api\AdvancedEventCreator;
 use App\Features\Events\Api\AdvancedProgramPreparation;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\Models\Event;
@@ -54,7 +55,7 @@ class AdvancedEventController extends FrontendController
             'default_event_category_ids' => ['required', 'array', 'min:1'],
             'default_event_category_ids.*' => ['uuid', Rule::in(app(EventCategoryCatalog::class)->validTermIds(array_values((array) $request->input('default_event_category_ids', []))))],
             'default_event_format' => ['required', Rule::in(array_column(EventFormat::cases(), 'value'))],
-            'visibility' => ['required', Rule::in(array_column(EventVisibility::cases(), 'value'))],
+            'visibility' => ['required', Rule::in(array_column(EventVisibilityPolicy::cases(), 'value'))],
             'registration_required' => ['required', 'boolean'],
             'registration_mode' => ['required', Rule::in(array_column(RegistrationScope::cases(), 'value'))],
         ]);

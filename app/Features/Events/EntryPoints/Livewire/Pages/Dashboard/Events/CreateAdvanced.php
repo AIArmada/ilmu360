@@ -3,6 +3,9 @@
 namespace App\Features\Events\EntryPoints\Livewire\Pages\Dashboard\Events;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use App\Features\Events\Api\EventFormatPresenter;
+use App\Features\Events\Api\EventVisibilityPresenter;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
@@ -12,10 +15,10 @@ use App\Features\Events\Api\AdmissionEventCreator;
 use App\Features\Events\Api\AdvancedBuilderContext;
 use App\Features\Events\Api\AdvancedProgramPreparation;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventCategoryPolicyResolver;
 use App\Features\Events\Api\EventTaxonomyCode;
@@ -897,7 +900,7 @@ class CreateAdvanced extends Component implements HasForms
         $form = $validated['form'];
         $form['event_category_ids'] = (array) ($form['event_category_ids'] ?? $form['default_event_category_ids'] ?? []);
         $form['default_event_category_ids'] = $form['event_category_ids'];
-        $form['event_format'] = (string) ($form['event_format'] ?? $form['default_event_format'] ?? EventFormat::Physical->value);
+        $form['event_format'] = (string) ($form['event_format'] ?? $form['default_event_format'] ?? EventFormat::InPerson->value);
         $form['default_event_format'] = $form['event_format'];
         $form['cover'] ??= null;
         $form['poster'] ??= null;
@@ -1042,7 +1045,7 @@ class CreateAdvanced extends Component implements HasForms
             'form.poster' => ['nullable', 'image', 'max:10240'],
             'form.gallery' => ['nullable', 'array', 'max:10'],
             'form.gallery.*' => ['image', 'max:10240'],
-            'form.visibility' => ['required', Rule::in(array_column(EventVisibility::cases(), 'value'))],
+            'form.visibility' => ['required', Rule::in(array_column(EventVisibilityPolicy::cases(), 'value'))],
             'form.registration_required' => ['required', 'boolean'],
             'form.registration_mode' => ['required', Rule::in(array_column(RegistrationScope::cases(), 'value'))],
             'form.pricing_mode' => ['required', Rule::enum(PricingMode::class)],
@@ -1133,7 +1136,7 @@ class CreateAdvanced extends Component implements HasForms
             }
         };
 
-        $eventFormat = (string) ($this->form['default_event_format'] ?? EventFormat::Physical->value);
+        $eventFormat = (string) ($this->form['default_event_format'] ?? EventFormat::InPerson->value);
 
         $categoryIds = array_values(array_filter(
             (array) ($this->form['default_event_category_ids'] ?? []),
@@ -1147,7 +1150,7 @@ class CreateAdvanced extends Component implements HasForms
         }
 
         if ($categoryPolicy->requiresPhysicalDelivery($categoryIds)) {
-            $rules['form.default_event_format'][] = Rule::in([EventFormat::Physical->value]);
+            $rules['form.default_event_format'][] = Rule::in([EventFormat::InPerson->value]);
         }
 
         foreach ((array) ($this->form['other_key_people'] ?? []) as $index => $keyPerson) {
@@ -1191,8 +1194,8 @@ class CreateAdvanced extends Component implements HasForms
     /** @return array<string, string> */
     protected function visibilityOptions(): array
     {
-        return collect(EventVisibility::cases())
-            ->mapWithKeys(fn (EventVisibility $visibility): array => [$visibility->value => $visibility->getLabel()])
+        return collect(EventVisibilityPolicy::cases())
+            ->mapWithKeys(fn (EventVisibility $visibility): array => [$visibility->value => EventVisibilityPresenter::label($visibility)])
             ->all();
     }
 
@@ -1200,7 +1203,7 @@ class CreateAdvanced extends Component implements HasForms
     protected function eventFormatOptions(): array
     {
         return collect(EventFormat::cases())
-            ->mapWithKeys(fn (EventFormat $format): array => [$format->value => $format->getLabel()])
+            ->mapWithKeys(fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)])
             ->all();
     }
 

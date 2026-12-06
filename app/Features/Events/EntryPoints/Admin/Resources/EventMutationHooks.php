@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace App\Features\Events\EntryPoints\Admin\Resources;
 
 use AIArmada\Addressing\Support\ModelResolver;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\AdminEventWriter;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
@@ -197,8 +198,8 @@ final readonly class EventMutationHooks implements AdminMutationHooks
             $this->field('custom_time', 'string', required: false, maxLength: 32),
             $this->field('end_time', 'string', required: false, maxLength: 32),
             $this->field('timezone', 'string', required: ! $updating, default: 'Asia/Kuala_Lumpur', maxLength: 64),
-            $this->field('event_format', 'string', required: ! $updating, default: EventFormat::Physical->value, allowedValues: $this->enumValues(EventFormat::class)),
-            $this->field('visibility', 'string', required: ! $updating, default: EventVisibility::Public->value, allowedValues: $this->enumValues(EventVisibility::class)),
+            $this->field('event_format', 'string', required: ! $updating, default: EventFormat::InPerson->value, allowedValues: $this->enumValues(EventFormat::class)),
+            $this->field('visibility', 'string', required: ! $updating, default: EventVisibility::Public->value, allowedValues: EventVisibilityPolicy::values()),
             $this->field('event_url', 'string', required: false, maxLength: 255, meta: $this->trimmedStringMutationMeta(omitted: 'preserve_existing_via_server_state_merge')),
             $this->field('live_url', 'string', required: false, maxLength: 255, meta: $this->trimmedStringMutationMeta(omitted: 'preserve_existing_via_server_state_merge')),
             $this->field('recording_url', 'string', required: false, maxLength: 255, meta: $this->trimmedStringMutationMeta(omitted: 'preserve_existing_via_server_state_merge')),
@@ -453,7 +454,7 @@ final readonly class EventMutationHooks implements AdminMutationHooks
             'end_time' => ['nullable', 'string', 'max:32'],
             'timezone' => [$required, 'string', 'max:64'],
             'event_format' => [$required, Rule::enum(EventFormat::class)],
-            'visibility' => [$required, Rule::enum(EventVisibility::class)],
+            'visibility' => [$required, Rule::in(EventVisibilityPolicy::values())],
             'event_url' => ['nullable', 'url', 'max:255'],
             'live_url' => ['nullable', 'url', 'max:255'],
             'recording_url' => ['nullable', 'url', 'max:255'],

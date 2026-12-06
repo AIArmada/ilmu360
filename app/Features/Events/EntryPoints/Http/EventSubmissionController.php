@@ -3,9 +3,10 @@
 namespace App\Features\Events\EntryPoints\Http;
 
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use App\Features\Events\Api\EventVisibilityPolicy;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\OrganizerResolver;
@@ -63,7 +64,7 @@ class EventSubmissionController extends FrontendController
             'custom_time' => ['nullable', 'date_format:H:i'],
             'end_time' => ['nullable', 'date_format:H:i'],
             'event_format' => ['required', 'string', Rule::in(array_column(EventFormat::cases(), 'value'))],
-            'visibility' => ['required', 'string', Rule::in(array_column(EventVisibility::cases(), 'value'))],
+            'visibility' => ['required', 'string', Rule::in(array_column(EventVisibilityPolicy::cases(), 'value'))],
             'event_url' => ['nullable', 'url', 'max:255'],
             'live_url' => ['nullable', 'url', 'max:255'],
             'gender' => ['required', 'string', Rule::in(array_column(EventGenderRestriction::cases(), 'value'))],

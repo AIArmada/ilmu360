@@ -3,6 +3,7 @@
 namespace App\Features\Events\EntryPoints\Livewire\Pages;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressFormState;
+use App\Features\Events\Api\EventFormatPresenter;
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
@@ -14,7 +15,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
@@ -545,7 +546,7 @@ class Index extends Component implements HasForms
                             ->preload()
                             ->multiple()
                             ->options(collect(EventFormat::cases())
-                                ->mapWithKeys(fn (EventFormat $format): array => [$format->value => $format->getLabel()])
+                                ->mapWithKeys(fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)])
                                 ->all()
                             )
                             ->extraAttributes(['data-signal-control' => 'event_format'])

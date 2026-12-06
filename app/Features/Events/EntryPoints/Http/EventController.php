@@ -11,7 +11,7 @@ use App\Features\Engagement\Api\Data\EventGoingStateData;
 use App\Features\Engagement\Api\Data\EventSaveStateData;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\EntryPoints\Http\Data\EventMeData;

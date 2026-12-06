@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Events\Api\Frontend;
 
 use App\Features\Events\Api\AdvancedBuilderContext;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use App\Features\Events\Api\EventVisibilityPolicy;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\RegistrationScope;
 use App\Models\User;
@@ -62,7 +63,7 @@ final readonly class AdvancedEventFormContractContributor implements FrontendFor
                 FrontendFormContractField::make('location_institution_id', 'uuid', required: false),
                 FrontendFormContractField::make('default_event_category_ids', 'array<uuid>', required: true, allowedValues: array_keys($this->eventCategories->options())),
                 FrontendFormContractField::make('default_event_format', 'string', required: true, allowedValues: FrontendFormContractField::enumValues(EventFormat::class)),
-                FrontendFormContractField::make('visibility', 'string', required: true, allowedValues: FrontendFormContractField::enumValues(EventVisibility::class)),
+                FrontendFormContractField::make('visibility', 'string', required: true, allowedValues: EventVisibilityPolicy::values()),
                 FrontendFormContractField::make('registration_required', 'boolean', required: true),
                 FrontendFormContractField::make('registration_mode', 'string', required: true, allowedValues: FrontendFormContractField::enumValues(RegistrationScope::class)),
             ],
