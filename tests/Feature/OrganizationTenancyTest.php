@@ -6,9 +6,13 @@ use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Actions\MakeOrganizationPublicAction;
+use AIArmada\Organizations\Actions\RemoveOrganizationMemberAction;
+use AIArmada\Organizations\Actions\TransferOrganizationOwnershipAction;
 use AIArmada\Organizations\Models\Organization;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Laravel\Sanctum\Sanctum;
+use Spatie\DeletedModels\Models\DeletedModel;
 
 it('creates a private organization through the authenticated API', function (): void {
     $user = User::factory()->create();
@@ -96,4 +100,31 @@ it('rejects a workspace request without organization context', function (): void
 
     $this->getJson(route('api.client.organizations.workspace'))
         ->assertForbidden();
+});
+
+it('prevents account deletion from stranding organization ownership or membership', function (): void {
+    $owner = User::factory()->create();
+    $member = User::factory()->create();
+    $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Account Lifecycle Circle']);
+    AddMemberAction::make()->handle($organization, $member, MemberRole::Admin);
+    $ownerId = $owner->getKey();
+    $memberId = $member->getKey();
+
+    expect(fn () => $owner->delete())->toThrow(AuthorizationException::class, 'Transfer organization ownership')
+        ->and(fn () => $member->delete())->toThrow(AuthorizationException::class, 'Remove organization memberships')
+        ->and(User::query()->whereKey([$ownerId, $memberId])->count())->toBe(2)
+        ->and(DeletedModel::query()->whereIn('key', [$ownerId, $memberId])->exists())->toBeFalse()
+        ->and($organization->members()->count())->toBe(2);
+
+    TransferOrganizationOwnershipAction::make()->handle($organization, $owner, $member);
+    app(RemoveOrganizationMemberAction::class)->handle($organization, $member, $owner);
+
+    expect($owner->delete())->toBeTrue()
+        ->and(User::query()->whereKey($ownerId)->exists())->toBeFalse()
+        ->and($organization->ownerMember()->sole()->is($member))->toBeTrue();
+
+    User::restoreDeletedUser($ownerId);
+
+    expect($organization->members()->whereKey($ownerId)->exists())->toBeFalse()
+        ->and($organization->fresh()->created_by)->toBe($ownerId);
 });

@@ -2,14 +2,20 @@
 
 declare(strict_types=1);
 
+use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Actions\TransferOwnershipAction;
+use AIArmada\Membership\Enums\MemberRole;
+use AIArmada\Organizations\Actions\CreateOrganizationAction;
+use AIArmada\Organizations\Models\Organization;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Contributors\MembershipAccountLifecycleContributor;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseTransactionsManager;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -132,5 +138,45 @@ it('serializes ownership transfer against a captured membership and scoped autho
 
         expect(DB::table('institution_members')->where('institution_id', $subjectId)->where('role', 'owner')->sole()->user_id)->toBe($userId)
             ->and(DB::table('institution_members')->where('institution_id', $subjectId)->where('user_id', $ownerId)->value('role'))->toBe('admin');
+    });
+})->with([true, false]);
+
+it('serializes organization member addition against account deletion in both orders', function (bool $addFirst): void {
+    withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName) use ($addFirst): void {
+        $owner = User::factory()->create();
+        $member = User::factory()->create();
+        $organization = CreateOrganizationAction::make()->handle($owner, ['name' => 'Organization Account Race']);
+        $memberId = (string) $member->getKey();
+        $organizationId = (string) $organization->getKey();
+
+        $add = fn () => AddMemberAction::make()->handle(
+            Organization::query()->findOrFail($organizationId),
+            User::query()->findOrFail($memberId),
+            MemberRole::Viewer,
+        );
+        $delete = fn () => User::query()->findOrFail($memberId)->delete();
+
+        DB::connection($firstName)->transaction(function () use ($addFirst, $add, $delete, $firstName, $secondName): void {
+            ($addFirst ? $add : $delete)();
+            DB::setDefaultConnection($secondName);
+
+            try {
+                expect($addFirst ? $delete : $add)->toThrow(QueryException::class, '55P03');
+            } finally {
+                DB::setDefaultConnection($firstName);
+            }
+        });
+
+        DB::setDefaultConnection($secondName);
+
+        if ($addFirst) {
+            expect($delete)->toThrow(AuthorizationException::class, 'Remove organization memberships');
+        } else {
+            expect($add)->toThrow(ModelNotFoundException::class);
+        }
+
+        expect(User::query()->whereKey($memberId)->exists())->toBe($addFirst)
+            ->and(Organization::query()->findOrFail($organizationId)->members()->whereKey($memberId)->exists())->toBe($addFirst)
+            ->and(Organization::query()->findOrFail($organizationId)->ownerMember()->sole()->getKey())->toBe($owner->getKey());
     });
 })->with([true, false]);

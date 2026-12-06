@@ -46,6 +46,7 @@ it('stores lifecycle state under contributor and authorization keys', function (
 
     expect($values)->not->toHaveKey('deleted_affiliate_tracking_snapshot')
         ->and($snapshot)->toHaveKeys([
+            'organizations',
             'identity',
             'reports',
             'saved_searches',
@@ -97,7 +98,7 @@ it('orders tagged contributors by priority and key', function (): void {
     $user = User::factory()->create();
 
     expect(array_keys(app(AccountLifecycle::class)->snapshot((string) $user->id)))
-        ->toBe(['identity', 'reports', 'saved_searches', 'membership', 'directory', 'events', 'contributions', 'moderation', 'engagement', 'ai', 'communications', 'share_tracking']);
+        ->toBe(['organizations', 'identity', 'reports', 'saved_searches', 'membership', 'directory', 'events', 'contributions', 'moderation', 'engagement', 'ai', 'communications', 'share_tracking']);
 });
 
 it('captures owned events in global context and restores only still-ownerless captured rows', function (): void {
