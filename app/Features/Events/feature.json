@@ -33,13 +33,7 @@
         "table:event_series_rules": [
             "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction"
         ],
-        "table:event_taxonomies": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-            "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction"
-        ],
         "table:event_terms": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-            "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction",
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventTermDomainMappingAction"
         ],
         "table:event_classifications": [
@@ -158,6 +152,7 @@
         "table:seat_maps",
         "table:seat_sections",
         "table:seats",
-        "table:ticket_ticket_type_seating_options"
+        "table:ticket_ticket_type_seating_options",
+        "table:event_taxonomies"
     ]
 }
