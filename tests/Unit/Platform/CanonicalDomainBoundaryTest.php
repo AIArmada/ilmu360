@@ -47,3 +47,22 @@ it('keeps extracted domain resources under package ownership', function (): void
             ->and($manifest['package_owned'])->toContain(...$resources);
     }
 });
+
+it('keeps member share readers and account lifecycle free from raw owner scope bypasses', function (): void {
+    $root = dirname(__DIR__, 3).'/app/Features/ShareTracking';
+    $files = [
+        'Actions/AccountLifecycle/ManageShareTrackingAccountLifecycleAction.php',
+        'Actions/GuestClaims/ClaimGuestProfileAction.php',
+        'EntryPoints/Http/ShareAnalyticsController.php',
+        'EntryPoints/Livewire/Pages/DakwahLinkShow.php',
+        'Queries/GuestClaimLookup.php',
+        'Services/Analytics/AffiliatesShareTrackingAnalyticsService.php',
+        'Services/ShareProfileScope.php',
+        'Services/ShareTrackingAnalyticsService.php',
+    ];
+
+    foreach ($files as $file) {
+        expect(file_get_contents($root.'/'.$file))
+            ->not->toMatch('/\\b(?:withoutOwnerScope|withoutGlobalScopes?)\\s*\\(/');
+    }
+});
