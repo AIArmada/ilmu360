@@ -60,6 +60,12 @@ jobs:
           git grep -n -i -E 'getDriverName[[:space:]]*\(|(SQLite|MySql|MariaDb|SqlServer)(Connection|Grammar|Processor)|\b(json_each|json_extract|strftime)[[:space:]]*\(' -- app bootstrap config database routes tools ':(exclude)database/migrations/0001_01_00_000000_enable_postgresql_extensions.php' || status=$?
           test "$status" -eq 1
 
+      - name: Validate local PostgreSQL verification templates
+        run: |
+          bash -n .agents/skills/laravel-dune-verify/assets/verify-cli-template.sh
+          bash -n .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
+          cmp .agents/skills/laravel-dune-verify/assets/verify-cli-template.sh .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
+
       - name: Resolve test execution scope
         id: execution
         env:
