@@ -97,7 +97,11 @@ it('deletes selected reports once through model lifecycle events while ignoring 
 
     app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), 'invalid-uuid', $ids[1], $ids[0]], $actor);
 
-    expect($deleted)->toEqualCanonicalizing([$ids[0], $ids[1]])
+    $expectedDeleted = [$ids[0], $ids[1]];
+    sort($expectedDeleted, SORT_STRING);
+    sort($deleted, SORT_STRING);
+
+    expect($deleted)->toBe($expectedDeleted)
         ->and(Report::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
         ->and(Report::query()->whereKey($ids[2])->exists())->toBeTrue();
 });
