@@ -300,6 +300,7 @@ it('writes the invitation lifecycle through the invitation boundary', function (
     $inviter = User::factory()->create();
     $invitee = User::factory()->create(['email' => 'boundary-invitee@example.com']);
     $institution = Institution::factory()->create(['status' => 'verified']);
+    addTestMember($institution, $inviter, MemberRole::Admin);
     $invitations = app(MembershipInvitations::class);
     $institutionId = (string) $institution->getKey();
 

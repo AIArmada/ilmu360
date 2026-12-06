@@ -37,6 +37,7 @@ it('keeps extracted domain resources under package ownership', function (): void
         'Moderation' => ['table:moderation_actions'],
         'SavedSearches' => ['table:saved_searches'],
         'SlugRedirects' => ['table:slug_redirects'],
+        'Places' => ['table:venue_spaces'],
     ] as $feature => $resources) {
         $manifest = json_decode(file_get_contents($root.'/'.$feature.'/feature.json'), true, 512, JSON_THROW_ON_ERROR);
 

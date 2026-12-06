@@ -9,6 +9,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\SpaceWorkflow;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
 use App\Features\Places\Models\Space;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -21,7 +22,7 @@ class CreateSpace extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data);
+        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, Filament::auth()->user());
 
         return Space::query()->findOrFail($spaceId);
     }

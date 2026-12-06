@@ -10,6 +10,7 @@ use App\Features\Places\Api\SpaceWorkflow;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource;
 use App\Features\Places\Models\Space;
 use Filament\Actions\DeleteAction;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -26,7 +27,7 @@ class EditSpace extends EditRecord
             throw new \RuntimeException('Expected Filament record to be a Space instance.');
         }
 
-        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, (string) $record->getKey());
+        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, Filament::auth()->user(), (string) $record->getKey());
 
         return Space::query()->findOrFail($spaceId);
     }
@@ -37,7 +38,7 @@ class EditSpace extends EditRecord
         return [
             DeleteAction::make()
                 ->action(function (DeleteAction $action, Space $record): void {
-                    app(SpaceWorkflow::class)->delete([(string) $record->getKey()]);
+                    app(SpaceWorkflow::class)->delete([(string) $record->getKey()], Filament::auth()->user());
 
                     $action->success();
                 }),

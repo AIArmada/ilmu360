@@ -98,7 +98,7 @@ final readonly class PlaceMutationHooks implements AdminMutationHooks
     public function store(string $resourceClass, array $validated, User $actor): ?Model
     {
         return match ($resourceClass) {
-            \App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource::class => Space::query()->findOrFail($this->spaceWorkflow->saveFromAdmin($validated)),
+            \App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource::class => Space::query()->findOrFail($this->spaceWorkflow->saveFromAdmin($validated, $actor)),
             \App\Features\Places\EntryPoints\Filament\Resources\Venues\VenueResource::class => Venue::query()->findOrFail($this->venueWorkflow->saveFromAdmin($validated)),
             default => null,
         };
@@ -107,7 +107,7 @@ final readonly class PlaceMutationHooks implements AdminMutationHooks
     public function update(string $resourceClass, Model $record, array $validated, User $actor): ?Model
     {
         if ($resourceClass === \App\Features\Places\EntryPoints\Filament\Resources\Spaces\SpaceResource::class && $record instanceof Space) {
-            return Space::query()->findOrFail($this->spaceWorkflow->saveFromAdmin($validated, (string) $record->getKey()));
+            return Space::query()->findOrFail($this->spaceWorkflow->saveFromAdmin($validated, $actor, (string) $record->getKey()));
         }
 
         if ($resourceClass === \App\Features\Places\EntryPoints\Filament\Resources\Venues\VenueResource::class && $record instanceof Venue) {
