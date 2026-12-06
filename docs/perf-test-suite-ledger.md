@@ -34,7 +34,7 @@ All 18 JUnit timing artifacts were downloaded and parsed. 605 files, 210 dataset
 | 2 | Implemented, verification pending | Native test-only baseline seeding for Feature/Browser; no duplicate hooks; reset mode includes seed profile; transaction/truncation probe; broader mutable fixture audit and deterministic cross-mode run pending |
 | 3 | Implemented, verification pending | Five audited Feature files use DB-free tier with beforeExecuting guard; all 97 Unit file bindings inspected; browser and real-driver partition retained |
 | 4 | Implemented, verification pending | Five highest-priority monoliths split; original declaration sequence and renderer classification validated mechanically; CI timings and runtime parity pending |
-| 5 | Pending | Individual RBAC/media/bulk fixture audit |
+| 5 | In progress | Real 1,001-row attribution fixture batched; two attachment/audit suites use smaller real images; protected conversion suites unchanged; complete per-file audits pending |
 | 6 | Conditional | Only with measured evidence |
 | 7 | Pending | Static, isolation, parity and exact-head full Quality |
 
@@ -94,3 +94,11 @@ Weight refresh: pending post-split CI JUnit artifacts; do not claim benchmark im
 ### Static verification loop
 
 - Runs 47629616086, 47630153153 and 47630497824: shard planner, Commerce namespace/owner boundaries and PHPStan passed; Pint step passed on each (last job canceled by newer push). Rector requested expectation chaining and a native `toBeFile()` assertion in the two new regression probes. Applied exact Rector diffs without deleting assertions. Full tests not yet enabled.
+
+### Wave 5 targeted audit (partial)
+
+- Bulk: `ShareTrackingTest.php` already uses batched inserts for 1,001 rows; `UserRestoreTest.php` retains all three `createQuietly()` 501-row restore proofs. `InspirationTest.php` retains its 501-row quiet factory fixture and full media lifecycle. `PruneGuestShareProfilesTest.php` previously replicated and saved 1,000 existing attribution rows one at a time. The pinned Commerce model's creating callback only assigns a resolved owner; this fixture explicitly uses global owner context. Reuse the original serialized attributes, generate IDs using the model's native UUID generator, retain null owner and every original field, explicitly set timestamps, and insert the 1,000 copies in one query; total remains 1,001. This exercises pruning, not attribution creation or its events. Original deletion assertions unchanged.
+- Media attachment/serialization: `MediaChangeListenerTest.php` (created/updated/deleted listener events) uses 64×64 logo; `AuditedMediaObserverTest.php` (audit identity, updates, rollback and original storage) uses 80×100 portrait with unchanged aspect ratio. Real media registrations/conversion jobs and storage operations remain enabled. No file-size, resolution, resizing, cropping or responsive conversion assertion in either suite.
+- Full conversion/fallback lifecycle preserved without fixture changes: `MediaConversionsTest.php`, `InspirationTest.php`, `MembershipApplicationAdminResourceTest.php`, the relocated frontend reference fallback test (`FrontendPersonReferenceDirectoryTest.php`), `MediaCollectionSyncTest.php`, `SubmitEventMediaTest.php`, `EventListBatchLoadingTest.php`.
+- RBAC: retained explicit seeders in `BulkDeleteAuthorizationTest.php`, `EventListBatchLoadingTest.php`, `AdminBatchToolsTest.php`, `InspirationTest.php`, `MembershipApplicationAdminResourceTest.php` and `ShareTrackingTest.php` for actual role, access, authorization and event-person relations. No global RBAC seeding or blanket removal. Remaining exact-branch file audit is outstanding.
+- `PruneOrphanedEntitiesTest.php`, `BatchEventIdentifierLookupTest.php`, `BulkDeleteAuthorizationTest.php`, `AdminBatchWriteTest.php`, `AdminBatchToolsTest.php` checked for real 501/1,001 boundaries; none of those files requires a bulk fixture rewrite.
