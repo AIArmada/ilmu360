@@ -39,6 +39,7 @@ it('keeps extracted domain resources under package ownership', function (): void
         'SlugRedirects' => ['table:slug_redirects'],
         'Places' => ['table:venue_spaces'],
         'Reports' => ['table:reports'],
+        'Identity' => ['table:model_has_roles', 'table:model_has_permissions'],
     ] as $feature => $resources) {
         $manifest = json_decode(file_get_contents($root.'/'.$feature.'/feature.json'), true, 512, JSON_THROW_ON_ERROR);
 
