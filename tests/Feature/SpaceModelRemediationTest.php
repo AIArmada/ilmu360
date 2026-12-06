@@ -454,10 +454,10 @@ it('authorizes canonical space writes and deletes selected spaces atomically', f
     $firstId = (string) $first->getKey();
     $secondId = (string) $second->getKey();
 
-    expect(fn () => $workflow->saveFromAdmin(['name' => 'Unauthorised'], $outsider, $firstId))->toThrow(AuthorizationException::class)
-        ->and(fn () => $workflow->delete([$firstId], $outsider))->toThrow(AuthorizationException::class)
-        ->and(fn () => $workflow->delete([$firstId, $secondId], $administrator))->toThrow(AuthorizationException::class)
+    expect(fn () => $workflow->saveFromAdmin(['name' => 'Unauthorised'], (string) $outsider->getKey(), $firstId))->toThrow(AuthorizationException::class)
+        ->and(fn () => $workflow->delete([$firstId], (string) $outsider->getKey()))->toThrow(AuthorizationException::class)
+        ->and(fn () => $workflow->delete([$firstId, $secondId], (string) $administrator->getKey()))->toThrow(AuthorizationException::class)
         ->and(Space::query()->whereKey([$firstId, $secondId])->count())->toBe(2)
-        ->and($workflow->delete([$firstId], $administrator))->toBe(1)
+        ->and($workflow->delete([$firstId], (string) $administrator->getKey()))->toBe(1)
         ->and(Space::query()->whereKey($firstId)->exists())->toBeFalse();
 });

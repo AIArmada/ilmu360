@@ -395,7 +395,11 @@ it('rejects invitation management by an actor without access to the target subje
 
     $service = app(MembershipInvitations::class);
 
-    expect(fn () => $service->invite(MemberSubjectType::Institution, (string) $subject->getKey(), 'email', 'other@example.com', 'viewer', (string) $actor->getKey()))->toThrow(AuthorizationException::class)
+    expect($service->find((string) $invitation->getKey(), $actor))->toBeNull()
+        ->and($service->pendingForSubject(MemberSubjectType::Institution, (string) $subject->getKey(), $actor))->toBeEmpty()
+        ->and($service->recentForSubject(MemberSubjectType::Institution, (string) $subject->getKey(), $actor))->toBeEmpty()
+        ->and($service->pendingExistsForRecipient(MemberSubjectType::Institution, (string) $subject->getKey(), 'email', 'invitee@example.com', $actor))->toBeFalse()
+        ->and(fn () => $service->invite(MemberSubjectType::Institution, (string) $subject->getKey(), 'email', 'other@example.com', 'viewer', (string) $actor->getKey()))->toThrow(AuthorizationException::class)
         ->and(fn () => $service->revoke((string) $invitation->getKey(), (string) $actor->getKey()))->toThrow(AuthorizationException::class)
         ->and($invitation->fresh()->status)->toBe(InvitationStatus::Pending);
 

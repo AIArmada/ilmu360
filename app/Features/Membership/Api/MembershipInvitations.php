@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Membership\Api;
 
+use App\Shared\Auth\AccountActor;
+
 /**
  * Boundary for membership invitations.
  *
@@ -13,7 +15,7 @@ namespace App\Features\Membership\Api;
  */
 interface MembershipInvitations
 {
-    public function find(string $invitationId): ?MembershipInvitationDetail;
+    public function find(string $invitationId, AccountActor $actor): ?MembershipInvitationDetail;
 
     public function findByToken(string $rawToken): ?MembershipInvitationDetail;
 
@@ -25,6 +27,7 @@ interface MembershipInvitations
     public function pendingForSubject(
         MemberSubjectType $subjectType,
         string $subjectId,
+        AccountActor $actor,
     ): array;
 
     /**
@@ -35,6 +38,7 @@ interface MembershipInvitations
     public function recentForSubject(
         MemberSubjectType $subjectType,
         string $subjectId,
+        AccountActor $actor,
         int $limit = 20,
     ): array;
 
@@ -43,6 +47,7 @@ interface MembershipInvitations
         string $subjectId,
         string $channel,
         string $recipient,
+        AccountActor $actor,
     ): bool;
 
     /**

@@ -37,3 +37,7 @@ jobs:
           git grep -l -F -e 'App\Features\Reports\Models\Report' -e 'Report::' -e "table('reports')" -e 'table("reports")' -- app tests database resources tools config || true
           echo '=== INVITATION READERS ==='
           git grep -n -E 'MembershipInvitations::class|MembershipInvitations \$|MemberInvitation::query\(' -- app tests || true
+          echo '=== REPORT STORAGE REFERENCES ==='
+          git grep -n -E 'STATUS_(OPEN|TRIAGED|RESOLVED|DISMISSED)|reporter_fingerprint|handled_by|transitionStatus\(Report::|initializeStatus\(|ReportLifecycle|reports\(\)->|reports\.(entity_type|entity_id|handled_by)|Report::makeOpen|new SaveReportInput' -- app tests database resources config tools || true
+          echo '=== REPORT MORPH AND FIELD REFERENCES ==='
+          git grep -n -E "['\"](entity_type|entity_id|reviewed_at|rejected_at)['\"]|->(entity_type|entity_id|category|description|resolution_note|handler)\b" -- app/Features/Reports database/factories/ReportFactory.php database/seeders/ReportSeeder.php || true
