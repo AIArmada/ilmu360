@@ -9,7 +9,7 @@ use AIArmada\Addressing\Features\Geography\Models\State;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Events\Api\Data\PublicScheduleRenderedCard;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventSchedulePageData;
 use App\Features\Events\Models\Builders\EventBuilder;
 use App\Features\Events\Models\Event;

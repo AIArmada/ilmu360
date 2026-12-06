@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Features\Events\Services;
 
 use App\Features\Contributions\Api\SubmissionEntityAccess;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
@@ -49,7 +49,7 @@ final class SubmitEventPrefill
         $eventVisibility = $event->visibility;
         $eventFormat = $event->delivery_mode instanceof EventFormat
             ? $event->delivery_mode->value
-            : (is_string($event->delivery_mode) && $event->delivery_mode !== '' ? $event->delivery_mode : EventFormat::Physical->value);
+            : (is_string($event->delivery_mode) && $event->delivery_mode !== '' ? $event->delivery_mode : EventFormat::InPerson->value);
         $eventGender = $event->gender instanceof EventGenderRestriction
             ? $event->gender->value
             : (is_string($event->gender) && $event->gender !== '' ? $event->gender : EventGenderRestriction::All->value);
@@ -152,7 +152,7 @@ final class SubmitEventPrefill
             ?? config('app.timezone', 'UTC');
         $eventFormat = $duplicateEvent->delivery_mode instanceof EventFormat
             ? $duplicateEvent->delivery_mode->value
-            : (is_string($duplicateEvent->delivery_mode) ? $duplicateEvent->delivery_mode : EventFormat::Physical->value);
+            : (is_string($duplicateEvent->delivery_mode) ? $duplicateEvent->delivery_mode : EventFormat::InPerson->value);
         $gender = $duplicateEvent->gender instanceof EventGenderRestriction
             ? $duplicateEvent->gender->value
             : (is_string($duplicateEvent->gender) ? $duplicateEvent->gender : EventGenderRestriction::All->value);
@@ -404,7 +404,7 @@ final class SubmitEventPrefill
         $defaults = [];
         $eventFormat = $duplicateEvent->delivery_mode instanceof EventFormat
             ? $duplicateEvent->delivery_mode->value
-            : (is_string($duplicateEvent->delivery_mode) ? $duplicateEvent->delivery_mode : EventFormat::Physical->value);
+            : (is_string($duplicateEvent->delivery_mode) ? $duplicateEvent->delivery_mode : EventFormat::InPerson->value);
         $organizer = $duplicateEvent->primaryOrganizerInvolvement;
         $organizerId = $organizer?->involveable_id;
         $institutionId = is_string($duplicateEvent->institution_id) ? $duplicateEvent->institution_id : null;

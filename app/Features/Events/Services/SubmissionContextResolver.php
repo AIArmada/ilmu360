@@ -7,7 +7,7 @@ namespace App\Features\Events\Services;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Contributions\Api\ContributionOrganizer;
 use App\Features\Contributions\Api\SubmissionEntityAccess;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\OrganizerLookup;
 use App\Features\Events\Api\SubmissionTimingContract;
 use App\Features\Events\Api\SubmissionValues;
@@ -163,7 +163,7 @@ final readonly class SubmissionContextResolver
         $validated['primary_organizer_institution_id'] = $scopedInstitutionId;
         $validated['location_same_as_institution'] = (bool) ($validated['location_same_as_institution'] ?? true);
 
-        if (SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::Physical->value) === EventFormat::Online->value) {
+        if (SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::InPerson->value) === EventFormat::Online->value) {
             $validated['location_type'] = 'institution';
             $validated['location_institution_id'] = $scopedInstitutionId;
             $validated['location_venue_id'] = null;
@@ -264,7 +264,7 @@ final readonly class SubmissionContextResolver
      */
     public function assertConditionalRequirements(array $validated, ?string $organizerKind, string $validationKeyPrefix): void
     {
-        $eventFormat = SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::Physical->value);
+        $eventFormat = SubmissionValues::enumValue($validated['event_format'] ?? null, EventFormat::InPerson->value);
         $sameAsInstitution = (bool) ($validated['location_same_as_institution'] ?? true);
         $locationType = (string) ($validated['location_type'] ?? '');
 

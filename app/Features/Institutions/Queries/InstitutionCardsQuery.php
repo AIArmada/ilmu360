@@ -7,7 +7,7 @@ namespace App\Features\Institutions\Queries;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\Data\InstitutionListData;
 use App\Features\Institutions\Api\Enums\InstitutionType;

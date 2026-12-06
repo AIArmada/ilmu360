@@ -6,10 +6,10 @@ use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Prayer\Api\EventPrayerTime;
 use BackedEnum;
@@ -31,7 +31,7 @@ final readonly class AdminEventFormStateBuilder
             'timezone' => 'Asia/Kuala_Lumpur',
             'schedule_kind' => ScheduleKind::Single->value,
             'prayer_time' => EventPrayerTime::LainWaktu->value,
-            'event_format' => EventFormat::Physical->value,
+            'event_format' => EventFormat::InPerson->value,
             'visibility' => EventVisibility::Public->value,
             'gender' => EventGenderRestriction::All->value,
             'age_group' => [EventAgeGroup::AllAges->value],
@@ -119,7 +119,7 @@ final readonly class AdminEventFormStateBuilder
             'age_group' => $this->normalizeEnumValues($event->age_group, EventAgeGroup::class),
             'children_allowed' => (bool) $event->children_allowed,
             'is_muslim_only' => (bool) $event->is_muslim_only,
-            'event_format' => $this->normalizeEnumValue($event->delivery_mode, EventFormat::class, EventFormat::Physical->value),
+            'event_format' => $this->normalizeEnumValue($event->delivery_mode, EventFormat::class, EventFormat::InPerson->value),
             'visibility' => $this->normalizeEnumValue($event->visibility, EventVisibility::class, EventVisibility::Public->value),
             'event_url' => $event->event_url,
             'live_url' => $event->live_url,
