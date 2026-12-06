@@ -184,3 +184,29 @@ Waves 1–4 now have passing full-suite and harness evidence at f9145842. Wave 5
 
 - Audited all 25 guest-only EventSearchText declarations and fixture helpers. The saved-search case exercises filter normalization without an authenticated actor. Key-person role codes are event taxonomy values, not application RBAC assignments. RoleSeeder and PermissionSeeder populate application authorization definitions only; removed their per-test execution from this file, retaining all assertions, datasets, event fixtures and the real 252-result fuzzy search cap proof. New exact-head full CI and parity are required.
 - Retained existing role/event-role seeders in ContributionEventPrayer, SubmitEventSubmissionTimezone and SubmitEventEndTime because they exercise contribution permissions or public event submission setup. Retained media fixtures in EventShowPage and InstitutionContributionLocationPicker because they prove hierarchical cover rendering and media preservation/QR lifecycle. DashboardPages authorization and membership proofs remain unchanged.
+
+### Second full benchmark and continued Waves 4–5
+
+[Quality run 47636420750](https://github.com/AIArmada/ilmu360/actions/runs/47636420750) at c830db203fb26578451010592e7e88ffe7bd371c: all 29 jobs passed, including all 18 non-TIA shards, Pint, Rector, PHPStan, focused contracts, harness isolation, Chromium, and historical timing refresh.
+
+| Metric | Synchronized baseline | Second green candidate | Reduction |
+| --- | ---: | ---: | ---: |
+| Aggregate job elapsed | 61m 41s | 49m 06s | 20.4% |
+| Rounded runner-minute estimate | 79 | 65 | 17.7% |
+| Shard job elapsed sum | 51m 52s | 40m 56s | 21.1% |
+| Shard Pest step sum | 35m 07s | 24m 14s | 31.0% |
+| Shard non-Pest overhead | 16m 45s | 16m 42s | 0.3% |
+| Shard PHP/Composer setup | 6m 48s | 6m 37s | 2.7% |
+| Slowest shard job | 4m 18s | 3m 04s | 28.7% |
+| Slowest Pest step | 3m 21s | 2m 08s | 36.3% |
+| Summed JUnit testcase seconds | 7114.941190 | 5067.934209 | 28.8% |
+
+All 18 new JUnit archives parsed against the synchronized baseline: 5,955 unique cases, 634 files, 910 dataset rows, 39,597 assertions, four unchanged skips, zero failures/errors, zero duplicate file assignments, zero missing identities after relocation normalization. Only the same two unchanged race cases differ in assertion count (39→43 and 39→38). Seven harness cases remain the only additions. Runtime varies between repeated green runs; do not attribute the difference to the last RBAC removal in isolation.
+
+Latest measured largest file: SubmitEventSubmissionTimezoneTest.php, 29 cases / 100.355225 summed seconds. Split into selection and validation/policy responsibilities. Preserve the complete beforeEach hook in both and extract the three unchanged fixture functions into tests/Support/SubmissionTimezoneFixtures.php. All 19 original declarations and dataset bodies preserved byte-for-byte; both paths remain in the ordinary shard partition. Existing workflow focused list does not explicitly enumerate this file. Extend the relocation normalization: tests/Feature/SubmitEventTimezoneValidationTest.php → tests/Feature/SubmitEventSubmissionTimezoneTest.php (11 declarations / 19 cases moved; 8 declarations / 10 cases retained). Require full CI and refreshed weights.
+
+- EventSearchPeopleVisibilityTest: audited 24 guest-only declarations; no authenticated actor, role assignment or permission checks. Public/private record visibility remains tested, including adapter parity; remove application RoleSeeder/PermissionSeeder only, keep taxonomy fixtures, locale, state, and real cover-media fallback.
+- InstitutionContributionLocationPickerTest: retain all real donation QR and Maps cases; the visitor text-only update case verifies logo identity, unchanged attachment count and no staged media, not source resolution. Change its direct model logo fixture from 640×640 to 128×128, retaining real PNG encoding, square aspect, storage, conversions and every assertion.
+- Retained required role setup in UserSeederTest, ProductionSeederTest, InstitutionSeederTest, MemberInvitationUiTest, SubmitEventNotificationTest, ContributionRequestAdminResourceTest, ModerationQueueTest, and the authorization cases in AdminResourcesCoverageTest and NotificationCenterTriggersTest. The latter two already seed only the cases that need roles. Retained EventRoleSeeder in SubmitEventInputValidationTest and SubmitEventAdaptiveFormTest (submission/permission/taxonomy scenarios); kept EventSearchTest and frontend contribution/directory setup where authenticated follow or authorization scenarios remain.
+- Retained actual image fixtures in InstitutionShowPageTest, EventDetailPageTest, EventImageGenerationToolTest, FrontendInstitutionDirectoryTest, FrontendContributionUpdateTest and ContributionMediaAndUpdateTest because they exercise card/preview metadata, attachment or conversion/fallback/approval lifecycle. SpeakerSeederAvatarTest is an actual seeder/idempotency proof, not a generic media fixture.
+- Wave 5 complete inventory and Wave 0/7 diagnostic profiling still outstanding; no Wave 6 speculative changes. Exact-head verification remains necessary after this commit.
