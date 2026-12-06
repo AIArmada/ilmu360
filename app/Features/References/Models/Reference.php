@@ -297,7 +297,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         }
 
         $query->orWhereRaw(
-            "COALESCE(references.reference_parts::text, '') ILIKE ? OR concat_ws(' ', CASE references.reference_parts->0->>'type' {$cases} END, references.reference_parts->0->>'value') ILIKE ?",
+            "COALESCE(\"references\".\"reference_parts\"::text, '') ILIKE ? OR concat_ws(' ', CASE \"references\".\"reference_parts\"->0->>'type' {$cases} END, \"references\".\"reference_parts\"->0->>'value') ILIKE ?",
             [$pattern, ...$bindings, $pattern],
         );
     }

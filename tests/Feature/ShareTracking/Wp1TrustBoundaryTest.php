@@ -542,9 +542,9 @@ it('captures a public member share under the verified sharer owner rather than t
 
         expect($cookie)->not->toBeNull()
             ->and(AffiliateAttribution::query()->forOwner($this->sharer)
-            ->where('affiliate_link_id', $link->getKey())
-            ->where('attribution_type', 'landing')
-            ->exists())->toBeTrue()
+                ->where('affiliate_link_id', $link->getKey())
+                ->where('attribution_type', 'landing')
+                ->exists())->toBeTrue()
             ->and(AffiliateAttribution::query()->forOwner($visitor)
                 ->where('affiliate_link_id', $link->getKey())
                 ->exists())->toBeFalse()
