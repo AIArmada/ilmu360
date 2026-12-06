@@ -485,3 +485,36 @@ it('groups local days correctly across a daylight-saving boundary', function ():
         '2026-11-02' => 0,
     ]);
 });
+
+it('excludes mismatched fact owners from member and global measurements', function (): void {
+    $payload = smrPayload($this, $this->sharer, route('events.show', $this->event));
+    Carbon::setTestNow(CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow();
+
+    $table = (new AffiliateTouchpoint)->getTable();
+    $original = DB::table($table)->where('touchpoint_type', 'outbound_share')->first();
+    expect($original)->not->toBeNull();
+    $foreign = User::factory()->create();
+    $forged = (array) $original;
+    $forged['id'] = (string) Str::uuid();
+    $forged['owner_type'] = $foreign->getMorphClass();
+    $forged['owner_id'] = $foreign->getKey();
+    DB::table($table)->insert($forged);
+
+    $enabled = config('affiliates.owner.enabled');
+    config(['affiliates.owner.enabled' => false]);
+
+    try {
+        $reader = new ShareMetricReader;
+        $from = CarbonImmutable::parse('2026-05-01');
+        $until = CarbonImmutable::parse('2026-05-31');
+
+        expect($reader->summarize('UTC', $from, $until, $this->sharer)['totals']['recorded_shares'])->toBe(1)
+            ->and($reader->summarize('UTC', $from, $until)['totals']['recorded_shares'])->toBe(1)
+            ->and(app(ShareTrackingAnalyticsService::class)->summaryForAccount($this->sharer)['outbound_shares'])->toBe(1)
+            ->and(collect(app(ShareTrackingAnalyticsService::class)->providerBreakdownForUser($this->sharer))->sum('outbound_shares'))->toBe(1);
+    } finally {
+        config(['affiliates.owner.enabled' => $enabled]);
+    }
+});

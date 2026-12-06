@@ -7,7 +7,10 @@ namespace App\Features\ShareTracking\Services\Analytics;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Queries\ReadAffiliateConversionMetrics;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\Data\ShareTrackingLinkData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
@@ -19,6 +22,7 @@ use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -54,26 +58,41 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return $this->emptySummary();
         }
 
-        $visits = $this->visitTouchpointsQuery($user, $affiliateIds);
-        $counts = $this->conversionsQuery($user, $affiliateIds)
-            ->toBase()
-            ->selectRaw('conversion_type, COUNT(*) as total')
-            ->groupBy('conversion_type')
-            ->pluck('total', 'conversion_type')
-            ->map(static fn (mixed $total): int => (int) $total);
+        $start = $this->reportingStart();
+
+        if ($start === null) {
+            return $this->emptySummary();
+        }
+
+        $now = now()->utc();
+        $activity = app(ReadAffiliateActivityMetrics::class);
+        $conversions = app(ReadAffiliateConversionMetrics::class);
+        [$touchpoints, $browsers, $conversionCounts] = OwnerContext::withOwner(
+            $user,
+            static fn (): array => [
+                $activity->touchpointCounts($affiliateIds, $start, $now),
+                $activity->distinctVisitors($affiliateIds, $start, $now),
+                $conversions->counts($affiliateIds, $start, $now),
+            ],
+        );
+
+        $counts = [];
+
+        foreach ($conversionCounts as $count) {
+            if (in_array($count['status'], ShareMetricReader::VALID_STATUSES, true)) {
+                $counts[$count['type']] = ($counts[$count['type']] ?? 0) + $count['count'];
+            }
+        }
 
         return [
-            'outbound_shares' => $this->outboundSharesQuery($user, $affiliateIds)->count(),
-            'visits' => (clone $visits)->count(),
-            'distinct_browsers' => $this->distinctBrowserCount(
-                $this->landingAttributionsQuery($user, $affiliateIds),
-                $visits,
-            ),
-            'signups' => $counts->get('signup', 0),
-            'event_registrations' => $counts->get('event_registration', 0),
-            'event_checkins' => $counts->get('event_checkin', 0),
-            'event_submissions' => $counts->get('event_submission', 0),
-            'total_outcomes' => $counts->sum(),
+            'outbound_shares' => $touchpoints['outbound_share'] ?? 0,
+            'visits' => $touchpoints['visit'] ?? 0,
+            'distinct_browsers' => $browsers,
+            'signups' => $counts['signup'] ?? 0,
+            'event_registrations' => $counts['event_registration'] ?? 0,
+            'event_checkins' => $counts['event_checkin'] ?? 0,
+            'event_submissions' => $counts['event_submission'] ?? 0,
+            'total_outcomes' => array_sum($counts),
         ];
     }
 
@@ -287,7 +306,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      */
     private function summaryForLinkWithAccess(User $user, ShareTrackingLinkData $link, array $affiliateIds): array
     {
-
         if (! ShareTrackingMeasurement::isConfigured()) {
             return [
                 'outbound_shares' => 0,
@@ -349,7 +367,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      */
     private function providerBreakdownForLinkWithAccess(User $user, ShareTrackingLinkData $link, array $affiliateIds): Collection
     {
-
         if (! ShareTrackingMeasurement::isConfigured()) {
             return collect();
         }
@@ -376,7 +393,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      */
     private function dailyPerformanceForLinkWithAccess(User $user, ShareTrackingLinkData $link, array $affiliateIds, int $days = 14, ?string $timezone = null): Collection
     {
-
         if (! ShareTrackingMeasurement::isConfigured()) {
             return collect();
         }
@@ -439,7 +455,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      */
     private function outcomeBreakdownForLinkWithAccess(User $user, ShareTrackingLinkData $link, array $affiliateIds): Collection
     {
-
         if (! ShareTrackingMeasurement::isConfigured()) {
             return collect();
         }
@@ -472,7 +487,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      */
     private function recentVisitsForLinkWithAccess(User $user, ShareTrackingLinkData $link, array $affiliateIds, int $limit = 20): Collection
     {
-
         if (! ShareTrackingMeasurement::isConfigured()) {
             return collect();
         }
@@ -498,7 +512,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      */
     private function recentOutcomesForLinkWithAccess(User $user, ShareTrackingLinkData $link, array $affiliateIds, int $limit = 20): Collection
     {
-
         if (! ShareTrackingMeasurement::isConfigured()) {
             return collect();
         }
@@ -534,7 +547,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
      */
     private function activityWindowForLinkWithAccess(User $user, ShareTrackingLinkData $link, array $affiliateIds): array
     {
-
         if (! ShareTrackingMeasurement::isConfigured()) {
             return [
                 'first_seen_at' => null,
@@ -712,30 +724,16 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     /** @param  list<string>  $affiliateIds */
     private function distinctBrowsersForLink(User $user, string $linkId, array $affiliateIds): int
     {
-        return $this->distinctBrowserCount(
-            $this->landingAttributionsQueryForLink($user, $linkId, $affiliateIds),
-            $this->visitTouchpointsQueryForLink($user, $linkId, $affiliateIds),
-        );
-    }
+        $start = $this->reportingStart();
 
-    /**
-     * @param  Builder<AffiliateAttribution>  $attributions
-     * @param  Builder<AffiliateTouchpoint>  $visits
-     */
-    private function distinctBrowserCount(Builder $attributions, Builder $visits): int
-    {
-        $landingKeys = $attributions->toBase()
-            ->select('visitor_key')
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
-        $visitKeys = (clone $visits)->toBase()
-            ->select('visitor_key')
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
+        if ($start === null) {
+            return 0;
+        }
 
-        return $landingKeys->getConnection()->query()
-            ->fromSub($landingKeys->union($visitKeys), 'browser_union')
-            ->count();
+        $now = now()->utc();
+
+        return OwnerContext::withOwner($user, static fn (): int => app(ReadAffiliateActivityMetrics::class)
+            ->distinctVisitorsByDimension($affiliateIds, $start, $now, [$linkId])[$linkId] ?? 0);
     }
 
     /**
@@ -845,7 +843,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             $query->where('touched_at', '>=', $this->reportingStart());
         }
 
-        return $query;
+        return $this->restrictFacts($query, $user, $affiliateIds);
     }
 
     /**
@@ -865,7 +863,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             $query->where('touched_at', '>=', $this->reportingStart());
         }
 
-        return $query;
+        return $this->restrictFacts($query, $user, $affiliateIds);
     }
 
     /**
@@ -884,7 +882,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             $query->where('occurred_at', '>=', $this->reportingStart());
         }
 
-        return $query->whereIn('status', ShareMetricReader::VALID_STATUSES);
+        return $this->restrictFacts($query->whereIn('status', ShareMetricReader::VALID_STATUSES), $user, $affiliateIds);
     }
 
     /**
@@ -904,7 +902,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             $query->where('first_seen_at', '>=', $this->reportingStart());
         }
 
-        return $query;
+        return $this->restrictFacts($query, $user, $affiliateIds);
     }
 
     /**
@@ -929,7 +927,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             $query->where('touched_at', '>=', $this->reportingStart());
         }
 
-        return $query;
+        return $this->restrictFacts($query, $user, $affiliateIds);
     }
 
     /**
@@ -954,7 +952,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             $query->where('touched_at', '>=', $this->reportingStart());
         }
 
-        return $query;
+        return $this->restrictFacts($query, $user, $affiliateIds);
     }
 
     /**
@@ -978,7 +976,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             $query->where('occurred_at', '>=', $this->reportingStart());
         }
 
-        return $query->whereIn('status', ShareMetricReader::VALID_STATUSES);
+        return $this->restrictFacts($query->whereIn('status', ShareMetricReader::VALID_STATUSES), $user, $affiliateIds);
     }
 
     /**
@@ -1002,6 +1000,20 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         if ($this->reportingStart() instanceof CarbonInterface) {
             $query->where('first_seen_at', '>=', $this->reportingStart());
         }
+
+        return $this->restrictFacts($query, $user, $affiliateIds);
+    }
+
+    /**
+     * @template T of Model
+     * @param  Builder<T>  $query
+     * @param  list<string>  $affiliateIds
+     * @return Builder<T>
+     */
+    private function restrictFacts(Builder $query, User $user, array $affiliateIds): Builder
+    {
+        OwnerContext::withOwner($user, static fn () => app(AffiliateFactScopeReader::class)
+            ->restrict($query->getQuery(), $query->getModel()->getTable(), $affiliateIds));
 
         return $query;
     }

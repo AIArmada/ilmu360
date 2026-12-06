@@ -21,6 +21,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * @phpstan-type ShareAnalyticsSummary array{
@@ -520,7 +521,7 @@ final readonly class AdminShareAnalyticsService
         $affiliatesById = $affiliates->keyBy('id');
 
         return array_values($links
-            ->map(function (object $link) use ($affiliatesById, $users, $browserCounts): array {
+            ->map(function (stdClass $link) use ($affiliatesById, $users, $browserCounts): array {
                 $affiliate = $affiliatesById->get($link->affiliate_id);
                 $user = $affiliate instanceof Affiliate ? $users->get($this->userIdForAffiliate($affiliate)) : null;
 
