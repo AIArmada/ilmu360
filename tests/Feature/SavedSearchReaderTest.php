@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Factories\SavedSearchFactory;
+use Illuminate\Validation\ValidationException;
 
 it('returns the latest owner summaries without exposing another polymorphic owner', function (): void {
     $owner = User::factory()->create();
@@ -62,6 +64,17 @@ it('returns detached search content and immutable timestamp values', function (?
     'text query' => ['kuliah'],
     'empty query' => [null],
 ]);
+
+it('rejects structured query input instead of treating it as saved search text', function (): void {
+    $owner = User::factory()->create();
+
+    expect(fn () => app(SavedSearchCommands::class)->create($owner->getMorphClass(), (string) $owner->getKey(), [
+        'name' => 'Invalid query',
+        'query' => ['search' => 'kuliah'],
+        'notify' => 'weekly',
+    ]))->toThrow(ValidationException::class)
+        ->and(app(SavedSearchReader::class)->forOwner($owner->getMorphClass(), (string) $owner->getKey()))->toBeEmpty();
+});
 
 it('streams subscribed candidates while preserving unknown notification cadences', function (): void {
     $owner = User::factory()->create();
