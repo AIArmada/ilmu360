@@ -42,7 +42,7 @@ $mode = (string) ($options['mode'] ?? '');
 $readyDir = (string) ($options['ready-dir'] ?? '');
 $slot = (int) ($options['slot'] ?? 0);
 
-// Same guards as the WP1/WP2 harnesses: loopback isolated fixtures only,
+// Same guards as the WP1/WP2 harnesses: private Unix socket fixtures only,
 // worker-namespaced databases only.
 
 if (preg_match('/^share_rewards_test_[a-z0-9_]{1,43}$/', $database) !== 1) {

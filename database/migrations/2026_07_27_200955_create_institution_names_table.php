@@ -22,8 +22,6 @@ return new class extends Migration
             $table->index(['institution_id', 'name_type']);
         });
 
-        if (Schema::getConnection()->getDriverName() === 'pgsql') {
-            DB::statement('CREATE INDEX IF NOT EXISTS institution_names_full_name_trgm_idx ON institution_names USING gin (full_name gin_trgm_ops)');
-        }
+        DB::statement('CREATE INDEX IF NOT EXISTS institution_names_full_name_trgm_idx ON institution_names USING gin (full_name gin_trgm_ops)');
     }
 };

@@ -159,7 +159,7 @@ it('restores membership rows in bounded read batches and preserves identical rep
     $measuring = false;
 
     DB::listen(static function (QueryExecuted $query) use (&$reads, &$measuring): void {
-        if ($measuring && str_starts_with(mb_strtolower(ltrim($query->sql)), 'select')) {
+        if ($measuring && str_starts_with(mb_strtolower(mb_ltrim($query->sql)), 'select')) {
             $reads++;
         }
     });

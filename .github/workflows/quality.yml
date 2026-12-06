@@ -48,6 +48,24 @@ jobs:
           git grep -n -i -E 'postgres(ql)?([[:space:]:/@_-]+|\)[[:space:]]+)18([^0-9]|$)|pg1[8]_bin_dir' -- app bootstrap config database tests scripts .github/workflows .github/scripts || status=$?
           test "$status" -eq 1
 
+      - name: Reject unsupported database engine literals
+        run: |
+          status=0
+          git grep -n -i -E "['\"](sqlite|mysql|mariadb|sqlsrv)['\"]|pdo_(sqlite|mysql|sqlsrv)" -- app bootstrap config database tests routes tools resources || status=$?
+          test "$status" -eq 1
+
+      - name: Reject database dialect dispatch in application SQL
+        run: |
+          status=0
+          git grep -n -i -E 'getDriverName[[:space:]]*\(|(SQLite|MySql|MariaDb|SqlServer)(Connection|Grammar|Processor)|\b(json_each|json_extract|strftime)[[:space:]]*\(' -- app bootstrap config database routes tools ':(exclude)database/migrations/0001_01_00_000000_enable_postgresql_extensions.php' || status=$?
+          test "$status" -eq 1
+
+      - name: Validate local PostgreSQL verification templates
+        run: |
+          bash -n .agents/skills/laravel-dune-verify/assets/verify-cli-template.sh
+          bash -n .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
+          cmp .agents/skills/laravel-dune-verify/assets/verify-cli-template.sh .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
+
       - name: Resolve test execution scope
         id: execution
         env:

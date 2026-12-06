@@ -421,7 +421,7 @@ it('bounds preference reads independently of notification catalog size and prese
         try {
             $operation();
 
-            return count(array_filter(DB::getQueryLog(), static fn (array $entry): bool => str_starts_with(mb_strtolower(ltrim($entry['query'])), 'select') && str_contains($entry['query'], 'communication_preferences')));
+            return count(array_filter(DB::getQueryLog(), static fn (array $entry): bool => str_starts_with(mb_strtolower(mb_ltrim($entry['query'])), 'select') && str_contains($entry['query'], 'communication_preferences')));
         } finally {
             DB::disableQueryLog();
             DB::flushQueryLog();
