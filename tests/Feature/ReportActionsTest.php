@@ -3,8 +3,6 @@
 use AIArmada\CommerceSupport\Features\Reporting\Actions\DeleteReports;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\ManageReportActorLifecycleAction;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
-use App\Models\User;
-use Database\Seeders\RoleSeeder;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -15,6 +13,8 @@ use App\Features\Reports\Actions\ResolveReportEntityMetadataAction;
 use App\Features\Reports\Actions\ResolveReportFormContextAction;
 use App\Features\Reports\Api\ReportSubjectResolver;
 use App\Features\Reports\Models\Report;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
 

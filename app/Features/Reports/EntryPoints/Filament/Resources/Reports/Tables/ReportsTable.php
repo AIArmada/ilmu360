@@ -76,7 +76,6 @@ class ReportsTable
                         ReportStatus::Triaged => 'warning',
                         ReportStatus::Resolved => 'success',
                         ReportStatus::Dismissed => 'gray',
-                        default => 'gray',
                     })
                     ->sortable(),
                 TextColumn::make('reporter.email')

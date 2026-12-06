@@ -1,7 +1,7 @@
 <?php
 
-use App\Features\Events\Models\Event;
 use AIArmada\CommerceSupport\Features\UserPreferences\Actions\CreateSavedSearch;
+use App\Features\Events\Models\Event;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 
@@ -20,7 +20,7 @@ it('filters active references to verified and pending status', function () {
 it('uses canonical polymorphic report identities without implicit reporter defaults', function (): void {
     $user = User::factory()->create();
     $target = Event::factory()->create();
-    $writer = app(\AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport::class);
+    $writer = app(AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport::class);
     $authenticated = $writer->execute($target, $user, ['report_type' => 'wrong_info']);
     $anonymous = $writer->execute($target, null, ['report_type' => 'wrong_info']);
 

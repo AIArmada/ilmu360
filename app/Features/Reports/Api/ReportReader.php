@@ -24,5 +24,4 @@ interface ReportReader
 
     /** @return list<string> */
     public function openEntityIds(string $entityType): array;
-
 }

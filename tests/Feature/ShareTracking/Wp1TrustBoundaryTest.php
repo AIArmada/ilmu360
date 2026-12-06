@@ -39,6 +39,8 @@ use Spatie\DeletedModels\Models\DeletedModel;
 use Tests\TestCase;
 
 beforeEach(function (): void {
+    $this->analyticsAdmin = User::factory()->create();
+    $this->analyticsAdmin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
     $this->sharer = User::factory()->create([
         'name' => 'WP1 Sharer',
         'email' => 'wp1-sharer@example.test',
@@ -755,7 +757,7 @@ it('withholds uncertified measurements until reporting is configured', function 
         ->and($links->first()->visitsCount)->toBe(0);
 
     expect(app(ShareTrackingAnalyticsService::class)->providerBreakdownForUser($this->sharer))->toBeEmpty()
-        ->and(app(AdminShareAnalyticsService::class)->dashboard()['summary']['visits'])->toBe(0);
+        ->and(app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin)['summary']['visits'])->toBe(0);
 
     Sanctum::actingAs($this->sharer);
 

@@ -21,9 +21,10 @@ class Report extends BaseReport implements AuditableContract, HasMedia
     /** @use HasFactory<ReportFactory> */
     use AuditsModelChanges, HasFactory, InteractsWithMedia;
 
-    protected $table = 'reports';
-
     public const string OPEN_COUNT_VERSION_KEY = 'nav_badge:reports:open:version:v1';
+
+    #[\Override]
+    protected $table = 'reports';
 
     protected static function newFactory(): ReportFactory
     {

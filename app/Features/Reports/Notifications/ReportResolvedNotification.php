@@ -31,7 +31,7 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
         $this->entityType = (string) $report->reportable_type;
         $this->entityId = (string) $report->reportable_id;
         $this->status = $report->status->value;
-        $this->report_type = (string) $report->report_type;
+        $this->category = (string) $report->report_type;
         $this->resolutionNote = $report->resolution;
         $this->afterCommit();
     }
@@ -94,7 +94,7 @@ class ReportResolvedNotification extends Notification implements ShouldQueue
             'entity_type' => $this->entityType,
             'entity_id' => $this->entityId,
             'status' => $this->status,
-            'category' => $this->report_type,
+            'category' => $this->category,
             'action_url' => $this->actionUrl(),
         ];
     }

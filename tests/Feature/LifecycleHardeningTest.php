@@ -2,7 +2,6 @@
 
 use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
 use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
-use Database\Seeders\RoleSeeder;
 use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Confirmed;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Pending;
@@ -15,8 +14,8 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Persons\Models\Person;
 use App\Features\Registration\Models\Registration;
-use App\Features\Reports\Models\Report;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 
 it('keeps report lifecycle fields behind the canonical transition action', function (): void {

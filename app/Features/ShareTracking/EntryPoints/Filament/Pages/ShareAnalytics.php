@@ -8,7 +8,9 @@ use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageV
 use App\Features\ShareTracking\Persistence\ShareAnalyticsDashboardCacheStore;
 use App\Features\ShareTracking\Services\Analytics\AdminShareAnalyticsService;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
+use App\Models\User;
 use BackedEnum;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use UnitEnum;
@@ -60,9 +62,18 @@ final class ShareAnalytics extends Page
 
     public ?string $reportingStart = null;
 
+    public static function canAccess(): bool
+    {
+        $actor = Filament::auth()->user();
+
+        return $actor instanceof User && $actor->hasGlobalAdminAccess();
+    }
+
     public function mount(AdminShareAnalyticsService $analytics, ShareAnalyticsDashboardCacheStore $cache): void
     {
-        $this->report = $cache->get($analytics);
+        $actor = Filament::auth()->user();
+        abort_unless($actor instanceof User && $actor->hasGlobalAdminAccess(), 403);
+        $this->report = $cache->get($actor, $analytics);
 
         $this->measurementStatus = ShareTrackingMeasurement::status();
         $this->reportingStart = ShareTrackingMeasurement::reportingStart();

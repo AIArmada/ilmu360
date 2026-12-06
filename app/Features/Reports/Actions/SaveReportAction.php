@@ -70,8 +70,8 @@ final readonly class SaveReportAction
         $status = ReportStatus::from($normalized['status']);
         $subjectClass = MorphModelResolver::resolve($normalized['reportable_type']);
         $subject = $subjectClass::query()->whereKey($normalized['reportable_id'])->lockForUpdate()->firstOrFail();
-        $reporter = $normalized['reporter_id'] !== null ? User::query()->findOrFail($normalized['reporter_id']) : null;
-        $reviewer = $normalized['reviewed_by_id'] !== null ? User::query()->findOrFail($normalized['reviewed_by_id']) : null;
+        $reporter = $normalized['reporter_id'] !== null ? User::query()->findOrFail((string) $normalized['reporter_id']) : null;
+        $reviewer = $normalized['reviewed_by_id'] !== null ? User::query()->findOrFail((string) $normalized['reviewed_by_id']) : null;
         $content = ['report_type' => $normalized['report_type'], 'message' => $normalized['message']];
 
         if (! $report instanceof Report) {
