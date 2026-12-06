@@ -4,31 +4,24 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Actions\GuestProfiles;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
-use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
-use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\GuestProfilePruner;
-use App\Features\ShareTracking\Api\TrackedShareLinkDetacher;
 use App\Features\ShareTracking\Queries\AffiliateFinancialObligationReader;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use RuntimeException;
 
 final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePruner
 {
     public function __construct(
         private AffiliateFinancialObligationReader $financialObligations,
-        private TrackedShareLinkDetacher $detachTrackedShareLink,
+        private AffiliateRemoval $removal,
     ) {}
 
     /**
@@ -61,7 +54,7 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
         foreach ($candidates as $candidate) {
             $deletable = OwnerContext::withOwner(null, fn (): ?Affiliate => DB::transaction(function () use ($candidate, $cutoff, $dryRun): ?Affiliate {
                 $affiliate = Affiliate::query()
-                    ->withoutOwnerScope()
+                    ->globalOnly()
                     ->whereKey($candidate)
                     ->lockForUpdate()
                     ->first();
@@ -110,35 +103,11 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
 
     private function isAbandonedGuestProfile(Affiliate $affiliate): bool
     {
-        return $this->eligibleCandidates(Affiliate::query()->withoutOwnerScope()->whereKey($affiliate->getKey()))->exists();
+        return $this->eligibleCandidates(Affiliate::query()->globalOnly()->whereKey($affiliate->getKey()))->exists();
     }
 
     private function deleteAbandonedGuestProfile(Affiliate $affiliate): void
     {
-        AffiliateCredential::query()->where('affiliate_id', $affiliate->getKey())->delete();
-        AffiliateOwnershipCapability::query()->where('affiliate_id', $affiliate->getKey())->delete();
-
-        AffiliateLink::query()
-            ->where('affiliate_id', $affiliate->getKey())
-            ->eachById(function (AffiliateLink $link): void {
-                $this->detachTrackedShareLink->detachTrackedShareLink((string) $link->getKey());
-                if ($link->delete() !== true) {
-                    throw new RuntimeException('Guest profile link deletion failed.');
-                }
-            });
-
-        AffiliateAttribution::query()
-            ->where('affiliate_id', $affiliate->getKey())
-            ->eachById(static function (AffiliateAttribution $attribution): void {
-                if ($attribution->delete() !== true) {
-                    throw new RuntimeException('Guest profile attribution deletion failed.');
-                }
-            });
-
-        AffiliateTouchpoint::query()->where('affiliate_id', $affiliate->getKey())->delete();
-        AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
-        if ($affiliate->delete() !== true) {
-            throw new RuntimeException('Guest profile affiliate deletion failed.');
-        }
+        $this->removal->delete((string) $affiliate->getKey(), preservePublicLinks: true);
     }
 }

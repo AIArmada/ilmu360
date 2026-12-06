@@ -288,11 +288,13 @@ function something()
 function addTestMember(Model $subject, Model $user, MemberRole|string $role = MemberRole::Viewer): void
 {
     withGlobalOwnerContext(function () use ($role, $subject, $user): void {
-        app(AddMemberAction::class)->handle(
-            $subject,
-            $user,
-            is_string($role) ? MemberRole::from($role) : $role,
-        );
+        $role = is_string($role) ? MemberRole::from($role) : $role;
+
+        if ($role === MemberRole::Owner) {
+            app(AddMemberAction::class)->bootstrapOwner($subject, $user);
+        } else {
+            app(AddMemberAction::class)->handle($subject, $user, $role);
+        }
     });
 }
 

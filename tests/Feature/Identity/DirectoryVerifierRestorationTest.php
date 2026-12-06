@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\References\Actions\TransitionReferenceStatus;
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\DonationChannels\Actions\RestoreDonationChannelVerifierAction;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Institutions\Actions\RestoreInstitutionVerifierAction;
@@ -77,7 +79,11 @@ it('preserves lifecycle timestamps when a directory status transition is replaye
     $record = $model::factory()->create(['status' => 'pending']);
     $id = (string) $record->getKey();
 
-    app($action)->handle($id, 'verified');
+    if ($record instanceof Reference) {
+        app(TransitionReferenceStatus::class)->handle($record, ReferenceStatus::Verified);
+    } else {
+        app($action)->handle($id, 'verified');
+    }
     $record->refresh();
     $verifiedAt = $record->getRawOriginal('verified_at');
     $changedAt = $record->getRawOriginal('last_state_change_at');
@@ -87,7 +93,11 @@ it('preserves lifecycle timestamps when a directory status transition is replaye
 
     $this->travel(1)->minutes();
 
-    app($action)->handle($id, 'verified');
+    if ($record instanceof Reference) {
+        app(TransitionReferenceStatus::class)->handle($record, ReferenceStatus::Verified);
+    } else {
+        app($action)->handle($id, 'verified');
+    }
     $record->refresh();
 
     expect($record->getRawOriginal('verified_at'))->toBe($verifiedAt)
@@ -95,6 +105,6 @@ it('preserves lifecycle timestamps when a directory status transition is replaye
 })->with([
     [Institution::class, App\Features\Institutions\Actions\ChangeInstitutionStatusAction::class],
     [Person::class, App\Features\Persons\Actions\ChangePersonStatusAction::class],
-    [Reference::class, App\Features\References\Actions\ChangeReferenceStatusAction::class],
+    [Reference::class, TransitionReferenceStatus::class],
     [Venue::class, App\Features\Places\Actions\Venues\ChangeVenueStatusAction::class],
 ]);

@@ -98,7 +98,7 @@ function wp1RealCollisionCase(TestCase $testCase): void
             expect($cleanLink->id)->not->toBeEmpty();
         });
 
-        expect($failure)->toBe('A share profile for this account conflicts with an existing profile identity.')
+        expect($failure)->toBe('The requested affiliate identity collides with an unrelated profile.')
             ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($victim))->toBeNull();
 
         // No suffixed duplicate was invented for the victim.

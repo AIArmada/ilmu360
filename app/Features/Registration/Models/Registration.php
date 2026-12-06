@@ -6,7 +6,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration as PackageEventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use App\Features\Events\Models\Event;
-use App\Features\Registration\Api\EventRegistrationDeletion;
 use App\Features\Registration\Api\RegistrationExportRecord;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
@@ -96,19 +95,6 @@ class Registration extends PackageEventRegistration implements AuditableContract
     protected static function eventModelClass(): string
     {
         return Event::class;
-    }
-
-    #[\Override]
-    protected static function booted(): void
-    {
-        // Clean participant data and delete descendants through the app model first.
-        static::deleting(function (Registration $registration): void {
-            app(EventRegistrationDeletion::class)->deleteParticipantChildrenBeforeVendorCascade(
-                (string) $registration->getKey(),
-            );
-        });
-
-        parent::booted();
     }
 
     #[\Override]

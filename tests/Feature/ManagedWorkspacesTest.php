@@ -18,7 +18,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Institutions\EntryPoints\Livewire\Pages\InstitutionDashboard;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Membership\Actions\TransferPersonOwnershipAction;
+use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Membership\Notifications\MemberInvitationNotification;
 use App\Features\Membership\Services\MemberPermissionGate;
@@ -533,7 +533,7 @@ it('does not let a person admin transfer ownership', function (): void {
     addTestMember($person, $admin, MemberRole::Admin);
     addTestMember($person, $newOwner, MemberRole::Editor);
 
-    expect(fn (): Person => app(TransferPersonOwnershipAction::class)->handle($person, $admin, $newOwner))
+    expect(fn () => app(MembershipCommands::class)->transferPersonOwnership((string) $person->getKey(), (string) $admin->getKey(), (string) $newOwner->getKey()))
         ->toThrow(AuthorizationException::class)
         ->and($person->fresh()->members()->whereKey($owner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Owner->spatieRoleName())
         ->and($person->fresh()->members()->whereKey($newOwner->getKey())->first()?->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName());
@@ -548,7 +548,7 @@ it('rejects demotion of a newly promoted owner after ownership changes', functio
     addTestMember($person, $newOwner, MemberRole::Editor);
 
     $staleMember = $person->members()->whereKey($newOwner->getKey())->firstOrFail();
-    app(TransferPersonOwnershipAction::class)->handle($person, $owner, $newOwner);
+    app(MembershipCommands::class)->transferPersonOwnership((string) $person->getKey(), (string) $owner->getKey(), (string) $newOwner->getKey());
 
     expect($staleMember->pivot?->role)->toBe(MemberRole::Editor->spatieRoleName())
         ->and(function () use ($newOwner, $person): void {

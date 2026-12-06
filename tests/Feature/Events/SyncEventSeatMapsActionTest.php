@@ -7,7 +7,7 @@ use App\Features\Events\Actions\Authoring\SyncEventSeatMapsAction;
 use App\Features\Events\Models\Event;
 use Illuminate\Validation\ValidationException;
 
-it('reassigns selected seat maps and deletes unselected maps', function (): void {
+it('attaches unassigned maps and preserves deselected maps', function (): void {
     $event = Event::factory()->create();
     $otherEvent = Event::factory()->create();
 
@@ -19,10 +19,7 @@ it('reassigns selected seat maps and deletes unselected maps', function (): void
         'seatable_type' => $event->getMorphClass(),
         'seatable_id' => $event->getKey(),
     ]);
-    $adopted = SeatMap::factory()->create([
-        'seatable_type' => $otherEvent->getMorphClass(),
-        'seatable_id' => $otherEvent->getKey(),
-    ]);
+    $adopted = SeatMap::factory()->create();
     $untouched = SeatMap::factory()->create([
         'seatable_type' => $otherEvent->getMorphClass(),
         'seatable_id' => $otherEvent->getKey(),
@@ -34,12 +31,13 @@ it('reassigns selected seat maps and deletes unselected maps', function (): void
         ->and($kept->seatable_id)->toBe($event->getKey())
         ->and($adopted->refresh()->seatable_type)->toBe($event->getMorphClass())
         ->and($adopted->seatable_id)->toBe($event->getKey())
-        ->and(SeatMap::query()->whereKey($stale->id)->exists())->toBeFalse()
+        ->and($stale->refresh()->seatable_type)->toBeNull()
+        ->and($stale->seatable_id)->toBeNull()
         ->and($event->seatMaps()->pluck('id')->sort()->values()->all())->toBe(collect([$kept->id, $adopted->id])->sort()->values()->all())
         ->and($untouched->refresh()->seatable_id)->toBe($otherEvent->getKey());
 });
 
-it('deletes every seat map when the selection is empty', function (): void {
+it('detaches every seat map without deleting it when the selection is empty', function (): void {
     $event = Event::factory()->create();
 
     $first = SeatMap::factory()->create([
@@ -53,7 +51,9 @@ it('deletes every seat map when the selection is empty', function (): void {
 
     app(SyncEventSeatMapsAction::class)->handle($event, []);
 
-    expect(SeatMap::query()->whereKey([$first->id, $second->id])->exists())->toBeFalse()
+    expect(SeatMap::query()->whereKey([$first->id, $second->id])->count())->toBe(2)
+        ->and($first->refresh()->seatable_id)->toBeNull()
+        ->and($second->refresh()->seatable_id)->toBeNull()
         ->and($event->seatMaps()->count())->toBe(0);
 });
 
@@ -68,3 +68,21 @@ it('preserves selected maps when a replacement contains an invalid or unavailabl
         ->toThrow(ValidationException::class)
         ->and($event->seatMaps()->whereKey($map->getKey())->exists())->toBeTrue();
 })->with(['invalid', '0195b86a-3c15-73fa-a2d8-5a45f6a7f701']);
+
+it('rejects cross-event reassignment without changing either event', function (): void {
+    $event = Event::factory()->create();
+    $other = Event::factory()->create();
+    $existing = SeatMap::factory()->create([
+        'seatable_type' => $event->getMorphClass(),
+        'seatable_id' => $event->getKey(),
+    ]);
+    $foreign = SeatMap::factory()->create([
+        'seatable_type' => $other->getMorphClass(),
+        'seatable_id' => $other->getKey(),
+    ]);
+
+    expect(fn () => app(SyncEventSeatMapsAction::class)->handle($event, [$foreign->id]))
+        ->toThrow(ValidationException::class)
+        ->and($existing->refresh()->seatable_id)->toBe($event->getKey())
+        ->and($foreign->refresh()->seatable_id)->toBe($other->getKey());
+});

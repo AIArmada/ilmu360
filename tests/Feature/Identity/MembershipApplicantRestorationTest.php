@@ -4,6 +4,7 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Models\MembershipApplication;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 
 it('restores the membership application applicant and reviewer attribution', function (): void {
     $user = User::factory()->create();
@@ -60,4 +61,26 @@ it('restores application attribution in bounded batches and ignores malformed id
     ]);
 
     expect(MembershipApplication::query()->where('applicant_id', $user->getKey())->where('reviewer_id', $user->getKey())->count())->toBe(501);
+});
+
+it('rolls back restored membership pivots when application attribution conflicts', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $user, 'viewer');
+    $state = app(MembershipAccountStateAction::class);
+    $first = MembershipApplication::factory()->for($institution, 'subject')->create([
+        'applicant_id' => $user->getKey(),
+        'status' => 'pending',
+    ]);
+    $snapshot = $state->snapshot((string) $user->getKey());
+    $state->detach((string) $user->getKey());
+
+    MembershipApplication::factory()->for($institution, 'subject')->create([
+        'applicant_id' => $user->getKey(),
+        'status' => 'pending',
+    ]);
+
+    expect(fn () => $state->restore((string) $user->getKey(), $snapshot))->toThrow(UniqueConstraintViolationException::class)
+        ->and($institution->members()->whereKey($user->getKey())->exists())->toBeFalse()
+        ->and($first->fresh()->applicant_id)->toBeNull();
 });

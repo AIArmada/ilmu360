@@ -1,6 +1,8 @@
 <?php
 
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\References\Api\Enums\ReferenceType;
+use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -121,14 +123,11 @@ it('clears part fields when parent_id is blank for book references', function ()
 it('validates host lifecycle status even when model events are suppressed', function () {
     $reference = Reference::factory()->unpublished()->create(['status' => 'inactive']);
 
-    $reference->status = 'pending';
+    $reference->status = ReferenceStatus::Pending;
 
     expect($reference->saveQuietly())->toBeTrue()
-        ->and($reference->fresh()->published_at)->not->toBeNull();
-
-    $reference->status = 'unknown';
-
-    expect(fn (): bool => $reference->saveQuietly())->toThrow(ValidationException::class, 'Invalid reference status');
+        ->and($reference->fresh()->published_at)->not->toBeNull()
+        ->and(fn () => $reference->status = 'unknown')->toThrow(ValueError::class);
 });
 
 it('retains label-only host reference parts in the canonical grouped projection', function (): void {
@@ -159,9 +158,9 @@ it('rejects vetoed reference mutations without changing persisted state', functi
     }
 
     expect(fn () => match ($operation) {
-        'status' => app(App\Features\References\Actions\ChangeReferenceStatusAction::class)->handle((string) $reference->getKey(), 'verified'),
+        'status' => app(ReferenceWorkflow::class)->changeStatus((string) $reference->getKey(), ReferenceStatus::Verified),
         'contribution' => app(App\Features\References\Actions\ApplyReferenceContributionAction::class)->handle($reference, ['title' => 'Vetoed title']),
         'delete' => app(App\Features\References\Actions\DeleteReferenceAction::class)->handle($reference),
-    })->toThrow(RuntimeException::class, 'vetoed')
+    })->toThrow(RuntimeException::class, $operation === 'status' ? 'Reference status transition was cancelled.' : 'vetoed')
         ->and($reference->fresh()->getAttributes())->toBe($original);
 })->with(['status', 'contribution', 'delete']);

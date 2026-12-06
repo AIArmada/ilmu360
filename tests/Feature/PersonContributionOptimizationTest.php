@@ -306,6 +306,6 @@ it('rolls back vetoed title assignment changes', function (): void {
         'id' => $assignment->getKey(),
         'title_id' => $title->getKey(),
         'date_awarded' => '2020-01-01',
-    ]]))->toThrow(RuntimeException::class, 'vetoed')
+    ]]))->toThrow(RuntimeException::class, 'cancelled')
         ->and($assignment->fresh()->getAttributes())->toBe($original);
 });

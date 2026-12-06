@@ -122,7 +122,7 @@ it('stores a new reference submission from the dedicated reference page', functi
         ->where('entity_id', $reference->id)
         ->firstOrFail();
 
-    expect($reference->status)->toBe('pending')
+    expect($reference->status)->toBe(AIArmada\References\Enums\ReferenceStatus::Pending)
         ->and($reference->year)->toBe(2024)
         ->and($reference->publisher)->toBe('Penerbit Ujian')
         ->and($request->type)->toBe(ContributionRequestType::Create)
@@ -148,7 +148,7 @@ it('approves a pending reference creation request', function () {
 
     app(ApproveContributionRequestAction::class)->handle($request, $reviewer);
 
-    expect($reference->fresh()->status)->toBe('verified')
+    expect($reference->fresh()->status)->toBe(AIArmada\References\Enums\ReferenceStatus::Verified)
         ->and($request->fresh()->status)->toBe(ContributionRequestStatus::Approved);
 });
 
@@ -170,7 +170,7 @@ it('rejects a pending reference creation request', function () {
 
     app(RejectContributionRequestAction::class)->handle($request, $reviewer, 'incorrect_information');
 
-    expect($reference->fresh()->status)->toBe('rejected')
+    expect($reference->fresh()->status)->toBe(AIArmada\References\Enums\ReferenceStatus::Rejected)
         ->and($request->fresh()->status)->toBe(ContributionRequestStatus::Rejected);
 });
 

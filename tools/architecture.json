@@ -38,38 +38,11 @@
     },
     {
       "rule": "architecture.writeLocation",
-      "file": "app/Features/Registration/Actions/ConfirmOfflineAdmissionAction.php",
-      "target": "table:orders",
-      "model": "AIArmada\\Orders\\Models\\Order",
-      "reason": "Order metadata is written through the package Order model; orders remain package-canonical.",
-      "owner": "Registration",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
       "file": "app/Features/Registration/Actions/PrepareAdmissionCheckoutAction.php",
       "target": "table:unknown",
       "model": "AIArmada\\Checkout\\Models\\CheckoutSession",
       "reason": "Registration stores its event-specific payment payload on the package CheckoutSession returned by the Checkout contract; Checkout owns the session table and exposes no update operation for this payload.",
       "owner": "Registration",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Persons/Actions/SyncPersonTitleAssignmentsAction.php",
-      "target": "table:title_assignments",
-      "model": "AIArmada\\Persons\\Features\\Titles\\Models\\TitleAssignment",
-      "reason": "The Persons package owns title assignments and has no assignment mutation action; this exact Persons action synchronizes them.",
-      "owner": "Persons",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Events/Actions/Authoring/ConfigureEventAdmissionAction.php",
-      "target": "table:ticket_ticket_type_seating_options",
-      "model": "AIArmada\\Ticketing\\Features\\TicketTypes\\Models\\TicketTypeSeatingOption",
-      "reason": "Events admission setup writes the package TicketTypeSeatingOption model, whose configured application default is the package-canonical ticket_ticket_type_seating_options table.",
-      "owner": "Events",
       "expires": "2027-06-30"
     },
     {
@@ -81,123 +54,6 @@
       "relation_owner": "App\\Features\\Events\\Models\\EventSubmission",
       "reason": "E2b records guest submitter contacts on the event submission through the Contacting package relation; Contacting remains the canonical owner.",
       "owner": "Events",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/LandingAttribution/CreateLandingAttributionAction.php",
-      "target": "table:affiliate_attributions",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateAttribution",
-      "reason": "ShareTracking creates the landing-attribution payload through the canonical Affiliates model; Affiliates exposes no mutation action for this application-specific shape and owns its dynamically configured table.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/LandingAttribution/TouchPassiveNavigationAttributionAction.php",
-      "target": "table:affiliate_attributions",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateAttribution",
-      "reason": "ShareTracking refreshes only the passive-navigation timestamps through the canonical Affiliates model; Affiliates exposes no API for this operation and owns its dynamically configured table.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/MemberProfiles/EnsureMemberAffiliateProfileAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Affiliates\\Features\\Identity\\Models\\Affiliate",
-      "reason": "ShareTracking creates and refreshes canonical marked member profiles through the Affiliates model, preserving the locked user identity, eligibility, active status, share purpose, activation timestamp, contact email, metadata merge and deterministic code.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/OutboundAttribution/CreateOutboundShareAttributionAction.php",
-      "target": "table:affiliate_attributions",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateAttribution",
-      "reason": "ShareTracking creates or reuses outbound-share attributions through the canonical Affiliates model; the action owns this application-specific firstOrCreate shape and Affiliates owns its dynamically configured table.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/Touchpoints/RecordOutboundShareTouchpointAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateTouchpoint",
-      "reason": "ShareTracking records outbound-share touchpoints through the canonical Affiliates model; Affiliates exposes no mutation action for this application-specific payload and owns its dynamically configured table.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/Touchpoints/RecordVisitTouchpointAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateTouchpoint",
-      "reason": "ShareTracking records visit touchpoints through the canonical Affiliates model; Affiliates exposes no mutation action for this application-specific payload and owns its dynamically configured table.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php",
-      "target": "table:affiliate_balances",
-      "model": "AIArmada\\Affiliates\\Features\\Conversions\\Models\\AffiliateBalance",
-      "reason": "ShareTracking removes balances directly through the canonical Affiliates model only after the anonymous profile passes retention and financial-history checks.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php",
-      "target": "table:affiliate_links",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateLink",
-      "reason": "ShareTracking removes only tracked short links belonging to an abandoned guest profile after detaching their managed Links rows; the Affiliates table remains package-owned.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Affiliates\\Features\\Identity\\Models\\Affiliate",
-      "reason": "ShareTracking prunes only re-locked, marked anonymous profiles that pass the held retention and financial-history checks through the canonical Affiliates model.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php",
-      "target": "table:affiliate_attributions",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateAttribution",
-      "reason": "ShareTracking removes attributions only for pruned anonymous profiles through the canonical Affiliates model, allowing its configured model deletion behavior to run.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php",
-      "target": "table:affiliate_credentials",
-      "model": "AIArmada\\Affiliates\\Features\\Identity\\Models\\AffiliateCredential",
-      "reason": "ShareTracking deletes credentials belonging to anonymous profiles only after the profile passes the held retention and eligibility checks.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php",
-      "target": "table:affiliate_ownership_capabilities",
-      "model": "AIArmada\\Affiliates\\Features\\Identity\\Models\\AffiliateOwnershipCapability",
-      "reason": "ShareTracking deletes claim capabilities only for anonymous profiles that pass the held retention and eligibility checks through the canonical Affiliates model.",
-      "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/ShareTracking/Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateTouchpoint",
-      "reason": "ShareTracking deletes touchpoints belonging only to anonymous profiles that pass the held retention and eligibility checks through the canonical Affiliates model.",
-      "owner": "ShareTracking",
       "expires": "2027-06-30"
     },
     {
@@ -281,33 +137,6 @@
       "model": "AIArmada\\Affiliates\\Features\\Attribution\\Models\\AffiliateTouchpoint",
       "reason": "The root account-restoration ShareTracking path deletes only unreferenced touchpoints while preserving conversion references through the canonical Affiliates model.",
       "owner": "ShareTracking",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Platform/Directory/EntityRelationSync.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Addressing\\Features\\AddressLifecycle\\Models\\Address",
-      "reason": "This generic Platform entity relation adapter creates, updates and deletes canonical Address models because Addressing exposes area-assignment synchronization but not address-record persistence.",
-      "owner": "Platform",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Organizations/Actions/SaveOrganizationAddressAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Addressing\\Features\\AddressLifecycle\\Models\\Address",
-      "reason": "Organizations keeps the canonical primary address for the vendor-owned Organization aggregate through the Addressing Address model; the package aggregate cannot carry the HasAddresses trait and Addressing exposes no address-record persistence action.",
-      "owner": "Organizations",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Organizations/Actions/SaveOrganizationAddressAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Addressing\\Features\\AddressLifecycle\\Models\\Addressable",
-      "reason": "The organization primary-address attachment is the canonical Addressing addressables pivot; the vendor Organization model cannot use HasAddresses, so the owning action writes the pivot through the package models and guards.",
-      "owner": "Organizations",
       "expires": "2027-06-30"
     },
     {

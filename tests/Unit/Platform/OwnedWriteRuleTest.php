@@ -1057,3 +1057,64 @@ PHP);
         $project->remove();
     }
 });
+
+it('rejects direct membership table writes outside approved integration seams', function (): void {
+    $project = new FixtureProject;
+
+    try {
+        $state = $project->writer('Membership', 'AccountState');
+        $project->feature('Membership', ['table:membership_applications' => [$state]]);
+        $project->write('app/Features/Membership/feature.json', json_encode([
+            'schema' => 1,
+            'name' => 'Membership',
+            'owns' => ['table:membership_applications' => [$state]],
+            'package_owned' => ['table:membership_invitations'],
+        ], JSON_THROW_ON_ERROR));
+        $project->feature('Accounts');
+        $project->write('app/Features/Membership/Models/MemberInvitation.php', <<<'PHP'
+<?php
+namespace App\Features\Membership\Models;
+class MemberInvitation extends \Illuminate\Database\Eloquent\Model
+{
+    protected $table = 'membership_invitations';
+}
+PHP);
+        $project->write('app/Features/Membership/Actions/LocalInvitationWriter.php', <<<'PHP'
+<?php
+namespace App\Features\Membership\Actions;
+use App\Features\Membership\Models\MemberInvitation;
+class LocalInvitationWriter
+{
+    public function handle(MemberInvitation $invitation): void { $invitation->save(); }
+}
+PHP);
+        $project->write('app/Features/Accounts/Actions/ForeignApplicationWriter.php', <<<'PHP'
+<?php
+namespace App\Features\Accounts\Actions;
+use Illuminate\Support\Facades\DB;
+class ForeignApplicationWriter
+{
+    public function handle(): void { DB::table('membership_applications')->update(['status' => 'approved']); }
+}
+PHP);
+
+        $analysis = runOwnedWriteAnalysis($project);
+        $report = decodeOwnedWriteReport($analysis['stdout']);
+        $violations = [];
+
+        foreach ($report['files'] as $path => $result) {
+            $violations[basename($path)] = array_column($result['messages'], 'identifier');
+        }
+
+        ksort($violations);
+
+        expect($analysis['exitCode'])->toBe(1, $analysis['stderr'].$analysis['stdout'])
+            ->and($report['totals'])->toBe(['errors' => 0, 'file_errors' => 2])
+            ->and($violations)->toBe([
+                'ForeignApplicationWriter.php' => ['architecture.foreignWrite'],
+                'LocalInvitationWriter.php' => ['architecture.writeLocation'],
+            ]);
+    } finally {
+        $project->remove();
+    }
+});

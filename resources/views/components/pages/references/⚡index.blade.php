@@ -357,7 +357,7 @@ new
                                 <div class="flex flex-1 flex-col p-6 pb-0">
                                     <h3 class="mb-2 font-heading text-lg font-bold leading-tight text-slate-900 transition-colors group-hover:text-emerald-700">
                                         {{ $reference->displayTitle() }}
-                                        @if((string) $reference->status === 'verified')
+                                        @if($reference->status === \AIArmada\References\Enums\ReferenceStatus::Verified)
                                             <x-ui.verified-badge class="text-emerald-600" data-testid="reference-verified-badge" />
                                         @endif
                                     </h3>

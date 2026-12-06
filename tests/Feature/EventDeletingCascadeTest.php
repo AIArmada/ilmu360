@@ -2,6 +2,8 @@
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollection;
+use AIArmada\Engagement\Features\Interactions\Models\BookmarkCollectionItem;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
@@ -107,11 +109,21 @@ it('deletes all related records when an event is deleted', function () {
         'actioned_by_id' => $user->id,
     ]);
 
-    Bookmark::factory()->create([
+    $bookmark = Bookmark::factory()->create([
+        'status' => 'active',
         'bookmarker_type' => $user->getMorphClass(),
         'bookmarker_id' => $user->id,
         'bookmarkable_type' => $event->getMorphClass(),
         'bookmarkable_id' => $event->id,
+    ]);
+    $collection = BookmarkCollection::query()->create([
+        'name' => 'Saved events',
+        'visibility' => 'private',
+        'status' => 'active',
+    ]);
+    $collectionItem = BookmarkCollectionItem::query()->create([
+        'bookmark_collection_id' => $collection->id,
+        'bookmark_id' => $bookmark->id,
     ]);
     Response::factory()->create([
         'responder_type' => $user->getMorphClass(),
@@ -182,6 +194,8 @@ it('deletes all related records when an event is deleted', function () {
             ->where('bookmarkable_id', $eventId)
             ->exists()
         )->toBeFalse()
+        ->and($collectionItem->fresh())->toBeNull()
+        ->and($collection->fresh())->not->toBeNull()
         ->and(Response::query()
             ->where('respondable_type', $event->getMorphClass())
             ->where('respondable_id', $eventId)

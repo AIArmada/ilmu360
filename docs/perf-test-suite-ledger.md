@@ -121,3 +121,21 @@ Run 47630785305 on 618e62255d129ea9bb5f6ecb8dd10b1f1aa49bd4: Redis contracts 4 p
 - Re-read exact-branch frontend split suites and EventSearch split suites. Kept all explicit authorization, membership, moderation, ownership and event-person role fixtures in the access-sensitive files; no global RBAC seed. Removed RoleSeeder/PermissionSeeder from the 20 guest-only location/timing discovery tests (no authenticated actor, role assignment, policy or permission assertions). FrontendApiParityTest retains both original seeders in the two form/contract tests; the seven public directory read tests no longer seed RBAC/event roles. HorizonConfigurationTest retains original authorization setup for its gate test but no longer seeds roles for its configuration-only test. All test declarations, datasets and assertions are unchanged. Runtime parity still required.
 - Shard timing collection now rejects unmapped testcases, omitted test files, or files appearing in multiple shard reports, rather than accepting any 50% mapping. Supports Pest's file::test identity format and includes negative self-tests. Zero-duration cases still count towards complete file execution.
 - Independently parsed all 18 baseline JUnit archives again: 5,928 cases, 39,414 assertions, 605 files, four skipped. SHA-256 of sorted tab-separated original path, testcase name, assertion count, and status (UTF-8, final newline): `c29c2d260a067988b702721a8051d50b9a55ad938ae726f3096a3cff7b99b1f8`. This supplements the identity-only digest; exact per-case result/coverage parity remains pending final artifacts.
+
+### Required refactor synchronization
+
+PR #10 merged into refactor at `939d96323254c72961541c637a7983127ede2dd2`, advancing 98 commits from the original Wave 0 base and preventing GitHub from scheduling PR #13 Quality checks due to merge conflicts. Merge uses the current refactor tree and retains all 53 optimization paths. Four overlaps resolved: Quality workflow retains upstream extraction/schema acceptance and the optimization-specific draft harness checks; upstream reference enum assertions are retained in the relocated AdminSchemaReferenceTest and ContributionPagesTest; addTestMember retains the canonical bootstrapOwner action. No upstream Commerce pin, production migration, or extraction assertion was reverted. The exact original baseline remains historical; it must not be compared as an isolated optimization effect after the dependency and test changes. Use green refactor push [run 47630930638](https://github.com/AIArmada/ilmu360/actions/runs/47630930638) as the additional matched baseline before final sign-off.
+
+| Metric | Original base | Synchronized refactor baseline |
+| --- | ---: | ---: |
+| All-job elapsed sum | 61m 02s | 61m 41s |
+| Rounded runner-minute estimate | 77 | 79 |
+| Shard elapsed sum | 52m 25s | 51m 52s |
+| Pest step sum | 35m 06s | 35m 07s |
+| Shard non-Pest overhead | 17m 19s | 16m 45s |
+| Shard PHP/Composer setup | 7m 07s | 6m 48s |
+| Slowest shard job | 3m 29s | 4m 18s |
+| Slowest Pest step | 2m 33s | 3m 21s |
+| Passing shards | 18/18 | 18/18 |
+
+Synchronized baseline JUnit artifacts and exact per-test parity must be checked separately. No run-tests label until draft verification.

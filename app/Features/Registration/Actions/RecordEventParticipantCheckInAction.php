@@ -7,11 +7,12 @@ namespace App\Features\Registration\Actions;
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
+use AIArmada\Events\Features\Registrations\Api\ParticipantAttendancePass;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Ticketing\Features\Passes\Models\Pass;
 use App\Features\Registration\Api\Enums\EventAttendanceStatus;
-use App\Features\Registration\Support\ParticipantAttendancePass;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -35,6 +36,7 @@ final readonly class RecordEventParticipantCheckInAction
 {
     public function __construct(
         private EventCheckInService $checkIns,
+        private ParticipantAttendancePass $passes,
         private UpdateEventParticipantAttendanceAction $updateAttendance,
         private ParticipationAttribution $attribution,
     ) {}
@@ -78,8 +80,7 @@ final readonly class RecordEventParticipantCheckInAction
         $registrationClass = MorphModelResolver::resolve('registration');
 
         return DB::transaction(function () use ($registrationClass, $event, $participant, $staff, $occurrenceId, $sessionId): array {
-            $passId = null;
-
+            EventWriteGuard::findOrFail($event, lockForUpdate: true);
             if ($sessionId !== null) {
                 $sessionOccurrenceId = $event->sessions()->whereKey($sessionId)->value('event_occurrence_id');
 
@@ -90,17 +91,14 @@ final readonly class RecordEventParticipantCheckInAction
                 $occurrenceId = $sessionOccurrenceId;
             }
 
-            if ($occurrenceId !== null) {
-                if (! $event->occurrences()->whereKey($occurrenceId)->exists()) {
-                    throw new InvalidArgumentException('The selected occurrence does not belong to this event.');
-                }
+            if ($occurrenceId !== null && ! $event->occurrences()->whereKey($occurrenceId)->exists()) {
+                throw new InvalidArgumentException('The selected occurrence does not belong to this event.');
+            }
 
-                $passId = ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId);
+            $passId = $this->passes->resolve((string) $participant->getKey(), $occurrenceId, $sessionId);
 
-                if ($passId !== null) {
-                    Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
-                }
-
+            if ($passId !== null) {
+                Pass::query()->whereKey($passId)->lockForUpdate()->firstOrFail();
             }
 
             $participant = $participant->newQuery()->whereKey($participant->getKey())->lockForUpdate()->firstOrFail();
@@ -109,7 +107,7 @@ final readonly class RecordEventParticipantCheckInAction
                 throw new InvalidArgumentException('The selected participant does not belong to this event.');
             }
 
-            if ($passId !== null && ParticipantAttendancePass::resolve($participant, $occurrenceId, $sessionId) !== $passId) {
+            if ($this->passes->resolve((string) $participant->getKey(), $occurrenceId, $sessionId) !== $passId) {
                 throw new InvalidArgumentException('The participant pass changed during check-in.');
             }
 

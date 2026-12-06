@@ -1233,6 +1233,25 @@ it('rejects communication snapshot rows belonging to a different recipient', fun
     assertDatabaseHas('communication_destinations', ['id' => $destination->getKey(), 'recipient_id' => $other->getKey()]);
 });
 
+it('rejects invalid membership restoration roles without restoring any pivots', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    $person = Person::factory()->create();
+    addTestMember($institution, $user, MemberRole::Admin);
+    addTestMember($person, $user, MemberRole::Editor);
+
+    $action = app(MembershipAccountStateAction::class);
+    $snapshot = $action->snapshot((string) $user->getKey());
+    $action->detach((string) $user->getKey());
+
+    unset($snapshot['person_members'][0]['role']);
+
+    expect(fn () => $action->restore((string) $user->getKey(), $snapshot))
+        ->toThrow(RuntimeException::class, 'Invalid membership restoration role.')
+        ->and($institution->members()->whereKey($user->getKey())->exists())->toBeFalse()
+        ->and($person->members()->whereKey($user->getKey())->exists())->toBeFalse();
+});
+
 it('does not restore membership pivots for a different account', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
@@ -1431,4 +1450,21 @@ it('preserves live communication destinations when restoring an older snapshot',
     $action->restore((string) $user->getKey(), $snapshot);
 
     expect($destination->fresh()->external_id)->toBe('live-token');
+});
+
+it('rolls back account restoration when a membership has a replacement owner', function (): void {
+    $formerOwner = User::factory()->create();
+    $replacement = User::factory()->create();
+    $person = Person::factory()->create();
+    $ownerRole = MemberRole::Owner->spatieRoleName();
+    $person->members()->attach($formerOwner->id, ['role' => $ownerRole]);
+
+    $formerOwnerId = $formerOwner->getKey();
+    $formerOwner->delete();
+    $person->members()->attach($replacement->id, ['role' => $ownerRole]);
+
+    expect(fn () => User::restoreDeletedUser($formerOwnerId))
+        ->toThrow(RuntimeException::class, 'Membership ownership changed after the account was deleted.')
+        ->and(User::query()->whereKey($formerOwnerId)->exists())->toBeFalse()
+        ->and($person->members()->wherePivot('role', $ownerRole)->sole()->getKey())->toBe($replacement->getKey());
 });

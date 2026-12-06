@@ -30,6 +30,8 @@ use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Shared\Auth\AccountLifecycleContributor;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
@@ -215,13 +217,6 @@ it('writes membership pivots through the command boundary', function (): void {
     expect($directory->hasRole($accountId, MemberSubjectType::Institution, $institutionId, 'editor'))->toBeFalse();
 });
 
-it('rejects bulk detachment of package-owned organization memberships', function (): void {
-    expect(fn () => app(MembershipCommands::class)->removeAllMembers(
-        MemberSubjectType::Organization,
-        (string) Illuminate\Support\Str::uuid(),
-    ))->toThrow(InvalidArgumentException::class, 'Organization membership is owned by the Organizations package.');
-});
-
 it('reads applications and invitations through the feature query boundaries', function (): void {
     $applicant = User::factory()->create();
     $reviewer = User::factory()->create();
@@ -326,6 +321,9 @@ it('writes the invitation lifecycle through the invitation boundary', function (
         ->and($invited->role)->toBe('admin')
         ->and($invited->isValid)->toBeTrue()
         ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'boundary-invitee@example.com'))->toBeTrue()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, ' BOUNDARY-INVITEE@example.com '))->toBeTrue()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'invalid-email'))->toBeFalse()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, 'unregistered-channel', 'boundary-invitee@example.com'))->toBeFalse()
         ->and(fn () => $invitations->invite(
             MemberSubjectType::Institution,
             $institutionId,
@@ -382,7 +380,28 @@ it('rejects malformed membership mutation identifiers before querying UUID colum
     expect(fn () => $commands->assignOwner(MemberSubjectType::Person, 'invalid', (string) $account->getKey()))
         ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
         ->and(fn () => $commands->assignOwner(MemberSubjectType::Person, (string) $person->getKey(), 'invalid'))
-        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class)
-        ->and(fn () => $commands->removeAllMembers(MemberSubjectType::Person, 'invalid'))
-        ->toThrow(InvalidArgumentException::class);
+        ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 });
+
+it('enforces single ownership directly in each host membership pivot', function (string $subjectType): void {
+    $subject = match ($subjectType) {
+        'institution' => Institution::factory()->create(),
+        'person' => Person::factory()->create(),
+        'reference' => Reference::factory()->create(),
+        'event' => Event::factory()->create(),
+    };
+    $owner = User::factory()->create();
+    $secondUser = User::factory()->create();
+    $table = $subjectType.'_members';
+    $subjectKey = $subjectType.'_id';
+    $role = MemberRole::Owner->spatieRoleName();
+
+    addTestMember($subject, $owner, MemberRole::Owner);
+
+    expect(fn () => DB::transaction(fn () => DB::table($table)->insert([
+        $subjectKey => $subject->getKey(),
+        'user_id' => $secondUser->getKey(),
+        'role' => $role,
+    ])))->toThrow(UniqueConstraintViolationException::class)
+        ->and(DB::table($table)->where($subjectKey, $subject->getKey())->where('role', $role)->count())->toBe(1);
+})->with(['institution', 'person', 'reference', 'event']);

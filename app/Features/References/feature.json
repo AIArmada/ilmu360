@@ -7,7 +7,6 @@
     ],
     "table:references": [
       "App\\Features\\References\\Actions\\ApplyReferenceContributionAction",
-      "App\\Features\\References\\Actions\\ChangeReferenceStatusAction",
       "App\\Features\\References\\Actions\\DeleteReferenceAction",
       "App\\Features\\References\\Actions\\GenerateReferenceSlugAction",
       "App\\Features\\References\\Actions\\DetachReferenceVerifierAction",
