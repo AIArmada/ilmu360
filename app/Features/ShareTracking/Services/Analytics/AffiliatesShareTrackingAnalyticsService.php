@@ -11,7 +11,6 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\Data\ShareTrackingLinkData;
-use App\Features\ShareTracking\Api\Data\ShareTrackingLinkReport;
 use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingVisitData;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
@@ -228,10 +227,12 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     {
         $affiliateIds = $this->assertLinkAccess($user, $link);
 
+        $dailyPerformance = $this->dailyPerformanceForLinkWithAccess($user, $link, $affiliateIds, $days, $timezone);
+
         return new ShareTrackingLinkReport(
-            dailyPerformance: $this->dailyPerformanceForLinkWithAccess($user, $link, $affiliateIds, $days, $timezone),
             summary: $this->summaryForLinkWithAccess($user, $link, $affiliateIds),
             providerBreakdown: $this->providerBreakdownForLinkWithAccess($user, $link, $affiliateIds),
+            dailyPerformance: $dailyPerformance,
             outcomeBreakdown: $this->outcomeBreakdownForLinkWithAccess($user, $link, $affiliateIds),
             recentVisits: $this->recentVisitsForLinkWithAccess($user, $link, $affiliateIds, $limit),
             recentOutcomes: $this->recentOutcomesForLinkWithAccess($user, $link, $affiliateIds, $limit),
