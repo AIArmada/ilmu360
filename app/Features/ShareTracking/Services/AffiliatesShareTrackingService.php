@@ -2317,9 +2317,15 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $lockedLink = $this->lockedEligibleShareLink($locked->affiliate_link_id);
+        try {
+            $owner = OwnerTupleParser::fromRow($locked, OwnerTupleColumns::forModelClass(AffiliateAttribution::class))->toOwnerModelOrFail();
+        } catch (InvalidArgumentException|\Illuminate\Database\Eloquent\ModelNotFoundException) {
+            return null;
+        }
 
-        if (! $lockedLink instanceof AffiliateLink) {
+        $lockedLink = OwnerContext::withOwner($owner, fn (): ?AffiliateLink => $this->lockedEligibleShareLink($locked->affiliate_link_id));
+
+        if (! $lockedLink instanceof AffiliateLink || ! $this->affiliateForAttribution($locked) instanceof Affiliate) {
             return null;
         }
 
@@ -2555,15 +2561,21 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
+        try {
+            $owner = OwnerTupleParser::fromRow($attribution, OwnerTupleColumns::forModelClass(AffiliateAttribution::class))->toOwnerModelOrFail();
+        } catch (InvalidArgumentException|\Illuminate\Database\Eloquent\ModelNotFoundException) {
+            return null;
+        }
+
         $link = $attribution->affiliate_link_id !== null
-            ? AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->useWritePdo()->whereKey($attribution->affiliate_link_id)->where('affiliate_id', $attribution->affiliate_id)->first()
+            ? AffiliateLink::query()->forAffiliateOwner($owner)->useWritePdo()->whereKey($attribution->affiliate_link_id)->where('affiliate_id', $attribution->affiliate_id)->first()
             : null;
 
         if (! $link instanceof AffiliateLink) {
             return null;
         }
 
-        $affiliate = Affiliate::query()->withoutOwnerScope()->useWritePdo()->whereKey($link->affiliate_id)->first();
+        $affiliate = Affiliate::query()->forOwner($owner)->useWritePdo()->whereKey($link->affiliate_id)->first();
 
         if (! $affiliate instanceof Affiliate) {
             return null;
