@@ -526,22 +526,23 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           cleanup() {
-            local token
+            local token status=0
             for token in 1 2 3 4; do
-              docker exec "$POSTGRES_CONTAINER" dropdb --if-exists --force -U postgres "ilmu360_test_guard_$token" || return 1
-              rm -f ".phpunit-guard-$token.xml"
+              docker exec "$POSTGRES_CONTAINER" dropdb --if-exists --force -U postgres "ilmu360_test_test_$token" || status=1
+              rm -f ".phpunit-guard-$token.xml" || status=1
             done
+            return "$status"
           }
           trap cleanup EXIT
           for token in 1 2 3 4; do
-            docker exec "$POSTGRES_CONTAINER" createdb -U postgres "ilmu360_test_guard_$token"
+            docker exec "$POSTGRES_CONTAINER" createdb -U postgres "ilmu360_test_test_$token"
             python3 - "$token" <<'PY'
           import runpy
           import sys
 
           token = int(sys.argv[1])
           runpy.run_path(".github/scripts/test-shards.py")["worker_configuration"](
-              "phpunit.xml", f".phpunit-guard-{token}.xml", token, f"ilmu360_test_guard_{token}"
+              "phpunit.xml", f".phpunit-guard-{token}.xml", token, f"ilmu360_test_test_{token}"
           )
           PY
           done

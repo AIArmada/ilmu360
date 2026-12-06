@@ -214,7 +214,16 @@ runs:
         cp vendor/composer/installed.json "$private_dir/installed.json"
         cp vendor/composer/installed.php "$private_dir/installed.php"
         jq '.packages |= map(select(.name != "filament/blueprint"))' "$private_dir/installed.json" > vendor/composer/installed.json.tmp
-        php -r '$data = require $argv[1]; unset($data["versions"]["filament/blueprint"]); echo "<?php return ".var_export($data, true).";\n";' vendor/composer/installed.php > vendor/composer/installed.php.tmp
+        python3 - <<'PY'
+        import re
+        from pathlib import Path
+
+        path = Path("vendor/composer/installed.php")
+        sanitized, count = re.subn(r"(?ms)^        'filament/blueprint' => array\(\n.*?^        \),\n", "", path.read_text())
+        if count != 1:
+            raise ValueError("Expected exactly one Blueprint metadata entry")
+        path.with_suffix(".php.tmp").write_text(sanitized)
+        PY
         mv vendor/composer/installed.json.tmp vendor/composer/installed.json
         mv vendor/composer/installed.php.tmp vendor/composer/installed.php
         mv vendor/filament/blueprint "$private_dir/blueprint"
