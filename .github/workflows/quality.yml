@@ -211,7 +211,12 @@ jobs:
           run-scripts: 'false'
 
       - name: Check Pint (test)
-        run: vendor/bin/pint --test --parallel
+        run: |
+          if ! vendor/bin/pint --test --parallel; then
+            vendor/bin/pint --parallel
+            git diff -- app database tests
+            exit 1
+          fi
 
   commerce-contracts:
     name: Commerce namespace contracts
@@ -390,6 +395,16 @@ jobs:
           ILMU360_TEST_REDIS: '0'
         run: python3 .github/scripts/test-shards.py renderer
 
+      - name: Verify test harness isolation and guarded tiers
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.draft
+          && !contains(github.event.pull_request.labels.*.name, 'run-tests')
+        run: |
+          vendor/bin/pest --no-tia --compact --order-by=default tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
+          vendor/bin/pest --no-tia --compact --order-by=reverse tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
+          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=360 tests/Feature/CommercePackageConfigurationTest.php tests/Feature/FilamentScriptVersionTest.php tests/Feature/OctaneCompatibilityTest.php tests/Feature/RouteCachingGuardTest.php tests/Feature/SocialIconTest.php tests/Unit/GeneratedImageFixtureTest.php
+
       - name: Run focused Commerce integration tests
         if: >-
           github.event_name == 'pull_request'
@@ -411,6 +426,10 @@ jobs:
             tests/Feature/Rewards/Host/RewardDigestRaceTest.php \
             tests/Feature/FilamentGlobalRolePanelAccessTest.php \
             tests/Feature/ContributionPagesTest.php \
+            tests/Feature/ContributionMediaAndUpdateTest.php \
+            tests/Feature/ContributionMaintainerUpdateTest.php \
+            tests/Feature/ContributionInboxAndAccessTest.php \
+            tests/Feature/ContributionChangeDetectionTest.php \
             tests/Feature/MembershipApplicationPagesTest.php \
             tests/Feature/ModerationQueueTest.php \
             tests/Feature/ReportActionsTest.php \
@@ -469,6 +488,11 @@ jobs:
             tests/Unit/DatabaseFuzzyMatcherTest.php \
             tests/Feature/Discovery/PgTrgmMatchEquivalenceTest.php \
             tests/Feature/EventSearchTest.php \
+            tests/Feature/EventSearchTextTest.php \
+            tests/Feature/EventSearchLocationTimingTest.php \
+            tests/Feature/EventSearchPeopleVisibilityTest.php \
+            tests/Feature/EventDetailPageTest.php \
+            tests/Feature/EventRegistrationTest.php \
             tests/Feature/SearchFilterLabelsTest.php \
             tests/Feature/SavedSearchPageTest.php \
             tests/Feature/PublicScheduleDiscoveryTest.php \
