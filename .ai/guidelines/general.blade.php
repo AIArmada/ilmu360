@@ -93,7 +93,7 @@ Store UTC; resolve viewer tz per-request via `UserTimezoneResolver`; format via 
 
 # Query Safety Notes
 
-Qualify columns in reused scopes (`events.is_active`, not `is_active`) to survive joins (esp. SQLite tests). Public listings: explicitly constrain `status = approved` even with broader reusable scopes.
+Qualify columns in reused scopes (`events.is_active`, not `is_active`) to survive joins. Public listings: explicitly constrain `status = approved` even with broader reusable scopes.
 
 ---
 
