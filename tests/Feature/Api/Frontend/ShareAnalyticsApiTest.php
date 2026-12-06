@@ -71,6 +71,8 @@ it('returns authenticated share analytics dashboard and link detail data for mob
         ->and(data_get($detail, 'data.share_links'))->toBeArray()
         ->and((string) data_get($detail, 'data.share_links.whatsapp'))->toContain('whatsapp')
         ->and(data_get($detail, 'data.daily_performance'))->toBeArray()
+        ->and(collect(data_get($detail, 'data.daily_performance', []))->sum('visits'))->toBe(1)
+        ->and(collect(data_get($detail, 'data.daily_performance', []))->sum('outcomes'))->toBe(0)
         ->and(data_get($detail, 'data.recent_visits'))->toBeArray()
         ->and(data_get($detail, 'data.recent_outcomes'))->toBeArray()
         ->and(data_get($detail, 'data.activity_window.latest_activity_at'))->not->toBeNull();

@@ -8,7 +8,6 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\Data\ShareTrackingLinkData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
@@ -54,12 +53,27 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return $this->emptySummary();
         }
 
-        return $this->summaryFromCollections(
-            $this->outboundSharesQuery($user, $affiliateIds)->get(),
-            $this->visitTouchpointsQuery($user, $affiliateIds)->get(),
-            $this->conversionsQuery($user, $affiliateIds)->get(),
-            $this->landingAttributionsQuery($user, $affiliateIds)->get(),
-        );
+        $visits = $this->visitTouchpointsQuery($user, $affiliateIds);
+        $counts = $this->conversionsQuery($user, $affiliateIds)
+            ->toBase()
+            ->selectRaw('conversion_type, COUNT(*) as total')
+            ->groupBy('conversion_type')
+            ->pluck('total', 'conversion_type')
+            ->map(static fn (mixed $total): int => (int) $total);
+
+        return [
+            'outbound_shares' => $this->outboundSharesQuery($user, $affiliateIds)->count(),
+            'visits' => (clone $visits)->count(),
+            'distinct_browsers' => $this->distinctBrowserCount(
+                $this->landingAttributionsQuery($user, $affiliateIds),
+                $visits,
+            ),
+            'signups' => $counts->get('signup', 0),
+            'event_registrations' => $counts->get('event_registration', 0),
+            'event_checkins' => $counts->get('event_checkin', 0),
+            'event_submissions' => $counts->get('event_submission', 0),
+            'total_outcomes' => $counts->sum(),
+        ];
     }
 
     /**
@@ -316,38 +330,34 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         $fromDate = $today->copy()->subDays(max($days - 1, 0));
         $fromUtc = $fromDate->copy()->setTimezone('UTC');
 
-        $bucket = static function (mixed $instant) use ($tz, $today): string {
-            if ($instant instanceof CarbonInterface) {
-                return Carbon::parse($instant)->setTimezone($tz)->toDateString();
-            }
-
-            return $today->toDateString();
-        };
-
         $visits = $this->visitTouchpointsQueryForLink($user, $link->id)
             ->where('touched_at', '>=', $fromUtc)
-            ->get()
-            ->groupBy(fn (AffiliateTouchpoint $touchpoint): string => $bucket($touchpoint->touched_at))
-            ->map(fn (Collection $collection): int => $collection->count());
+            ->toBase()
+            ->selectRaw('timezone(?, touched_at)::date as local_day, COUNT(*) as total', [$tz->getName()])
+            ->groupBy('local_day')
+            ->pluck('total', 'local_day');
 
         $outcomes = $this->conversionsQueryForLink($user, $link->id)
             ->where('occurred_at', '>=', $fromUtc)
+            ->toBase()
+            ->selectRaw('timezone(?, occurred_at)::date as local_day, conversion_type, COUNT(*) as total', [$tz->getName()])
+            ->groupBy('local_day', 'conversion_type')
             ->get()
-            ->groupBy(fn (AffiliateConversion $conversion): string => $bucket($conversion->occurred_at));
+            ->groupBy('local_day');
 
         return collect(range(0, max($days - 1, 0)))
             ->map(function (int $offset) use ($fromDate, $visits, $outcomes): array {
                 $date = $fromDate->copy()->addDays($offset)->toDateString();
-                $dailyOutcomes = $outcomes->get($date, collect());
+                $dailyOutcomes = $outcomes->get($date, collect())->pluck('total', 'conversion_type');
 
                 return [
                     'date' => $date,
                     'visits' => (int) $visits->get($date, 0),
-                    'outcomes' => (int) $dailyOutcomes->count(),
-                    'signups' => (int) $dailyOutcomes->where('conversion_type', 'signup')->count(),
-                    'event_registrations' => (int) $dailyOutcomes->where('conversion_type', 'event_registration')->count(),
-                    'event_checkins' => (int) $dailyOutcomes->where('conversion_type', 'event_checkin')->count(),
-                    'event_submissions' => (int) $dailyOutcomes->where('conversion_type', 'event_submission')->count(),
+                    'outcomes' => (int) $dailyOutcomes->sum(),
+                    'signups' => (int) $dailyOutcomes->get('signup', 0),
+                    'event_registrations' => (int) $dailyOutcomes->get('event_registration', 0),
+                    'event_checkins' => (int) $dailyOutcomes->get('event_checkin', 0),
+                    'event_submissions' => (int) $dailyOutcomes->get('event_submission', 0),
                 ];
             });
     }
@@ -364,9 +374,15 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         }
 
         return $this->conversionsQueryForLink($user, $link->id)
-            ->get()
+            ->toBase()
+            ->selectRaw('conversion_type, COUNT(*) as total')
             ->groupBy('conversion_type')
-            ->map(fn (Collection $collection, string $type): array => $this->outcomeBreakdownRow($collection, $type))
+            ->pluck('total', 'conversion_type')
+            ->map(fn (mixed $total, string $type): array => [
+                'outcome_type' => $type,
+                'label' => $this->outcomeTypeLabel($type),
+                'count' => (int) $total,
+            ])
             ->sortByDesc('count')
             ->values();
     }
@@ -456,71 +472,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function affiliateIdsForUser(User $user): array
     {
         return ShareProfileScope::affiliateIdsForUser($user);
-    }
-
-    /**
-     * @param  Collection<int, AffiliateConversion>  $collection
-     * @return array{outcome_type: string, label: string, count: int}
-     */
-    private function outcomeBreakdownRow(Collection $collection, string $type): array
-    {
-        return [
-            'outcome_type' => $type,
-            'label' => $this->outcomeTypeLabel($type),
-            'count' => $collection->count(),
-        ];
-    }
-
-    /**
-     * @param  Collection<int, AffiliateTouchpoint>  $outboundShares
-     * @param  Collection<int, AffiliateTouchpoint>  $visits
-     * @param  Collection<int, AffiliateConversion>  $conversions
-     * @param  Collection<int, AffiliateAttribution>  $attributions
-     * @return array{
-     *     outbound_shares: int,
-     *     visits: int,
-     *     distinct_browsers: int,
-     *     signups: int,
-     *     event_registrations: int,
-     *     event_checkins: int,
-     *     event_submissions: int,
-     *     total_outcomes: int
-     * }
-     */
-    private function summaryFromCollections(Collection $outboundShares, Collection $visits, Collection $conversions, Collection $attributions): array
-    {
-        $valid = $conversions->filter(fn (AffiliateConversion $conversion): bool => $this->isValidConversion($conversion));
-
-        $browserKeys = $attributions
-            ->pluck('visitor_key')
-            ->merge($visits->pluck('visitor_key'))
-            ->filter(fn (mixed $value): bool => is_string($value) && $value !== '')
-            ->unique();
-
-        return [
-            'outbound_shares' => $outboundShares->count(),
-            'visits' => $visits->count(),
-            'distinct_browsers' => $browserKeys->count(),
-            'signups' => $valid->where('conversion_type', 'signup')->count(),
-            'event_registrations' => $valid->where('conversion_type', 'event_registration')->count(),
-            'event_checkins' => $valid->where('conversion_type', 'event_checkin')->count(),
-            'event_submissions' => $valid->where('conversion_type', 'event_submission')->count(),
-            'total_outcomes' => $valid->count(),
-        ];
-    }
-
-    private function isValidConversion(AffiliateConversion $conversion): bool
-    {
-        $status = $conversion->status;
-
-        $value = $status instanceof ConversionStatus
-            ? $status->getValue()
-            : (string) $status;
-
-        // Currently valid only: pending (unknown), rejected, and
-        // reversed (historical) outcomes are never mixed into valid
-        // counts. Same definition as ShareMetricReader.
-        return in_array($value, ShareMetricReader::VALID_STATUSES, true);
     }
 
     private function assertLinkAccess(User $user, ShareTrackingLinkData $link): void
@@ -629,13 +580,29 @@ final readonly class AffiliatesShareTrackingAnalyticsService
 
     private function distinctBrowsersForLink(User $user, string $linkId): int
     {
-        $attributionKeys = $this->landingAttributionsQueryForLink($user, $linkId)->get()->pluck('visitor_key');
-        $visitKeys = $this->visitTouchpointsQueryForLink($user, $linkId)->get()->pluck('visitor_key');
+        return $this->distinctBrowserCount(
+            $this->landingAttributionsQueryForLink($user, $linkId),
+            $this->visitTouchpointsQueryForLink($user, $linkId),
+        );
+    }
 
-        return $attributionKeys
-            ->merge($visitKeys)
-            ->filter(fn (mixed $value): bool => is_string($value) && $value !== '')
-            ->unique()
+    /**
+     * @param  Builder<AffiliateAttribution>  $attributions
+     * @param  Builder<AffiliateTouchpoint>  $visits
+     */
+    private function distinctBrowserCount(Builder $attributions, Builder $visits): int
+    {
+        $landingKeys = $attributions->toBase()
+            ->select('visitor_key')
+            ->whereNotNull('visitor_key')
+            ->where('visitor_key', '!=', '');
+        $visitKeys = (clone $visits)->toBase()
+            ->select('visitor_key')
+            ->whereNotNull('visitor_key')
+            ->where('visitor_key', '!=', '');
+
+        return $landingKeys->getConnection()->query()
+            ->fromSub($landingKeys->union($visitKeys), 'browser_union')
             ->count();
     }
 
