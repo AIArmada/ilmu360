@@ -33,6 +33,7 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\DeletedModels\Models\DeletedModel;
@@ -535,6 +536,7 @@ it('captures a public member share under the verified sharer owner rather than t
 
     OwnerContext::withOwner($visitor, function () use ($payload, $visitor, $link): void {
         $request = Request::create(route('events.show', [$this->event, (string) config('share-tracking.query_parameter', 'share') => $payload['tracking_token']]));
+        $request->setRouteResolver(fn () => Route::getRoutes()->match($request));
         $request->setUserResolver(fn (): User => $visitor);
         $cookie = app(AffiliatesShareTrackingService::class)->captureRequest(ShareRequestContext::fromRequest($request));
 

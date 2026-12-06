@@ -9,6 +9,9 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Conversions\States\ReversedConversion;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
+use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
 use AIArmada\Events\Features\Registrations\Models\EventRegistration;
 use App\Features\Events\Api\TicketAffiliateReversals;
 use App\Features\ShareTracking\Api\EffectReceipts;
@@ -143,37 +146,55 @@ final readonly class DispatchShareEffectReceiptsAction implements PendingShareEf
         $registrationId = $receipt->payload['registration_id'] ?? null;
         $conversionId = $receipt->payload['conversion_id'] ?? null;
         $reason = $receipt->payload['reason'] ?? null;
+        $orderId = $receipt->payload['order_id'] ?? null;
 
-        $registration = is_string($registrationId) && $registrationId !== ''
+        $registration = is_string($registrationId) && Str::isUuid($registrationId)
             ? EventRegistration::query()->whereKey($registrationId)->first()
             : null;
 
-        if (! $registration instanceof EventRegistration || ! is_string($reason) || $reason === '') {
+        if (! $registration instanceof EventRegistration || ! is_string($reason) || $reason === ''
+            || ! is_string($orderId) || $orderId === '' || $registration->external_order_id !== $orderId) {
             $this->effectReceipts->markFailed($receipt->id, $workerId, $leaseToken);
 
             return true;
         }
 
-        $this->reverseTicketAffiliateCommission->reverse((string) $registration->getKey(), $reason);
-
-        $conversion = is_string($conversionId) && $conversionId !== ''
-            ? AffiliateConversion::query()->withoutOwnerScope()->whereKey($conversionId)->lockForUpdate()->first()
+        $conversion = is_string($conversionId) && Str::isUuid($conversionId)
+            ? AffiliateConversion::query()->withoutOwnerScope()
+                ->whereKey($conversionId)
+                ->where('external_reference', sprintf('ticket:%s:registration:%s', $orderId, $registrationId))
+                ->where('conversion_type', 'purchase')
+                ->where('metadata->order_id', $orderId)
+                ->where('metadata->registration_id', $registrationId)
+                ->lockForUpdate()
+                ->first()
             : null;
 
-        if ($conversion instanceof AffiliateConversion
-            && ($conversion->status instanceof ConversionStatus
-                ? $conversion->status->equals(ReversedConversion::class)
-                : (string) $conversion->status === 'reversed')) {
-            $this->effectReceipts->markSucceeded($receipt->id, $workerId, $leaseToken);
+        if ($conversion instanceof AffiliateConversion) {
+            $tuple = OwnerTupleParser::fromRow($conversion, OwnerTupleColumns::forModelClass(AffiliateConversion::class), allowMalformed: true);
 
-            return true;
-        }
+            if (! $tuple->isUnresolved()) {
+                return OwnerContext::withOwner($tuple->toOwnerModel(), function () use ($receipt, $workerId, $leaseToken, $registration, $reason, $conversion): bool {
+                    $this->reverseTicketAffiliateCommission->reverse((string) $registration->getKey(), $reason);
+                    $conversion->refresh();
 
-        if ($conversion instanceof AffiliateConversion
-            && $this->reverseTicketAffiliateCommission->hasOpenPayoutReservation((string) $conversion->getKey())) {
-            $this->effectReceipts->releaseToPending($receipt->id, $workerId, $leaseToken);
+                    if ($conversion->status->equals(ReversedConversion::class)) {
+                        $this->effectReceipts->markSucceeded($receipt->id, $workerId, $leaseToken);
 
-            return true;
+                        return true;
+                    }
+
+                    if ($this->reverseTicketAffiliateCommission->hasOpenPayoutReservation((string) $conversion->getKey())) {
+                        $this->effectReceipts->releaseToPending($receipt->id, $workerId, $leaseToken);
+
+                        return true;
+                    }
+
+                    $this->effectReceipts->markFailed($receipt->id, $workerId, $leaseToken);
+
+                    return true;
+                });
+            }
         }
 
         $this->effectReceipts->markFailed($receipt->id, $workerId, $leaseToken);

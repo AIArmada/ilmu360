@@ -997,7 +997,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         }
 
         return DB::transaction(function () use ($persistedAttributionId, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
-            $attribution = $persistedAttributionId !== '' && mb_strlen($persistedAttributionId) <= 64
+            $attribution = Str::isUuid($persistedAttributionId)
                 ? AffiliateAttribution::query()->withoutOwnerScope()->whereKey($persistedAttributionId)->where('attribution_type', 'landing')->lockForUpdate()->first()
                 : null;
 
