@@ -1,12 +1,10 @@
 {
   "schema": 1,
   "name": "Moderation",
-  "owns": {
-    "table:moderation_actions": [
-      "App\\Features\\Moderation\\Persistence\\ModerationActionStore"
-    ]
-  },
   "aliases": {
     "moderation_review": "table:moderation_actions"
-  }
+  },
+  "package_owned": [
+    "table:moderation_actions"
+  ]
 }
