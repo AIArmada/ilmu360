@@ -8,7 +8,6 @@ use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminBatchCreateEventsTool;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminBatchUpdateEventsTool;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminUpdateEventTool;
-use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Prayer\Api\EventPrayerTime;

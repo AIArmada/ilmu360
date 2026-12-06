@@ -9,7 +9,6 @@ use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\RegistrationScope;
-use App\Features\Events\Models\Event;
 use App\Features\Events\Models\Series;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -88,7 +87,7 @@ function adminApiUser(string $role): User
     setPermissionsTeamId(null);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    if (! Role::query()->where('name', $role)->where('guard_name', 'web')->exists()) {
+    if (Role::query()->where('name', $role)->where('guard_name', 'web')->doesntExist()) {
         $roleRecord = new Role;
         $roleRecord->forceFill([
             'id' => (string) Str::uuid(),

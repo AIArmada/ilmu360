@@ -139,3 +139,9 @@ PR #10 merged into refactor at `939d96323254c72961541c637a7983127ede2dd2`, advan
 | Passing shards | 18/18 | 18/18 |
 
 Synchronized baseline JUnit artifacts and exact per-test parity must be checked separately. No run-tests label until draft verification.
+
+### Synchronized baseline parity inventory
+
+All 18 refactor run 47630930638 JUnit artifacts were parsed: 5,948 unique test identities, 605 files, 903 dataset rows, 39,482 assertions, four skips, no failures or errors. Summed testcase time 7,114.941190s. Original skip identities unchanged. Identity digest `8803eff715608c416629b851221eb720eef31bbbdd3f8f05fe9cef4e0b0c3a10`; full sorted path/name/assertion/status digest `7f50c31fa4fd6169d1f2fa451ddec0ab8aab35477a8f2dceb74495f6fed86648`. These supersede the original base for matched final comparisons; both baselines are retained.
+
+Draft Quality run 47633690516 on merged candidate `be5af4fec8df2e026299d5e184869b327a1f9d62`: workflow validation, namespace/owner boundaries, PHPStan, Rector, shard planning and forward/reverse/randomized harness isolation step passed. Pint reported only two split-fixture style issues. Removed the two unused Event imports (lexical false positives due to RegistrationScope::Event), and used equivalent Eloquent doesntExist() for the fixture role check. No assertions or conditions weakened. Focused integration was still running when preparing the full benchmark. Apply run-tests for full non-TIA 18-shard execution after this commit.
