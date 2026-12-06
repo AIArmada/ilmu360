@@ -3,6 +3,7 @@
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Contacting\Enums\SocialPlatform;
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
@@ -14,7 +15,6 @@ use App\Features\Inspirations\Models\Inspiration;
 use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\InstitutionResource;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;

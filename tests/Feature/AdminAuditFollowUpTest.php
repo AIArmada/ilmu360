@@ -1,11 +1,11 @@
 <?php
 
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use App\Features\Events\EntryPoints\Filament\Resources\Series\Pages\EditSeries;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\Series;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Api\PersonWorkflow;
-use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages\EditSpace;
 use App\Features\Places\Models\Space;

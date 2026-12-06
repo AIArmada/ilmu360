@@ -5,10 +5,8 @@ namespace App\Features\Membership\Models;
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Models\MembershipInvitation as PackageMembershipInvitation;
 use App\Features\Membership\Api\MemberSubjectType;
-use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -43,19 +41,4 @@ class MemberInvitation extends PackageMembershipInvitation implements Auditable
         ];
     }
 
-    /**
-     * @return BelongsTo<User, $this>
-     */
-    public function acceptedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'accepted_by');
-    }
-
-    /**
-     * @return BelongsTo<User, $this>
-     */
-    public function revokedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'revoked_by');
-    }
 }
