@@ -781,7 +781,7 @@ final class RealDriverFixture
 
             throw new RuntimeException("Required PostgreSQL 19 binary [{$name}] was not found. Set ILMU360_PG19_BIN_DIR to its bin directory.");
         };
-        self::$binaries = [
+        $binaries = [
             'server' => $resolve('postgres'),
             'pg_ctl' => $resolve('pg_ctl'),
             'initdb' => $resolve('initdb'),
@@ -790,14 +790,14 @@ final class RealDriverFixture
         ];
 
         foreach (['server', 'pg_ctl', 'initdb', 'psql', 'createdb'] as $name) {
-            $process = self::runProcess([self::$binaries[$name], '--version']);
+            $process = self::runProcess([$binaries[$name], '--version']);
             $version = trim($process->getOutput().$process->getErrorOutput());
             if (preg_match('/PostgreSQL\) 19\./', $version) !== 1) {
-                throw new RuntimeException("Expected PostgreSQL 19 {$name}; [".self::$binaries[$name]."] reported [{$version}].");
+                throw new RuntimeException("Expected PostgreSQL 19 {$name}; [".$binaries[$name]."] reported [{$version}].");
             }
         }
 
-        return self::$binaries;
+        return self::$binaries = $binaries;
     }
 
     /** @param list<string> $command */
