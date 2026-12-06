@@ -4,10 +4,10 @@ namespace App\Features\ShareTracking\EntryPoints\Livewire\Pages;
 
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\ShareTracking\Api\Data\ShareTrackingLinkData;
-use App\Features\ShareTracking\Api\Data\ShareTrackingLinkReport;
 use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingVisitData;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
+use App\Features\ShareTracking\Services\Analytics\ShareTrackingLinkReport;
 use App\Features\ShareTracking\Services\ShareTrackingAnalyticsService;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
 use App\Models\User;
