@@ -14,6 +14,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 test('invalid reporting starts withhold measurements consistently across readers', function (mixed $reportingStart): void {
     config(['share-tracking.reporting.reporting_start' => $reportingStart]);
@@ -241,4 +242,54 @@ test('deactivated links keep their historical detail report readable without cre
     expect(AffiliateLink::query()->count())->toBe(1)
         ->and($analytics->summaryForAccount($user)['visits'])->toBe(1)
         ->and($analytics->summaryForLink($user, $analytics->findLinkForUser($user, $link->id))['signups'])->toBe(1);
+});
+
+test('link detail reuses a single authorized scope without leaking across users', function (): void {
+    config(['share-tracking.reporting.reporting_start' => '2026-10-01']);
+    $this->travelTo(CarbonImmutable::parse('2026-11-05T12:00:00Z'));
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    app(AffiliatesShareTrackingService::class)->attributedUrl($user, route('events.index'), 'Events');
+    $link = AffiliateLink::query()->firstOrFail();
+    dakwahBoundaryFacts($link, $link, now()->subMinute());
+    $analytics = app(ShareTrackingAnalyticsService::class);
+    $data = $analytics->findLinkForUser($user, $link->id);
+    $connection = (new AffiliateLink)->getConnection();
+    $connection->flushQueryLog();
+    $connection->enableQueryLog();
+
+    try {
+        $expected = [
+            $analytics->summaryForLink($user, $data),
+            $analytics->providerBreakdownForLink($user, $data),
+            $analytics->dailyPerformanceForLink($user, $data, 14, 'UTC'),
+            $analytics->outcomeBreakdownForLink($user, $data),
+            $analytics->recentVisitsForLink($user, $data),
+            $analytics->recentOutcomesForLink($user, $data),
+            $analytics->activityWindowForLink($user, $data),
+        ];
+        $separateQueries = count($connection->getQueryLog());
+        $connection->flushQueryLog();
+
+        $report = $analytics->linkDetailReport($user, $data, 14, 'UTC');
+        $reportQueries = count($connection->getQueryLog());
+    } finally {
+        $connection->disableQueryLog();
+        $connection->flushQueryLog();
+    }
+
+    expect([
+        $report->summary,
+        $report->providerBreakdown,
+        $report->dailyPerformance,
+        $report->outcomeBreakdown,
+        $report->recentVisits,
+        $report->recentOutcomes,
+        $report->activityWindow,
+    ])->toEqual($expected)
+        ->and($reportQueries)->toBeLessThanOrEqual($separateQueries - 12)
+        ->and(fn () => $analytics->linkDetailReport($other, $data, 14, 'UTC'))
+        ->toThrow(NotFoundHttpException::class)
+        ->and(fn () => $analytics->linkDetailReport($user, $data, 14, 'not-a-timezone'))
+        ->toThrow(InvalidArgumentException::class);
 });
