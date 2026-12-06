@@ -22,6 +22,7 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['redirectable_type', 'redirectable_id'], 'slug_redirects_redirectable_index');
+            $table->index('destination_path', null, 'hash');
         });
     }
 };
