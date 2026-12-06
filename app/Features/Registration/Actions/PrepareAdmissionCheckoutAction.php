@@ -7,15 +7,17 @@ namespace App\Features\Registration\Actions;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionConversionReader;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateProfileReader;
-use AIArmada\Cart\Runtime\CartManagerInterface;
+use AIArmada\Cart\Cart;
+use AIArmada\Checkout\Actions\FreezeCheckoutIntentAction;
+use AIArmada\Checkout\Data\CheckoutIntentData;
 use AIArmada\Checkout\Models\CheckoutSession;
 use AIArmada\Checkout\Runtime\CheckoutServiceInterface;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
+use AIArmada\Events\Features\Commerce\Actions\PrepareAdmissionCheckoutAction as PreparePackageAdmissionCheckout;
+use AIArmada\Events\Features\Commerce\Api\AdmissionCheckoutRequest;
 use AIArmada\Events\Features\Registrations\Actions\MergeEventRegistrationMetadataAction;
 use AIArmada\Events\Features\Registrations\Data\RegistrationCheckoutMetadata;
-use AIArmada\Events\Platform\EventTicketScope;
-use AIArmada\Ticketing\Features\TicketTypes\Actions\AddTicketTypeToCartAction;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Registration\Api\AdmissionCheckout;
 use App\Features\Registration\Api\AdmissionRegistration;
@@ -43,8 +45,8 @@ use RuntimeException;
 final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
 {
     public function __construct(
-        private CartManagerInterface $cartManager,
-        private AddTicketTypeToCartAction $addTicketTypeToCart,
+        private PreparePackageAdmissionCheckout $prepareCheckout,
+        private FreezeCheckoutIntentAction $freezeIntent,
         private CheckoutServiceInterface $checkoutService,
         private ActiveAttribution $activeAttribution,
         private AttributionConversionReader $attributionConversions,
@@ -164,128 +166,70 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         ?string $idempotencyKey = null,
         ?object $request = null,
     ): CheckoutSession {
-        $this->ensureCheckoutCanStart($event, $ticketType, $quantity, $participants);
+        if (! (bool) config('events.features.commerce.checkout.enabled', true)) {
+            throw new InvalidArgumentException('Event checkout is not available.');
+        }
 
-        $scopeIds = EventTicketScope::ids($ticketType);
-        $currency = $this->resolveCurrency($ticketType);
-        $normalizedDiscountCode = $this->normalizeCode($discountCode);
-        $idempotencyKey = $this->normalizeIdempotencyKey($idempotencyKey);
+        $intent = new AdmissionCheckoutRequest($quantity, $participants, $agreement, $discountCode, $idempotencyKey);
+        $supported = config('events.features.commerce.supported_currencies', ['MYR']);
 
-        return DB::transaction(function () use (
-            $event,
-            $ticketType,
-            $quantity,
-            $participants,
-            $buyer,
-            $agreement,
-            $normalizedDiscountCode,
-            $idempotencyKey,
-            $scopeIds,
-            $currency,
-            $request,
-        ): CheckoutSession {
-            $userClass = MorphModelResolver::resolve('user');
-            $userClass::query()->whereKey($buyer->getKey())->lockForUpdate()->firstOrFail();
+        if (! is_array($supported)) {
+            throw new RuntimeException('Supported event checkout currencies must be configured.');
+        }
 
-            if ($idempotencyKey !== null) {
-                $existing = $this->findExistingCheckout($buyer, $idempotencyKey);
+        return $event->getConnection()->transaction(function () use ($event, $ticketType, $buyer, $intent, $supported, $request): CheckoutSession {
+            /** @var \App\Features\Events\Models\Event $locked */
+            $locked = $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
 
-                if ($existing instanceof CheckoutSession) {
-                    if (data_get($existing->payment_data, 'event_checkout.event_id') !== (string) $event->getKey()
-                        || data_get($existing->payment_data, 'event_checkout.ticket_type_id') !== (string) $ticketType->getKey()) {
-                        throw new InvalidArgumentException('The checkout idempotency key belongs to a different event or ticket.');
-                    }
+            if (! $locked->isRegistrationAvailable()) {
+                throw new InvalidArgumentException('Registration for this event is closed.');
+            }
 
-                    return $existing;
-                }
+            $prepared = $this->prepareCheckout->handle(
+                $locked,
+                $ticketType,
+                $buyer,
+                $intent,
+                (string) config('events.features.commerce.checkout.cart_instance', 'event-checkout'),
+                array_values(array_filter($supported, is_string(...))),
+                (string) config('checkout.defaults.currency', 'MYR'),
+                EventCommerceModes::publicPaidCheckoutEnabled(),
+                (int) config('events.features.commerce.checkout.max_participants', 10),
+            );
+
+            if ($prepared->intent instanceof CheckoutSession) {
+                return $prepared->intent;
             }
 
             return $this->createCheckoutSession(
-                event: $event,
-                ticketType: $ticketType,
-                quantity: $quantity,
-                participants: $participants,
-                buyer: $buyer,
-                agreement: $agreement,
-                normalizedDiscountCode: $normalizedDiscountCode,
-                idempotencyKey: $idempotencyKey,
-                scopeIds: $scopeIds,
-                currency: $currency,
-                request: $request,
+                $locked,
+                $ticketType,
+                $buyer,
+                $intent,
+                $prepared->intent,
+                $prepared->currency,
+                $prepared->fingerprint,
+                $request,
             );
         }, 3);
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $participants
-     * @param  array<string, mixed>  $agreement
-     * @param  array<string, mixed>  $scopeIds
-     */
     private function createCheckoutSession(
         PackageEvent $event,
         TicketType $ticketType,
-        int $quantity,
-        array $participants,
         Model $buyer,
-        array $agreement,
-        ?string $normalizedDiscountCode,
-        ?string $idempotencyKey,
-        array $scopeIds,
+        AdmissionCheckoutRequest $intent,
+        Cart $cart,
         string $currency,
+        string $fingerprint,
         ?object $request,
     ): CheckoutSession {
-        $cart = $this->cartManager->getCartInstance(
-            (string) config('events.features.commerce.checkout.cart_instance', 'event-checkout'),
-        );
-
-        // A submit is an intentional new checkout. The named event cart keeps
-        // the normal shop cart separate, while clearing this cart prevents an
-        // abandoned participant list from being silently combined with a new one.
-        $cart->clear();
-        $this->addTicketTypeToCart->handle(
-            cart: $cart,
-            ticketType: $ticketType,
-            quantity: $quantity,
-            participants: $participants,
-            extraAttributes: [
-                'event_id' => (string) $event->getKey(),
-                'event_occurrence_id' => $scopeIds['event_occurrence_id'],
-                'event_session_id' => $scopeIds['event_session_id'],
-                'currency' => $currency,
-                'event_fulfillment' => 'event_registration',
-                'event_checkout' => [
-                    'agreement' => $agreement,
-                    'buyer_id' => (string) $buyer->getKey(),
-                    'idempotency_key' => $idempotencyKey,
-                ],
-            ],
-        );
-
-        $cart->setMetadataBatch(array_filter([
-            'event_id' => (string) $event->getKey(),
-            'event_occurrence_id' => $scopeIds['event_occurrence_id'],
-            'event_session_id' => $scopeIds['event_session_id'],
-            'currency' => $currency,
-            // checkout's unified discount resolver classifies this as either a
-            // voucher or a promotion when the package evaluates the session.
-            'promo_code' => $normalizedDiscountCode,
-            'event_checkout' => [
-                'agreement' => $agreement,
-                'buyer_id' => (string) $buyer->getKey(),
-                'idempotency_key' => $idempotencyKey,
-            ],
-        ], static fn (mixed $value): bool => $value !== null));
-
         $cartId = $cart->getId();
 
         if ($cartId === null) {
             throw new InvalidArgumentException('Unable to create the event checkout cart.');
         }
 
-        // Freeze the commercial affiliate decision with the same server-created
-        // checkout intent as share provenance. The order listener sees the
-        // registration_lines marker and leaves ticket commissions to the
-        // registration-aware checkout step below.
         $connectionIdentity = spl_object_id((new AffiliateAttribution)->getConnection());
         $affiliateAttribution = $this->attributionConversions->active(
             null,
@@ -304,24 +248,16 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
         }
         $session = $this->checkoutService->startCheckout($cartId);
 
-        // The checkout session is the authoritative server-created paid
-        // intent. Freeze the participant attribution decision here, before
-        // the external payment handoff, so payment-confirmation callbacks
-        // inherit this persisted decision instead of reading callback
-        // request cookies or a late token.
         $attributionId = $this->activeAttribution->resolveId($request);
         $occurredAt = $session->created_at instanceof CarbonInterface ? $session->created_at : now();
 
-        $paymentData = $session->payment_data ?? [];
-        $paymentData['checkout_actor'] = [
-            'type' => $buyer->getMorphClass(),
-            'id' => (string) $buyer->getKey(),
-        ];
+        $paymentData = [];
         $paymentData['event_checkout'] = [
             'event_id' => (string) $event->getKey(),
             'ticket_type_id' => (string) $ticketType->getKey(),
-            'agreement' => $agreement,
-            'idempotency_key' => $idempotencyKey,
+            'agreement' => $intent->agreement,
+            'idempotency_key' => $intent->idempotencyKey,
+            'fingerprint' => $fingerprint,
         ];
         $paymentData['share_provenance'] = [
             'intent_id' => (string) $session->getKey(),
@@ -339,122 +275,19 @@ final readonly class PrepareAdmissionCheckoutAction implements AdmissionCheckout
             'captured_at' => $occurredAt->toIso8601String(),
         ];
 
-        if (! $session->forceFill([
-            'currency' => $currency,
-            'billing_data' => array_filter([
+        $this->freezeIntent->handle($session, new CheckoutIntentData(
+            actorType: $buyer->getMorphClass(),
+            actorId: (string) $buyer->getKey(),
+            currency: $currency,
+            billing: array_filter([
                 'name' => $buyer->getAttribute('name'),
                 'email' => $buyer->getAttribute('email'),
                 'phone' => $buyer->getAttribute('phone'),
             ], static fn (mixed $value): bool => is_string($value) && trim($value) !== ''),
-            'selected_payment_gateway' => (string) config(
-                'checkout.payment.default_gateway',
-                'cashier-chip',
-            ),
-            'payment_data' => $paymentData,
-        ])->save()) {
-            throw new RuntimeException('Checkout metadata could not be saved.');
-        }
+            paymentGateway: (string) config('checkout.payment.default_gateway', 'cashier-chip'),
+            context: $paymentData,
+        ));
 
         return $session;
-    }
-
-    /**
-     * @param  \App\Features\Events\Models\Event  $event
-     * @param  array<int, array<string, mixed>>  $participants
-     */
-    private function ensureCheckoutCanStart(
-        PackageEvent $event,
-        TicketType $ticketType,
-        int $quantity,
-        array $participants,
-    ): void {
-        if (! (bool) config('events.features.commerce.checkout.enabled', true)) {
-            throw new InvalidArgumentException('Event checkout is not available.');
-        }
-
-        if (! $event->isRegistrationAvailable()) {
-            throw new InvalidArgumentException('Registration for this event is closed.');
-        }
-
-        $ticketEvent = EventTicketScope::event($ticketType);
-
-        if (! $ticketEvent instanceof PackageEvent || $ticketEvent->isNot($event)) {
-            throw new InvalidArgumentException('The selected ticket does not belong to this event.');
-        }
-
-        if ($ticketType->status !== 'active' || ! $ticketType->isPubliclyVisible()) {
-            throw new InvalidArgumentException('The selected ticket is not available.');
-        }
-
-        if ($quantity < 1 || count($participants) !== $quantity) {
-            throw new InvalidArgumentException('Each ticket must have one participant in this checkout.');
-        }
-
-        $maximum = (int) config('events.features.commerce.checkout.max_participants', 10);
-
-        if ($maximum > 0 && $quantity > $maximum) {
-            throw new InvalidArgumentException(sprintf('You can register at most %d participants at a time.', $maximum));
-        }
-
-        $price = (int) ($ticketType->price ?? 0);
-
-        if ($price > 0 && ! EventCommerceModes::publicPaidCheckoutEnabled()) {
-            throw new InvalidArgumentException('Online ticket payment is not available for this event yet.');
-        }
-
-        $this->resolveCurrency($ticketType);
-    }
-
-    private function resolveCurrency(TicketType $ticketType): string
-    {
-        $currency = mb_strtoupper(mb_trim((string) ($ticketType->currency ?: config('checkout.defaults.currency', 'MYR'))));
-        $supported = config('events.features.commerce.supported_currencies', ['MYR']);
-
-        if (! is_array($supported) || ! in_array($currency, $supported, true)) {
-            throw new InvalidArgumentException(sprintf('The ticket currency [%s] is not supported.', $currency));
-        }
-
-        return $currency;
-    }
-
-    private function normalizeCode(?string $code): ?string
-    {
-        if ($code === null) {
-            return null;
-        }
-
-        $normalized = mb_strtoupper(mb_trim($code));
-
-        return $normalized !== '' ? $normalized : null;
-    }
-
-    private function normalizeIdempotencyKey(?string $key): ?string
-    {
-        if ($key === null) {
-            return null;
-        }
-
-        $normalized = mb_trim($key);
-
-        if ($normalized === '') {
-            throw new InvalidArgumentException('The checkout idempotency key must be a non-empty string.');
-        }
-
-        if (mb_strlen($normalized) > 255) {
-            throw new InvalidArgumentException('The checkout idempotency key may not exceed 255 characters.');
-        }
-
-        return $normalized;
-    }
-
-    private function findExistingCheckout(Model $buyer, string $idempotencyKey): ?CheckoutSession
-    {
-        return CheckoutSession::query()
-            ->where('payment_data->event_checkout->idempotency_key', $idempotencyKey)
-            ->where('payment_data->checkout_actor->type', $buyer->getMorphClass())
-            ->where('payment_data->checkout_actor->id', (string) $buyer->getKey())
-            ->latest('created_at')
-            ->orderByDesc('id')
-            ->first();
     }
 }
