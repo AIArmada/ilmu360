@@ -23,7 +23,7 @@ it('stores lifecycle state under contributor and authorization keys', function (
     ]);
     $report = Report::factory()->create([
         'reporter_id' => $user->id,
-        'handled_by' => $user->id,
+        'reviewed_by_id' => $user->id,
     ]);
     $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,

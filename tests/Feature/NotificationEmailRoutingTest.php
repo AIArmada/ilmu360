@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Features\Events\Models\Event;
@@ -45,8 +46,8 @@ it('routes mail notifications through the user email address and tracks destinat
 it('keeps the mail-capable notifications on the notifications-mail queue', function () {
     $event = Event::factory()->create();
     $report = Report::factory()->create([
-        'entity_type' => 'event',
-        'entity_id' => $event->id,
+        'reportable_type' => 'event',
+        'reportable_id' => $event->id,
         'status' => 'resolved',
     ]);
 
@@ -77,11 +78,11 @@ it('renders report resolved emails with localized copy and an action url', funct
     ]);
     $report = Report::factory()->create([
         'reporter_id' => $user->id,
-        'entity_type' => 'event',
-        'entity_id' => $event->id,
+        'reportable_type' => 'event',
+        'reportable_id' => $event->id,
         'status' => 'resolved',
-        'resolution_note' => 'The event listing has been corrected.',
-    ])->fresh('entity');
+        'resolution' => 'The event listing has been corrected.',
+    ])->fresh('reportable');
 
     $mail = new ReportResolvedNotification($report)->toMail($user);
 
@@ -94,20 +95,20 @@ it('preserves the original report resolution when a queued notification is resto
     $user = User::factory()->create();
     $report = Report::factory()->create([
         'reporter_id' => $user->getKey(),
-        'status' => Report::STATUS_RESOLVED,
-        'resolution_note' => 'Original resolution.',
+        'status' => ReportStatus::Resolved,
+        'resolution' => 'Original resolution.',
     ]);
 
     $payload = serialize(new ReportResolvedNotification($report));
     $report->forceFill([
-        'status' => Report::STATUS_OPEN,
-        'resolution_note' => null,
+        'status' => ReportStatus::Open,
+        'resolution' => null,
     ])->saveQuietly();
 
     $notification = unserialize($payload);
 
     expect($notification)->toBeInstanceOf(ReportResolvedNotification::class)
-        ->and($notification->toArray($user)['status'])->toBe(Report::STATUS_RESOLVED)
+        ->and($notification->toArray($user)['status'])->toBe(ReportStatus::Resolved->value)
         ->and($notification->toMail($user)->subject)->toBe(__('notifications.reports.resolved.subject_resolved'))
         ->and(implode("\n", $notification->toMail($user)->introLines))->toContain('Original resolution.');
 });

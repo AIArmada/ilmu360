@@ -351,7 +351,7 @@ it('writes the invitation lifecycle through the invitation boundary', function (
 
     $invitations->revoke($pending->id, (string) $inviter->getKey());
 
-    expect($invitations->find($pending->id)?->status)->toBe('revoked');
+    expect($invitations->find($pending->id, $inviter)?->status)->toBe('revoked');
 });
 
 it('fails closed for malformed identifiers at membership read and authorization boundaries', function (): void {

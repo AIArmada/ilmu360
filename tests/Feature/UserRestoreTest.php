@@ -208,7 +208,7 @@ it('restores a deleted user together with key relationships and child records', 
     ]));
     $report = Report::factory()->create([
         'reporter_id' => $user->id,
-        'handled_by' => $user->id,
+        'reviewed_by_id' => $user->id,
     ]);
     $donationChannel = DonationChannel::factory()->create([
         'verified_by' => $user->id,
@@ -615,7 +615,7 @@ it('restores a deleted user together with key relationships and child records', 
     assertDatabaseHas('reports', [
         'id' => $report->id,
         'reporter_id' => $user->id,
-        'handled_by' => $user->id,
+        'reviewed_by_id' => $user->id,
     ]);
     assertDatabaseHas('donation_channels', [
         'id' => $donationChannel->id,

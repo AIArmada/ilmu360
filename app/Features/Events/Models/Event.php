@@ -2151,7 +2151,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function reports(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('report'), 'entity');
+        return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
     /**

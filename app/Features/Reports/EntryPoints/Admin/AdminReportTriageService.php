@@ -122,7 +122,7 @@ final readonly class AdminReportTriageService
         $snapshot = $this->reader->find((string) $report->getKey());
 
         return $this->triage->availableActions(
-            $snapshot instanceof ReportSnapshot ? $snapshot->status : (string) $report->getAttribute('status'),
+            $snapshot instanceof ReportSnapshot ? $snapshot->status : (string) $report->getRawOriginal('status'),
         );
     }
 

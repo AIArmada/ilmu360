@@ -126,11 +126,11 @@ it('renders contribution requests and event submissions without approval control
 
     Report::factory()->create([
         'reporter_id' => $user->id,
-        'entity_type' => $reportInstitution->getMorphClass(),
-        'entity_id' => $reportInstitution->id,
+        'reportable_type' => $reportInstitution->getMorphClass(),
+        'reportable_id' => $reportInstitution->id,
         'status' => 'open',
-        'category' => 'wrong_info',
-        'description' => 'The contact details are outdated.',
+        'report_type' => 'wrong_info',
+        'message' => 'The contact details are outdated.',
     ]);
 
     $this->actingAs($user);
@@ -302,10 +302,10 @@ it('paginates contribution status sections when the lists grow', function () {
 
     Report::factory()->count(9)->create([
         'reporter_id' => $user->id,
-        'entity_type' => $reportInstitution->getMorphClass(),
-        'entity_id' => $reportInstitution->id,
+        'reportable_type' => $reportInstitution->getMorphClass(),
+        'reportable_id' => $reportInstitution->id,
         'status' => 'open',
-        'category' => 'wrong_info',
+        'report_type' => 'wrong_info',
     ]);
 
     $this->actingAs($user);
@@ -353,8 +353,8 @@ it('stores reference reports from the public report page', function () {
         ->assertRedirect(route('references.show', $reference));
 
     $this->assertDatabaseHas('reports', [
-        'entity_type' => 'reference',
-        'entity_id' => $reference->id,
+        'reportable_type' => 'reference',
+        'reportable_id' => $reference->id,
         'report_type' => 'fake_reference',
     ]);
 

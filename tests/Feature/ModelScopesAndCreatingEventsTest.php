@@ -1,8 +1,8 @@
 <?php
 
+use App\Features\Events\Models\Event;
 use AIArmada\CommerceSupport\Features\UserPreferences\Actions\CreateSavedSearch;
 use App\Features\References\Models\Reference;
-use App\Features\Reports\Models\Report;
 use App\Models\User;
 
 it('filters active references to verified and pending status', function () {
@@ -17,24 +17,17 @@ it('filters active references to verified and pending status', function () {
         ->not->toContain((string) $draft->getKey());
 });
 
-it('sets reporter_type to user morph class on report creation', function () {
+it('uses canonical polymorphic report identities without implicit reporter defaults', function (): void {
     $user = User::factory()->create();
+    $target = Event::factory()->create();
+    $writer = app(\AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport::class);
+    $authenticated = $writer->execute($target, $user, ['report_type' => 'wrong_info']);
+    $anonymous = $writer->execute($target, null, ['report_type' => 'wrong_info']);
 
-    $report = Report::factory()->create([
-        'reporter_type' => null,
-        'reporter_id' => $user->id,
-    ]);
-
-    expect($report->reporter_type)->toBe((new User)->getMorphClass());
-});
-
-it('does not override explicit reporter_type on report creation', function () {
-    $report = Report::factory()->create([
-        'reporter_type' => 'custom_bot',
-        'reporter_id' => null,
-    ]);
-
-    expect($report->reporter_type)->toBe('custom_bot');
+    expect($authenticated->reporter_type)->toBe($user->getMorphClass())
+        ->and($authenticated->reporter_id)->toBe($user->getKey())
+        ->and($anonymous->reporter_type)->toBeNull()
+        ->and($anonymous->reporter_id)->toBeNull();
 });
 
 it('sets the canonical owner identity through the saved search writer', function (): void {

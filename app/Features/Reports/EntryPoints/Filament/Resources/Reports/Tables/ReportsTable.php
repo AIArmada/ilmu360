@@ -2,6 +2,7 @@
 
 namespace App\Features\Reports\EntryPoints\Filament\Resources\Reports\Tables;
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Reports\Actions\DeleteReportsAction;
 use App\Features\Reports\Actions\ResolveReportCategoryOptionsAction;
 use App\Features\Reports\Actions\ResolveReportEntityMetadataAction;
@@ -40,7 +41,7 @@ class ReportsTable
                     ->conversion('thumb')
                     ->square()
                     ->size(52),
-                TextColumn::make('entity_type')
+                TextColumn::make('reportable_type')
                     ->label('Type')
                     ->badge()
                     ->sortable(),
@@ -49,32 +50,32 @@ class ReportsTable
                     ->state(fn (Report $record): string => ReportPresenter::entityTitle($record))
                     ->url(fn (Report $record): ?string => ReportPresenter::entityAdminUrl($record))
                     ->openUrlInNewTab(),
-                TextColumn::make('category')
+                TextColumn::make('report_type')
                     ->badge()
                     ->formatStateUsing(function (?string $state, Report $record): string {
                         if (! is_string($state) || $state === '') {
                             return '-';
                         }
 
-                        return app(ResolveReportCategoryOptionsAction::class)->handle((string) $record->entity_type)[$state]
+                        return app(ResolveReportCategoryOptionsAction::class)->handle((string) $record->reportable_type)[$state]
                             ?? Str::headline($state);
                     })
-                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('report_type', $direction === 'asc' ? 'asc' : 'desc')),
-                TextColumn::make('description')
+                    ->sortable(),
+                TextColumn::make('message')
                     ->label('Details')
                     ->limit(60)
                     ->wrap()
-                    ->tooltip(fn (Report $record): ?string => $record->description)
+                    ->tooltip(fn (Report $record): ?string => $record->message)
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('message', 'like', '%'.$search.'%'))
                     ->placeholder('-'),
                 TextColumn::make('status')
                     ->badge()
-                    ->formatStateUsing(fn (?string $state): string => filled($state) ? Str::headline($state) : '-')
-                    ->color(fn (?string $state): string => match ($state) {
-                        Report::STATUS_OPEN => 'danger',
-                        Report::STATUS_TRIAGED => 'warning',
-                        Report::STATUS_RESOLVED => 'success',
-                        Report::STATUS_DISMISSED => 'gray',
+                    ->formatStateUsing(fn (Report $record): string => $record->status->label())
+                    ->color(fn (Report $record): string => match ($record->status) {
+                        ReportStatus::Open => 'danger',
+                        ReportStatus::Triaged => 'warning',
+                        ReportStatus::Resolved => 'success',
+                        ReportStatus::Dismissed => 'gray',
                         default => 'gray',
                     })
                     ->sortable(),
@@ -83,7 +84,7 @@ class ReportsTable
                     ->searchable()
                     ->placeholder('-')
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('handler.email')
+                TextColumn::make('reviewedBy.email')
                     ->label('Handled by')
                     ->searchable()
                     ->placeholder('-')
@@ -93,10 +94,9 @@ class ReportsTable
                     ->sortable(),
             ])
             ->filters([
-                SelectFilter::make('entity_type')
+                SelectFilter::make('reportable_type')
                     ->options(app(ResolveReportEntityMetadataAction::class)->options()),
-                SelectFilter::make('category')
-                    ->attribute('report_type')
+                SelectFilter::make('report_type')
                     ->options(app(ResolveReportCategoryOptionsAction::class)->handle()),
                 SelectFilter::make('status')
                     ->options([

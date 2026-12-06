@@ -41,3 +41,7 @@ jobs:
           git grep -n -E 'STATUS_(OPEN|TRIAGED|RESOLVED|DISMISSED)|reporter_fingerprint|handled_by|transitionStatus\(Report::|initializeStatus\(|ReportLifecycle|reports\(\)->|reports\.(entity_type|entity_id|handled_by)|Report::makeOpen|new SaveReportInput' -- app tests database resources config tools || true
           echo '=== REPORT MORPH AND FIELD REFERENCES ==='
           git grep -n -E "['\"](entity_type|entity_id|reviewed_at|rejected_at)['\"]|->(entity_type|entity_id|category|description|resolution_note|handler)\b" -- app/Features/Reports database/factories/ReportFactory.php database/seeders/ReportSeeder.php || true
+          echo '=== REPORT ALIAS AND WRITER REMNANTS ==='
+          git grep -n -E 'Report::STATUS_|ReportLifecycle|Report::makeOpen|reporterReportIds\(|handlerReportIds\(|detachReporter\(|detachHandler\(|restoreReporterLinks\(|restoreHandlerLinks\(|reports\.(entity_id|entity_type|handled_by)|new SaveReportInput|reportAdmin->save|SaveReportAction::class|reportable_type|reviewed_by_id' -- app tests database resources tools config || true
+          echo '=== ROLE WRITES ==='
+          git grep -n -E 'model_has_roles|permission.table_names.model_has_roles' -- app tools || true

@@ -27,7 +27,7 @@ class ReportPolicy
             return true;
         }
 
-        return $report->reporter_id === $user->actorId();
+        return $report->reporter_type === $user->actorType() && $report->reporter_id === $user->actorId();
     }
 
     /**

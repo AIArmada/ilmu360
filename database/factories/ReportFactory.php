@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Events\Models\Event;
 use App\Features\Reports\Models\Report;
 use App\Models\User;
@@ -24,26 +25,20 @@ class ReportFactory extends Factory
      */
     public function definition(): array
     {
-        $status = fake()->randomElement(['open', 'triaged', 'resolved', 'dismissed']);
+        $status = fake()->randomElement(ReportStatus::cases());
 
         return [
             'reporter_id' => User::factory(),
-            'reporter_type' => (new User)->getMorphClass(),
-            'handled_by' => $status === 'open' ? null : User::factory(),
-            'entity_type' => 'event',
-            'entity_id' => Event::factory(),
-            'report_type' => fake()->randomElement([
-                'wrong_info',
-                'cancelled_not_updated',
-                'fake_person',
-                'inappropriate_content',
-                'donation_scam',
-                'other',
-            ]),
+            'reporter_type' => fn (array $attributes): ?string => $attributes['reporter_id'] === null ? null : (new User)->getMorphClass(),
+            'reviewed_by_id' => $status === ReportStatus::Open ? null : User::factory(),
+            'reviewed_by_type' => fn (array $attributes): ?string => $attributes['reviewed_by_id'] === null ? null : (new User)->getMorphClass(),
+            'reportable_type' => 'event',
+            'reportable_id' => Event::factory(),
+            'report_type' => 'wrong_info',
             'message' => fake()->optional()->paragraph(),
             'status' => $status,
             'severity' => 'medium',
-            'resolution' => in_array($status, ['resolved', 'dismissed'], true)
+            'resolution' => in_array($status, [ReportStatus::Resolved, ReportStatus::Dismissed], true)
                 ? fake()->optional()->sentence()
                 : null,
         ];

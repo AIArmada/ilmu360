@@ -815,7 +815,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function reports(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('report'), 'entity');
+        return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
     /**

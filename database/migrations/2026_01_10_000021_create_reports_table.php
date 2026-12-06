@@ -8,43 +8,33 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('reports', function (Blueprint $table) {
+        Schema::create('reports', function (Blueprint $table): void {
             $table->uuid('id')->primary();
-
-            $table->string('reporter_type', 255)->default('user');
-            $table->foreignUuid('reporter_id')->nullable()->index();
+            $table->string('reportable_type')->index();
+            $table->uuid('reportable_id')->index();
+            $table->string('reporter_type')->nullable()->index();
+            $table->uuid('reporter_id')->nullable()->index();
             $table->string('reporter_fingerprint', 128)->nullable()->index();
-
-            $table->string('entity_type');
-            $table->uuid('entity_id')->index();
-            $table->index(['entity_type', 'entity_id']);
-
             $table->string('report_type')->index();
+            $table->string('status')->index();
+            $table->string('severity')->index();
+            $table->string('title')->nullable();
             $table->text('message')->nullable();
-            $table->string('title', 255)->nullable();
-
-            $table->string('severity', 255)->default('medium');
-            $table->string('status')->default('open')->index();
+            $table->string('reviewed_by_type')->nullable()->index();
+            $table->uuid('reviewed_by_id')->nullable()->index();
+            $table->timestampTz('reported_at')->nullable();
+            $table->timestampTz('triaged_at')->nullable();
+            $table->timestampTz('resolved_at')->nullable();
+            $table->timestampTz('dismissed_at')->nullable();
+            $table->timestampTz('last_state_change_at')->nullable();
             $table->text('resolution')->nullable();
             $table->text('internal_notes')->nullable();
             $table->jsonb('metadata')->nullable();
+            $table->timestampsTz();
 
-            $table->foreignUuid('handled_by')->nullable()->index();
-            $table->string('reviewed_by_type', 255)->nullable();
-            $table->uuid('reviewed_by_id')->nullable();
-
-            $table->timestampTz('reported_at')->nullable();
-            $table->timestampTz('reviewed_at')->nullable();
-            $table->timestampTz('resolved_at')->nullable();
-            $table->timestampTz('rejected_at')->nullable();
-            $table->timestampTz('archived_at')->nullable();
-            $table->timestampTz('last_state_change_at')->nullable()->index();
-            $table->timestamps();
+            $table->index(['reportable_type', 'reportable_id']);
+            $table->index(['reporter_type', 'reporter_id']);
+            $table->index(['reviewed_by_type', 'reviewed_by_id']);
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists('reports');
     }
 };
