@@ -6,7 +6,6 @@ namespace App\Features\ShareTracking\Services\Analytics;
 
 use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingVisitData;
-
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
