@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use AIArmada\Membership\Actions\TransferOwnershipAction;
+use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Contributors\MembershipAccountLifecycleContributor;
+use App\Features\Persons\Models\Person;
+use App\Features\References\Models\Reference;
 use App\Models\User;
 use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Database\QueryException;
@@ -45,10 +48,10 @@ function withMembershipRestoreRaceDatabase(Closure $test): void
     }
 }
 
-it('serializes complete account restoration against canonical subject deletion in both orders', function (bool $restoreFirst): void {
-    withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName) use ($restoreFirst): void {
+it('serializes complete account restoration against canonical subject deletion in both orders', function (string $subjectClass, string $table, string $subjectKey, bool $restoreFirst): void {
+    withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName) use ($subjectClass, $table, $subjectKey, $restoreFirst): void {
         $user = User::factory()->create();
-        $subject = Institution::factory()->create();
+        $subject = $subjectClass::factory()->create();
         addTestMember($subject, $user, 'viewer');
 
         $userId = (string) $user->getKey();
@@ -56,7 +59,7 @@ it('serializes complete account restoration against canonical subject deletion i
         $user->delete();
 
         $restore = fn () => User::restoreDeletedUser($userId);
-        $delete = fn () => Institution::query()->findOrFail($subjectId)->delete();
+        $delete = fn () => $subjectClass::query()->findOrFail($subjectId)->delete();
 
         DB::connection($firstName)->transaction(function () use ($restoreFirst, $restore, $delete, $firstName, $secondName): void {
             ($restoreFirst ? $restore : $delete)();
@@ -77,11 +80,16 @@ it('serializes complete account restoration against canonical subject deletion i
             expect($restore)->toThrow(RuntimeException::class, 'Membership restoration subject no longer exists.');
         }
 
-        expect(Institution::query()->whereKey($subjectId)->exists())->toBeFalse()
-            ->and(DB::table('institution_members')->where('institution_id', $subjectId)->exists())->toBeFalse()
+        expect($subjectClass::query()->whereKey($subjectId)->exists())->toBeFalse()
+            ->and(DB::table($table)->where($subjectKey, $subjectId)->exists())->toBeFalse()
             ->and(User::query()->whereKey($userId)->exists())->toBe($restoreFirst);
     });
-})->with([true, false]);
+})->with([
+    'institution' => [Institution::class, 'institution_members', 'institution_id'],
+    'person' => [Person::class, 'person_members', 'person_id'],
+    'reference' => [Reference::class, 'reference_members', 'reference_id'],
+    'event' => [Event::class, 'event_members', 'event_id'],
+])->with([true, false]);
 
 it('serializes ownership transfer against a captured membership and scoped authorization restoration', function (bool $restoreFirst): void {
     withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName) use ($restoreFirst): void {
