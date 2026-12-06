@@ -22,7 +22,7 @@ use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Contributions\Services\ContributionEntityStateService;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -1711,7 +1711,7 @@ it('keeps approved events approved when administrators apply sensitive ordinary 
     $event = Event::factory()->for($institution)->create([
         'title' => 'Majlis Sensitif',
         'status' => 'approved',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'event_category_ids' => [eventCategoryId('komuniti_kebajikan')],
         'starts_at' => now()->addDays(4)->setTime(20, 0),
         'ends_at' => now()->addDays(4)->setTime(21, 0),
@@ -1871,7 +1871,7 @@ it('prefills submit-style organizer and location fields on the event update page
     $event = Event::factory()->create([
         'title' => 'Majlis Dengan Lokasi Venue',
         'status' => 'approved',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'institution_id' => null,
         'default_venue_id' => $venue->id,
         'starts_at' => now()->addDays(4)->setTime(20, 0),
@@ -1913,7 +1913,7 @@ it('normalizes submit-style organizer and location changes on the event update p
         'title' => 'Majlis Tukar Penganjur',
         'status' => 'approved',
         'event_category_ids' => [eventCategoryId('komuniti_kebajikan')],
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'institution_id' => $institution->id,
         'default_venue_id' => null,
         'timing_mode' => TimingMode::Absolute,
@@ -2120,7 +2120,7 @@ it('renders contribution requests and event submissions without approval control
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'published',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]));
 
     EventSubmission::factory()->for($event)->for($user, 'submitter')->create([

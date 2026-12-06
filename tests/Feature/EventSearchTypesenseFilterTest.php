@@ -1,7 +1,7 @@
 <?php
 
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventDiscoveryFilterSet;
@@ -299,7 +299,7 @@ test('event searchable array includes boolean facets matching postgres predicate
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDay(),
         'ends_at' => null,
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'is_muslim_only' => false,
         'event_url' => null,
         'live_url' => null,
@@ -375,7 +375,7 @@ test('discovery criteria sanitize structured filters before either search engine
         'khatib_ids' => $id,
         'bilal_ids' => [123, $id],
         'language_codes' => ['ms', 'en-US', ['nested'], 'bad,value'],
-        'event_format' => ['physical', ['nested'], 'unknown'],
+        'event_format' => ['in_person', ['nested'], 'unknown'],
         'age_group' => ['adults', 'unknown'],
         'key_person_roles' => ['moderator', ['nested'], 'unknown'],
         'gender' => ['invalid'],
@@ -388,7 +388,7 @@ test('discovery criteria sanitize structured filters before either search engine
         ->toHaveKey('khatib_ids', [$id])
         ->toHaveKey('bilal_ids', [$id])
         ->toHaveKey('language_codes', ['ms', 'en-US'])
-        ->toHaveKey('event_format', ['physical'])
+        ->toHaveKey('event_format', ['in_person'])
         ->toHaveKey('age_group', ['adults'])
         ->toHaveKey('key_person_roles', ['moderator'])
         ->not->toHaveKey('gender')

@@ -15,7 +15,7 @@ use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
 use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
@@ -56,7 +56,7 @@ function createVisibleEventForSearch(array $attributes = []): Event
     return Event::factory()->create(array_merge([
         'institution_id' => Institution::factory(),
         'default_venue_id' => null,
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ], $attributes));
 }
 
@@ -446,7 +446,7 @@ describe('Event Search Filters', function () {
             'timezone' => 'Asia/Kuala_Lumpur',
             'status' => 'published',
             'visibility' => 'public',
-            'delivery_mode' => 'physical',
+            'delivery_mode' => 'in_person',
         ]);
         $session = app(CreateEventSessionAction::class)->handle($occurrence, [
             'title' => 'Sesi Utama',
@@ -455,7 +455,7 @@ describe('Event Search Filters', function () {
             'timezone' => 'Asia/Kuala_Lumpur',
             'status' => 'published',
             'visibility' => 'public',
-            'delivery_mode' => 'physical',
+            'delivery_mode' => 'in_person',
         ]);
         EventTimeExpression::query()->create([
             'event_id' => $event->id,
@@ -911,7 +911,7 @@ describe('Event Search Filters', function () {
                 'title' => 'Lokasi Hierarki Event',
                 'status' => 'approved',
                 'visibility' => 'public',
-                'delivery_mode' => EventFormat::Physical,
+                'delivery_mode' => EventFormat::InPerson,
                 'published_at' => now(),
                 'starts_at' => now()->addDays(1),
             ]);
@@ -1912,7 +1912,7 @@ describe('Event Search Filters', function () {
             'title' => 'Physical Format Event',
             'status' => 'approved',
             'visibility' => 'public',
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
         ]);
@@ -1937,7 +1937,7 @@ describe('Event Search Filters', function () {
             'title' => 'Muslim Only Event',
             'status' => 'approved',
             'visibility' => 'public',
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'is_muslim_only' => true,
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
@@ -1949,7 +1949,7 @@ describe('Event Search Filters', function () {
             'title' => 'Open Event',
             'status' => 'approved',
             'visibility' => 'public',
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'is_muslim_only' => false,
             'published_at' => now(),
             'starts_at' => now()->addDays(1),
@@ -2777,7 +2777,7 @@ describe('Event Search Filters', function () {
             Event::factory()->create([
                 'institution_id' => Institution::factory(),
                 'default_venue_id' => null,
-                'delivery_mode' => EventFormat::Physical,
+                'delivery_mode' => EventFormat::InPerson,
                 'title' => 'Event '.$index,
                 'status' => 'approved',
                 'visibility' => 'public',
@@ -2869,7 +2869,7 @@ describe('Event Search Filters', function () {
         Event::factory()->count(5)->create([
             'institution_id' => Institution::factory(),
             'default_venue_id' => null,
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'status' => 'approved',
             'visibility' => 'public',
             'published_at' => now(),

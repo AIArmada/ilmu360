@@ -7,7 +7,7 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Events\Actions\Discovery\RefreshOccurrenceDiscoveryAction;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCards;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
@@ -276,7 +276,7 @@ it('paginates timing_mode and prayer_time filters in SQL respecting occurrence-l
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
         'ends_at' => now()->addDays(2)->addHour(),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'timing_mode' => TimingMode::PrayerRelative,
         'prayer_reference' => PrayerReference::Maghrib,
         'prayer_offset' => PrayerOffset::Immediately,
@@ -311,7 +311,7 @@ it('paginates timing_mode and prayer_time filters in SQL respecting occurrence-l
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(4),
         'ends_at' => now()->addDays(4)->addHour(),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'timing_mode' => TimingMode::PrayerRelative,
         'prayer_reference' => null,
         'prayer_offset' => PrayerOffset::After60,
@@ -326,7 +326,7 @@ it('paginates timing_mode and prayer_time filters in SQL respecting occurrence-l
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(5),
         'ends_at' => now()->addDays(5)->addHour(),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'timing_mode' => TimingMode::PrayerRelative,
         'prayer_reference' => PrayerReference::Isha,
         'prayer_offset' => PrayerOffset::Immediately,
