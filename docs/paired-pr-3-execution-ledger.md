@@ -57,3 +57,5 @@ Record exact SHAs, source evidence, test counts, query budgets, CI links and unr
 - W6-I5 partial: link-list and single-link summary use grouped counts and latest timestamps instead of hydrating outbound, visit and conversion facts. Outcome filtering retains the grouped type keys; measurement suppression remains intact. No unverified runtime or query-budget claim. Link pagination and broader admin/cohort extraction remain open.
 
 - W6-I4 partial: removed SQLite cohort date arithmetic and claimant UUID compatibility branch; PostgreSQL interval and UUID-to-text comparison are now unconditional. All cohort signup denominators and numerators exclude users created after the report's as-of instant, including the current partial week. Host cohort definition remains host-owned. Regression and runtime verification pending.
+
+- Corrected upstream history reader name collision: snapshot now uses ReadOwnedConversionHistory; canonical pre-existing conversion protection reader restored upstream. Pin synchronized to 812397c76f8f05245efbb9a878174c08b43b8986; CI required.

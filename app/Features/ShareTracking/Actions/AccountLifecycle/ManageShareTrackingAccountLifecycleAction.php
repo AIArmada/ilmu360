@@ -11,7 +11,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributionHistory;
 use AIArmada\Affiliates\Features\Conversions\Actions\RestoreNonfinancialConversionHistory;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\Queries\ReadConversionHistory;
+use AIArmada\Affiliates\Features\Conversions\Queries\ReadOwnedConversionHistory;
 use AIArmada\Affiliates\Features\Identity\Actions\RestoreOwnedAffiliateHistory;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateHistoryRow;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
@@ -32,7 +32,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
         private RestoreAttributionHistory $restoreAttribution,
         private RestoreNonfinancialConversionHistory $restoreConversion,
         private ReadAttributionHistory $attributionHistory,
-        private ReadConversionHistory $conversionHistory,
+        private ReadOwnedConversionHistory $conversionHistory,
     ) {}
 
     /** @return array<string, mixed> */
