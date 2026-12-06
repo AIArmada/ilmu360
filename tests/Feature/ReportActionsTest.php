@@ -7,6 +7,7 @@ use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
+use App\Features\Reports\Actions\DeleteReportAction;
 use App\Features\Reports\Actions\DeleteReportsAction;
 use App\Features\Reports\Actions\ResolveReportCategoryOptionsAction;
 use App\Features\Reports\Actions\ResolveReportEntityMetadataAction;
@@ -15,6 +16,7 @@ use App\Features\Reports\Api\ReportSubjectResolver;
 use App\Features\Reports\Models\Report;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
 
@@ -82,6 +84,9 @@ it('resolves report subjects through the shared contract', function () {
 });
 
 it('deletes selected reports once through model lifecycle events while ignoring missing or malformed ids', function (): void {
+    $this->seed(RoleSeeder::class);
+    $actor = User::factory()->create();
+    $actor->assignRole('super_admin');
     $reports = Report::factory()->count(3)->create();
     $ids = $reports->modelKeys();
     $deleted = [];
@@ -90,9 +95,9 @@ it('deletes selected reports once through model lifecycle events while ignoring 
         $deleted[] = (string) $report->getKey();
     });
 
-    app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), 'invalid-uuid', $ids[1], $ids[0]]);
+    app(DeleteReportsAction::class)->handle([$ids[0], (string) Str::uuid(), 'invalid-uuid', $ids[1], $ids[0]], $actor);
 
-    expect($deleted)->toBe([$ids[0], $ids[1]])
+    expect($deleted)->toEqualCanonicalizing([$ids[0], $ids[1]])
         ->and(Report::query()->whereKey([$ids[0], $ids[1]])->exists())->toBeFalse()
         ->and(Report::query()->whereKey($ids[2])->exists())->toBeTrue();
 });
@@ -173,8 +178,9 @@ it('rejects vetoed report persistence and deletion', function (): void {
     expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $actor))->toBeFalse()
         ->and($report->refresh()->getRawOriginal('status'))->toBe('open');
 
+    $actor->assignRole('super_admin');
     EventFacade::listen('eloquent.deleting: '.Report::class, static fn (): bool => false);
-    expect(fn () => app(DeleteReports::class)->execute([(string) $report->getKey()]))->toThrow(RuntimeException::class, 'Report deletion was rejected.')
+    expect(fn () => app(DeleteReports::class)->execute([(string) $report->getKey()], $actor))->toThrow(RuntimeException::class, 'Report deletion was rejected.')
         ->and(Report::query()->whereKey($report->getKey())->exists())->toBeTrue();
 });
 
@@ -187,4 +193,24 @@ it('rejects malformed report restoration identifiers before writes', function ()
         ->toThrow(InvalidArgumentException::class)
         ->and($report->refresh()->reporter_id)->toBe($actor->getKey())
         ->and($report->reviewed_by_id)->toBe($actor->getKey());
+});
+
+it('requires super admin authorization for single and bulk report deletion', function (): void {
+    $this->seed(RoleSeeder::class);
+    $moderator = User::factory()->create();
+    $moderator->assignRole('moderator');
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $superAdmin = User::factory()->create();
+    $superAdmin->assignRole('super_admin');
+    $report = Report::factory()->create();
+    $id = (string) $report->getKey();
+
+    expect(fn () => app(DeleteReportAction::class)->handle($report, $moderator))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(DeleteReportsAction::class)->handle([$id], $admin))->toThrow(AuthorizationException::class)
+        ->and($report->fresh())->not->toBeNull();
+
+    app(DeleteReportAction::class)->handle($report, $superAdmin);
+
+    expect($report->fresh())->toBeNull();
 });
