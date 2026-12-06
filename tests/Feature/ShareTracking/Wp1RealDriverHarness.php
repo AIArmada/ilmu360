@@ -9,7 +9,7 @@ use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
 use Tests\Support\RealDriverFixture;
 
-/** Guarded PostgreSQL 18 harness for share-tracking workflow proof. */
+/** Guarded PostgreSQL 19 harness for share-tracking workflow proof. */
 final class Wp1RealDriverHarness
 {
     public const string WORKER_CONNECTION = 'wp1_worker';

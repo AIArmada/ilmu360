@@ -18,7 +18,7 @@ beforeEach(function () {
     ]);
 });
 
-it('allows an authenticated user to mark going for an event', function () {
+it('records going and returns the current saved and going state', function () {
     Sanctum::actingAs($this->user);
 
     $response = $this->putJson(route('api.events.going.update', $this->event));
@@ -36,12 +36,7 @@ it('allows an authenticated user to mark going for an event', function () {
         'respondable_id' => $this->event->id,
         'response_type' => 'going',
     ]);
-});
 
-it('event me returns current going state for the authenticated user', function () {
-    Sanctum::actingAs($this->user);
-
-    $this->putJson(route('api.events.going.update', $this->event));
     $this->putJson(route('api.events.saved.update', $this->event));
 
     $this->getJson(route('api.events.me.show', $this->event))

@@ -144,7 +144,7 @@ function mailAmbiguityDrain(RewardDigestSlot $slot): void
     Notification::sendNow($user, $notification, array_keys($byChannel));
 }
 
-$mailLabel = 'PostgreSQL 18';
+$mailLabel = 'PostgreSQL 19';
 it("never resends mail after acceptance plus recording crash on {$mailLabel}", function (): void {
     [$database, $previous] = RewardFinanceWorkerDb::setUp('mailamb');
 

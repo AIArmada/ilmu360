@@ -5,11 +5,8 @@ use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
 use Database\Seeders\RegistrationSeeder;
-use Illuminate\Support\Facades\Schema;
 
-it('seeds registrations whether or not the users table has a phone column', function (): void {
-    $hasPhoneColumn = Schema::hasColumn('users', 'phone');
-
+it('seeds registrations for events with registration enabled', function (): void {
     User::factory()->count(3)->create();
 
     $event = Event::factory()
@@ -22,6 +19,5 @@ it('seeds registrations whether or not the users table has a phone column', func
 
     (new RegistrationSeeder)->run();
 
-    expect(Registration::query()->where('event_id', $event->id)->count())->toBeGreaterThan(0)
-        ->and($hasPhoneColumn)->toBeBool();
+    expect(Registration::query()->where('event_id', $event->id)->count())->toBeGreaterThan(0);
 });

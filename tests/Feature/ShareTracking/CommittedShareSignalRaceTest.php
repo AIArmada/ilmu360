@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 // R2 real-driver proof: two independent drain workers race the same
-// committed-share signal log on the isolated PostgreSQL 18 and
+// committed-share signal log on the isolated PostgreSQL 19 and
 // apply every signal exactly once with no stale overwrite: a stale
 // worker can neither double-apply nor drag the cursor backwards.
 // Timing is never asserted.

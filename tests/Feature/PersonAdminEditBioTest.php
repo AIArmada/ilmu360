@@ -17,7 +17,7 @@ function createAdminPersonEditor(): User
     return $administrator;
 }
 
-it('renders the edit page for a person with a rich biography', function () {
+it('renders the edit page and hydrates the canonical rich biography document', function () {
     $this->seed(PermissionSeeder::class);
     $this->seed(RoleSeeder::class);
 
@@ -40,29 +40,7 @@ it('renders the edit page for a person with a rich biography', function () {
         $this->actingAs($administrator)
             ->get(PersonResource::getUrl('edit', ['record' => $person]))
             ->assertSuccessful();
-    });
-});
 
-it('hydrates the canonical biography document into the rich editor', function () {
-    $this->seed(PermissionSeeder::class);
-    $this->seed(RoleSeeder::class);
-
-    $administrator = createAdminPersonEditor();
-
-    $person = Person::factory()->create([
-        'bio' => [
-            'type' => 'doc',
-            'content' => [[
-                'type' => 'paragraph',
-                'content' => [[
-                    'type' => 'text',
-                    'text' => 'Al-Fadhil Ustaz contoh berasal dari Slim River.',
-                ]],
-            ]],
-        ],
-    ]);
-
-    OwnerContext::withOwner(null, function () use ($administrator, $person): void {
         Livewire::actingAs($administrator)
             ->test(EditPerson::class, ['record' => $person->id])
             ->assertSuccessful()

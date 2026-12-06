@@ -46,17 +46,7 @@ it('renders the account settings page with profile and notifications tabs', func
         ->assertDontSee('Save Preferences')
         ->assertSee('images/settings/account-settings-hero-desktop-v1.png', false)
         ->assertSee('images/settings/account-settings-hero-mobile-v1.webp', false)
-        ->assertSee('fi-fo-phone-input', false);
-});
-
-it('uses the account settings title on the profile tab and hides the inbox link', function () {
-    $user = User::factory()->create();
-
-    $response = $this->withSession(['locale' => 'en'])
-        ->actingAs($user)
-        ->get(route('account-settings'));
-
-    $response->assertOk()
+        ->assertSee('fi-fo-phone-input', false)
         ->assertSee('<title>'.__('Account Settings').' - '.config('app.name').'</title>', false)
         ->assertSee('data-testid="account-settings-heading">'.__('Profile Details').'</h1>', false)
         ->assertSee(__('These details identify you across your account and public interactions.'))
@@ -78,35 +68,20 @@ it('shows the notifications heading and inbox link on the notifications tab', fu
         ->assertSee(__('notifications.pages.inbox.cta'));
 });
 
-it('places the password fields side by side on desktop', function () {
+it('configures password field layout and disables password prefilling', function () {
     $user = User::factory()->create();
 
     Livewire::actingAs($user)
         ->test(AccountSettings::class)
         ->assertFormFieldExists('password', function (TextInput $input): bool {
-            expect($input->getColumnSpan('default'))->toBe(1);
+            expect($input->getColumnSpan('default'))->toBe(1)
+                ->and($input->getAutocomplete())->toBe('new-password');
 
             return true;
         })
         ->assertFormFieldExists('password_confirmation', function (TextInput $input): bool {
-            expect($input->getColumnSpan('default'))->toBe(1);
-
-            return true;
-        });
-});
-
-it('does not let the browser prefill the password fields', function () {
-    $user = User::factory()->create();
-
-    Livewire::actingAs($user)
-        ->test(AccountSettings::class)
-        ->assertFormFieldExists('password', function (TextInput $input): bool {
-            expect($input->getAutocomplete())->toBe('new-password');
-
-            return true;
-        })
-        ->assertFormFieldExists('password_confirmation', function (TextInput $input): bool {
-            expect($input->getAutocomplete())->toBe('new-password');
+            expect($input->getColumnSpan('default'))->toBe(1)
+                ->and($input->getAutocomplete())->toBe('new-password');
 
             return true;
         });
@@ -122,6 +97,10 @@ it('renders the account settings profile tab in Malay with password labels and n
         ->assertSee('Tetapan Akaun')
         ->assertSee('Kata laluan baharu')
         ->assertSee('Sahkan kata laluan')
+        ->assertSee('Jantina')
+        ->assertSee('Tarikh Lahir')
+        ->assertSee('Lelaki')
+        ->assertSee('Perempuan')
         ->assertSee('wire:target')
         ->assertDontSee('Jika e-mel atau nombor telefon diubah, status pengesahannya akan ditetapkan semula sehingga disahkan semula.')
         ->assertDontSee('Pilihan institusi solat adalah peribadi dan buat masa ini hanya disimpan pada akaun anda.')
@@ -625,19 +604,6 @@ it('allows stale saved prayer institution preferences to remain while saving unr
     expect($user->name)->toBe('Updated Name')
         ->and(app(AccountPreferences::class)->read((string) $user->getKey())->dailyPrayerInstitutionIds)->toBe([$institution->id])
         ->and(app(AccountPreferences::class)->read((string) $user->getKey())->fridayPrayerInstitutionIds)->toBe([$institution->id]);
-});
-
-it('renders gender and date of birth fields in Malay', function () {
-    $user = User::factory()->create();
-
-    $this->withSession(['locale' => 'ms'])
-        ->actingAs($user)
-        ->get(route('account-settings'))
-        ->assertOk()
-        ->assertSee('Jantina')
-        ->assertSee('Tarikh Lahir')
-        ->assertSee('Lelaki')
-        ->assertSee('Perempuan');
 });
 
 it('rejects an overlong account settings phone', function (): void {

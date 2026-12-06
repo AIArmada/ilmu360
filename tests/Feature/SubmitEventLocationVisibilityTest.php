@@ -6,20 +6,12 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Livewire\Livewire;
 
-test('event format can be set to physical', function () {
+test('can switch between all event formats on the public form', function () {
     Livewire::test(Create::class)
         ->set('data.event_format', EventFormat::Physical->value)
-        ->assertSet('data.event_format', EventFormat::Physical->value);
-});
-
-test('event format can be set to online', function () {
-    Livewire::test(Create::class)
+        ->assertSet('data.event_format', EventFormat::Physical->value)
         ->set('data.event_format', EventFormat::Online->value)
-        ->assertSet('data.event_format', EventFormat::Online->value);
-});
-
-test('event format can be set to hybrid', function () {
-    Livewire::test(Create::class)
+        ->assertSet('data.event_format', EventFormat::Online->value)
         ->set('data.event_format', EventFormat::Hybrid->value)
         ->assertSet('data.event_format', EventFormat::Hybrid->value);
 });

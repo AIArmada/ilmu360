@@ -13,7 +13,7 @@ use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
- * Self-provisioned PostgreSQL 18 fixture for real-database tests.
+ * Self-provisioned PostgreSQL 19 fixture for real-database tests.
  */
 final class RealDriverFixture
 {
@@ -188,7 +188,7 @@ final class RealDriverFixture
     public static function assertServerIdentity(Connection $connection): void
     {
         $version = (string) $connection->selectOne('select version() as version')->version;
-        Assert::assertStringStartsWith('PostgreSQL 18.', $version, 'Expected the isolated PostgreSQL 18 fixture.');
+        Assert::assertStringStartsWith('PostgreSQL 19.', $version, 'Expected the isolated PostgreSQL 19 fixture.');
     }
 
     public static function createWorkerDatabase(
@@ -297,6 +297,10 @@ final class RealDriverFixture
 
         if (is_file($dataDirectory.'/PG_VERSION')) {
             self::assertOwnerMarker($binary, $dataDirectory);
+
+            if (trim((string) file_get_contents($dataDirectory.'/PG_VERSION')) !== '19') {
+                throw new RuntimeException('The isolated fixture requires a PostgreSQL 19 data directory.');
+            }
 
             return;
         }
@@ -666,7 +670,7 @@ final class RealDriverFixture
 
     private static function rootDirectory(): string
     {
-        $root = base_path('storage/framework/testing/real-driver');
+        $root = base_path('storage/framework/testing/real-driver-pg19');
         if (is_link($root)) {
             throw new RuntimeException("Real-driver root [{$root}] must not be a symbolic link.");
         }
@@ -739,7 +743,7 @@ final class RealDriverFixture
             return self::$binaries;
         }
 
-        $dbnginDirectories = glob('/Users/Shared/DBngin/postgresql/18.*/bin', GLOB_ONLYDIR) ?: [];
+        $dbnginDirectories = glob('/Users/Shared/DBngin/postgresql/19.*/bin', GLOB_ONLYDIR) ?: [];
         usort(
             $dbnginDirectories,
             static fn (string $left, string $right): int => version_compare(
@@ -749,14 +753,14 @@ final class RealDriverFixture
         );
 
         $directories = [
-            '/usr/lib/postgresql/18/bin',
+            '/usr/lib/postgresql/19/bin',
             ...$dbnginDirectories,
-            '/opt/homebrew/opt/postgresql@18/bin',
-            '/usr/local/opt/postgresql@18/bin',
+            '/opt/homebrew/opt/postgresql@19/bin',
+            '/usr/local/opt/postgresql@19/bin',
             '/opt/homebrew/opt/postgresql/bin',
             '/usr/local/opt/postgresql/bin',
         ];
-        $binaryDirectory = getenv('ILMU360_PG18_BIN_DIR');
+        $binaryDirectory = getenv('ILMU360_PG19_BIN_DIR');
         $resolve = static function (string $name) use ($directories, $binaryDirectory): string {
             $searchDirectories = [];
             if (is_string($binaryDirectory) && $binaryDirectory !== '') {
@@ -775,9 +779,9 @@ final class RealDriverFixture
                 }
             }
 
-            throw new RuntimeException("Required PostgreSQL 18 binary [{$name}] was not found. Set ILMU360_PG18_BIN_DIR to its bin directory.");
+            throw new RuntimeException("Required PostgreSQL 19 binary [{$name}] was not found. Set ILMU360_PG19_BIN_DIR to its bin directory.");
         };
-        self::$binaries = [
+        $binaries = [
             'server' => $resolve('postgres'),
             'pg_ctl' => $resolve('pg_ctl'),
             'initdb' => $resolve('initdb'),
@@ -785,15 +789,15 @@ final class RealDriverFixture
             'createdb' => $resolve('createdb'),
         ];
 
-        foreach (['server', 'pg_ctl', 'initdb'] as $name) {
-            $process = self::runProcess([self::$binaries[$name], '--version']);
+        foreach (['server', 'pg_ctl', 'initdb', 'psql', 'createdb'] as $name) {
+            $process = self::runProcess([$binaries[$name], '--version']);
             $version = trim($process->getOutput().$process->getErrorOutput());
-            if (preg_match('/PostgreSQL\) 18\./', $version) !== 1) {
-                throw new RuntimeException("Expected PostgreSQL 18 {$name}; [".self::$binaries[$name]."] reported [{$version}].");
+            if (preg_match('/PostgreSQL\) 19\./', $version) !== 1) {
+                throw new RuntimeException("Expected PostgreSQL 19 {$name}; [".$binaries[$name]."] reported [{$version}].");
             }
         }
 
-        return self::$binaries;
+        return self::$binaries = $binaries;
     }
 
     /** @param list<string> $command */

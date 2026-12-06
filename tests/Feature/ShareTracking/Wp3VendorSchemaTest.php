@@ -280,7 +280,7 @@ function wp3VendorSchemaCase(): void
     }
 }
 
-$label = 'PostgreSQL 18';
+$label = 'PostgreSQL 19';
 it("keeps the required vendor indexes and uniqueness on {$label}", function (): void {
     wp3VendorSchemaCase();
 });
