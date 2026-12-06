@@ -245,79 +245,79 @@ final readonly class AdminShareAnalyticsService
         $attributionTable = (new AffiliateAttribution)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
-        $channels = collect($this->shareTrackingService->supportedProviders());
+        $touchpoints = DB::table($touchpointTable)
+            ->whereIn('affiliate_id', $affiliateIds)
+            ->whereBetween('touched_at', [$startedAt, $now])
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '');
+        $outbound = (clone $touchpoints)
+            ->where('touchpoint_type', 'outbound_share')
+            ->selectRaw("channel, 'outbound' AS kind, NULL::text AS outcome, NULL::text AS visitor");
+        $visits = (clone $touchpoints)
+            ->where('touchpoint_type', 'visit')
+            ->selectRaw("channel, 'visit' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
+        $landings = DB::table($attributionTable)
+            ->whereIn('affiliate_id', $affiliateIds)
+            ->where('attribution_type', 'landing')
+            ->whereBetween('first_seen_at', [$startedAt, $now])
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '')
+            ->selectRaw("channel, 'landing' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
+        $conversions = DB::table($conversionTable)
+            ->whereIn('affiliate_id', $affiliateIds)
+            ->whereIn('status', ShareMetricReader::VALID_STATUSES)
+            ->whereBetween('occurred_at', [$startedAt, $now])
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '')
+            ->selectRaw("channel, 'conversion' AS kind, conversion_type AS outcome, NULL::text AS visitor");
 
-        foreach ([
-            DB::table($touchpointTable)->whereIn('affiliate_id', $affiliateIds)->where('touched_at', '>=', $startedAt)->distinct()->pluck('channel'),
-            DB::table($attributionTable)->whereIn('affiliate_id', $affiliateIds)->where('attribution_type', 'landing')->where('first_seen_at', '>=', $startedAt)->distinct()->pluck('channel'),
-            DB::table($conversionTable)->whereIn('affiliate_id', $affiliateIds)->where('occurred_at', '>=', $startedAt)->distinct()->pluck('channel'),
-        ] as $observed) {
-            $channels = $channels->merge($observed);
+        $facts = $outbound->unionAll($visits)->unionAll($landings)->unionAll($conversions);
+        $rows = $facts->getConnection()->query()
+            ->fromSub($facts, 'provider_facts')
+            ->select('channel')
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'outbound') AS outbound_shares")
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'visit') AS visits")
+            ->selectRaw('COUNT(DISTINCT visitor) AS distinct_browsers')
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'conversion') AS outcomes")
+            ->selectRaw("COUNT(*) FILTER (WHERE outcome = 'signup') AS signups")
+            ->groupBy('channel')
+            ->orderBy('channel')
+            ->get();
+
+        $providers = [];
+
+        foreach ($rows as $row) {
+            if ((int) $row->outbound_shares === 0 && (int) $row->visits === 0 && (int) $row->outcomes === 0) {
+                continue;
+            }
+
+            $providers[] = [
+                'provider' => (string) $row->channel,
+                'label' => $this->providerLabel((string) $row->channel),
+                'outbound_shares' => (int) $row->outbound_shares,
+                'visits' => (int) $row->visits,
+                'distinct_browsers' => (int) $row->distinct_browsers,
+                'outcomes' => (int) $row->outcomes,
+                'signups' => (int) $row->signups,
+            ];
         }
 
-        return array_values($channels
-            ->filter(fn (mixed $provider): bool => is_string($provider) && $provider !== '')
-            ->unique()
-            ->values()
-            ->map(function (string $provider) use (
-                $affiliateIds, $touchpointTable, $attributionTable, $conversionTable, $startedAt, $now
-            ): array {
-                $outbound = (int) DB::table($touchpointTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->where('touchpoint_type', 'outbound_share')
-                    ->where('channel', $provider)
-                    ->where('touched_at', '>=', $startedAt)
-                    ->where('touched_at', '<=', $now)
-                    ->count();
+        $priority = array_flip($this->shareTrackingService->supportedProviders());
+        usort($providers, static fn (array $left, array $right): int => [
+            $right['outcomes'],
+            $right['visits'],
+            $right['outbound_shares'],
+            $priority[$left['provider']] ?? PHP_INT_MAX,
+            $left['provider'],
+        ] <=> [
+            $left['outcomes'],
+            $left['visits'],
+            $left['outbound_shares'],
+            $priority[$right['provider']] ?? PHP_INT_MAX,
+            $right['provider'],
+        ]);
 
-                $visits = (int) DB::table($touchpointTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->where('touchpoint_type', 'visit')
-                    ->where('channel', $provider)
-                    ->where('touched_at', '>=', $startedAt)
-                    ->where('touched_at', '<=', $now)
-                    ->count();
-
-                $browsers = $this->distinctBrowsers($touchpointTable, $attributionTable, $affiliateIds, $startedAt, $now, $provider, null);
-
-                $outcomes = (int) DB::table($conversionTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-                    ->where('channel', $provider)
-                    ->where('occurred_at', '>=', $startedAt)
-                    ->where('occurred_at', '<=', $now)
-                    ->count();
-
-                $signups = (int) DB::table($conversionTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-                    ->where('channel', $provider)
-                    ->where('conversion_type', 'signup')
-                    ->where('occurred_at', '>=', $startedAt)
-                    ->where('occurred_at', '<=', $now)
-                    ->count();
-
-                return [
-                    'provider' => $provider,
-                    'label' => $this->providerLabel($provider),
-                    'outbound_shares' => $outbound,
-                    'visits' => $visits,
-                    'distinct_browsers' => $browsers,
-                    'outcomes' => $outcomes,
-                    'signups' => $signups,
-                ];
-            })
-            ->filter(fn (array $provider): bool => collect([$provider['outbound_shares'], $provider['visits'], $provider['outcomes']])->contains(fn (int $count): bool => $count > 0))
-            ->sort(fn (array $left, array $right): int => [
-                $right['outcomes'],
-                $right['visits'],
-                $right['outbound_shares'],
-            ] <=> [
-                $left['outcomes'],
-                $left['visits'],
-                $left['outbound_shares'],
-            ])
-            ->all());
+        return $providers;
     }
 
     /**
