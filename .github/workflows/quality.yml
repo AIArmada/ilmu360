@@ -445,12 +445,12 @@ jobs:
           docker exec "$POSTGRES_CONTAINER" dropdb -U postgres extraction_schema_test
 
       - name: Verify real Redis cache and queue semantics
-        run: vendor/bin/pest --no-tia --compact tests/Feature/Wave2InfrastructureTest.php
+        run: vendor/bin/pest --no-tia --compact --log-junit "$RUNNER_TEMP/redis-junit.xml" tests/Feature/Wave2InfrastructureTest.php
 
       - name: Run Share Cards renderer integration tests
         env:
           ILMU360_TEST_REDIS: '0'
-        run: python3 .github/scripts/test-shards.py renderer
+        run: python3 .github/scripts/test-shards.py renderer "$RUNNER_TEMP/renderer-junit.xml"
 
       - name: Verify test harness isolation and guarded tiers
         run: |
@@ -562,6 +562,58 @@ jobs:
             tests/Unit/ScoutRawHitExtractorTest.php \
             tests/Feature/InstitutionShowPageTest.php \
             tests/Feature/PersonShowEventSaveTest.php
+
+      - name: Upload integration partition reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-partition-junit
+          path: |
+            ${{ runner.temp }}/redis-junit.xml
+            ${{ runner.temp }}/renderer-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Checkout profiling baseline
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'profile-tests')
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .profile-base
+          persist-credentials: false
+
+      - name: Profile representative tests on baseline and candidate
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'profile-tests')
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          baseline="$GITHUB_WORKSPACE/../ilmu360-profile-base"
+          test ! -e "$baseline"
+          mkdir "$baseline"
+          trap 'rm -rf "$baseline" "$GITHUB_WORKSPACE/.profile-base"' EXIT
+          git -C .profile-base archive HEAD | tar -x -C "$baseline"
+          git -C "$baseline" init -q
+          git -C "$baseline" add -A
+          git -C "$baseline" -c user.name=CI -c user.email=ci@example.invalid commit -qm "Profiling snapshot"
+          cmp composer.lock "$baseline/composer.lock"
+          cmp composer.json "$baseline/composer.json"
+          cmp .github/commerce-revision "$baseline/.github/commerce-revision"
+          cp -a --reflink=auto vendor "$baseline/vendor"
+          (cd "$baseline" && composer dump-autoload --no-interaction --no-scripts)
+          git -C .profile-base rev-parse HEAD > "$RUNNER_TEMP/profile-base-sha"
+          probe="$GITHUB_WORKSPACE/tests/Support/Performance/TestProfile.php"
+          python3 .github/scripts/profile-test-suite.py "$baseline" "$RUNNER_TEMP/test-profile/base" ilmu360_test_test_9001 "$probe"
+          python3 .github/scripts/profile-test-suite.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-profile/head" ilmu360_test_test_9002 "$probe"
+          cp "$RUNNER_TEMP/profile-base-sha" "$RUNNER_TEMP/test-profile/base/source-commit.txt"
+
+      - name: Upload diagnostic comparison
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'profile-tests') && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-profile-comparison
+          path: ${{ runner.temp }}/test-profile/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Audit locked Composer dependencies
         env:
@@ -730,7 +782,16 @@ jobs:
           fi
 
       - name: Run real browser smoke
-        run: vendor/bin/pest --no-tia --ci --trace tests/Browser/PlaywrightSmokeTest.php
+        run: vendor/bin/pest --no-tia --ci --trace --log-junit "$RUNNER_TEMP/browser-junit.xml" tests/Browser/PlaywrightSmokeTest.php
+
+      - name: Upload browser partition report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-partition-junit
+          path: ${{ runner.temp }}/browser-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Drive the runtime verification harness
         env:

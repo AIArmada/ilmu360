@@ -6,13 +6,8 @@ use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\EventTaxonomyCode;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\References\Api\Enums\ReferenceType;
-use Database\Seeders\AIArmada\EventRoleSeeder;
 use Database\Seeders\AIArmada\EventTaxonomySeeder;
 use Illuminate\Support\Facades\App;
-
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
 
 it('returns translated labels for submit-event enums', function () {
     App::setLocale('en');

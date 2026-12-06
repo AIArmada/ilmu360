@@ -423,6 +423,10 @@ def main():
     if command == "renderer":
         print(f"Running {len(renderer)} renderer-related files: {renderer}", flush=True)
         args = ["vendor/bin/pest", "--no-tia", "--compact"]
+        if len(sys.argv) == 3:
+            args.extend(["--log-junit", sys.argv[2]])
+        elif len(sys.argv) != 2:
+            raise ValueError("Expected optional renderer JUnit destination")
         os.execv(args[0], args + renderer)
     elif command == "focused":
         selected = [path for path in sys.argv[2:] if path not in renderer]
