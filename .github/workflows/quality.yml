@@ -456,7 +456,8 @@ jobs:
         run: |
           vendor/bin/pest --no-tia --compact --order-by=default tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
           vendor/bin/pest --no-tia --compact --order-by=reverse tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
-          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=360 tests/Feature/CommercePackageConfigurationTest.php tests/Feature/FilamentScriptVersionTest.php tests/Feature/OctaneCompatibilityTest.php tests/Feature/RouteCachingGuardTest.php tests/Feature/SocialIconTest.php tests/Unit/GeneratedImageFixtureTest.php
+          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=360 tests/Feature/CommercePackageConfigurationTest.php tests/Feature/FilamentScriptVersionTest.php tests/Feature/OctaneCompatibilityTest.php tests/Feature/RouteCachingGuardTest.php tests/Feature/SocialIconTest.php tests/Unit/GeneratedImageFixtureTest.php tests/Feature/SubmitterContactRulesTest.php
+          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=361 tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php tests/Feature/SubmitEventSubmitterContactTest.php tests/Feature/SubmitterContactRulesTest.php tests/Feature/PersonSlugGenerationTest.php tests/Feature/MediaChangeListenerTest.php tests/Feature/EventCardFactsTest.php tests/Feature/DonationBankCatalogTest.php tests/Feature/SignalsIntegrationTest.php
 
       - name: Run focused Commerce integration tests
         if: >-

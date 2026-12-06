@@ -230,7 +230,7 @@ it('stores report evidence uploads through the api controller', function () {
             'entity_id' => $reference->id,
             'category' => 'fake_reference',
             'evidence' => [
-                UploadedFile::fake()->image('evidence.png', 600, 400),
+                UploadedFile::fake()->image('evidence.png', 120, 80),
                 UploadedFile::fake()->createWithContent('details.pdf', "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"),
             ],
         ], [

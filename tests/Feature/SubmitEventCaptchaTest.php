@@ -18,10 +18,6 @@ use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
-
 /**
  * @return array{domain_tag: EventTerm, discipline_tag: EventTerm, institution: Institution, person: Person}
  */
@@ -67,6 +63,8 @@ function fillSubmitEventCaptchaForm(mixed $component, array $fixtures, string $t
 }
 
 it('rejects submission when turnstile verification fails', function () {
+    $this->seed(EventRoleSeeder::class);
+
     config([
         'services.turnstile.enabled' => true,
         'services.turnstile.site_key' => 'test-site-key',
@@ -107,6 +105,8 @@ it('rejects submission when turnstile verification fails', function () {
 });
 
 it('accepts submission when turnstile verification succeeds', function () {
+    $this->seed(EventRoleSeeder::class);
+
     config([
         'services.turnstile.enabled' => true,
         'services.turnstile.site_key' => 'test-site-key',

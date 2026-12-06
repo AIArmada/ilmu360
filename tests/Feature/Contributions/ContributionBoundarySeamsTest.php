@@ -97,7 +97,7 @@ it('copies staged media from disk into the target collection', function (): void
     config()->set('media-library.disk_name', 'public');
 
     $institution = Institution::factory()->create(['name' => 'Staged Media Institution']);
-    $source = fakeGeneratedImageUpload('staged-logo.png', 800, 800);
+    $source = fakeGeneratedImageUpload('staged-logo.png', 128, 128);
     Storage::disk('public')->put('holding/staged-logo.png', (string) $source->get());
 
     app(MediaCollectionSync::class)->syncFromDisk(

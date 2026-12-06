@@ -41,7 +41,7 @@ it('submits and cancels membership claims through the frontend api', function ()
         'subject' => $institution->getKey(),
     ]), [
         'justification' => 'I manage this institution.',
-        'evidence' => [fakeGeneratedImageUpload('evidence.jpg')],
+        'evidence' => [fakeGeneratedImageUpload('evidence.jpg', 120, 80)],
     ], [
         'Accept' => 'application/json',
     ])->assertCreated();

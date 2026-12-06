@@ -218,7 +218,7 @@ it('exposes report write schema and can create and update reports through the ap
         'status' => 'open',
         'reporter_id' => (string) $reporter->getKey(),
         'evidence' => [
-            fakeGeneratedImageUpload('admin-api-report-evidence.png', 640, 640),
+            fakeGeneratedImageUpload('admin-api-report-evidence.png', 128, 128),
         ],
     ])->assertCreated();
 
@@ -311,7 +311,7 @@ it('clears report optional scalars and evidence through the admin api', function
         'handled_by' => (string) $handler->getKey(),
         'resolution_note' => 'Existing resolution note.',
         'evidence' => [
-            fakeGeneratedImageUpload('admin-api-report-evidence-reset.png', 640, 640),
+            fakeGeneratedImageUpload('admin-api-report-evidence-reset.png', 128, 128),
         ],
     ])->assertCreated();
 

@@ -147,6 +147,7 @@ $databaseFreeTests = [
     __DIR__.'/Feature/FilamentScriptVersionTest.php',
     __DIR__.'/Feature/RouteCachingGuardTest.php',
     __DIR__.'/Feature/SocialIconTest.php',
+    __DIR__.'/Feature/SubmitterContactRulesTest.php',
 ];
 
 pest()->in(...$databaseFreeTests)->beforeEach(function (): void {

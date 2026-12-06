@@ -254,3 +254,32 @@ Reparsed all 18 candidate archives against all 18 synchronized baseline archives
 ### Diagnostic setup correction
 
 Run 47639319317: all 18 Pest shards, Chromium, PHPStan, workflow validation and timing refresh passed. Pint found one extra blank line in SubmitEventCountryFilterTest; Rector required readonly TestProfile::$started. Integration renderer and Redis tests passed; subsequent diagnostic setup failed before executing any profiling because .gitattributes marks /.github export-ignore, omitting .github/commerce-revision from git archive. Use a detached sibling git worktree at the real baseline SHA instead of an archive/synthetic commit; keep strict dependency comparisons. Disable test-run history in both diagnostic configurations to avoid differences in history overhead and remove the obsolete cacheResult attribute from the temporary diagnostic XML only. No original assertions, fixture behavior, dependency pin or CI gate changed by these corrections. Profile evidence is not yet available.
+
+### Matched diagnostic comparison and final targeted changes
+
+Run [47640227443](https://github.com/AIArmada/ilmu360/actions/runs/47640227443), head ebfbf90f5a2c77d78e1ea110ec46f8e63fccf15b, matched merge checkout 4a093de34cecf3fbe20ef7eb679a7d1824ec3889 (identical tree 0cc4d47b0e36af286ccb55e19aab76c26bab92d0). All 18 ordinary shards, Pint, Rector, PHPStan, browser, contracts including profiling, and timing refresh passed at capture; aggregate Quality pending. Profile artifact 15984026077 contains actual baseline 939d96323254c72961541c637a7983127ede2dd2 and candidate reports for MediaChangeListenerTest, EventCardFactsTest and PersonSlugGenerationTest.
+
+| Profile metric (24 cases) | Baseline | Candidate |
+| --- | ---: | ---: |
+| Assertions / failures | 101 / 0 | 101 / 0 |
+| SQL queries during reset | 3,582 | 3,815 |
+| SQL queries after reset | 10,358 | 4,343 |
+| Total observed SQL queries | 13,940 | 8,158 |
+| Reset seconds | 2.244101 | 2.452778 |
+| Elapsed seconds from reset entry to profile callback | 14.798886 | 11.185843 |
+| JUnit case seconds | 18.872044 | 14.883875 |
+| Migration batches / individual events | 1 / 358 | 1 / 358 |
+| Migration seconds | 2.135272 | 2.111859 |
+| Conversion job processing events | 1 | 1 |
+| Peak RSS KiB | 290,064 | 287,304 |
+
+The 58.1% reduction in post-reset SQL and 24.4% profile elapsed reduction justify committed baseline seeding; per-process migration runs once and empty DB creation is negligible. Wave 6: no evidence to warrant template database cloning or bypassing Scramble, so retain existing behavior. Profile sampling is not whole-suite instrumentation. Remove profile-tests label for final ordinary CI benchmark.
+
+Separate partitions (run 47639319317): renderer 176 cases/800 assertions (2 warnings); real Redis 4/27; browser 2/5; no failures. All 12 underlying files byte-identical to synchronized baseline and unchanged renderer partition predicate. Historical baseline per-case JUnit is unavailable, so source parity plus green baseline and candidate runs is the available evidence, not a claim of exact historical runtime assertion parity.
+
+- Reviewed the complete 20-file mutable baseline lexical inventory (including shared helpers, seeder/probe and independent real-driver fixture). Preserve real Redis/race fixtures, tracked property deletion/creation/domain overrides, catalog initialization after foreign countries, and bank mutation/idempotency proofs. No new per-test default baseline seed needed.
+- Reviewed 21 numeric batch-boundary candidates. Retain original 501/1001 sizes, including ID-only queries, genuine persisted rows, auditable creation, existing quiet factories, already batched saved-search notification fixtures and range-validation values. Do not replace model-backed rows with raw inserts when lifecycle/default/event semantics have not been established. Existing ShareTracking and PruneGuestShareProfiles optimizations remain. 
+- Additional RBAC review covers audit/admin dashboards, feedback and reports, Community and Rewards authorization/lifecycle, event/occurrence/series authoring, member/management workspaces, API/MCP, contribution forms, identity, reference forms and role-sensitive seeds. Keep real role assignments, staff exclusion and unauthorized paths, moderation and ownership contracts. Remove EventRoleSeeder from 7 location-visibility form-only declarations, restrict it to the actual API throttling case in SubmitEventRateLimitTest and the two submission cases in SubmitEventCaptchaTest. Move three standalone contact validation declarations (30 dataset cases) verbatim from SubmitEventSubmitterContactTest to guarded DB-free SubmitterContactRulesTest; retain all five submission cases and their fixtures in the original file. Extend parity relocation map: tests/Feature/SubmitterContactRulesTest.php → tests/Feature/SubmitEventSubmitterContactTest.php. Do not remove Validator application boot.
+- Media review retains all protected conversion, responsive metadata, aspect-ratio, extraction, original fallback, real storage and rollback proofs. Reduce only attachment/receipt/audit fixtures where assertions concern persisted counts, identifiers, file names, URLs, storage and metadata, not image dimensions: AdminAuditFollowUp, ReportApiModeration, AdminResourceWorkflow report evidence, ContributionBoundarySeams staged logo, ContributionsHub receipts, FrontendMembershipWorkspace evidence. Preserve MIME and aspect ratios, real storage and conversion processing. Other media suites retained; no conversion fakes added.
+- Broaden randomized harness execution with seed 361 across both reset modes, guarded DB-free tier, actual submission, person slug, real media listener, event card, donation catalog and signals mutation cases. Existing forward/reverse and seed 360 run remain.
+- Final exact-head JUnit comparison and CI pending after the latest changes. The RBAC/media lexical inventory is a candidate queue and the conservative review retains many fixtures; it is not a measured percentage of per-case semantic coverage.
