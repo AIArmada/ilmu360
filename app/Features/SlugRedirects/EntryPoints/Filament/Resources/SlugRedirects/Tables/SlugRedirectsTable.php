@@ -2,8 +2,8 @@
 
 namespace App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Tables;
 
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use App\Features\SlugRedirects\Api\SlugRedirectAdministration;
-use App\Features\SlugRedirects\Models\SlugRedirect;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use Filament\Actions\BulkActionGroup;

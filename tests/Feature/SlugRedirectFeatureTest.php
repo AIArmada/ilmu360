@@ -4,6 +4,7 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\CommerceSupport\Contracts\SlugRedirectRecorder;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use AIArmada\CommerceSupport\Persistence\CanonicalSlug;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -26,7 +27,6 @@ use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Page
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages\ListSlugRedirects;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Schemas\SlugRedirectForm;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\SlugRedirectResource;
-use App\Features\SlugRedirects\Models\SlugRedirect;
 use App\Features\SlugRedirects\Policies\SlugRedirectPolicy;
 use App\Models\User;
 use App\Platform\Admin\FilamentResourceRegistry;
@@ -485,7 +485,7 @@ it('allows administrators to edit slug redirects without changing usage metrics'
     $firstVisitedAt = Carbon::parse('2026-01-15 12:00:00', 'UTC');
     $lastRedirectedAt = Carbon::parse('2026-02-18 09:30:00', 'UTC');
 
-    $redirect = SlugRedirect::query()->create([
+    $redirect = SlugRedirect::query()->forceCreate([
         'redirectable_type' => $institution->getMorphClass(),
         'redirectable_id' => (string) $institution->getKey(),
         'source_slug' => 'masjid-crud-asal-shah-alam-petaling-selangor-my',
@@ -530,7 +530,7 @@ it('allows administrators to delete slug redirects in the admin resource', funct
         'address' => slugRedirectAddressPayload($geography),
     ], $proposer);
 
-    $redirect = SlugRedirect::query()->create([
+    $redirect = SlugRedirect::query()->forceCreate([
         'redirectable_type' => $institution->getMorphClass(),
         'redirectable_id' => (string) $institution->getKey(),
         'source_slug' => 'masjid-crud-padam-shah-alam-petaling-selangor-my',
@@ -753,7 +753,7 @@ it('deletes distinct existing redirects even when requested redirects are missin
     $ids = [];
 
     foreach (['old-one', 'old-two', 'untouched'] as $slug) {
-        $ids[] = (string) SlugRedirect::query()->create([
+        $ids[] = (string) SlugRedirect::query()->forceCreate([
             'redirectable_type' => $institution->getMorphClass(),
             'redirectable_id' => (string) $institution->getKey(),
             'source_slug' => $slug,
@@ -779,7 +779,7 @@ it('deletes distinct existing redirects even when requested redirects are missin
 
 it('records redirect usage through one atomic update without loading the model', function (): void {
     $reference = Reference::factory()->create();
-    $redirect = SlugRedirect::query()->create([
+    $redirect = SlugRedirect::query()->forceCreate([
         'redirectable_type' => $reference->getMorphClass(),
         'redirectable_id' => $reference->getKey(),
         'source_slug' => 'previous-reference',
@@ -794,7 +794,7 @@ it('records redirect usage through one atomic update without loading the model',
     $connection->enableQueryLog();
 
     try {
-        app(App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle((string) $redirect->getKey());
+        app(App\Features\SlugRedirects\Api\SlugRedirectCommands::class)->markUsed((string) $redirect->getKey());
         $queries = $connection->getQueryLog();
     } finally {
         $connection->disableQueryLog();
@@ -833,7 +833,7 @@ it('rejects malformed single redirect mutation identifiers before database queri
         ->and(fn () => $commands->update('invalid', 'institution', null, 'old-slug'))
         ->toThrow(Illuminate\Database\Eloquent\ModelNotFoundException::class);
 
-    app(App\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction::class)->handle('institution', 'invalid');
+    app(App\Features\SlugRedirects\Api\SlugRedirectCommands::class)->purge('institution', 'invalid');
 
     expect(app(App\Features\SlugRedirects\Actions\RecordSlugRedirectAction::class)->handle('institution', 'invalid', 'new-slug', 'old-slug'))->toBeFalse();
 });
@@ -844,7 +844,7 @@ it('ignores malformed redirect usage identifiers without querying the database',
     $connection->enableQueryLog();
 
     try {
-        app(App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction::class)->handle('invalid');
+        app(App\Features\SlugRedirects\Api\SlugRedirectCommands::class)->markUsed('invalid');
         expect($connection->getQueryLog())->toBeEmpty();
     } finally {
         $connection->disableQueryLog();
