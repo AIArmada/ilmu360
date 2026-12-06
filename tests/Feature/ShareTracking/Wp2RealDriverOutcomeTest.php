@@ -11,10 +11,10 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 // worker-namespaced databases built from the current original migrations
 // receipt-first freeze, the fraud/accounting rollback, the TTL/dedupe
 // edges, the dispatcher recovery, or the monetary guard were deleted,
-// these tests fail: no copied closure or SQLite-only claim can pass them.
+// these tests fail: only actual PostgreSQL execution can pass them.
 //
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
+// Guarded test-only worker databases: private Unix sockets and isolated databases
+// only. Never the persistent application database.
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;

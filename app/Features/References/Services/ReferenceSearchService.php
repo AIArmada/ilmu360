@@ -430,32 +430,14 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         ];
         $patterns = $this->fuzzyMatcher->candidatePatterns($normalizedSearch);
 
-        if ($this->fuzzyMatcher->isPostgres($query)) {
-            $threshold = $this->fuzzyMatcher->pgTrgmThreshold();
+        $threshold = $this->fuzzyMatcher->pgTrgmThreshold();
 
-            return $query->where(function (Builder $candidateQuery) use ($columns, $normalizedSearch, $threshold, $patterns): void {
-                foreach ($columns as $column) {
-                    $this->fuzzyMatcher->orWherePgTrgm($candidateQuery, $column, $normalizedSearch, $threshold);
-                }
+        return $query->where(function (Builder $candidateQuery) use ($columns, $normalizedSearch, $threshold, $patterns): void {
+            foreach ($columns as $column) {
+                $this->fuzzyMatcher->orWherePgTrgm($candidateQuery, $column, $normalizedSearch, $threshold);
+            }
 
-                foreach ($patterns as $pattern) {
-                    $candidateQuery
-                        ->orWhereAuthorNameLike($pattern)
-                        ->orWhereLike($this->numericSearchColumn('edition_number'), $pattern);
-                }
-            });
-        }
-
-        if ($patterns === []) {
-            return $query;
-        }
-
-        return $query->where(function (Builder $candidateQuery) use ($columns, $patterns): void {
             foreach ($patterns as $pattern) {
-                foreach ($columns as $column) {
-                    $candidateQuery->orWhereLike($column, $pattern);
-                }
-
                 $candidateQuery
                     ->orWhereAuthorNameLike($pattern)
                     ->orWhereLike($this->numericSearchColumn('edition_number'), $pattern);

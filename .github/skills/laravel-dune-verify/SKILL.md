@@ -11,10 +11,10 @@ description: Create or run a Layer 3 runtime verification harness for a Laravel 
 
 Inspect the codebase and Boost `application-info` to determine:
 - **Surface:** Blade/Livewire, Inertia (React/Vue/Svelte), Filament, JSON API, Artisan CLI, or hybrid.
-- **Launch:** Exact local boot command (`php artisan serve`, Sail, Herd, or Vite + PHP), disposable database/sqlite path, migrations, seeders, and how to confirm the app is *usable* (not merely listening).
+- **Launch:** Exact local boot command (`php artisan serve`, Sail, Herd, or Vite + PHP), isolated PostgreSQL 19 cluster and database, migrations, seeders, and how to confirm the app is *usable* (not merely listening).
 - **Drive:** Prefer existing harnesses (Pest Browser / Playwright / Dusk / HTTP curl / Artisan CLI) and stable handles (ARIA roles, accessible names, `data-testid` / `data-component`—**never** generated CSS/Tailwind utility chains or brittle DOM positions).
 - **Observe:** HTTP responses, ARIA snapshots, screenshots with visible app chrome, DB rows read back via Boost `database-query`, and zero errors in Boost `last-error` + `browser-logs`.
-- **Isolate:** Disposable SQLite or dedicated test DB + unique port so concurrent agents never corrupt a user's session.
+- **Isolate:** Dedicated PostgreSQL 19 test cluster and private socket + unique HTTP port so concurrent agents never corrupt a user's session.
 
 ## 2. Create the 6-part verification harness
 
