@@ -10,16 +10,17 @@ use Tests\Support\RealDriverFixture;
 it('accepts only the isolated PostgreSQL base connection', function (): void {
     $connection = [
         'driver' => 'pgsql',
-        'host' => '127.0.0.1',
-        'port' => 45432,
+        'host' => RealDriverFixture::socketDirectory(),
+        'port' => (int) RealDriverFixture::POSTGRES_PORT,
         'database' => 'share_rewards_test',
     ];
 
     RealDriverFixture::guardBaseConfig($connection);
 
     foreach ([
-        ['driver' => 'sqlite'],
-        ['host' => 'localhost'],
+        ['driver' => 'unsupported'],
+        ['host' => '127.0.0.1'],
+        ['host' => sys_get_temp_dir()],
         ['port' => 5432],
         ['database' => 'ilmu360'],
     ] as $overrides) {

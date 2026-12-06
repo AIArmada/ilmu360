@@ -28,16 +28,6 @@ interface EventScheduleReads
     public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet;
 
     /**
-     * Public schedule facts whose parent event and eagerly-loaded occurrences
-     * both satisfy the occurrence window so expression filters never load
-     * out-of-window occurrences into PHP.
-     *
-     * @param  array<string, mixed>  $parentFilters
-     * @param  array<string, mixed>  $timeFilters
-     */
-    public function publicScheduleFactSetForWindow(?string $query, array $parentFilters, array $timeFilters): EventScheduleFactSet;
-
-    /**
      * Page of public occurrence ids matching the owner-applied filters,
      * ordered like {@see \App\Features\Events\Services\PublicScheduleDiscoveryService::compareByTime()}.
      *

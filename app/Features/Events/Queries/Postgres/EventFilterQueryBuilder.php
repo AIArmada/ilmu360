@@ -33,15 +33,11 @@ use App\Features\References\Api\ReferenceQueries;
 use App\Platform\Location\SpatialAddressQuery;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
-use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Str;
 use Throwable;
 
-/**
- * Internal PostgreSQL/SQLite query builder for public event search, filtering, and nearby queries.
- */
 final readonly class EventFilterQueryBuilder
 {
     public function __construct(
@@ -713,14 +709,6 @@ final readonly class EventFilterQueryBuilder
         return $normalizedQuery === '' ? null : $normalizedQuery;
     }
 
-    public function databaseDriver(): string
-    {
-        /** @var Connection $connection */
-        $connection = Event::query()->getConnection();
-
-        return $connection->getDriverName();
-    }
-
     private function applyDirectSearch(
         EventBuilder $queryBuilder,
         string $search,
@@ -839,11 +827,9 @@ final readonly class EventFilterQueryBuilder
         $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable(), publicOnly: true);
 
         if ($sort === 'relevance' && is_string($query) && $query !== '') {
-            $operator = $this->databaseLikeOperator();
-
             $queryBuilder
                 ->orderByRaw(
-                    $operator === 'ILIKE' ? 'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END' : 'CASE WHEN events.title LIKE ? THEN 1 ELSE 2 END',
+                    'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END',
                     ["%{$query}%"],
                 )
                 ->orderBy($startsAtColumn)
@@ -1368,11 +1354,6 @@ final readonly class EventFilterQueryBuilder
         }
 
         return null;
-    }
-
-    private function databaseLikeOperator(): string
-    {
-        return $this->databaseDriver() === 'pgsql' ? 'ILIKE' : 'LIKE';
     }
 
     private function userUtcOffsetMinutes(): int

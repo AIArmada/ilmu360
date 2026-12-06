@@ -15,8 +15,8 @@ declare(strict_types=1);
 // and the race case would fail or duplicate: no copied closure can pass
 // these tests.
 //
-// Guarded test-only worker databases: loopback isolated ports/databases
-// only. Never the live application database (ilmu360 / 127.0.0.1:5432).
+// Guarded test-only worker databases: private Unix sockets and isolated databases
+// only. Never the persistent application database.
 
 use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;

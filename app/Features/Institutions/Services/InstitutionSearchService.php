@@ -308,32 +308,16 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     private function applyFuzzyCandidateFilter(Builder $query, string $normalizedSearch): Builder
     {
-        if ($this->fuzzyMatcher->isPostgres($query)) {
-            $threshold = $this->fuzzyMatcher->pgTrgmThreshold();
+        $threshold = $this->fuzzyMatcher->pgTrgmThreshold();
 
-            return $query->where(function (Builder $candidateQuery) use ($normalizedSearch, $threshold): void {
-                $this->fuzzyMatcher->orWherePgTrgm($candidateQuery, 'institutions.name', $normalizedSearch, $threshold);
+        return $query->where(function (Builder $candidateQuery) use ($normalizedSearch, $threshold): void {
+            $this->fuzzyMatcher->orWherePgTrgm($candidateQuery, 'institutions.name', $normalizedSearch, $threshold);
 
-                $candidateQuery->orWhereHas('names', function (Builder $nameQuery) use ($normalizedSearch, $threshold): void {
-                    $nameQuery->where(function (Builder $innerNameQuery) use ($normalizedSearch, $threshold): void {
-                        $this->fuzzyMatcher->orWherePgTrgm($innerNameQuery, 'full_name', $normalizedSearch, $threshold);
-                    });
+            $candidateQuery->orWhereHas('names', function (Builder $nameQuery) use ($normalizedSearch, $threshold): void {
+                $nameQuery->where(function (Builder $innerNameQuery) use ($normalizedSearch, $threshold): void {
+                    $this->fuzzyMatcher->orWherePgTrgm($innerNameQuery, 'full_name', $normalizedSearch, $threshold);
                 });
             });
-        }
-
-        $patterns = $this->fuzzyMatcher->candidatePatterns($normalizedSearch);
-
-        if ($patterns === []) {
-            return $query;
-        }
-
-        return $query->where(function (Builder $candidateQuery) use ($patterns): void {
-            foreach ($patterns as $pattern) {
-                $candidateQuery
-                    ->orWhereLike('institutions.name', $pattern)
-                    ->orWhereHas('names', fn (Builder $nameQuery) => $nameQuery->whereLike('full_name', $pattern));
-            }
         });
     }
 

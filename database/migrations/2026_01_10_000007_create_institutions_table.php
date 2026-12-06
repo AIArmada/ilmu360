@@ -48,14 +48,9 @@ return new class extends Migration
             $table->index('updated_at', 'institutions_sitemap');
         });
 
-        if (Schema::getConnection()->getDriverName() === 'pgsql') {
-            DB::statement('CREATE EXTENSION IF NOT EXISTS pg_trgm');
-            DB::statement('CREATE INDEX IF NOT EXISTS institutions_name_trgm_idx ON institutions USING gin (name gin_trgm_ops)');
-        }
+        DB::statement('CREATE INDEX IF NOT EXISTS institutions_name_trgm_idx ON institutions USING gin (name gin_trgm_ops)');
 
-        if (in_array(Schema::getConnection()->getDriverName(), ['pgsql', 'sqlite'], true)) {
-            DB::statement('CREATE UNIQUE INDEX institutions_source_external_ref_unique ON institutions (source, external_ref) WHERE source IS NOT NULL AND external_ref IS NOT NULL');
-        }
+        DB::statement('CREATE UNIQUE INDEX institutions_source_external_ref_unique ON institutions (source, external_ref) WHERE source IS NOT NULL AND external_ref IS NOT NULL');
 
         Schema::create('institution_import_exclusions', function (Blueprint $table) {
             $table->uuid('id')->primary();

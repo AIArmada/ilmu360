@@ -5,7 +5,7 @@ description: "Drive the ilmu360° public web app the way a visitor does and capt
 
 # Verify ilmu360°
 
-This skill proves user-facing behavior in the public Laravel + Livewire web app the way a visitor experiences it. It runs each probe in a disposable application instance (SQLite `:memory:`, `RefreshDatabase`) with a real Chromium driven by Pest's browser plugin, so nothing touches the Herd site or its PostgreSQL data.
+This skill proves user-facing behavior in the public Laravel + Livewire web app the way a visitor experiences it. It runs each probe in a disposable application instance (isolated PostgreSQL 19 test database, `RefreshDatabase`) with a real Chromium driven by Pest's browser plugin, so nothing touches the Herd site or its PostgreSQL data.
 
 Read [`features/README.md`](./features/README.md) before driving. It holds the baseline preconditions, the feature index, and the rules for reporting proof.
 
@@ -22,7 +22,7 @@ npm run build
 - `npm install` must give Playwright `>=1.63.0` (currently `1.64.1`); older versions throw `PlaywrightOutdatedException`.
 - `npm run build` writes `public/build/manifest.json`. Probes still render without it, but screenshots lose styling.
 - PHP 8.5 or newer and Composer dependencies must already be installed.
-- The testing environment is `.env.testing`: `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB_DATABASE=:memory:`. Do not point probes at the Herd site.
+- The testing environment is `.env.testing`: `APP_ENV=testing`, `DB_CONNECTION=pgsql`, `DB_DATABASE=ilmu360_test`. Provision an isolated PostgreSQL 19 test server and database before running probes. Confirm its host, port, and database name; never use the Herd or another persistent application database.
 - Ready means `bin/doctor.sh` prints `READY`. Each probe is independent; there is no shared instance to collide with.
 
 Teardown is automatic. `RefreshDatabase` rolls back rows, and the browser plugin closes Chromium when the probe ends. If a probe hangs, kill only the process you started by PID; never kill by process name.

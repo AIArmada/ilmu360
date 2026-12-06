@@ -11,12 +11,10 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (DB::getDriverName() === 'pgsql') {
-            DB::statement('CREATE INDEX events_title_trgm_idx ON events USING gin (lower(title) gin_trgm_ops)');
-            DB::statement('CREATE INDEX persons_searchable_name_trgm_idx ON persons USING gin (lower(searchable_name) gin_trgm_ops)');
-            DB::statement('CREATE INDEX references_title_trgm_idx ON "references" USING gin (lower(title) gin_trgm_ops)');
-            DB::statement('CREATE INDEX venues_name_trgm_idx ON venues USING gin (lower(name) gin_trgm_ops)');
-        }
+        DB::statement('CREATE INDEX events_title_trgm_idx ON events USING gin (lower(title) gin_trgm_ops)');
+        DB::statement('CREATE INDEX persons_searchable_name_trgm_idx ON persons USING gin (lower(searchable_name) gin_trgm_ops)');
+        DB::statement('CREATE INDEX references_title_trgm_idx ON "references" USING gin (lower(title) gin_trgm_ops)');
+        DB::statement('CREATE INDEX venues_name_trgm_idx ON venues USING gin (lower(name) gin_trgm_ops)');
 
         $involvementsTable = (string) config('events.database.tables.event_involvements', 'event_involvements');
         $timeExpressionsTable = (string) config('events.database.tables.event_time_expressions', 'event_time_expressions');
