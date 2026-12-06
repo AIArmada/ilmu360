@@ -125,7 +125,7 @@ if (($_SERVER['ILMU360_TEST_SUITE'] ?? null) === '1') {
         $workerDatabase = $_SERVER['ILMU360_CI_WORKER_DATABASE'] ?? null;
         if ($workerDatabase !== null) {
             $token = (string) ($_SERVER['TEST_TOKEN'] ?? '');
-            if (preg_match('/^[1-4]$/D', $token) !== 1 || $workerDatabase !== 'ilmu360_test_test_'.$token) {
+            if (preg_match('/^[1-9][0-9]*$/D', $token) !== 1 || $workerDatabase !== 'ilmu360_test_test_'.$token) {
                 throw new RuntimeException('Invalid isolated CI test worker database.');
             }
         }
