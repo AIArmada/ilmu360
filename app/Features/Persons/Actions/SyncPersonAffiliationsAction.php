@@ -165,18 +165,15 @@ final readonly class SyncPersonAffiliationsAction
      */
     private function auditState(Person $person): array
     {
+        $affiliations = $this->affiliationsQuery($person)->orderByDesc('is_primary')->get();
         $institutionNames = $this->institutions->rawNamesByIds(
-            array_values($this->affiliationsQuery($person)
-                ->pluck('institution_id')
-                ->map(static fn (mixed $id): string => (string) $id)
+            array_values($affiliations
+                ->map(static fn (Affiliation $affiliation): string => (string) $affiliation->institution_id)
                 ->all()),
         );
 
         /** @var Collection<int, array{id: string, name: string, position: ?string, is_primary: bool}> $state */
-        $state = $this->affiliationsQuery($person)
-            ->orderByDesc('is_primary')
-            ->get()
-            ->map(static function (Model $affiliation) use ($institutionNames): array {
+        $state = $affiliations->map(static function (Model $affiliation) use ($institutionNames): array {
                 $institutionId = (string) $affiliation->getAttribute('institution_id');
 
                 return [
