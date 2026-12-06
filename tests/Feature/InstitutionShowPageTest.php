@@ -20,7 +20,7 @@ use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Features\ShareTracking\Api\ShareTrackingContract;
 use App\Models\User;

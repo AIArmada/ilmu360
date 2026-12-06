@@ -4041,7 +4041,7 @@ it('creates edition and part references with an explicit parent through the admi
         'type' => 'book',
         'record_kind' => 'part',
         'parent_id' => $edition->id,
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => '2',
         'status' => 'verified',
     ])->assertCreated();

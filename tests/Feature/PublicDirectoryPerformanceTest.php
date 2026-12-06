@@ -106,7 +106,7 @@ function seedPublicDirectoryPerformanceData(): array
             Reference::factory()->create([
                 'type' => 'book',
                 'record_kind' => 'part',
-                'part_type' => 'jilid',
+                'part_type' => 'volume',
                 'part_number' => 1,
                 'parent_id' => $edition->getKey(),
             ]);

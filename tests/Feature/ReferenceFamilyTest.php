@@ -4,8 +4,8 @@ use App\Features\Discovery\Services\CatalogDispatcher;
 use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferencePartType;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use Database\Seeders\LanguageSeeder;
@@ -46,7 +46,7 @@ function referenceFamilyFixtures(): array
         'type' => ReferenceType::Book->value,
         'record_kind' => 'part',
         'parent_id' => $root->id,
-        'part_type' => ReferencePartType::Jilid->value,
+        'part_type' => ReferencePartType::Volume->value,
         'part_number' => '2',
         'status' => 'verified',
     ]);
@@ -57,7 +57,7 @@ function referenceFamilyFixtures(): array
         'type' => ReferenceType::Book->value,
         'record_kind' => 'part',
         'parent_id' => $root->id,
-        'part_type' => ReferencePartType::Jilid->value,
+        'part_type' => ReferencePartType::Volume->value,
         'part_number' => '3',
         'status' => 'verified',
     ]);
@@ -328,7 +328,7 @@ it('excludes unpublished references from public family expansion and event resul
         'title' => 'Hidden Jilid 4',
         'record_kind' => 'part',
         'parent_id' => $root->getKey(),
-        'part_type' => ReferencePartType::Jilid->value,
+        'part_type' => ReferencePartType::Volume->value,
         'part_number' => '4',
     ]);
     $hiddenEvent = publicReferenceFamilyEvent(['title' => 'Kuliah Jilid 4']);
@@ -366,7 +366,7 @@ it('scopes edition detail and filters to its subtree while work includes every e
         'title' => $work->title,
         'record_kind' => 'part',
         'parent_id' => $edition->id,
-        'part_type' => ReferencePartType::Jilid->value,
+        'part_type' => ReferencePartType::Volume->value,
         'part_number' => '2',
         'status' => 'verified',
     ]);

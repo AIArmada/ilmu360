@@ -2,7 +2,7 @@
 
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use App\Features\Events\Models\Event;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Features\References\Observers\ReferenceObserver;
@@ -48,7 +48,7 @@ it('rejects invalid hierarchy changes without orphaning children', function (): 
     $edition = Reference::factory()->edition()->create(['parent_id' => $work->id]);
     $part = Reference::factory()->part()->create(['parent_id' => $edition->id]);
 
-    expect(fn () => $edition->update(['record_kind' => 'part', 'part_type' => 'jilid', 'part_number' => '3']))
+    expect(fn () => $edition->update(['record_kind' => 'part', 'part_type' => 'volume', 'part_number' => '3']))
         ->toThrow(ValidationException::class)
         ->and(fn () => $work->update(['type' => 'article']))->toThrow(ValidationException::class)
         ->and(fn () => Reference::factory()->edition()->create(['parent_id' => $part->id]))->toThrow(ValidationException::class)

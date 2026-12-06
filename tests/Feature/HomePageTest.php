@@ -20,7 +20,7 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;

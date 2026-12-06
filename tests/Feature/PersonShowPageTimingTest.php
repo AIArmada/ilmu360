@@ -14,7 +14,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;

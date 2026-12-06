@@ -21,7 +21,7 @@ use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Models\Series;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Mcp\Servers\AdminServer;
