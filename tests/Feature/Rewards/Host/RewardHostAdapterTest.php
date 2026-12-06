@@ -193,8 +193,33 @@ it('tracks fraud suspect/confirmed/dismissed readings', function (): void {
     $signal->forceFill(['status' => 'confirmed', 'confirmed_at' => CarbonImmutable::now('UTC')])->save();
     expect($reader->read($key)->fraudStatus)->toBe(RewardSourceFraudStatus::Confirmed);
 
+    AffiliateFraudSignal::query()->create([
+        'affiliate_id' => (string) $conversion->affiliate_id,
+        'conversion_id' => (string) $conversion->getKey(),
+        'rule_code' => 'HOST-DISMISSED',
+        'risk_points' => 10,
+        'severity' => 'medium',
+        'description' => 'Independent dismissed signal',
+        'status' => 'dismissed',
+        'detected_at' => CarbonImmutable::now('UTC')->addMinute(),
+    ]);
+    expect($reader->read($key)->fraudStatus)->toBe(RewardSourceFraudStatus::Confirmed);
+
     $signal->forceFill(['status' => 'dismissed', 'dismissed_at' => CarbonImmutable::now('UTC')])->save();
     expect($reader->read($key)->fraudStatus)->toBe(RewardSourceFraudStatus::Clear);
+
+    AffiliateFraudSignal::query()->create([
+        'affiliate_id' => (string) Str::uuid(),
+        'conversion_id' => (string) $conversion->getKey(),
+        'rule_code' => 'HOST-MISMATCH',
+        'risk_points' => 10,
+        'severity' => 'medium',
+        'description' => 'Foreign affiliate signal',
+        'status' => 'confirmed',
+        'detected_at' => CarbonImmutable::now('UTC'),
+    ]);
+    expect($reader->read($key)->fraudStatus)->toBe(RewardSourceFraudStatus::Clear)
+        ->and(app(\AIArmada\Rewards\Contracts\RewardCorrectionKeySource::class)->causeFor($key))->toBeNull();
 });
 
 it('marks paid registrations as purchaser and cancelled ones invalid', function (): void {
