@@ -6,8 +6,9 @@ use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
-use App\Features\SavedSearches\Models\SavedSearch;
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -92,7 +93,7 @@ it('accepts canonical configured geography ids on partial updates', function ():
 
     ['country' => $country, 'state' => $state, 'city' => $city, 'area' => $area] = configureSavedSearchCanonicalGeographyTables();
     $filters = savedSearchCanonicalGeographyFilters($country, $state, $city, $area);
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Preserved Canonical Search',
         'filters' => ['language_codes' => ['ms']],
@@ -135,7 +136,7 @@ it('rejects missing configured geography ids on partial updates without mutation
     $user = User::factory()->create();
     Sanctum::actingAs($user);
     configureSavedSearchCanonicalGeographyTables();
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Guarded Canonical Search',
         'filters' => ['language_codes' => ['ms']],

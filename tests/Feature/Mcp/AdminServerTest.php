@@ -1,5 +1,8 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\Persons\Enums\TitleUsagePosition;
 use AIArmada\Persons\Features\Titles\Models\Title;
@@ -8,8 +11,6 @@ use AIArmada\Persons\Features\Titles\Models\TitleCategory;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventChangeAnnouncement;
@@ -245,8 +246,8 @@ it('triages reports through the admin MCP workflow tool', function () {
     $admin = adminMcpUser('moderator');
     $report = Report::factory()->create([
         'status' => 'open',
-        'handled_by' => null,
-        'resolution_note' => null,
+        'reviewed_by_id' => null,
+        'resolution' => null,
     ]);
 
     AdminServer::actingAs($admin)
@@ -260,14 +261,14 @@ it('triages reports through the admin MCP workflow tool', function () {
             ->where('data.resource.key', 'reports')
             ->where('data.record.route_key', $report->getRouteKey())
             ->where('data.record.attributes.status', 'resolved')
-            ->where('data.record.attributes.resolution_note', 'Handled through admin MCP.')
+            ->where('data.record.attributes.resolution', 'Handled through admin MCP.')
             ->etc());
 
     $report->refresh();
 
-    expect($report->status)->toBe('resolved')
-        ->and($report->handled_by)->toBe($admin->getKey())
-        ->and($report->resolution_note)->toBe('Handled through admin MCP.');
+    expect($report->status)->toBe(ReportStatus::Resolved)
+        ->and($report->reviewed_by_id)->toBe($admin->getKey())
+        ->and($report->resolution)->toBe('Handled through admin MCP.');
 });
 
 it('exposes report write schema and creates and updates reports through the admin MCP server', function () {
@@ -298,10 +299,10 @@ it('exposes report write schema and creates and updates reports through the admi
         ->tool(AdminCreateRecordTool::class, [
             'resource_key' => 'reports',
             'payload' => [
-                'entity_type' => 'event',
-                'entity_id' => (string) $event->getKey(),
-                'category' => 'wrong_info',
-                'description' => 'Created through admin MCP.',
+                'reportable_type' => 'event',
+                'reportable_id' => (string) $event->getKey(),
+                'report_type' => 'wrong_info',
+                'message' => 'Created through admin MCP.',
                 'status' => 'open',
                 'reporter_id' => (string) $reporter->getKey(),
                 'evidence' => [
@@ -314,9 +315,9 @@ it('exposes report write schema and creates and updates reports through the admi
     $report = Report::query()->where('message', 'Created through admin MCP.')->firstOrFail();
     $reportRouteKey = (string) $report->getKey();
 
-    expect($report->entity_type)->toBe('event')
-        ->and($report->entity_id)->toBe($event->getKey())
-        ->and($report->category)->toBe('wrong_info')
+    expect($report->reportable_type)->toBe('event')
+        ->and($report->reportable_id)->toBe($event->getKey())
+        ->and($report->report_type)->toBe('wrong_info')
         ->and($report->reporter_id)->toBe($reporter->getKey())
         ->and($report->getMedia('evidence'))->toHaveCount(1);
 
@@ -325,14 +326,14 @@ it('exposes report write schema and creates and updates reports through the admi
             'resource_key' => 'reports',
             'record_key' => $reportRouteKey,
             'payload' => [
-                'entity_type' => 'reference',
-                'entity_id' => (string) $reference->getKey(),
-                'category' => 'fake_reference',
-                'description' => 'Updated through admin MCP.',
+                'reportable_type' => 'reference',
+                'reportable_id' => (string) $reference->getKey(),
+                'report_type' => 'fake_reference',
+                'message' => 'Updated through admin MCP.',
                 'status' => 'resolved',
                 'reporter_id' => (string) $reporter->getKey(),
-                'handled_by' => (string) $admin->getKey(),
-                'resolution_note' => 'Resolved through admin MCP.',
+                'reviewed_by_id' => (string) $admin->getKey(),
+                'resolution' => 'Resolved through admin MCP.',
                 'evidence' => [
                     adminMcpImageDescriptor('admin-mcp-report-evidence-updated.png'),
                 ],
@@ -340,20 +341,20 @@ it('exposes report write schema and creates and updates reports through the admi
         ])
         ->assertOk()
         ->assertStructuredContent(fn ($json) => $json
-            ->where('data.record.attributes.entity_type', 'reference')
-            ->where('data.record.attributes.category', 'fake_reference')
+            ->where('data.record.attributes.reportable_type', 'reference')
+            ->where('data.record.attributes.report_type', 'fake_reference')
             ->where('data.record.attributes.status', 'resolved')
-            ->where('data.record.attributes.resolution_note', 'Resolved through admin MCP.')
+            ->where('data.record.attributes.resolution', 'Resolved through admin MCP.')
             ->etc());
 
     $report->refresh();
 
-    expect($report->entity_type)->toBe('reference')
-        ->and($report->entity_id)->toBe($reference->getKey())
-        ->and($report->category)->toBe('fake_reference')
-        ->and($report->status)->toBe('resolved')
-        ->and($report->handled_by)->toBe($admin->getKey())
-        ->and($report->resolution_note)->toBe('Resolved through admin MCP.')
+    expect($report->reportable_type)->toBe('reference')
+        ->and($report->reportable_id)->toBe($reference->getKey())
+        ->and($report->report_type)->toBe('fake_reference')
+        ->and($report->status)->toBe(ReportStatus::Resolved)
+        ->and($report->reviewed_by_id)->toBe($admin->getKey())
+        ->and($report->resolution)->toBe('Resolved through admin MCP.')
         ->and($report->getMedia('evidence'))->toHaveCount(1);
 });
 
@@ -554,7 +555,7 @@ it('filters admin event records by structured filters through the MCP server', f
     Event::factory()->create([
         'title' => 'Admin MCP Approved Physical Event',
         'status' => 'approved',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'visibility' => EventVisibility::Private,
         'event_category_ids' => [eventCategoryId('forum_diskusi')],
     ]);

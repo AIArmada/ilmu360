@@ -2,12 +2,12 @@
 
 use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\Models\Series;
 use App\Features\Institutions\Models\Institution;

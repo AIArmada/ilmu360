@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\References\Actions;
 
+use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Enums\ReferenceStatus;
 use AIArmada\References\Rules\Isbn;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
+use App\Features\References\Api\ReferenceTypePolicy;
 use App\Features\References\Models\Reference;
 use App\Features\References\Support\ReferencePayload;
 use App\Platform\Models\MorphModelResolver;
@@ -39,7 +39,7 @@ final readonly class SaveReferenceAction
     {
         Validator::make($data, [
             'title' => ['sometimes', 'required', 'string', 'max:255'],
-            'type' => ['sometimes', Rule::enum(ReferenceType::class)],
+            'type' => ['sometimes', Rule::in(ReferenceTypePolicy::values())],
             'status' => ['sometimes', 'required', Rule::enum(ReferenceStatus::class)],
             'record_kind' => ['sometimes', Rule::enum(ReferenceRecordKind::class)],
             'parent_id' => ['nullable', 'uuid'],

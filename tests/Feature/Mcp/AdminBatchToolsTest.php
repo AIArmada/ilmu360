@@ -1,9 +1,9 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminBatchCreateEventsTool;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminBatchUpdateEventsTool;
@@ -164,7 +164,7 @@ it('batch-creates events via the admin-batch-create-events MCP tool with person_
                     'prayer_time' => EventPrayerTime::LainWaktu->value,
                     'custom_time' => '20:00',
                     'timezone' => 'Asia/Kuala_Lumpur',
-                    'event_format' => EventFormat::Physical->value,
+                    'event_format' => EventFormat::InPerson->value,
                     'visibility' => EventVisibility::Public->value,
                     'gender' => EventGenderRestriction::All->value,
                     'age_group' => [EventAgeGroup::AllAges->value],
@@ -181,7 +181,7 @@ it('batch-creates events via the admin-batch-create-events MCP tool with person_
                     'prayer_time' => EventPrayerTime::LainWaktu->value,
                     'custom_time' => '21:00',
                     'timezone' => 'Asia/Kuala_Lumpur',
-                    'event_format' => EventFormat::Physical->value,
+                    'event_format' => EventFormat::InPerson->value,
                     'visibility' => EventVisibility::Public->value,
                     'gender' => EventGenderRestriction::All->value,
                     'age_group' => [EventAgeGroup::AllAges->value],

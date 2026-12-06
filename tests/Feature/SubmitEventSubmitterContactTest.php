@@ -1,11 +1,11 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -33,7 +33,7 @@ function submitEventContactPayload(EventTerm $domainTag, EventTerm $disciplineTa
         'event_date' => now()->addDays(5)->format('Y-m-d'),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'event_category_ids' => eventCategoryId('kuliah_ceramah'),
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -132,7 +132,7 @@ it('rejects api submissions with an invalid phone number', function () {
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'selepas_maghrib',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],

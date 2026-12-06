@@ -4,6 +4,7 @@ namespace App\Features\Reports\EntryPoints\Filament\Resources\Reports\Schemas;
 
 use App\Features\Reports\Actions\ResolveReportCategoryOptionsAction;
 use App\Features\Reports\Actions\ResolveReportEntityMetadataAction;
+use App\Models\User;
 use App\Platform\Media\MediaEvidence;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\SpatieMediaLibraryFileUpload;
@@ -13,6 +14,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Str;
 
 class ReportForm
 {
@@ -22,17 +24,17 @@ class ReportForm
             ->components([
                 Section::make('Report')
                     ->components([
-                        Select::make('entity_type')
+                        Select::make('reportable_type')
                             ->options(app(ResolveReportEntityMetadataAction::class)->options())
                             ->live()
                             ->afterStateUpdated(function (Get $get, Set $set): void {
-                                $category = $get('category');
+                                $category = $get('report_type');
 
                                 if (! is_string($category) || $category === '') {
                                     return;
                                 }
 
-                                $entityType = $get('entity_type');
+                                $entityType = $get('reportable_type');
 
                                 if (! is_string($entityType) || $entityType === '') {
                                     return;
@@ -41,19 +43,19 @@ class ReportForm
                                 $options = app(ResolveReportCategoryOptionsAction::class)->handle($entityType);
 
                                 if (! array_key_exists($category, $options)) {
-                                    $set('category', null);
+                                    $set('report_type', null);
                                 }
                             })
                             ->required(),
-                        TextInput::make('entity_id')
+                        TextInput::make('reportable_id')
                             ->required()
                             ->maxLength(36),
-                        Select::make('category')
+                        Select::make('report_type')
                             ->options(fn (Get $get): array => app(ResolveReportCategoryOptionsAction::class)->handle(
-                                is_string($get('entity_type')) ? $get('entity_type') : null,
+                                is_string($get('reportable_type')) ? $get('reportable_type') : null,
                             ))
                             ->required(),
-                        Textarea::make('description')
+                        Textarea::make('message')
                             ->columnSpanFull()
                             ->maxLength(2000),
                         MediaEvidence::configureUpload(
@@ -77,14 +79,16 @@ class ReportForm
                             ])
                             ->required(),
                         Select::make('reporter_id')
-                            ->relationship('reporter', 'email')
+                            ->getSearchResultsUsing(fn (string $search): array => User::query()->whereLike('email', '%'.$search.'%')->limit(50)->pluck('email', 'id')->all())
+                            ->getOptionLabelUsing(fn (?string $value): ?string => Str::isUuid($value ?? '') ? User::query()->find($value)?->email : null)
                             ->searchable()
                             ->optionsLimit(50),
-                        Select::make('handled_by')
-                            ->relationship('handler', 'email')
+                        Select::make('reviewed_by_id')
+                            ->getSearchResultsUsing(fn (string $search): array => User::query()->whereLike('email', '%'.$search.'%')->limit(50)->pluck('email', 'id')->all())
+                            ->getOptionLabelUsing(fn (?string $value): ?string => Str::isUuid($value ?? '') ? User::query()->find($value)?->email : null)
                             ->searchable()
                             ->optionsLimit(50),
-                        Textarea::make('resolution_note')
+                        Textarea::make('resolution')
                             ->columnSpanFull()
                             ->maxLength(2000),
                     ])

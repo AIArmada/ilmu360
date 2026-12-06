@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages;
 
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use App\Features\SlugRedirects\Api\SlugRedirectAdministration;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\SlugRedirectResource;
-use App\Features\SlugRedirects\Models\SlugRedirect;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 

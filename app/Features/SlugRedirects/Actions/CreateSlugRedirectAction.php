@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\Actions;
 
-use App\Features\SlugRedirects\Models\SlugRedirect;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\SaveSlugRedirectAction;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 final readonly class CreateSlugRedirectAction
@@ -13,30 +15,25 @@ final readonly class CreateSlugRedirectAction
 
     public function __construct(
         private PrepareSlugRedirectInputAction $prepareSlugRedirectInputAction,
+        private SaveSlugRedirectAction $writer,
     ) {}
 
-    public function handle(
-        ?string $redirectableType,
-        ?string $redirectableId,
-        ?string $sourceSlug
-    ): string {
-        $input = $this->prepareSlugRedirectInputAction->handle(
-            $redirectableType,
-            $redirectableId,
-            $sourceSlug,
-        );
+    public function handle(?string $redirectableType, ?string $redirectableId, ?string $sourceSlug): string
+    {
+        $input = $this->prepareSlugRedirectInputAction->handle($redirectableType, $redirectableId, $sourceSlug);
 
-        $slugRedirect = SlugRedirect::query()->create([
-            ...$input,
-            'first_visited_at' => null,
-            'last_redirected_at' => null,
-            'redirect_count' => 0,
-        ]);
-
-        if (! $slugRedirect->exists) {
-            throw new \RuntimeException('Slug redirect creation was cancelled.');
+        try {
+            $redirect = $this->writer->execute(
+                $input['target'],
+                $input['source_slug'],
+                $input['source_path'],
+                $input['destination_slug'],
+                $input['destination_path'],
+            );
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['source_slug' => $exception->getMessage()]);
         }
 
-        return (string) $slugRedirect->getKey();
+        return (string) $redirect->getKey();
     }
 }

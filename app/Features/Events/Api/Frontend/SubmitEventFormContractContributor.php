@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api\Frontend;
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Api\SubmissionTimingContract;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Models\User;
@@ -80,7 +81,7 @@ final readonly class SubmitEventFormContractContributor implements FrontendFormC
                 'gender' => EventGenderRestriction::All->value,
                 'age_group' => [EventAgeGroup::AllAges->value],
                 'languages' => $defaultLanguages,
-                'event_format' => EventFormat::Physical->value,
+                'event_format' => EventFormat::InPerson->value,
                 'visibility' => EventVisibility::Public->value,
                 'primary_organizer_id' => null,
                 'location_same_as_institution' => true,
@@ -101,8 +102,8 @@ final readonly class SubmitEventFormContractContributor implements FrontendFormC
                 FrontendFormContractField::make('prayer_time', 'string', required: true, allowedValues: FrontendFormContractField::enumValues(EventPrayerTime::class)),
                 FrontendFormContractField::make('custom_time', 'time', required: false),
                 FrontendFormContractField::make('end_time', 'time', required: false),
-                FrontendFormContractField::make('event_format', 'string', required: true, default: EventFormat::Physical->value, allowedValues: FrontendFormContractField::enumValues(EventFormat::class)),
-                FrontendFormContractField::make('visibility', 'string', required: true, default: EventVisibility::Public->value, allowedValues: FrontendFormContractField::enumValues(EventVisibility::class)),
+                FrontendFormContractField::make('event_format', 'string', required: true, default: EventFormat::InPerson->value, allowedValues: FrontendFormContractField::enumValues(EventFormat::class)),
+                FrontendFormContractField::make('visibility', 'string', required: true, default: EventVisibility::Public->value, allowedValues: EventVisibilityPolicy::values()),
                 FrontendFormContractField::make('event_url', 'url', required: false),
                 FrontendFormContractField::make('live_url', 'url', required: false),
                 FrontendFormContractField::make('gender', 'string', required: true, default: EventGenderRestriction::All->value, allowedValues: FrontendFormContractField::enumValues(EventGenderRestriction::class)),

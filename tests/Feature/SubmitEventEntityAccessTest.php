@@ -1,11 +1,11 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -35,7 +35,7 @@ function submitEventEntityAccessPayload(EventTerm $domainTag, EventTerm $discipl
         'event_date' => now()->addDays(5)->format('Y-m-d'),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'event_category_ids' => eventCategoryId('kuliah_ceramah'),
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],

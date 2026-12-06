@@ -2,7 +2,7 @@
 
 namespace App\Features\Events\Policies;
 
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Events\States\EventStatus\Draft;
 use App\Features\Membership\Api\MemberPermissions;

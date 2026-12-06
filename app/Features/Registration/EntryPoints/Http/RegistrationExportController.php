@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Registration\EntryPoints\Http;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use App\Features\Events\Api\RegistrationExportAccess;
 use App\Features\Registration\Actions\RecordRegistrationExportAuditAction;
-use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\Registration\Api\RegistrationExportRecord;
 use App\Features\Registration\Support\ParticipantIdentity;
 use App\Platform\Models\MorphModelResolver;
@@ -296,14 +296,14 @@ class RegistrationExportController
     {
         return $this->activeAttendanceQuery($query)->where(function (Builder $statusQuery): void {
             $statusQuery
-                ->where('attendance_type', EventAttendanceStatus::Attended->value)
+                ->where('attendance_type', ParticipantAttendanceStatus::Attended->value)
                 ->orWhere(function (Builder $checkInQuery): void {
                     $checkInQuery
                         ->whereNotNull('checked_in_at')
                         ->where(function (Builder $typeQuery): void {
                             $typeQuery
                                 ->whereNull('attendance_type')
-                                ->orWhere('attendance_type', '!=', EventAttendanceStatus::DidNotAttend->value);
+                                ->orWhere('attendance_type', '!=', ParticipantAttendanceStatus::DidNotAttend->value);
                         });
                 });
         });

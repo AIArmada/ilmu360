@@ -252,12 +252,13 @@ it('reads applications and invitations through the feature query boundaries', fu
     ]);
     $invitation->issue('seam-invitation-token')->save();
 
+    addTestMember($institution, $inviter, MemberRole::Admin);
     $invitations = app(MembershipInvitations::class);
 
     expect($invitations->findByToken('seam-invitation-token')?->recipient)->toBe('invitee@example.com')
-        ->and($invitations->pendingForSubject(MemberSubjectType::Institution, (string) $institution->getKey()))->toHaveCount(1)
-        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, (string) $institution->getKey(), EmailInvitationChannel::CHANNEL, 'invitee@example.com'))->toBeTrue()
-        ->and($invitations->find((string) $invitation->getKey())?->id)->toBe((string) $invitation->getKey());
+        ->and($invitations->pendingForSubject(MemberSubjectType::Institution, (string) $institution->getKey(), $inviter))->toHaveCount(1)
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, (string) $institution->getKey(), EmailInvitationChannel::CHANNEL, 'invitee@example.com', $inviter))->toBeTrue()
+        ->and($invitations->find((string) $invitation->getKey(), $inviter)?->id)->toBe((string) $invitation->getKey());
 });
 
 it('submits, cancels and discards applications through the feature boundary', function (): void {
@@ -300,6 +301,7 @@ it('writes the invitation lifecycle through the invitation boundary', function (
     $inviter = User::factory()->create();
     $invitee = User::factory()->create(['email' => 'boundary-invitee@example.com']);
     $institution = Institution::factory()->create(['status' => 'verified']);
+    addTestMember($institution, $inviter, MemberRole::Admin);
     $invitations = app(MembershipInvitations::class);
     $institutionId = (string) $institution->getKey();
 
@@ -320,10 +322,10 @@ it('writes the invitation lifecycle through the invitation boundary', function (
     expect($invited->recipient)->toBe('boundary-invitee@example.com')
         ->and($invited->role)->toBe('admin')
         ->and($invited->isValid)->toBeTrue()
-        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'boundary-invitee@example.com'))->toBeTrue()
-        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, ' BOUNDARY-INVITEE@example.com '))->toBeTrue()
-        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'invalid-email'))->toBeFalse()
-        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, 'unregistered-channel', 'boundary-invitee@example.com'))->toBeFalse()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'boundary-invitee@example.com', $inviter))->toBeTrue()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, ' BOUNDARY-INVITEE@example.com ', $inviter))->toBeTrue()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, EmailInvitationChannel::CHANNEL, 'invalid-email', $inviter))->toBeFalse()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, $institutionId, 'unregistered-channel', 'boundary-invitee@example.com', $inviter))->toBeFalse()
         ->and(fn () => $invitations->invite(
             MemberSubjectType::Institution,
             $institutionId,
@@ -349,7 +351,7 @@ it('writes the invitation lifecycle through the invitation boundary', function (
 
     $invitations->revoke($pending->id, (string) $inviter->getKey());
 
-    expect($invitations->find($pending->id)?->status)->toBe('revoked');
+    expect($invitations->find($pending->id, $inviter)?->status)->toBe('revoked');
 });
 
 it('fails closed for malformed identifiers at membership read and authorization boundaries', function (): void {

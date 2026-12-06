@@ -2,7 +2,7 @@
 
 namespace App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Schemas;
 
-use App\Features\SlugRedirects\Models\SlugRedirect;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use Filament\Forms\Components\DateTimePicker;

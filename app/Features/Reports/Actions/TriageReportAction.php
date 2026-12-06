@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\Actions;
 
+use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Reports\Api\ReportTriageContract;
 use App\Features\Reports\Models\Report;
 use App\Features\Reports\Notifications\ReportResolvedNotification;
+use App\Models\User;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Auth\AccountDirectory;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -15,6 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
+use RuntimeException;
 use Throwable;
 
 final readonly class TriageReportAction
@@ -24,6 +28,7 @@ final readonly class TriageReportAction
     public function __construct(
         private AccountDirectory $accounts,
         private ReportTriageContract $triage,
+        private TransitionReport $transitionReport,
     ) {}
 
     public function handle(string $reportId, string $action, ?string $resolutionNote, AccountActor $actor): Report
@@ -38,28 +43,28 @@ final readonly class TriageReportAction
 
         $report = DB::transaction(function () use ($action, $reportId, $resolutionNote, $actor): Report {
             $targetStatus = match ($action) {
-                'triage' => Report::STATUS_TRIAGED,
-                'resolve' => Report::STATUS_RESOLVED,
-                'dismiss' => Report::STATUS_DISMISSED,
-                'reopen' => Report::STATUS_OPEN,
+                'triage' => ReportStatus::Triaged,
+                'resolve' => ReportStatus::Resolved,
+                'dismiss' => ReportStatus::Dismissed,
+                'reopen' => ReportStatus::Open,
                 default => throw new InvalidArgumentException('Unsupported report triage action.'),
             };
 
             $report = Report::query()->whereKey($reportId)->lockForUpdate()->firstOrFail();
 
-            if (! array_key_exists($action, $this->triage->availableActions((string) $report->status))) {
+            if (! array_key_exists($action, $this->triage->availableActions($report->status->value))) {
                 throw ValidationException::withMessages([
                     'status' => __('This report is no longer in a status that allows this action. Please refresh.'),
                 ]);
             }
 
-            $report->fill([
-                'handled_by' => $action === 'reopen' ? null : $actor->actorId(),
-                'resolution_note' => $action === 'reopen' ? null : $resolutionNote,
-            ]);
-            $report->transitionStatus($targetStatus);
+            $reviewer = User::query()->findOrFail($actor->actorId());
 
-            return $report->fresh(['entity', 'reporter', 'handler', 'media']) ?? $report;
+            if (! $this->transitionReport->execute($reportId, $targetStatus, $reviewer, $resolutionNote)) {
+                throw new RuntimeException('Report transition was rejected.');
+            }
+
+            return $report->fresh(['reportable', 'reporter', 'reviewedBy', 'media']) ?? $report;
         });
 
         $this->notifyReporter($report, $action);

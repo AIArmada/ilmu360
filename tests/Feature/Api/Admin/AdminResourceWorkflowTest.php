@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\CommerceSupport\Features\ReferenceData\Models\Currency;
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Moderation\Enums\ModerationActionType;
@@ -157,8 +158,8 @@ it('exposes report triage schema and can resolve reports through the admin workf
     $report = Report::factory()->create([
         'reporter_id' => $reporter->getKey(),
         'status' => 'open',
-        'handled_by' => null,
-        'resolution_note' => null,
+        'reviewed_by_id' => null,
+        'resolution' => null,
     ]);
 
     Sanctum::actingAs($admin);
@@ -181,13 +182,13 @@ it('exposes report triage schema and can resolve reports through the admin workf
         'resolution_note' => 'Handled through the admin API.',
     ])->assertOk()
         ->assertJsonPath('data.record.attributes.status', 'resolved')
-        ->assertJsonPath('data.record.attributes.resolution_note', 'Handled through the admin API.');
+        ->assertJsonPath('data.record.attributes.resolution', 'Handled through the admin API.');
 
     $report->refresh();
 
-    expect($report->status)->toBe('resolved')
-        ->and($report->handled_by)->toBe($admin->getKey())
-        ->and($report->resolution_note)->toBe('Handled through the admin API.');
+    expect($report->status)->toBe(ReportStatus::Resolved)
+        ->and($report->reviewed_by_id)->toBe($admin->getKey())
+        ->and($report->resolution)->toBe('Handled through the admin API.');
 });
 
 it('exposes report write schema and can create and update reports through the api', function () {
@@ -208,13 +209,13 @@ it('exposes report write schema and can create and update reports through the ap
         ->json('data.schema');
 
     expect(collect($schema['fields'] ?? [])->pluck('name')->all())
-        ->toContain('entity_type', 'entity_id', 'category', 'status', 'reporter_id', 'handled_by', 'resolution_note', 'evidence', 'clear_evidence');
+        ->toContain('reportable_type', 'reportable_id', 'report_type', 'status', 'reporter_id', 'reviewed_by_id', 'resolution', 'evidence', 'clear_evidence');
 
     $createResponse = $this->withHeaders(['Accept' => 'application/json'])->post('/api/v1/admin/reports', [
-        'entity_type' => 'event',
-        'entity_id' => (string) $event->getKey(),
-        'category' => 'wrong_info',
-        'description' => 'Created through admin API.',
+        'reportable_type' => 'event',
+        'reportable_id' => (string) $event->getKey(),
+        'report_type' => 'wrong_info',
+        'message' => 'Created through admin API.',
         'status' => 'open',
         'reporter_id' => (string) $reporter->getKey(),
         'evidence' => [
@@ -223,48 +224,48 @@ it('exposes report write schema and can create and update reports through the ap
     ])->assertCreated();
 
     $reportRouteKey = (string) $createResponse->json('data.record.route_key');
-    $report = Report::query()->with(['entity', 'reporter', 'handler', 'media'])->findOrFail($reportRouteKey);
+    $report = Report::query()->with(['reportable', 'reporter', 'reviewedBy', 'media'])->findOrFail($reportRouteKey);
 
-    expect($report->entity_type)->toBe('event')
-        ->and($report->entity_id)->toBe($event->getKey())
-        ->and($report->category)->toBe('wrong_info')
-        ->and($report->status)->toBe('open')
+    expect($report->reportable_type)->toBe('event')
+        ->and($report->reportable_id)->toBe($event->getKey())
+        ->and($report->report_type)->toBe('wrong_info')
+        ->and($report->status)->toBe(ReportStatus::Open)
         ->and($report->reporter_id)->toBe($reporter->getKey())
-        ->and($report->handled_by)->toBeNull()
+        ->and($report->reviewed_by_id)->toBeNull()
         ->and($report->getMedia('evidence'))->toHaveCount(1);
 
     $this->getJson('/api/v1/admin/reports/schema?operation=update&recordKey='.$reportRouteKey)
         ->assertOk()
         ->assertJsonPath('data.schema.method', 'PUT')
         ->assertJsonPath('data.schema.endpoint', '/api/v1/admin/reports/'.$reportRouteKey)
-        ->assertJsonPath('data.schema.defaults.entity_type', 'event')
-        ->assertJsonPath('data.schema.defaults.entity_id', (string) $event->getKey())
+        ->assertJsonPath('data.schema.defaults.reportable_type', 'event')
+        ->assertJsonPath('data.schema.defaults.reportable_id', (string) $event->getKey())
         ->assertJsonPath('data.schema.defaults.clear_evidence', false);
 
     $this->putJson('/api/v1/admin/reports/'.$reportRouteKey, [
-        'entity_type' => 'reference',
-        'entity_id' => (string) $reference->getKey(),
-        'category' => 'fake_reference',
-        'description' => 'Updated through admin API.',
+        'reportable_type' => 'reference',
+        'reportable_id' => (string) $reference->getKey(),
+        'report_type' => 'fake_reference',
+        'message' => 'Updated through admin API.',
         'status' => 'resolved',
         'reporter_id' => (string) $reporter->getKey(),
-        'handled_by' => (string) $admin->getKey(),
-        'resolution_note' => 'Resolved through admin API.',
+        'reviewed_by_id' => (string) $admin->getKey(),
+        'resolution' => 'Resolved through admin API.',
         'clear_evidence' => true,
     ])->assertOk()
-        ->assertJsonPath('data.record.attributes.entity_type', 'reference')
-        ->assertJsonPath('data.record.attributes.category', 'fake_reference')
+        ->assertJsonPath('data.record.attributes.reportable_type', 'reference')
+        ->assertJsonPath('data.record.attributes.report_type', 'fake_reference')
         ->assertJsonPath('data.record.attributes.status', 'resolved')
-        ->assertJsonPath('data.record.attributes.resolution_note', 'Resolved through admin API.');
+        ->assertJsonPath('data.record.attributes.resolution', 'Resolved through admin API.');
 
     $report->refresh();
 
-    expect($report->entity_type)->toBe('reference')
-        ->and($report->entity_id)->toBe($reference->getKey())
-        ->and($report->category)->toBe('fake_reference')
-        ->and($report->status)->toBe('resolved')
-        ->and($report->handled_by)->toBe($admin->getKey())
-        ->and($report->resolution_note)->toBe('Resolved through admin API.')
+    expect($report->reportable_type)->toBe('reference')
+        ->and($report->reportable_id)->toBe($reference->getKey())
+        ->and($report->report_type)->toBe('fake_reference')
+        ->and($report->status)->toBe(ReportStatus::Resolved)
+        ->and($report->reviewed_by_id)->toBe($admin->getKey())
+        ->and($report->resolution)->toBe('Resolved through admin API.')
         ->and($report->getMedia('evidence'))->toBeEmpty();
 });
 
@@ -282,12 +283,12 @@ it('surfaces report update semantics through the admin api schema', function () 
 
     $fields = collect($schema['fields'] ?? [])->keyBy('name');
 
-    expect(data_get($fields->get('entity_type'), 'paired_with'))->toBe('entity_id')
-        ->and(data_get($fields->get('category'), 'allowed_values_resolved_from'))->toBe('entity_type')
-        ->and(data_get($fields->get('description'), 'clear_semantics.explicit_null'))->toBe('clear_to_null')
+    expect(data_get($fields->get('reportable_type'), 'paired_with'))->toBe('reportable_id')
+        ->and(data_get($fields->get('report_type'), 'allowed_values_resolved_from'))->toBe('reportable_type')
+        ->and(data_get($fields->get('message'), 'clear_semantics.explicit_null'))->toBe('clear_to_null')
         ->and(data_get($fields->get('reporter_id'), 'relation'))->toBe('users')
-        ->and(data_get($fields->get('handled_by'), 'clear_semantics.explicit_null'))->toBe('clear_to_null')
-        ->and(data_get($fields->get('resolution_note'), 'normalization.empty_string_at_mutation_layer'))->toBe('null')
+        ->and(data_get($fields->get('reviewed_by_id'), 'clear_semantics.explicit_null'))->toBe('clear_to_null')
+        ->and(data_get($fields->get('resolution'), 'normalization.empty_string_at_mutation_layer'))->toBe('null')
         ->and(data_get($fields->get('evidence'), 'collection_semantics.explicit_null'))->toBe('preserve_existing_collection')
         ->and(data_get($fields->get('evidence'), 'collection_semantics.empty_array'))->toBe('clear_collection')
         ->and(data_get($fields->get('evidence'), 'raw_http_clear_flag'))->toBe('clear_evidence');
@@ -302,14 +303,14 @@ it('clears report optional scalars and evidence through the admin api', function
     Sanctum::actingAs($admin);
 
     $createResponse = $this->withHeaders(['Accept' => 'application/json'])->post('/api/v1/admin/reports', [
-        'entity_type' => 'event',
-        'entity_id' => (string) $event->getKey(),
-        'category' => 'wrong_info',
-        'description' => 'Existing report description.',
+        'reportable_type' => 'event',
+        'reportable_id' => (string) $event->getKey(),
+        'report_type' => 'wrong_info',
+        'message' => 'Existing report description.',
         'status' => 'open',
         'reporter_id' => (string) $reporter->getKey(),
-        'handled_by' => (string) $handler->getKey(),
-        'resolution_note' => 'Existing resolution note.',
+        'reviewed_by_id' => (string) $handler->getKey(),
+        'resolution' => 'Existing resolution note.',
         'evidence' => [
             fakeGeneratedImageUpload('admin-api-report-evidence-reset.png', 128, 128),
         ],
@@ -319,27 +320,27 @@ it('clears report optional scalars and evidence through the admin api', function
     $report = Report::query()->findOrFail($reportRouteKey);
 
     $this->putJson('/api/v1/admin/reports/'.$reportRouteKey, [
-        'entity_type' => 'event',
-        'entity_id' => (string) $event->getKey(),
-        'category' => 'wrong_info',
-        'description' => '',
+        'reportable_type' => 'event',
+        'reportable_id' => (string) $event->getKey(),
+        'report_type' => 'wrong_info',
+        'message' => '',
         'status' => 'open',
         'reporter_id' => null,
-        'handled_by' => null,
-        'resolution_note' => '',
+        'reviewed_by_id' => null,
+        'resolution' => '',
         'evidence' => [],
     ])->assertOk()
-        ->assertJsonPath('data.record.attributes.description', null)
+        ->assertJsonPath('data.record.attributes.message', null)
         ->assertJsonPath('data.record.attributes.reporter_id', null)
-        ->assertJsonPath('data.record.attributes.handled_by', null)
-        ->assertJsonPath('data.record.attributes.resolution_note', null);
+        ->assertJsonPath('data.record.attributes.reviewed_by_id', null)
+        ->assertJsonPath('data.record.attributes.resolution', null);
 
     $report->refresh();
 
-    expect($report->description)->toBeNull()
+    expect($report->message)->toBeNull()
         ->and($report->reporter_id)->toBeNull()
-        ->and($report->handled_by)->toBeNull()
-        ->and($report->resolution_note)->toBeNull()
+        ->and($report->reviewed_by_id)->toBeNull()
+        ->and($report->resolution)->toBeNull()
         ->and($report->getMedia('evidence'))->toBeEmpty();
 });
 

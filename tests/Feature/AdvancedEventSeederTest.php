@@ -75,7 +75,7 @@ it('seeds venue-owned events with a venue-owned venue space', function (): void 
     $event = Event::factory()->create([
         'institution_id' => null,
         'default_venue_id' => $venue->getKey(),
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
 
     $seeder = new class extends EventSeeder

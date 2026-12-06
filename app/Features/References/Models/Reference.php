@@ -7,8 +7,10 @@ use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Traits\HasMembers;
 use AIArmada\References\Enums\ReferenceContributorRole;
+use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
 use AIArmada\References\Enums\ReferenceStatus;
+use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Models\Reference as PackageReference;
 use AIArmada\References\Models\ReferenceContributor;
 use App\Features\Events\Models\Event;
@@ -18,8 +20,7 @@ use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Actions\PrepareReferencePersistenceAction;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
+use App\Features\References\Api\ReferencePartTypePresenter;
 use App\Features\References\Support\ReferenceInputValues;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
@@ -286,11 +287,18 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     #[Scope]
     protected function orWherePartTextLike(Builder $query, string $pattern): void
     {
+        $labels = ReferencePartTypePresenter::options();
+        $cases = implode(' ', array_fill(0, count($labels), 'WHEN ? THEN ?'));
+        $bindings = [];
+
+        foreach ($labels as $type => $label) {
+            $bindings[] = $type;
+            $bindings[] = $label;
+        }
+
         $query->orWhereRaw(
-            $query->getModel()->getConnection()->getDriverName() === 'pgsql'
-                ? "COALESCE(\"references\".\"reference_parts\"::text, '') ILIKE ?"
-                : "COALESCE(CAST(\"references\".\"reference_parts\" AS TEXT), '') LIKE ?",
-            [$pattern],
+            "COALESCE(\"references\".\"reference_parts\"::text, '') ILIKE ? OR concat_ws(' ', CASE \"references\".\"reference_parts\"->0->>'type' {$cases} END, \"references\".\"reference_parts\"->0->>'value') ILIKE ?",
+            [$pattern, ...$bindings, $pattern],
         );
     }
 
@@ -769,7 +777,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             return $partNumber;
         }
 
-        $label = $partType->getLabel();
+        $label = ReferencePartTypePresenter::label($partType);
 
         return $partNumber !== '' ? "{$label} {$partNumber}" : $label;
     }
@@ -814,7 +822,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function reports(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('report'), 'entity');
+        return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
     /**

@@ -32,6 +32,8 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 beforeEach(function (): void {
+    $this->analyticsAdmin = User::factory()->create();
+    $this->analyticsAdmin->assignRole(AIArmada\Authz\Features\Authorization\Models\Role::findOrCreate('admin', 'web'));
     $this->sharer = User::factory()->create();
     $this->event = Event::factory()->create([
         'status' => 'approved',
@@ -391,7 +393,7 @@ it('agrees with member and admin surfaces on the same definitions', function ():
     );
 
     $service = app(ShareTrackingAnalyticsService::class)->summaryForAccount($this->sharer);
-    $admin = app(AdminShareAnalyticsService::class)->dashboard();
+    $admin = app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin);
 
     expect($service['outbound_shares'])->toBe($member['totals']['recorded_shares'])
         ->and($service['visits'])->toBe($member['totals']['recorded_visits'])

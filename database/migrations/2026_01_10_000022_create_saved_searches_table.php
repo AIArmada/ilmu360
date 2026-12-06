@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('saved_searches', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->string('user_type', 255)->default('user')->index();
+            $table->string('user_type', 255)->index();
             $table->foreignUuid('user_id')->index();
             $table->string('searchable_type', 255)->nullable();
             $table->uuid('searchable_id')->nullable();
@@ -27,8 +27,7 @@ return new class extends Migration
 
             $table->string('notify')->default('daily')->index();
 
-            $table->timestamps();
-
+            $table->timestampsTz();
         });
     }
 

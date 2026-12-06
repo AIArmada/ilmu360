@@ -178,26 +178,6 @@
       "reason": "Identity owns account lifecycle writes to the framework User model; the users table stays framework-owned and this exact persistence adapter is the only app writer.",
       "owner": "Identity",
       "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Membership/Persistence/EloquentScopedMembershipRoleStore.php",
-      "target": "table:model_has_roles",
-      "model": "Illuminate\\Database\\Query\\Builder",
-      "reason": "Spatie permission tables are package-owned; Membership scopes and restores the team-scoped role rows through the package table names.",
-      "owner": "Membership",
-      "expires": "2027-06-30",
-      "validated_by": "phpstan"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Membership/Persistence/EloquentScopedMembershipRoleStore.php",
-      "target": "table:model_has_permissions",
-      "model": "Illuminate\\Database\\Query\\Builder",
-      "reason": "Spatie permission tables are package-owned; Membership scopes and restores the team-scoped permission rows through the package table names.",
-      "owner": "Membership",
-      "expires": "2027-06-30",
-      "validated_by": "phpstan"
     }
   ],
   "read_adapters": {},

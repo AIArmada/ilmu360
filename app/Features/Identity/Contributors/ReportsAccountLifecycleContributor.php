@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Features\Identity\Contributors;
 
 use App\Features\Reports\Api\ReportCommands;
-use App\Features\Reports\Api\ReportReader;
 use App\Shared\Auth\AccountLifecycleContributor;
 
 /**
@@ -17,7 +16,6 @@ use App\Shared\Auth\AccountLifecycleContributor;
 final readonly class ReportsAccountLifecycleContributor implements AccountLifecycleContributor
 {
     public function __construct(
-        private ReportReader $reports,
         private ReportCommands $commands,
     ) {}
 
@@ -33,28 +31,25 @@ final readonly class ReportsAccountLifecycleContributor implements AccountLifecy
 
     public function snapshot(string $accountId): array
     {
+        $links = $this->commands->actorLinks($accountId);
+
         return [
-            'report_ids' => $this->reports->reporterReportIds($accountId),
-            'handled_report_ids' => $this->reports->handlerReportIds($accountId),
+            'report_ids' => $links['reporter'],
+            'handled_report_ids' => $links['handler'],
         ];
     }
 
     public function detach(string $accountId): void
     {
-        $this->commands->detachReporter($accountId);
-        $this->commands->detachHandler($accountId);
+        $this->commands->detachActor($accountId);
     }
 
     public function restore(string $accountId, array $snapshot): void
     {
-        $this->commands->restoreReporterLinks(
-            $accountId,
-            $this->stringIds($snapshot['report_ids'] ?? []),
-        );
-        $this->commands->restoreHandlerLinks(
-            $accountId,
-            $this->stringIds($snapshot['handled_report_ids'] ?? []),
-        );
+        $this->commands->restoreActorLinks($accountId, [
+            'reporter' => $this->stringIds($snapshot['report_ids'] ?? []),
+            'handler' => $this->stringIds($snapshot['handled_report_ids'] ?? []),
+        ]);
     }
 
     public function afterRestore(string $accountId): void {}

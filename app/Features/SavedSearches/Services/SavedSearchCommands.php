@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches\Services;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Features\SavedSearches\Actions\CreateSavedSearchAction;
 use App\Features\SavedSearches\Actions\DeleteOwnerSavedSearchesAction;
 use App\Features\SavedSearches\Actions\DeleteSavedSearchAction;
@@ -11,7 +12,6 @@ use App\Features\SavedSearches\Actions\RestoreSavedSearchesAction;
 use App\Features\SavedSearches\Actions\UpdateSavedSearchAction;
 use App\Features\SavedSearches\Api\SavedSearchCommands as SavedSearchCommandsContract;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\SavedSearches\Queries\DatabaseSavedSearchReader;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;

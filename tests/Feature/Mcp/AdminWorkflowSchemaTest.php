@@ -55,7 +55,7 @@ it('moderates events through the admin MCP workflow tool', function () {
 
     expect((string) $event->status)->toBe('pending');
 
-    $review = OwnerContext::withOwner(null, fn () => ModerationReview::query()->whereEventId($event->getKey())->latest()->first());
+    $review = OwnerContext::withOwner(null, fn () => ModerationReview::query()->forActionable($event->getMorphClass(), (string) $event->getKey())->latest()->first());
 
     expect($review?->type?->value)->toBe('remoderated');
 });
@@ -572,10 +572,10 @@ it('surfaces space report and inspiration update semantics through admin MCP wri
             ->where('data.schema.fields', function ($fields): bool {
                 $fieldMap = collect($fields)->keyBy('name');
 
-                return data_get($fieldMap->get('entity_type'), 'paired_with') === 'entity_id'
-                    && data_get($fieldMap->get('category'), 'allowed_values_resolved_from') === 'entity_type'
+                return data_get($fieldMap->get('reportable_type'), 'paired_with') === 'reportable_id'
+                    && data_get($fieldMap->get('report_type'), 'allowed_values_resolved_from') === 'reportable_type'
                     && data_get($fieldMap->get('reporter_id'), 'relation') === 'users'
-                    && data_get($fieldMap->get('resolution_note'), 'clear_semantics.explicit_null') === 'clear_to_null'
+                    && data_get($fieldMap->get('resolution'), 'clear_semantics.explicit_null') === 'clear_to_null'
                     && data_get($fieldMap->get('evidence'), 'collection_semantics.explicit_null') === 'preserve_existing_collection'
                     && data_get($fieldMap->get('evidence'), 'raw_http_clear_flag') === 'clear_evidence';
             })

@@ -48,7 +48,7 @@ final class ReportAdminResourceWriter extends AbstractAdminResourceWriter
             'fields' => $this->reportAdmin->fields(),
             'catalogs' => [],
             'conditional_rules' => [
-                ['field' => 'description', 'required_when' => ['category' => ['other']]],
+                ['field' => 'message', 'required_when' => ['report_type' => ['other']]],
             ],
         ];
     }
@@ -92,22 +92,22 @@ final class ReportAdminResourceWriter extends AbstractAdminResourceWriter
     /** @param array<string, mixed> $validated */
     public function storeModel(User $actor, array $validated): Model
     {
-        return $this->saveReport($validated);
+        return $this->saveReport($actor, $validated);
     }
 
     /** @param array<string, mixed> $validated */
     public function updateModel(User $actor, Model $record, array $validated): Model
     {
-        return $this->saveReport($validated, (string) $record->getKey());
+        return $this->saveReport($actor, $validated, (string) $record->getKey());
     }
 
     /** @param array<string, mixed> $validated */
-    private function saveReport(array $validated, ?string $reportId = null): Model
+    private function saveReport(User $actor, array $validated, ?string $reportId = null): Model
     {
-        $snapshot = $this->reportAdmin->save($validated, $reportId);
+        $snapshot = $this->reportAdmin->save($validated, (string) $actor->getKey(), $reportId);
 
         return Report::query()
-            ->with(['entity', 'reporter', 'handler', 'media'])
+            ->with(['reportable', 'reporter', 'reviewedBy', 'media'])
             ->findOrFail($snapshot->id);
     }
 }

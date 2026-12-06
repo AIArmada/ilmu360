@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Queries;
 
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\ContributionProjection;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\Series;
 use App\Features\Prayer\Api\EventPrayerTime;
@@ -52,7 +52,7 @@ final readonly class EventContributionProjection implements ContributionProjecti
                 $this->field('children_allowed', 'boolean'),
                 $this->field('is_muslim_only', 'boolean'),
                 $this->field('event_format', 'string', allowedValues: $this->enumValues(EventFormat::class)),
-                $this->field('visibility', 'string', allowedValues: $this->enumValues(EventVisibility::class)),
+                $this->field('visibility', 'string', allowedValues: EventVisibilityPolicy::values()),
                 $this->field('event_url', 'url'),
                 $this->field('live_url', 'url'),
                 $this->field('recording_url', 'url'),
@@ -109,7 +109,7 @@ final readonly class EventContributionProjection implements ContributionProjecti
             'children_allowed' => ['nullable', 'boolean'],
             'is_muslim_only' => ['nullable', 'boolean'],
             'event_format' => ['sometimes', Rule::in($this->enumValues(EventFormat::class))],
-            'visibility' => ['sometimes', Rule::in($this->enumValues(EventVisibility::class))],
+            'visibility' => ['sometimes', Rule::in(EventVisibilityPolicy::values())],
             'event_url' => ['nullable', 'url', 'max:255'],
             'live_url' => ['nullable', 'url', 'max:255'],
             'recording_url' => ['nullable', 'url', 'max:255'],

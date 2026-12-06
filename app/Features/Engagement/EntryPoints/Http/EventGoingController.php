@@ -3,11 +3,11 @@
 namespace App\Features\Engagement\EntryPoints\Http;
 
 use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Engagement\Api\Data\EventGoingStateData;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventGoingCommands;
 use App\Features\Engagement\EntryPoints\Http\Data\EventEngagementListItemData;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;

@@ -27,7 +27,7 @@ it('lets an event editor author questions for the event and a session', function
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
     $session = $occurrence->sessions()->create([
         'event_id' => $event->getKey(),
@@ -38,7 +38,7 @@ it('lets an event editor author questions for the event and a session', function
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
 
     $component = Livewire::actingAs($organizer)

@@ -64,7 +64,7 @@ class InboxChannel
         $payload = $notification->inAppPayload();
         $family = EnumMapper::toPkgFamily($payload->family);
         $trigger = EnumMapper::toPkgTrigger($payload->trigger);
-        $priority = EnumMapper::toPkgPriority($payload->priority);
+        $priority = $payload->priority;
 
         return OwnerContext::withOwner(null, fn (): NotificationInbox => $this->dispatchAction->handle(
             recipient: $notifiable,

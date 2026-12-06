@@ -16,7 +16,7 @@ it('updates event card engagement through the parent without nested components',
     ]);
     $event = Event::factory()->create([
         'institution_id' => $institution->getKey(),
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'timing_mode' => 'absolute',
         'status' => 'approved',
         'visibility' => 'public',
@@ -73,7 +73,7 @@ it('removes the event from the saved-only listing immediately after unsaving', f
     ]);
     $event = Event::factory()->create([
         'institution_id' => $institution->getKey(),
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'timing_mode' => 'absolute',
         'title' => 'Saved listing regression',
         'status' => 'approved',

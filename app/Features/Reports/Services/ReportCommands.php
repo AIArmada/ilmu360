@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\Services;
 
+use AIArmada\CommerceSupport\Features\Reporting\Actions\DeleteReports;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\ManageReportActorLifecycleAction;
 use App\Features\Reports\Actions\SaveReportAction;
 use App\Features\Reports\Actions\SubmitReportAction;
 use App\Features\Reports\Actions\TriageReportAction;
@@ -15,8 +17,8 @@ use App\Features\Reports\Api\ReportSubjectResolver;
 use App\Features\Reports\Api\SaveReportInput;
 use App\Features\Reports\Api\SubmitReportInput;
 use App\Features\Reports\Api\TriageReportInput;
-use App\Features\Reports\Contracts\ReportLifecycle;
 use App\Features\Reports\Models\Report;
+use App\Models\User;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -25,7 +27,8 @@ final readonly class ReportCommands implements ReportCommandsContract
 {
     public function __construct(
         private ReportReader $reader,
-        private ReportLifecycle $lifecycle,
+        private DeleteReports $deleteReports,
+        private ManageReportActorLifecycleAction $lifecycle,
         private ReportSubjectResolver $reportSubjects,
         private SaveReportAction $saveReportAction,
         private SubmitReportAction $submitReportAction,
@@ -63,7 +66,7 @@ final readonly class ReportCommands implements ReportCommandsContract
             ? Report::query()->findOrFail($input->reportId)
             : null;
 
-        $saved = $this->saveReportAction->handle($input->attributes, $report);
+        $saved = $this->saveReportAction->handle($input->attributes, $input->actorId, $report);
 
         return $this->snapshot($saved);
     }
@@ -82,31 +85,22 @@ final readonly class ReportCommands implements ReportCommandsContract
 
     public function delete(string $reportId): void
     {
-        $report = Str::isUuid($reportId) ? Report::query()->find($reportId) : null;
-
-        if ($report instanceof Report) {
-            $this->lifecycle->delete($report);
-        }
+        $this->deleteReports->execute([$reportId]);
     }
 
-    public function detachReporter(string $reporterId): void
+    public function actorLinks(string $accountId): array
     {
-        $this->lifecycle->detachReporter(new Report, $reporterId);
+        return $this->lifecycle->snapshot(User::query()->findOrFail($accountId));
     }
 
-    public function detachHandler(string $handlerId): void
+    public function detachActor(string $accountId): void
     {
-        $this->lifecycle->detachHandler(new Report, $handlerId);
+        $this->lifecycle->detach(User::query()->findOrFail($accountId));
     }
 
-    public function restoreReporterLinks(string $reporterId, array $reportIds): void
+    public function restoreActorLinks(string $accountId, array $snapshot): void
     {
-        $this->lifecycle->restoreReporterLinks(new Report, $reporterId, $reportIds);
-    }
-
-    public function restoreHandlerLinks(string $handlerId, array $reportIds): void
-    {
-        $this->lifecycle->restoreHandlerLinks(new Report, $handlerId, $reportIds);
+        $this->lifecycle->restore(User::query()->findOrFail($accountId), $snapshot);
     }
 
     private function snapshot(Report $report): ReportSnapshot

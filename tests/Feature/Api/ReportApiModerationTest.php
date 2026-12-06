@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Events\Models\Event;
 use App\Features\References\Models\Reference;
@@ -212,8 +212,8 @@ it('accepts shared reference report categories through the api controller', func
         ->assertCreated();
 
     $this->assertDatabaseHas('reports', [
-        'entity_type' => 'reference',
-        'entity_id' => $reference->id,
+        'reportable_type' => 'reference',
+        'reportable_id' => $reference->id,
         'report_type' => 'fake_reference',
     ]);
 });
@@ -243,8 +243,8 @@ it('stores report evidence uploads through the api controller', function () {
         ->assertJsonPath('data.evidence.0.file_name', fn ($value) => is_string($value) && $value !== '');
 
     $report = Report::query()
-        ->where('entity_type', 'reference')
-        ->where('entity_id', $reference->id)
+        ->where('reportable_type', 'reference')
+        ->where('reportable_id', $reference->id)
         ->firstOrFail();
 
     expect($report->getMedia('evidence'))->toHaveCount(2);

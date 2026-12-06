@@ -4,17 +4,19 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\Actions;
 
+use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
 use App\Features\Events\Api\EventModeration;
 use App\Features\Reports\Api\ReportSubject;
 use App\Features\Reports\Api\ReportSubjectType;
-use App\Features\Reports\Contracts\ReportLifecycle;
 use App\Features\Reports\Models\Report;
+use App\Models\User;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Media\MediaEvidence;
 use App\Platform\Models\MorphModelResolver;
 use App\Shared\Auth\AccountActor;
 use App\Shared\Signals\SignalRecorder;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +35,7 @@ class SubmitReportAction
         private readonly EventModeration $eventModeration,
         private readonly SignalRecorder $signals,
         private readonly MediaCollectionSync $mediaCollectionSync,
-        private readonly ReportLifecycle $lifecycle,
+        private readonly CreateReport $createReport,
         private readonly ResolveReportCategoryOptionsAction $categoryOptions,
     ) {}
 
@@ -66,18 +68,18 @@ class SubmitReportAction
 
         return DB::transaction(function () use ($subject, $reporter, $reporterFingerprint, $category, $description, $request, $evidence): Report {
             $subjectClass = MorphModelResolver::resolve($subject->type->value);
-            $subjectClass::query()->whereKey($subject->id)->lockForUpdate()->firstOrFail();
+            $target = $subjectClass::query()->whereKey($subject->id)->lockForUpdate()->firstOrFail();
 
-            return $this->submitLocked($subject, $reporter, $reporterFingerprint, $category, $description, $request, $evidence);
+            return $this->submitLocked($target, $subject, $reporter, $reporterFingerprint, $category, $description, $request, $evidence);
         });
     }
 
     /** @param array<int, UploadedFile>|null $evidence */
-    private function submitLocked(ReportSubject $subject, ?AccountActor $reporter, string $reporterFingerprint, string $category, ?string $description, ?Request $request, ?array $evidence): Report
+    private function submitLocked(Model $target, ReportSubject $subject, ?AccountActor $reporter, string $reporterFingerprint, string $category, ?string $description, ?Request $request, ?array $evidence): Report
     {
         $existingReport = Report::query()
-            ->where('entity_type', $subject->type->value)
-            ->where('entity_id', $subject->id)
+            ->where('reportable_type', $subject->type->value)
+            ->where('reportable_id', $subject->id)
             ->where(function (Builder $query) use ($reporterFingerprint, $reporter): void {
                 $query->where('reporter_fingerprint', $reporterFingerprint);
 
@@ -94,17 +96,18 @@ class SubmitReportAction
             throw new RuntimeException('duplicate_report');
         }
 
-        $report = new Report;
-        $report->fill([
-            'entity_type' => $subject->type->value,
-            'entity_id' => $subject->id,
-            'category' => $category,
-            'description' => $description,
-            'reporter_id' => $reporter?->actorId(),
-            'reporter_fingerprint' => $reporterFingerprint,
-        ]);
+        $account = $reporter instanceof AccountActor ? User::query()->findOrFail($reporter->actorId()) : null;
+        $report = $this->createReport->execute(
+            $target,
+            $account,
+            ['report_type' => $category, 'message' => $description],
+            reporterFingerprint: $reporterFingerprint,
+        );
 
-        $this->lifecycle->persist($report);
+        if (! $report instanceof Report) {
+            throw new RuntimeException('Expected the configured report model.');
+        }
+
         $this->mediaCollectionSync->syncMultiple($report, $evidence, MediaEvidence::COLLECTION);
 
         $signalRequest = $request ?? request();
@@ -116,10 +119,10 @@ class SubmitReportAction
             actorId: $signalUser instanceof AccountActor ? $signalUser->actorId() : null,
             properties: [
                 'report_id' => (string) $report->getKey(),
-                'entity_type' => (string) $report->entity_type,
-                'entity_id' => (string) $report->entity_id,
-                'category' => (string) $report->category,
-                'status' => (string) $report->getAttribute('status'),
+                'entity_type' => (string) $report->reportable_type,
+                'entity_id' => (string) $report->reportable_id,
+                'category' => (string) $report->report_type,
+                'status' => $report->status->value,
             ],
             request: $signalRequest,
             anonymousId: (string) $report->reporter_fingerprint,
@@ -140,7 +143,7 @@ class SubmitReportAction
             return;
         }
 
-        $this->eventModeration->remoderateIfApproved($subject->id, 'High-risk report: '.$report->category);
+        $this->eventModeration->remoderateIfApproved($subject->id, 'High-risk report: '.$report->report_type);
     }
 
     private function checkEscalationThreshold(ReportSubject $subject): void
@@ -150,8 +153,8 @@ class SubmitReportAction
         }
 
         $recentReportCount = Report::query()
-            ->where('entity_type', $subject->type->value)
-            ->where('entity_id', $subject->id)
+            ->where('reportable_type', $subject->type->value)
+            ->where('reportable_id', $subject->id)
             ->where('created_at', '>=', now()->subDay())
             ->whereNotNull('reporter_fingerprint')
             ->distinct()

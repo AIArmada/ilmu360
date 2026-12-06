@@ -27,5 +27,5 @@ interface ReportAdminContract
     /**
      * @param  array<string, mixed>  $payload
      */
-    public function save(array $payload, ?string $reportId = null): ReportSnapshot;
+    public function save(array $payload, string $actorId, ?string $reportId = null): ReportSnapshot;
 }

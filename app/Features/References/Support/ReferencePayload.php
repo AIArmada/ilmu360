@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\References\Support;
 
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
 

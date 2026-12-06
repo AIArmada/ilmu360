@@ -1,7 +1,7 @@
 <?php
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\Pages\EditInstitution;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\RelationManagers\EventsRelationManager;
@@ -35,7 +35,7 @@ it('renders the institution events relation manager table', function () {
     ]);
     $physicalEvent = Event::factory()->create([
         'institution_id' => $institution->getKey(),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
     ]);
     $unrelatedEvent = Event::factory()->create(['delivery_mode' => EventFormat::Online->value]);
 

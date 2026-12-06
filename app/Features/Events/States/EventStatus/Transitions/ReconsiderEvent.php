@@ -31,7 +31,7 @@ class ReconsiderEvent extends Transition implements HasColor, HasIcon, HasLabel
             app(RecordModerationAction::class)->record([
                 'actionable_type' => $this->event->getMorphClass(),
                 'actionable_id' => $this->event->id,
-                'actioned_by_type' => (new User)->getMorphClass(),
+                'actioned_by_type' => $this->moderator?->getMorphClass(),
                 'actioned_by_id' => $this->moderator?->id,
                 'type' => 'reconsidered',
                 'reason' => 'reconsidered',

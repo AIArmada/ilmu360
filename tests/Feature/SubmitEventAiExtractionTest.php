@@ -1,9 +1,9 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventMediaExtraction;
 use App\Features\Events\Api\EventMediaExtractionResult;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
@@ -42,7 +42,7 @@ it('extracts media data with AI and moves the wizard to review step', function (
                 'custom_time' => '20:30',
                 'end_time' => '22:00',
                 'event_category_ids' => [eventCategoryId('kelas_kursus')],
-                'event_format' => EventFormat::Physical->value,
+                'event_format' => EventFormat::InPerson->value,
                 'visibility' => EventVisibility::Public->value,
                 'gender' => EventGenderRestriction::All->value,
                 'age_group' => [EventAgeGroup::Adults->value],
@@ -69,7 +69,7 @@ it('extracts media data with AI and moves the wizard to review step', function (
         ->assertSet('data.prayer_time', EventPrayerTime::LainWaktu->value)
         ->assertSet('data.custom_time', '20:30')
         ->assertSet('data.event_category_ids', eventCategoryId('kelas_kursus'))
-        ->assertSet('data.event_format', EventFormat::Physical->value)
+        ->assertSet('data.event_format', EventFormat::InPerson->value)
         ->assertSet('data.visibility', EventVisibility::Public->value)
         ->assertSet('data.gender', EventGenderRestriction::All->value)
         ->assertSet('data.age_group', [EventAgeGroup::Adults->value])
@@ -133,7 +133,7 @@ it('extracts uploaded jpeg posters through the real ai pipeline', function () {
                                 'custom_time' => '20:30',
                                 'end_time' => '22:00',
                                 'event_category_ids' => [eventCategoryId('kelas_kursus')],
-                                'event_format' => EventFormat::Physical->value,
+                                'event_format' => EventFormat::InPerson->value,
                                 'visibility' => EventVisibility::Public->value,
                                 'gender' => EventGenderRestriction::All->value,
                                 'age_group' => [EventAgeGroup::Adults->value],

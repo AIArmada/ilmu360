@@ -159,7 +159,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
             return null;
         }
 
-        $existing = Affiliate::query()->withoutOwnerScope()->find($id);
+        $existing = Affiliate::query()->forOwner($user)->find($id);
 
         if ($existing instanceof Affiliate) {
             // A retained live finance/profile row is never overwritten from
@@ -181,9 +181,13 @@ final readonly class ManageShareTrackingAccountLifecycleAction
         // of referral tracking until an explicit authorized fresh activation.
         $attributes['deactivated_at'] ??= now()->toDateTimeString();
 
+        if ((new Affiliate)->newQueryWithoutScopes()->whereKey($id)->exists()) {
+            return null;
+        }
+
         $restoredId = $this->snapshots->restoreProfile($attributes);
 
-        return Affiliate::query()->withoutOwnerScope()->find($restoredId);
+        return Affiliate::query()->forOwner($user)->find($restoredId);
     }
 
     /**
@@ -212,15 +216,15 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 continue;
             }
 
-            [$kind, $existing] = match ($modelClass) {
-                AffiliateLink::class => ['link', AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->find($id)],
-                AffiliateAttribution::class => ['attribution', AffiliateAttribution::query()->withoutOwnerScope()->find($id)],
-                AffiliateTouchpoint::class => ['touchpoint', AffiliateTouchpoint::query()->withoutOwnerScope()->find($id)],
-                AffiliateConversion::class => ['conversion', AffiliateConversion::query()->withoutOwnerScope()->find($id)],
+            $kind = match ($modelClass) {
+                AffiliateLink::class => 'link',
+                AffiliateAttribution::class => 'attribution',
+                AffiliateTouchpoint::class => 'touchpoint',
+                AffiliateConversion::class => 'conversion',
                 default => throw new \LogicException('Unexpected affiliate snapshot model.'),
             };
 
-            if ($existing instanceof Model) {
+            if ((new $modelClass)->newQueryWithoutScopes()->whereKey($id)->exists()) {
                 continue;
             }
 

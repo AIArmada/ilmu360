@@ -2,15 +2,15 @@
 
 namespace App\Features\Identity\Persistence;
 
+use AIArmada\Authz\Features\Authorization\Actions\ManageGlobalRoleLifecycleAction;
+use AIArmada\CommerceSupport\Data\RecordReference;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Identity\Api\AccountLifecycle;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Spatie\DeletedModels\Models\DeletedModel;
-use Spatie\Permission\PermissionRegistrar;
 
 trait HasUserRestoration
 {
@@ -36,6 +36,7 @@ trait HasUserRestoration
                 // Authentication and global authorization remain in Identity.
                 // Feature-specific cleanup is delegated to lifecycle contributors.
                 app(AccountLifecycle::class)->detach((string) $user->getKey());
+                app(ManageGlobalRoleLifecycleAction::class)->detach(new RecordReference($user->getMorphClass(), (string) $user->getKey()));
                 $user->deleteAuthenticationState();
             });
         });
@@ -115,24 +116,24 @@ trait HasUserRestoration
             return;
         }
 
-        $authorization = $snapshot['authorization'] ?? [];
-        $authorization = is_array($authorization) ? $authorization : [];
+        $authorization = $snapshot['authorization'] ?? null;
+
+        if (! is_array($authorization)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Invalid authorization snapshot.');
+        }
         $contributorSnapshot = array_filter($snapshot, is_array(...));
         $accountId = (string) $restoredModel->getKey();
 
         OwnerContext::withOwner(null, function () use ($restoredModel, $contributorSnapshot, $authorization, $accountId): void {
             app(AccountLifecycle::class)->restore($accountId, $contributorSnapshot);
-            $restoredModel->restoreGlobalPermissionRows($authorization);
+            app(ManageGlobalRoleLifecycleAction::class)->restore(new RecordReference($restoredModel->getMorphClass(), $accountId), $authorization);
             app(AccountLifecycle::class)->afterRestore($accountId);
         });
     }
 
     protected function captureDeletedRelationsSnapshot(): void
     {
-        $authorization = [
-            'model_has_roles' => $this->permissionRows(DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))),
-            'model_has_permissions' => $this->permissionRows(DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))),
-        ];
+        $authorization = app(ManageGlobalRoleLifecycleAction::class)->snapshot(new RecordReference($this->getMorphClass(), (string) $this->getKey()));
 
         $this->deletedRelationsSnapshot = app(AccountLifecycle::class)->snapshot((string) $this->getKey()) + [
             'authorization' => $authorization,
@@ -153,83 +154,5 @@ trait HasUserRestoration
             ->delete();
 
         DB::table('oauth_access_tokens')->where('user_id', $this->id)->delete();
-    }
-
-    /**
-     * Global (team-null) authorization rows are conventional Authz state and
-     * remain outside the account lifecycle contributors.
-     *
-     * @param  array<string, mixed>  $snapshot
-     */
-    protected function restoreGlobalPermissionRows(array $snapshot): void
-    {
-        foreach (array_chunk($this->snapshotRows($snapshot, 'model_has_roles'), 100) as $batch) {
-            DB::table((string) (config('permission.table_names.model_has_roles') ?: 'model_has_roles'))->insertOrIgnore($batch);
-        }
-
-        foreach (array_chunk($this->snapshotRows($snapshot, 'model_has_permissions'), 100) as $batch) {
-            DB::table((string) (config('permission.table_names.model_has_permissions') ?: 'model_has_permissions'))->insertOrIgnore($batch);
-        }
-
-        app(PermissionRegistrar::class)->forgetCachedPermissions();
-    }
-
-    /**
-     * @param  array<string, mixed>  $snapshot
-     * @return list<array<string, mixed>>
-     */
-    private function snapshotRows(array $snapshot, string $key): array
-    {
-        $rows = $snapshot[$key] ?? [];
-
-        if (! is_array($rows)) {
-            return [];
-        }
-
-        $modelKey = $this->permissionModelKeyName();
-        $teamKey = $this->permissionTeamKey();
-        $accountId = (string) $this->getKey();
-        $morphType = $this->getMorphClass();
-
-        return array_values(array_filter($rows, static fn (mixed $row): bool => is_array($row)
-            && ($row[$modelKey] ?? null) === $accountId
-            && ($row['model_type'] ?? null) === $morphType
-            && array_key_exists($teamKey, $row)
-            && $row[$teamKey] === null));
-    }
-
-    /**
-     * Global (team-null) authorization rows only.
-     *
-     * Team-scoped role and permission rows are restored by the Membership
-     * account lifecycle contributor; the conventional Authz path keeps the
-     * application-wide rows.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function permissionRows(QueryBuilder $query): array
-    {
-        $rows = $query
-            ->where($this->permissionModelKeyName(), $this->getKey())
-            ->where('model_type', $this->getMorphClass())
-            ->whereNull($this->permissionTeamKey())
-            ->get()
-            ->all();
-
-        return array_values(array_map(get_object_vars(...), $rows));
-    }
-
-    private function permissionModelKeyName(): string
-    {
-        $key = config('permission.column_names.model_morph_key');
-
-        return is_string($key) && $key !== '' ? $key : 'model_id';
-    }
-
-    private function permissionTeamKey(): string
-    {
-        $key = config('permission.column_names.team_foreign_key');
-
-        return is_string($key) && $key !== '' ? $key : 'team_id';
     }
 }

@@ -1,8 +1,8 @@
 <?php
 
+use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Events\Api\Enums\EventChangeType;
 use App\Features\Events\Api\EventChangeSeverity;

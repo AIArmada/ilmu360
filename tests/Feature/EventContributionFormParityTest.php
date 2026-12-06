@@ -64,7 +64,7 @@ function eventParityEvent(): Event
         'visibility' => 'public',
         'published_at' => now()->subMinute(),
         'event_category_ids' => [eventCategoryId('komuniti_kebajikan')],
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'institution_id' => $institution->id,
         'starts_at' => now()->addDays(4)->setTime(20, 0),
         'ends_at' => now()->addDays(4)->setTime(22, 0),
@@ -89,7 +89,7 @@ it('keeps event fields, order and required rules aligned between create and upda
 
     $create = Livewire::actingAs($user)->test(Create::class)
         ->set('data.event_category_ids', eventCategoryId('komuniti_kebajikan'))
-        ->set('data.event_format', 'physical')
+        ->set('data.event_format', 'in_person')
         ->set('data.primary_organizer_kind', 'institution')
         ->set('data.primary_organizer_institution_id', $event->institution_id)
         ->set('data.location_same_as_institution', true)

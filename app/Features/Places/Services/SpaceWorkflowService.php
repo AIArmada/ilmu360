@@ -4,54 +4,46 @@ declare(strict_types=1);
 
 namespace App\Features\Places\Services;
 
-use App\Features\Places\Actions\Spaces\DeleteSpaceAction;
+use AIArmada\Events\Features\Venues\Actions\ManageVenueSpaceAction;
 use App\Features\Places\Actions\Spaces\SaveSpaceAction;
 use App\Features\Places\Api\SpaceWorkflow;
 use App\Features\Places\Models\Space;
-use Illuminate\Database\Eloquent\Model;
-use RuntimeException;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Str;
 
-/**
- * Implements the space workflow through named Directory actions.
- */
 final readonly class SpaceWorkflowService implements SpaceWorkflow
 {
     public function __construct(
         private SaveSpaceAction $saveSpace,
-        private DeleteSpaceAction $deleteSpace,
+        private ManageVenueSpaceAction $manageVenueSpace,
     ) {}
 
-    public function saveFromAdmin(array $payload, ?string $spaceId = null): string
+    public function saveFromAdmin(array $payload, string $actorId, ?string $spaceId = null): string
     {
-        $space = $spaceId !== null ? $this->space($spaceId) : null;
+        $actor = $this->resolveActor($actorId);
+        $space = $spaceId !== null ? Space::query()->findOrFail($spaceId) : null;
 
-        return (string) $this->saveSpace->handle($payload, $space)->getKey();
+        return (string) $this->saveSpace->handle($actor, $payload, $space)->getKey();
     }
 
-    public function delete(array $spaceIds): int
+    public function delete(array $spaceIds, string $actorId): int
     {
-        $deleted = 0;
-
-        foreach (Space::query()->whereKey($spaceIds)->get() as $space) {
-            if (! $space instanceof Model) {
-                continue;
-            }
-
-            $this->deleteSpace->handle($space);
-            $deleted++;
-        }
-
-        return $deleted;
+        return $this->manageVenueSpace->deleteMany($spaceIds, $this->resolveActor($actorId));
     }
 
-    private function space(string $spaceId): Model
+    private function resolveActor(string $actorId): User
     {
-        $space = Space::query()->find($spaceId);
-
-        if (! $space instanceof Model) {
-            throw new RuntimeException("Space [{$spaceId}] was not found.");
+        if (! Str::isUuid($actorId)) {
+            throw new AuthorizationException;
         }
 
-        return $space;
+        $actor = User::query()->find($actorId);
+
+        if (! $actor instanceof User) {
+            throw new AuthorizationException;
+        }
+
+        return $actor;
     }
 }

@@ -10,6 +10,7 @@ use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Support\ReportModerationActions;
 use App\Features\Reports\Models\Report;
 use Filament\Actions\DeleteAction;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -25,7 +26,7 @@ class EditReport extends EditRecord
             throw new \RuntimeException('Expected Filament record to be a Report instance.');
         }
 
-        return app(SaveReportAction::class)->handle($data, $record);
+        return app(SaveReportAction::class)->handle($data, (string) Filament::auth()->id(), $record);
     }
 
     #[\Override]

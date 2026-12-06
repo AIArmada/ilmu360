@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects;
 
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages\CreateSlugRedirect;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages\EditSlugRedirect;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Pages\ListSlugRedirects;
@@ -11,7 +12,6 @@ use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Page
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Schemas\SlugRedirectForm;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Schemas\SlugRedirectInfolist;
 use App\Features\SlugRedirects\EntryPoints\Filament\Resources\SlugRedirects\Tables\SlugRedirectsTable;
-use App\Features\SlugRedirects\Models\SlugRedirect;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;

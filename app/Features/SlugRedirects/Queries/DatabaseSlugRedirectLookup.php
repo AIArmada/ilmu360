@@ -1,20 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\SlugRedirects\Queries;
 
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\ResolveSlugRedirectAction;
 use App\Features\SlugRedirects\Api\SlugRedirectLookup;
 use App\Features\SlugRedirects\Api\SlugRedirectMatch;
-use App\Features\SlugRedirects\Models\SlugRedirect;
+use InvalidArgumentException;
 
-final class DatabaseSlugRedirectLookup implements SlugRedirectLookup
+final readonly class DatabaseSlugRedirectLookup implements SlugRedirectLookup
 {
+    public function __construct(private ResolveSlugRedirectAction $reader) {}
+
     public function findBySourcePath(string $sourcePath): ?SlugRedirectMatch
     {
-        $slugRedirect = SlugRedirect::query()
-            ->where('source_path', $sourcePath)
-            ->first(['id', 'redirectable_type', 'redirectable_id']);
+        try {
+            $slugRedirect = $this->reader->execute($sourcePath);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
 
-        if (! $slugRedirect instanceof SlugRedirect) {
+        if (! $slugRedirect instanceof \AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect) {
             return null;
         }
 

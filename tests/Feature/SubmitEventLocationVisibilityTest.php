@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -8,8 +8,8 @@ use Livewire\Livewire;
 
 test('can switch between all event formats on the public form', function () {
     Livewire::test(Create::class)
-        ->set('data.event_format', EventFormat::Physical->value)
-        ->assertSet('data.event_format', EventFormat::Physical->value)
+        ->set('data.event_format', EventFormat::InPerson->value)
+        ->assertSet('data.event_format', EventFormat::InPerson->value)
         ->set('data.event_format', EventFormat::Online->value)
         ->assertSet('data.event_format', EventFormat::Online->value)
         ->set('data.event_format', EventFormat::Hybrid->value)
@@ -29,7 +29,7 @@ test('community event type forces physical format', function () {
     Livewire::test(Create::class)
         ->set('data.event_format', EventFormat::Online->value)
         ->set('data.event_category_ids', eventCategoryId('komuniti_kebajikan'))
-        ->assertSet('data.event_format', EventFormat::Physical->value);
+        ->assertSet('data.event_format', EventFormat::InPerson->value);
 });
 
 test('non-community event type does not force physical format', function () {

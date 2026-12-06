@@ -17,7 +17,7 @@ interface SpaceWorkflow
      *
      * @param  array<string, mixed>  $payload
      */
-    public function saveFromAdmin(array $payload, ?string $spaceId = null): string;
+    public function saveFromAdmin(array $payload, string $actorId, ?string $spaceId = null): string;
 
     /**
      * Delete spaces through the owning feature; returns the deleted count.
@@ -26,5 +26,5 @@ interface SpaceWorkflow
      *
      * @param  list<string>  $spaceIds
      */
-    public function delete(array $spaceIds): int;
+    public function delete(array $spaceIds, string $actorId): int;
 }

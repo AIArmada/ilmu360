@@ -18,10 +18,12 @@ use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudApi;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Checkout\Models\CheckoutSession;
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Commerce\EntryPoints\Checkout\CreateEventRegistrationsStep;
@@ -42,11 +44,9 @@ use App\Features\Registration\Actions\RecordEventParticipantCheckInAction;
 use App\Features\Registration\Actions\UpdateEventParticipantAttendanceAction;
 use App\Features\Registration\Api\AdmissionCheckout;
 use App\Features\Registration\Api\AdmissionRegistration;
-use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
 use App\Features\ShareTracking\Api\Enums\ShareSubjectType;
 use App\Features\ShareTracking\Api\ParticipationOutcomeReversals;
@@ -343,7 +343,7 @@ it('inherits registration provenance for staff check-in and reverses on attendan
     app(UpdateEventParticipantAttendanceAction::class)->handle(
         (string) $event->getKey(),
         (string) $participant->getKey(),
-        EventAttendanceStatus::DidNotAttend->value,
+        ParticipantAttendanceStatus::DidNotAttend->value,
         (string) $staff->getKey(),
     );
 
@@ -356,7 +356,7 @@ it('inherits registration provenance for staff check-in and reverses on attendan
     app(UpdateEventParticipantAttendanceAction::class)->handle(
         (string) $event->getKey(),
         (string) $participant->getKey(),
-        EventAttendanceStatus::Attended->value,
+        ParticipantAttendanceStatus::Attended->value,
         (string) $staff->getKey(),
     );
 

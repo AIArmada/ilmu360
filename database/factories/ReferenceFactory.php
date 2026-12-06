@@ -2,8 +2,8 @@
 
 namespace Database\Factories;
 
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Persons\Models\Person;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -50,7 +50,7 @@ class ReferenceFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'type' => ReferenceType::Book->value,
             'record_kind' => 'part',
-            'part_type' => $type ?? 'jilid',
+            'part_type' => $type ?? 'volume',
             'part_number' => fake()->randomDigitNotNull(),
             'part_label' => null,
         ]);

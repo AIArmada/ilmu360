@@ -1,9 +1,9 @@
 <?php
 
 use AIArmada\Communications\Enums\NotificationFamily as PackageNotificationFamily;
+use AIArmada\Communications\Enums\NotificationPriority;
 use App\Features\Communications\Api\InAppNotificationPayload;
 use App\Features\Communications\Api\NotificationFamily;
-use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTrigger;
 use App\Features\Communications\Notifications\InAppNotification;
 use App\Features\Communications\Support\Normalization\EnumMapper;
@@ -22,7 +22,7 @@ it('writes to notification_inboxes when InApp notification is sent', function ()
         pendingNotificationId: (string) Str::uuid(),
         family: NotificationFamily::EventUpdates,
         trigger: NotificationTrigger::EventApproved,
-        priority: NotificationPriority::Medium,
+        priority: NotificationPriority::Normal,
         title: 'Inbox Test Title',
         body: 'Inbox Test Body',
         occurredAt: now()->toIso8601String(),

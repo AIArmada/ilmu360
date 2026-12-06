@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Laravel\Sanctum\Sanctum;
 
 it('lists only searches with the authenticated user owner type and identity', function (): void {
     $user = User::factory()->create();
-    $ownedSearch = SavedSearch::factory()->create(['user_id' => $user->id]);
-    SavedSearch::factory()->create([
+    $ownedSearch = SavedSearchFactory::new()->create(['user_id' => $user->id]);
+    SavedSearchFactory::new()->create([
         'user_type' => 'institution',
         'user_id' => $user->id,
     ]);
@@ -29,7 +29,7 @@ it('returns 403 for a different owner type with the authenticated user UUID with
     array $payload,
 ): void {
     $user = User::factory()->create();
-    $foreignSearch = SavedSearch::factory()->create([
+    $foreignSearch = SavedSearchFactory::new()->create([
         'user_type' => 'institution',
         'user_id' => $user->id,
         'name' => 'Protected search',
