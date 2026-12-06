@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Submission;
 
 use AIArmada\Events\Data\EventFormat;
-use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Data\EventTimeExpressionWrite;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
@@ -156,6 +156,7 @@ final readonly class PersistSessionSubmissionAction
                 offsetMinutes: abs($offset),
                 displayLabel: $submission->prayerDisplayText,
                 resolverClass: (string) config('events.time_expressions.resolver'),
+                resolvedStartsAt: $submission->startsAt,
                 metadata: [
                     'prayer' => array_filter([
                         'source' => $submission->prayerSource ?? HardcodedPrayerFallback::SOURCE,
@@ -169,7 +170,6 @@ final readonly class PersistSessionSubmissionAction
                         'institution_id' => $submission->targetInstitutionId,
                     ], static fn (mixed $value): bool => $value !== null),
                 ],
-                resolvedStartsAt: $submission->startsAt,
             ));
         }
 

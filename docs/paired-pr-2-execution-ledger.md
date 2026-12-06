@@ -18,3 +18,5 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - W4-I1: host managed notification delivery now delegates adoption/redrive, snapshot, cancellation and external resolution to Commerce ManagedNotificationLifecycle. Local account resolution, message construction, staff/system authorization and host audit key remain here. Existing host DTOs remain distinct API boundary mappings for consumers. Commerce pin 4e3421664d7c5f9ea21174cf7f042feca2e98888. Tests and exact-head CI pending.
 
 - W5-I2: staff participant check-in now authorizes locally, delegates exact-scope identity, absence correction and check-in to Commerce RecordParticipantCheckInAction, records ShareTracking attribution only for created results in the same event transaction. Self check-in uses actual event connection and root lock, consumes typed attendance result without redundant model reread. Pin 95757f725628c049486e833885ded3bc915c4b0f. Targeted regressions and CI pending.
+
+- CI remediation: applied actual Rector/PHPStan/Pint findings from run 47690771761; no suppression or workflow changes. Full rerun required.

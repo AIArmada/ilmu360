@@ -94,7 +94,7 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
 
     private function toHostSnapshot(?PackageSnapshot $snapshot): ?ManagedCommunicationSnapshot
     {
-        return $snapshot === null ? null : new ManagedCommunicationSnapshot(
+        return $snapshot instanceof PackageSnapshot ? new ManagedCommunicationSnapshot(
             communicationId: $snapshot->communicationId,
             queuedAt: $snapshot->queuedAt,
             channelStatuses: $snapshot->channelStatuses,
@@ -102,7 +102,7 @@ final readonly class ManagedNotificationDeliveryService implements ManagedNotifi
             hasInFlight: $snapshot->hasInFlight,
             hasAmbiguous: $snapshot->hasAmbiguous,
             allPreSend: $snapshot->allPreSend,
-        );
+        ) : null;
     }
 
     private function assertActor(string $actorType, ?string $actorId, string $actorRole): void

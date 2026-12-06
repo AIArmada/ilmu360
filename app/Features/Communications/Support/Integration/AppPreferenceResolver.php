@@ -9,6 +9,7 @@ use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
 use AIArmada\Communications\Features\RecipientRouting\Queries\ReadRecipientPreferences;
 use App\Features\Communications\Api\NotificationChannel;
+use App\Features\Communications\Api\NotificationFamily as AppNotificationFamily;
 use App\Features\Communications\Api\NotificationRuleScope;
 use App\Features\Communications\Support\Normalization\EnumMapper;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +37,7 @@ class AppPreferenceResolver implements PreferenceResolver
         $appFamily = $family === null ? null : EnumMapper::toAppFamily($family);
         $keys = [new RecipientPreferenceKey];
 
-        if ($appFamily !== null) {
+        if ($appFamily instanceof AppNotificationFamily) {
             $keys[] = new RecipientPreferenceKey(scopeType: NotificationRuleScope::Family->value, scopeKey: $appFamily->value);
         }
 
@@ -53,7 +54,7 @@ class AppPreferenceResolver implements PreferenceResolver
             return false;
         }
 
-        return $appFamily === null || ($settings[1]?->enabledAt ?? null) !== null;
+        return ! $appFamily instanceof AppNotificationFamily || ($settings[1]->enabledAt ?? null) !== null;
     }
 
     public function isOptedIn(
@@ -76,6 +77,6 @@ class AppPreferenceResolver implements PreferenceResolver
 
     private function mapChannel(string $channel): string
     {
-        return NotificationChannel::fromPackagePreferenceChannel($channel)?->value ?? $channel;
+        return NotificationChannel::fromPackagePreferenceChannel($channel)->value ?? $channel;
     }
 }

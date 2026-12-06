@@ -6,8 +6,8 @@ namespace App\Features\Events\Actions\Submission;
 
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
-use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Data\EventTimeExpressionWrite;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;

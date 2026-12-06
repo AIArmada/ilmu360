@@ -63,8 +63,8 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
 
         $user = $userClass::query()->findOrFail($userId);
 
-        /** @var array{status: 'created'|'duplicate', checkin_id: string} $resultData */
         $connection = $event->getConnection();
+        /** @var array{status: 'created'|'duplicate', checkin_id: string} $resultData */
         $resultData = $connection->transaction(function () use ($event, $user, $registrationId, $method, $request): array {
             EventWriteGuard::findOrFail($event, lockForUpdate: true);
             $state = $this->attendanceState->forUser((string) $event->getKey(), (string) $user->getKey());
