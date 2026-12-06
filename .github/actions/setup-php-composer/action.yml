@@ -87,7 +87,7 @@ runs:
         php-version: ${{ inputs.php-version }}
         extensions: ${{ inputs.extensions }}
         coverage: ${{ inputs.coverage }}
-        ini-values: memory_limit=-1, opcache.enable_cli=1
+        ini-values: memory_limit=-1
         tools: composer:v2
 
     - name: Verify licensed dependency cache exclusions

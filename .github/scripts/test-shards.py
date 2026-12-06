@@ -13,7 +13,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 SHARDS = 10
-REAL_DRIVER_SHARDS = 1
+REAL_DRIVER_SHARDS = 2
 
 
 RENDERER_PATTERN = re.compile(r"pango|share[._ -]?cards?|renderShareCard|cardUrl\s*\(", re.IGNORECASE)
@@ -239,6 +239,9 @@ def worker_configuration(source, destination, token, database, premigrated_seede
     settings = root.find("php")
     if settings is None:
         raise ValueError("Missing PHPUnit environment configuration")
+    ini_matches = [entry for entry in settings.findall("ini") if entry.get("name") == "memory_limit"]
+    ini_entry = ini_matches[0] if ini_matches else ET.SubElement(settings, "ini", {"name": "memory_limit"})
+    ini_entry.set("value", "1G")
     values = {
         "DB_DATABASE": database,
         "ILMU360_CI_WORKER_DATABASE": database,
@@ -530,7 +533,7 @@ def self_test():
     assert RENDERER_PATTERN.search("share_card_url")
     assert RENDERER_PATTERN.search("PangoShareCardRenderer")
     assert not RENDERER_PATTERN.search("ShareTracking")
-    assert SHARDS == 10 and REAL_DRIVER_SHARDS == 1
+    assert SHARDS == 10 and REAL_DRIVER_SHARDS == 2
     for marker in ("RealDriverFixture", "RewardFinanceWorkerDb", "ILMU360_PG19_BIN_DIR",
                    "ShareMetricRaceHarness", "Wp1RealDriverHarness", "Wp2RealDriverHarness",
                    "Wp3RealDriverHarness", "CommittedShareLateArrivalWorker"):
@@ -615,6 +618,7 @@ def self_test():
         parsed = ET.parse(config).getroot()
         assert parsed.get("recordTestRunHistory") == "false"
         assert "cacheResult" not in parsed.attrib
+        assert parsed.find("./php/ini[@name='memory_limit']").get("value") == "1G"
         assert parsed.find("./php/env[@name='DB_DATABASE']").get("value") == "ilmu360_test_test_12"
         assert parsed.find("./php/server[@name='TEST_TOKEN']").get("value") == "12"
         assert parsed.find("./php/server[@name='ILMU360_CI_WORKER_DATABASE']").get("value") == "ilmu360_test_test_12"
@@ -666,7 +670,8 @@ def main():
         workers = worker_count(renderer, cpus)
         print(f"Running {len(renderer)} renderer-related files with {workers} worker(s): {renderer}", flush=True)
         if workers > 1 and os.environ.get("POSTGRES_CONTAINER"):
-            weights = estimates(renderer, seed_timings(), {})
+            measured = read_timings(os.environ.get("SHARD_TIMINGS_FILE", ""))
+            weights = estimates(renderer, seed_timings(), measured)
             sys.exit(run_workers(renderer, weights, workers, destination=destination, use_template=True, write_metrics=False))
         args = ["vendor/bin/pest", "--no-tia", "--compact"]
         if destination is not None:
@@ -679,7 +684,8 @@ def main():
             workers = worker_count(selected, cpus)
             print(f"Running {len(selected)} focused integration files with {workers} worker(s) on {cpus} CPUs", flush=True)
             if workers > 1 and os.environ.get("POSTGRES_CONTAINER"):
-                weights = estimates(selected, seed_timings(), {})
+                measured = read_timings(os.environ.get("SHARD_TIMINGS_FILE", ""))
+                weights = estimates(selected, seed_timings(), measured)
                 sys.exit(run_workers(selected, weights, workers, destination=None, use_template=True, write_metrics=False))
             args = ["vendor/bin/pest", "--no-tia", "--compact"]
             os.execv(args[0], args + selected)

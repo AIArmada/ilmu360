@@ -534,7 +534,18 @@ jobs:
         if: >-
           github.event_name == 'pull_request'
           && needs.changes.outputs.full-suite == 'false'
-        run: bash .github/scripts/setup-postgres19-fixture.sh
+        run: |
+          bash .github/scripts/setup-postgres19-fixture.sh
+          mkdir -p storage/framework/testing/real-driver-pg19
+          sudo mount -t tmpfs -o size=2g,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs storage/framework/testing/real-driver-pg19
+
+      - name: Restore historical test timings
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ilmu360-shard-timings.json
+          key: ilmu360-shard-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ilmu360-shard-timings-v1-
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
@@ -582,6 +593,7 @@ jobs:
         env:
           ILMU360_TEST_REDIS: '0'
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          SHARD_TIMINGS_FILE: ${{ runner.temp }}/ilmu360-shard-timings.json
         run: python3 .github/scripts/test-shards.py renderer "$RUNNER_TEMP/renderer-junit.xml"
 
       - name: Verify test harness isolation and guarded tiers
@@ -595,6 +607,7 @@ jobs:
           && needs.changes.outputs.full-suite == 'false'
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          SHARD_TIMINGS_FILE: ${{ runner.temp }}/ilmu360-shard-timings.json
         run: |
           python3 .github/scripts/test-shards.py focused \
             tests/Feature/TicketingConfigTest.php \
@@ -839,7 +852,6 @@ jobs:
           retention-days: 7
 
   real-driver-tests:
-    name: Pest real-driver (PHP 8.5)
     needs: [changes, dependencies]
     if: >-
       always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
@@ -870,6 +882,11 @@ jobs:
       DB_DATABASE: ilmu360_test
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: Pest real-driver (PHP 8.5) - Shard ${{ matrix.shard }}/2
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -881,8 +898,11 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
-      - name: Provision PostgreSQL 19 isolated fixture binaries
-        run: bash .github/scripts/setup-postgres19-fixture.sh
+      - name: Provision PostgreSQL 19 isolated fixture binaries and RAM-backed fixture directory
+        run: |
+          bash .github/scripts/setup-postgres19-fixture.sh
+          mkdir -p storage/framework/testing/real-driver-pg19
+          sudo mount -t tmpfs -o size=2g,mode=0700,uid="$(id -u)",gid="$(id -g)" tmpfs storage/framework/testing/real-driver-pg19
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
@@ -892,14 +912,15 @@ jobs:
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
 
-      - name: Run real-driver Pest suite
+      - name: Run balanced real-driver Pest shard
         env:
+          TEST_SHARD: ${{ matrix.shard }}
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
           REAL_DRIVER_SHARD_PLAN: ${{ needs.changes.outputs.real-driver-shard-plan }}
         run: |
           start=$SECONDS
           status=0
-          python3 .github/scripts/test-shards.py run-real-driver 1 "$RUNNER_TEMP/pest-results.xml" || status=$?
+          python3 .github/scripts/test-shards.py run-real-driver "$TEST_SHARD" "$RUNNER_TEMP/pest-results.xml" || status=$?
           printf '\n- Elapsed: %s seconds\n- Exit code: %s\n' "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
@@ -908,7 +929,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: pest-timing-rd-1
+          name: pest-timing-rd-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/pest-results.xml
             ${{ runner.temp }}/pest-worker-metrics.json
@@ -1094,7 +1115,7 @@ jobs:
   shard-timings:
     name: Refresh historical test timings
     needs: [changes, tests, real-driver-tests]
-    if: needs.tests.result == 'success' && needs.real-driver-tests.result == 'success'
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.tests.result == 'success' && needs.real-driver-tests.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
