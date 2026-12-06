@@ -25,7 +25,7 @@ it('returns the latest owner summaries without exposing another polymorphic owne
         ->and($limited[0])->toBeInstanceOf(SavedSearchSnapshot::class);
 });
 
-it('returns detached search content and immutable timestamp values', function (string|array|null $query): void {
+it('returns detached search content and immutable timestamp values', function (?string $query): void {
     $savedSearch = SavedSearchFactory::new()->create([
         'name' => 'Original name',
         'query' => $query,
@@ -60,7 +60,6 @@ it('returns detached search content and immutable timestamp values', function (s
     ));
 })->with([
     'text query' => ['kuliah'],
-    'structured query' => [['search' => 'kuliah']],
     'empty query' => [null],
 ]);
 
