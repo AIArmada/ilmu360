@@ -2,8 +2,8 @@
 
 use App\Features\Events\Actions\Submission\PersistOccurrenceSubmissionAction;
 use App\Features\Events\Actions\Submission\ValidatedEventSubmission;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;

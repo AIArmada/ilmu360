@@ -23,10 +23,10 @@ use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\Models\Event;
@@ -373,7 +373,7 @@ it('filters admin event records by explicit query parameters', function () {
     $approvedPhysicalEvent = Event::factory()->create([
         'title' => 'Admin API Approved Physical Event',
         'status' => 'approved',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'visibility' => EventVisibility::Private,
         'event_category_ids' => [eventCategoryId('forum_diskusi')],
     ]);
@@ -458,7 +458,7 @@ it('allows admin api event create payload to control initial workflow status', f
         'event_date' => '2026-05-09',
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'timezone' => 'Asia/Kuala_Lumpur',
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -738,7 +738,7 @@ it('returns autofill hints and conditional requirements in admin api dry runs', 
         ->assertJsonPath('error.details.feedback.validate_only', true)
         ->assertJsonPath('error.details.feedback.apply_defaults', true)
         ->assertJsonPath('error.details.feedback.normalized_payload.timezone', 'Asia/Kuala_Lumpur')
-        ->assertJsonPath('error.details.feedback.normalized_payload.event_format', EventFormat::Physical->value)
+        ->assertJsonPath('error.details.feedback.normalized_payload.event_format', EventFormat::InPerson->value)
         ->assertJsonPath('error.details.feedback.normalized_payload.prayer_time', EventPrayerTime::LainWaktu->value)
         ->assertJsonPath('error.details.feedback.issues.0.field', 'custom_time')
         ->assertJsonPath('error.details.feedback.issues.0.required_because.prayer_time', EventPrayerTime::LainWaktu->value);
@@ -802,9 +802,9 @@ it('returns structured enum suggestions for admin api validation errors', functi
 
     expect($issue)
         ->toBeArray()
-        ->and($issue['closest_valid_value'] ?? null)->toBe(EventFormat::Physical->value)
-        ->and($issue['suggested'] ?? null)->toBe(EventFormat::Physical->value)
-        ->and(data_get($issue, 'allowed_values.0'))->toBe(EventFormat::Physical->value);
+        ->and($issue['closest_valid_value'] ?? null)->toBe(EventFormat::InPerson->value)
+        ->and($issue['suggested'] ?? null)->toBe(EventFormat::InPerson->value)
+        ->and(data_get($issue, 'allowed_values.0'))->toBe(EventFormat::InPerson->value);
 });
 
 it('returns retryable remediation details for validate-only admin api update validation failures', function () {

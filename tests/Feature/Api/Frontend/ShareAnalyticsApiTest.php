@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;

@@ -7,8 +7,8 @@ use App\Features\Contributions\EntryPoints\Mcp\Tools\AdminGetContributionRequest
 use App\Features\Contributions\EntryPoints\Mcp\Tools\AdminReviewContributionRequestTool;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminGetEventModerationSchemaTool;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminModerateEventTool;
 use App\Features\Events\Models\Event;
@@ -76,7 +76,7 @@ it('keeps admin api and admin mcp event filter results aligned', function () {
     Event::factory()->create([
         'title' => 'Admin Parity Wrong Format Event',
         'status' => 'approved',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'visibility' => EventVisibility::Public,
     ]);
 

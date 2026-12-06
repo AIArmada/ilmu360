@@ -15,9 +15,9 @@ use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
@@ -521,7 +521,7 @@ it('normalizes event update context to public organizer values and exposes looku
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'gender' => 'all',
         'age_group' => ['all_ages'],
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'visibility' => 'public',
         'starts_at' => $startsAt,
         'ends_at' => $endsAt,
@@ -1223,7 +1223,7 @@ it('maps public event organizer values back to persistence classes during direct
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'gender' => 'all',
         'age_group' => ['all_ages'],
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'visibility' => 'public',
     ]);
 
@@ -3448,7 +3448,7 @@ it('submits events with media through the frontend api', function () {
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'selepas_maghrib',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],
@@ -3489,7 +3489,7 @@ it('rejects frontend event submission cover and poster uploads with invalid aspe
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'selepas_maghrib',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],
@@ -3528,7 +3528,7 @@ it('requires explicit country input and resolves the frontend event timezone', f
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'lain_waktu',
         'custom_time' => '20:15',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],
@@ -3575,7 +3575,7 @@ it('accepts any valid submission country uuid for frontend event submissions', f
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'selepas_maghrib',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],
@@ -3630,7 +3630,7 @@ it('requires guest event submissions to include email or phone', function () {
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'selepas_maghrib',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],
@@ -3688,7 +3688,7 @@ it('requires a physical location for person-organized physical event submissions
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'selepas_maghrib',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],
@@ -3978,7 +3978,7 @@ it('mirrors the public person page payload for app clients', function () {
         'title' => 'Majlis API Lepas',
         'status' => 'approved',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'institution_id' => $institution->id,
         'default_venue_id' => $venue->id,
         'starts_at' => now()->subDays(2)->setTime(20, 0),
@@ -3995,7 +3995,7 @@ it('mirrors the public person page payload for app clients', function () {
         'title' => 'Forum API Moderator',
         'status' => 'approved',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'institution_id' => $institution->id,
         'default_venue_id' => $venue->id,
         'starts_at' => now()->addWeek()->setTime(20, 0),
@@ -4035,7 +4035,7 @@ it('mirrors the public person page payload for app clients', function () {
         ->and($response->json('data.upcoming_events.0.reference_study_subtitle'))->toBe('Kitab API')
         ->and($response->json('data.upcoming_events.0.event_categories.0.name'))->toBe('Kuliah / Ceramah')
         ->and($response->json('data.upcoming_events.0.event_format'))->toBe('hybrid')
-        ->and($response->json('data.upcoming_events.0.event_format_label'))->toBe(EventFormat::Hybrid->getLabel())
+        ->and($response->json('data.upcoming_events.0.event_format_label'))->toBe(\App\Features\Events\Api\EventFormatPresenter::label(EventFormat::Hybrid))
         ->and($response->json('data.upcoming_events.0.timing_display'))->not->toBeEmpty()
         ->and($response->json('data.upcoming_events.0.location'))->toBe('Dewan Seri API, Mentakab, Temerloh, Pahang')
         ->and($response->json('data.upcoming_events.0.is_remote'))->toBeTrue()

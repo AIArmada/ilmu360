@@ -1,7 +1,7 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\RegistrationScope;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -26,7 +26,7 @@ it('creates an advanced event with an institution primary organizer', function (
         'program_ends_at' => now()->addDays(7)->addHours(2)->format('Y-m-d H:i:s'),
         'primary_organizer_id' => (string) $institution->getKey(),
         'default_event_category_ids' => [eventCategoryId('lain_lain')],
-        'default_event_format' => EventFormat::Physical->value,
+        'default_event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'registration_required' => false,
         'registration_mode' => RegistrationScope::Event->value,
@@ -64,7 +64,7 @@ it('creates an advanced event with a person primary organizer', function () {
         'primary_organizer_id' => (string) $person->getKey(),
         'location_institution_id' => (string) $institution->getKey(),
         'default_event_category_ids' => [eventCategoryId('lain_lain')],
-        'default_event_format' => EventFormat::Physical->value,
+        'default_event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'registration_required' => false,
         'registration_mode' => RegistrationScope::Event->value,
@@ -97,7 +97,7 @@ it('rejects advanced event creation with invalid primary organizer', function ()
         'program_ends_at' => now()->addDays(7)->addHours(2)->format('Y-m-d H:i:s'),
         'primary_organizer_id' => (string) Str::uuid(),
         'default_event_category_ids' => [eventCategoryId('lain_lain')],
-        'default_event_format' => EventFormat::Physical->value,
+        'default_event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'registration_required' => false,
         'registration_mode' => RegistrationScope::Event->value,
