@@ -147,7 +147,7 @@ def worker_configuration(source, destination, token, database):
     ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
     tree = ET.parse(source)
     root = tree.getroot()
-    root.set("cacheResult", "false")
+    root.set("recordTestRunHistory", "false")
     root.set("cacheDirectory", f".phpunit.cache/worker_{token}")
     settings = root.find("php")
     if settings is None:
@@ -302,6 +302,8 @@ def self_test():
         config = Path(directory) / "worker.xml"
         worker_configuration(source, config, 12, "ilmu360_test_test_12")
         parsed = ET.parse(config).getroot()
+        assert parsed.get("recordTestRunHistory") == "false"
+        assert "cacheResult" not in parsed.attrib
         assert parsed.find("./php/env[@name='DB_DATABASE']").get("value") == "ilmu360_test_test_12"
         assert parsed.find("./php/server[@name='TEST_TOKEN']").get("value") == "12"
         assert parsed.find("./php/server[@name='ILMU360_CI_WORKER_DATABASE']").get("value") == "ilmu360_test_test_12"

@@ -30,7 +30,7 @@ Per-shard job/Pest step seconds (shards 1–18): 172/110, 136/85, 179/118, 161/9
 | Wave | Status | Verification |
 | --- | --- | --- |
 | 0 | Partial | Exact-base run and job durations verified; JUnit and profiling outstanding |
-| 1 | Pending | Low-risk hot paths and PHPUnit XML |
+| 1 | In progress | Worker XML deprecation, canonical user factory and batched language inserts implemented; CI pending; projection and image helper outstanding |
 | 2 | Pending | Audit mutable fixtures before native committed baseline |
 | 3 | Pending | Explicit tiers and SQL guard |
 | 4 | Pending | Split using JUnit timings; verify identities and partition |

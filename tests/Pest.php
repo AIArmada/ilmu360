@@ -247,17 +247,12 @@ pest()->extend(TestCase::class)
         $now = now()->toIso8601ZuluString();
 
         try {
-            foreach ($testLanguageData as $row) {
-                DB::table('languages')->insertOrIgnore([
-                    'id' => (string) str()->uuid(),
-                    'code' => $row['code'],
-                    'name' => $row['name'],
-                    'native' => $row['native'],
-                    'dir' => $row['dir'],
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
+            DB::table('languages')->insertOrIgnore(array_map(static fn (array $row): array => [
+                'id' => (string) str()->uuid(),
+                ...$row,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], $testLanguageData));
         } catch (Throwable) {
             // parallel process already seeded
         }

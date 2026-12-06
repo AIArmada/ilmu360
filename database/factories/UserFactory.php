@@ -5,7 +5,6 @@ namespace Database\Factories;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -28,7 +27,7 @@ class UserFactory extends Factory
      */
     public function definition(): array
     {
-        $attributes = [
+        return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
@@ -37,17 +36,9 @@ class UserFactory extends Factory
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
+            'phone' => fake()->unique()->phoneNumber(),
+            'phone_verified_at' => now(),
         ];
-
-        if (Schema::hasColumn('users', 'phone')) {
-            $attributes['phone'] = fake()->unique()->phoneNumber();
-        }
-
-        if (Schema::hasColumn('users', 'phone_verified_at')) {
-            $attributes['phone_verified_at'] = now();
-        }
-
-        return $attributes;
     }
 
     /**
@@ -55,22 +46,12 @@ class UserFactory extends Factory
      */
     public function phoneOnly(): static
     {
-        return $this->state(function (array $attributes): array {
-            $state = [
-                'email' => null,
-                'email_verified_at' => null,
-            ];
-
-            if (Schema::hasColumn('users', 'phone')) {
-                $state['phone'] = fake()->unique()->phoneNumber();
-            }
-
-            if (Schema::hasColumn('users', 'phone_verified_at')) {
-                $state['phone_verified_at'] = now();
-            }
-
-            return $state;
-        });
+        return $this->state(fn (array $attributes): array => [
+            'email' => null,
+            'email_verified_at' => null,
+            'phone' => fake()->unique()->phoneNumber(),
+            'phone_verified_at' => now(),
+        ]);
     }
 
     /**
@@ -78,19 +59,10 @@ class UserFactory extends Factory
      */
     public function emailOnly(): static
     {
-        return $this->state(function (array $attributes): array {
-            $state = [];
-
-            if (Schema::hasColumn('users', 'phone')) {
-                $state['phone'] = null;
-            }
-
-            if (Schema::hasColumn('users', 'phone_verified_at')) {
-                $state['phone_verified_at'] = null;
-            }
-
-            return $state;
-        });
+        return $this->state(fn (array $attributes): array => [
+            'phone' => null,
+            'phone_verified_at' => null,
+        ]);
     }
 
     /**
