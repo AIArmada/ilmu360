@@ -55,21 +55,37 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
 
     public function idsForAccount(string $accountId): array
     {
+        if (! Str::isUuid($accountId)) {
+            return [];
+        }
+
         return OwnerContext::withOwner(null, fn (): array => $this->lifecycle->snapshotForActor(User::query()->findOrFail($accountId)));
     }
 
     public function detachAccount(string $accountId): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         OwnerContext::withOwner(null, fn () => $this->lifecycle->detachActor(User::query()->findOrFail($accountId)));
     }
 
     public function restoreAccount(string $accountId, array $actionIds): void
     {
+        if (! Str::isUuid($accountId)) {
+            return;
+        }
+
         OwnerContext::withOwner(null, fn () => $this->lifecycle->restoreActor(User::query()->findOrFail($accountId), $actionIds));
     }
 
     public function deleteForActionable(string $actionableType, string $actionableId): void
     {
+        if (! Str::isUuid($actionableId)) {
+            return;
+        }
+
         OwnerContext::withOwner(null, fn () => $this->delete->execute($this->resolve($actionableType, $actionableId), ModerationReview::class));
     }
 

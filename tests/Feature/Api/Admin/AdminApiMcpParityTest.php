@@ -233,8 +233,8 @@ it('keeps admin api and admin mcp event moderation workflows aligned', function 
         ->and((string) $apiEvent->fresh()?->status)->toBe((string) $mcpEvent->fresh()?->status)
         ->and((string) $apiEvent->fresh()?->status)->toBe('needs_changes');
 
-    $apiReview = OwnerContext::withOwner(null, fn () => ModerationReview::query()->whereEventId($apiEvent->getKey())->latest()->first());
-    $mcpReview = OwnerContext::withOwner(null, fn () => ModerationReview::query()->whereEventId($mcpEvent->getKey())->latest()->first());
+    $apiReview = OwnerContext::withOwner(null, fn () => ModerationReview::query()->forActionable($apiEvent->getMorphClass(), (string) $apiEvent->getKey())->latest()->first());
+    $mcpReview = OwnerContext::withOwner(null, fn () => ModerationReview::query()->forActionable($mcpEvent->getMorphClass(), (string) $mcpEvent->getKey())->latest()->first());
 
     expect(paritySelectedAttributes($apiReview?->toArray() ?? [], ['type', 'reason', 'notes', 'actioned_by_id']))
         ->toEqual(paritySelectedAttributes($mcpReview?->toArray() ?? [], ['type', 'reason', 'notes', 'actioned_by_id']));

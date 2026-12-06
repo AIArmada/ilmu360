@@ -534,9 +534,12 @@ it('captures a public member share under the verified sharer owner rather than t
     $this->actingAs($visitor);
 
     OwnerContext::withOwner($visitor, function () use ($payload, $visitor, $link): void {
-        wp1LandingCookie($this, (string) $payload['url']);
+        $request = Request::create(route('events.show', [$this->event, (string) config('share-tracking.query_parameter', 'share') => $payload['tracking_token']]));
+        $request->setUserResolver(fn (): User => $visitor);
+        $cookie = app(AffiliatesShareTrackingService::class)->captureRequest(ShareRequestContext::fromRequest($request));
 
-        expect(AffiliateAttribution::query()->forOwner($this->sharer)
+        expect($cookie)->not->toBeNull()
+            ->and(AffiliateAttribution::query()->forOwner($this->sharer)
             ->where('affiliate_link_id', $link->getKey())
             ->where('attribution_type', 'landing')
             ->exists())->toBeTrue()
@@ -883,7 +886,7 @@ it('scopes admin analytics to marked share profiles', function (): void {
 
     wp1SharePayload($this, $this->sharer, route('events.show', $this->event));
 
-    $dashboard = app(AdminShareAnalyticsService::class)->dashboard();
+    $dashboard = app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin);
 
     expect($dashboard['summary']['affiliates'])->toBe(1)
         ->and($dashboard['summary']['shared_links'])->toBe(1)

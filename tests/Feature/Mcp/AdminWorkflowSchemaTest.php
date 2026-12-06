@@ -55,7 +55,7 @@ it('moderates events through the admin MCP workflow tool', function () {
 
     expect((string) $event->status)->toBe('pending');
 
-    $review = OwnerContext::withOwner(null, fn () => ModerationReview::query()->whereEventId($event->getKey())->latest()->first());
+    $review = OwnerContext::withOwner(null, fn () => ModerationReview::query()->forActionable($event->getMorphClass(), (string) $event->getKey())->latest()->first());
 
     expect($review?->type?->value)->toBe('remoderated');
 });

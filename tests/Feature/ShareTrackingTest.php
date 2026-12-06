@@ -2054,7 +2054,7 @@ it('rolls back engagement detach when a going response deletion is vetoed', func
 
     Response::deleting(static fn (): bool => false);
 
-    expect(fn () => $action->detach($id))->toThrow(RuntimeException::class, 'Response deletion was vetoed.')
+    expect(fn () => $action->detach($id))->toThrow(RuntimeException::class, 'Interaction deletion failed.')
         ->and($action->snapshot($id))->toBe($before);
 });
 

@@ -308,6 +308,6 @@ it('deletes moderation reviews across batches without deleting unrelated reviews
         (string) $event->getKey(),
     ));
 
-    expect(ModerationReview::query()->whereEventId((string) $event->getKey())->count())->toBe(0);
+    expect(ModerationReview::query()->forActionable($event->getMorphClass(), (string) $event->getKey())->count())->toBe(0);
     $this->assertModelExists($otherReview);
 });

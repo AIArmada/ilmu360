@@ -1166,10 +1166,8 @@ it('preserves moderation attribution for different actor types', function (): vo
         $history->detachAccount($accountId);
 
         expect($own->fresh()->actioned_by_id)->toBeNull()
-            ->and($other->fresh()->actioned_by_id)->toBe($accountId);
-
-        expect(fn () => $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey(), 'invalid-id']))
-            ->toThrow(InvalidArgumentException::class)
+            ->and($other->fresh()->actioned_by_id)->toBe($accountId)
+            ->and(fn () => $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey(), 'invalid-id']))->toThrow(InvalidArgumentException::class)
             ->and($own->fresh()->actioned_by_id)->toBeNull();
 
         $history->restoreAccount($accountId, [(string) $own->getKey(), (string) $other->getKey()]);
@@ -1288,9 +1286,8 @@ it('rejects scoped authorization snapshot rows for another account', function ()
 
     $store->detach((string) $other->getKey());
     expect(fn () => $store->restore((string) $user->getKey(), $snapshot))
-        ->toThrow(AuthorizationException::class);
-
-    expect($store->snapshot((string) $other->getKey())['scoped_roles'])->toBeEmpty()
+        ->toThrow(AuthorizationException::class)
+        ->and($store->snapshot((string) $other->getKey())['scoped_roles'])->toBeEmpty()
         ->and($store->snapshot((string) $user->getKey())['scoped_roles'])->toBeEmpty();
 
     $store->restore((string) $other->getKey(), $snapshot);

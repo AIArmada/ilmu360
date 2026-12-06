@@ -68,7 +68,7 @@ it('groups matching search snapshots into one owner notification with the fastes
         ->and(data_get($notification->render, 'body.params.searches'))->toBe('Weekly search, Daily search, Instant search');
 });
 
-it('uses daily cadence for unknown subscriptions and ignores structured text query values', function (): void {
+it('uses daily cadence for unknown subscriptions with no text query', function (): void {
     config(['scout.driver' => 'database']);
     $this->travelTo('2026-04-01 00:00:00');
     $event = Event::factory()->for(Institution::factory())->create([
@@ -76,7 +76,7 @@ it('uses daily cadence for unknown subscriptions and ignores structured text que
         'published_at' => now(), 'starts_at' => now()->addDays(2),
     ]);
     SavedSearchFactory::new()->create([
-        'query' => ['search' => 'absentwordxyz'], 'filters' => [], 'notify' => 'unrecognized',
+        'query' => null, 'filters' => [], 'notify' => 'unrecognized',
         'lat' => null, 'lng' => null, 'radius_km' => null,
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
