@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Features\Events\Support\SubmitterContactRules;
 
 it('accepts valid submitter phone formats', function (string $phone) {
