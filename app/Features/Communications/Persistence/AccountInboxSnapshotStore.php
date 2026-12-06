@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Communications\Persistence;
 
 use AIArmada\Communications\Features\Inbox\Actions\ManageRecipientInboxLifecycle;
+use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
+use AIArmada\Communications\Platform\RecipientSnapshotRowGuard;
 use App\Shared\Auth\UserMorphType;
 use Generator;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +20,7 @@ final readonly class AccountInboxSnapshotStore
     public function __construct(
         private ManageRecipientInboxLifecycle $inboxes,
         private UserMorphType $userMorphType,
+        private RecipientSnapshotRowGuard $rowGuard,
     ) {}
 
     /** @return array{id: string, rows: int}|null */
@@ -94,7 +97,7 @@ final readonly class AccountInboxSnapshotStore
                 return;
             }
 
-            $this->inboxes->restore($recipient, $this->rows($id, $expected));
+            $this->inboxes->restore($recipient, $this->rows($recipient, $id, $expected));
 
             DB::table('account_inbox_snapshot_chunks')->where('snapshot_id', $id)->delete();
             DB::table('account_inbox_snapshots')->where('id', $id)->update(['consumed_at' => now()]);
@@ -146,10 +149,12 @@ final readonly class AccountInboxSnapshotStore
     }
 
     /** @return Generator<int, array<string, mixed>> */
-    private function rows(string $id, int $expected): Generator
+    private function rows(Model $recipient, string $id, int $expected): Generator
     {
         $position = 0;
         $count = 0;
+        $previous = null;
+        $config = NotificationInbox::ownerScopeConfig();
 
         foreach (DB::table('account_inbox_snapshot_chunks')->where('snapshot_id', $id)->lazyById(1, 'position') as $chunk) {
             if ((int) $chunk->position !== $position++) {
@@ -162,9 +167,15 @@ final readonly class AccountInboxSnapshotStore
             }
 
             foreach ($rows as $row) {
-                if (! is_array($row)) {
+                if (! is_array($row) || ! $this->rowGuard->matches($recipient, $row, $config)) {
                     throw new RuntimeException('Invalid account inbox snapshot row.');
                 }
+
+                $rowId = mb_strtolower((string) $row['id']);
+                if ($previous !== null && strcmp($rowId, $previous) <= 0) {
+                    throw new RuntimeException('Account inbox snapshot rows are duplicated or unordered.');
+                }
+                $previous = $rowId;
 
                 $count++;
                 if ($count > $expected) {

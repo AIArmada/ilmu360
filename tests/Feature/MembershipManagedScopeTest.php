@@ -13,6 +13,7 @@ use App\Features\Membership\Api\ScopedMembershipRoleStore;
 use App\Features\Membership\Services\MemberRoleCatalog;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 it('assigns and reads membership roles through persisted managed scope identities', function (): void {
@@ -92,4 +93,20 @@ it('restores only assignments with surviving managed scopes and definitions', fu
         ->and(DB::table($permissionsTable)->where($modelKey, $user->getKey())->pluck($teamKey)->all())->toBe([$survivingScope->id])
         ->and(DB::table($permissionsTable)->where($modelKey, $user->getKey())->value('permission_id'))->toBe($survivingPermission->getKey())
         ->and(Authz::withScope($survivingScope, fn (): array => $user->getRoleNames()->all(), $user))->toBe(['viewer']);
+});
+
+
+it('rejects a stale mapped membership assignment while preserving current roles', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $user, MemberRole::Editor);
+
+    $scope = AuthzScope::query()->whereMorphedTo('scopeable', $institution)->sole();
+    $store = app(ScopedMembershipRoleStore::class);
+    $snapshot = $store->snapshot((string) $user->getKey());
+    app(MembershipCommands::class)->removeMember(MemberSubjectType::Institution, (string) $institution->getKey(), (string) $user->getKey());
+    addTestMember($institution, $user, MemberRole::Viewer);
+
+    expect(fn () => $store->restore((string) $user->getKey(), $snapshot))->toThrow(AuthorizationException::class)
+        ->and(Authz::withScope($scope, fn (): array => $user->getRoleNames()->all(), $user))->toBe(['viewer']);
 });
