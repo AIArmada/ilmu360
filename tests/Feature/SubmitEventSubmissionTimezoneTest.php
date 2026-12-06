@@ -2,9 +2,9 @@
 
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\SubmitEventPrefill;
@@ -57,7 +57,7 @@ function submissionTimezoneFormData(array $fixtures, array $overrides = []): arr
         'event_date' => now()->addDays(5)->format('Y-m-d'),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'event_category_ids' => eventCategoryId('kuliah_ceramah'),
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -469,7 +469,7 @@ it('enforces the timezone choice through the frontend api', function () {
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'lain_waktu',
         'custom_time' => '20:15',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],

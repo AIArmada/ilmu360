@@ -2,7 +2,7 @@
 
 use AIArmada\Contacting\Enums\SocialPlatform;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\EventTaxonomyCode;
 use App\Features\Prayer\Api\EventPrayerTime;
 use AIArmada\References\Enums\ReferenceType;
@@ -18,7 +18,7 @@ it('returns translated labels for submit-event enums', function () {
     App::setLocale('en');
     app(EventTaxonomySeeder::class)->run();
 
-    expect(EventFormat::Physical->label())->toBe('Physical')
+    expect(\App\Features\Events\Api\EventFormatPresenter::label(EventFormat::InPerson))->toBe('Physical')
         ->and(EventPrayerTime::SelepasSubuh->getLabel())->toBe('After Fajr')
         ->and(EventTerm::query()->where('code', 'kuliah_ceramah')->value('name'))->toBe('Kuliah / Ceramah')
         ->and(EventTerm::query()->where('code', 'kelas_kursus')->value('name'))->toBe('Kursus / Kelas')

@@ -14,9 +14,9 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventSubmissionInput;
 use App\Features\Events\Api\EventSubmissionOrganizerKind;
 use App\Features\Events\Api\EventSubmissions;
@@ -68,7 +68,7 @@ function submitSessionPayload(EventTerm $domainTag, EventTerm $disciplineTag, ar
         'event_date' => now()->addDays(6)->format('Y-m-d'),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],

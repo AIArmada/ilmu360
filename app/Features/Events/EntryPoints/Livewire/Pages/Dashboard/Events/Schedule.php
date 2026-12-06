@@ -159,7 +159,7 @@ final class Schedule extends Component
                 $saveOccurrence->handle($event, [
                     ...$attributes,
                     'visibility' => $this->eventVisibility($event),
-                    'delivery_mode' => (string) ($event->delivery_mode ?: 'physical'),
+                    'delivery_mode' => (string) ($event->delivery_mode ?: 'in_person'),
                 ]);
                 $message = __('Occurrence added successfully.');
             }
@@ -290,7 +290,7 @@ final class Schedule extends Component
                 $saveSession->handle($event, $this->sessionOccurrenceId, [
                     ...$attributes,
                     'visibility' => $this->eventVisibility($event),
-                    'delivery_mode' => (string) ($event->delivery_mode ?: 'physical'),
+                    'delivery_mode' => (string) ($event->delivery_mode ?: 'in_person'),
                 ]);
                 $message = __('Session added successfully.');
             }

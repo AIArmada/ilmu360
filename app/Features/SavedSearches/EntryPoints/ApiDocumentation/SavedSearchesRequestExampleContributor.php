@@ -20,7 +20,7 @@ final class SavedSearchesRequestExampleContributor implements RequestExampleCont
                 'filters' => [
                     'language_codes' => ['ms'],
                     'event_category_ids' => ['00000000-0000-0000-0000-000000000000'],
-                    'event_format' => ['physical'],
+                    'event_format' => ['in_person'],
                     'gender' => 'all',
                     'age_group' => ['all_ages'],
                     'prayer_time' => 'selepas_maghrib',
