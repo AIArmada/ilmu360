@@ -7,11 +7,12 @@ namespace App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Contracts\EventRefundEligibility;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use AIArmada\Events\Features\Attendance\Models\EventAttendance;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationParticipant;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AttendanceCommands;
-use App\Features\Registration\Api\Enums\EventAttendanceStatus;
+use App\Features\Registration\Support\ParticipantAttendancePresenter;
 use App\Features\Registration\Support\ParticipantIdentity;
 use App\Models\User;
 use App\Platform\Ui\InteractsWithToasts;
@@ -191,9 +192,9 @@ final class Participants extends Component
         $event = $this->selectedEvent();
         $this->authorizeManageAttendance();
         $this->validateAttendanceScope($event);
-        $attendanceStatus = EventAttendanceStatus::tryFrom($status);
+        $attendanceStatus = ParticipantAttendanceStatus::tryFrom($status);
 
-        if (! $attendanceStatus instanceof EventAttendanceStatus) {
+        if (! $attendanceStatus instanceof ParticipantAttendanceStatus) {
             throw ValidationException::withMessages([
                 'attendance' => __('Select a valid attendance status.'),
             ]);
@@ -205,7 +206,7 @@ final class Participants extends Component
             OwnerContext::withOwner(null, function () use ($attendanceStatus, $event, $participant): void {
                 $attendanceCommands = app(AttendanceCommands::class);
 
-                if ($attendanceStatus === EventAttendanceStatus::NotRecorded) {
+                if ($attendanceStatus === ParticipantAttendanceStatus::NotRecorded) {
                     $attendanceCommands->clearAttendance(
                         eventId: (string) $event->getKey(),
                         participantId: (string) $participant->getKey(),
@@ -243,9 +244,9 @@ final class Participants extends Component
     {
         $event = $this->selectedEvent();
         $this->authorizeManageAttendance();
-        $attendanceStatus = EventAttendanceStatus::tryFrom($status);
+        $attendanceStatus = ParticipantAttendanceStatus::tryFrom($status);
 
-        if (! $attendanceStatus instanceof EventAttendanceStatus) {
+        if (! $attendanceStatus instanceof ParticipantAttendanceStatus) {
             throw ValidationException::withMessages([
                 'attendance' => __('Select a valid attendance status.'),
             ]);
@@ -287,7 +288,7 @@ final class Participants extends Component
                 foreach ($participantIds as $participantId) {
                     $participant = $this->participantForAction($event, $participantId);
 
-                    if ($attendanceStatus === EventAttendanceStatus::NotRecorded) {
+                    if ($attendanceStatus === ParticipantAttendanceStatus::NotRecorded) {
                         $attendanceCommands->clearAttendance(
                             eventId: (string) $event->getKey(),
                             participantId: (string) $participant->getKey(),
@@ -393,21 +394,21 @@ final class Participants extends Component
             ->whereHas('attendances', fn (Builder $attendanceQuery): Builder => $this->applyAttendanceScope($attendanceQuery)
                 ->where(function (Builder $statusQuery): void {
                     $statusQuery
-                        ->where('attendance_type', EventAttendanceStatus::Attended->value)
+                        ->where('attendance_type', ParticipantAttendanceStatus::Attended->value)
                         ->orWhere(function (Builder $checkInQuery): void {
                             $checkInQuery
                                 ->whereNotNull('checked_in_at')
                                 ->where(function (Builder $attendanceTypeQuery): void {
                                     $attendanceTypeQuery
                                         ->whereNull('attendance_type')
-                                        ->orWhere('attendance_type', '!=', EventAttendanceStatus::DidNotAttend->value);
+                                        ->orWhere('attendance_type', '!=', ParticipantAttendanceStatus::DidNotAttend->value);
                                 });
                         });
                 }))
             ->count();
         $didNotAttend = (clone $query)
             ->whereHas('attendances', fn (Builder $attendanceQuery): Builder => $this->applyAttendanceScope($attendanceQuery)
-                ->where('attendance_type', EventAttendanceStatus::DidNotAttend->value))
+                ->where('attendance_type', ParticipantAttendanceStatus::DidNotAttend->value))
             ->count();
 
         return [
@@ -426,12 +427,12 @@ final class Participants extends Component
             return 'not_recorded';
         }
 
-        if ($attendance->attendance_type === EventAttendanceStatus::DidNotAttend->value) {
-            return EventAttendanceStatus::DidNotAttend->value;
+        if ($attendance->attendance_type === ParticipantAttendanceStatus::DidNotAttend->value) {
+            return ParticipantAttendanceStatus::DidNotAttend->value;
         }
 
-        if ($attendance->attendance_type === EventAttendanceStatus::Attended->value || $attendance->checked_in_at !== null) {
-            return EventAttendanceStatus::Attended->value;
+        if ($attendance->attendance_type === ParticipantAttendanceStatus::Attended->value || $attendance->checked_in_at !== null) {
+            return ParticipantAttendanceStatus::Attended->value;
         }
 
         return 'not_recorded';
@@ -440,9 +441,9 @@ final class Participants extends Component
     public function attendanceLabel(string $status): string
     {
         return match ($status) {
-            EventAttendanceStatus::Attended->value => EventAttendanceStatus::Attended->getLabel(),
-            EventAttendanceStatus::DidNotAttend->value => EventAttendanceStatus::DidNotAttend->getLabel(),
-            EventAttendanceStatus::NotRecorded->value => EventAttendanceStatus::NotRecorded->getLabel(),
+            ParticipantAttendanceStatus::Attended->value => ParticipantAttendancePresenter::label(ParticipantAttendanceStatus::Attended),
+            ParticipantAttendanceStatus::DidNotAttend->value => ParticipantAttendancePresenter::label(ParticipantAttendanceStatus::DidNotAttend),
+            ParticipantAttendanceStatus::NotRecorded->value => ParticipantAttendancePresenter::label(ParticipantAttendanceStatus::NotRecorded),
             default => __('Not recorded yet'),
         };
     }
@@ -541,24 +542,24 @@ final class Participants extends Component
         $this->applyParticipantSearch($query);
 
         if ($applyAttendanceFilter && $this->attendanceFilter !== 'all') {
-            if ($this->attendanceFilter === EventAttendanceStatus::Attended->value) {
+            if ($this->attendanceFilter === ParticipantAttendanceStatus::Attended->value) {
                 $query->whereHas('attendances', fn (Builder $attendanceQuery): Builder => $this->applyAttendanceScope($attendanceQuery)
                     ->where(function (Builder $statusQuery): void {
                         $statusQuery
-                            ->where('attendance_type', EventAttendanceStatus::Attended->value)
+                            ->where('attendance_type', ParticipantAttendanceStatus::Attended->value)
                             ->orWhere(function (Builder $checkInQuery): void {
                                 $checkInQuery
                                     ->whereNotNull('checked_in_at')
                                     ->where(function (Builder $attendanceTypeQuery): void {
                                         $attendanceTypeQuery
                                             ->whereNull('attendance_type')
-                                            ->orWhere('attendance_type', '!=', EventAttendanceStatus::DidNotAttend->value);
+                                            ->orWhere('attendance_type', '!=', ParticipantAttendanceStatus::DidNotAttend->value);
                                     });
                             });
                     }));
-            } elseif ($this->attendanceFilter === EventAttendanceStatus::DidNotAttend->value) {
+            } elseif ($this->attendanceFilter === ParticipantAttendanceStatus::DidNotAttend->value) {
                 $query->whereHas('attendances', fn (Builder $attendanceQuery): Builder => $this->applyAttendanceScope($attendanceQuery)
-                    ->where('attendance_type', EventAttendanceStatus::DidNotAttend->value));
+                    ->where('attendance_type', ParticipantAttendanceStatus::DidNotAttend->value));
             } else {
                 $query->whereDoesntHave('attendances', fn (Builder $attendanceQuery): Builder => $this->applyAttendanceScope($attendanceQuery));
             }

@@ -2,6 +2,7 @@
 
 namespace App\Features\SavedSearches\EntryPoints\Http;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationCadence;
 use App\Features\Discovery\Api\SearchFilterRules;
 use App\Features\SavedSearches\Api\CreateSavedSearchWithAttribution;
 use App\Features\SavedSearches\Api\DeleteSavedSearchWithAttributionReversal;
@@ -9,7 +10,6 @@ use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Api\SavedSearchExecutor;
 use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
-use App\Features\SavedSearches\Enums\NotificationFrequency;
 use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
 use App\Shared\Auth\ResourceOwner;
 use Dedoc\Scramble\Attributes\BodyParameter;
@@ -204,8 +204,8 @@ class SavedSearchController extends Controller
         bool $partial = false,
     ): array {
         $notifyOptions = array_map(
-            static fn (NotificationFrequency $frequency): string => $frequency->value,
-            NotificationFrequency::cases(),
+            static fn (NotificationCadence $frequency): string => $frequency->value,
+            NotificationCadence::cases(),
         );
 
         return [

@@ -2,8 +2,8 @@
 
 namespace App\Features\SavedSearches\Actions;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationCadence;
 use App\Features\Discovery\Api\SearchFilterNormalizer;
-use App\Features\SavedSearches\Enums\NotificationFrequency;
 use App\Features\SavedSearches\Models\SavedSearch;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -31,7 +31,7 @@ final readonly class UpdateSavedSearchAction
             'radius_km' => 'nullable|integer|min:1|max:1000',
             'lat' => 'nullable|numeric|between:-90,90',
             'lng' => 'nullable|numeric|between:-180,180',
-            'notify' => ['sometimes', 'required', Rule::enum(NotificationFrequency::class)],
+            'notify' => ['sometimes', 'required', Rule::enum(NotificationCadence::class)],
         ])->validate();
 
         return DB::transaction(function () use ($savedSearch, $attributes): SavedSearch {

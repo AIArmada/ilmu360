@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches\Actions;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationCadence;
 use App\Features\Discovery\Api\SearchFilterNormalizer;
-use App\Features\SavedSearches\Enums\NotificationFrequency;
 use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
 use App\Features\SavedSearches\Models\SavedSearch;
 use App\Shared\Auth\AccountDirectory;
@@ -45,7 +45,7 @@ final readonly class CreateSavedSearchAction
             'radius_km' => 'nullable|integer|min:1|max:1000',
             'lat' => 'nullable|required_with:radius_km|numeric|between:-90,90',
             'lng' => 'nullable|required_with:radius_km|numeric|between:-180,180',
-            'notify' => ['required', Rule::enum(NotificationFrequency::class)],
+            'notify' => ['required', Rule::enum(NotificationCadence::class)],
         ])->validate();
 
         return DB::transaction(function () use ($ownerType, $ownerId, $attributes): SavedSearch {

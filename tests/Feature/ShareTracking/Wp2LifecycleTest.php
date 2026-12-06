@@ -42,7 +42,7 @@ use App\Features\Registration\Actions\RecordEventParticipantCheckInAction;
 use App\Features\Registration\Actions\UpdateEventParticipantAttendanceAction;
 use App\Features\Registration\Api\AdmissionCheckout;
 use App\Features\Registration\Api\AdmissionRegistration;
-use App\Features\Registration\Api\Enums\EventAttendanceStatus;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use App\Features\Registration\EntryPoints\Livewire\Pages\Dashboard\Events\OfflineAdmissions;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
@@ -343,7 +343,7 @@ it('inherits registration provenance for staff check-in and reverses on attendan
     app(UpdateEventParticipantAttendanceAction::class)->handle(
         (string) $event->getKey(),
         (string) $participant->getKey(),
-        EventAttendanceStatus::DidNotAttend->value,
+        ParticipantAttendanceStatus::DidNotAttend->value,
         (string) $staff->getKey(),
     );
 
@@ -356,7 +356,7 @@ it('inherits registration provenance for staff check-in and reverses on attendan
     app(UpdateEventParticipantAttendanceAction::class)->handle(
         (string) $event->getKey(),
         (string) $participant->getKey(),
-        EventAttendanceStatus::Attended->value,
+        ParticipantAttendanceStatus::Attended->value,
         (string) $staff->getKey(),
     );
 
