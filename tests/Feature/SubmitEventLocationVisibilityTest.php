@@ -2,14 +2,9 @@
 
 use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
-use Database\Seeders\AIArmada\EventRoleSeeder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Livewire\Livewire;
-
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
 
 test('event format can be set to physical', function () {
     Livewire::test(Create::class)

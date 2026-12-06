@@ -35,11 +35,29 @@ jobs:
       workflows: ${{ steps.filter.outputs.workflows }}
       commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
       shard-plan: ${{ steps.shards.outputs.plan }}
+      full-suite: ${{ steps.execution.outputs.full-suite }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Resolve test execution scope
+        id: execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            echo "full-suite=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg head "$PR_HEAD" '.head.sha == $head' <<< "$pr"
+          full_suite=$(jq -r '(.draft | not) or any(.labels[]; .name == "run-tests")' <<< "$pr")
+          echo "Full test suite: $full_suite"
+          echo "full-suite=$full_suite" >> "$GITHUB_OUTPUT"
 
       - name: Check for changes
         uses: dorny/paths-filter@v4
@@ -427,18 +445,24 @@ jobs:
           docker exec "$POSTGRES_CONTAINER" dropdb -U postgres extraction_schema_test
 
       - name: Verify real Redis cache and queue semantics
-        run: vendor/bin/pest --no-tia --compact tests/Feature/Wave2InfrastructureTest.php
+        run: vendor/bin/pest --no-tia --compact --log-junit "$RUNNER_TEMP/redis-junit.xml" tests/Feature/Wave2InfrastructureTest.php
 
       - name: Run Share Cards renderer integration tests
         env:
           ILMU360_TEST_REDIS: '0'
-        run: python3 .github/scripts/test-shards.py renderer
+        run: python3 .github/scripts/test-shards.py renderer "$RUNNER_TEMP/renderer-junit.xml"
+
+      - name: Verify test harness isolation and guarded tiers
+        run: |
+          vendor/bin/pest --no-tia --compact --order-by=default tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
+          vendor/bin/pest --no-tia --compact --order-by=reverse tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
+          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=360 tests/Feature/CommercePackageConfigurationTest.php tests/Feature/FilamentScriptVersionTest.php tests/Feature/OctaneCompatibilityTest.php tests/Feature/RouteCachingGuardTest.php tests/Feature/SocialIconTest.php tests/Unit/GeneratedImageFixtureTest.php tests/Feature/SubmitterContactRulesTest.php
+          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=361 tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php tests/Feature/SubmitEventSubmitterContactTest.php tests/Feature/SubmitterContactRulesTest.php tests/Feature/PersonSlugGenerationTest.php tests/Feature/MediaChangeListenerTest.php tests/Feature/EventCardFactsTest.php tests/Feature/DonationBankCatalogTest.php tests/Feature/SignalsIntegrationTest.php
 
       - name: Run focused Commerce integration tests
         if: >-
           github.event_name == 'pull_request'
-          && github.event.pull_request.draft
-          && !contains(github.event.pull_request.labels.*.name, 'run-tests')
+          && needs.changes.outputs.full-suite == 'false'
         run: |
           python3 .github/scripts/test-shards.py focused \
             tests/Feature/TicketingConfigTest.php \
@@ -455,6 +479,10 @@ jobs:
             tests/Feature/Rewards/Host/RewardDigestRaceTest.php \
             tests/Feature/FilamentGlobalRolePanelAccessTest.php \
             tests/Feature/ContributionPagesTest.php \
+            tests/Feature/ContributionMediaAndUpdateTest.php \
+            tests/Feature/ContributionMaintainerUpdateTest.php \
+            tests/Feature/ContributionInboxAndAccessTest.php \
+            tests/Feature/ContributionChangeDetectionTest.php \
             tests/Feature/MembershipApplicationPagesTest.php \
             tests/Feature/ModerationQueueTest.php \
             tests/Feature/ReportActionsTest.php \
@@ -513,6 +541,11 @@ jobs:
             tests/Unit/DatabaseFuzzyMatcherTest.php \
             tests/Feature/Discovery/PgTrgmMatchEquivalenceTest.php \
             tests/Feature/EventSearchTest.php \
+            tests/Feature/EventSearchTextTest.php \
+            tests/Feature/EventSearchLocationTimingTest.php \
+            tests/Feature/EventSearchPeopleVisibilityTest.php \
+            tests/Feature/EventDetailPageTest.php \
+            tests/Feature/EventRegistrationTest.php \
             tests/Feature/SearchFilterLabelsTest.php \
             tests/Feature/SavedSearchPageTest.php \
             tests/Feature/PublicScheduleDiscoveryTest.php \
@@ -530,6 +563,55 @@ jobs:
             tests/Unit/ScoutRawHitExtractorTest.php \
             tests/Feature/InstitutionShowPageTest.php \
             tests/Feature/PersonShowEventSaveTest.php
+
+      - name: Upload integration partition reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: integration-partition-junit
+          path: |
+            ${{ runner.temp }}/redis-junit.xml
+            ${{ runner.temp }}/renderer-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Checkout profiling baseline
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'profile-tests')
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .profile-base
+          persist-credentials: false
+
+      - name: Profile representative tests on baseline and candidate
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'profile-tests')
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          baseline="$GITHUB_WORKSPACE/../ilmu360-profile-base"
+          test ! -e "$baseline"
+          trap 'git -C .profile-base worktree remove --force "$baseline"' EXIT
+          git -C .profile-base worktree add --detach "$baseline" HEAD
+          test "$(git -C "$baseline" rev-parse HEAD)" = "$(git -C .profile-base rev-parse HEAD)"
+          cmp composer.lock "$baseline/composer.lock"
+          cmp composer.json "$baseline/composer.json"
+          cmp .github/commerce-revision "$baseline/.github/commerce-revision"
+          cp -a --reflink=auto vendor "$baseline/vendor"
+          (cd "$baseline" && composer dump-autoload --no-interaction --no-scripts)
+          git -C .profile-base rev-parse HEAD > "$RUNNER_TEMP/profile-base-sha"
+          probe="$GITHUB_WORKSPACE/tests/Support/Performance/TestProfile.php"
+          python3 .github/scripts/profile-test-suite.py "$baseline" "$RUNNER_TEMP/test-profile/base" ilmu360_test_test_9001 "$probe"
+          python3 .github/scripts/profile-test-suite.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/test-profile/head" ilmu360_test_test_9002 "$probe"
+          cp "$RUNNER_TEMP/profile-base-sha" "$RUNNER_TEMP/test-profile/base/source-commit.txt"
+
+      - name: Upload diagnostic comparison
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'profile-tests') && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-profile-comparison
+          path: ${{ runner.temp }}/test-profile/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Audit locked Composer dependencies
         env:
@@ -549,7 +631,7 @@ jobs:
     needs: [changes, dependencies]
     if: >-
       (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
-      && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
+      && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -616,7 +698,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: pest-timing-${{ matrix.shard }}
-          path: ${{ runner.temp }}/pest-results.xml
+          path: |
+            ${{ runner.temp }}/pest-results.xml
+            ${{ runner.temp }}/pest-worker-metrics.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -625,7 +709,7 @@ jobs:
     needs: [changes, dependencies]
     if: >-
       (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
-      && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
+      && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -696,7 +780,16 @@ jobs:
           fi
 
       - name: Run real browser smoke
-        run: vendor/bin/pest --no-tia --ci --trace tests/Browser/PlaywrightSmokeTest.php
+        run: vendor/bin/pest --no-tia --ci --trace --log-junit "$RUNNER_TEMP/browser-junit.xml" tests/Browser/PlaywrightSmokeTest.php
+
+      - name: Upload browser partition report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-partition-junit
+          path: ${{ runner.temp }}/browser-junit.xml
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Drive the runtime verification harness
         env:
@@ -733,10 +826,9 @@ jobs:
   shard-timings:
     name: Refresh historical test timings
     needs: [changes, tests]
-    if: github.event_name == 'push' && needs.tests.result == 'success'
+    if: needs.tests.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -747,6 +839,15 @@ jobs:
           path: ${{ runner.temp }}/pest-timings
       - name: Collect measured file durations
         run: python3 .github/scripts/test-shards.py collect "$RUNNER_TEMP/pest-timings" "$RUNNER_TEMP/ilmu360-shard-timings.json"
+      - name: Record exact-checkout fixture inventory
+        run: python3 .github/scripts/test-shards.py inventory "$RUNNER_TEMP/test-fixture-inventory.json"
+      - name: Upload fixture inventory
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-fixture-inventory
+          path: ${{ runner.temp }}/test-fixture-inventory.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/ilmu360-shard-timings.json
@@ -754,7 +855,7 @@ jobs:
 
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, browser]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, browser, shard-timings]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -762,6 +863,11 @@ jobs:
       - name: Enforce required checks
         env:
           RESULTS: ${{ toJSON(needs) }}
+          FULL_SUITE: ${{ needs.changes.outputs.full-suite }}
+          TESTS_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
+          if [[ "$FULL_SUITE" == true && "$TESTS_EXPECTED" == true ]]; then
+            jq -e '.tests.result == "success" and .browser.result == "success" and .["shard-timings"].result == "success"' <<< "$RESULTS"
+          fi

@@ -737,7 +737,7 @@ it('does not stage or delete live institution media on visitor text-only updates
         ]);
 
     // A maintainer adds a logo after the visitor mounted the page.
-    $logo = fakeGeneratedImageUpload('owner-logo.png', 640, 640);
+    $logo = fakeGeneratedImageUpload('owner-logo.png', 128, 128);
     $institution->addMediaFromString((string) file_get_contents($logo->getRealPath()))
         ->usingFileName('owner-logo.png')
         ->toMediaCollection('logo');

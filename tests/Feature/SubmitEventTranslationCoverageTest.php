@@ -1,18 +1,13 @@
 <?php
 
 use AIArmada\Contacting\Enums\SocialPlatform;
-use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Api\EventTaxonomyCode;
 use App\Features\Prayer\Api\EventPrayerTime;
-use AIArmada\References\Enums\ReferenceType;
-use Database\Seeders\AIArmada\EventRoleSeeder;
 use Database\Seeders\AIArmada\EventTaxonomySeeder;
 use Illuminate\Support\Facades\App;
-
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
 
 it('returns translated labels for submit-event enums', function () {
     App::setLocale('en');

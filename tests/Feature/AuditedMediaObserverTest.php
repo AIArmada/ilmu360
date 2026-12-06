@@ -17,7 +17,7 @@ it('records audit when media is created on an event', function () {
 
     $event = Event::factory()->create();
 
-    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 80, 100))
         ->toMediaCollection('poster');
 
     $audit = $event->audits()
@@ -39,7 +39,7 @@ it('records audit when media is deleted from an event', function () {
 
     $event = Event::factory()->create();
 
-    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 80, 100))
         ->toMediaCollection('poster');
 
     $mediaId = $media->id;
@@ -58,7 +58,7 @@ it('records audit when media is deleted from an event', function () {
 
 it('does not allow in-place changes to a media storage identity', function () {
     $event = Event::factory()->create();
-    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))->toMediaCollection('poster');
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 80, 100))->toMediaCollection('poster');
     $path = $media->getPathRelativeToRoot();
 
     expect(fn () => $media->update(['collection_name' => 'gallery']))->toThrow(RuntimeException::class)
@@ -68,7 +68,7 @@ it('does not allow in-place changes to a media storage identity', function () {
 
 it('records each update of the same media instance independently', function () {
     $event = Event::factory()->create();
-    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))->toMediaCollection('poster');
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 80, 100))->toMediaCollection('poster');
     $original = $media->name;
 
     $media->getConnection()->transaction(function () use ($media): void {
@@ -84,7 +84,7 @@ it('records each update of the same media instance independently', function () {
 
 it('rolls back media audit rows and preserves original files when deletion is rolled back', function () {
     $event = Event::factory()->create();
-    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 800, 1000))->toMediaCollection('poster');
+    $media = $event->addMedia(UploadedFile::fake()->image('poster.jpg', 80, 100))->toMediaCollection('poster');
     $path = $media->getPathRelativeToRoot();
 
     expect(function () use ($media): void {

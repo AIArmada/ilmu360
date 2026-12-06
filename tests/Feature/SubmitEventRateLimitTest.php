@@ -3,10 +3,6 @@
 use App\Models\User;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
-
 test('submit event route is not protected by event submission throttle middleware', function () {
     $route = app('router')->getRoutes()->getByName('submit-event.create');
 
@@ -22,6 +18,8 @@ test('api submit event route is protected by event submission throttle middlewar
 });
 
 test('the api enforces separate hourly submission limits for guests and token users on one ip', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $url = route('api.client.submit-event.store');
 
     for ($attempt = 1; $attempt <= 5; $attempt++) {

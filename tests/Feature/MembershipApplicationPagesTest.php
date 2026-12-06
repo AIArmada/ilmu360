@@ -53,8 +53,8 @@ it('lets authenticated users submit a claim with applied role and relationship',
             'relationship' => 'committee_member',
             'notes' => 'Saya membantu urusan pentadbiran institusi ini.',
             'evidence' => [
-                UploadedFile::fake()->image('proof.png', 1200, 800),
-                UploadedFile::fake()->image('supporting-letter.png', 1200, 800),
+                UploadedFile::fake()->image('proof.png', 120, 80),
+                UploadedFile::fake()->image('supporting-letter.png', 120, 80),
             ],
         ])
         ->call('submit')

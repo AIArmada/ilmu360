@@ -17,7 +17,7 @@ it('dispatches media changes to tagged listeners', function (): void {
     app()->tag([RecordingMediaChangeListener::class], MediaChangeListener::TAG);
 
     $institution = Institution::factory()->create(['name' => 'Listener Institution']);
-    $media = $institution->addMedia(fakeGeneratedImageUpload('logo.png', 800, 800))->toMediaCollection('logo');
+    $media = $institution->addMedia(fakeGeneratedImageUpload('logo.png', 64, 64))->toMediaCollection('logo');
 
     $media->name = 'Renamed logo';
     $media->save();

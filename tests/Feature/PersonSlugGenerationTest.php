@@ -3,6 +3,8 @@
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Authz\Features\Authorization\Models\Role;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
@@ -10,9 +12,7 @@ use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\EntryPoints\Filament\Forms\PersonFormSchema;
@@ -24,10 +24,6 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
-
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
 
 it('generates country-based slugs for person quick-create flows', function () {
     $country = createPersonSlugCountry();
@@ -300,6 +296,8 @@ it('appends a numeric suffix when the same person name reuses the same country s
 });
 
 it('updates related event slugs when a person address change changes the person slug', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $malaysia = createPersonSlugCountry();
     $singapore = createPersonSlugCountry(
         countryName: 'Singapore',

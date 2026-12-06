@@ -6,13 +6,8 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
-use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
-
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
 
 it('shows a submission preview section on submit event page', function () {
     $this->get(route('submit-event.create'))
