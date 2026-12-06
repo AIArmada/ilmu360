@@ -16,6 +16,7 @@ use App\Features\Identity\Api\SignupAttributionSource;
 use App\Features\Identity\Api\SignupAttributionSourceType;
 use App\Features\Identity\Api\SignupAttributionWorkflow;
 use App\Features\Identity\Models\SignupAttribution;
+use App\Features\ShareTracking\Api\GuestClaims;
 use App\Features\ShareTracking\Api\GuestShareClaims;
 use App\Features\ShareTracking\Api\ShareGuestClaimResult;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
@@ -55,7 +56,9 @@ it('excludes unrelated package claims from share history and cleanup', function 
     ]);
     $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
 
-    expect(ShareProfileScope::affiliateIdsForUser($user))->toBeEmpty()
+    expect(app(GuestClaims::class)->lockMarkedGuestAffiliate((string) $affiliate->getKey()))->toBeFalse()
+        ->and(app(GuestClaims::class)->activeClaimantId((string) $affiliate->getKey(), true))->toBeNull()
+        ->and(ShareProfileScope::affiliateIdsForUser($user))->toBeEmpty()
         ->and($analytics->linksForUser($user))->toBeEmpty()
         ->and($analytics->findLinkForUser($user, (string) $link->getKey()))->toBeNull();
 

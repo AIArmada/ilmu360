@@ -7,10 +7,12 @@ namespace App\Features\ShareTracking\Actions\CommittedSignals;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
 use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -125,12 +127,20 @@ final class DrainCommittedShareSignalsAction implements CommittedShareSignals
         });
     }
 
-    private function nextForwardEvent(Model $cursor): ?SignalEvent
+    /** @return Builder<SignalEvent> */
+    private function committedEvents(): Builder
     {
-        $query = SignalEvent::query()
-            ->withoutOwnerScope()
+        return SignalEvent::query()->globalOnly()
+            ->whereIn('tracked_property_id', TrackedProperty::query()->globalOnly()
+                ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
+                ->select('id'))
             ->where('event_name', CommittedShareSignal::EVENT_NAME)
             ->where('ingestion_source', SignalEvent::INGESTION_SOURCE_TRUSTED);
+    }
+
+    private function nextForwardEvent(Model $cursor): ?SignalEvent
+    {
+        $query = $this->committedEvents();
 
         $at = $cursor->getAttribute('last_occurred_at');
         $id = $cursor->getAttribute('last_signal_event_id');
@@ -176,10 +186,7 @@ final class DrainCommittedShareSignalsAction implements CommittedShareSignals
         $idempotencyKey = $grammar->wrap($events.'.idempotency_key');
         $sourceEventId = $grammar->wrap($events.'.source_event_id');
 
-        return SignalEvent::query()
-            ->withoutOwnerScope()
-            ->where('event_name', CommittedShareSignal::EVENT_NAME)
-            ->where('ingestion_source', SignalEvent::INGESTION_SOURCE_TRUSTED)
+        return $this->committedEvents()
             ->where(function ($position) use ($at, $id): void {
                 $position->where('occurred_at', '<', $at)
                     ->orWhere(function ($tie) use ($at, $id): void {
