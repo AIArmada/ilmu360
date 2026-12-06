@@ -17,6 +17,7 @@ fi
 
 printf 'PostgreSQL version=%s data_directory=%s storage=%s\n' "$version" "$data_dir" "$storage"
 docker exec "$container" df -h "$data_dir"
+printf 'PostgreSQL max_locks_per_transaction=%s max_connections=%s\n' "$(query 'SHOW max_locks_per_transaction')" "$(query 'SHOW max_connections')"
 
 for setting in "fsync = off" "synchronous_commit = off" "full_page_writes = off" "checkpoint_timeout = '1h'"; do
     query "ALTER SYSTEM SET $setting"
