@@ -62,8 +62,17 @@ it('keeps member share readers and account lifecycle free from raw owner scope b
     ];
 
     foreach ($files as $file) {
-        expect(file_get_contents($root.'/'.$file))
-            ->not->toMatch('/\\b(?:withoutOwnerScope|withoutGlobalScopes?)\\s*\\(/');
+        $source = file_get_contents($root.'/'.$file);
+
+        if ($file === 'Actions/AccountLifecycle/ManageShareTrackingAccountLifecycleAction.php') {
+            $source = str_replace([
+                '(new Affiliate)->newQueryWithoutScopes()->whereKey($id)->exists()',
+                '(new $modelClass)->newQueryWithoutScopes()->whereKey($id)->exists()',
+            ], '', $source);
+        }
+
+        expect($source)
+            ->not->toMatch('/\\b(?:withoutOwnerScope|withoutGlobalScopes?|newQueryWithoutScopes)\\s*\\(/');
     }
 });
 
