@@ -10,9 +10,11 @@ use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\Support\ReportModerationActions;
 use App\Features\Reports\Models\Report;
 use App\Features\Reports\Support\ReportPresenter;
+use App\Shared\Auth\AccountActor;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\SpatieMediaLibraryImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -118,7 +120,10 @@ class ReportsTable
                     DeleteBulkAction::make()
                         ->authorizeIndividualRecords('delete')
                         ->using(function (Collection $records): void {
-                            app(DeleteReportsAction::class)->handle($records->pluck('id')->all());
+                            $actor = Filament::auth()->user();
+                            abort_unless($actor instanceof AccountActor, 403);
+
+                            app(DeleteReportsAction::class)->handle($records->pluck('id')->all(), $actor);
 
                             ReportResource::flushNavigationBadgeCache();
 
