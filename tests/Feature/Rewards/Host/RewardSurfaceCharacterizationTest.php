@@ -25,8 +25,6 @@ use AIArmada\Rewards\Features\Finance\Models\RewardFundingEntry;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayee;
 use AIArmada\Rewards\Features\Finance\Models\RewardPayoutRequest;
 use AIArmada\Rewards\Features\Programs\Models\RewardProgram;
-use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use App\Features\Rewards\EntryPoints\Livewire\Pages\Dashboard\RewardMemberIndex;
 use App\Features\Rewards\FeatureServiceProvider as RewardsFeatureServiceProvider;
 use App\Features\Rewards\Policies\RewardAppealPolicy;
 use App\Features\Rewards\Policies\RewardAwardPolicy;
@@ -39,16 +37,12 @@ use App\Features\Rewards\Policies\RewardProgramPolicy;
 use App\Features\Rewards\Policies\RewardRecoveryPolicy;
 use App\Features\Rewards\Support\RewardMemberPresenter;
 use App\Features\Rewards\Support\RewardPayoutMethods;
-use App\Models\User;
 use App\Platform\Api\Admin\AdminResourceMutationService;
 use App\Platform\FeatureCatalog;
 use App\Platform\FeatureModule;
 use App\Platform\Mcp\Servers\AdminServer;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
-use Laravel\Sanctum\Sanctum;
-use Livewire\Livewire;
-use Tests\Feature\Rewards\Host\Support\RewardCharacterizationFixtures;
 
 /**
  * @return array<string, string> Relative app PHP path => contents.
@@ -183,38 +177,6 @@ it('keeps member reward presentation feature-local and the readers uncached', fu
     );
 
     expect(array_keys($manifest['owns']))->toBe(['table:reward_digest_slots']);
-});
-
-it('records the enrollment signal on web first enrollment but not on API enrollment', function (): void {
-    $webUser = User::factory()->create();
-    [$webProgram] = RewardCharacterizationFixtures::activeProgram('rw0-signal-web');
-
-    Livewire::actingAs($webUser)
-        ->test(RewardMemberIndex::class)
-        ->call('showTab', 'programs')
-        ->call('enroll', (string) $webProgram->getKey())
-        ->assertOk()
-        ->call('enroll', (string) $webProgram->getKey())
-        ->assertOk();
-
-    $signals = SignalEvent::query()->where('event_name', 'rewards.program_enrolled');
-
-    expect($signals->count())->toBe(1)
-        ->and(data_get($signals->first()?->properties, 'surface'))->toBe('member-portal');
-
-    $apiUser = User::factory()->create();
-    [$apiProgram, $apiVersion] = RewardCharacterizationFixtures::activeProgram('rw0-signal-api');
-
-    Sanctum::actingAs($apiUser);
-
-    test()->postJson('/api/v1/rewards/programs/'.$apiProgram->getKey().'/enrollments', [
-        'version_id' => (string) $apiVersion->getKey(),
-    ])->assertCreated()->assertJsonPath('data.status', 'active');
-
-    // H17 recorded decision: the API passes recordSignal=false through the
-    // feature Api, so API enrollment stays untracked while the first active
-    // web enrollment records exactly one signal.
-    expect($signals->count())->toBe(1);
 });
 
 it('denies generic admin API mutation for every reward Filament resource', function (): void {

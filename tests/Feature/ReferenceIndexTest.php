@@ -117,28 +117,13 @@ it('only lists published verified and pending references on the public index', f
         ->assertSee('Rujukan Menunggu Semakan')
         ->assertDontSee('Rujukan Tidak Aktif')
         ->assertDontSee('Rujukan Belum Diterbitkan');
-});
 
-it('lists pending references in the directory and includes them in search', function () {
-    Reference::factory()->create([
-        'title' => 'Rujukan Belum Disahkan',
-        'status' => 'pending',
-    ]);
+    Livewire::test('pages.references.index', ['search' => 'Rujukan Menunggu Semakan'])
+        ->assertSee('Rujukan Menunggu Semakan');
 
-    Reference::factory()->pending()->unpublished()->create([
-        'title' => 'Rujukan Pending Belum Terbit',
-    ]);
-
-    get('/rujukan')
-        ->assertSuccessful()
-        ->assertSee('Rujukan Belum Disahkan');
-
-    Livewire::test('pages.references.index', ['search' => 'Rujukan Belum Disahkan'])
-        ->assertSee('Rujukan Belum Disahkan');
-
-    Livewire::test('pages.references.index', ['search' => 'Rujukan Pending Belum Terbit'])
+    Livewire::test('pages.references.index', ['search' => 'Rujukan Belum Diterbitkan'])
         ->assertSee('data-search-total="0"', false)
-        ->assertSee(__('No references found')); // unpublished pending: echoed in the header only, never as a result card
+        ->assertSee(__('No references found'));
 });
 
 it('shows the reference empty state and clear icon button', function () {

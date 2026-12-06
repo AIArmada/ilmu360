@@ -23,6 +23,15 @@ test('person seeder keeps real person contacts idempotent across reruns', functi
         ->and($person->titleAssignments)->toHaveCount(1)
         ->and($person->primaryAddress()?->country_code)->toBe('MY');
 
+    $multiTitlePerson = Person::query()
+        ->where('name', 'Muhaya')
+        ->firstOrFail();
+
+    expect($multiTitlePerson->family_name)->toBe('Mohamad')
+        ->and($multiTitlePerson->formatted_name)->toBe('Prof Dr. Muhaya Mohamad')
+        ->and($multiTitlePerson->titleAssignments)->toHaveCount(2)
+        ->and($multiTitlePerson->primaryAddress()?->country_code)->toBe('MY');
+
     $this->seed(PersonSeeder::class);
 
     $person->refresh();
@@ -30,19 +39,4 @@ test('person seeder keeps real person contacts idempotent across reruns', functi
     expect($person->contactMethods()->where('type', ContactMethodType::Email->value)->count())->toBe(1)
         ->and($person->contactMethods()->where('type', ContactMethodType::Phone->value)->count())->toBe(1)
         ->and($person->titleAssignments)->toHaveCount(1);
-});
-
-test('person seeder assigns multiple titles through the persons package', function () {
-    User::factory()->create();
-
-    $this->seed(PersonSeeder::class);
-
-    $person = Person::query()
-        ->where('name', 'Muhaya')
-        ->firstOrFail();
-
-    expect($person->family_name)->toBe('Mohamad')
-        ->and($person->formatted_name)->toBe('Prof Dr. Muhaya Mohamad')
-        ->and($person->titleAssignments)->toHaveCount(2)
-        ->and($person->primaryAddress()?->country_code)->toBe('MY');
 });

@@ -34,21 +34,15 @@ test('schema no longer contains removed columns and tables', function (): void {
 test('person avatar url is null by default', function (): void {
     $person = Person::factory()->create();
 
-    // Should be null by default as no media attached
     expect($person->avatar_url)->toBeNull();
-
-    // We can't really test setting it because the column is gone and the accessor is read-only for media
 });
 
 test('event card image url uses default placeholder', function (): void {
-    $person = null;
-    $event = null;
-
-    OwnerContext::withOwner(null, function () use (&$person, &$event): void {
-        $person = Person::factory()->create();
+    $event = OwnerContext::withOwner(null, function (): Event {
         $event = Event::factory()->create();
-
         $event->update(['institution_id' => null]);
+
+        return $event;
     });
 
     expect($event->card_image_url)->toEqual(asset('images/placeholders/event-wide-v1.jpg'));
