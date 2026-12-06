@@ -847,3 +847,10 @@ it('rejects vetoed administrative slug redirect creation', function (): void {
         ->toThrow(RuntimeException::class, 'Slug redirect creation was cancelled.')
         ->and(SlugRedirect::query()->count())->toBe($count);
 });
+
+it('indexes destination paths using the PostgreSQL hash access method', function (): void {
+    $redirect = new SlugRedirect;
+    $indexes = collect($redirect->getConnection()->getSchemaBuilder()->getIndexes($redirect->getTable()));
+
+    expect($indexes->contains(static fn (array $index): bool => $index['columns'] === ['destination_path'] && $index['type'] === 'hash'))->toBeTrue();
+});

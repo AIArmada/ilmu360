@@ -66,6 +66,8 @@ it('returns authenticated share analytics dashboard and link detail data for mob
         ->json();
 
     expect(data_get($detail, 'data.link.id'))->toBe($linkId)
+        ->and(data_get($detail, 'data.summary'))->toBeArray()
+        ->and(data_get($detail, 'data.outcome_breakdown'))->toBeArray()
         ->and(data_get($detail, 'data.provider_breakdown'))->toBeArray()
         ->and(collect(data_get($detail, 'data.provider_breakdown', []))->pluck('provider')->all())->toContain('copy_link')
         ->and(data_get($detail, 'data.share_links'))->toBeArray()
