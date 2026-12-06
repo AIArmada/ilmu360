@@ -66,7 +66,6 @@ it('keeps member share readers and account lifecycle free from raw owner scope b
             file_get_contents($root.'/'.$file),
             $file === 'Actions/AccountLifecycle/ManageShareTrackingAccountLifecycleAction.php',
         ))->toBeFalse();
-
     }
 });
 
