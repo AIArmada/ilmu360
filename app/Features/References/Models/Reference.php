@@ -8,6 +8,7 @@ use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Traits\HasMembers;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferenceRecordKind;
+use AIArmada\References\Enums\ReferenceStatus;
 use AIArmada\References\Models\Reference as PackageReference;
 use AIArmada\References\Models\ReferenceContributor;
 use App\Features\Events\Models\Event;
@@ -57,7 +58,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property int|null $year
  * @property string|null $publisher
  * @property string|null $description
- * @property string|null $status
+ * @property ReferenceStatus $status
  * @property string|null $verified_by
  * @property CarbonImmutable|null $verified_at
  * @property CarbonImmutable|null $rejected_at
@@ -109,12 +110,6 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     }
 
     #[\Override]
-    protected function acceptsReferenceStatus(string $status): bool
-    {
-        return in_array($status, ['draft', 'published', 'archived', 'pending', 'verified', 'rejected', 'inactive'], true);
-    }
-
-    #[\Override]
     protected function acceptsReferencePartType(string $type): bool
     {
         return ReferencePartType::tryFrom($type) !== null;
@@ -153,6 +148,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     protected function casts(): array
     {
         return [
+            'status' => ReferenceStatus::class,
             'year' => 'integer',
             'edition_number' => 'integer',
             'published_at' => 'immutable_datetime',
@@ -213,7 +209,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     public function isPubliclyVisible(): bool
     {
         return $this->published_at !== null
-            && in_array((string) $this->status, self::PUBLIC_STATUSES, true);
+            && in_array($this->status->value, self::PUBLIC_STATUSES, true);
     }
 
     /**
@@ -369,7 +365,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
             'description' => $description !== '' ? $description : null,
             'search_text' => $this->searchableText(),
             'slug' => (string) $this->slug,
-            'status' => (string) $this->status,
+            'status' => $this->status->value,
             'published_at' => $this->published_at?->timestamp,
             'updated_at' => $updatedAt->timestamp,
         ];

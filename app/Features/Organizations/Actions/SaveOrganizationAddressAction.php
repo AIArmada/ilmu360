@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\Actions;
 
-use AIArmada\Addressing\Features\AddressLifecycle\Actions\SyncAddressAreaAssignmentsAction;
+use AIArmada\Addressing\Features\AddressLifecycle\Actions\SavePrimaryAddressAction;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
@@ -20,14 +20,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 
 /**
  * Authorized write of the organization's canonical primary address.
  *
- * The package Organization model cannot carry the addressing trait, so the
- * attachment is written through the addressing models under the package
- * guards. A null payload clears the stored address.
+ * The package primary-address lifecycle handles persistence and attachment guards.
+ * A null payload clears the stored address.
  */
 final readonly class SaveOrganizationAddressAction
 {
@@ -62,7 +60,7 @@ final readonly class SaveOrganizationAddressAction
     {
         $attachment = $this->profiles->primaryAttachmentFor($organizationId);
         $existing = $attachment instanceof Addressable
-            ? Address::query()->whereKey($attachment->address_id)->lockForUpdate()->first()
+            ? Address::query()->whereKey($attachment->address_id)->firstOrFail()
             : null;
 
         if ($payload === null) {
@@ -72,12 +70,8 @@ final readonly class SaveOrganizationAddressAction
                 null,
             );
 
-            if ($attachment instanceof Addressable && ! $attachment->delete()) {
-                throw new RuntimeException('Organization address attachment deletion was vetoed.');
-            }
-
-            if ($existing instanceof Address && ! Addressable::query()->withoutOwnerScope()->where('address_id', $existing->getKey())->exists() && $existing->delete() !== true) {
-                throw new RuntimeException('Organization address deletion was vetoed.');
+            if ($attachment instanceof Addressable) {
+                app(SavePrimaryAddressAction::class)->clear($this->profiles->addressableType(), $organizationId, $attachment->address_id, 'primary');
             }
 
             return;
@@ -135,60 +129,18 @@ final readonly class SaveOrganizationAddressAction
             $countryId,
         );
 
-        if ($existing instanceof Address) {
-            if (Addressable::query()->withoutOwnerScope()->where('address_id', $existing->getKey())->whereKeyNot($attachment?->getKey())->exists()) {
-                throw ValidationException::withMessages(['address' => __('A shared address cannot be edited.')]);
-            }
+        $regionChanged = $existing instanceof Address
+            && ($existing->getAttribute('country_id') !== $countryId || $existing->getAttribute('state_id') !== $stateId);
 
-            $regionChanged = $existing->getAttribute('country_id') !== $countryId
-                || $existing->getAttribute('state_id') !== $stateId;
-
-            if (! $existing->fill($attributes)->save()) {
-                throw new RuntimeException('Organization address update was vetoed.');
-            }
-
-            if ($regionChanged) {
-                app(SyncAddressAreaAssignmentsAction::class)->execute((string) $existing->getKey(), [], $stateId, ['source' => 'ilmu360']);
-            }
-
-            return;
-        }
-
-        $address = Address::query()->create($attributes);
-
-        if (! $address->exists) {
-            throw new RuntimeException('Organization address creation was vetoed.');
-        }
-
-        $this->demotePrimaryAttachments($organizationId);
-
-        $attachment = Addressable::query()->create([
-            'id' => (string) Str::orderedUuid(),
-            'address_id' => $address->getKey(),
-            'addressable_type' => $this->profiles->addressableType(),
-            'addressable_id' => $organizationId,
-            'type' => 'primary',
-            'is_primary' => true,
-        ]);
-
-        if (! $attachment->exists) {
-            throw new RuntimeException('Organization address attachment creation was vetoed.');
-        }
-
-        app(SyncAddressAreaAssignmentsAction::class)->execute((string) $address->getKey(), [], $stateId, ['source' => 'ilmu360']);
-    }
-
-    private function demotePrimaryAttachments(string $organizationId): void
-    {
-        Addressable::query()
-            ->where('addressable_type', $this->profiles->addressableType())
-            ->where('addressable_id', $organizationId)
-            ->where('type', 'primary')
-            ->where('is_primary', true)
-            ->update([
-                'is_primary' => false,
-                'updated_at' => now(),
-            ]);
+        app(SavePrimaryAddressAction::class)->save(
+            $this->profiles->addressableType(),
+            $organizationId,
+            $existing instanceof Address ? (string) $existing->getKey() : null,
+            $attributes,
+            $existing === null || $regionChanged ? [] : null,
+            ['source' => 'ilmu360'],
+            existingType: 'primary',
+        );
     }
 
     private function actor(string $actorId): Model

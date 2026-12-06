@@ -1,181 +1,163 @@
 {
-  "schema": 1,
-  "name": "Events",
-  "owns": {
-    "store:event-media-extraction": [
-      "App\\Features\\Events\\Persistence\\EventMediaExtractionCacheStore"
-    ],
-    "table:events": [
-      "App\\Features\\Events\\Actions\\Authoring\\CreateEventShellAction",
-      "App\\Features\\Events\\Actions\\Authoring\\PersistEventAuthoringAction",
-      "App\\Features\\Events\\Actions\\Authoring\\GenerateEventSlugAction",
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-      "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
-      "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
-      "App\\Features\\Events\\Actions\\Delete\\DeleteEventAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
-      "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
-      "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
-      "App\\Features\\Events\\Persistence\\EventStatusWriter"
-    ],
-    "table:event_series_items": [
-      "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction"
-    ],
-    "table:event_series": [
-      "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
-      "App\\Features\\Events\\Actions\\Series\\SaveSeriesAction"
-    ],
-    "table:event_series_rules": [
-      "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction"
-    ],
-    "table:event_taxonomies": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-      "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction"
-    ],
-    "table:event_terms": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-      "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction",
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventTermDomainMappingAction"
-    ],
-    "table:event_classifications": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-    ],
-    "table:event_involvements": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventKeyPeopleAction",
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventOrganizerAction",
-      "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-    ],
-    "table:event_references": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction",
-      "App\\Features\\Events\\Actions\\Submission\\SubmissionRelationSync",
-      "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
-    ],
-    "table:event_locations": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventLocationsAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-    ],
-    "table:event_time_expressions": [
-      "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-    ],
-    "table:event_access_policies": [
-      "App\\Features\\Events\\Actions\\Authoring\\CreateInitialEventAccessPolicyAction",
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-      "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
-      "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-    ],
-    "table:event_occurrences": [
-      "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
-      "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
-    ],
-    "table:event_links": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
-    ],
-    "table:event_audiences": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
-    ],
-    "table:event_audience_profiles": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
-    ],
-    "table:event_languages": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventLanguagesAction"
-    ],
-    "table:event_submissions": [
-      "App\\Features\\Events\\Actions\\Schedule\\SubmitScheduleOccurrenceForReviewAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
-      "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
-      "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
-      "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
-      "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
-      "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
-    ],
-    "table:event_submission_logs": [
-      "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
-    ],
-    "table:seat_maps": [
-      "App\\Features\\Events\\Actions\\Authoring\\SyncEventSeatMapsAction",
-      "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-    ],
-    "table:seat_sections": [
-      "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-    ],
-    "table:seats": [
-      "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-    ],
-    "table:ticket_ticket_type_seating_options": [
-      "App\\Features\\Events\\Actions\\Authoring\\ConfigureEventAdmissionAction"
-    ],
-    "table:media_links": [
-      "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
-    ],
-    "store:default-event-search": [
-      "App\\Features\\Events\\Persistence\\EventSearchCacheStore"
-    ],
-    "store:homepage-event-stats": [
-      "App\\Features\\Events\\Persistence\\EventHomepageStatsCacheStore"
-    ],
-    "store:event-involvement-fingerprint": [
-      "App\\Features\\Events\\Persistence\\EventInvolvementFingerprintStore"
-    ],
-    "store:event-institution-quick-add-maps-proof": [
-      "App\\Features\\Events\\Persistence\\EventInstitutionQuickAddMapsProofCacheStore"
-    ],
-    "store:event-share-card-cache": [
-      "App\\Features\\Events\\Persistence\\EventShareCardCacheStore"
-    ],
-    "store:event-submission-options": [
-      "App\\Features\\Events\\Persistence\\EventSubmissionOptionsCacheStore"
-    ],
-    "store:product-signals-dashboard": [
-      "App\\Features\\Events\\Persistence\\ProductSignalsDashboardCacheStore"
-    ],
-    "store:moderation-queue-badge": [
-      "App\\Features\\Events\\Persistence\\ModerationQueueBadgeCacheStore"
-    ],
-    "table:event_escalations": [
-      "App\\Features\\Events\\Actions\\Escalations\\RecordPendingEventEscalationAction"
-    ],
-    "table:event_updates": [
-      "App\\Features\\Events\\Actions\\Authoring\\CreateEventChangeAnnouncementAction",
-      "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
+    "schema": 1,
+    "name": "Events",
+    "owns": {
+        "store:event-media-extraction": [
+            "App\\Features\\Events\\Persistence\\EventMediaExtractionCacheStore"
+        ],
+        "table:events": [
+            "App\\Features\\Events\\Actions\\Authoring\\CreateEventShellAction",
+            "App\\Features\\Events\\Actions\\Authoring\\PersistEventAuthoringAction",
+            "App\\Features\\Events\\Actions\\Authoring\\GenerateEventSlugAction",
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
+            "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
+            "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
+            "App\\Features\\Events\\Actions\\Delete\\DeleteEventAction",
+            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction",
+            "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
+            "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
+            "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
+            "App\\Features\\Events\\Persistence\\EventStatusWriter"
+        ],
+        "table:event_series_items": [
+            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction"
+        ],
+        "table:event_series": [
+            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
+            "App\\Features\\Events\\Actions\\Series\\SaveSeriesAction"
+        ],
+        "table:event_series_rules": [
+            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction"
+        ],
+        "table:event_taxonomies": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
+            "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction"
+        ],
+        "table:event_terms": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
+            "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction",
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventTermDomainMappingAction"
+        ],
+        "table:event_classifications": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
+            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
+        ],
+        "table:event_involvements": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventKeyPeopleAction",
+            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
+            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
+        ],
+        "table:event_references": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction",
+            "App\\Features\\Events\\Actions\\Submission\\SubmissionRelationSync",
+            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
+        ],
+        "table:event_locations": [
+            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
+            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
+        ],
+        "table:event_time_expressions": [
+            "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
+            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
+        ],
+        "table:event_access_policies": [
+            "App\\Features\\Events\\Actions\\Authoring\\CreateInitialEventAccessPolicyAction",
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
+            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
+            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
+        ],
+        "table:event_occurrences": [
+            "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
+            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
+        ],
+        "table:event_links": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
+        ],
+        "table:event_audiences": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
+        ],
+        "table:event_audience_profiles": [
+            "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
+        ],
+        "table:event_submissions": [
+            "App\\Features\\Events\\Actions\\Schedule\\SubmitScheduleOccurrenceForReviewAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
+            "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
+            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
+            "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
+            "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
+            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
+        ],
+        "table:event_submission_logs": [
+            "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
+        ],
+        "table:media_links": [
+            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
+        ],
+        "store:default-event-search": [
+            "App\\Features\\Events\\Persistence\\EventSearchCacheStore"
+        ],
+        "store:homepage-event-stats": [
+            "App\\Features\\Events\\Persistence\\EventHomepageStatsCacheStore"
+        ],
+        "store:event-involvement-fingerprint": [
+            "App\\Features\\Events\\Persistence\\EventInvolvementFingerprintStore"
+        ],
+        "store:event-institution-quick-add-maps-proof": [
+            "App\\Features\\Events\\Persistence\\EventInstitutionQuickAddMapsProofCacheStore"
+        ],
+        "store:event-share-card-cache": [
+            "App\\Features\\Events\\Persistence\\EventShareCardCacheStore"
+        ],
+        "store:event-submission-options": [
+            "App\\Features\\Events\\Persistence\\EventSubmissionOptionsCacheStore"
+        ],
+        "store:product-signals-dashboard": [
+            "App\\Features\\Events\\Persistence\\ProductSignalsDashboardCacheStore"
+        ],
+        "store:moderation-queue-badge": [
+            "App\\Features\\Events\\Persistence\\ModerationQueueBadgeCacheStore"
+        ],
+        "table:event_updates": [
+            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
+        ]
+    },
+    "aliases": {
+        "event": "table:events",
+        "package_event": "table:events",
+        "series": "table:event_series",
+        "event_occurrence": "table:event_occurrences",
+        "event_submission": "table:event_submissions",
+        "event_key_person": "table:event_involvements",
+        "event_location": "table:event_locations",
+        "registration": "table:event_registrations",
+        "institution": "table:institutions",
+        "space": "table:venue_spaces"
+    },
+    "extensions": {
+        "membership.subject-records": [
+            "App\\Features\\Events\\Extensions\\EventMemberSubjectReader"
+        ]
+    },
+    "package_owned": [
+        "table:event_languages",
+        "table:seat_maps",
+        "table:seat_sections",
+        "table:seats",
+        "table:ticket_ticket_type_seating_options"
     ]
-  },
-  "aliases": {
-    "event": "table:events",
-    "package_event": "table:events",
-    "series": "table:event_series",
-    "event_occurrence": "table:event_occurrences",
-    "event_submission": "table:event_submissions",
-    "event_key_person": "table:event_involvements",
-    "event_location": "table:event_locations",
-    "registration": "table:event_registrations",
-    "institution": "table:institutions",
-    "space": "table:venue_spaces"
-  },
-  "extensions": {
-    "membership.subject-records": [
-      "App\\Features\\Events\\Extensions\\EventMemberSubjectReader"
-    ]
-  }
 }

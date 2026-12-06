@@ -6,6 +6,7 @@ namespace App\Features\Membership;
 
 use AIArmada\Membership\Contracts\MembershipApplicationNotifier;
 use AIArmada\Membership\Contracts\MembershipHook;
+use AIArmada\Membership\Support\InvitationChannelManager;
 use App\Features\Membership\Api\AccountMembershipDirectory;
 use App\Features\Membership\Api\Frontend\MembershipApplicationFormContractContributor;
 use App\Features\Membership\Api\MemberInvitationAccess;
@@ -34,6 +35,7 @@ use App\Features\Membership\EntryPoints\Mcp\Tools\AdminReviewMembershipApplicati
 use App\Features\Membership\EntryPoints\Mcp\Tools\MemberCancelMembershipApplicationTool;
 use App\Features\Membership\EntryPoints\Mcp\Tools\MemberListMembershipApplicationsTool;
 use App\Features\Membership\EntryPoints\Mcp\Tools\MemberSubmitMembershipApplicationTool;
+use App\Features\Membership\Integrations\AppEmailInvitationChannel;
 use App\Features\Membership\Integrations\AppMembershipHook;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Membership\Models\MembershipApplication;
@@ -62,35 +64,6 @@ use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Livewire\Livewire;
 
-/**
- * Membership owns member behaviour, member pivots, applications and
- * invitations. The manifest lists every application-side class that writes a
- * claimed table directly.
- *
- * The package lifecycle actions remain canonical external writers for the
- * member pivots and are intentionally statically invisible:
- * AddMemberAction, ChangeMemberRoleAction, RemoveMemberAction,
- * AcceptInvitationAction and ApproveMembershipApplicationAction (the latter
- * two delegate to AddMemberAction).
- *
- * For membership_applications the package ApplyForMembershipAction,
- * CancelMembershipApplicationAction, ApproveMembershipApplicationAction and
- * RejectMembershipApplicationAction remain canonical external lifecycle
- * writers. The feature owns only the app-side submit guards, media discard,
- * reviewer review orchestration and owner-context handling listed in
- * feature.json.
- *
- * Invitations are claimed by this feature for the app-side writer
- * InviteSubjectMember (raw token plus the app-only invitation email) and the
- * acceptance guards. The package InviteMemberAction, AcceptInvitationAction and
- * RevokeInvitationAction remain canonical external writers for package-driven
- * flows and intentionally do not send the app invitation email (recorded
- * invitation-email asymmetry).
- *
- * Membership HTTP and Livewire entrypoints register from this feature and use
- * its public application API. MCP tools remain app-level transport adapters;
- * their application reads, writes and role catalogs cross through Membership APIs.
- */
 final class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void
@@ -125,6 +98,8 @@ final class FeatureServiceProvider extends FeatureModule
             'member_invitation' => MemberInvitation::class,
             'membership_application' => MembershipApplication::class,
         ]);
+
+        $this->app->make(InvitationChannelManager::class)->registerChannel($this->app->make(AppEmailInvitationChannel::class));
 
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(MembershipApplicationResourceDefinition::class));
         parent::boot();

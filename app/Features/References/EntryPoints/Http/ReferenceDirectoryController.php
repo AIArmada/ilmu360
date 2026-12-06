@@ -319,7 +319,7 @@ final class ReferenceDirectoryController extends FrontendController
             publisher: $reference->publisherValue(),
             publication_year: filled($reference->year) ? (string) $reference->year : null,
             description: $reference->descriptionValue(),
-            status: (string) $reference->status,
+            status: $reference->status->value,
             verified_by: $reference->getAttribute('verified_by'),
             is_following: $user?->isFollowing($reference) ?? false,
             media: [
@@ -363,7 +363,7 @@ final class ReferenceDirectoryController extends FrontendController
             is_part: $reference->isPart(),
             publisher: $reference->publisherValue(),
             publication_year: filled($reference->year) ? (string) $reference->year : null,
-            status: (string) $reference->status,
+            status: $reference->status->value,
             verified_by: $reference->getAttribute('verified_by'),
             events_count: (int) ($reference->events_count ?? 0),
             front_cover_url: $reference->getFirstMediaUrl('front_cover', 'thumb') ?: ($reference->getFirstMediaUrl('front_cover') ?: null),

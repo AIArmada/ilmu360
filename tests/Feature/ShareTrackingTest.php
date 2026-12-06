@@ -2020,7 +2020,7 @@ it('does not return a member profile when its creation is vetoed', function (): 
         (string) $this->sharer->getKey(),
         $this->sharer->name,
         $this->sharer->email,
-    )))->toThrow(RuntimeException::class, 'Persistence was vetoed.')
+    )))->toThrow(RuntimeException::class, 'Affiliate creation was vetoed.')
         ->and(app(AffiliatesShareTrackingService::class)->findAffiliateForUser($this->sharer))->toBeNull();
 });
 

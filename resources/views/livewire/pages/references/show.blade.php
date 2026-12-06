@@ -1,6 +1,6 @@
 @section('title', $reference->displayTitle() . ' - ' . config('app.name'))
 @section('meta_description', \Illuminate\Support\Str::limit(trim(strip_tags((string) $reference->descriptionValue())) ?: __('Lihat rujukan, butiran penerbitan, dan pautan perkongsian untuk :title di :app.', ['title' => $reference->displayTitle(), 'app' => config('app.name')]), 160))
-@section('meta_robots', ((string) $reference->status === 'verified') ? 'index, follow' : 'noindex, nofollow')
+@section('meta_robots', ($reference->status === \AIArmada\References\Enums\ReferenceStatus::Verified) ? 'index, follow' : 'noindex, nofollow')
 @section('og_url', route('references.show', $reference))
 @section('og_image', $reference->getFirstMediaUrl('front_cover', 'thumb') ?: ($reference->getFirstMediaUrl('front_cover') ?: asset('images/default-mosque-hero.png')))
 @section('og_image_alt', __('Rujukan :title', ['title' => $reference->displayTitle()]))
@@ -77,7 +77,7 @@
                             <div class="flex flex-1 flex-col">
                                 <h1 class="max-w-3xl font-heading text-4xl font-bold leading-[1.05] tracking-[-0.035em] text-emerald-950 sm:text-5xl lg:text-6xl">
                                     {{ $referenceTitle }}
-                                    @if((string) $reference->status === 'verified')
+                                    @if($reference->status === \AIArmada\References\Enums\ReferenceStatus::Verified)
                                         <x-ui.verified-badge class="text-emerald-600" data-testid="reference-verified-badge" />
                                     @endif
                                 </h1>

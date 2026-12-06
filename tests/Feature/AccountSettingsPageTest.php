@@ -196,6 +196,7 @@ it('updates account settings and resets verification when contact details change
         'channel' => 'email',
         'address' => 'old@example.test',
         'external_id' => null,
+        'metadata' => ['source' => 'account_email'],
     ])->save();
     session(['user_timezone' => 'Asia/Kuala_Lumpur']);
 

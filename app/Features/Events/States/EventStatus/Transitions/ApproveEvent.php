@@ -2,6 +2,7 @@
 
 namespace App\Features\Events\States\EventStatus\Transitions;
 
+use AIArmada\References\Enums\ReferenceStatus;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Notifications\EventNotificationService;
 use App\Features\Events\Persistence\EventStatusWriter;
@@ -158,7 +159,7 @@ class ApproveEvent extends Transition implements HasColor, HasIcon, HasLabel
             ->where('status', 'pending')
             ->get()
             ->each(function (Reference $reference): void {
-                app(ReferenceWorkflow::class)->changeStatus((string) $reference->getKey(), 'verified');
+                app(ReferenceWorkflow::class)->changeStatus((string) $reference->getKey(), ReferenceStatus::Verified);
             });
 
         Log::info('Auto-verified pending related records', [

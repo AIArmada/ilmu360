@@ -19,15 +19,11 @@ final readonly class SyncReferenceSearchIndexAction
 {
     public function syncRecord(Model $reference): void
     {
-        if (! method_exists($reference, 'searchable') || ! method_exists($reference, 'unsearchable')) {
+        if (! $reference instanceof Reference) {
             return;
         }
 
-        $publishedAt = $reference->getAttribute('published_at');
-        $status = (string) $reference->getAttribute('status');
-        $visible = $publishedAt !== null && in_array($status, ['verified', 'pending'], true);
-
-        if ($visible) {
+        if ($reference->isPubliclyVisible()) {
             $reference->searchable();
 
             return;

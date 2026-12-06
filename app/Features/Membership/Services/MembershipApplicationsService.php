@@ -200,20 +200,21 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
             return null;
         }
 
-        $application = OwnerContext::withOwner(null, fn (): ?Model => $this->query()
-            ->whereKey($applicationId)
-            ->where('applicant_id', $accountId)
-            ->first());
+        return OwnerContext::withOwner(null, fn (): ?MembershipApplicationDetail => DB::transaction(function () use ($accountId, $applicationId): ?MembershipApplicationDetail {
+            $application = $this->query()
+                ->whereKey($applicationId)
+                ->where('applicant_id', $accountId)
+                ->lockForUpdate()
+                ->first();
 
-        if (! $application instanceof PackageMembershipApplication) {
-            return null;
-        }
+            if (! $application instanceof PackageMembershipApplication) {
+                return null;
+            }
 
-        OwnerContext::withOwner(null, function () use ($application): void {
             $this->cancelApplication->handle($application);
-        });
 
-        return $this->find($applicationId);
+            return $this->find($applicationId);
+        }));
     }
 
     public function approve(

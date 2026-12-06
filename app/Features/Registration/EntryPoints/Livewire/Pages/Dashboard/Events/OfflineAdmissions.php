@@ -11,12 +11,12 @@ use AIArmada\Events\Data\EventRegistrationQuestionData;
 use AIArmada\Events\Data\EventRegistrationQuestionType;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Commerce\Api\OfflineAdmissionPaymentMethod;
 use AIArmada\Events\Platform\EventTicketScope;
 use AIArmada\Orders\Models\Order;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Api\AdmissionIssuance;
-use App\Features\Registration\Api\Enums\OfflineAdmissionPaymentMethod;
 use App\Features\Registration\Models\Registration;
 use App\Features\Registration\Support\ParticipantIdentity;
 use App\Models\User;
@@ -46,6 +46,9 @@ final class OfflineAdmissions extends Component
 
     #[Locked]
     public string $eventId = '';
+
+    #[Locked]
+    public string $requestId = '';
 
     public string $ticketId = '';
 
@@ -81,6 +84,7 @@ final class OfflineAdmissions extends Component
         $this->authorizeAdmissions($event);
         $this->event = $event;
         $this->eventId = (string) $event->getKey();
+        $this->requestId = (string) Str::uuid();
         $this->participant = $this->defaultParticipant();
         $this->ticketId = array_key_first($this->ticketOptions($event)) ?? '';
         $this->normalizePaymentMethodForTicket($event);
@@ -148,6 +152,7 @@ final class OfflineAdmissions extends Component
                 ticketTypeId: (string) $ticket->getKey(),
                 participant: $this->normalizedParticipant($actor),
                 actorId: (string) $actor->getKey(),
+                requestId: $this->requestId,
                 paymentState: $this->paymentState,
                 paymentMethod: $this->paymentMethod,
                 paymentReference: $this->nullableText($this->paymentReference),
@@ -724,6 +729,7 @@ final class OfflineAdmissions extends Component
 
     private function resetAdmissionForm(): void
     {
+        $this->requestId = (string) Str::uuid();
         $this->participant = $this->defaultParticipant();
         $this->agreementAccepted = false;
         $this->paymentState = 'confirmed';

@@ -83,7 +83,7 @@ class UserResource extends BaseUserResource
                 ->columns(2),
             ...UserAuthzForm::components(),
             Section::make('Protected Scoped Roles')
-                ->description('Change protected institution, person, event, and reference ownership roles from this central admin surface.')
+                ->description('Review protected ownership roles. Ownership can change only through an authorized transfer to another member.')
                 ->schema([
                     View::make('filament.resources.authz.user-resource.components.protected-scoped-role-manager'),
                 ])

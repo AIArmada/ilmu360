@@ -63,7 +63,7 @@ abstract class SubjectMembersRelationManager extends MembersRelationManager
                     LockedMembershipSubject::run($subject, function (LockedMembershipSubject $locked) use ($member): void {
                         static::authorizeSubject($locked->subject());
                         abort_if($this->hasOwner($locked->subject()), 422);
-                        app(AddMemberAction::class)->handle($locked, $member, MemberRole::Owner, requireNew: true);
+                        $this->runMutation(fn () => app(AddMemberAction::class)->bootstrapOwner($locked, $member));
                     });
                 }),
         ]);

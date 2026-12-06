@@ -2,12 +2,10 @@
 
 namespace App\Features\Events\Actions\Commerce;
 
+use AIArmada\Affiliates\Exceptions\OpenPayoutReservationException;
 use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Payouts\Models\AffiliatePayout;
-use AIArmada\Affiliates\Features\Payouts\States\CancelledPayout;
-use AIArmada\Affiliates\Features\Payouts\States\CompletedPayout;
-use AIArmada\Affiliates\Features\Payouts\States\FailedPayout;
+use AIArmada\Affiliates\Features\Conversions\Queries\ReadConversionPayoutReservation;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
@@ -20,6 +18,7 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
     public function __construct(
         private ReverseAffiliateConversion $reverseAffiliateConversion,
         private EffectReceipts $effectReceipts,
+        private ReadConversionPayoutReservation $reservations,
     ) {}
 
     public function reverse(string $registrationId, string $reason): ?string
@@ -42,7 +41,16 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
             ->whereKey($conversionId)
             ->first();
 
-        return $conversion instanceof AffiliateConversion && $this->isPayoutReservationOpen($conversion);
+        if (! $conversion instanceof AffiliateConversion) {
+            return false;
+        }
+
+        $tuple = OwnerTupleParser::fromRow($conversion, OwnerTupleColumns::forModelClass(AffiliateConversion::class), allowMalformed: true);
+        if ($tuple->isUnresolved()) {
+            return false;
+        }
+
+        return OwnerContext::withOwner($tuple->toOwnerModel(), fn (): bool => $this->reservations->isOpen($conversionId));
     }
 
     private function handle(PackageEventRegistration $registration, string $reason): ?AffiliateConversion
@@ -70,12 +78,6 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
             return null;
         }
 
-        if ($this->isPayoutReservationOpen($conversion)) {
-            $this->deferReversal($conversion, $registration, $reason);
-
-            return null;
-        }
-
         $tuple = OwnerTupleParser::fromRow($conversion, OwnerTupleColumns::forModelClass(AffiliateConversion::class), allowMalformed: true);
 
         if ($tuple->isUnresolved()) {
@@ -84,33 +86,19 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
 
         $owner = $tuple->toOwnerModel();
 
-        /** @var AffiliateConversion $reversal */
-        $reversal = OwnerContext::withOwner(
-            $owner,
-            fn (): AffiliateConversion => $this->reverseAffiliateConversion->handle($conversion, $reason),
-        );
+        try {
+            /** @var AffiliateConversion $reversal */
+            $reversal = OwnerContext::withOwner(
+                $owner,
+                fn (): AffiliateConversion => $this->reverseAffiliateConversion->handle($conversion, $reason),
+            );
 
-        return $reversal;
-    }
+            return $reversal;
+        } catch (OpenPayoutReservationException) {
+            $this->deferReversal($conversion, $registration, $reason);
 
-    private function isPayoutReservationOpen(AffiliateConversion $conversion): bool
-    {
-        if (! is_string($conversion->affiliate_payout_id) || $conversion->affiliate_payout_id === '') {
-            return false;
+            return null;
         }
-
-        $payout = AffiliatePayout::query()
-            ->withoutOwnerScope()
-            ->whereKey($conversion->affiliate_payout_id)
-            ->first();
-
-        if (! $payout instanceof AffiliatePayout) {
-            return false;
-        }
-
-        return ! $payout->status->equals(CompletedPayout::class)
-            && ! $payout->status->equals(FailedPayout::class)
-            && ! $payout->status->equals(CancelledPayout::class);
     }
 
     private function deferReversal(

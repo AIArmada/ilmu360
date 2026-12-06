@@ -8,23 +8,16 @@ use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Identity\Api\AccountAdministration;
 use App\Features\Identity\EntryPoints\Filament\Resources\Authz\UserResource;
 use App\Features\Membership\Api\AccountMembershipDirectory;
-use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MembershipDirectory;
 use App\Features\Membership\Api\MemberSubjectType;
-use App\Features\Persons\Api\PersonMemberRoleChanges;
 use App\Models\User;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 class EditUser extends EditRecord
 {
     #[\Override]
     protected static string $resource = UserResource::class;
-
-    /** @var array<string, array<string, string>> */
-    public array $protectedRoleSelections = [];
 
     #[\Override]
     public function mount(int|string $record): void
@@ -73,7 +66,7 @@ class EditUser extends EditRecord
     }
 
     /**
-     * @return list<array{subject_type: string, subject_id: string, title: string, current_role: string, options: array<string, string>}>
+     * @return list<array{subject_type: string, subject_id: string, title: string, current_role: string}>
      */
     public function protectedScopedRoleManagers(): array
     {
@@ -98,41 +91,11 @@ class EditUser extends EditRecord
                     'subject_id' => $subject->id,
                     'title' => $subject->name,
                     'current_role' => MemberRole::Owner->label(),
-                    'options' => ['' => 'Select replacement role'] + $this->roleOptionsFor(),
                 ];
             }
         }
 
         return $managers;
-    }
-
-    public function applyProtectedScopedRole(string $subjectTypeValue, string $subjectId): void
-    {
-        $this->reloadUserRecord();
-        $user = $this->userRecord();
-        abort_unless(UserResource::canEdit($user), 403);
-
-        $subjectType = MemberSubjectType::tryFrom($subjectTypeValue);
-        abort_unless($subjectType instanceof MemberSubjectType && Str::isUuid($subjectId), 404);
-
-        $accountId = (string) $user->getKey();
-        $role = MemberRole::tryFrom($this->protectedRoleSelections[$subjectTypeValue][$subjectId] ?? '');
-
-        if ($role === null || $role === MemberRole::Owner || ! app(MembershipDirectory::class)->hasRole($accountId, $subjectType, $subjectId, MemberRole::Owner->value)) {
-            Notification::make()->title('Select a different role for an owned subject.')->danger()->send();
-
-            return;
-        }
-
-        if ($subjectType === MemberSubjectType::Person) {
-            app(PersonMemberRoleChanges::class)->change($subjectId, $accountId, $role->value);
-        } else {
-            app(MembershipCommands::class)->changeMemberRole($subjectType, $subjectId, $accountId, $role->value);
-        }
-
-        unset($this->protectedRoleSelections[$subjectTypeValue][$subjectId]);
-        $this->reloadUserRecord();
-        Notification::make()->title('Protected role updated.')->success()->send();
     }
 
     private function userRecord(): User
@@ -141,17 +104,6 @@ class EditUser extends EditRecord
         $user = $this->getRecord();
 
         return $user;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function roleOptionsFor(): array
-    {
-        return collect(MemberRole::cases())
-            ->reject(fn (MemberRole $r): bool => $r === MemberRole::Owner)
-            ->mapWithKeys(fn (MemberRole $r): array => [$r->value => $r->label()])
-            ->all();
     }
 
     private function reloadUserRecord(): void

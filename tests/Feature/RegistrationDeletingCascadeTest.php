@@ -2,10 +2,11 @@
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
+use AIArmada\Events\Features\Registrations\Actions\DeleteRegistrationDependents;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
+use AIArmada\Events\Features\Registrations\Queries\RegistrationDeletionTree;
 use App\Features\Events\Models\Event;
-use App\Features\Registration\Api\EventRegistrationDeletion;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Models\User;
@@ -195,8 +196,8 @@ it('cleans every participant answer across deletion batches before the vendor ca
         ]);
     }
 
-    OwnerContext::withOwner($event, fn () => app(EventRegistrationDeletion::class)
-        ->deleteParticipantChildrenBeforeVendorCascade((string) $registration->getKey()));
+    OwnerContext::withOwner($event, fn () => app(DeleteRegistrationDependents::class)
+        ->deleteRegistration($registration));
 
     expect(DB::table('event_registration_answers')->where('event_registration_participant_id', $participant->id)->count())->toBe(0)
         ->and(DB::table('event_registration_participants')->where('id', $participant->id)->exists())->toBeFalse();
@@ -215,7 +216,10 @@ it('preflights wide registration trees with batched queries instead of per-regis
     DB::enableQueryLog();
 
     try {
-        app(EventRegistrationDeletion::class)->assertEventRegistrationsCanBeDeleted((string) $event->getKey());
+        DB::transaction(function () use ($event): void {
+            Event::query()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+            expect(app(RegistrationDeletionTree::class)->forEvent((string) $event->getKey()))->toHaveCount(41);
+        });
         $queries = collect(DB::getQueryLog())->filter(static fn (array $query): bool => str_contains($query['query'], 'event_registrations'))->count();
     } finally {
         DB::disableQueryLog();
@@ -246,9 +250,9 @@ it('rolls back registration dependent cleanup when attendance deletion is vetoed
 
     EventFacade::listen('eloquent.deleting: '.EventCheckin::class, static fn (): bool => false);
 
-    expect(fn () => OwnerContext::withOwner($event, fn () => app(EventRegistrationDeletion::class)
-        ->deleteParticipantChildrenBeforeVendorCascade((string) $registration->getKey())))
-        ->toThrow(LogicException::class, 'A registration dependent could not be deleted.');
+    expect(fn () => OwnerContext::withOwner($event, fn () => app(DeleteRegistrationDependents::class)
+        ->deleteRegistration($registration)))
+        ->toThrow(LogicException::class, 'Participant attendance deletion was vetoed.');
 
     $this->assertModelExists($registration);
     $this->assertModelExists($participant);

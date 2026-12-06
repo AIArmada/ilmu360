@@ -1,42 +1,25 @@
 {
-  "schema": 1,
-  "name": "Registration",
-  "owns": {
-    "table:event_registrations": [
-      "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction",
-      "App\\Features\\Registration\\Actions\\IssueOfflineAdmissionAction",
-      "App\\Features\\Registration\\Actions\\RecordFreeCheckoutMetadataAction",
-      "App\\Features\\Registration\\Actions\\DeleteEventRegistrationsAction",
-      "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction",
-      "App\\Features\\Registration\\Persistence\\RegistrationWriter"
-    ],
-    "table:event_registration_participants": [
-      "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction",
-      "App\\Features\\Registration\\Actions\\IssueOfflineAdmissionAction",
-      "App\\Features\\Registration\\Actions\\DeleteEventRegistrationsAction"
-    ],
-    "table:event_registration_answers": [
-      "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction",
-      "App\\Features\\Registration\\Actions\\IssueOfflineAdmissionAction",
-      "App\\Features\\Registration\\Actions\\DeleteEventRegistrationsAction"
-    ],
-    "table:event_registration_items": [
-      "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction",
-      "App\\Features\\Registration\\Actions\\IssueOfflineAdmissionAction",
-      "App\\Features\\Registration\\Actions\\DeleteEventRegistrationsAction"
-    ],
-    "table:event_attendances": [
-      "App\\Features\\Registration\\Actions\\RecordSelfCheckInAction",
-      "App\\Features\\Registration\\Actions\\RecordEventParticipantCheckInAction",
-      "App\\Features\\Registration\\Actions\\UpdateEventParticipantAttendanceAction",
-      "App\\Features\\Registration\\Actions\\DeleteEventRegistrationsAction",
-      "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction"
-    ],
-    "table:event_attendance_logs": [
-      "App\\Features\\Registration\\Actions\\RecordSelfCheckInAction",
-      "App\\Features\\Registration\\Actions\\RecordEventParticipantCheckInAction",
-      "App\\Features\\Registration\\Actions\\UpdateEventParticipantAttendanceAction",
-      "App\\Features\\Registration\\Actions\\DeleteEventRegistrationsAction"
+    "schema": 1,
+    "name": "Registration",
+    "owns": {
+        "table:event_registrations": [
+            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction",
+            "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction"
+        ],
+        "table:event_registration_participants": [
+            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction"
+        ],
+        "table:event_registration_answers": [
+            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction"
+        ],
+        "table:event_registration_items": [
+            "App\\Features\\Registration\\Actions\\RegisterFreeAdmissionAction"
+        ],
+        "table:event_attendances": [
+            "App\\Features\\Registration\\Actions\\ManageRegistrationAccountLinksAction"
+        ]
+    },
+    "package_owned": [
+        "table:event_attendance_logs"
     ]
-  }
 }

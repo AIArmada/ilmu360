@@ -11,7 +11,7 @@
 @else
     <div class="space-y-4">
         <p class="text-sm text-gray-500">
-            Select a replacement role for the individual owned subject.
+            Ownership cannot be removed or downgraded directly. Use the subject's authorized ownership transfer workflow.
         </p>
 
         <div class="grid gap-4 xl:grid-cols-2">
@@ -29,29 +29,6 @@
                             </div>
                         </div>
 
-                        <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
-                            <label class="block flex-1">
-                                <span class="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-200">
-                                    Replacement role
-                                </span>
-                                <select
-                                    wire:model.live="protectedRoleSelections.{{ $manager['subject_type'] }}.{{ $manager['subject_id'] }}"
-                                    class="h-11 w-full rounded-xl border border-gray-300 bg-white px-3 text-sm text-gray-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-white/10 dark:bg-white/5 dark:text-white"
-                                >
-                                    @foreach ($manager['options'] as $roleId => $roleLabel)
-                                        <option value="{{ $roleId }}">{{ $roleLabel }}</option>
-                                    @endforeach
-                                </select>
-                            </label>
-
-                            <button
-                                type="button"
-                                wire:click="applyProtectedScopedRole('{{ $manager['subject_type'] }}', '{{ $manager['subject_id'] }}')"
-                                class="inline-flex h-11 items-center justify-center rounded-xl bg-primary-600 px-4 text-sm font-semibold text-white transition hover:bg-primary-700"
-                            >
-                                Apply
-                            </button>
-                        </div>
                     </div>
                 </div>
             @endforeach
