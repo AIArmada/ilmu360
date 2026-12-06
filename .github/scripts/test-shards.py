@@ -154,6 +154,7 @@ def worker_configuration(source, destination, token, database):
         raise ValueError("Missing PHPUnit environment configuration")
     values = {
         "DB_DATABASE": database,
+        "ILMU360_CI_WORKER_DATABASE": database,
         "TEST_TOKEN": str(token),
         "APP_CONFIG_CACHE": f"bootstrap/cache/config.testing_{token}.php",
         "APP_EVENTS_CACHE": f"bootstrap/cache/events.testing_{token}.php",
@@ -285,6 +286,8 @@ def self_test():
         parsed = ET.parse(config).getroot()
         assert parsed.find("./php/env[@name='DB_DATABASE']").get("value") == "ilmu360_test_test_2"
         assert parsed.find("./php/server[@name='TEST_TOKEN']").get("value") == "2"
+        assert parsed.find("./php/server[@name='ILMU360_CI_WORKER_DATABASE']").get("value") == "ilmu360_test_test_2"
+        assert parsed.find("./php/env[@name='ILMU360_CI_WORKER_DATABASE']").get("force") == "true"
         merged = Path(directory) / "merged.xml"
         combine_reports([Path(directory) / str(i) / "pest-results.xml" for i in range(SHARDS)], merged)
         assert len(ET.parse(merged).getroot().findall(".//testcase")) == len(files)
