@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+it('does not recreate consolidated feature enums or redundant person models', function (): void {
+    $root = dirname(__DIR__, 3).'/app/Features';
+    $removed = [
+        'EventFormat.php',
+        'EventVisibility.php',
+        'EventAttendanceStatus.php',
+        'ReferenceType.php',
+        'ReferencePartType.php',
+        'NotificationFrequency.php',
+        'NotificationPriority.php',
+        'PersonName.php',
+        'Affiliation.php',
+    ];
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+    $duplicates = [];
+
+    foreach ($files as $file) {
+        if (in_array($file->getFilename(), $removed, true)) {
+            $duplicates[] = $file->getPathname();
+        }
+    }
+
+    expect($duplicates)->toBe([]);
+});
+
+it('keeps engagement and moderation resources under package ownership', function (): void {
+    $root = dirname(__DIR__, 3).'/app/Features';
+
+    foreach ([
+        'Engagement' => ['table:bookmarks', 'table:follows', 'table:responses', 'table:bookmark_collection_items'],
+        'Moderation' => ['table:moderation_actions'],
+    ] as $feature => $resources) {
+        $manifest = json_decode(file_get_contents($root.'/'.$feature.'/feature.json'), true, 512, JSON_THROW_ON_ERROR);
+
+        expect(array_keys($manifest['owns']))->not->toContain(...$resources)
+            ->and($manifest['package_owned'])->toContain(...$resources);
+    }
+});
