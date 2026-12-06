@@ -35,11 +35,29 @@ jobs:
       workflows: ${{ steps.filter.outputs.workflows }}
       commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
       shard-plan: ${{ steps.shards.outputs.plan }}
+      full-suite: ${{ steps.execution.outputs.full-suite }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: Resolve test execution scope
+        id: execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then
+            echo "full-suite=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          jq -e --arg head "$PR_HEAD" '.head.sha == $head' <<< "$pr"
+          full_suite=$(jq -r '(.draft | not) or any(.labels[]; .name == "run-tests")' <<< "$pr")
+          echo "Full test suite: $full_suite"
+          echo "full-suite=$full_suite" >> "$GITHUB_OUTPUT"
 
       - name: Check for changes
         uses: dorny/paths-filter@v4
@@ -435,10 +453,6 @@ jobs:
         run: python3 .github/scripts/test-shards.py renderer
 
       - name: Verify test harness isolation and guarded tiers
-        if: >-
-          github.event_name == 'pull_request'
-          && github.event.pull_request.draft
-          && !contains(github.event.pull_request.labels.*.name, 'run-tests')
         run: |
           vendor/bin/pest --no-tia --compact --order-by=default tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
           vendor/bin/pest --no-tia --compact --order-by=reverse tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
@@ -447,8 +461,7 @@ jobs:
       - name: Run focused Commerce integration tests
         if: >-
           github.event_name == 'pull_request'
-          && github.event.pull_request.draft
-          && !contains(github.event.pull_request.labels.*.name, 'run-tests')
+          && needs.changes.outputs.full-suite == 'false'
         run: |
           python3 .github/scripts/test-shards.py focused \
             tests/Feature/TicketingConfigTest.php \
@@ -568,7 +581,7 @@ jobs:
     needs: [changes, dependencies]
     if: >-
       (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
-      && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
+      && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -644,7 +657,7 @@ jobs:
     needs: [changes, dependencies]
     if: >-
       (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
-      && (github.event_name != 'pull_request' || !github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-tests'))
+      && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -752,10 +765,9 @@ jobs:
   shard-timings:
     name: Refresh historical test timings
     needs: [changes, tests]
-    if: github.event_name == 'push' && needs.tests.result == 'success'
+    if: needs.tests.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -773,7 +785,7 @@ jobs:
 
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, browser]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, browser, shard-timings]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -781,6 +793,11 @@ jobs:
       - name: Enforce required checks
         env:
           RESULTS: ${{ toJSON(needs) }}
+          FULL_SUITE: ${{ needs.changes.outputs.full-suite }}
+          TESTS_EXPECTED: ${{ needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch' }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
+          if [[ "$FULL_SUITE" == true && "$TESTS_EXPECTED" == true ]]; then
+            jq -e '.tests.result == "success" and .browser.result == "success" and .["shard-timings"].result == "success"' <<< "$RESULTS"
+          fi
