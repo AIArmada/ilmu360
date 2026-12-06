@@ -760,7 +760,7 @@ it('returns structured enum suggestions for admin api validation errors', functi
         'title' => 'Admin API Invalid Enum Preview',
         'event_date' => '2026-06-10',
         'custom_time' => '8:30 PM',
-        'event_format' => 'physicl',
+        'event_format' => 'in_persn',
     ])->assertUnprocessable()
         ->assertJsonPath('error.code', 'validation_error')
         ->assertJsonPath('error.details.feedback.validate_only', false)
