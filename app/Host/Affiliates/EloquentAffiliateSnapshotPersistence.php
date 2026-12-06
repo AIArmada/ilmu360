@@ -11,6 +11,7 @@ use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use App\Shared\Contracts\AffiliateSnapshotPersistence;
 use InvalidArgumentException;
+use RuntimeException;
 
 final readonly class EloquentAffiliateSnapshotPersistence implements AffiliateSnapshotPersistence
 {
@@ -19,7 +20,9 @@ final readonly class EloquentAffiliateSnapshotPersistence implements AffiliateSn
         $affiliate = new Affiliate;
         $affiliate->timestamps = false;
         $affiliate->setRawAttributes($attributes, true);
-        $affiliate->saveQuietly();
+        if (! $affiliate->saveQuietly()) {
+            throw new RuntimeException('Affiliate profile restoration failed.');
+        }
 
         return (string) $affiliate->getKey();
     }
@@ -35,6 +38,8 @@ final readonly class EloquentAffiliateSnapshotPersistence implements AffiliateSn
         };
         $model->timestamps = false;
         $model->setRawAttributes($attributes, true);
-        $model->saveQuietly();
+        if (! $model->saveQuietly()) {
+            throw new RuntimeException('Affiliate history restoration failed.');
+        }
     }
 }

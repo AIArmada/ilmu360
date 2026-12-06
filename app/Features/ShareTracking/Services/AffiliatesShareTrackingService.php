@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
 use AIArmada\Affiliates\Exceptions\SealedIdentityException as PackageSealedIdentityException;
 use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
 use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
@@ -102,6 +103,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private ShareTrackingUrlService $shareTrackingUrlService,
         private CreateTrackingLink $createTrackingLink,
         private UpdateTrackingLink $updateTrackingLink,
+        private TrackingLinkAdministration $trackingLinks,
         private OutcomePosting $recordAffiliateOutcome,
         private FinancialObligationReader $financialObligations,
         private TrackedShareLinkDetacher $trackedShareLinkDetacher,
@@ -2645,7 +2647,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             channel: $provider,
         ));
 
-        $link->increment('clicks');
+        $this->trackingLinks->recordClick((string) $link->getKey());
 
         $this->outboundShareTouchpoints->recordOutboundShare(new OutboundShareTouchpointData(
             attributionId: $attribution->attributionId,

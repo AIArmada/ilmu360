@@ -19,6 +19,7 @@ use App\Shared\Contracts\AffiliateSnapshotPersistence;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use LogicException;
 
 final readonly class ManageShareTrackingAccountLifecycleAction
 {
@@ -75,7 +76,16 @@ final readonly class ManageShareTrackingAccountLifecycleAction
     {
         $user = User::query()->findOrFail($accountId);
 
-        OwnerContext::withOwner($user, function () use ($record, $user): void {
+        $connection = $user->getConnection();
+
+        foreach ([new Affiliate, new AffiliateLink, new AffiliateAttribution, new AffiliateTouchpoint, new AffiliateConversion] as $model) {
+            if ($model->getConnection() !== $connection) {
+                throw new LogicException('Share history restoration requires a shared account database connection.');
+            }
+        }
+
+        OwnerContext::withOwner($user, fn () => $connection->transaction(function () use ($record, $user): void {
+            User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $affiliateAttributes = $record['affiliate'] ?? null;
 
             if (! is_array($affiliateAttributes)) {
@@ -100,7 +110,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
             $this->restoreShareChildren(AffiliateAttribution::class, $this->snapshotRowsForAffiliate($record['attributions'] ?? [], $affiliateId));
             $this->restoreShareChildren(AffiliateTouchpoint::class, $this->snapshotRowsForAffiliate($record['touchpoints'] ?? [], $affiliateId));
             $this->restoreShareChildren(AffiliateConversion::class, $this->snapshotRowsForAffiliate($record['conversions'] ?? [], $affiliateId));
-        });
+        }));
     }
 
     /**
@@ -159,7 +169,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
             return null;
         }
 
-        $existing = Affiliate::query()->forOwner($user)->find($id);
+        $existing = Affiliate::query()->forOwner($user, includeGlobal: false)->whereKey($id)->lockForUpdate()->first();
 
         if ($existing instanceof Affiliate) {
             // A retained live finance/profile row is never overwritten from
@@ -228,8 +238,58 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 continue;
             }
 
+            if (! $this->snapshotChildReferencesMatch($modelClass, $attributes)) {
+                continue;
+            }
+
             $this->snapshots->restoreChild($kind, $this->sanitizeShareSnapshotAttributes($modelClass, $attributes));
         }
+    }
+
+    /**
+     * @param  class-string<AffiliateLink|AffiliateAttribution|AffiliateTouchpoint|AffiliateConversion>  $modelClass
+     * @param  array<string, mixed>  $attributes
+     */
+    private function snapshotChildReferencesMatch(string $modelClass, array $attributes): bool
+    {
+        $affiliateId = $attributes['affiliate_id'] ?? null;
+
+        if (! is_string($affiliateId)) {
+            return false;
+        }
+
+        $affiliate = Affiliate::query()->whereKey($affiliateId)->first();
+        if (! $affiliate instanceof Affiliate) {
+            return false;
+        }
+
+        if ($modelClass !== AffiliateLink::class
+            && (($attributes['owner_type'] ?? null) !== $affiliate->owner_type
+                || ($attributes['owner_id'] ?? null) !== $affiliate->owner_id)) {
+            return false;
+        }
+
+        if ($modelClass === AffiliateLink::class) {
+            return true;
+        }
+
+        $linkId = $attributes['affiliate_link_id'] ?? null;
+        if ($linkId !== null && (! is_string($linkId) || ! Str::isUuid($linkId)
+            || ! AffiliateLink::query()->whereKey($linkId)->where('affiliate_id', $affiliateId)->exists())) {
+            return false;
+        }
+
+        $attributionId = $attributes['affiliate_attribution_id'] ?? null;
+        if ($modelClass === AffiliateAttribution::class) {
+            return true;
+        }
+
+        return $attributionId === null || (is_string($attributionId) && Str::isUuid($attributionId)
+            && AffiliateAttribution::query()->whereKey($attributionId)
+                ->where('affiliate_id', $affiliateId)
+                ->where('owner_type', $affiliate->owner_type)
+                ->where('owner_id', $affiliate->owner_id)
+                ->exists());
     }
 
     /**
