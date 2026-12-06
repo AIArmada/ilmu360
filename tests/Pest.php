@@ -145,7 +145,6 @@ $committedDatabaseTests = [
 $databaseFreeTests = [
     __DIR__.'/Feature/CommercePackageConfigurationTest.php',
     __DIR__.'/Feature/FilamentScriptVersionTest.php',
-    __DIR__.'/Feature/OctaneCompatibilityTest.php',
     __DIR__.'/Feature/RouteCachingGuardTest.php',
     __DIR__.'/Feature/SocialIconTest.php',
 ];
