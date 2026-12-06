@@ -18,7 +18,6 @@ use App\Features\Events\Api\Enums\EventAgeGroup;
 use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventCategoryPolicyResolver;
 use App\Features\Events\Api\EventTaxonomyCode;
@@ -1194,17 +1193,13 @@ class CreateAdvanced extends Component implements HasForms
     /** @return array<string, string> */
     protected function visibilityOptions(): array
     {
-        return collect(EventVisibilityPolicy::cases())
-            ->mapWithKeys(fn (EventVisibility $visibility): array => [$visibility->value => EventVisibilityPresenter::label($visibility)])
-            ->all();
+        return EventVisibilityPresenter::options();
     }
 
     /** @return array<string, string> */
     protected function eventFormatOptions(): array
     {
-        return collect(EventFormat::cases())
-            ->mapWithKeys(fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)])
-            ->all();
+        return EventFormatPresenter::options();
     }
 
     /** @return array<string, string> */

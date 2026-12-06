@@ -7,7 +7,6 @@ namespace App\Features\Events\EntryPoints\Filament\Resources\Events;
 use AIArmada\Events\Contracts\EventCloneService;
 use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Api\EventVisibilityPresenter;
-use App\Features\Events\Api\EventVisibilityPolicy;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\FilamentEvents\Resources\EventResource as PackageEventResource;
 use AIArmada\Ticketing\Data\PricingMode;
@@ -69,16 +68,12 @@ final class EventResource extends PackageEventResource
                         ->hiddenOn('edit')
                         ->required(),
                     Select::make('visibility')
-                        ->options(collect(EventVisibilityPolicy::cases())->mapWithKeys(fn (EventVisibility $visibility): array => [
-                            $visibility->value => EventVisibilityPresenter::label($visibility),
-                        ])->all())
+                        ->options(EventVisibilityPresenter::options())
                         ->default(EventVisibility::Public->value)
                         ->hiddenOn('edit')
                         ->required(),
                     Select::make('event_format')
-                        ->options(collect(EventFormat::cases())->mapWithKeys(fn (EventFormat $format): array => [
-                            $format->value => EventFormatPresenter::label($format),
-                        ])->all())
+                        ->options(EventFormatPresenter::options())
                         ->default(EventFormat::InPerson->value)
                         ->required(),
                 ])
@@ -267,9 +262,7 @@ final class EventResource extends PackageEventResource
      */
     private static function eventFormatOptions(): array
     {
-        return collect(EventFormat::cases())
-            ->mapWithKeys(fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)])
-            ->all();
+        return EventFormatPresenter::options();
     }
 
     /**
@@ -277,9 +270,7 @@ final class EventResource extends PackageEventResource
      */
     private static function eventVisibilityOptions(): array
     {
-        return collect(EventVisibilityPolicy::cases())
-            ->mapWithKeys(fn (EventVisibility $visibility): array => [$visibility->value => EventVisibilityPresenter::label($visibility)])
-            ->all();
+        return EventVisibilityPresenter::options();
     }
 
     private static function eventFormatLabel(mixed $value): string

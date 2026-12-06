@@ -15,7 +15,6 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
@@ -545,10 +544,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->preload()
                             ->multiple()
-                            ->options(collect(EventFormat::cases())
-                                ->mapWithKeys(fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)])
-                                ->all()
-                            )
+                            ->options(EventFormatPresenter::options())
                             ->extraAttributes(['data-signal-control' => 'event_format'])
                             ->live(),
                     ]),

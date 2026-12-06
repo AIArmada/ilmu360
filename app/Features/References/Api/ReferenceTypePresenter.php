@@ -11,10 +11,10 @@ final readonly class ReferenceTypePresenter
     public static function label(?ReferenceType $type): ?string
     {
         return match ($type) {
-            ReferenceType::Book => __('Book'),
-            ReferenceType::Article => __('Article'),
-            ReferenceType::Video => __('Video'),
-            ReferenceType::Other => __('Other'),
+            ReferenceType::Book => (string) __('Book'),
+            ReferenceType::Article => (string) __('Article'),
+            ReferenceType::Video => (string) __('Video'),
+            ReferenceType::Other => (string) __('Other'),
             default => null,
         };
     }
@@ -23,6 +23,7 @@ final readonly class ReferenceTypePresenter
     public static function options(): array
     {
         $options = [];
+
         foreach (ReferenceTypePolicy::cases() as $type) {
             $options[$type->value] = self::label($type) ?? $type->value;
         }

@@ -89,7 +89,7 @@ final readonly class EventListPayloadPresenter
     private function eventFormatLabel(string $eventFormatValue): string
     {
         if ($eventFormatValue === '') {
-            return EventFormatPresenter::label(EventFormat::InPerson);
+            return EventFormatPresenter::label(EventFormat::InPerson) ?? EventFormat::InPerson->value;
         }
 
         return EventFormatPresenter::label(EventFormat::tryFrom($eventFormatValue)) ?? Str::headline($eventFormatValue);

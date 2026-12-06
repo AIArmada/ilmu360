@@ -11,9 +11,9 @@ final readonly class EventFormatPresenter
     public static function label(?EventFormat $format): ?string
     {
         return match ($format) {
-            EventFormat::InPerson => __('Physical'),
-            EventFormat::Online => __('Online'),
-            EventFormat::Hybrid => __('Hybrid'),
+            EventFormat::InPerson => (string) __('Physical'),
+            EventFormat::Online => (string) __('Online'),
+            EventFormat::Hybrid => (string) __('Hybrid'),
             null => null,
         };
     }
@@ -22,6 +22,7 @@ final readonly class EventFormatPresenter
     public static function options(): array
     {
         $options = [];
+
         foreach (EventFormat::cases() as $format) {
             $options[$format->value] = self::label($format) ?? $format->value;
         }

@@ -22,7 +22,7 @@ class SavedSearchSeeder extends Seeder
         DB::transaction(function () use ($writer): void {
             User::query()->eachById(function (User $user) use ($writer): void {
                 for ($i = 0; $i < 2; $i++) {
-                    $attributes = SavedSearchFactory::new()->make([
+                    $attributes = SavedSearchFactory::new()->makeOne([
                         'user_id' => $user->getKey(),
                         'user_type' => $user->getMorphClass(),
                     ])->attributesToArray();

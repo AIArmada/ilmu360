@@ -11,12 +11,12 @@ final readonly class ReferencePartTypePresenter
     public static function label(ReferencePartType $type): string
     {
         return match ($type) {
-            ReferencePartType::Volume => __('Jilid'),
-            ReferencePartType::Juz => __('Juz'),
-            ReferencePartType::Surah => __('Surah'),
-            ReferencePartType::Chapter => __('Bab'),
-            ReferencePartType::Section => __('Bahagian'),
-            ReferencePartType::Page => __('Halaman'),
+            ReferencePartType::Volume => (string) __('Jilid'),
+            ReferencePartType::Juz => (string) __('Juz'),
+            ReferencePartType::Surah => (string) __('Surah'),
+            ReferencePartType::Chapter => (string) __('Bab'),
+            ReferencePartType::Section => (string) __('Bahagian'),
+            ReferencePartType::Page => (string) __('Halaman'),
         };
     }
 
@@ -24,6 +24,7 @@ final readonly class ReferencePartTypePresenter
     public static function options(): array
     {
         $options = [];
+
         foreach (ReferencePartType::cases() as $type) {
             $options[$type->value] = self::label($type);
         }

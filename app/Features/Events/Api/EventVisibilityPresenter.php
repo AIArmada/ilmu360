@@ -11,9 +11,9 @@ final readonly class EventVisibilityPresenter
     public static function label(?EventVisibility $visibility): ?string
     {
         return match ($visibility) {
-            EventVisibility::Public => __('Awam'),
-            EventVisibility::Unlisted => __('Tidak Tersenarai'),
-            EventVisibility::Private => __('Peribadi'),
+            EventVisibility::Public => (string) __('Awam'),
+            EventVisibility::Unlisted => (string) __('Tidak Tersenarai'),
+            EventVisibility::Private => (string) __('Peribadi'),
             default => null,
         };
     }
@@ -42,6 +42,7 @@ final readonly class EventVisibilityPresenter
     public static function options(): array
     {
         $options = [];
+
         foreach (EventVisibilityPolicy::cases() as $visibility) {
             $options[$visibility->value] = self::label($visibility) ?? $visibility->value;
         }
