@@ -28,6 +28,7 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 it('excludes unrelated package claims from share history and cleanup', function (array $metadata, bool $owned, string $purpose): void {
     config(['affiliates.owner.enabled' => false]);
@@ -134,7 +135,15 @@ it('claims reads and revokes guest history with ownership enabled', function (bo
     expect($credential->status)->toBe('revoked')
         ->and($claim->owner_id)->toBeNull();
 
+    $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
+    $linkData = $analytics->findLinkForUser($claimant, (string) $link->getKey());
+    expect($linkData)->not->toBeNull()
+        ->and($analytics->linkDetailReport($claimant, $linkData, 14, 'UTC')->summary['outbound_shares'])->toBeGreaterThanOrEqual(1)
+        ->and(fn () => $analytics->linkDetailReport($unrelated, $linkData, 14, 'UTC'))->toThrow(NotFoundHttpException::class);
+
     OwnerContext::withOwner($unrelated, fn () => $service->deleteUserTracking($claimant));
+
+    expect(fn () => $analytics->linkDetailReport($claimant, $linkData, 14, 'UTC'))->toThrow(NotFoundHttpException::class);
 
     expect($claim->fresh()->status)->toBe('revoked')
         ->and($claim->fresh()->revoked_at)->not->toBeNull()
