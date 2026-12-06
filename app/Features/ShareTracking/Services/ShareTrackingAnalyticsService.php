@@ -9,6 +9,7 @@ use App\Features\ShareTracking\Api\Data\ShareTrackingOutcomeData;
 use App\Features\ShareTracking\Api\Data\ShareTrackingVisitData;
 use App\Features\ShareTracking\Api\ShareTrackingAnalytics;
 use App\Features\ShareTracking\Services\Analytics\AffiliatesShareTrackingAnalyticsService;
+use App\Features\ShareTracking\Services\Analytics\ShareTrackingLinkReport;
 use App\Models\User;
 use App\Shared\Auth\AccountActor;
 use Carbon\CarbonInterface;
@@ -256,6 +257,11 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
     public function activityWindowForLink(User $user, ShareTrackingLinkData $link): array
     {
         return $this->affiliates->activityWindowForLink($user, $link);
+    }
+
+    public function linkDetailReport(User $user, ShareTrackingLinkData $link, int $days = 14, ?string $timezone = null, int $limit = 20): ShareTrackingLinkReport
+    {
+        return $this->affiliates->linkDetailReport($user, $link, $days, $timezone, $limit);
     }
 
     private function subjectTypeLabel(string $subjectType): string

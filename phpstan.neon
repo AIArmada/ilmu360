@@ -23,9 +23,6 @@ parameters:
             reportUnmatched: false
     treatPhpDocTypesAsCertain: false
 
-    parallel:
-        maximumNumberOfProcesses: 4
-
     excludePaths:
         analyse:
             - bootstrap/cache/*

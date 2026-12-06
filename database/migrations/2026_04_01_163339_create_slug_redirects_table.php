@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -13,7 +14,7 @@ return new class extends Migration
             $table->string('redirectable_type');
             $table->uuid('redirectable_id');
             $table->string('source_slug');
-            $table->string('source_path', 2048)->unique();
+            $table->string('source_path', 2048);
             $table->string('destination_slug');
             $table->string('destination_path', 2048);
             $table->timestampTz('first_visited_at')->nullable();
@@ -22,6 +23,9 @@ return new class extends Migration
             $table->timestampsTz();
 
             $table->index(['redirectable_type', 'redirectable_id'], 'slug_redirects_redirectable_index');
+            $table->index('destination_path', null, 'hash');
         });
+
+        DB::statement('ALTER TABLE slug_redirects ADD CONSTRAINT slug_redirects_source_path_excl EXCLUDE USING hash (source_path WITH =)');
     }
 };
