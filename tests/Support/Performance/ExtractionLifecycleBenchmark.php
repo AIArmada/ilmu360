@@ -103,6 +103,7 @@ it('measures cold warm partial missing and complete notification preferences', f
     $triggers = array_fill_keys(array_keys(NotificationCatalog::triggers()), ['enabled' => false]);
     measureExtractionLifecycle('preferences_full_save', fn () => $preferences->save($id, ['families' => $families, 'triggers' => $triggers]));
     $state = $preferences->stateFor($id);
+
     foreach (array_keys($families) as $family) {
         expect($state['families'][$family]['enabled'])->toBeFalse();
     }
@@ -190,6 +191,7 @@ it('measures person name title and affiliation synchronization', function (): vo
     expect($person->titleAssignments()->orderBy('id')->get(['id', 'title_id', 'date_awarded'])->toArray())->toBe($before);
 
     $nameAction = app(SyncPersonNamesAction::class);
+
     foreach ([2, 8] as $count) {
         $names = array_map(static fn (int $index): array => ['full_name' => 'Measured name '.$index, 'is_primary' => $index === 1], range(1, $count));
         measureExtractionLifecycle('person_names_'.$count, fn () => $nameAction->handle($person, $names));

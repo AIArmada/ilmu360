@@ -303,12 +303,19 @@ it('keeps retained title selection reads constant while preserving assignment me
 it('measures name replacement reads and preserves all selected names', function (): void {
     $person = Person::factory()->create();
     $action = app(SyncPersonNamesAction::class);
-    $measure = static function (int $count) use ($person, $action): int {
+    $saved = 0;
+    Person::saved(static function (Person $record) use ($person, &$saved): void {
+        if ($record->is($person)) {
+            $saved++;
+        }
+    });
+    $measure = static function (int $count) use ($person, $action, &$saved): int {
         $rows = array_map(static fn (int $index): array => [
             'full_name' => 'Measured name '.$index,
             'is_primary' => $index === 1,
         ], range(1, $count));
 
+        $saved = 0;
         DB::flushQueryLog();
         DB::enableQueryLog();
 
@@ -321,8 +328,10 @@ it('measures name replacement reads and preserves all selected names', function 
             DB::flushQueryLog();
         }
 
-        expect($person->names()->count())->toBe($count)
-            ->and($person->names()->where('is_primary', true)->count())->toBe(1);
+        expect($saved)->toBe(1)
+            ->and($person->names()->count())->toBe($count)
+            ->and($person->names()->where('is_primary', true)->count())->toBe(1)
+            ->and($person->fresh()->searchable_name)->toContain('measured name 1');
 
         return $reads;
     };
