@@ -126,6 +126,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->map(fn (AffiliateLink $link): ShareTrackingLinkData => $this->buildLinkData(
                 $user,
                 $link,
+                $affiliateIds,
                 $withholdMeasurements,
                 $outboundShares->get($link->id, collect()),
                 $visits->get($link->id, collect()),
@@ -196,7 +197,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return null;
         }
 
-        return $this->buildLinkData($user, $link, ! ShareTrackingMeasurement::isConfigured());
+        return $this->buildLinkData($user, $link, $affiliateIds, ! ShareTrackingMeasurement::isConfigured());
     }
 
     public function trackedUrlForUser(User $user, string $linkId): ?string
@@ -643,6 +644,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     }
 
     /**
+     * @param  list<string>  $affiliateIds
      * @param  Collection<int, AffiliateTouchpoint>|null  $outboundShares
      * @param  Collection<int, AffiliateTouchpoint>|null  $visits
      * @param  Collection<int, AffiliateConversion>|null  $conversions
@@ -650,6 +652,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function buildLinkData(
         User $user,
         AffiliateLink $link,
+        array $affiliateIds,
         bool $withholdMeasurements = false,
         ?Collection $outboundShares = null,
         ?Collection $visits = null,
@@ -678,9 +681,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             );
         }
 
-        $outboundShares ??= $this->outboundSharesQueryForLink($user, $link->id)->get();
-        $visits ??= $this->visitTouchpointsQueryForLink($user, $link->id)->get();
-        $conversions ??= $this->conversionsQueryForLink($user, $link->id)->get();
+        $outboundShares ??= $this->outboundSharesQueryForLink($user, $link->id, $affiliateIds)->get();
+        $visits ??= $this->visitTouchpointsQueryForLink($user, $link->id, $affiliateIds)->get();
+        $conversions ??= $this->conversionsQueryForLink($user, $link->id, $affiliateIds)->get();
 
         return new ShareTrackingLinkData(
             id: (string) $link->id,
