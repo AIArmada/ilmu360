@@ -41,7 +41,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
@@ -649,7 +648,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     protected function publicDirectoryOrder(Builder $query): void
     {
         $offset = self::publicDirectoryOrderOffset(self::publicDirectorySessionSeed());
-        $idExpression = $this->publicDirectoryOrderIdExpression($query);
+        $idExpression = "replace(cast(institutions.id as text), '-', '')";
 
         $query->orderByRaw("substr({$idExpression}, ?, 32)", [$offset])
             ->orderByRaw($idExpression.' asc');
@@ -701,19 +700,6 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
         $session->put(self::PUBLIC_DIRECTORY_SESSION_KEY, $seed);
 
         return $seed;
-    }
-
-    /**
-     * @param  Builder<self>  $query
-     * @return literal-string
-     */
-    private function publicDirectoryOrderIdExpression(Builder $query): string
-    {
-        $driver = DB::connection($query->getModel()->getConnectionName())->getDriverName();
-
-        return $driver === 'pgsql'
-            ? "replace(cast(institutions.id as text), '-', '')"
-            : "replace(institutions.id, '-', '')";
     }
 
     /**
