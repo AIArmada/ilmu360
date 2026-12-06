@@ -14,6 +14,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 test('invalid reporting starts withhold measurements consistently across readers', function (mixed $reportingStart): void {
     config(['share-tracking.reporting.reporting_start' => $reportingStart]);
@@ -288,7 +289,7 @@ test('link detail reuses a single authorized scope without leaking across users'
     ])->toEqual($expected)
         ->and($reportQueries)->toBeLessThanOrEqual($separateQueries - 12)
         ->and(fn () => $analytics->linkDetailReport($other, $data, 14, 'UTC'))
-        ->toThrow(\Symfony\Component\HttpKernel\Exception\NotFoundHttpException::class)
+        ->toThrow(NotFoundHttpException::class)
         ->and(fn () => $analytics->linkDetailReport($user, $data, 14, 'not-a-timezone'))
         ->toThrow(InvalidArgumentException::class);
 });
