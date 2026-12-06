@@ -35,24 +35,24 @@ it('renders the institution show page for a verified institution', function () {
     $institution = Institution::factory()->create([
         'status' => 'verified',
         'type' => InstitutionType::Masjid,
+        'name' => 'Masjid Tuanku Mizan Zainal Abidin (Masjid Besi)',
         'description' => 'Masjid yang terkenal di kawasan ini.',
     ]);
 
     $this->get(route('institutions.show', $institution))
         ->assertSuccessful()
         ->assertSee($institution->name)
-        ->assertSee('name="description" content="Masjid yang terkenal di kawasan ini."', false);
-});
-
-it('does not render the institution description inside the hero', function () {
-    $institution = Institution::factory()->create([
-        'status' => 'verified',
-        'description' => 'Penerangan institusi yang tidak dipaparkan dalam hero.',
-    ]);
-
-    $this->get(route('institutions.show', $institution))
-        ->assertSuccessful()
-        ->assertDontSee('h-24 max-h-24', false);
+        ->assertSee('name="description" content="Masjid yang terkenal di kawasan ini."', false)
+        ->assertDontSee('h-24 max-h-24', false)
+        ->assertSeeInOrder([$institution->name, 'data-testid="verified-badge"'], false)
+        ->assertDontSee('>Masjid<', false)
+        ->assertDontSee(__('Institusi Disahkan'))
+        ->assertDontSee('Institusi ilmu360°')
+        ->assertSee('data-institution-hero', false)
+        ->assertSee('data-institution-hero-media', false)
+        ->assertSee('data-institution-hero-panel', false)
+        ->assertSee('data-institution-hero-title', false)
+        ->assertSee('data-institution-hero-actions', false);
 });
 
 it('renders the institution show page for a pending institution', function () {
@@ -63,7 +63,8 @@ it('renders the institution show page for a pending institution', function () {
 
     $this->get(route('institutions.show', $institution))
         ->assertSuccessful()
-        ->assertSee('Institusi Menunggu Semakan');
+        ->assertSee('Institusi Menunggu Semakan')
+        ->assertDontSee('data-testid="verified-badge"', false);
 });
 
 it('allows super_admin to view pending institution', function () {
@@ -110,45 +111,6 @@ it('shows the institution edit action to admins', function () {
         ->assertSuccessful()
         ->assertSee($editUrl, false)
         ->assertSee(__('Edit'));
-});
-
-it('renders the verified tick beside the institution title without redundant labels', function () {
-    $institution = Institution::factory()->create([
-        'status' => 'verified',
-        'type' => InstitutionType::Masjid,
-    ]);
-
-    $this->get(route('institutions.show', $institution))
-        ->assertSuccessful()
-        ->assertSeeInOrder([$institution->name, 'data-testid="verified-badge"'], false)
-        ->assertDontSee('>Masjid<', false)
-        ->assertDontSee(__('Institusi Disahkan'))
-        ->assertDontSee('Institusi ilmu360°');
-});
-
-it('does not render the verified tick for an unverified institution', function () {
-    $institution = Institution::factory()->create([
-        'status' => 'pending',
-    ]);
-
-    $this->get(route('institutions.show', $institution))
-        ->assertSuccessful()
-        ->assertDontSee('data-testid="verified-badge"', false);
-});
-
-it('marks the institution hero regions for responsive title fitting', function () {
-    $institution = Institution::factory()->create([
-        'name' => 'Masjid Tuanku Mizan Zainal Abidin (Masjid Besi)',
-        'status' => 'verified',
-    ]);
-
-    $this->get(route('institutions.show', $institution))
-        ->assertSuccessful()
-        ->assertSee('data-institution-hero', false)
-        ->assertSee('data-institution-hero-media', false)
-        ->assertSee('data-institution-hero-panel', false)
-        ->assertSee('data-institution-hero-title', false)
-        ->assertSee('data-institution-hero-actions', false);
 });
 
 it('uses the institution logo as the public preview image when no cover exists', function () {

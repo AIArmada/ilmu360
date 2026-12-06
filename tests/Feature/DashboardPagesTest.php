@@ -249,6 +249,10 @@ it('shows followed-entity stats without the follow category cards on the dashboa
     $user->follow($reference);
     $user->follow($followedInstitution);
 
+    SavedSearchFactory::new()->for($user)->create([
+        'name' => 'Kuliah Subuh KL',
+    ]);
+
     $response = $this->withSession(['locale' => 'en'])
         ->actingAs($user)
         ->get('/dashboard');
@@ -258,6 +262,8 @@ it('shows followed-entity stats without the follow category cards on the dashboa
         ->assertDontSee('planner-calendar', false)
         ->assertDontSee('id="ikuti"', false)
         ->assertDontSee('data-testid="dashboard-follow-institution-covers"', false)
+        ->assertDontSee('data-testid="dashboard-follow-reference-stack"', false)
+        ->assertDontSee('data-testid="dashboard-follow-search-preview"', false)
         ->assertDontSee('My Events')
         ->assertSee('Institution')
         ->assertSee('Speakers')
@@ -302,28 +308,6 @@ it('loads dashboard follow identifiers for all subject types in one query', func
     } finally {
         DB::disableQueryLog();
     }
-});
-
-it('does not render the follow category cards on the dashboard', function () {
-    $user = User::factory()->create();
-
-    $institution = Institution::factory()->create(['name' => 'Masjid Ikuti Utama']);
-    $reference = Reference::factory()->create(['title' => 'Rujukan Dashboard Visual']);
-
-    $user->follow($institution);
-    $user->follow($reference);
-
-    SavedSearchFactory::new()->for($user)->create([
-        'name' => 'Kuliah Subuh KL',
-    ]);
-
-    $this->withSession(['locale' => 'en'])
-        ->actingAs($user)
-        ->get('/dashboard')
-        ->assertOk()
-        ->assertDontSee('data-testid="dashboard-follow-institution-covers"', false)
-        ->assertDontSee('data-testid="dashboard-follow-reference-stack"', false)
-        ->assertDontSee('data-testid="dashboard-follow-search-preview"', false);
 });
 
 it('renders a valid event management link on the user dashboard for manageable events', function () {

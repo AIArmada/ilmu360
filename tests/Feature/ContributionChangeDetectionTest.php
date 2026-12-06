@@ -112,6 +112,8 @@ it('shows the reported person clearly on the public report page', function () {
         'name' => 'Amina binti Rashid',
         'status' => 'verified',
     ]);
+    $person->addMedia(fakeGeneratedImageUpload('profile.jpg', 1200, 1200))
+        ->toMediaCollection('profile');
     $selectedPersonLabel = __('Selected :subject', ['subject' => strtolower(__('Speaker'))]);
     $viewPersonLabel = __('View this :subject', ['subject' => strtolower(__('Speaker'))]);
 
@@ -124,25 +126,7 @@ it('shows the reported person clearly on the public report page', function () {
         ->assertOk()
         ->assertSeeText($selectedPersonLabel)
         ->assertSeeText($person->formatted_name)
-        ->assertSeeText($viewPersonLabel);
-});
-
-it('shows the reported person profile image when available', function () {
-    $user = User::factory()->create();
-    $person = Person::factory()->create([
-        'name' => 'Zaharuddin Abdul Rahman',
-        'status' => 'verified',
-    ]);
-    $person->addMedia(fakeGeneratedImageUpload('zaharuddin.jpg', 1200, 1200))
-        ->toMediaCollection('profile');
-
-    $this->actingAs($user);
-
-    $this->get(route('reports.create', [
-        'subjectType' => ContributionSubjectType::Person->publicRouteSegment(),
-        'subjectId' => $person->slug,
-    ]))
-        ->assertOk()
+        ->assertSeeText($viewPersonLabel)
         ->assertSee('src="'.$person->fresh()->public_main_url.'"', false)
         ->assertSee('alt="Gambar profil '.$person->formatted_name.'"', false);
 });

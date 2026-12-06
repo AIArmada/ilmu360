@@ -9,9 +9,15 @@ use App\Features\Communications\Api\AccountNotificationPreferences;
 use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 
+it('requires authentication for notification center api endpoints', function () {
+    $this->getJson('/api/v1/notifications')->assertUnauthorized();
+    $this->getJson('/api/v1/notification-settings')->assertUnauthorized();
+});
+
 it('returns the notification settings catalog and bootstrapped user state', function () {
     $user = User::factory()->create([
         'email' => 'notify@example.test',
+        'timezone' => 'Asia/Kuala_Lumpur',
         'phone' => '+60128889999',
         'phone_verified_at' => now(),
     ]);
@@ -24,6 +30,7 @@ it('returns the notification settings catalog and bootstrapped user state', func
     $catalogResponse->assertOk()
         ->assertJsonPath('data.families.0.key', 'followed_content')
         ->assertJsonPath('data.triggers.0.key', 'followed_person_event')
+        ->assertJsonPath('data.triggers.0.family', 'followed_content')
         ->assertJsonPath('data.options.cadences.instant', __('notifications.options.cadence.instant'))
         ->assertJsonCount(2, 'data.options.channels')
         ->assertJsonPath('data.options.channels.0.value', 'email')
@@ -32,6 +39,8 @@ it('returns the notification settings catalog and bootstrapped user state', func
 
     $stateResponse->assertOk()
         ->assertJsonPath('data.settings.channels.0', 'in_app')
+        ->assertJsonPath('data.settings.timezone', 'Asia/Kuala_Lumpur')
+        ->assertJsonPath('data.families.followed_content.scope_key', 'followed_content')
         ->assertJsonPath('data.destinations.email.address', 'notify@example.test')
         ->assertJsonPath('data.families.event_updates.scope_key', 'event_updates')
         ->assertJsonPath('data.triggers.event_cancelled.scope_key', 'event_cancelled')
@@ -77,6 +86,43 @@ it('updates notification settings through the authenticated api', function () {
         ->assertJsonMissingPath('data.triggers.event_cancelled.channels');
 });
 
+it('updates notification settings through the api', function () {
+    $user = User::factory()->create([
+        'timezone' => 'Asia/Kuala_Lumpur',
+        'phone' => '+60123456789',
+        'phone_verified_at' => now(),
+    ]);
+
+    Sanctum::actingAs($user);
+
+    $response = $this->putJson('/api/v1/notification-settings', [
+        'settings' => [
+            'quiet_hours_start' => '21:30',
+            'quiet_hours_end' => '06:30',
+            'channels' => ['in_app', 'email', 'push'],
+        ],
+        'families' => [
+            'submission_workflow' => [
+                'enabled' => true,
+                'cadence' => 'instant',
+            ],
+        ],
+        'triggers' => [
+            'submission_cancelled' => [
+                'enabled' => true,
+            ],
+        ],
+    ]);
+
+    $response->assertOk()
+        ->assertJsonPath('data.settings.quiet_hours_start', '21:30:00')
+        ->assertJsonPath('data.settings.channels.2', 'push')
+        ->assertJsonPath('data.families.submission_workflow.enabled', true)
+        ->assertJsonPath('data.triggers.submission_cancelled.enabled', true)
+        ->assertJsonMissingPath('data.families.submission_workflow.channels')
+        ->assertJsonMissingPath('data.triggers.submission_cancelled.channels');
+});
+
 it('registers, updates, and removes push destinations through the api', function () {
     $user = User::factory()->create();
 
@@ -106,6 +152,25 @@ it('registers, updates, and removes push destinations through the api', function
     expect($stored)->not->toBeNull()
         ->and($stored->external_id)->toBe('token-one');
 
+    $this->putJson('/api/v1/notification-destinations/push/ios-primary', [
+        'platform' => 'ios',
+        'fcm_token' => 'token-rotated',
+        'device_label' => 'Aiman iPhone Pro',
+        'locale' => 'en',
+        'timezone' => 'Asia/Jakarta',
+    ])->assertOk()
+        ->assertJsonPath('data.device_label', 'Aiman iPhone Pro')
+        ->assertJsonPath('data.locale', 'en');
+
+    $rotated = CommunicationDestination::query()
+        ->where('recipient_type', $user->getMorphClass())
+        ->where('recipient_id', $user->id)
+        ->get()
+        ->first(fn (CommunicationDestination $destination): bool => $destination->address === 'ios-primary');
+
+    expect($rotated)->not->toBeNull()
+        ->and($rotated->external_id)->toBe('token-rotated');
+
     $updateResponse = $this->putJson('/api/v1/notification-destinations/push/ios-primary', [
         'fcm_token' => 'token-two',
         'platform' => 'android',
@@ -132,6 +197,7 @@ it('registers, updates, and removes push destinations through the api', function
     $deleteResponse->assertNoContent();
 
     expect(CommunicationDestination::query()
+        ->where('recipient_type', $user->getMorphClass())
         ->where('recipient_id', $user->id)
         ->where('channel', 'push')
         ->pluck('address')

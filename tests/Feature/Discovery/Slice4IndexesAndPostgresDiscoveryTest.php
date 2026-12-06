@@ -67,13 +67,6 @@ it('delegates EventCollections reads through PostgresEventDiscovery and EventHom
         ->and(collect($result['items'])->pluck('id')->all())->toBe([(string) $event->getKey()]);
 });
 
-it('runs the postgresql extensions migration safely on sqlite without executing pgsql statements', function (): void {
-    $migration = require database_path('migrations/0001_01_00_000000_enable_postgresql_extensions.php');
-    $migration->up();
-
-    expect(true)->toBeTrue();
-});
-
 it('creates all postgresql search and addressing extensions when pretending or running as superuser', function (): void {
     $migration = require database_path('migrations/0001_01_00_000000_enable_postgresql_extensions.php');
 

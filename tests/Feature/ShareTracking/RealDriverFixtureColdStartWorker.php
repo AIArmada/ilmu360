@@ -51,6 +51,7 @@ while (! is_file($readyDirectory.'/release')) {
 try {
     $config = RealDriverFixture::connectionConfig();
     RealDriverFixture::guardBaseConfig($config);
+    $version = (string) RealDriverFixture::baseConnection()->scalar('show server_version');
 } catch (Throwable $exception) {
     $fail($exception::class.': '.$exception->getMessage());
 }
@@ -58,4 +59,5 @@ try {
 echo json_encode([
     'ok' => true,
     'drivers' => [(string) $config['driver']],
+    'server_version' => $version,
 ], JSON_THROW_ON_ERROR)."\n";

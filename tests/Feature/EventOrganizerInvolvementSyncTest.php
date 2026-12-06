@@ -33,29 +33,13 @@ it('creates a primary organizer involvement via setPrimaryOrganizer', function (
         ->and($involvement->is_primary)->toBeTrue()
         ->and($involvement->status)->toBe('confirmed')
         ->and($involvement->visibility)->toBe('public');
-});
-
-it('reads the organizer model from the primary involvement', function () {
-    $institution = Institution::factory()->create(['status' => 'verified']);
-    $event = Event::factory()->create();
-
-    $event->setPrimaryOrganizer($institution);
 
     $fresh = $event->fresh();
-
-    expect($fresh->organizer)->toBeInstanceOf(Institution::class)
-        ->and($fresh->organizer->getKey())->toBe($institution->getKey());
-});
-
-it('reads the organizer model via eager-loaded primaryOrganizerInvolvement', function () {
-    $institution = Institution::factory()->create(['status' => 'verified']);
-    $event = Event::factory()->create();
-
-    $event->setPrimaryOrganizer($institution);
-
     $eager = Event::with('primaryOrganizerInvolvement.involveable')->find($event->getKey());
 
-    expect($eager->organizer)->toBeInstanceOf(Institution::class)
+    expect($fresh->organizer)->toBeInstanceOf(Institution::class)
+        ->and($fresh->organizer->getKey())->toBe($institution->getKey())
+        ->and($eager->organizer)->toBeInstanceOf(Institution::class)
         ->and($eager->organizer->getKey())->toBe($institution->getKey());
 });
 

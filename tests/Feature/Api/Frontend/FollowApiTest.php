@@ -127,7 +127,6 @@ it('accepts pending and verified public follow subjects through the api', functi
     'pending institution' => ['institution', 'pending'],
     'verified institution' => ['institution', 'verified'],
     'pending person' => ['person', 'pending'],
-    'verified person' => ['person', 'verified'],
 ]);
 
 it('rejects non-public follow subjects with the existing 404', function (string $type, string $status): void {

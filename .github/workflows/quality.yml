@@ -42,6 +42,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reject outdated PostgreSQL major version pins
+        run: |
+          status=0
+          git grep -n -i -E 'postgres(ql)?([[:space:]:/@_-]+|\)[[:space:]]+)18([^0-9]|$)|pg1[8]_bin_dir' -- app bootstrap config database tests scripts .github/workflows .github/scripts || status=$?
+          test "$status" -eq 1
+
       - name: Resolve test execution scope
         id: execution
         env:
@@ -406,6 +412,9 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
+      - name: Provision PostgreSQL 19 isolated fixture binaries
+        run: bash .github/scripts/setup-postgres19-fixture.sh
+
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -672,6 +681,9 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Provision PostgreSQL 19 isolated fixture binaries
+        run: bash .github/scripts/setup-postgres19-fixture.sh
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer

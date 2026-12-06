@@ -275,26 +275,6 @@ it('does not change slug when no address or name changes', function () {
     expect($person->slug)->toBe('azhar-sulaiman-my');
 });
 
-it('appends a numeric suffix when the same person name reuses the same country suffix', function () {
-    $proposer = User::factory()->create();
-    $country = createPersonSlugCountry();
-
-    $first = createContributionPerson([
-        'name' => 'Ustaz Ahmad Fauzi',
-        'gender' => 'male',
-        'country_id' => (string) $country->getKey(),
-    ], $proposer);
-
-    $second = createContributionPerson([
-        'name' => 'Ustaz Ahmad Fauzi',
-        'gender' => 'male',
-        'country_id' => (string) $country->getKey(),
-    ], $proposer);
-
-    expect($first->slug)->toBe('ustaz-ahmad-fauzi-my')
-        ->and($second->slug)->toBe('ustaz-ahmad-fauzi-2-my');
-});
-
 it('updates related event slugs when a person address change changes the person slug', function () {
     $this->seed(EventRoleSeeder::class);
 

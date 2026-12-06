@@ -30,6 +30,7 @@ describe('Event Detail Page', function () {
         $response->assertOk()
             ->assertSee('My Amazing Event')
             ->assertSee('This is the description')
+            ->assertSee('og:title', false)
             ->assertDontSee('data-testid="event-status-notice"', false);
     });
 
@@ -121,20 +122,6 @@ describe('Event Detail Page', function () {
 
         $response->assertOk()
             ->assertSee('application/ld+json', false);
-    });
-
-    it('includes OpenGraph meta tags', function () {
-        $event = Event::factory()->create([
-            'title' => 'OG Test Event',
-            'status' => 'approved',
-            'visibility' => 'public',
-            'published_at' => now(),
-        ]);
-
-        $response = $this->get(eventShowUrl($event));
-
-        $response->assertOk()
-            ->assertSee('og:title', false);
     });
 
     it('displays persons', function () {

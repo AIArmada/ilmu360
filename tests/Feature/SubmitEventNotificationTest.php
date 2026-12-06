@@ -6,7 +6,6 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
-use App\Features\Events\Models\Event;
 use App\Features\Events\Notifications\EventSubmittedNotification;
 use App\Features\Events\States\EventStatus\Pending;
 use App\Features\Institutions\Models\Institution;
@@ -71,7 +70,6 @@ it('notifies moderators when a guest submits an event', function () {
     $superAdmin = User::factory()->create();
     $superAdmin->assignRole('super_admin');
 
-    // Regular user should NOT receive the notification
     $regularUser = User::factory()->create();
 
     $fixtures = submitEventNotificationFixtures();
@@ -87,37 +85,12 @@ it('notifies moderators when a guest submits an event', function () {
         ->assertHasNoErrors()
         ->assertRedirect(route('submit-event.success'));
 
-    // Verify the event was created with pending status via the transition
     $event = submittedOccurrenceByTitle('Notification Test Event')->event;
-    expect($event->status)->toBeInstanceOf(Pending::class);
+    expect($event->status)->toBeInstanceOf(Pending::class)
+        ->and($event->published_at)->toBeNull();
 
-    // Verify moderator and super_admin received the notification
     Notification::assertSentTo($moderator, EventSubmittedNotification::class);
     Notification::assertSentTo($superAdmin, EventSubmittedNotification::class);
 
-    // Verify regular user did NOT receive it
     Notification::assertNotSentTo($regularUser, EventSubmittedNotification::class);
-});
-
-it('transitions event from draft to pending on submission', function () {
-    $fixtures = submitEventNotificationFixtures();
-
-    setSubmitEventFormState(
-        Livewire::test(Create::class),
-        submitEventNotificationFormData($fixtures, [
-            'title' => 'Draft to Pending Event',
-            'description' => 'Testing state transition',
-        ]),
-    )
-        ->call('submit')
-        ->assertHasNoErrors()
-        ->assertRedirect(route('submit-event.success'));
-
-    $event = submittedOccurrenceByTitle('Draft to Pending Event')->event;
-
-    // Event should be in Pending state (transitioned from Draft)
-    expect($event->status)->toBeInstanceOf(Pending::class);
-
-    // published_at should still be null (only set on approval)
-    expect($event->published_at)->toBeNull();
 });

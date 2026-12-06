@@ -28,16 +28,20 @@ if [ -z "$DB_DATABASE" ]; then
     exit 1
 fi
 
-PG_MAJOR=$(psql --version | sed -E 's/^psql \(PostgreSQL\) ([0-9]+).*/\1/')
-
-if ! printf '%s' "$PG_MAJOR" | grep -Eq '^[0-9]+$'; then
-    echo "Could not determine the PostgreSQL major version from: $(psql --version)" >&2
+if ! psql --version | grep -Eq 'PostgreSQL\) 19\.'; then
+    echo "PostgreSQL 19 client is required." >&2
     exit 1
 fi
 
-echo "==> Installing PostgreSQL ${PG_MAJOR} and PostGIS"
+SERVER_VERSION=$(sudo -u postgres psql -d "$DB_DATABASE" -v ON_ERROR_STOP=1 -tAc 'SHOW server_version_num')
+if ! printf '%s' "$SERVER_VERSION" | grep -Eq '^19[0-9]{4}$'; then
+    echo "PostgreSQL 19 server is required; got $SERVER_VERSION." >&2
+    exit 1
+fi
+
+echo "==> Installing PostgreSQL 19 PostGIS"
 sudo apt-get update -qq
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y "postgresql-${PG_MAJOR}" "postgresql-${PG_MAJOR}-postgis-3"
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql-19-postgis-3
 
 echo "==> Creating the postgis extension in ${DB_DATABASE}"
 sudo -u postgres psql -d "$DB_DATABASE" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS postgis;'

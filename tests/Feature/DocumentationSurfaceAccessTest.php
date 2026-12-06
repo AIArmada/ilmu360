@@ -15,6 +15,13 @@ it('exposes the full curated documentation catalog through the public documentat
 
     expect($documents->pluck('id')->all())
         ->toBe($expectedDocuments->pluck('id')->all())
+        ->toContain('docs-mobile-api-reference', 'docs-admin-mcp-guide', 'docs-member-mcp-guide', 'docs-review-and-enhancement-plan')
+        ->and($documents->firstWhere('id', 'docs-mobile-api-reference')['endpoint'] ?? null)
+        ->toContain('/api/v1/documentation/docs-mobile-api-reference')
+        ->and($documents->firstWhere('id', 'docs-mobile-api-reference')['relative_path'] ?? null)
+        ->toBe('docs/ilmu360_mobile_api_reference.md')
+        ->and($documents->firstWhere('id', 'docs-admin-mcp-guide')['resource_uri'] ?? null)
+        ->toBe('file://docs/ilmu360_mcp_admin_agent_guide.md')
         ->and($documents->firstWhere('id', 'docs-technical-documentation'))
         ->toMatchArray([
             'relative_path' => 'docs/ilmu360_technical_documentation.md',

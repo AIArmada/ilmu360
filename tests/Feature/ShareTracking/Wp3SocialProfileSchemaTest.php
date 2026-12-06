@@ -152,7 +152,7 @@ function wp3SocialSchemaCase(): void
     }
 }
 
-$label = 'PostgreSQL 18';
+$label = 'PostgreSQL 19';
 it("keeps the canonical social-profile indexes and primary uniqueness on {$label}", function (): void {
     wp3SocialSchemaCase();
 });

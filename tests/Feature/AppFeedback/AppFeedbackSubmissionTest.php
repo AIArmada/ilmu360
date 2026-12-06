@@ -34,25 +34,6 @@ it('renders the app feedback page for members', function () {
         ->assertSee(__('app-feedback.title'));
 });
 
-it('lets members edit the related page link', function () {
-    Notification::fake();
-
-    $this->actingAs(User::factory()->create());
-
-    Livewire::test(AppFeedbackIndex::class)
-        ->assertFormFieldExists('page_url', fn (TextInput $field): bool => ! $field->isReadOnly())
-        ->fillForm([
-            'category' => AppFeedbackCategory::Bug->value,
-            'title' => 'Pautan halaman boleh diubah',
-            'description' => 'Pengguna boleh mengubah pautan halaman berkaitan.',
-            'page_url' => 'https://ilmu360.test/majlis/contoh',
-        ])
-        ->call('submit')
-        ->assertHasNoFormErrors();
-
-    expect(AppFeedback::sole()->page_url)->toBe('https://ilmu360.test/majlis/contoh');
-});
-
 it('prefills the related page from the dari path', function () {
     $this->actingAs(User::factory()->create());
 
@@ -72,26 +53,6 @@ it('offers merged and simplified feedback categories', function () {
     ])
         ->and(AppFeedbackCategory::UiUx->getLabel())->toBe('Cadangan')
         ->and(__('app-feedback.form.description'))->not->toContain('Jangan sertakan');
-});
-
-it('stores structured bug details without concatenation', function () {
-    Notification::fake();
-
-    $user = User::factory()->create();
-
-    $this->actingAs($user);
-
-    Livewire::test(AppFeedbackIndex::class)
-        ->fillForm([
-            'category' => AppFeedbackCategory::Bug->value,
-            'title' => 'Butang simpan gagal',
-            'description' => 'Menekan simpan tiada respons di halaman majlis.',
-            'details' => ['expected' => 'Rekod tersimpan', 'steps' => "1. Buka majlis\n2. Tekan simpan"],
-        ])
-        ->call('submit')
-        ->assertHasNoFormErrors();
-
-    expect(AppFeedback::sole()->details['expected'])->toBe('Rekod tersimpan');
 });
 
 it('switches the optional questions to match the selected category', function (AppFeedbackCategory $category, bool $hasProblem, bool $hasSuggestion) {
@@ -143,7 +104,7 @@ it('renders translated feedback guidance', function (string $locale) {
         ->not->toContain('\\n');
 })->with(['ms', 'en']);
 
-it('submits app feedback with the reporter and initial status', function () {
+it('submits app feedback with structured details, editable page link, reporter and initial status', function () {
     Notification::fake();
 
     $user = User::factory()->create();
@@ -151,10 +112,13 @@ it('submits app feedback with the reporter and initial status', function () {
     $this->actingAs($user);
 
     Livewire::test(AppFeedbackIndex::class)
+        ->assertFormFieldExists('page_url', fn (TextInput $field): bool => ! $field->isReadOnly())
         ->fillForm([
             'category' => AppFeedbackCategory::Bug->value,
             'title' => 'Butang simpan tidak berfungsi',
             'description' => 'Butang simpan pada halaman majlis tidak memberi respons.',
+            'page_url' => 'https://ilmu360.test/majlis/contoh',
+            'details' => ['expected' => 'Rekod tersimpan', 'steps' => "1. Buka majlis\n2. Tekan simpan"],
         ])
         ->call('submit')
         ->assertHasNoFormErrors()
@@ -166,7 +130,9 @@ it('submits app feedback with the reporter and initial status', function () {
     expect($feedback->reporter_id)->toBe($user->getKey())
         ->and($feedback->category)->toBe(AppFeedbackCategory::Bug)
         ->and($feedback->status)->toBe(AppFeedbackStatus::New)
-        ->and($feedback->last_state_change_at)->not->toBeNull();
+        ->and($feedback->last_state_change_at)->not->toBeNull()
+        ->and($feedback->page_url)->toBe('https://ilmu360.test/majlis/contoh')
+        ->and($feedback->details['expected'])->toBe('Rekod tersimpan');
 
     Notification::assertSentTo($user, AppFeedbackReceivedNotification::class);
 });
