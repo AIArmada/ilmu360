@@ -10,8 +10,8 @@ use Tests\Support\RealDriverFixture;
 it('accepts only the isolated PostgreSQL base connection', function (): void {
     $connection = [
         'driver' => 'pgsql',
-        'host' => '127.0.0.1',
-        'port' => 45432,
+        'host' => RealDriverFixture::socketDirectory(),
+        'port' => (int) RealDriverFixture::POSTGRES_PORT,
         'database' => 'share_rewards_test',
     ];
 
@@ -19,7 +19,8 @@ it('accepts only the isolated PostgreSQL base connection', function (): void {
 
     foreach ([
         ['driver' => 'unsupported'],
-        ['host' => 'localhost'],
+        ['host' => '127.0.0.1'],
+        ['host' => sys_get_temp_dir()],
         ['port' => 5432],
         ['database' => 'ilmu360'],
     ] as $overrides) {
