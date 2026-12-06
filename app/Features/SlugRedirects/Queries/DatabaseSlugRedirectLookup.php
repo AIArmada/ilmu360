@@ -21,7 +21,7 @@ final readonly class DatabaseSlugRedirectLookup implements SlugRedirectLookup
             return null;
         }
 
-        if ($slugRedirect === null) {
+        if (! $slugRedirect instanceof \AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect) {
             return null;
         }
 
