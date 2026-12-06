@@ -219,13 +219,15 @@ def run_workers(shard, weights, workers, destination):
                 worker_configuration("phpunit.xml", config, token, database)
                 report = Path(directory) / f"worker-{token}.xml"
                 reports.append(report)
-                commands.append(["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
-                                 "--configuration", str(config), "--log-junit", str(report), *files])
+                commands.append((["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
+                                  "--configuration", str(config), "--log-junit", str(report), *files],
+                                 {**os.environ, "DB_DATABASE": database,
+                                  "ILMU360_CI_WORKER_DATABASE": database}))
                 print(f"Worker {token}: {len(files)} files, database {database}, "
                       f"estimated {sum(weights[path] for path in files):.1f}s", flush=True)
             with ThreadPoolExecutor(max_workers=len(commands)) as pool:
-                statuses = list(pool.map(lambda command: subprocess.run(command, check=False).returncode,
-                                         commands))
+                statuses = list(pool.map(lambda worker: subprocess.run(worker[0], env=worker[1],
+                                                                     check=False).returncode, commands))
             if all(report.is_file() for report in reports):
                 combine_reports(reports, destination)
             else:
