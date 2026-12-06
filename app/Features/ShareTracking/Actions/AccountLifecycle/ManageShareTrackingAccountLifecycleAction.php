@@ -106,10 +106,10 @@ final readonly class ManageShareTrackingAccountLifecycleAction
 
             $affiliateId = (string) $affiliate->getKey();
 
-            $this->restoreShareChildren(AffiliateLink::class, $this->snapshotRowsForAffiliate($record['links'] ?? [], $affiliateId));
-            $this->restoreShareChildren(AffiliateAttribution::class, $this->snapshotRowsForAffiliate($record['attributions'] ?? [], $affiliateId));
-            $this->restoreShareChildren(AffiliateTouchpoint::class, $this->snapshotRowsForAffiliate($record['touchpoints'] ?? [], $affiliateId));
-            $this->restoreShareChildren(AffiliateConversion::class, $this->snapshotRowsForAffiliate($record['conversions'] ?? [], $affiliateId));
+            $this->restoreShareChildren($affiliate, AffiliateLink::class, $this->snapshotRowsForAffiliate($record['links'] ?? [], $affiliateId));
+            $this->restoreShareChildren($affiliate, AffiliateAttribution::class, $this->snapshotRowsForAffiliate($record['attributions'] ?? [], $affiliateId));
+            $this->restoreShareChildren($affiliate, AffiliateTouchpoint::class, $this->snapshotRowsForAffiliate($record['touchpoints'] ?? [], $affiliateId));
+            $this->restoreShareChildren($affiliate, AffiliateConversion::class, $this->snapshotRowsForAffiliate($record['conversions'] ?? [], $affiliateId));
         }));
     }
 
@@ -204,7 +204,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
      * @param  class-string<AffiliateLink|AffiliateAttribution|AffiliateTouchpoint|AffiliateConversion>  $modelClass
      * @param  array<int, mixed>  $records
      */
-    private function restoreShareChildren(string $modelClass, array $records): void
+    private function restoreShareChildren(Affiliate $affiliate, string $modelClass, array $records): void
     {
         $primaryKey = (new $modelClass)->getKeyName();
 
@@ -238,7 +238,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 continue;
             }
 
-            if (! $this->snapshotChildReferencesMatch($modelClass, $attributes)) {
+            if (! $this->snapshotChildReferencesMatch($affiliate, $modelClass, $attributes)) {
                 continue;
             }
 
@@ -250,16 +250,11 @@ final readonly class ManageShareTrackingAccountLifecycleAction
      * @param  class-string<AffiliateLink|AffiliateAttribution|AffiliateTouchpoint|AffiliateConversion>  $modelClass
      * @param  array<string, mixed>  $attributes
      */
-    private function snapshotChildReferencesMatch(string $modelClass, array $attributes): bool
+    private function snapshotChildReferencesMatch(Affiliate $affiliate, string $modelClass, array $attributes): bool
     {
-        $affiliateId = $attributes['affiliate_id'] ?? null;
+        $affiliateId = (string) $affiliate->getKey();
 
-        if (! is_string($affiliateId)) {
-            return false;
-        }
-
-        $affiliate = Affiliate::query()->whereKey($affiliateId)->first();
-        if (! $affiliate instanceof Affiliate) {
+        if (($attributes['affiliate_id'] ?? null) !== $affiliateId) {
             return false;
         }
 

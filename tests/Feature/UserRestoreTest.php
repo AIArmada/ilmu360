@@ -300,6 +300,7 @@ it('restores a deleted user together with key relationships and child records', 
         'last_cookie_seen_at' => now(),
         'expires_at' => now()->addDay(),
     ]);
+    $affiliateAttribution->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
 
     $affiliateTouchpoint = AffiliateTouchpoint::query()->create([
         'affiliate_attribution_id' => $affiliateAttribution->id,
@@ -319,6 +320,7 @@ it('restores a deleted user together with key relationships and child records', 
         ],
         'touched_at' => now(),
     ]);
+    $affiliateTouchpoint->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
 
     $affiliateConversion = AffiliateConversion::query()->create([
         'affiliate_id' => $affiliate->id,
@@ -343,6 +345,7 @@ it('restores a deleted user together with key relationships and child records', 
         ],
         'occurred_at' => now(),
     ]);
+    $affiliateConversion->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
 
     $institutionJoinedAt = now()->subDays(5)->startOfSecond();
     $personJoinedAt = now()->subDays(4)->startOfSecond();
