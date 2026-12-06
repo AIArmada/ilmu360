@@ -84,7 +84,7 @@ function hasRawShareOwnerScopeBypass(string $source, bool $accountLifecycle = fa
         }
     }
 
-    return preg_match('/\\b(?:withoutOwnerScope|withoutGlobalScopes?|newQueryWithoutScopes)\\s*\\(/i', $source) === 1;
+    return preg_match('/\\b(?:withoutOwnerScope|withoutGlobalScopes?|newQueryWithoutScopes?)\\s*\\(/i', $source) === 1;
 }
 
 it('rejects unscoped ShareTracking reads and permits only exact collision existence checks', function (string $source, bool $accountLifecycle, bool $expected): void {
@@ -97,6 +97,8 @@ it('rejects unscoped ShareTracking reads and permits only exact collision existe
     ['(new Affiliate)->newQueryWithoutScopes()->get()', true, true],
     ['(new Affiliate)->newQueryWithoutScopes()->where(\'email\', $id)->exists()', true, true],
     ['(new Affiliate)->NEWQUERYWITHOUTSCOPES ()->first()', false, true],
+    ['(new Affiliate)->newQueryWithoutScope(OwnerScope::class)->first()', false, true],
+    ['(new Affiliate)->newQueryWithoutScope(OwnerScope::class)->whereKey($id)->exists()', true, true],
     ['Affiliate::query()->withoutGlobalScope(OwnerScope::class)->first()', false, true],
     ['Affiliate::query()->withoutOwnerScope()->first()', false, true],
     ['Affiliate::query()->forOwner($user)->first()', false, false],

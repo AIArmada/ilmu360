@@ -848,9 +848,13 @@ it('rejects vetoed administrative slug redirect creation', function (): void {
         ->and(SlugRedirect::query()->count())->toBe($count);
 });
 
-it('indexes destination paths using the PostgreSQL hash access method', function (): void {
+it('indexes destination and enforces exact source uniqueness using PostgreSQL hash access', function (): void {
     $redirect = new SlugRedirect;
     $indexes = collect($redirect->getConnection()->getSchemaBuilder()->getIndexes($redirect->getTable()));
 
-    expect($indexes->contains(static fn (array $index): bool => $index['columns'] === ['destination_path'] && $index['type'] === 'hash'))->toBeTrue();
+    $constraint = $redirect->getConnection()->selectOne("SELECT contype FROM pg_constraint WHERE conrelid = ?::regclass AND conname = ?", [$redirect->getTable(), 'slug_redirects_source_path_excl']);
+
+    expect($indexes->contains(static fn (array $index): bool => $index['columns'] === ['destination_path'] && $index['type'] === 'hash'))->toBeTrue()
+        ->and($indexes->contains(static fn (array $index): bool => $index['columns'] === ['source_path'] && $index['type'] === 'hash'))->toBeTrue()
+        ->and($constraint->contype)->toBe('x');
 });
