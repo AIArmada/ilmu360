@@ -1,6 +1,5 @@
 <?php
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -27,7 +26,7 @@ use Database\Seeders\PermissionSeeder;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
-require_once dirname(__DIR__). '/Support/ContributionPagesFixtures.php';
+require_once __DIR__.'/../Support/ContributionPagesFixtures.php';
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);

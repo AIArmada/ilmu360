@@ -1,7 +1,6 @@
 <?php
 
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminSearchEventsTool;
-use App\Features\Events\Models\Event;
 use App\Features\GitHubIssues\Api\GitHubIssueReportContract;
 use App\Features\GitHubIssues\EntryPoints\Mcp\Tools\AdminCreateGitHubIssueTool;
 use App\Features\Institutions\Models\Institution;
@@ -18,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 
-require_once dirname(__DIR__, 2). '/Support/AdminServerFixtures.php';
+require_once dirname(__DIR__, 2).'/Support/AdminServerFixtures.php';
 
 it('creates github issues through the admin MCP tool with Copilot model fallback', function () {
     configureGithubIssueReportingForMcp();

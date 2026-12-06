@@ -28,9 +28,8 @@ use App\Platform\Mcp\Tools\Admin\AdminCreateRecordTool;
 use App\Platform\Mcp\Tools\Admin\AdminGetWriteSchemaTool;
 use App\Platform\Mcp\Tools\Admin\AdminUpdateRecordTool;
 use Illuminate\Support\Str;
-use Laravel\Passport\Passport;
 
-require_once dirname(__DIR__, 2). '/Support/AdminServerFixtures.php';
+require_once dirname(__DIR__, 2).'/Support/AdminServerFixtures.php';
 
 it('moderates events through the admin MCP workflow tool', function () {
     $admin = adminMcpUser('super_admin');

@@ -7,7 +7,7 @@ use Database\Seeders\PermissionSeeder;
 use Illuminate\Support\Facades\Http;
 use Laravel\Passport\Passport;
 
-require_once dirname(__DIR__, 2). '/Support/AdminServerFixtures.php';
+require_once dirname(__DIR__, 2).'/Support/AdminServerFixtures.php';
 
 it('denies blocked feedback reporters through the admin MCP issue tool', function (): void {
     configureGithubIssueReportingForMcp();

@@ -9,7 +9,7 @@ use Database\Seeders\PermissionSeeder;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\PermissionRegistrar;
 
-require_once dirname(__DIR__, 3). '/Support/FrontendApiParityFixtures.php';
+require_once dirname(__DIR__, 3).'/Support/FrontendApiParityFixtures.php';
 
 beforeEach(function () {
     fakePrayerTimesApi();

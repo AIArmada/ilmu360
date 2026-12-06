@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\PermissionRegistrar;
 
-require_once dirname(__DIR__, 3). '/Support/AdminApiFixtures.php';
+require_once dirname(__DIR__, 3).'/Support/AdminApiFixtures.php';
 
 beforeEach(function (): void {
     foreach (['parking', 'oku', 'women_section', 'ablution_area'] as $code) {

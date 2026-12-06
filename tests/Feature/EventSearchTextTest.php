@@ -18,7 +18,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Livewire\Livewire;
 
-require_once dirname(__DIR__). '/Support/EventSearchFixtures.php';
+require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {

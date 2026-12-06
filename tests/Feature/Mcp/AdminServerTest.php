@@ -39,7 +39,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-require_once dirname(__DIR__, 2). '/Support/AdminServerFixtures.php';
+require_once dirname(__DIR__, 2).'/Support/AdminServerFixtures.php';
 
 it('lists accessible admin resources for admin users through the MCP server', function () {
     $admin = adminMcpUser('super_admin');

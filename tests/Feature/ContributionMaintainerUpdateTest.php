@@ -28,10 +28,9 @@ use Filament\Forms\Components\FileUpload;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\PermissionRegistrar;
 
-require_once dirname(__DIR__). '/Support/ContributionPagesFixtures.php';
+require_once __DIR__.'/../Support/ContributionPagesFixtures.php';
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);

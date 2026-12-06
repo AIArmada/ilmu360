@@ -1,6 +1,5 @@
 <?php
 
-use AIArmada\Persons\Features\Titles\Models\Title;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
@@ -19,7 +18,7 @@ use App\Platform\Mcp\Tools\Admin\AdminBatchCreateRecordsTool;
 use App\Platform\Mcp\Tools\Admin\AdminBatchUpdateRecordsTool;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 
-require_once dirname(__DIR__, 2). '/Support/AdminServerFixtures.php';
+require_once dirname(__DIR__, 2).'/Support/AdminServerFixtures.php';
 
 it('batch-creates admin resource records via the admin-batch-create-records MCP tool', function () {
     $admin = adminMcpUser('super_admin');

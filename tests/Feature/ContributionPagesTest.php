@@ -1,6 +1,5 @@
 <?php
 
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Actions\RejectContributionRequestAction;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
@@ -21,10 +20,9 @@ use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Tabs;
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Livewire;
-use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Permission\PermissionRegistrar;
 
-require_once dirname(__DIR__). '/Support/ContributionPagesFixtures.php';
+require_once __DIR__.'/../Support/ContributionPagesFixtures.php';
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);

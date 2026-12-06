@@ -4,7 +4,7 @@ use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
 use App\Features\Events\Models\Event;
 use App\Features\Registration\Models\Registration;
 
-require_once dirname(__DIR__). '/Support/EventSearchFixtures.php';
+require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Registration', function () {
     beforeEach(function () {

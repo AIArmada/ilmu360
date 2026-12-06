@@ -25,7 +25,7 @@ use App\Platform\Mcp\Tools\Admin\AdminUpdateRecordTool;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Carbon;
 
-require_once dirname(__DIR__, 2). '/Support/AdminServerFixtures.php';
+require_once dirname(__DIR__, 2).'/Support/AdminServerFixtures.php';
 
 it('creates and updates persons through MCP write tools', function () {
     $countryId = ensureMcpMalaysiaCountryExists();

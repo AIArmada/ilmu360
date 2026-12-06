@@ -9,7 +9,7 @@ use App\Features\Persons\Models\Person;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
-require_once dirname(__DIR__). '/Support/EventSearchFixtures.php';
+require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Detail Page', function () {
     beforeEach(function () {

@@ -211,12 +211,7 @@ jobs:
           run-scripts: 'false'
 
       - name: Check Pint (test)
-        run: |
-          if ! vendor/bin/pint --test --parallel; then
-            vendor/bin/pint --parallel
-            git diff -- app database tests
-            exit 1
-          fi
+        run: vendor/bin/pint --test --parallel
 
   commerce-contracts:
     name: Commerce namespace contracts
