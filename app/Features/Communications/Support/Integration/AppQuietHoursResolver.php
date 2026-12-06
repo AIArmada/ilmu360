@@ -6,14 +6,19 @@ namespace App\Features\Communications\Support\Integration;
 
 use AIArmada\Communications\Contracts\QuietHoursResolver;
 use AIArmada\Communications\Data\QuietHoursWindow;
-use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
+use AIArmada\Communications\Features\RecipientRouting\Queries\ReadRecipientPreferences;
 use Carbon\CarbonImmutable;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 class AppQuietHoursResolver implements QuietHoursResolver
 {
+    public function __construct(
+        private readonly NotificationRecipientSettingsLookup $recipients,
+        private readonly ReadRecipientPreferences $preferences,
+    ) {}
+
     public function isInQuietHours(
         ?string $recipientType,
         ?string $recipientId,
@@ -30,35 +35,18 @@ class AppQuietHoursResolver implements QuietHoursResolver
 
     private function resolveWindow(?string $recipientType, ?string $recipientId): ?QuietHoursWindow
     {
-        if ($recipientType === null || $recipientId === null) {
-            return null;
-        }
-
-        $modelClass = Relation::getMorphedModel($recipientType) ?? $recipientType;
-
-        if (! is_a($modelClass, Model::class, true)) {
-            return null;
-        }
-
-        $recipient = $modelClass::query()->find($recipientId);
+        $recipient = $this->recipients->resolveRecipient($recipientType, $recipientId);
 
         if (! $recipient instanceof Model) {
             return null;
         }
 
-        $setting = app(NotificationRecipientSettingsLookup::class)->basePreferenceForRecipient($recipient->getMorphClass(), $recipientId);
+        [$setting] = $this->preferences->handle($recipient->getMorphClass(), (string) $recipient->getKey(), new RecipientPreferenceKey);
 
-        if (! $setting instanceof CommunicationPreference) {
+        if ($setting === null || $setting->quietHoursStart === null || $setting->quietHoursEnd === null) {
             return null;
         }
 
-        $start = $setting->quiet_hours_start;
-        $end = $setting->quiet_hours_end;
-
-        if (! is_string($start) || ! is_string($end)) {
-            return null;
-        }
-
-        return new QuietHoursWindow($start, $end, new DateTimeZone(is_string($setting->timezone) ? $setting->timezone : 'UTC'));
+        return new QuietHoursWindow($setting->quietHoursStart, $setting->quietHoursEnd, new DateTimeZone($setting->quietHoursTimezone ?? $setting->timezone ?? 'UTC'));
     }
 }

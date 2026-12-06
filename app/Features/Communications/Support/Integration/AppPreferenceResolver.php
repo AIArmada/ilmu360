@@ -1,54 +1,59 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Communications\Support\Integration;
 
 use AIArmada\Communications\Contracts\PreferenceResolver;
 use AIArmada\Communications\Enums\NotificationFamily;
-use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
+use AIArmada\Communications\Features\RecipientRouting\Queries\ReadRecipientPreferences;
 use App\Features\Communications\Api\NotificationChannel;
+use App\Features\Communications\Api\NotificationRuleScope;
 use App\Features\Communications\Support\Normalization\EnumMapper;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 class AppPreferenceResolver implements PreferenceResolver
 {
+    public function __construct(
+        private readonly NotificationRecipientSettingsLookup $recipients,
+        private readonly ReadRecipientPreferences $preferences,
+    ) {}
+
     public function isEnabled(
         ?string $recipientType,
         ?string $recipientId,
         string $channel,
         string $category,
     ): bool {
-        $recipient = $this->resolveUser($recipientType, $recipientId);
+        $recipient = $this->recipients->resolveRecipient($recipientType, $recipientId);
 
         if (! $recipient instanceof Model) {
             return true;
         }
 
-        $setting = app(NotificationRecipientSettingsLookup::class)->basePreferenceForRecipient($recipient->getMorphClass(), $recipientId);
+        $family = NotificationFamily::tryFrom($category);
+        $appFamily = $family === null ? null : EnumMapper::toAppFamily($family);
+        $keys = [new RecipientPreferenceKey];
 
-        if (! $setting instanceof CommunicationPreference) {
+        if ($appFamily !== null) {
+            $keys[] = new RecipientPreferenceKey(scopeType: NotificationRuleScope::Family->value, scopeKey: $appFamily->value);
+        }
+
+        $settings = $this->preferences->handle($recipient->getMorphClass(), (string) $recipient->getKey(), ...$keys);
+        $base = $settings[0];
+
+        if ($base === null) {
             return true;
         }
 
-        $metadata = is_array($setting->metadata) ? $setting->metadata : [];
-        $channels = is_array($metadata['channels'] ?? null) ? $metadata['channels'] : null;
+        $channels = $base->metadata['channels'] ?? null;
 
-        if ($channels !== null && ! in_array($this->mapChannel($channel), $channels, true)) {
+        if (is_array($channels) && ! in_array($this->mapChannel($channel), $channels, true)) {
             return false;
         }
 
-        $appFamily = $this->familyToAppValue($category);
-
-        if ($appFamily === null) {
-            return true;
-        }
-
-        return CommunicationPreference::query()
-            ->where('recipient_type', $recipientType)
-            ->where('recipient_id', $recipientId)
-            ->where('scope_key', $appFamily)
-            ->whereNotNull('enabled_at')
-            ->exists();
+        return $appFamily === null || ($settings[1]?->enabledAt ?? null) !== null;
     }
 
     public function isOptedIn(
@@ -57,59 +62,20 @@ class AppPreferenceResolver implements PreferenceResolver
         string $channel,
         string $category,
     ): ?bool {
-        $recipient = $this->resolveUser($recipientType, $recipientId);
+        $recipient = $this->recipients->resolveRecipient($recipientType, $recipientId);
 
         if (! $recipient instanceof Model) {
             return null;
         }
 
-        $setting = app(NotificationRecipientSettingsLookup::class)->basePreferenceForRecipient($recipient->getMorphClass(), $recipientId);
+        [$setting] = $this->preferences->handle($recipient->getMorphClass(), (string) $recipient->getKey(), new RecipientPreferenceKey);
+        $channels = $setting?->metadata['channels'] ?? null;
 
-        if (! $setting instanceof CommunicationPreference) {
-            return null;
-        }
-
-        $metadata = is_array($setting->metadata) ? $setting->metadata : [];
-        $channels = is_array($metadata['channels'] ?? null) ? $metadata['channels'] : null;
-
-        if ($channels === null) {
-            return null;
-        }
-
-        return in_array($this->mapChannel($channel), $channels, true);
-    }
-
-    private function resolveUser(?string $recipientType, ?string $recipientId): ?Model
-    {
-        if ($recipientType === null || $recipientId === null) {
-            return null;
-        }
-
-        $modelClass = Relation::getMorphedModel($recipientType)
-            ?? (class_exists($recipientType) ? $recipientType : null);
-
-        if ($modelClass === null || ! is_a($modelClass, Model::class, true)) {
-            return null;
-        }
-
-        return $modelClass::query()->find($recipientId);
-    }
-
-    private function familyToAppValue(string $category): ?string
-    {
-        $pkgFamily = NotificationFamily::tryFrom($category);
-
-        if ($pkgFamily === null) {
-            return null;
-        }
-
-        $appFamily = EnumMapper::toAppFamily($pkgFamily);
-
-        return $appFamily?->value;
+        return is_array($channels) ? in_array($this->mapChannel($channel), $channels, true) : null;
     }
 
     private function mapChannel(string $channel): string
     {
-        return NotificationChannel::fromPackagePreferenceChannel($channel)->value ?? $channel;
+        return NotificationChannel::fromPackagePreferenceChannel($channel)?->value ?? $channel;
     }
 }

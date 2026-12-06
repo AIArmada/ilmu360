@@ -8,3 +8,5 @@ Temporary tracking for the complete implementation contract in this branch's pul
 - W4-I1 and remaining W4-I2: delivery service orchestration, typed exact-owner preference reads, precedence, query counts and integration verification pending. #18 touches preference writes and provider; avoid duplicated changes.
 - Wave 5: all remaining implementation and verification pending.
 - Exact-head verification and dependency synchronization: pending. Do not mark any wave complete.
+
+- W4-I2 second batch: adopt typed exact-key preference reads for channel/base/family and quiet hours; family rule includes scope_type, normalized recipient morph, and exact owner. Consolidate recipient resolution across consent/preference/quiet-hours; no cached decisions or alternate read fallback. Honor explicit quiet-hours timezone first. Added persisted preference regression with class and morph references, disabled family, channel veto and updates. Pin 94942e1998f91672f85bd805ae413d6bbc55c5f3; test execution pending. #18 open at 9ae74133e2b597e4b10344513555189571e2e0f1.
