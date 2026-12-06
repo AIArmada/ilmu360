@@ -17,22 +17,25 @@ afterEach(function (): void {
 it('imports only event-level person involvements with their canonical fields', function (): void {
     $sourceConnectionName = 'production_speaker_import_source';
 
-    config()->set("database.connections.{$sourceConnectionName}", [
-        'driver' => 'sqlite',
-        'database' => ':memory:',
-        'prefix' => '',
-        'foreign_key_constraints' => false,
-    ]);
+    $target = DB::connection();
+    expect($target->getDriverName())->toBe('pgsql')
+        ->and($target->getConfig('host'))->toBe('127.0.0.1')
+        ->and($target->getDatabaseName())->toMatch('/^ilmu360_test(?:_test_[0-9]+)?$/');
+
+    config()->set("database.connections.{$sourceConnectionName}", $target->getConfig());
 
     DB::purge($sourceConnectionName);
     $source = DB::connection($sourceConnectionName);
+    expect($source->getPdo())->not->toBe($target->getPdo());
 
     Schema::connection($sourceConnectionName)->create('events', function (Blueprint $table): void {
+        $table->temporary();
         $table->string('id')->primary();
         $table->string('slug');
     });
 
     Schema::connection($sourceConnectionName)->create('event_involvements', function (Blueprint $table): void {
+        $table->temporary();
         $table->string('id')->primary();
         $table->string('event_id');
         $table->string('event_occurrence_id')->nullable();

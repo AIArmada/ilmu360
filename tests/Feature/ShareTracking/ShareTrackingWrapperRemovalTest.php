@@ -15,27 +15,27 @@ it('resolves the singleton share tracking contract with canonical providers and 
 
     expect($contract)->toBeInstanceOf(AffiliatesShareTrackingService::class)
         ->and(app(ShareTrackingContract::class))->toBe($contract)
-        ->and($contract)->toBeInstanceOf(ShareTrackingContract::class);
-
-    expect($contract->supportedProviders())->toBe([
-        'whatsapp',
-        'telegram',
-        'threads',
-        'facebook',
-        'x',
-        'instagram',
-        'tiktok',
-        'email',
-    ])->and($contract->supportedChannels())->toBe([
-        'whatsapp',
-        'telegram',
-        'threads',
-        'facebook',
-        'x',
-        'instagram',
-        'tiktok',
-        'email',
-        'copy_link',
-        'native_share',
-    ]);
+        ->and($contract)->toBeInstanceOf(ShareTrackingContract::class)
+        ->and($contract->supportedProviders())->toBe([
+            'whatsapp',
+            'telegram',
+            'threads',
+            'facebook',
+            'x',
+            'instagram',
+            'tiktok',
+            'email',
+        ])
+        ->and($contract->supportedChannels())->toBe([
+            'whatsapp',
+            'telegram',
+            'threads',
+            'facebook',
+            'x',
+            'instagram',
+            'tiktok',
+            'email',
+            'copy_link',
+            'native_share',
+        ]);
 });
