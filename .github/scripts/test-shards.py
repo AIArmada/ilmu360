@@ -237,13 +237,14 @@ def run_workers(shard, weights, workers, destination):
 
 
 def self_test():
-    files = [f"tests/Feature/{i:02d}Test.php" for i in range(36)]
+    files = [f"tests/Feature/{i:02d}Test.php" for i in range(72)]
     weights = {path: float(i + 1) for i, path in enumerate(files)}
     plan = balance(files, weights)
     assert len(plan) == SHARDS and plan == balance(files, weights)
     for shard in plan:
-        workers = balance(shard, weights, min(2, len(shard)))
-        validate(workers, shard, len(workers))
+        for worker_count in (2, 4):
+            workers = balance(shard, weights, worker_count)
+            validate(workers, shard, worker_count)
     totals = [sum(weights[path] for path in shard) for shard in plan]
     assert max(totals) - min(totals) <= max(weights.values())
     assert estimates(files, {}, {})[files[0]] == 5
@@ -275,7 +276,7 @@ def self_test():
             ET.ElementTree(root).write(folder / "pest-results.xml")
         collected = collect_reports(directory, files)
         assert set(collected) == set(files)
-        assert sum(collected.values()) == 63
+        assert sum(collected.values()) == 135
         source = Path(directory) / "phpunit.xml"
         source.write_text('<phpunit><php><env name="DB_DATABASE" value="ilmu360_test" force="true"/>'
                           '<server name="DB_DATABASE" value="ilmu360_test"/></php></phpunit>')
