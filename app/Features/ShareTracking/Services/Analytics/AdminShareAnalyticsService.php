@@ -9,6 +9,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
@@ -18,6 +19,7 @@ use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -203,8 +205,7 @@ final readonly class AdminShareAnalyticsService
         CarbonImmutable $now,
     ): array {
         $linkTable = (new AffiliateLink)->getTable();
-        $links = $affiliateIds === [] ? 0 : (int) DB::table($linkTable)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $links = $affiliateIds === [] ? 0 : (int) $this->scopedFacts($linkTable, $affiliateIds, false)
             ->count();
 
         if ($affiliateIds === []) {
@@ -249,8 +250,7 @@ final readonly class AdminShareAnalyticsService
         $attributionTable = (new AffiliateAttribution)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
-        $touchpoints = DB::table($touchpointTable)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $touchpoints = $this->scopedFacts($touchpointTable, $affiliateIds)
             ->whereBetween('touched_at', [$startedAt, $now])
             ->whereNotNull('channel')
             ->where('channel', '!=', '');
@@ -260,15 +260,13 @@ final readonly class AdminShareAnalyticsService
         $visits = (clone $touchpoints)
             ->where('touchpoint_type', 'visit')
             ->selectRaw("channel, 'visit' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
-        $landings = DB::table($attributionTable)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $landings = $this->scopedFacts($attributionTable, $affiliateIds)
             ->where('attribution_type', 'landing')
             ->whereBetween('first_seen_at', [$startedAt, $now])
             ->whereNotNull('channel')
             ->where('channel', '!=', '')
             ->selectRaw("channel, 'landing' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
-        $conversions = DB::table($conversionTable)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $conversions = $this->scopedFacts($conversionTable, $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
             ->whereBetween('occurred_at', [$startedAt, $now])
             ->whereNotNull('channel')
@@ -346,17 +344,15 @@ final readonly class AdminShareAnalyticsService
         $touchpointTable = (new AffiliateTouchpoint)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
-        $linksByAffiliate = DB::table($linkTable)
+        $linksByAffiliate = $this->scopedFacts($linkTable, $affiliateIds, false)
             ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
             ->groupBy('affiliate_id')
             ->pluck('total', 'affiliate_id')
             ->map(static fn (mixed $total): int => (int) $total)
             ->all();
 
-        $visitsByAffiliate = DB::table($touchpointTable)
+        $visitsByAffiliate = $this->scopedFacts($touchpointTable, $affiliateIds)
             ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
             ->where('touchpoint_type', 'visit')
             ->where('touched_at', '>=', $startedAt)
             ->where('touched_at', '<=', $now)
@@ -365,9 +361,8 @@ final readonly class AdminShareAnalyticsService
             ->map(static fn (mixed $total): int => (int) $total)
             ->all();
 
-        $outcomesByAffiliate = DB::table($conversionTable)
+        $outcomesByAffiliate = $this->scopedFacts($conversionTable, $affiliateIds)
             ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
             ->where('occurred_at', '>=', $startedAt)
             ->where('occurred_at', '<=', $now)
@@ -401,23 +396,20 @@ final readonly class AdminShareAnalyticsService
         $signupsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'signup', $startedAt, $now);
         $registrationsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'event_registration', $startedAt, $now);
 
-        $latestLinks = DB::table($linkTable)
+        $latestLinks = $this->scopedFacts($linkTable, $topIds, false)
             ->selectRaw('affiliate_id, MAX(updated_at) as latest')
-            ->whereIn('affiliate_id', $topIds)
             ->groupBy('affiliate_id')
             ->pluck('latest', 'affiliate_id')
             ->all();
-        $latestVisits = DB::table($touchpointTable)
+        $latestVisits = $this->scopedFacts($touchpointTable, $topIds)
             ->selectRaw('affiliate_id, MAX(touched_at) as latest')
-            ->whereIn('affiliate_id', $topIds)
             ->where('touchpoint_type', 'visit')
             ->where('touched_at', '>=', $startedAt)
             ->groupBy('affiliate_id')
             ->pluck('latest', 'affiliate_id')
             ->all();
-        $latestOutcomes = DB::table($conversionTable)
+        $latestOutcomes = $this->scopedFacts($conversionTable, $topIds)
             ->selectRaw('affiliate_id, MAX(occurred_at) as latest')
-            ->whereIn('affiliate_id', $topIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
             ->where('occurred_at', '>=', $startedAt)
             ->groupBy('affiliate_id')
@@ -480,24 +472,21 @@ final readonly class AdminShareAnalyticsService
         $touchpointTable = (new AffiliateTouchpoint)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
-        $touchpoints = DB::table($touchpointTable)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $touchpoints = $this->scopedFacts($touchpointTable, $affiliateIds)
             ->whereBetween('touched_at', [$startedAt, $now])
             ->whereIn('touchpoint_type', ['visit', 'outbound_share'])
             ->select('affiliate_id', 'affiliate_link_id')
             ->selectRaw("COUNT(*) FILTER (WHERE touchpoint_type = 'visit') AS visits")
             ->selectRaw("COUNT(*) FILTER (WHERE touchpoint_type = 'outbound_share') AS outbound_shares")
             ->groupBy('affiliate_id', 'affiliate_link_id');
-        $conversions = DB::table($conversionTable)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $conversions = $this->scopedFacts($conversionTable, $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
             ->whereBetween('occurred_at', [$startedAt, $now])
             ->select('affiliate_id', 'affiliate_link_id')
             ->selectRaw('COUNT(*) AS outcomes')
             ->groupBy('affiliate_id', 'affiliate_link_id');
 
-        $links = DB::table("$linkTable as l")
-            ->whereIn('l.affiliate_id', $affiliateIds)
+        $links = $this->scopedFacts($linkTable, $affiliateIds, false, 'l')
             ->leftJoinSub($touchpoints, 't', static function (JoinClause $join): void {
                 $join->on('t.affiliate_link_id', '=', 'l.id')
                     ->on('t.affiliate_id', '=', 'l.affiliate_id');
@@ -562,8 +551,8 @@ final readonly class AdminShareAnalyticsService
         $affiliatesById = $affiliates->keyBy('id');
 
         return array_values(AffiliateTouchpoint::query()
+            ->whereIn('id', $this->scopedFacts((new AffiliateTouchpoint)->getTable(), $affiliateIds)->select('id'))
             ->withoutOwnerScope()
-            ->whereIn('affiliate_id', $affiliateIds)
             ->where('touchpoint_type', 'visit')
             ->where('touched_at', '>=', $startedAt)
             ->latest('touched_at')
@@ -608,8 +597,8 @@ final readonly class AdminShareAnalyticsService
         $affiliatesById = $affiliates->keyBy('id');
 
         return array_values(AffiliateConversion::query()
+            ->whereIn('id', $this->scopedFacts((new AffiliateConversion)->getTable(), $affiliateIds)->select('id'))
             ->withoutOwnerScope()
-            ->whereIn('affiliate_id', $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
             ->where('occurred_at', '>=', $startedAt)
             ->latest('occurred_at')
@@ -645,9 +634,8 @@ final readonly class AdminShareAnalyticsService
             return [];
         }
 
-        return DB::table($conversionTable)
+        return $this->scopedFacts($conversionTable, $affiliateIds)
             ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
             ->where('conversion_type', $type)
             ->where('occurred_at', '>=', $startedAt)
@@ -663,6 +651,15 @@ final readonly class AdminShareAnalyticsService
         $owner = $affiliate->owner;
 
         return $owner instanceof User ? (string) $owner->getAuthIdentifier() : null;
+    }
+
+    /** @param  list<string>  $affiliateIds */
+    private function scopedFacts(string $table, array $affiliateIds, bool $matchOwner = true, ?string $alias = null): Builder
+    {
+        $query = DB::table($alias === null ? $table : "$table as $alias");
+
+        return OwnerContext::withOwner(null, static fn (): Builder => app(AffiliateFactScopeReader::class)
+            ->restrict($query, $alias ?? $table, $affiliateIds, $matchOwner));
     }
 
     private function providerLabel(string $provider): string

@@ -513,7 +513,8 @@ it('excludes mismatched fact owners from member and global measurements', functi
         expect($reader->summarize('UTC', $from, $until, $this->sharer)['totals']['recorded_shares'])->toBe(1)
             ->and($reader->summarize('UTC', $from, $until)['totals']['recorded_shares'])->toBe(1)
             ->and(app(ShareTrackingAnalyticsService::class)->summaryForAccount($this->sharer)['outbound_shares'])->toBe(1)
-            ->and(collect(app(ShareTrackingAnalyticsService::class)->providerBreakdownForUser($this->sharer))->sum('outbound_shares'))->toBe(1);
+            ->and(app(ShareTrackingAnalyticsService::class)->providerBreakdownForUser($this->sharer)->sum('outbound_shares'))->toBe(1)
+            ->and(collect(app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin)['provider_breakdown'])->sum('outbound_shares'))->toBe(1);
     } finally {
         config(['affiliates.owner.enabled' => $enabled]);
     }
