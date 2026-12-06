@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Services;
 
-use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
-use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,49 +42,23 @@ final class ShareProfileScope
      */
     public static function affiliateIdsForUser(User $user): array
     {
-        $primary = self::primaryAffiliateId($user);
+        if (! $user->exists) {
+            return [];
+        }
 
+        $primary = self::primaryAffiliateId($user);
         $ids = $primary === null ? [] : [$primary];
 
         return array_values(array_unique([
             ...$ids,
-            ...self::activeGuestAffiliateIdsForClaimant($user),
+            ...app(ReadAffiliateIdentitiesByMetadata::class)->activeGlobalIdsForClaimant($user, ShareTrackingProfile::guestMetadata()),
         ]));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function activeGuestAffiliateIdsForClaimant(User $user): array
-    {
-        return array_values(self::guestClaims()
-            ->where('claimant_type', $user->getMorphClass())
-            ->where('claimant_id', (string) $user->getKey())
-            ->where('status', 'active')
-            ->whereNull('revoked_at')
-            ->pluck('affiliate_id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->unique()
-            ->all());
     }
 
     public static function primaryAffiliateId(User $user): ?string
     {
-        $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
-        $affiliate = Affiliate::query()
-            ->forOwner($user)
-            ->where($config->ownerTypeColumn, $user->getMorphClass())
-            ->where($config->ownerIdColumn, $user->getKey())
-            ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
-            ->where('metadata->'.ShareTrackingProfile::KIND_KEY, ShareTrackingProfile::KIND_MEMBER)
-            ->orderBy('id')
-            ->cursor()
-            ->first(fn (Affiliate $candidate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
-                $candidate,
-                $user->getMorphClass(),
-                (string) $user->getKey(),
-            ));
-
-        return $affiliate instanceof Affiliate ? (string) $affiliate->getKey() : null;
+        return $user->exists
+            ? app(ReadAffiliateIdentitiesByMetadata::class)->firstOwnedId($user, ShareTrackingProfile::memberMetadata())
+            : null;
     }
 }
