@@ -11,16 +11,12 @@ use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
 use App\Platform\Language\Models\Language;
-use Database\Seeders\PermissionSeeder;
-use Database\Seeders\RoleSeeder;
 use Livewire\Livewire;
 
 require_once __DIR__.'/../Support/EventSearchFixtures.php';
 
 describe('Event Search Filters', function () {
     beforeEach(function () {
-        $this->seed(PermissionSeeder::class);
-        $this->seed(RoleSeeder::class);
         // Set locale to English for tests
         app()->setLocale('en');
         // Get an actual state for filtering

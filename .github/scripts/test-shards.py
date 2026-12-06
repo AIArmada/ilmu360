@@ -102,7 +102,7 @@ def validate(plan, files, count=SHARDS):
 def identify(element, files, classes):
     for key in ("file", "name", "class", "classname"):
         value = element.get(key, "")
-        path = value.replace("\\", "/")
+        path = value.replace("\\", "/").split("::", 1)[0]
         if path in files:
             return path
         # PHPUnit often emits absolute paths; only accept an exact known suffix.
@@ -125,21 +125,29 @@ def collect_reports(directory, files):
     if len(reports) != SHARDS:
         raise ValueError(f"Expected {SHARDS} reports, received {len(reports)}")
     timings = {}
+    observed = set()
 
-    def walk(element, inherited=None):
+    def walk(element, report_files, inherited=None):
         path = identify(element, files, classes) or inherited
         if element.tag == "testcase":
+            if path is None:
+                raise ValueError(f"Unmapped testcase: {element.attrib}")
+            report_files.add(path)
             seconds = positive(element.get("time"))
-            if path and seconds is not None:
+            if seconds is not None:
                 timings[path] = timings.get(path, 0.0) + seconds
         else:
             for child in element:
-                walk(child, path)
+                walk(child, report_files, path)
 
     for report in reports:
-        walk(ET.parse(report).getroot())
-    if len(timings) < len(files) * 0.5:
-        raise ValueError(f"Only {len(timings)}/{len(files)} test files mapped to timings")
+        report_files = set()
+        walk(ET.parse(report).getroot(), report_files)
+        if repeated := observed & report_files:
+            raise ValueError(f"Files executed in multiple shards: {sorted(repeated)}")
+        observed.update(report_files)
+    if missing := files - observed:
+        raise ValueError(f"Missing test files in JUnit reports: {sorted(missing)}")
     return {path: round(seconds, 6) for path, seconds in sorted(timings.items())}
 
 
@@ -296,6 +304,28 @@ def self_test():
         collected = collect_reports(directory, files)
         assert set(collected) == set(files)
         assert sum(collected.values()) == 135
+        assert identify(ET.Element("testcase", {"file": files[0] + "::it works"}),
+                        set(files), {}) == files[0]
+        first_report = Path(directory) / "0" / "pest-results.xml"
+        original_report = first_report.read_bytes()
+        first_report.write_text("<testsuites/>")
+        try:
+            collect_reports(directory, files)
+        except ValueError as error:
+            assert "Missing test files" in str(error)
+        else:
+            raise AssertionError("Missing test files accepted")
+        first_report.write_bytes(original_report)
+        second_report = Path(directory) / "1" / "pest-results.xml"
+        original_second_report = second_report.read_bytes()
+        second_report.write_bytes(original_report)
+        try:
+            collect_reports(directory, files)
+        except ValueError as error:
+            assert "multiple shards" in str(error)
+        else:
+            raise AssertionError("Duplicate shard test files accepted")
+        second_report.write_bytes(original_second_report)
         source = Path(directory) / "phpunit.xml"
         source.write_text('<phpunit><php><env name="DB_DATABASE" value="ilmu360_test" force="true"/>'
                           '<server name="DB_DATABASE" value="ilmu360_test"/></php></phpunit>')

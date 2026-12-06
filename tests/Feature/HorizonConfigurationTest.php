@@ -7,14 +7,12 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\PermissionRegistrar;
 
-beforeEach(function (): void {
+it('allows only global admins through the horizon gate', function () {
     $this->seed(PermissionSeeder::class);
     $this->seed(RoleSeeder::class);
 
     app(PermissionRegistrar::class)->forgetCachedPermissions();
-});
 
-it('allows only global admins through the horizon gate', function () {
     $superAdmin = User::factory()->create();
     $superAdmin->assignRole('super_admin');
 

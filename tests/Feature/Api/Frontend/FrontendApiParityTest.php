@@ -13,15 +13,16 @@ require_once dirname(__DIR__, 3).'/Support/FrontendApiParityFixtures.php';
 
 beforeEach(function () {
     fakePrayerTimesApi();
+});
+
+it('exposes corrected frontend contract metadata', function () {
     withGlobalOwnerContext(function () {
         $this->seed(PermissionSeeder::class);
         $this->seed(EventRoleSeeder::class);
         setPermissionsTeamId(null);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     });
-});
 
-it('exposes corrected frontend contract metadata', function () {
     ensureFrontendApiMalaysiaCountryExists();
 
     $manifest = $this->getJson(route('api.client.manifest'))
@@ -161,6 +162,13 @@ it('exposes corrected frontend contract metadata', function () {
 });
 
 it('exposes country-scoped submission timezone options and conditional requirement', function () {
+    withGlobalOwnerContext(function () {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(EventRoleSeeder::class);
+        setPermissionsTeamId(null);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    });
+
     $malaysiaId = ensureFrontendApiMalaysiaCountryExists();
     $indonesiaId = (string) ensureTestAddressCountry('ID', 'Indonesia', 'IDN', ['Asia/Jakarta', 'Asia/Jayapura'], '62')->getKey();
 
