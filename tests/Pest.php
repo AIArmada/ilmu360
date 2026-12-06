@@ -187,7 +187,7 @@ pest()->extend(TestCase::class)
             })->bindTo($compiler, $compiler)();
         }
 
-        if ($this->testSchemaHasTable((string) config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))) {
+        if ($this->schemaHasTableForTest((string) config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))) {
             try {
                 TrackedProperty::query()->firstOrCreate(
                     ['slug' => 'ilmu360'],
