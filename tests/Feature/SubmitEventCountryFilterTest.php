@@ -20,7 +20,6 @@ beforeEach(function () {
     fakePrayerTimesApi();
     Cache::flush();
 
-
     $this->domainTag = submitEventTerm('domain');
     $this->disciplineTag = submitEventTerm('discipline');
     $this->malaysiaId = testMalaysiaCountryId();

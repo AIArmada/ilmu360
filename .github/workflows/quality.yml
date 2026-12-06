@@ -589,12 +589,9 @@ jobs:
         run: |
           baseline="$GITHUB_WORKSPACE/../ilmu360-profile-base"
           test ! -e "$baseline"
-          mkdir "$baseline"
-          trap 'rm -rf "$baseline" "$GITHUB_WORKSPACE/.profile-base"' EXIT
-          git -C .profile-base archive HEAD | tar -x -C "$baseline"
-          git -C "$baseline" init -q
-          git -C "$baseline" add -A
-          git -C "$baseline" -c user.name=CI -c user.email=ci@example.invalid commit -qm "Profiling snapshot"
+          trap 'git -C .profile-base worktree remove --force "$baseline"' EXIT
+          git -C .profile-base worktree add --detach "$baseline" HEAD
+          test "$(git -C "$baseline" rev-parse HEAD)" = "$(git -C .profile-base rev-parse HEAD)"
           cmp composer.lock "$baseline/composer.lock"
           cmp composer.json "$baseline/composer.json"
           cmp .github/commerce-revision "$baseline/.github/commerce-revision"

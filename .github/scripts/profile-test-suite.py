@@ -5,7 +5,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -73,6 +72,8 @@ def run(root, output, database, probe):
             entry.set("value", value)
             if tag == "env":
                 entry.set("force", "true")
+    xml.getroot().set("recordTestRunHistory", "false")
+    xml.getroot().attrib.pop("cacheResult", None)
     xml.getroot().set("cacheDirectory", f".phpunit.cache/profile_{token}")
     env = {
         **os.environ, **values,

@@ -13,7 +13,7 @@ use Spatie\MediaLibrary\Conversions\Jobs\PerformConversionsJob;
 
 final class TestProfile
 {
-    private int $started;
+    private readonly int $started;
 
     private int $resetFinished = 0;
 
