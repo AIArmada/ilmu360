@@ -73,7 +73,6 @@ it('renders the events index loading skeleton inside a full width wrapper', func
         ->assertSee('data-testid="events-loading-skeleton" class="w-full"', false);
 });
 
-
 it('shows the reference suggestion call to action on the references index', function () {
     $this->get(route('references.index'))
         ->assertSuccessful()

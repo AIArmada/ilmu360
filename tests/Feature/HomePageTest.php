@@ -41,7 +41,6 @@ it('renders the homepage content and Livewire assets', function () {
     $response->assertDontSee('grainy-gradients.vercel.app', false);
 });
 
-
 it('links the homepage saved and attending filters to the majlis listing', function () {
     $user = User::factory()->create();
 

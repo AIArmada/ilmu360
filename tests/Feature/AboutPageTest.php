@@ -15,7 +15,6 @@ it('loads the about page through the canonical route', function (): void {
         ->assertSee((string) $expected);
 });
 
-
 it('renders the about page in each supported locale', function (string $locale, string $expected): void {
     $this->withSession(['locale' => $locale])
         ->get(route('about'))
@@ -61,8 +60,6 @@ it('renders the Malay about content, trust markers and canonical SEO', function 
         ->assertSee('300,000+')
         ->assertSee('25,000 masjid × 1 majlis sebulan × 12 bulan = 300,000+ peluang ilmu setahun');
 });
-
-
 
 it('links to the about page from the public layout', function (): void {
     get(route('home'))

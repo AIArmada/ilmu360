@@ -49,7 +49,6 @@ it('renders the legal pages in English', function (): void {
         ->assertDontSee('youtube.svg');
 });
 
-
 it('links the legal pages from the public footer', function (): void {
     get(route('home'))
         ->assertOk()

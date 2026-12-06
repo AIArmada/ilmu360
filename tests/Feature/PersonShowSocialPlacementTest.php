@@ -97,8 +97,6 @@ it('renders compact profile actions, sharing controls and stable hero totals', f
         ->assertSee('person-share-panel', false);
 });
 
-
-
 it('displays public contacts and hides private contacts on person show page', function () {
     $person = Person::factory()->create(['status' => 'verified']);
 

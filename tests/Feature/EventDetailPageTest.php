@@ -124,7 +124,6 @@ describe('Event Detail Page', function () {
             ->assertSee('application/ld+json', false);
     });
 
-
     it('displays persons', function () {
         $event = Event::factory()->create([
             'status' => 'approved',

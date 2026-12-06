@@ -310,7 +310,6 @@ it('loads dashboard follow identifiers for all subject types in one query', func
     }
 });
 
-
 it('renders a valid event management link on the user dashboard for manageable events', function () {
     $user = User::factory()->create();
 
