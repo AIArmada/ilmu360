@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\Events\Features\Catalog\Models\EventLink;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Models\Event;
@@ -108,6 +109,38 @@ describe('Event Detail Page', function () {
         $response = $this->get(eventShowUrl($event));
 
         $response->assertNotFound();
+    });
+
+    it('does not expose restricted links through public event projections', function (): void {
+        $event = Event::factory()->create([
+            'status' => 'approved',
+            'visibility' => 'public',
+            'published_at' => now(),
+        ]);
+
+        $private = EventLink::factory()->create([
+            'event_id' => $event->getKey(),
+            'link_type' => 'streaming',
+            'visibility' => 'private',
+            'url' => 'https://example.test/private-stream-token',
+        ]);
+
+        $event->unsetRelation('links');
+
+        expect($event->live_url)->toBeNull();
+
+        $event->update(['live_url' => 'https://example.test/public-stream']);
+        $event->refresh();
+
+        expect($event->live_url)->toBe('https://example.test/public-stream')
+            ->and($private->refresh()->visibility)->toBe('private');
+
+        $this->get(eventShowUrl($event))->assertOk()->assertDontSee('private-stream-token');
+
+        $event->update(['live_url' => null]);
+
+        expect($event->refresh()->live_url)->toBeNull()
+            ->and($private->refresh()->url)->toBe('https://example.test/private-stream-token');
     });
 
     it('includes JSON-LD structured data', function () {
