@@ -11,17 +11,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use RuntimeException;
+use Tests\Support\Database\SeedsTestBaseline;
 
 abstract class TestCase extends BaseTestCase
 {
     private static ?string $databaseResetMode = null;
 
     private static bool $workerDatabaseVerified = false;
-
-    /** @var array<string, bool> */
-    private static array $tableExists = [];
 
     public $service;
 
@@ -50,26 +47,16 @@ abstract class TestCase extends BaseTestCase
             self::$workerDatabaseVerified = true;
         }
 
-        // Truncation and transactional tests share Laravel's migrated flag.
-        // Rebuild at a mode boundary so committed rows never leak into rollback tests.
-        if ($mode !== null && $mode !== self::$databaseResetMode) {
-            RefreshDatabaseState::$migrated = false;
-            self::$databaseResetMode = $mode;
-        }
+        // Laravel shares its migrated flag across reset modes and test classes.
+        // Rebuild when the reset mode or committed seed profile changes.
+        $resetMode = $mode === null ? null : $mode.'|'.(isset($traits[SeedsTestBaseline::class]) ? 'seeded' : 'unseeded');
 
-        if (RefreshDatabaseState::$migrated === false || $mode === DatabaseMigrations::class) {
-            self::$tableExists = [];
+        if ($resetMode !== null && $resetMode !== self::$databaseResetMode) {
+            RefreshDatabaseState::$migrated = false;
+            self::$databaseResetMode = $resetMode;
         }
 
         return parent::setUpTraits();
-    }
-
-    protected function schemaHasTableForTest(string $table): bool
-    {
-        $connection = DB::connection();
-        $key = $connection->getName().'|'.$connection->getDatabaseName().'|'.$connection->getConfig('search_path').'|'.$table;
-
-        return self::$tableExists[$key] ??= Schema::hasTable($table);
     }
 
     protected function setUp(): void

@@ -264,13 +264,20 @@ it('prunes all attribution rows across keyset deletion batches', function (): vo
     $attribution = pgspAttribution($affiliate, $link);
 
     OwnerContext::withOwner(null, function () use ($attribution): void {
+        $rows = [];
+        $timestamp = $attribution->freshTimestampString();
+
         for ($index = 0; $index < 1000; $index++) {
-            $copy = $attribution->replicate();
-            $copy->forceFill([
+            $rows[] = array_replace($attribution->getAttributes(), [
+                'id' => $attribution->newUniqueId(),
                 'cookie_value' => 'batch-cookie-'.$index,
                 'visitor_key' => 'batch-visitor-'.$index,
-            ])->save();
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ]);
         }
+
+        $attribution->getConnection()->table($attribution->getTable())->insert($rows);
     });
 
     expect(app(GuestProfilePruner::class)->prune(retentionDays: 90)['pruned'])->toBe(1)

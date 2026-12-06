@@ -18,7 +18,6 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Membership\Actions\AddMemberAction;
 use AIArmada\Membership\Enums\MemberRole;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\AdminEventWriter;
@@ -45,8 +44,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Database\Seeders\AIArmada\EventTaxonomySeeder;
 use Database\Seeders\DonationBankCatalogSeeder;
-use Database\Seeders\TitleCategorySeeder;
-use Database\Seeders\TitleSeeder;
 use Filament\Forms\Components\Select;
 use Illuminate\Cache\Repository;
 use Illuminate\Database\Eloquent\Model;
@@ -65,6 +62,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\Database\SeedsTestBaseline;
 use Tests\Support\Prayer\FailingPrayerCacheStore;
 use Tests\TestCase;
 
@@ -139,10 +137,34 @@ $committedDatabaseTests = [
     __DIR__.'/Feature/AiBudgetPolicyTest.php',
     __DIR__.'/Feature/EventMediaExtractionServiceTest.php',
     __DIR__.'/Feature/SubmitEventAiExtractionTest.php',
+    __DIR__.'/Feature/TestBaselineTruncationTest.php',
 ];
 
-pest()->use(DatabaseTruncation::class)->in(...$committedDatabaseTests);
-pest()->use(RefreshDatabase::class)->in('Browser', ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests)));
+// Tier 0: Unit files use Pest's default case unless they explicitly opt into Laravel.
+// Tier 1: application boot without database reset or baseline fixtures.
+$databaseFreeTests = [
+    __DIR__.'/Feature/CommercePackageConfigurationTest.php',
+    __DIR__.'/Feature/FilamentScriptVersionTest.php',
+    __DIR__.'/Feature/RouteCachingGuardTest.php',
+    __DIR__.'/Feature/SocialIconTest.php',
+    __DIR__.'/Feature/SubmitterContactRulesTest.php',
+];
+
+pest()->in(...$databaseFreeTests)->beforeEach(function (): void {
+    DB::beforeExecuting(static function (string $query): never {
+        throw new RuntimeException('Database-free test attempted SQL: '.$query);
+    });
+});
+
+// Tier 2: transactional Feature tests and explicitly bound integration Unit tests.
+// Tier 3: committed-state integration with native truncation and reseeding.
+pest()->use(DatabaseTruncation::class, SeedsTestBaseline::class)->in(...$committedDatabaseTests);
+pest()->use(RefreshDatabase::class, SeedsTestBaseline::class)->in(
+    'Browser',
+    ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests, $databaseFreeTests)),
+);
+
+// Tier 4: existing real-driver group and Browser partition retain their proofs.
 
 pest()->extend(TestCase::class)
     ->beforeEach(function () {
@@ -187,25 +209,6 @@ pest()->extend(TestCase::class)
             })->bindTo($compiler, $compiler)();
         }
 
-        if ($this->schemaHasTableForTest((string) config('signals.database.tables.tracked_properties', 'signal_tracked_properties'))) {
-            try {
-                TrackedProperty::query()->firstOrCreate(
-                    ['slug' => 'ilmu360'],
-                    [
-                        'name' => config('app.name').' Website',
-                        'write_key' => Str::random(40),
-                        'domain' => parse_url((string) config('app.url'), PHP_URL_HOST),
-                        'type' => (string) config('signals.defaults.property_type', 'website'),
-                        'timezone' => (string) config('signals.defaults.timezone', config('app.timezone', 'UTC')),
-                        'currency' => (string) config('signals.defaults.currency', 'MYR'),
-                        'is_active' => true,
-                    ],
-                );
-            } catch (Throwable) {
-                // parallel process already seeded
-            }
-        }
-
         config()->set('services.turnstile.enabled', false);
         config()->set('services.turnstile.site_key');
         config()->set('services.turnstile.secret_key');
@@ -215,52 +218,6 @@ pest()->extend(TestCase::class)
         // Bust submission option and default listing caches to prevent stale data in tests
         app(EventSubmissionOptionsCache::class)->invalidate();
         app(PublicListingsCacheInvalidator::class)->bustMajlisListing();
-
-        // Seed title categories and titles for tests
-        try {
-            ensureTestMalaysiaCountry();
-            app(TitleCategorySeeder::class)->run();
-            app(TitleSeeder::class)->run();
-        } catch (Throwable) {
-            // idempotent
-        }
-
-        // Install the bootstrap donation bank catalog for the countries that
-        // exist in the test database; the catalog table is the runtime source.
-        try {
-            seedDonationBankCatalogForTests();
-        } catch (Throwable) {
-            // table already initialized by a concurrent worker
-        }
-
-        // Seed common languages for tests that use the submit event form
-        $testLanguageData = [
-            ['code' => 'ar', 'name' => 'Arabic', 'native' => 'العربية', 'dir' => 'rtl'],
-            ['code' => 'zh', 'name' => 'Chinese', 'native' => '中文', 'dir' => 'ltr'],
-            ['code' => 'en', 'name' => 'English', 'native' => 'English', 'dir' => 'ltr'],
-            ['code' => 'id', 'name' => 'Indonesian', 'native' => 'Bahasa Indonesia', 'dir' => 'ltr'],
-            ['code' => 'jv', 'name' => 'Javanese', 'native' => 'ꦧꦱꦗꦮ', 'dir' => 'ltr'],
-            ['code' => 'ms', 'name' => 'Malay', 'native' => 'bahasa Melayu', 'dir' => 'ltr'],
-            ['code' => 'ta', 'name' => 'Tamil', 'native' => 'தமிழ்', 'dir' => 'ltr'],
-        ];
-
-        $now = now()->toIso8601ZuluString();
-
-        try {
-            foreach ($testLanguageData as $row) {
-                DB::table('languages')->insertOrIgnore([
-                    'id' => (string) str()->uuid(),
-                    'code' => $row['code'],
-                    'name' => $row['name'],
-                    'native' => $row['native'],
-                    'dir' => $row['dir'],
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-            }
-        } catch (Throwable) {
-            // parallel process already seeded
-        }
     })
     ->in('Feature', 'Browser');
 
@@ -437,26 +394,56 @@ function createTestRecord(string $modelClass, array $attributes): Model
 
 function fakeGeneratedImageUpload(string $name = 'image.png', int $width = 1200, int $height = 800): UploadedFile
 {
-    $image = imagecreatetruecolor($width, $height);
-
-    if ($image === false) {
-        throw new RuntimeException('Unable to create image fixture.');
-    }
-
-    $background = imagecolorallocate($image, 24, 90, 160);
-    $overlay = imagecolorallocate($image, 245, 248, 250);
-
-    imagefill($image, 0, 0, $background);
-    imagefilledrectangle(
-        $image,
-        (int) ($width * 0.12),
-        (int) ($height * 0.12),
-        (int) ($width * 0.88),
-        (int) ($height * 0.88),
-        $overlay,
-    );
+    static $encodedImages = [];
 
     $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION)) ?: 'png';
+    $quality = match ($extension) {
+        'jpg', 'jpeg', 'webp' => 90,
+        default => -1,
+    };
+    $key = $extension.':'.$width.':'.$height.':'.$quality;
+
+    if (! isset($encodedImages[$key])) {
+        $image = imagecreatetruecolor($width, $height);
+
+        if ($image === false) {
+            throw new RuntimeException('Unable to create image fixture.');
+        }
+
+        $background = imagecolorallocate($image, 24, 90, 160);
+        $overlay = imagecolorallocate($image, 245, 248, 250);
+
+        imagefill($image, 0, 0, $background);
+        imagefilledrectangle(
+            $image,
+            (int) ($width * 0.12),
+            (int) ($height * 0.12),
+            (int) ($width * 0.88),
+            (int) ($height * 0.88),
+            $overlay,
+        );
+
+        ob_start();
+
+        try {
+            $encoded = match ($extension) {
+                'jpg', 'jpeg' => imagejpeg($image, null, $quality),
+                'gif' => imagegif($image),
+                'webp' => function_exists('imagewebp') && imagewebp($image, null, $quality),
+                default => imagepng($image),
+            };
+            $bytes = ob_get_contents();
+        } finally {
+            ob_end_clean();
+        }
+
+        if (! $encoded || $bytes === false || $bytes === '') {
+            throw new RuntimeException('Unable to encode image fixture.');
+        }
+
+        $encodedImages[$key] = $bytes;
+    }
+
     $temporaryPath = tempnam(sys_get_temp_dir(), 'ilmu360-test-image-');
 
     if ($temporaryPath === false) {
@@ -465,23 +452,20 @@ function fakeGeneratedImageUpload(string $name = 'image.png', int $width = 1200,
 
     $imagePath = $temporaryPath.'.'.$extension;
 
-    if (! @rename($temporaryPath, $imagePath)) {
-        @unlink($temporaryPath);
+    if (! rename($temporaryPath, $imagePath)) {
+        unlink($temporaryPath);
 
         throw new RuntimeException('Unable to prepare temporary image fixture path.');
     }
 
-    $encoded = match ($extension) {
-        'jpg', 'jpeg' => imagejpeg($image, $imagePath, 90),
-        'gif' => imagegif($image, $imagePath),
-        'webp' => function_exists('imagewebp') && imagewebp($image, $imagePath, 90),
-        default => imagepng($image, $imagePath),
-    };
+    register_shutdown_function(static function () use ($imagePath): void {
+        if (is_file($imagePath)) {
+            unlink($imagePath);
+        }
+    });
 
-    if (! $encoded || ! is_file($imagePath) || filesize($imagePath) === 0) {
-        @unlink($imagePath);
-
-        throw new RuntimeException('Unable to encode image fixture.');
+    if (file_put_contents($imagePath, $encodedImages[$key]) !== strlen($encodedImages[$key])) {
+        throw new RuntimeException('Unable to write image fixture.');
     }
 
     $mimeType = match ($extension) {

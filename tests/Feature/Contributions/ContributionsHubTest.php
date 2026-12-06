@@ -926,7 +926,7 @@ it('renders the submission receipt drawer with readable labels, stripped html an
         ],
     ]);
 
-    $request->addMedia(fakeGeneratedImageUpload('foto-baru.png'))
+    $request->addMedia(fakeGeneratedImageUpload('foto-baru.png', 120, 80))
         ->usingFileName('foto-baru.png')
         ->withCustomProperties([
             'collection' => 'pending_media',
@@ -1099,7 +1099,7 @@ it('inspects every contribution family and enforces ownership isolation', functi
         'meta' => ['notes' => 'Nota tuntutan saya.'],
         'reviewer_note' => 'Sila sahkan bukti.',
     ]);
-    $claim->addMedia(fakeGeneratedImageUpload('bukti-pemilikan.png'))
+    $claim->addMedia(fakeGeneratedImageUpload('bukti-pemilikan.png', 120, 80))
         ->usingFileName('bukti-pemilikan.png')
         ->toMediaCollection('evidence');
     $foreignClaim = MembershipApplication::factory()->for($institution, 'subject')->create([

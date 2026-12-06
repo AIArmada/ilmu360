@@ -47,7 +47,7 @@ it('records media collection changes on audited owners', function () {
 
     $this->actingAs($administrator);
 
-    $event->addMedia(UploadedFile::fake()->image('poster.jpg', 1200, 800))
+    $event->addMedia(UploadedFile::fake()->image('poster.jpg', 120, 80))
         ->toMediaCollection('poster');
 
     $media = $event->getFirstMedia('poster');

@@ -2,13 +2,8 @@
 
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
-use Database\Seeders\AIArmada\EventRoleSeeder;
 use Filament\Forms\Components\Select;
 use Livewire\Livewire;
-
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
 
 it('normalizes age-group choices in the browser without live synchronization', function (): void {
     Livewire::test(Create::class)

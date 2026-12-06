@@ -25,10 +25,6 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
-beforeEach(function () {
-    $this->seed(EventRoleSeeder::class);
-});
-
 it('generates country-based slugs for person quick-create flows', function () {
     $country = createPersonSlugCountry();
 
@@ -300,6 +296,8 @@ it('appends a numeric suffix when the same person name reuses the same country s
 });
 
 it('updates related event slugs when a person address change changes the person slug', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $malaysia = createPersonSlugCountry();
     $singapore = createPersonSlugCountry(
         countryName: 'Singapore',

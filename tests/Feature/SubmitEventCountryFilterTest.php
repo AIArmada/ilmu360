@@ -20,8 +20,6 @@ beforeEach(function () {
     fakePrayerTimesApi();
     Cache::flush();
 
-    $this->seed(EventRoleSeeder::class);
-
     $this->domainTag = submitEventTerm('domain');
     $this->disciplineTag = submitEventTerm('discipline');
     $this->malaysiaId = testMalaysiaCountryId();
@@ -122,6 +120,8 @@ it('limits submit-event institution and venue options to the selected country', 
 });
 
 it('rejects an organizer institution from another country', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $singaporeInstitution = submitEventCountryFilterInstitution($this->singaporeId);
     $person = Person::factory()->create([
         'allow_public_event_submission' => true,
@@ -141,6 +141,8 @@ it('rejects an organizer institution from another country', function () {
 });
 
 it('rejects a location institution from another country', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $organizer = submitEventCountryFilterInstitution($this->malaysiaId);
     $singaporeLocation = submitEventCountryFilterInstitution($this->singaporeId);
     $person = Person::factory()->create([
@@ -164,6 +166,8 @@ it('rejects a location institution from another country', function () {
 });
 
 it('rejects a location venue from another country', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $person = Person::factory()->create([
         'allow_public_event_submission' => true,
         'status' => 'verified',
@@ -186,6 +190,8 @@ it('rejects a location venue from another country', function () {
 });
 
 it('accepts matching-country organizer and location institutions', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $organizer = submitEventCountryFilterInstitution($this->singaporeId);
     $location = submitEventCountryFilterInstitution($this->singaporeId);
     $person = Person::factory()->create([
@@ -216,6 +222,8 @@ it('accepts matching-country organizer and location institutions', function () {
 });
 
 it('accepts a matching-country location venue', function () {
+    $this->seed(EventRoleSeeder::class);
+
     $person = Person::factory()->create([
         'allow_public_event_submission' => true,
         'status' => 'verified',
