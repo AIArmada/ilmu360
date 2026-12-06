@@ -34,30 +34,12 @@ class MemberInvitation extends PackageMembershipInvitation implements Auditable
 
     protected static bool $ownerScopeEnabled = false;
 
-    /**
-     * @var list<string>
-     */
-    #[\Override]
-    protected $fillable = [
-        'subject_type',
-        'subject_id',
-        'channel',
-        'recipient',
-        'role',
-        'invited_by',
-    ];
-
     #[\Override]
     protected function casts(): array
     {
         return [
+            ...parent::casts(),
             'subject_type' => MemberSubjectType::class,
-            'status' => InvitationStatus::class,
-            'expires_at' => 'immutable_datetime',
-            'expired_at' => 'immutable_datetime',
-            'accepted_at' => 'immutable_datetime',
-            'revoked_at' => 'immutable_datetime',
-            'last_state_change_at' => 'immutable_datetime',
         ];
     }
 
