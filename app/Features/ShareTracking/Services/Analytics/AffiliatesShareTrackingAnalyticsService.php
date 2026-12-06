@@ -119,7 +119,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         $conversions = $withholdMeasurements ? collect() : $this->conversionsQuery($user, $affiliateIds)->get()->groupBy('affiliate_link_id');
 
         $links = AffiliateLink::query()
-            ->withoutGlobalScope('affiliate_owner')
+            ->forAffiliateOwner($user, includeGlobal: true)
             ->whereIn('affiliate_id', $affiliateIds)
             ->get()
             ->map(fn (AffiliateLink $link): ShareTrackingLinkData => $this->buildLinkData(
@@ -186,7 +186,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         }
 
         $link = AffiliateLink::query()
-            ->withoutGlobalScope('affiliate_owner')
+            ->forAffiliateOwner($user, includeGlobal: true)
             ->whereIn('affiliate_id', $affiliateIds)
             ->whereKey($linkId)
             ->first();
@@ -207,7 +207,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         }
 
         $link = AffiliateLink::query()
-            ->withoutGlobalScope('affiliate_owner')
+            ->forAffiliateOwner($user, includeGlobal: true)
             ->whereIn('affiliate_id', $affiliateIds)
             ->whereKey($linkId)
             ->first();
@@ -526,7 +526,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     private function assertLinkAccess(User $user, ShareTrackingLinkData $link): void
     {
         abort_unless(AffiliateLink::query()
-            ->withoutGlobalScope('affiliate_owner')
+            ->forAffiliateOwner($user, includeGlobal: true)
             ->whereIn('affiliate_id', $this->affiliateIdsForUser($user))
             ->whereKey($link->id)
             ->exists(), 404);
@@ -823,7 +823,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->where('touchpoint_type', 'outbound_share')
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()
-                ->withoutGlobalScope('affiliate_owner')
+                ->forAffiliateOwner($user, includeGlobal: true)
                 ->whereKey($linkId)
                 ->whereIn('affiliate_id', $this->affiliateIdsForUser($user))
                 ->select('affiliate_id'));
@@ -847,7 +847,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->where('touchpoint_type', 'visit')
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()
-                ->withoutGlobalScope('affiliate_owner')
+                ->forAffiliateOwner($user, includeGlobal: true)
                 ->whereKey($linkId)
                 ->whereIn('affiliate_id', $this->affiliateIdsForUser($user))
                 ->select('affiliate_id'));
@@ -870,7 +870,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->forOwner($user, includeGlobal: true)
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()
-                ->withoutGlobalScope('affiliate_owner')
+                ->forAffiliateOwner($user, includeGlobal: true)
                 ->whereKey($linkId)
                 ->whereIn('affiliate_id', $this->affiliateIdsForUser($user))
                 ->select('affiliate_id'));
@@ -894,7 +894,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->where('attribution_type', 'landing')
             ->where('affiliate_link_id', $linkId)
             ->whereIn('affiliate_id', AffiliateLink::query()
-                ->withoutGlobalScope('affiliate_owner')
+                ->forAffiliateOwner($user, includeGlobal: true)
                 ->whereKey($linkId)
                 ->whereIn('affiliate_id', $this->affiliateIdsForUser($user))
                 ->select('affiliate_id'));
