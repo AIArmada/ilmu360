@@ -24,23 +24,6 @@ class ModerationReview extends ModerationAction implements Auditable
     protected $table = 'moderation_actions';
 
     /**
-     * @var list<string>
-     */
-    #[\Override]
-    protected $fillable = [
-        'owner_type',
-        'owner_id',
-        'actionable_type',
-        'actionable_id',
-        'actioned_by_type',
-        'actioned_by_id',
-        'type',
-        'reason',
-        'notes',
-        'metadata',
-    ];
-
-    /**
      * @param  Builder<static>  $query
      * @return Builder<static>
      */
