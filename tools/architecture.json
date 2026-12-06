@@ -38,15 +38,6 @@
     },
     {
       "rule": "architecture.writeLocation",
-      "file": "app/Features/Registration/Actions/PrepareAdmissionCheckoutAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Checkout\\Models\\CheckoutSession",
-      "reason": "Registration stores its event-specific payment payload on the package CheckoutSession returned by the Checkout contract; Checkout owns the session table and exposes no update operation for this payload.",
-      "owner": "Registration",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
       "file": "app/Features/Events/Actions/Submission/CompleteEventSubmissionWritesAction.php",
       "target": "table:contact_methods",
       "model": "AIArmada\\Contacting\\Features\\ContactMethods\\Models\\ContactMethod",
