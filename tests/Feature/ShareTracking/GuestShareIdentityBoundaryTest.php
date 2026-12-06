@@ -150,9 +150,8 @@ it('claims reads and revokes guest history with ownership enabled', function (bo
 
     $page->call('$refresh')->assertStatus(404);
 
-    expect(fn () => $analytics->linkDetailReport($claimant, $linkData, 14, 'UTC'))->toThrow(NotFoundHttpException::class);
-
-    expect($claim->fresh()->status)->toBe('revoked')
+    expect(fn () => $analytics->linkDetailReport($claimant, $linkData, 14, 'UTC'))->toThrow(NotFoundHttpException::class)
+        ->and($claim->fresh()->status)->toBe('revoked')
         ->and($claim->fresh()->revoked_at)->not->toBeNull()
         ->and($link->fresh()->deactivated_at)->not->toBeNull()
         ->and(ShareProfileScope::affiliateIdsForUser($claimant))->toBeEmpty()
