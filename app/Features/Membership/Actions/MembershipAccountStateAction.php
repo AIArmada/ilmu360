@@ -87,20 +87,10 @@ final readonly class MembershipAccountStateAction
     {
         DB::transaction(function () use ($accountId, $snapshot): void {
             foreach (self::MEMBER_TABLES as $table => $subjectKey) {
-                $rows = array_filter($this->rows($snapshot[$table] ?? []), static fn (array $row): bool => ($row['user_id'] ?? null) === $accountId);
-
-                foreach ($rows as $row) {
-                    $role = $row['role'] ?? null;
-
-                    if (! is_string($role) || ! MemberRole::fromSpatieRoleName($role) instanceof MemberRole) {
-                        throw new RuntimeException('Invalid membership restoration role.');
-                    }
-                }
-
-                $this->assertOwnerRestorationAvailable($table, $subjectKey, $accountId, $rows);
+                $rows = $this->validatedMembershipRows($table, $subjectKey, $accountId, $snapshot[$table] ?? []);
 
                 foreach (array_chunk($rows, 100) as $batch) {
-                    DB::table($table)->insertOrIgnore($batch);
+                    DB::table($table)->insert($batch);
                 }
             }
 
@@ -125,45 +115,84 @@ final readonly class MembershipAccountStateAction
         });
     }
 
-    /**
-     * @param  array<array-key, array<string, mixed>>  $rows
-     */
-    private function assertOwnerRestorationAvailable(string $table, string $subjectKey, string $accountId, array $rows): void
+    /** @return list<array<string, mixed>> */
+    private function validatedMembershipRows(string $table, string $subjectKey, string $accountId, mixed $snapshot): array
     {
-        $ownerRole = MemberRole::Owner->spatieRoleName();
-        $subjectIds = [];
-
-        foreach ($rows as $row) {
-            if (($row['role'] ?? null) !== $ownerRole) {
-                continue;
-            }
-
-            $subjectId = $row[$subjectKey] ?? null;
-            if (! is_string($subjectId) || ! Str::isUuid($subjectId)) {
-                throw new RuntimeException('Invalid ownership restoration subject.');
-            }
-
-            $subjectIds[] = $subjectId;
+        if (! is_array($snapshot) || ! array_is_list($snapshot)) {
+            throw new RuntimeException('Invalid membership restoration snapshot.');
         }
 
-        if ($subjectIds === []) {
-            return;
+        $ownerRole = MemberRole::Owner->spatieRoleName();
+        $rows = [];
+
+        foreach ($snapshot as $row) {
+            if (! is_array($row)
+                || ($row['user_id'] ?? null) !== $accountId
+                || ! is_string($row[$subjectKey] ?? null)
+                || ! Str::isUuid($row[$subjectKey])
+                || ! is_string($row['role'] ?? null)
+                || ! MemberRole::fromSpatieRoleName($row['role']) instanceof MemberRole
+                || array_diff(array_keys($row), [$subjectKey, 'user_id', 'role', 'joined_at', 'created_at', 'updated_at']) !== []) {
+                throw new RuntimeException('Invalid membership restoration row.');
+            }
+
+            $subjectId = mb_strtolower($row[$subjectKey]);
+            $row[$subjectKey] = $subjectId;
+            if (isset($rows[$subjectId]) && $rows[$subjectId] !== $row) {
+                throw new RuntimeException('Conflicting membership restoration rows.');
+            }
+
+            $rows[$subjectId] = $row;
+        }
+
+        if ($rows === []) {
+            return [];
         }
 
         $subjectClass = MorphModelResolver::resolve(substr($subjectKey, 0, -3));
-        sort($subjectIds, SORT_STRING);
+        if ((new $subjectClass)->getConnection() !== DB::connection()) {
+            throw new RuntimeException('Membership restoration requires a shared database connection.');
+        }
 
-        foreach (array_unique($subjectIds) as $subjectId) {
-            $subjectClass::query()->whereKey($subjectId)->lockForUpdate()->firstOrFail();
+        ksort($rows, SORT_STRING);
+        $insert = [];
 
-            $members = DB::table($table)->where($subjectKey, $subjectId);
-            $anotherOwner = (clone $members)->where('role', $ownerRole)->where('user_id', '!=', $accountId)->exists();
-            $existingRole = (clone $members)->where('user_id', $accountId)->first();
+        foreach (array_chunk($rows, 100, true) as $batch) {
+            $ids = array_keys($batch);
+            $subjects = $subjectClass::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
+            if ($subjects->count() !== count($ids)) {
+                throw new RuntimeException('Membership restoration subject no longer exists.');
+            }
 
-            if ($anotherOwner || ($existingRole !== null && $existingRole->role !== $ownerRole)) {
-                throw new RuntimeException('Membership ownership changed after the account was deleted.');
+            $members = DB::table($table)
+                ->whereIn($subjectKey, $ids)
+                ->where(static function ($query) use ($accountId, $ownerRole): void {
+                    $query->where('user_id', $accountId)->orWhere('role', $ownerRole);
+                })
+                ->get([$subjectKey, 'user_id', 'role'])
+                ->groupBy($subjectKey);
+
+            foreach ($batch as $subjectId => $row) {
+                $subjectMembers = $members->get($subjectId, collect());
+                $existing = $subjectMembers->firstWhere('user_id', $accountId);
+
+                if ($row['role'] === $ownerRole && $subjectMembers->contains(static fn (object $member): bool => $member->role === $ownerRole && $member->user_id !== $accountId)) {
+                    throw new RuntimeException('Membership ownership changed after the account was deleted.');
+                }
+
+                if ($existing !== null) {
+                    if ($existing->role !== $row['role']) {
+                        throw new RuntimeException('Membership role changed after the account was deleted.');
+                    }
+
+                    continue;
+                }
+
+                $insert[] = $row;
             }
         }
+
+        return $insert;
     }
 
     /**
@@ -172,18 +201,6 @@ final readonly class MembershipAccountStateAction
     private function applicationClass(): string
     {
         return MorphModelResolver::resolve('membership_application');
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function rows(mixed $rows): array
-    {
-        if (! is_array($rows)) {
-            return [];
-        }
-
-        return array_values(array_filter($rows, is_array(...)));
     }
 
     /**

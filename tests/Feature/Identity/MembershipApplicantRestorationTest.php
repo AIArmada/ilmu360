@@ -1,10 +1,14 @@
 <?php
 
+use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Models\MembershipApplication;
+use App\Features\Persons\Models\Person;
+use App\Features\References\Models\Reference;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 it('restores the membership application applicant and reviewer attribution', function (): void {
     $user = User::factory()->create();
@@ -83,4 +87,37 @@ it('rolls back restored membership pivots when application attribution conflicts
     expect(fn () => $state->restore((string) $user->getKey(), $snapshot))->toThrow(UniqueConstraintViolationException::class)
         ->and($institution->members()->whereKey($user->getKey())->exists())->toBeFalse()
         ->and($first->fresh()->applicant_id)->toBeNull();
+});
+
+it('rejects restoration of non-owner memberships whose subjects were deleted', function (string $subjectClass, string $table, string $subjectKey): void {
+    $user = User::factory()->create();
+    $subject = $subjectClass::factory()->create();
+    addTestMember($subject, $user, 'viewer');
+    $state = app(MembershipAccountStateAction::class);
+    $snapshot = $state->snapshot((string) $user->getKey());
+    $state->detach((string) $user->getKey());
+    $subject->delete();
+
+    expect(fn () => $state->restore((string) $user->getKey(), $snapshot))
+        ->toThrow(RuntimeException::class, 'Membership restoration subject no longer exists.')
+        ->and(DB::table($table)->where($subjectKey, $subject->getKey())->where('user_id', $user->getKey())->exists())->toBeFalse();
+})->with([
+    'institution' => [Institution::class, 'institution_members', 'institution_id'],
+    'person' => [Person::class, 'person_members', 'person_id'],
+    'reference' => [Reference::class, 'reference_members', 'reference_id'],
+    'event' => [Event::class, 'event_members', 'event_id'],
+]);
+
+it('rejects conflicting membership restoration without undoing a current role', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $user, 'viewer');
+    $state = app(MembershipAccountStateAction::class);
+    $snapshot = $state->snapshot((string) $user->getKey());
+    $state->detach((string) $user->getKey());
+    addTestMember($institution, $user, 'editor');
+
+    expect(fn () => $state->restore((string) $user->getKey(), $snapshot))
+        ->toThrow(RuntimeException::class, 'Membership role changed after the account was deleted.')
+        ->and(DB::table('institution_members')->where('institution_id', $institution->getKey())->where('user_id', $user->getKey())->value('role'))->toBe('editor');
 });

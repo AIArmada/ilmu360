@@ -7,6 +7,7 @@ namespace App\Features\Communications\Actions;
 use AIArmada\Communications\Features\RecipientRouting\Actions\SaveRecipientPreference;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceData;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceKey;
+use AIArmada\Communications\Features\RecipientRouting\Data\RecipientPreferenceWrite;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use App\Features\Communications\Api\NotificationCadence;
 use App\Features\Communications\Api\NotificationCatalog;
@@ -65,7 +66,7 @@ final readonly class SaveNotificationPreferencesAction
             $settingsInput = Arr::get($payload, 'settings', []);
 
             $metadata = is_array($setting->metadata) ? $setting->metadata : [];
-            $this->preferences->upsert($account, new RecipientPreferenceKey, new RecipientPreferenceData(
+            $writes = [new RecipientPreferenceWrite(new RecipientPreferenceKey, new RecipientPreferenceData(
                 locale: (string) ($setting->locale ?: app()->getLocale()),
                 timezone: NotificationPreferenceNormalizer::userTimezone($recipient->timezone),
                 quietHoursStart: NotificationPreferenceNormalizer::time(Arr::get($settingsInput, 'quiet_hours_start', $setting->quiet_hours_start)),
@@ -73,7 +74,7 @@ final readonly class SaveNotificationPreferencesAction
                 metadata: array_replace($metadata, [
                     'channels' => NotificationPreferenceNormalizer::channels(Arr::get($settingsInput, 'channels', $metadata['channels'] ?? null)),
                 ]),
-            ));
+            ))];
 
             $rules = CommunicationPreference::forOwner()
                 ->where('recipient_type', $recipient->recipientType)
@@ -96,7 +97,7 @@ final readonly class SaveNotificationPreferencesAction
                 $currentMetadata = $current instanceof CommunicationPreference && is_array($current->metadata) ? $current->metadata : [];
                 $enabled = (bool) Arr::get($state, 'enabled', $current?->enabled_at !== null);
 
-                $this->preferences->upsert($account, new RecipientPreferenceKey(scopeType: NotificationRuleScope::Family->value, scopeKey: $familyKey), new RecipientPreferenceData(
+                $writes[] = new RecipientPreferenceWrite(new RecipientPreferenceKey(scopeType: NotificationRuleScope::Family->value, scopeKey: $familyKey), new RecipientPreferenceData(
                     enabledAt: $enabled ? now() : null,
                     metadata: [
                         'cadence' => NotificationPreferenceNormalizer::cadence(
@@ -119,11 +120,13 @@ final readonly class SaveNotificationPreferencesAction
                 $current = $rules->get(NotificationRuleScope::Trigger->value.':'.$triggerKey);
                 $enabled = (bool) Arr::get($state, 'enabled', $current?->enabled_at !== null);
 
-                $this->preferences->upsert($account, new RecipientPreferenceKey(scopeType: NotificationRuleScope::Trigger->value, scopeKey: $triggerKey), new RecipientPreferenceData(
+                $writes[] = new RecipientPreferenceWrite(new RecipientPreferenceKey(scopeType: NotificationRuleScope::Trigger->value, scopeKey: $triggerKey), new RecipientPreferenceData(
                     enabledAt: $enabled ? now() : null,
                     metadata: [],
                 ));
             }
+
+            $this->preferences->upsertMany($account, $writes);
         });
     }
 }
