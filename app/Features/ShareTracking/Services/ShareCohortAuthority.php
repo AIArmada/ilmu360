@@ -17,7 +17,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use RuntimeException;
 
 /**
  * Canonical cohort authority: landing → signup → first COMMITTED
@@ -47,8 +46,7 @@ use RuntimeException;
  * Ownership is primary member facts (frozen sharer_user_id) plus
  * actively claimed guest history, matching ShareProfileScope. Until
  * the operator declares a canonical reporting start, cohorts are
- * withheld as not_configured. Reads are bounded per-day aggregates on
- * every driver; no subject-level rows leave.
+ * withheld as not_configured. Reads are bounded PostgreSQL per-day aggregates; no subject-level rows leave.
  */
 final class ShareCohortAuthority
 {
@@ -110,13 +108,13 @@ final class ShareCohortAuthority
             'fraud' => (new AffiliateFraudSignal)->getTable(),
         ];
 
-        $windowEnd = $this->windowEndExpression();
+        $windowEnd = "(u.created_at + INTERVAL '30 days')";
         $asOfString = $asOf->format('Y-m-d H:i:s');
         $startString = $startedAt->format('Y-m-d H:i:s');
         $anchorString = $anchor->format('Y-m-d H:i:s');
 
-        $denominators = $this->countsBySignupDay($tables, $anchorString, static function (Builder $query): void {});
-        $attributed = $this->countsBySignupDay($tables, $anchorString, static function (Builder $query) use ($tables, $startString, $asOfString): void {
+        $denominators = $this->countsBySignupDay($tables, $anchorString, $asOfString, static function (Builder $query): void {});
+        $attributed = $this->countsBySignupDay($tables, $anchorString, $asOfString, static function (Builder $query) use ($tables, $startString, $asOfString): void {
             $conversions = $tables['conversions'];
 
             $query->whereExists(static function (Builder $exists) use ($conversions, $startString, $asOfString): void {
@@ -131,21 +129,21 @@ final class ShareCohortAuthority
             });
         });
 
-        $firstShares = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+        $firstShares = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
             $this->whereHasFirstShare($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
-        $participations = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+        $participations = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
             $this->whereHasFirstShare($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasAcceptedParticipation($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasNoConfirmedFraud($query, $tables);
         });
 
-        $fraud = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables): void {
+        $fraud = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables): void {
             $this->whereHasConfirmedFraud($query, $tables);
         });
 
-        $reversed = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables): void {
+        $reversed = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables): void {
             $this->whereHasReversedConversion($query, $tables);
             $this->whereHasNoConfirmedFraud($query, $tables);
         });
@@ -205,16 +203,6 @@ final class ShareCohortAuthority
         ];
     }
 
-    /** @return literal-string */
-    private function windowEndExpression(): string
-    {
-        return match (DB::getDriverName()) {
-            'sqlite' => "datetime(u.created_at, '+30 days')",
-            'pgsql' => "(u.created_at + INTERVAL '30 days')",
-            default => throw new RuntimeException('Cohort maturation supports only sqlite and pgsql drivers.'),
-        };
-    }
-
     /**
      * Claimant morph discriminator for package identity claims. Host
      * claimants are always users; the package itself stays polymorphic.
@@ -227,18 +215,14 @@ final class ShareCohortAuthority
     /**
      * Claimant identity match that survives strict databases: the package
      * stores the claimant id as text while users.id is a native uuid, so
-     * PostgreSQL needs an explicit cast that SQLite must not see.
+     * PostgreSQL requires an explicit cast.
      */
     private static function whereClaimantMatches(Builder $query, string $alias): void
     {
         $query->where("{$alias}.claimant_type", self::hostClaimantType())
             ->whereIn("{$alias}.id", ShareProfileScope::guestClaims()->select((new AffiliateClaim)->getQualifiedKeyName()));
 
-        if (DB::getDriverName() === 'pgsql') {
-            $query->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
-        } else {
-            $query->whereColumn("{$alias}.claimant_id", 'u.id');
-        }
+        $query->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
     }
 
     /**
@@ -246,11 +230,12 @@ final class ShareCohortAuthority
      * @param  callable(Builder): void  $scope
      * @return array<string, int>
      */
-    private function countsBySignupDay(array $tables, string $anchorString, callable $scope): array
+    private function countsBySignupDay(array $tables, string $anchorString, string $asOfString, callable $scope): array
     {
         $query = DB::table("{$tables['users']} as u")
             ->selectRaw('DATE(u.created_at) as signup_day, COUNT(DISTINCT u.id) as total')
-            ->where('u.created_at', '>=', $anchorString);
+            ->where('u.created_at', '>=', $anchorString)
+            ->where('u.created_at', '<=', $asOfString);
 
         $scope($query);
 
