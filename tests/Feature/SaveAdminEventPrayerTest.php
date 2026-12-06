@@ -721,7 +721,7 @@ it('does not retry a vetoed prayer expression write and rolls back event authori
         'event_date' => '2026-02-20',
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'timezone' => 'Asia/Kuala_Lumpur',
-    ], $actor))->toThrow(RuntimeException::class, 'Event prayer expression save was vetoed.')
+    ], $actor))->toThrow(RuntimeException::class, 'Event time expression persistence was cancelled.')
         ->and($attempts)->toBe(1)
         ->and(Event::query()->withoutOwnerScope()->where('title', 'Vetoed Prayer Expression Event')->exists())->toBeFalse();
 });

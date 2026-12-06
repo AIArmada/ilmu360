@@ -12,7 +12,7 @@ final readonly class RecordTicketAffiliateCommissionsAction implements TicketAff
     public function __construct(private RecordCommissions $record) {}
 
     /**
-     * @param list<string> $registrationIds
+     * @param  list<string>  $registrationIds
      * @return list<string>
      */
     public function recordForCheckout(string $checkoutSessionId, array $registrationIds): array

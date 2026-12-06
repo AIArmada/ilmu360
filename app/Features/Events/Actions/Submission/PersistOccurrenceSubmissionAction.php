@@ -22,7 +22,9 @@ use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Support\EventModel;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\HardcodedPrayerFallback;
+use BackedEnum;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Support\Str;
 
 final readonly class PersistOccurrenceSubmissionAction
@@ -66,7 +68,7 @@ final readonly class PersistOccurrenceSubmissionAction
             'title' => $state['title'],
             'slug' => $this->uniqueOccurrenceSlug($event, $submission),
             'starts_at' => CarbonImmutable::createFromInterface($submission->startsAt)->setTimezone('UTC'),
-            'ends_at' => $submission->endsAt instanceof \DateTimeInterface
+            'ends_at' => $submission->endsAt instanceof DateTimeInterface
                 ? CarbonImmutable::createFromInterface($submission->endsAt)->setTimezone('UTC')
                 : null,
             'timezone' => $submission->timezone,
@@ -248,6 +250,6 @@ final readonly class PersistOccurrenceSubmissionAction
 
     private function enumValue(mixed $value): mixed
     {
-        return $value instanceof \BackedEnum ? $value->value : $value;
+        return $value instanceof BackedEnum ? $value->value : $value;
     }
 }

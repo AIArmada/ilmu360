@@ -78,7 +78,7 @@ final readonly class SubmitScheduleOccurrenceForReviewAction
 
             $target = $isSession ? $session : $occurrence;
 
-            $this->record($event, $occurrence, $actor, $note, [
+            $this->record($occurrence, $actor, $note, [
                 'kind' => $isSession ? 'session' : 'occurrence',
                 'session_id' => $sessionId,
                 'values' => Arr::only($attributes, $keys),

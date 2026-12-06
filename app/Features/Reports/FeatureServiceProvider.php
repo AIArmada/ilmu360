@@ -63,6 +63,7 @@ class FeatureServiceProvider extends FeatureModule
 
         Gate::policy(Report::class, ReportPolicy::class);
         Gate::define('commerce-support.review-report', static fn (AccountActor $actor, PackageReport $report): bool => $report instanceof Report && $actor->hasAnyGlobalRole(['super_admin', 'admin', 'moderator']));
+        Gate::define('commerce-support.delete-report', static fn (AccountActor $actor, PackageReport $report): bool => $report instanceof Report && app(ReportPolicy::class)->delete($actor, $report));
         Relation::morphMap(['report' => Report::class]);
 
         $this->app->make(RecordActionContributorRegistry::class)->register($this->app->make(ReportRecordActionContributor::class));
