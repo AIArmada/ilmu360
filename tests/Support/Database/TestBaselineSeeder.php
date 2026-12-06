@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Support\Database;
 
+use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Addressing\Support\AddressingTableResolver;
+use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use Database\Seeders\DonationBankCatalogSeeder;
@@ -15,10 +18,62 @@ use Illuminate\Support\Str;
 
 final class TestBaselineSeeder extends Seeder
 {
+    /**
+     * @param  list<string>  $timezones
+     */
+    public static function ensureAddressCountry(
+        string $iso2,
+        string $name,
+        ?string $iso3 = null,
+        array $timezones = ['UTC'],
+        ?string $phoneCode = null,
+    ): AddressCountry {
+        $iso2 = strtoupper($iso2);
+
+        /** @var AddressCountry|null $country */
+        $country = AddressCountry::query()->where('iso2', $iso2)->first();
+
+        if (! $country instanceof AddressCountry) {
+            $country = AddressCountry::query()->create([
+                'name' => $name,
+                'iso2' => $iso2,
+                'iso3' => $iso3,
+                'phone_code' => $phoneCode,
+                'region' => 'Asia',
+                'subregion' => 'South-Eastern Asia',
+            ]);
+        }
+
+        foreach ($timezones as $timezoneName) {
+            $timezone = Timezone::query()->firstOrCreate(['name' => $timezoneName]);
+
+            DB::table(AddressingTableResolver::resolve('country_timezone_links'))->insertOrIgnore([
+                'id' => (string) Str::uuid(),
+                'country_id' => $country->getKey(),
+                'timezone_id' => $timezone->getKey(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $country;
+    }
+
+    public static function ensureMalaysiaCountry(): AddressCountry
+    {
+        return self::ensureAddressCountry(
+            iso2: 'MY',
+            name: 'Malaysia',
+            iso3: 'MYS',
+            timezones: ['Asia/Kuala_Lumpur'],
+            phoneCode: '60',
+        );
+    }
+
     public function run(): void
     {
         OwnerContext::withOwner(null, function (): void {
-            ensureTestMalaysiaCountry();
+            self::ensureMalaysiaCountry();
 
             $this->call([
                 TitleCategorySeeder::class,
