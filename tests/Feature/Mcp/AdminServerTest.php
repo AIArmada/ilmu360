@@ -21,9 +21,9 @@ use App\Features\DonationChannels\Api\Enums\DonationChannelStatus;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Api\RegistrationScope;
@@ -599,7 +599,7 @@ it('filters admin event records by structured filters through the MCP server', f
     Event::factory()->create([
         'title' => 'Admin MCP Approved Physical Event',
         'status' => 'approved',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'visibility' => EventVisibility::Private,
         'event_category_ids' => [eventCategoryId('forum_diskusi')],
     ]);
@@ -2389,7 +2389,7 @@ it('emulates production yasin create flow with validate-only then actual create'
         'event_date' => '2026-05-07',
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'timezone' => 'Asia/Kuala_Lumpur',
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -2475,7 +2475,7 @@ it('creates a tazkirah event with person_keys via admin-create-event', function 
             'event_date' => '2026-06-15',
             'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
             'timezone' => 'Asia/Kuala_Lumpur',
-            'event_format' => EventFormat::Physical->value,
+            'event_format' => EventFormat::InPerson->value,
             'visibility' => EventVisibility::Public->value,
             'gender' => EventGenderRestriction::All->value,
             'age_group' => [EventAgeGroup::AllAges->value],
@@ -2520,7 +2520,7 @@ it('allows admin event create payload to control workflow-ready status', functio
         'event_date' => '2026-05-08',
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'timezone' => 'Asia/Kuala_Lumpur',
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -2635,7 +2635,7 @@ it('returns default autofill hints and conditional requirement feedback for admi
             ->where('error.details.feedback.validate_only', true)
             ->where('error.details.feedback.apply_defaults', true)
             ->where('error.details.feedback.normalized_payload.timezone', 'Asia/Kuala_Lumpur')
-            ->where('error.details.feedback.normalized_payload.event_format', EventFormat::Physical->value)
+            ->where('error.details.feedback.normalized_payload.event_format', EventFormat::InPerson->value)
             ->where('error.details.feedback.normalized_payload.prayer_time', EventPrayerTime::LainWaktu->value)
             ->where('error.details.feedback.issues.0.field', 'custom_time')
             ->where('error.details.feedback.issues.0.severity', 'blocking_error')
@@ -2661,9 +2661,9 @@ it('returns enum suggestions for invalid admin MCP dry-run values', function () 
         ->assertStructuredContent(fn ($json) => $json
             ->where('error.code', 'validation_error')
             ->where('error.details.feedback.issues.0.field', 'event_format')
-            ->where('error.details.feedback.issues.0.allowed_values.0', EventFormat::Physical->value)
-            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::Physical->value)
-            ->where('error.details.feedback.issues.0.suggested', EventFormat::Physical->value)
+            ->where('error.details.feedback.issues.0.allowed_values.0', EventFormat::InPerson->value)
+            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::InPerson->value)
+            ->where('error.details.feedback.issues.0.suggested', EventFormat::InPerson->value)
             ->where('error.details.feedback.issues.0.severity', 'blocking_error')
             ->etc());
 });
@@ -2702,7 +2702,7 @@ it('returns structured admin MCP validation feedback outside validate-only previ
             ->where('error.details.feedback.validate_only', false)
             ->where('error.details.feedback.apply_defaults', false)
             ->where('error.details.feedback.issues.0.field', 'event_format')
-            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::Physical->value)
+            ->where('error.details.feedback.issues.0.closest_valid_value', EventFormat::InPerson->value)
             ->etc());
 });
 
@@ -3912,7 +3912,7 @@ function adminMcpStableEvent(array $overrides = []): Event
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
         'children_allowed' => true,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'status' => 'draft',
         'live_url' => null,
@@ -4072,7 +4072,7 @@ it('batch-creates events via the admin-batch-create-events MCP tool with person_
                     'prayer_time' => EventPrayerTime::LainWaktu->value,
                     'custom_time' => '20:00',
                     'timezone' => 'Asia/Kuala_Lumpur',
-                    'event_format' => EventFormat::Physical->value,
+                    'event_format' => EventFormat::InPerson->value,
                     'visibility' => EventVisibility::Public->value,
                     'gender' => EventGenderRestriction::All->value,
                     'age_group' => [EventAgeGroup::AllAges->value],
@@ -4089,7 +4089,7 @@ it('batch-creates events via the admin-batch-create-events MCP tool with person_
                     'prayer_time' => EventPrayerTime::LainWaktu->value,
                     'custom_time' => '21:00',
                     'timezone' => 'Asia/Kuala_Lumpur',
-                    'event_format' => EventFormat::Physical->value,
+                    'event_format' => EventFormat::InPerson->value,
                     'visibility' => EventVisibility::Public->value,
                     'gender' => EventGenderRestriction::All->value,
                     'age_group' => [EventAgeGroup::AllAges->value],

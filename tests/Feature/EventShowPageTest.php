@@ -11,7 +11,7 @@ use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Seating\Contracts\SeatingMode;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\PublicScheduleSlug;
@@ -440,7 +440,7 @@ it('renders occurrence sessions with session timing expressions and roles', func
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'published',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]);
     $role = EventRole::factory()->create([
@@ -519,7 +519,7 @@ it('renders every public occurrence and session with hierarchical cover media', 
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => EventSession::PUBLISHED,
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]);
     $firstSession->addMedia(fakeGeneratedImageUpload('session-cover.jpg', 1200, 800))
@@ -534,7 +534,7 @@ it('renders every public occurrence and session with hierarchical cover media', 
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => EventOccurrence::PUBLISHED,
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
     EventSession::query()->create([
         'event_id' => $event->id,
@@ -546,7 +546,7 @@ it('renders every public occurrence and session with hierarchical cover media', 
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => EventSession::PUBLISHED,
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]);
 
@@ -599,7 +599,7 @@ it('keeps event registration available on a multi-date listing', function (): vo
         'timezone' => 'UTC',
         'status' => EventOccurrence::PUBLISHED,
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
 
     $this->get(route('events.show', $event))
@@ -709,7 +709,7 @@ it('merges a single session into a single occurrence without redundant hierarchy
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => EventSession::PUBLISHED,
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]);
 
@@ -784,7 +784,7 @@ it('renders occurrence and session scoped admission data with conditional seatin
         'ends_at' => now()->addDay()->setTime(21, 45),
         'status' => EventSession::PUBLISHED,
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]);
     $sessionTicket = $session->ticketTypes()->create([
@@ -843,7 +843,7 @@ it('does not render private or draft schedule records on public event pages', fu
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => EventSession::PUBLISHED,
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]);
 
@@ -857,7 +857,7 @@ it('does not render private or draft schedule records on public event pages', fu
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => EventSession::DRAFT,
         'visibility' => 'private',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 2,
     ]);
 
@@ -870,7 +870,7 @@ it('does not render private or draft schedule records on public event pages', fu
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => EventOccurrence::DRAFT,
         'visibility' => 'private',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
 
     $this->get(route('events.show', $event))
@@ -944,7 +944,7 @@ describe('Event Show Page Location & Contact Info', function () {
             'default_venue_id' => $venue->id,
             // Online events (25% of the factory draw) hide the location
             // chip, so pin a physical format for the ordering assertion.
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
         ]);
 
         $event->references()->attach($reference->id);

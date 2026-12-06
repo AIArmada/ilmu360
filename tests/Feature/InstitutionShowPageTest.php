@@ -5,9 +5,9 @@ use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Contacting\Enums\SocialPlatform;
 use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use App\Features\Engagement\Api\EventEngagement;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventSchedulePageData;
 use App\Features\Events\Models\Event;
@@ -429,7 +429,7 @@ it('renders institution event cards with localized prayer timing stacked person 
             ->create([
                 'status' => 'approved',
                 'visibility' => EventVisibility::Public,
-                'delivery_mode' => EventFormat::Physical,
+                'delivery_mode' => EventFormat::InPerson,
                 'starts_at' => now()->addDays(3)->setTime(18, 45),
                 'title' => 'Kuliah Maghrib Institusi',
                 'timing_mode' => TimingMode::PrayerRelative,
@@ -982,7 +982,7 @@ it('hides event card locations on the institution event list but keeps them on t
         ->create([
             'status' => 'approved',
             'visibility' => EventVisibility::Public,
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'default_venue_id' => $venue->id,
             'starts_at' => now()->addDay(),
             'title' => 'Kuliah KL',

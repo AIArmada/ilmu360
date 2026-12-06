@@ -10,9 +10,9 @@ use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\EntryPoints\Filament\Forms\PersonFormSchema;
@@ -327,7 +327,7 @@ it('updates related event slugs when a person address change changes the person 
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
         'children_allowed' => true,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'status' => 'approved',
     ]);

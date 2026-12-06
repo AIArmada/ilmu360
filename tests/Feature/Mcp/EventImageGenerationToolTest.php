@@ -5,10 +5,10 @@ use AIArmada\CommerceSupport\Support\PublicHttpUrlGuard;
 use AIArmada\Events\Data\ScheduleKind;
 use App\Features\Events\Actions\Scheduling\SyncEventScheduleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Mcp\EventCoverPromptBuilder;
 use App\Features\Events\EntryPoints\Mcp\Prompts\Concerns\BuildsEventImagePrompt;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminCreateEventTool;
@@ -620,7 +620,7 @@ function eventImageGenerationEventFixture(?Institution $institution = null): arr
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
         'children_allowed' => true,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'status' => 'approved',
     ]);
