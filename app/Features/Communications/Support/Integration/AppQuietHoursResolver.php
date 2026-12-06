@@ -1,10 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Communications\Support\Integration;
 
 use AIArmada\Communications\Contracts\QuietHoursResolver;
+use AIArmada\Communications\Data\QuietHoursWindow;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
 use Carbon\CarbonImmutable;
+use DateTimeZone;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 class AppQuietHoursResolver implements QuietHoursResolver
@@ -13,89 +18,47 @@ class AppQuietHoursResolver implements QuietHoursResolver
         ?string $recipientType,
         ?string $recipientId,
     ): bool {
-        if ($recipientType === null || $recipientId === null) {
-            return false;
-        }
-
-        $setting = $this->resolveSetting($recipientType, $recipientId);
-
-        if (! $setting instanceof CommunicationPreference) {
-            return false;
-        }
-
-        $start = $setting->quiet_hours_start;
-        $end = $setting->quiet_hours_end;
-
-        if (! is_string($start) || ! is_string($end)) {
-            return false;
-        }
-
-        $timezone = is_string($setting->timezone) ? $setting->timezone : 'UTC';
-        $now = CarbonImmutable::now($timezone);
-        $currentTime = $now->format('H:i:s');
-
-        if ($start <= $end) {
-            return $currentTime >= $start && $currentTime <= $end;
-        }
-
-        return $currentTime >= $start || $currentTime <= $end;
+        return $this->resolveWindow($recipientType, $recipientId)?->contains(CarbonImmutable::now('UTC')) ?? false;
     }
 
     public function nextAllowedAt(
         ?string $recipientType,
         ?string $recipientId,
     ): ?string {
+        return $this->resolveWindow($recipientType, $recipientId)?->nextAllowedAt(CarbonImmutable::now('UTC'))?->format(DATE_ATOM);
+    }
+
+    private function resolveWindow(?string $recipientType, ?string $recipientId): ?QuietHoursWindow
+    {
         if ($recipientType === null || $recipientId === null) {
             return null;
         }
 
-        $setting = $this->resolveSetting($recipientType, $recipientId);
+        $modelClass = Relation::getMorphedModel($recipientType) ?? $recipientType;
+
+        if (! is_a($modelClass, Model::class, true)) {
+            return null;
+        }
+
+        $recipient = $modelClass::query()->find($recipientId);
+
+        if (! $recipient instanceof Model) {
+            return null;
+        }
+
+        $setting = app(NotificationRecipientSettingsLookup::class)->basePreferenceForRecipient($recipient->getMorphClass(), $recipientId);
 
         if (! $setting instanceof CommunicationPreference) {
             return null;
         }
 
+        $start = $setting->quiet_hours_start;
         $end = $setting->quiet_hours_end;
 
-        if (! is_string($end)) {
+        if (! is_string($start) || ! is_string($end)) {
             return null;
         }
 
-        $timezone = is_string($setting->timezone) ? $setting->timezone : 'UTC';
-        $now = CarbonImmutable::now($timezone);
-        $todayEnd = $now->setTimeFromTimeString($end);
-
-        if ($todayEnd->isPast()) {
-            $todayEnd = $todayEnd->addDay();
-        }
-
-        return $todayEnd->toIso8601String();
-    }
-
-    private function resolveSetting(?string $recipientType, ?string $recipientId): ?CommunicationPreference
-    {
-        $modelClass = $recipientType !== null
-            ? Relation::getMorphedModel($recipientType)
-            : null;
-
-        if ($modelClass === null && $recipientType !== null && class_exists($recipientType)) {
-            $modelClass = $recipientType;
-        }
-
-        if ($modelClass === null || ! is_string($recipientId)) {
-            return null;
-        }
-
-        if (! is_string($modelClass) || ! class_exists($modelClass)) {
-            return null;
-        }
-
-        $user = $modelClass::query()->find($recipientId);
-
-        if ($user === null) {
-            return null;
-        }
-
-        return app(NotificationRecipientSettingsLookup::class)->basePreferenceForRecipient($user->getMorphClass(), $recipientId);
+        return new QuietHoursWindow($start, $end, new DateTimeZone(is_string($setting->timezone) ? $setting->timezone : 'UTC'));
     }
 }
