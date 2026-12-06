@@ -254,7 +254,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         return [
             'outbound_shares' => $link->outboundShares,
             'visits' => $link->visitsCount,
-            'distinct_browsers' => $this->distinctBrowsersForLink($user, $2),
+            'distinct_browsers' => $this->distinctBrowsersForLink($user, $link->id),
             'outcomes' => $link->outcomesCount,
             'signups' => $link->signupsCount,
             'event_registrations' => $link->eventRegistrationsCount,
@@ -285,10 +285,10 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return collect();
         }
 
-        $outboundShares = $this->outboundSharesQueryForLink($user, $2)->get();
-        $visits = $this->visitTouchpointsQueryForLink($user, $2)->get();
-        $conversions = $this->conversionsQueryForLink($user, $2)->get();
-        $attributions = $this->landingAttributionsQueryForLink($user, $2)->get();
+        $outboundShares = $this->outboundSharesQueryForLink($user, $link->id)->get();
+        $visits = $this->visitTouchpointsQueryForLink($user, $link->id)->get();
+        $conversions = $this->conversionsQueryForLink($user, $link->id)->get();
+        $attributions = $this->landingAttributionsQueryForLink($user, $link->id)->get();
 
         return $this->providerBreakdown($outboundShares, $visits, $conversions, $attributions);
     }
@@ -324,13 +324,13 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return $today->toDateString();
         };
 
-        $visits = $this->visitTouchpointsQueryForLink($user, $2)
+        $visits = $this->visitTouchpointsQueryForLink($user, $link->id)
             ->where('touched_at', '>=', $fromUtc)
             ->get()
             ->groupBy(fn (AffiliateTouchpoint $touchpoint): string => $bucket($touchpoint->touched_at))
             ->map(fn (Collection $collection): int => $collection->count());
 
-        $outcomes = $this->conversionsQueryForLink($user, $2)
+        $outcomes = $this->conversionsQueryForLink($user, $link->id)
             ->where('occurred_at', '>=', $fromUtc)
             ->get()
             ->groupBy(fn (AffiliateConversion $conversion): string => $bucket($conversion->occurred_at));
@@ -363,7 +363,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return collect();
         }
 
-        return $this->conversionsQueryForLink($user, $2)
+        return $this->conversionsQueryForLink($user, $link->id)
             ->get()
             ->groupBy('conversion_type')
             ->map(fn (Collection $collection, string $type): array => $this->outcomeBreakdownRow($collection, $type))
@@ -382,7 +382,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return collect();
         }
 
-        return $this->visitTouchpointsQueryForLink($user, $2)
+        return $this->visitTouchpointsQueryForLink($user, $link->id)
             ->latest('touched_at')
             ->limit($limit)
             ->get()
@@ -400,7 +400,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return collect();
         }
 
-        return $this->conversionsQueryForLink($user, $2)
+        return $this->conversionsQueryForLink($user, $link->id)
             ->latest('occurred_at')
             ->limit($limit)
             ->get()
@@ -428,9 +428,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ];
         }
 
-        $firstSeen = $this->landingAttributionsQueryForLink($user, $2)->min('first_seen_at');
-        $lastVisit = $this->visitTouchpointsQueryForLink($user, $2)->max('touched_at');
-        $lastOutcome = $this->conversionsQueryForLink($user, $2)->max('occurred_at');
+        $firstSeen = $this->landingAttributionsQueryForLink($user, $link->id)->min('first_seen_at');
+        $lastVisit = $this->visitTouchpointsQueryForLink($user, $link->id)->max('touched_at');
+        $lastOutcome = $this->conversionsQueryForLink($user, $link->id)->max('occurred_at');
         $latestActivity = collect([
             $this->asCarbon($firstSeen),
             $this->asCarbon($lastVisit),
@@ -583,9 +583,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             );
         }
 
-        $outboundShares ??= $this->outboundSharesQueryForLink($user, $2)->get();
-        $visits ??= $this->visitTouchpointsQueryForLink($user, $2)->get();
-        $conversions ??= $this->conversionsQueryForLink($user, $2)->get();
+        $outboundShares ??= $this->outboundSharesQueryForLink($user, $link->id)->get();
+        $visits ??= $this->visitTouchpointsQueryForLink($user, $link->id)->get();
+        $conversions ??= $this->conversionsQueryForLink($user, $link->id)->get();
 
         return new ShareTrackingLinkData(
             id: (string) $link->id,
@@ -629,8 +629,8 @@ final readonly class AffiliatesShareTrackingAnalyticsService
 
     private function distinctBrowsersForLink(User $user, string $linkId): int
     {
-        $attributionKeys = $this->landingAttributionsQueryForLink($user, $2)->get()->pluck('visitor_key');
-        $visitKeys = $this->visitTouchpointsQueryForLink($user, $2)->get()->pluck('visitor_key');
+        $attributionKeys = $this->landingAttributionsQueryForLink($user, $linkId)->get()->pluck('visitor_key');
+        $visitKeys = $this->visitTouchpointsQueryForLink($user, $linkId)->get()->pluck('visitor_key');
 
         return $attributionKeys
             ->merge($visitKeys)
