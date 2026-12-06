@@ -1,0 +1,27 @@
+name: Paired PR 1 inventory
+
+on:
+  pull_request:
+    branches: [refactor]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    if: github.head_ref == 'feat/paired-pr1-canonical-domains'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Exact-branch source inventory
+        run: |
+          echo '=== ENUM AND MODEL REFERENCES ==='
+          git grep -n -E 'EventAttendanceStatus|NotificationFrequency|EventVisibility|ReferenceType|EventFormat|ReferencePartType|NotificationPriority|PersonName|Affiliation|acceptedBy|revokedBy|whereEventId|moderator\(' -- app database resources tests config tools || true
+          echo '=== STORAGE VALUES ==='
+          git grep -n -E "['\"](physical|jilid|bahagian|medium)['\"]" -- app database resources tests config || true
+          echo '=== OWNER SCOPE ==='
+          git grep -n -E 'withoutOwnerScope\(|withoutGlobalScope\(' -- app/Features/ShareTracking || true
