@@ -519,6 +519,34 @@ it('rejects private and secret-bearing share targets while keeping visit classif
         ->assertOk();
 });
 
+it('captures a public member share under the verified sharer owner rather than the visitor owner', function (): void {
+    config([
+        'affiliates.owner.enabled' => true,
+        'affiliates.owner.include_global' => false,
+    ]);
+
+    $visitor = User::factory()->create();
+    $payload = wp1SharePayload($this, $this->sharer, route('events.show', $this->event));
+    $link = AffiliateLink::query()->forAffiliateOwner($this->sharer)
+        ->where('custom_slug', (string) $payload['tracking_token'])
+        ->firstOrFail();
+
+    $this->actingAs($visitor);
+
+    OwnerContext::withOwner($visitor, function () use ($payload, $visitor, $link): void {
+        wp1LandingCookie($this, (string) $payload['url']);
+
+        expect(AffiliateAttribution::query()->forOwner($this->sharer)
+            ->where('affiliate_link_id', $link->getKey())
+            ->where('attribution_type', 'landing')
+            ->exists())->toBeTrue()
+            ->and(AffiliateAttribution::query()->forOwner($visitor)
+                ->where('affiliate_link_id', $link->getKey())
+                ->exists())->toBeFalse()
+            ->and(OwnerContext::resolve()?->getKey())->toBe($visitor->getKey());
+    });
+});
+
 it('rejects cross-account reads and token borrowing without revealing existence', function (): void {
     $otherUser = User::factory()->create(['email' => 'wp1-other-owner@example.test']);
     $payload = wp1SharePayload($this, $this->sharer, route('events.show', $this->event));
