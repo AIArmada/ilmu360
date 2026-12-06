@@ -7,7 +7,6 @@ DECLARE
     predicate text;
     indexed_column text;
     expected_column text;
-    foreign_key_name text;
 BEGIN
     IF current_setting('server_version_num')::integer NOT BETWEEN 190000 AND 199999 THEN
         RAISE EXCEPTION 'Extraction schema verification requires PostgreSQL 19';
@@ -71,18 +70,11 @@ BEGIN
         RAISE NOTICE '%', definition;
     END LOOP;
 
-    FOREACH foreign_key_name IN ARRAY ARRAY[
-        'event_locations_venue_space_id_foreign',
-        'ticket_ticket_type_seating_options_seat_section_id_foreign'
-    ] LOOP
-        SELECT pg_get_constraintdef(oid)
-          INTO definition
-          FROM pg_constraint
-         WHERE conname = foreign_key_name AND contype = 'f' AND convalidated
-           AND confdeltype = 'r' AND pg_table_is_visible(conrelid);
-        IF definition IS NULL THEN
-            RAISE EXCEPTION 'Missing validated restrictive foreign key: %', foreign_key_name;
-        END IF;
-        RAISE NOTICE '%', definition;
-    END LOOP;
-END $$;
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+         WHERE contype = 'f' AND pg_table_is_visible(conrelid)
+           AND conrelid IN ('event_locations'::regclass, 'ticket_ticket_type_seating_options'::regclass)
+    ) THEN
+        RAISE EXCEPTION 'Event locations and ticket seating options must not declare foreign keys';
+    END IF;
+END $;
