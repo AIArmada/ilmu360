@@ -48,6 +48,12 @@ jobs:
           git grep -n -i -E 'postgres(ql)?([[:space:]:/@_-]+|\)[[:space:]]+)18([^0-9]|$)|pg1[8]_bin_dir' -- app bootstrap config database tests scripts .github/workflows .github/scripts || status=$?
           test "$status" -eq 1
 
+      - name: Reject unsupported database engine literals
+        run: |
+          status=0
+          git grep -n -i -E "['\"](sqlite|mysql|mariadb|sqlsrv)['\"]|pdo_(sqlite|mysql|sqlsrv)" -- app bootstrap config database tests routes tools resources || status=$?
+          test "$status" -eq 1
+
       - name: Resolve test execution scope
         id: execution
         env:
