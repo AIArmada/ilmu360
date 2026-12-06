@@ -8,6 +8,7 @@ use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
 use AIArmada\Affiliates\Exceptions\SealedIdentityException as PackageSealedIdentityException;
 use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Actions\DeleteAttributions;
 use AIArmada\Affiliates\Features\Attribution\Actions\DisarmAffiliateTracking;
 use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
@@ -17,7 +18,6 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Actions\RemoveNonfinancialConversions;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
@@ -29,6 +29,7 @@ use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateActivityCredent
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
@@ -64,7 +65,6 @@ use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\Api\ShareTrackingContract;
 use App\Features\ShareTracking\Api\SourceAttributionReceipts;
-use App\Features\ShareTracking\Api\TrackedShareLinkDetacher;
 use App\Features\ShareTracking\Api\VisitTouchpointData;
 use App\Features\ShareTracking\Api\VisitTouchpointWriter;
 use App\Features\ShareTracking\Exceptions\SealedGuestIdentityException;
@@ -110,7 +110,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private TrackingLinkAdministration $trackingLinks,
         private OutcomePosting $recordAffiliateOutcome,
         private FinancialObligationReader $financialObligations,
-        private TrackedShareLinkDetacher $trackedShareLinkDetacher,
         private BrowserSelectionWriter $browserSelections,
         private EffectReceipts $effectReceipts,
         private SourceAttributionReceipts $sourceReceipts,
@@ -125,6 +124,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private RevokeAffiliateActivityCredentials $revokeActivityCredentials,
         private DisarmAffiliateTracking $disarmAffiliateTracking,
         private RemoveNonfinancialConversions $removeNonfinancialConversions,
+        private DeleteAttributions $deleteAttributions,
+        private AffiliateRemoval $affiliateRemoval,
     ) {}
 
     /**
@@ -1218,55 +1219,32 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             // values and payout links untouched.
             $this->removeNonfinancialConversions->handle($affiliate->lifecycleReference());
 
-            // Attributions referenced by preserved conversions stay: model
-            // deletion would null the preserved row's attribution reference.
-            // The rest are model deletes so their touchpoints cascade.
-            AffiliateAttribution::query()
-                ->where('affiliate_id', $affiliate->getKey())
-                ->when($referencedAttributionIds !== [], fn ($query) => $query->whereNotIn('id', $referencedAttributionIds))
-                ->eachById(function (AffiliateAttribution $attribution): void {
-                    if (! $attribution->delete()) {
-                        throw new \RuntimeException('Attribution deletion was vetoed.');
-                    }
-                });
+            if ($referencedAttributionIds !== []) {
+                $referencedLinkIds = array_values(array_unique(array_merge(
+                    $referencedLinkIds,
+                    AffiliateAttribution::query()->where('affiliate_id', $affiliate->getKey())
+                        ->whereIn('id', $referencedAttributionIds)->whereNotNull('affiliate_link_id')
+                        ->pluck('affiliate_link_id')->map(static fn (mixed $id): string => (string) $id)->all(),
+                    AffiliateTouchpoint::query()->where('affiliate_id', $affiliate->getKey())
+                        ->whereIn('affiliate_attribution_id', $referencedAttributionIds)->whereNotNull('affiliate_link_id')
+                        ->pluck('affiliate_link_id')->map(static fn (mixed $id): string => (string) $id)->all(),
+                )));
+            }
 
-            $this->deleteUnreferencedTouchpoints($affiliate, $referencedLinkIds, $referencedAttributionIds);
+            $this->deleteAttributions->deleteUnreferencedForAffiliate(
+                $affiliate->lifecycleReference(),
+                $referencedAttributionIds,
+                $referencedLinkIds,
+            );
 
-            // Model deletes so the vendor callback removes the links-managed
-            // tracked rows (and their clicks); a bulk delete would orphan them.
-            // Each doomed share link first detaches its tracked row into a
-            // canonical minimal public redirect: published short URLs keep
-            // opening their public destination with credit and private
-            // identity revoked, instead of 404ing with the owner.
-            AffiliateLink::query()
-                ->where('affiliate_id', $affiliate->getKey())
-                ->when($referencedLinkIds !== [], fn ($query) => $query->whereNotIn('id', $referencedLinkIds))
-                ->eachById(function (AffiliateLink $link): void {
-                    $this->trackedShareLinkDetacher->detachTrackedShareLink((string) $link->getKey());
-
-                    if (! $link->delete()) {
-                        throw new \RuntimeException('Share link deletion was vetoed.');
-                    }
-                });
-
-            // Money and payout operations are never deleted by tracking
-            // cleanup. When financial rows exist, the profile stays as the
-            // restricted payee/ledger record needed for settlement, with its
-            // referenced source facts kept but disarmed: retained links are
-            // disabled and retained cookie capabilities are expired so no
-            // new credit can accrue after the owner is gone.
             if ($hasFinancialRecords) {
+                $this->trackingLinks->deleteForAffiliate((string) $affiliate->getKey(), preservePublicLinks: true, retainedLinkIds: $referencedLinkIds);
                 $this->disarmAffiliateTracking->handle($affiliate->lifecycleReference(), expireAttributions: true);
 
                 return;
             }
 
-            AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
-            AffiliateCredential::query()->where('affiliate_id', $affiliate->id)->delete();
-            AffiliateOwnershipCapability::query()->where('affiliate_id', $affiliate->id)->delete();
-            if (! $affiliate->delete()) {
-                throw new \RuntimeException('Affiliate deletion was vetoed.');
-            }
+            $this->affiliateRemoval->delete((string) $affiliate->getKey(), preservePublicLinks: true);
         }));
     }
 
@@ -1466,37 +1444,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
             ->all());
-    }
-
-    /**
-     * @param  list<string>  $linkIds
-     * @param  list<string>  $attributionIds
-     */
-    private function deleteUnreferencedTouchpoints(Affiliate $affiliate, array $linkIds, array $attributionIds): void
-    {
-        $touchpoints = AffiliateTouchpoint::query()->where('affiliate_id', $affiliate->id);
-
-        if ($linkIds !== [] || $attributionIds !== []) {
-            // NOT IN never matches NULL, so null references are deleted
-            // explicitly while preserved references are kept as evidence.
-            $touchpoints->where(function ($query) use ($linkIds, $attributionIds): void {
-                $query->where(function ($subquery) use ($attributionIds): void {
-                    $subquery->whereNull('affiliate_attribution_id');
-
-                    if ($attributionIds !== []) {
-                        $subquery->orWhereNotIn('affiliate_attribution_id', $attributionIds);
-                    }
-                })->where(function ($subquery) use ($linkIds): void {
-                    $subquery->whereNull('affiliate_link_id');
-
-                    if ($linkIds !== []) {
-                        $subquery->orWhereNotIn('affiliate_link_id', $linkIds);
-                    }
-                });
-            });
-        }
-
-        $touchpoints->delete();
     }
 
     private function revokeGuestClaimsForClaimant(User $user): void

@@ -18,7 +18,6 @@ use App\Features\ShareTracking\Actions\BrowserSelection\LockBrowserSelectionActi
 use App\Features\ShareTracking\Actions\CommittedSignals\DrainCommittedShareSignalsAction;
 use App\Features\ShareTracking\Actions\EffectReceipts\DispatchShareEffectReceiptsAction;
 use App\Features\ShareTracking\Actions\GuestClaims\ClaimGuestProfileAction;
-use App\Features\ShareTracking\Actions\GuestProfiles\DetachTrackedShareLinkAction;
 use App\Features\ShareTracking\Actions\GuestProfiles\PruneAbandonedGuestProfilesAction;
 use App\Features\ShareTracking\Actions\LandingAttribution\CreateLandingAttributionAction;
 use App\Features\ShareTracking\Actions\LandingAttribution\TouchPassiveNavigationAttributionAction;
@@ -56,7 +55,6 @@ use App\Features\ShareTracking\Api\ShareTrackingContract;
 use App\Features\ShareTracking\Api\SignupRecorder;
 use App\Features\ShareTracking\Api\SourceAttributionReceipts;
 use App\Features\ShareTracking\Api\SourceReceiptReader;
-use App\Features\ShareTracking\Api\TrackedShareLinkDetacher;
 use App\Features\ShareTracking\Api\VisitTouchpointWriter;
 use App\Features\ShareTracking\Contracts\ClaimRecipients;
 use App\Features\ShareTracking\Contributors\ShareTrackingAccountLifecycleContributor;
@@ -248,7 +246,6 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(SourceAttributionReceipts::class, DatabaseSourceAttributionReceipts::class);
         $this->app->bind(SourceReceiptReader::class, DatabaseSourceReceiptReader::class);
         $this->app->bind(ShareTrackingAnalytics::class, ShareTrackingAnalyticsService::class);
-        $this->app->bind(TrackedShareLinkDetacher::class, DetachTrackedShareLinkAction::class);
         $this->app->bind(OutboundShareTouchpointWriter::class, RecordOutboundShareTouchpointAction::class);
         $this->app->bind(PassiveNavigationAttributionWriter::class, TouchPassiveNavigationAttributionAction::class);
         $this->app->bind(VisitTouchpointWriter::class, RecordVisitTouchpointAction::class);
