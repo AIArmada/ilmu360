@@ -93,3 +93,35 @@ it('does not consume another account inbox snapshot', function (): void {
         ->and(NotificationInbox::query()->where('recipient_id', $other->getKey())->count())->toBe(0)
         ->and(DB::table('account_inbox_snapshot_chunks')->where('snapshot_id', $snapshot['notification_inbox_snapshot']['id'])->count())->toBe(1);
 });
+
+
+it('rolls back the whole account restoration when a durable inbox row is corrupt', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $id = (string) $user->getKey();
+
+    createTestRecord(NotificationInbox::class, [
+        'recipient_type' => $user->getMorphClass(),
+        'recipient_id' => $id,
+        'family' => NotificationFamily::EventUpdate->value,
+        'priority' => NotificationPriority::Normal->value,
+        'trigger' => NotificationTrigger::EventCancelled->value,
+        'title' => 'Private notification',
+    ]);
+
+    $user->delete();
+    $deleted = DeletedModel::query()->where('key', $id)->where('model', $user->getMorphClass())->sole();
+    $manifest = $deleted->values['deleted_relations_snapshot']['communications']['notification_inbox_snapshot'];
+
+    $payload = DB::table('account_inbox_snapshot_chunks')->where('snapshot_id', $manifest['id'])->value('payload');
+    $rows = json_decode((string) $payload, true, flags: JSON_THROW_ON_ERROR);
+    $rows[0]['recipient_id'] = $other->getKey();
+    DB::table('account_inbox_snapshot_chunks')->where('snapshot_id', $manifest['id'])->update(['payload' => json_encode($rows, JSON_THROW_ON_ERROR)]);
+
+    expect(fn () => User::restoreDeletedUser($id))->toThrow(RuntimeException::class, 'Invalid account inbox snapshot row.')
+        ->and(User::query()->whereKey($id)->exists())->toBeFalse()
+        ->and(DeletedModel::query()->whereKey($deleted->getKey())->exists())->toBeTrue()
+        ->and(NotificationInbox::query()->where('recipient_id', $id)->count())->toBe(0)
+        ->and(NotificationInbox::query()->where('recipient_id', $other->getKey())->count())->toBe(0)
+        ->and(DB::table('account_inbox_snapshots')->where('id', $manifest['id'])->value('consumed_at'))->toBeNull();
+});

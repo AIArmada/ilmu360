@@ -8,6 +8,7 @@ use AIArmada\Communications\Features\Inbox\Actions\ManageRecipientInboxLifecycle
 use AIArmada\Communications\Features\RecipientRouting\Actions\ManageRecipientRoutingLifecycle;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientRoutingSnapshot;
 use App\Features\Communications\Persistence\AccountInboxSnapshotStore;
+use RuntimeException;
 
 final readonly class ManageCommunicationsAccountLifecycleAction
 {
@@ -48,12 +49,16 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     {
         $recipient = $this->resolveRecipient->handle($accountId);
         $recipient->getConnection()->transaction(function () use ($recipient, $snapshot): void {
+            if (! array_key_exists('notification_inbox_snapshot', $snapshot)) {
+                throw new RuntimeException('Invalid communications account snapshot.');
+            }
+
             $preference = $snapshot['notification_setting'] ?? null;
             $this->routing->restore($recipient, new RecipientRoutingSnapshot(
                 is_array($preference) ? $preference : null,
                 $this->rows($snapshot['notification_destinations'] ?? null),
             ));
-            $this->snapshots->restore($recipient, $snapshot['notification_inbox_snapshot'] ?? null);
+            $this->snapshots->restore($recipient, $snapshot['notification_inbox_snapshot']);
         });
     }
 

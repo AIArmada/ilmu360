@@ -7,7 +7,7 @@
 - Current base .github/commerce-revision: afe61b18600e9ed6e350a25a1e6aedc46a7c6b53. Preserve until a verified upstream candidate is available; no speculative pin.
 - Paired upstream working branch: https://github.com/AIArmada/commerce/tree/fix/extraction-postmerge-remediation
 - Coordination: #14/#96 paired canonical domains; #17/#98 PostgreSQL hard cut. In particular #14 touches EloquentScopedMembershipRoleStore and ownership enforcement; reconcile before finalizing F01. Do not duplicate those PRs.
-- Status: draft handover only. No runtime fix or new test has yet been implemented. Prior CI is historical.
+- Initial status: draft handover only. Subsequent implementation checkpoints are below. Prior CI is historical.
 
 ## Work ledger
 | ID | Work | Status | Commit / test evidence |
@@ -31,3 +31,5 @@ I04: host persists each at-most-100-row batch in account_inbox_snapshot_chunks w
 I02: scoped membership restoration now uses the upstream typed policy under authorization locks, checks the live subject and rejects stale membership-mapped role assignments without treating independent custom roles as membership roles. Added stale role regression. Durable inbox consumption now verifies each row's recipient and owner and monotonic unique IDs before allowing the manifest to be consumed. CI pending.
 
 I03/I06: added host catalog-sized cold, warm, and full-save preference SELECT budgets (4/4/8) and verified preservation of disabled choices in assertions. These are unexecuted test assertions, not measured results. Remaining quantitative, race, caller and schema checks are still open. Upstream candidate: 707f756e204e6580eb249b13062564dc51e25ae2.
+
+I04/I07: added full deleted-account transaction rollback regression for corrupted inbox recipient, required the new manifest key (no silent legacy snapshot handling), and synchronized the exact upstream race-test candidate 432ba2b0f19a47de12ff699dfb226a671bdfe11c. Full Quality remains required. I05 consumer adaptation and I06/I07 outstanding measurements, schema validation and verification remain unchecked.
