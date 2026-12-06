@@ -45,9 +45,8 @@ final class TestBaselineProbe
         try {
             expect($probe->scalar('select current_database()'))->toBe($database)
                 ->and($probe->table('languages')->where('code', 'en')->value('name'))->toBe('English')
-                ->and($connection->table('languages')->where('code', 'en')->value('name'))->toBe('English');
-
-            expect($connection->table('languages')->where('code', 'en')->update(['name' => $marker]))->toBe(1)
+                ->and($connection->table('languages')->where('code', 'en')->value('name'))->toBe('English')
+                ->and($connection->table('languages')->where('code', 'en')->update(['name' => $marker]))->toBe(1)
                 ->and($connection->table('languages')->where('code', 'en')->value('name'))->toBe($marker)
                 ->and($probe->table('languages')->where('code', 'en')->value('name'))->toBe($transactionLevel === 0 ? $marker : 'English');
         } finally {

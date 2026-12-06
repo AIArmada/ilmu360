@@ -73,7 +73,7 @@ Wave 1 first commit: `49eacc8e4d11c9e0ae839ee2c14b62cad92448fe`.
 
 ### Wave 3 implementation
 
-- Inspected all 97 Unit files (including the new image fixture regression). Thirty files have no application TestCase binding; the other 67 opt in explicitly. No global Laravel binding or filesystem hook was added for Unit. Existing explicitly database-bound Unit files retain their own reset semantics.
+- Inspected all 97 Unit files (including the new image fixture regression). Thirty-one files have no application TestCase binding; the other 66 opt in explicitly. No global Laravel binding or filesystem hook was added for Unit. Existing explicitly database-bound Unit files retain their own reset semantics.
 - Five Feature files (CommercePackageConfiguration, FilamentScriptVersion, OctaneCompatibility, RouteCachingGuard, SocialIcon) only exercise application configuration, routing, assets or filesystem behavior in their test bodies. Excluded them from seeded RefreshDatabase and attached a beforeExecuting SQL rejection hook. Existing non-seed application hooks remain in place. CI must verify indirect boot/hook behavior before treating this tier as proven.
 - Real-driver group and Browser partition unchanged. No LazilyRefreshDatabase introduced.
 
@@ -90,3 +90,7 @@ Original test declarations, body ranges, datasets, hooks and helpers preserved. 
 | `tests/Feature/EventSearchTest.php` | 120 | `EventSearchTest.php` (35), `EventSearchTextTest.php` (25), `EventSearchLocationTimingTest.php` (20), `EventSearchPeopleVisibilityTest.php` (24), `EventDetailPageTest.php` (11), `EventRegistrationTest.php` (5) |
 
 Weight refresh: pending post-split CI JUnit artifacts; do not claim benchmark improvement before measurement.
+
+### Static verification loop
+
+- Runs 47629616086, 47630153153 and 47630497824: shard planner, Commerce namespace/owner boundaries and PHPStan passed; Pint step passed on each (last job canceled by newer push). Rector requested expectation chaining and a native `toBeFile()` assertion in the two new regression probes. Applied exact Rector diffs without deleting assertions. Full tests not yet enabled.

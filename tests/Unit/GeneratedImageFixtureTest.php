@@ -15,10 +15,9 @@ it('materializes independent generated uploads without changing encoded image by
         ->and($second->getClientOriginalName())->toBe('second.'.$extension)
         ->and($second->getClientMimeType())->toBe($mime)
         ->and(file_get_contents($firstPath))->toBe(file_get_contents($secondPath))
-        ->and(getimagesize($secondPath))->toMatchArray([0 => 32, 1 => 24, 'mime' => $mime]);
-
-    expect(unlink($firstPath))->toBeTrue()
-        ->and(is_file($secondPath))->toBeTrue();
+        ->and(getimagesize($secondPath))->toMatchArray([0 => 32, 1 => 24, 'mime' => $mime])
+        ->and(unlink($firstPath))->toBeTrue()
+        ->and($secondPath)->toBeFile();
 
     $third = fakeGeneratedImageUpload('third.'.$extension, 32, 24);
 
