@@ -66,3 +66,12 @@ it('keeps member share readers and account lifecycle free from raw owner scope b
             ->not->toMatch('/\\b(?:withoutOwnerScope|withoutGlobalScopes?)\\s*\\(/');
     }
 });
+
+it('inherits canonical event update items and moderation ownership protection', function (): void {
+    $updateItems = new ReflectionMethod(App\Features\Events\Models\EventChangeAnnouncement::class, 'items');
+    $review = new App\Features\Moderation\Models\ModerationReview;
+
+    expect($updateItems->getDeclaringClass()->getName())->toBe(AIArmada\Events\Features\Changes\Models\EventUpdate::class)
+        ->and($review->getFillable())->not->toContain('owner_type', 'owner_id')
+        ->and($review->getFillable())->toBe((new AIArmada\Moderation\Models\ModerationAction)->getFillable());
+});
