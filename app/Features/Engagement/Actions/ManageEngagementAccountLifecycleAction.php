@@ -19,7 +19,13 @@ final readonly class ManageEngagementAccountLifecycleAction
     /** @return array<string, mixed> */
     public function snapshot(string $accountId): array
     {
-        return OwnerContext::withOwner(null, fn (): array => $this->lifecycle->snapshot(User::query()->findOrFail($accountId), $this->selection()));
+        $snapshot = OwnerContext::withOwner(null, fn (): array => $this->lifecycle->snapshot(User::query()->findOrFail($accountId), $this->selection()));
+        $snapshot['bookmarks'] = array_values(array_filter($snapshot['bookmarks'], static fn (array $row): bool => ($row['status'] ?? null) === 'active'));
+        $snapshot['responses'] = array_values(array_filter($snapshot['responses'], static fn (array $row): bool => ($row['status'] ?? null) === 'active'));
+        $bookmarkIds = array_column($snapshot['bookmarks'], 'id');
+        $snapshot['collection_items'] = array_values(array_filter($snapshot['collection_items'], static fn (array $row): bool => in_array($row['bookmark_id'] ?? null, $bookmarkIds, true)));
+
+        return $snapshot;
     }
 
     public function detach(string $accountId): void
@@ -40,8 +46,8 @@ final readonly class ManageEngagementAccountLifecycleAction
 
         $rows = [
             'follows' => $this->rows($snapshot['follows'] ?? null),
-            'bookmarks' => $this->rows($snapshot['bookmarks'] ?? null),
-            'responses' => $this->rows($snapshot['responses'] ?? null),
+            'bookmarks' => array_values(array_filter($this->rows($snapshot['bookmarks'] ?? null), static fn (array $row): bool => ($row['status'] ?? null) === 'active')),
+            'responses' => array_values(array_filter($this->rows($snapshot['responses'] ?? null), static fn (array $row): bool => ($row['status'] ?? null) === 'active')),
             'collection_items' => $this->rows($snapshot['collection_items'] ?? null),
         ];
 
