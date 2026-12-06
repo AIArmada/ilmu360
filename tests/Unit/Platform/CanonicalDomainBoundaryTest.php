@@ -15,6 +15,7 @@ it('does not recreate consolidated feature enums or redundant person models', fu
         'PersonName.php',
         'Affiliation.php',
         'SavedSearch.php',
+        'SlugRedirect.php',
     ];
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     $duplicates = [];
@@ -28,13 +29,14 @@ it('does not recreate consolidated feature enums or redundant person models', fu
     expect($duplicates)->toBeEmpty();
 });
 
-it('keeps engagement, moderation and saved search resources under package ownership', function (): void {
+it('keeps extracted domain resources under package ownership', function (): void {
     $root = dirname(__DIR__, 3).'/app/Features';
 
     foreach ([
         'Engagement' => ['table:bookmarks', 'table:follows', 'table:responses', 'table:bookmark_collection_items'],
         'Moderation' => ['table:moderation_actions'],
         'SavedSearches' => ['table:saved_searches'],
+        'SlugRedirects' => ['table:slug_redirects'],
     ] as $feature => $resources) {
         $manifest = json_decode(file_get_contents($root.'/'.$feature.'/feature.json'), true, 512, JSON_THROW_ON_ERROR);
 

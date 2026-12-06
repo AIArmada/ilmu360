@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\Actions;
 
-use App\Features\SlugRedirects\Models\SlugRedirect;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Routing\PublicSlugResource;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +21,7 @@ final readonly class PrepareSlugRedirectInputAction
     ) {}
 
     /**
-     * @return array{redirectable_type: string|null, redirectable_id: string|null, source_slug: string|null, source_path: string|null, destination_slug: string|null, destination_path: string|null}
+     * @return array{target: Model, source_slug: string, source_path: string, destination_slug: string, destination_path: string}
      */
     public function handle(
         ?string $redirectableType,
@@ -95,9 +95,12 @@ final readonly class PrepareSlugRedirectInputAction
             throw ValidationException::withMessages($errors);
         }
 
+        if (! $redirectable instanceof Model || $sourceSlug === null || $sourcePath === null || $destinationSlug === null || $destinationPath === null) {
+            throw ValidationException::withMessages(['redirectable_id' => 'A valid public subject and source slug are required.']);
+        }
+
         return [
-            'redirectable_type' => $type,
-            'redirectable_id' => (string) $redirectable?->getKey(),
+            'target' => $redirectable,
             'source_slug' => $sourceSlug,
             'source_path' => $sourcePath,
             'destination_slug' => $destinationSlug,

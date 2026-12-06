@@ -13,15 +13,16 @@ return new class extends Migration
     {
         Schema::create('slug_redirects', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->uuidMorphs('redirectable');
+            $table->string('redirectable_type');
+            $table->uuid('redirectable_id');
             $table->string('source_slug');
-            $table->string('source_path', 512)->unique();
+            $table->string('source_path', 2048)->unique();
             $table->string('destination_slug');
             $table->string('destination_path', 512);
-            $table->timestamp('first_visited_at')->nullable();
+            $table->timestampTz('first_visited_at')->nullable();
             $table->timestamp('last_redirected_at')->nullable();
-            $table->unsignedInteger('redirect_count')->default(0);
-            $table->timestamps();
+            $table->unsignedBigInteger('redirect_count')->default(0);
+            $table->timestampsTz();
 
             $table->index(['redirectable_type', 'redirectable_id'], 'slug_redirects_redirectable_index');
         });

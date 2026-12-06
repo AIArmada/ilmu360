@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\Actions;
 
-use App\Features\SlugRedirects\Models\SlugRedirect;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\SaveSlugRedirectAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsAction;
-use RuntimeException;
 
 final readonly class UpdateSlugRedirectAction
 {
@@ -16,30 +18,28 @@ final readonly class UpdateSlugRedirectAction
 
     public function __construct(
         private PrepareSlugRedirectInputAction $prepareSlugRedirectInputAction,
+        private SaveSlugRedirectAction $writer,
     ) {}
 
-    public function handle(
-        string $redirectId,
-        ?string $redirectableType,
-        ?string $redirectableId,
-        ?string $sourceSlug
-    ): void {
+    public function handle(string $redirectId, ?string $redirectableType, ?string $redirectableId, ?string $sourceSlug): void
+    {
         if (! Str::isUuid($redirectId)) {
             throw (new ModelNotFoundException)->setModel(SlugRedirect::class, [$redirectId]);
         }
 
-        (new SlugRedirect)->getConnection()->transaction(function () use ($redirectId, $redirectableType, $redirectableId, $sourceSlug): void {
-            $slugRedirect = SlugRedirect::query()->whereKey($redirectId)->lockForUpdate()->firstOrFail();
-            $input = $this->prepareSlugRedirectInputAction->handle(
-                $redirectableType,
-                $redirectableId,
-                $sourceSlug,
+        $input = $this->prepareSlugRedirectInputAction->handle($redirectableType, $redirectableId, $sourceSlug, $redirectId);
+
+        try {
+            $this->writer->execute(
+                $input['target'],
+                $input['source_slug'],
+                $input['source_path'],
+                $input['destination_slug'],
+                $input['destination_path'],
                 $redirectId,
             );
-
-            if (! $slugRedirect->update($input)) {
-                throw new RuntimeException('Slug redirect update failed.');
-            }
-        });
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['source_slug' => $exception->getMessage()]);
+        }
     }
 }
