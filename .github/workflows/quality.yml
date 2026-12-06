@@ -19,7 +19,7 @@ env:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/refactor' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   changes:
@@ -35,6 +35,8 @@ jobs:
       workflows: ${{ steps.filter.outputs.workflows }}
       commerce_revision: ${{ steps.filter.outputs.commerce_revision }}
       shard-plan: ${{ steps.shards.outputs.plan }}
+      real-driver-shard-plan: ${{ steps.shards.outputs.real-driver-plan }}
+      cache-warm: ${{ steps.commerce-probe.outputs.cache-hit == 'true' && steps.vendor-probe.outputs.cache-hit == 'true' }}
       full-suite: ${{ steps.execution.outputs.full-suite }}
     steps:
       - name: Checkout
@@ -148,6 +150,24 @@ jobs:
               - '.github/scripts/**'
               - '.github/commerce-revision'
 
+      - name: Probe exact Commerce source cache
+        id: commerce-probe
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}/../commerce
+          key: ${{ runner.os }}-${{ runner.arch }}-commerce-source-v1-${{ hashFiles('.github/commerce-revision') }}
+          lookup-only: true
+
+      - name: Probe exact installed Composer cache
+        id: vendor-probe
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            vendor
+            !vendor/filament/blueprint
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-vendor-v4-true-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+          lookup-only: true
+
       - name: Restore historical test timings
         if: steps.filter.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
         uses: actions/cache/restore@v6
@@ -177,12 +197,17 @@ jobs:
           persist-credentials: false
 
       - name: Validate workflows
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/actionlint.tar.gz"
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
 
   dependencies:
     name: Warm Composer dependency cache
     needs: changes
-    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.cache-warm != 'true' && (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -202,7 +227,7 @@ jobs:
   rector:
     name: Rector (check)
     needs: [changes, dependencies]
-    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
+    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -217,30 +242,32 @@ jobs:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
           run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo
 
       - name: Restore rector cache
         id: rector-cache
         uses: actions/cache/restore@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}
+          key: ${{ runner.os }}-rector-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-rector-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-
 
       - name: Check Rector (dry-run)
         id: run-rector
         run: vendor/bin/rector process --dry-run --no-progress-bar --ansi
 
       - name: Save rector cache
-        if: ${{ steps.run-rector.outcome == 'success' && steps.rector-cache.outputs.cache-hit != 'true' }}
+        if: ${{ steps.run-rector.outcome == 'success' && steps.rector-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/refactor') }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}
+          key: ${{ runner.os }}-rector-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-${{ github.sha }}
 
   pint:
     name: Pint (check)
     needs: [changes, dependencies]
-    if: needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch'
+    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -255,9 +282,26 @@ jobs:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
           run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo
 
       - name: Check Pint (test)
-        run: vendor/bin/pint --test --parallel
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            git fetch --quiet --depth 1 origin "$BASE_SHA"
+            if git diff --quiet "$BASE_SHA" HEAD -- pint.json composer.lock; then
+              git diff --name-only -z --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.php' > "$RUNNER_TEMP/pint-files"
+              mapfile -d '' -t files < "$RUNNER_TEMP/pint-files"
+              if (( ${#files[@]} )); then
+                vendor/bin/pint --test --parallel -- "${files[@]}"
+              else
+                echo 'No changed PHP files'
+              fi
+              exit 0
+            fi
+          fi
+          vendor/bin/pint --test --parallel
 
   commerce-contracts:
     name: Commerce namespace contracts
@@ -325,7 +369,7 @@ jobs:
   phpstan:
     name: PHPStan
     needs: [changes, dependencies]
-    if: needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.php == 'true' || needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -344,10 +388,9 @@ jobs:
         id: phpstan-cache
         uses: actions/cache/restore@v6
         with:
-          path: |
-            storage/phpstan
-            storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}
+          path: storage/framework/cache/architecture-phpstan
+          key: ${{ runner.os }}-phpstan-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.sha }}
+          restore-keys: ${{ runner.os }}-phpstan-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-
 
       - name: Run PHPStan, feature boundaries and owned writes
         id: run-phpstan
@@ -361,14 +404,12 @@ jobs:
         run: composer arch:check
 
       - name: Save phpstan cache
-        if: ${{ steps.run-phpstan.outcome == 'success' && steps.phpstan-cache.outputs.cache-hit != 'true' }}
+        if: ${{ steps.run-phpstan.outcome == 'success' && steps.phpstan-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/refactor') }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
-          path: |
-            storage/phpstan
-            storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}
+          path: storage/framework/cache/architecture-phpstan
+          key: ${{ runner.os }}-phpstan-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.sha }}
 
       - name: Verify optimized Platform and Laravel bootstrap
         run: |
@@ -380,7 +421,7 @@ jobs:
   commerce-contract-tests:
     name: Commerce targeted integration contracts
     needs: [changes, dependencies]
-    if: needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch'
+    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     services:
@@ -396,18 +437,18 @@ jobs:
           --tmpfs /var/lib/postgresql:rw,size=4g
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d ilmu360_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
       redis:
         image: redis:8
         ports:
           - 6379:6379
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
     env:
       ILMU360_TEST_REDIS: '1'
       REDIS_CLIENT: phpredis
@@ -439,6 +480,7 @@ jobs:
           composer-auth: ${{ secrets.COMPOSER_AUTH }}
           github-token: ${{ github.token }}
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
+          install-licensed-packages: 'true'
 
       - name: Install Share Cards renderer runtime
         run: |
@@ -462,7 +504,7 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           docker exec "$POSTGRES_CONTAINER" createdb -U postgres extraction_schema_test
-          DB_DATABASE=extraction_schema_test php artisan migrate:fresh --seed --force --no-interaction
+          DB_DATABASE=extraction_schema_test php artisan migrate:fresh --force --no-interaction
           owner_role=$(DB_DATABASE=extraction_schema_test php <<'PHP'
           <?php require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo \AIArmada\Membership\Enums\MemberRole::Owner->spatieRoleName();
           PHP
@@ -480,11 +522,45 @@ jobs:
         run: python3 .github/scripts/test-shards.py renderer "$RUNNER_TEMP/renderer-junit.xml"
 
       - name: Verify test harness isolation and guarded tiers
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
-          vendor/bin/pest --no-tia --compact --order-by=default tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
-          vendor/bin/pest --no-tia --compact --order-by=reverse tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php
-          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=360 tests/Feature/CommercePackageConfigurationTest.php tests/Feature/FilamentScriptVersionTest.php tests/Feature/OctaneCompatibilityTest.php tests/Feature/RouteCachingGuardTest.php tests/Feature/SocialIconTest.php tests/Unit/GeneratedImageFixtureTest.php tests/Feature/SubmitterContactRulesTest.php
-          vendor/bin/pest --no-tia --compact --order-by=random --random-order-seed=361 tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php tests/Feature/SubmitEventSubmitterContactTest.php tests/Feature/SubmitterContactRulesTest.php tests/Feature/PersonSlugGenerationTest.php tests/Feature/MediaChangeListenerTest.php tests/Feature/EventCardFactsTest.php tests/Feature/DonationBankCatalogTest.php tests/Feature/SignalsIntegrationTest.php
+          cleanup() {
+            local token
+            for token in 1 2 3 4; do
+              docker exec "$POSTGRES_CONTAINER" dropdb --if-exists --force -U postgres "ilmu360_test_guard_$token" || return 1
+              rm -f ".phpunit-guard-$token.xml"
+            done
+          }
+          trap cleanup EXIT
+          for token in 1 2 3 4; do
+            docker exec "$POSTGRES_CONTAINER" createdb -U postgres "ilmu360_test_guard_$token"
+            python3 - "$token" <<'PY'
+          import runpy
+          import sys
+
+          token = int(sys.argv[1])
+          runpy.run_path(".github/scripts/test-shards.py")["worker_configuration"](
+              "phpunit.xml", f".phpunit-guard-{token}.xml", token, f"ilmu360_test_guard_{token}"
+          )
+          PY
+          done
+          pids=()
+          (token=1; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=default tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php) &
+          pids+=("$!")
+          (token=2; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=reverse tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php) &
+          pids+=("$!")
+          (token=3; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=random --random-order-seed=360 tests/Feature/CommercePackageConfigurationTest.php tests/Feature/FilamentScriptVersionTest.php tests/Feature/OctaneCompatibilityTest.php tests/Feature/RouteCachingGuardTest.php tests/Feature/SocialIconTest.php tests/Unit/GeneratedImageFixtureTest.php tests/Feature/SubmitterContactRulesTest.php) &
+          pids+=("$!")
+          (token=4; export REDIS_DB=$((token * 2)) REDIS_CACHE_DB=$((token * 2 + 1)); vendor/bin/pest --configuration ".phpunit-guard-$token.xml" --no-tia --compact --order-by=random --random-order-seed=361 tests/Feature/TestBaselineTransactionTest.php tests/Feature/TestBaselineTruncationTest.php tests/Feature/SubmitEventSubmitterContactTest.php tests/Feature/SubmitterContactRulesTest.php tests/Feature/PersonSlugGenerationTest.php tests/Feature/MediaChangeListenerTest.php tests/Feature/EventCardFactsTest.php tests/Feature/DonationBankCatalogTest.php tests/Feature/SignalsIntegrationTest.php) &
+          pids+=("$!")
+          status=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || status=1
+          done
+          cleanup
+          trap - EXIT
+          exit "$status"
 
       - name: Run focused Commerce integration tests
         if: >-
@@ -657,7 +733,8 @@ jobs:
   tests:
     needs: [changes, dependencies]
     if: >-
-      (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
+      && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
       && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -674,9 +751,9 @@ jobs:
           --tmpfs /var/lib/postgresql:rw,size=4g
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d ilmu360_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
     env:
       DB_CONNECTION: pgsql
       DB_HOST: localhost
@@ -687,8 +764,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
-    name: Pest (PHP 8.5) - Shard ${{ matrix.shard }}/18
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    name: Pest (PHP 8.5) - Shard ${{ matrix.shard }}/10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -699,9 +776,6 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
-
-      - name: Provision PostgreSQL 19 isolated fixture binaries
-        run: bash .github/scripts/setup-postgres19-fixture.sh
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
@@ -734,11 +808,156 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  real-driver-tests:
+    needs: [changes, dependencies]
+    if: >-
+      always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
+      && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      && needs.changes.outputs.full-suite == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ilmu360_test
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d ilmu360_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: ilmu360_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    name: Pest real-driver (PHP 8.5) - Shard ${{ matrix.shard }}/2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Provision PostgreSQL 19 isolated fixture binaries
+        run: bash .github/scripts/setup-postgres19-fixture.sh
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+
+      - name: Run balanced Pest shard
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          REAL_DRIVER_SHARD_PLAN: ${{ needs.changes.outputs.real-driver-shard-plan }}
+        run: |
+          start=$SECONDS
+          status=0
+          python3 .github/scripts/test-shards.py run-real-driver "$TEST_SHARD" "$RUNNER_TEMP/pest-results.xml" || status=$?
+          printf '\n- Elapsed: %s seconds\n- Exit code: %s\n' "$((SECONDS - start))" "$status" >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Upload shard timing data
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: pest-timing-rd-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/pest-results.xml
+            ${{ runner.temp }}/pest-worker-metrics.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  database-seeder:
+    name: Verify DatabaseSeeder
+    needs: [changes, dependencies]
+    if: always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped') && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch') && needs.changes.outputs.full-suite == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ilmu360_test
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql:rw,size=4g
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d ilmu360_test"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      BCRYPT_ROUNDS: '4'
+      ILMU360_TEST_REDIS: '1'
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      DB_CONNECTION: pgsql
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_DATABASE: ilmu360_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Verify and tune PostgreSQL 19 RAM-backed storage
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+
+      - name: Rebuild and seed PostgreSQL schema
+        run: php artisan migrate:fresh --seed --force --no-interaction
+
   browser:
     name: Browser smoke (Chromium)
     needs: [changes, dependencies]
     if: >-
-      (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
+      && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
       && needs.changes.outputs.full-suite == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -755,9 +974,9 @@ jobs:
           --tmpfs /var/lib/postgresql:rw,size=4g
           --shm-size=512m
           --health-cmd "pg_isready -U postgres -d ilmu360_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+          --health-interval 1s
+          --health-timeout 2s
+          --health-retries 15
     env:
       DB_CONNECTION: pgsql
       DB_HOST: localhost
@@ -855,8 +1074,8 @@ jobs:
 
   shard-timings:
     name: Refresh historical test timings
-    needs: [changes, tests]
-    if: needs.tests.result == 'success'
+    needs: [changes, tests, real-driver-tests]
+    if: needs.tests.result == 'success' && needs.real-driver-tests.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -885,7 +1104,7 @@ jobs:
 
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, browser, shard-timings]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, tests, real-driver-tests, database-seeder, browser, shard-timings]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -899,5 +1118,5 @@ jobs:
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
           jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS"
           if [[ "$FULL_SUITE" == true && "$TESTS_EXPECTED" == true ]]; then
-            jq -e '.tests.result == "success" and .browser.result == "success" and .["shard-timings"].result == "success"' <<< "$RESULTS"
+            jq -e '.tests.result == "success" and .["real-driver-tests"].result == "success" and .["database-seeder"].result == "success" and .browser.result == "success" and .["shard-timings"].result == "success"' <<< "$RESULTS"
           fi

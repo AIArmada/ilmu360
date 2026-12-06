@@ -12,10 +12,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-SHARDS = 18
+SHARDS = 10
+REAL_DRIVER_SHARDS = 2
 
 
 RENDERER_PATTERN = re.compile(r"pango|share[._ -]?cards?|renderShareCard|cardUrl\s*\(", re.IGNORECASE)
+
+REAL_DRIVER_PATTERN = re.compile(r"\b(?:RealDriverFixture|RewardFinanceWorkerDb|ILMU360_PG19_BIN_DIR|ShareMetricRaceHarness|Wp1RealDriverHarness|Wp2RealDriverHarness|Wp3RealDriverHarness|CommittedShareLateArrivalWorker)\b")
 
 
 def discover_all():
@@ -27,15 +30,22 @@ def requires_renderer(path):
     return bool(RENDERER_PATTERN.search(path) or RENDERER_PATTERN.search(Path(path).read_text(encoding="utf-8")))
 
 
+def requires_real_driver(path):
+    return bool(REAL_DRIVER_PATTERN.search(path) or REAL_DRIVER_PATTERN.search(Path(path).read_text(encoding="utf-8")))
+
+
 def partition():
     files = discover_all()
     renderer = [path for path in files if requires_renderer(path)]
-    ordinary = sorted(set(files) - set(renderer))
+    real_driver = [path for path in files if path not in renderer and requires_real_driver(path)]
+    ordinary = sorted(set(files) - set(renderer) - set(real_driver))
     if "tests/Feature/ShareCards/Wp3ShareCardTest.php" not in renderer:
         raise ValueError("Missing required real Share Cards renderer test")
-    if sorted(ordinary + renderer) != files:
-        raise ValueError("Renderer partition omitted or duplicated tests")
-    return ordinary, renderer
+    if "tests/Feature/ShareTracking/Wp2RealDriverOutcomeTest.php" not in real_driver:
+        raise ValueError("Missing required real-driver outcome test")
+    if sorted(ordinary + renderer + real_driver) != files:
+        raise ValueError("Test partitions omitted or duplicated tests")
+    return ordinary, renderer, real_driver
 
 
 def class_name(path):
@@ -119,12 +129,12 @@ def identify(element, files, classes):
     return None
 
 
-def collect_reports(directory, files):
+def collect_reports(directory, files, count=SHARDS + REAL_DRIVER_SHARDS):
     files = set(files)
     classes = {class_name(path): path for path in files}
     reports = sorted(Path(directory).rglob("pest-results.xml"))
-    if len(reports) != SHARDS:
-        raise ValueError(f"Expected {SHARDS} reports, received {len(reports)}")
+    if len(reports) != count:
+        raise ValueError(f"Expected {count} reports, received {len(reports)}")
     timings = {}
     observed = set()
 
@@ -334,6 +344,16 @@ def self_test():
     assert RENDERER_PATTERN.search("share_card_url")
     assert RENDERER_PATTERN.search("PangoShareCardRenderer")
     assert not RENDERER_PATTERN.search("ShareTracking")
+    assert SHARDS == 10 and REAL_DRIVER_SHARDS == 2
+    for marker in ("RealDriverFixture", "RewardFinanceWorkerDb", "ILMU360_PG19_BIN_DIR",
+                   "ShareMetricRaceHarness", "Wp1RealDriverHarness", "Wp2RealDriverHarness",
+                   "Wp3RealDriverHarness", "CommittedShareLateArrivalWorker"):
+        assert REAL_DRIVER_PATTERN.search(marker)
+        assert not REAL_DRIVER_PATTERN.search(marker + "Extra")
+    assert not REAL_DRIVER_PATTERN.search("ShareTracking")
+    real_files = [f"tests/Feature/Real{i}Test.php" for i in range(4)]
+    real_plan = balance(real_files, dict.fromkeys(real_files, 1.0), REAL_DRIVER_SHARDS)
+    validate(real_plan, real_files, REAL_DRIVER_SHARDS)
     try:
         validate([plan[0]] * SHARDS, files)
     except ValueError:
@@ -354,16 +374,16 @@ def self_test():
                     ET.SubElement(suite, "testcase", {
                         "file": "/runner/work/" + path, "time": "2"})
             ET.ElementTree(root).write(folder / "pest-results.xml")
-        collected = collect_reports(directory, files)
+        collected = collect_reports(directory, files, SHARDS)
         assert set(collected) == set(files)
-        assert sum(collected.values()) == 135
+        assert sum(collected.values()) == 2 * len(files) - 0.5 * SHARDS
         assert identify(ET.Element("testcase", {"file": files[0] + "::it works"}),
                         set(files), {}) == files[0]
         first_report = Path(directory) / "0" / "pest-results.xml"
         original_report = first_report.read_bytes()
         first_report.write_text("<testsuites/>")
         try:
-            collect_reports(directory, files)
+            collect_reports(directory, files, SHARDS)
         except ValueError as error:
             assert "Missing test files" in str(error)
         else:
@@ -373,12 +393,20 @@ def self_test():
         original_second_report = second_report.read_bytes()
         second_report.write_bytes(original_report)
         try:
-            collect_reports(directory, files)
+            collect_reports(directory, files, SHARDS)
         except ValueError as error:
             assert "multiple shards" in str(error)
         else:
             raise AssertionError("Duplicate shard test files accepted")
         second_report.write_bytes(original_second_report)
+        for i, shard in enumerate(real_plan, SHARDS):
+            folder = Path(directory) / str(i)
+            folder.mkdir()
+            root = ET.Element("testsuites")
+            for path in shard:
+                ET.SubElement(root, "testcase", {"file": path, "time": "1"})
+            ET.ElementTree(root).write(folder / "pest-results.xml")
+        assert set(collect_reports(directory, files + real_files)) == set(files + real_files)
         source = Path(directory) / "phpunit.xml"
         source.write_text('<phpunit><php><env name="DB_DATABASE" value="ilmu360_test" force="true"/>'
                           '<server name="DB_DATABASE" value="ilmu360_test"/></php></phpunit>')
@@ -419,7 +447,7 @@ def main():
     if command == "inventory":
         write_fixture_inventory(sys.argv[2])
         return
-    files, renderer = partition()
+    files, renderer, real_driver = partition()
     if command == "renderer":
         print(f"Running {len(renderer)} renderer-related files: {renderer}", flush=True)
         args = ["vendor/bin/pest", "--no-tia", "--compact"]
@@ -437,28 +465,34 @@ def main():
         print(f"Renderer contract files ({len(renderer)}): {renderer}", file=sys.stderr)
         raw = read_timings("tests/.pest/shards.json").get("timings", {})
         seed = {name.casefold(): value for name, value in raw.items()} if isinstance(raw, dict) else {}
-        weights = estimates(files, seed, read_timings(sys.argv[2]))
-        plan = balance(files, weights)
-        for i, shard in enumerate(plan, 1):
-            print(f"Shard {i}: {len(shard)} files, estimated {sum(weights[p] for p in shard):.1f}s", file=sys.stderr)
-        print("plan=" + json.dumps({"shards": plan, "weights": weights}, separators=(",", ":")))
-    elif command == "run":
-        payload = json.loads(os.environ["SHARD_PLAN"])
+        measured = read_timings(sys.argv[2])
+        for output, partition_files, count in (("plan", files, SHARDS), ("real-driver-plan", real_driver, REAL_DRIVER_SHARDS)):
+            weights = estimates(partition_files, seed, measured)
+            plan = balance(partition_files, weights, count)
+            for i, shard in enumerate(plan, 1):
+                print(f"{output} shard {i}: {len(shard)} files, estimated {sum(weights[p] for p in shard):.1f}s", file=sys.stderr)
+            print(output + "=" + json.dumps({"shards": plan, "weights": weights}, separators=(",", ":")))
+        print(f"Partition totals: {len(files)} ordinary, {len(renderer)} renderer, {len(real_driver)} real-driver", file=sys.stderr)
+    elif command in ("run", "run-real-driver"):
+        count = SHARDS if command == "run" else REAL_DRIVER_SHARDS
+        if command == "run-real-driver":
+            files = real_driver
+        payload = json.loads(os.environ["SHARD_PLAN" if command == "run" else "REAL_DRIVER_SHARD_PLAN"])
         plan, weights = payload["shards"], payload["weights"]
-        validate(plan, files)
+        validate(plan, files, count)
         if set(weights) != set(files) or any(positive(value) is None for value in weights.values()):
             raise ValueError("Invalid shard timing weights")
         index = int(sys.argv[2])
-        if len(sys.argv) != 4 or not 1 <= index <= SHARDS:
+        if len(sys.argv) != 4 or not 1 <= index <= count:
             raise ValueError("Expected a shard index and JUnit destination")
         shard = plan[index - 1]
         cpus = available_cpus()
         workers = worker_count(shard, cpus)
         destination = sys.argv[3]
-        print(f"Running {len(shard)} files in shard {index}/{SHARDS} with {workers} worker(s) on {cpus} available CPUs", flush=True)
+        print(f"Running {len(shard)} files in shard {index}/{count} with {workers} worker(s) on {cpus} available CPUs", flush=True)
         if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(summary, "a", encoding="utf-8") as output:
-                print(f"### Pest shard {index}/{SHARDS}\n\n- Workers: {workers} (auto-detected from {cpus} available CPUs)", file=output)
+                print(f"### Pest shard {index}/{count}\n\n- Workers: {workers} (auto-detected from {cpus} available CPUs)", file=output)
         if workers > 1:
             sys.exit(run_workers(shard, weights, workers, destination))
         args = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
@@ -472,6 +506,7 @@ def main():
             write_worker_metrics(destination, [measured])
             sys.exit(measured["exit_code"])
     elif command == "collect":
+        files = sorted(files + real_driver)
         timings = collect_reports(sys.argv[2], files)
         Path(sys.argv[3]).write_text(json.dumps(timings, indent=2) + "\n")
         print(f"Collected measured durations for {len(timings)}/{len(files)} files")
