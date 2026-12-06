@@ -10,7 +10,6 @@
             "App\\Features\\Events\\Actions\\Authoring\\PersistEventAuthoringAction",
             "App\\Features\\Events\\Actions\\Authoring\\GenerateEventSlugAction",
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-            "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
             "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
             "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction",
             "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
@@ -51,12 +50,6 @@
             "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
         ],
         "table:event_locations": [
-            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-        ],
-        "table:event_time_expressions": [
-            "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
             "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
             "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
@@ -153,6 +146,7 @@
         "table:seat_sections",
         "table:seats",
         "table:ticket_ticket_type_seating_options",
-        "table:event_taxonomies"
+        "table:event_taxonomies",
+        "table:event_time_expressions"
     ]
 }

@@ -6,7 +6,9 @@ namespace App\Features\Events\Actions\Submission;
 
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
+use AIArmada\Events\Data\EventTimeExpressionWrite;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -31,6 +33,7 @@ final readonly class PersistSessionSubmissionAction
         private EventAuthoring $authoring,
         private SyncEventLanguagesAction $syncLanguages,
         private SubmissionRelationSync $relationSync,
+        private SyncEventTimeExpressionAction $timeExpressions,
     ) {}
 
     /**
@@ -146,15 +149,14 @@ final readonly class PersistSessionSubmissionAction
 
         if ($submission->prayerTime instanceof EventPrayerTime && ! $submission->prayerTime->isCustomTime()) {
             $offset = $submission->prayerOffset ?? 5;
-            $session->timeExpressions()->create($scope + [
-                'time_mode' => 'prayer_relative',
-                'anchor_type' => 'prayer',
-                'anchor_code' => $submission->prayerReference,
-                'relation' => $offset < 0 ? 'before' : 'after',
-                'offset_minutes' => abs($offset),
-                'display_label' => $submission->prayerDisplayText,
-                'resolver_class' => (string) config('events.time_expressions.resolver'),
-                'metadata' => [
+            $this->timeExpressions->handle($session, 'prayer', new EventTimeExpressionWrite(
+                timeMode: 'prayer_relative',
+                anchorCode: $submission->prayerReference,
+                relation: $offset < 0 ? 'before' : 'after',
+                offsetMinutes: abs($offset),
+                displayLabel: $submission->prayerDisplayText,
+                resolverClass: (string) config('events.time_expressions.resolver'),
+                metadata: [
                     'prayer' => array_filter([
                         'source' => $submission->prayerSource ?? HardcodedPrayerFallback::SOURCE,
                         'fetched_at' => $submission->prayerFetchedAt ?? now()->toIso8601String(),
@@ -167,9 +169,8 @@ final readonly class PersistSessionSubmissionAction
                         'institution_id' => $submission->targetInstitutionId,
                     ], static fn (mixed $value): bool => $value !== null),
                 ],
-                'resolved_starts_at' => $submission->startsAt,
-                'resolved_at' => now(),
-            ]);
+                resolvedStartsAt: $submission->startsAt,
+            ));
         }
 
         if (($state['event_format'] ?? EventFormat::InPerson->value) === EventFormat::Online->value) {

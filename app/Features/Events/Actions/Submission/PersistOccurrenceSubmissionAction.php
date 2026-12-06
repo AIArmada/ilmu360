@@ -7,10 +7,11 @@ namespace App\Features\Events\Actions\Submission;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\Events\Data\EventTimeExpressionWrite;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
-use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
 use AIArmada\Events\Platform\EventContentNormalizer;
@@ -31,6 +32,7 @@ final readonly class PersistOccurrenceSubmissionAction
         private SyncEventLanguagesAction $syncLanguages,
         private EventContentNormalizer $contentNormalizer,
         private SubmissionRelationSync $relationSync,
+        private SyncEventTimeExpressionAction $timeExpressions,
     ) {}
 
     /**
@@ -177,7 +179,7 @@ final readonly class PersistOccurrenceSubmissionAction
             'is_child_friendly' => $state['children_allowed'] ?? true,
         ]);
 
-        $this->persistPrayerExpression($scope, $submission);
+        $this->persistPrayerExpression($occurrence, $submission);
 
         if (($state['event_format'] ?? EventFormat::InPerson->value) !== EventFormat::Online->value) {
             $this->persistOccurrenceLocations($scope, $submission);
@@ -205,10 +207,7 @@ final readonly class PersistOccurrenceSubmissionAction
         $this->relationSync->syncOccurrenceReferences($event, $occurrence, $state['references'] ?? null);
     }
 
-    /**
-     * @param  array<string, mixed>  $scope
-     */
-    private function persistPrayerExpression(array $scope, ValidatedEventSubmission $submission): void
+    private function persistPrayerExpression(EventOccurrence $occurrence, ValidatedEventSubmission $submission): void
     {
         $prayerTime = $submission->prayerTime;
 
@@ -235,18 +234,16 @@ final readonly class PersistOccurrenceSubmissionAction
             ], static fn (mixed $value): bool => $value !== null),
         ];
 
-        EventTimeExpression::query()->create($scope + [
-            'time_mode' => 'prayer_relative',
-            'anchor_type' => 'prayer',
-            'anchor_code' => $submission->prayerReference,
-            'relation' => $offset < 0 ? 'before' : 'after',
-            'offset_minutes' => abs($offset),
-            'display_label' => $submission->prayerDisplayText,
-            'resolver_class' => (string) config('events.time_expressions.resolver'),
-            'metadata' => $expressionMetadata,
-            'resolved_starts_at' => $submission->startsAt,
-            'resolved_at' => now(),
-        ]);
+        $this->timeExpressions->handle($occurrence, 'prayer', new EventTimeExpressionWrite(
+            timeMode: 'prayer_relative',
+            anchorCode: $submission->prayerReference,
+            relation: $offset < 0 ? 'before' : 'after',
+            offsetMinutes: abs($offset),
+            displayLabel: $submission->prayerDisplayText,
+            resolverClass: (string) config('events.time_expressions.resolver'),
+            resolvedStartsAt: $submission->startsAt,
+            metadata: $expressionMetadata,
+        ));
     }
 
     /**
