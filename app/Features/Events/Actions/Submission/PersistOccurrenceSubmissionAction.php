@@ -13,8 +13,8 @@ use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
-use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
+use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction;
+use AIArmada\Events\Features\Venues\Api\EventLocationSelection;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
@@ -35,6 +35,7 @@ final readonly class PersistOccurrenceSubmissionAction
         private SubmissionRelationSync $relationSync,
         private SyncEventTimeExpressionAction $timeExpressions,
         private SyncEventScopeContentAction $content,
+        private SyncEventLocationsAction $locations,
     ) {}
 
     /**
@@ -141,11 +142,6 @@ final readonly class PersistOccurrenceSubmissionAction
         ValidatedEventSubmission $submission,
     ): void {
         $state = $submission->state;
-        $scope = [
-            'event_id' => $event->getKey(),
-            'event_occurrence_id' => $occurrence->getKey(),
-            'event_session_id' => null,
-        ];
 
         $links = [];
 
@@ -169,7 +165,7 @@ final readonly class PersistOccurrenceSubmissionAction
         $this->persistPrayerExpression($occurrence, $submission);
 
         if (($state['event_format'] ?? EventFormat::InPerson->value) !== EventFormat::Online->value) {
-            $this->persistOccurrenceLocations($scope, $submission);
+            $this->persistOccurrenceLocations($occurrence, $submission);
         }
 
         $this->authoring->syncOccurrenceKeyPeople(
@@ -233,40 +229,21 @@ final readonly class PersistOccurrenceSubmissionAction
         ));
     }
 
-    /**
-     * @param  array<string, mixed>  $scope
-     */
-    private function persistOccurrenceLocations(
-        array $scope,
-        ValidatedEventSubmission $submission,
-    ): void {
+    private function persistOccurrenceLocations(EventOccurrence $occurrence, ValidatedEventSubmission $submission): void
+    {
         $spaceIds = is_array($submission->state['space_ids'] ?? null)
-            ? array_values(array_filter($submission->state['space_ids'], is_string(...)))
+            ? array_values(array_unique(array_filter($submission->state['space_ids'], is_string(...))))
             : [];
         $institution = $submission->targetInstitutionId === null
             ? null
-            : EventModel::query('institution')->find($submission->targetInstitutionId);
-        $spaces = EventModel::query('space')->whereKey($spaceIds)->get(['id', 'name', 'space_type'])->keyBy('id');
-        $spaceTypeIds = VenueSpaceType::query()
-            ->whereIn('code', $spaces->pluck('space_type')->filter()->unique())
-            ->pluck('id', 'code');
-        $locationIds = $spaceIds === [] ? [null] : $spaceIds;
+            : EventModel::query('institution')->findOrFail($submission->targetInstitutionId);
 
-        foreach ($locationIds as $order => $spaceId) {
-            $space = $spaces->get($spaceId);
-            EventLocation::query()->create($scope + [
-                'location_role' => $order === 0 ? 'primary' : 'additional',
-                'locationable_type' => $institution?->getMorphClass(),
-                'locationable_id' => $institution?->getKey(),
-                'venue_id' => $submission->targetVenueId,
-                'venue_space_id' => $spaceId,
-                'venue_space_type_id' => $space === null ? null : $spaceTypeIds->get($space->space_type),
-                'space_name_snapshot' => $space?->name,
-                'visibility' => 'public',
-                'status' => 'active',
-                'sort_order' => $order,
-            ]);
-        }
+        $selections = array_map(
+            static fn (?string $spaceId): EventLocationSelection => new EventLocationSelection($submission->targetVenueId, $spaceId),
+            $spaceIds === [] ? [null] : $spaceIds,
+        );
+
+        $this->locations->syncScope($occurrence, $selections, $institution);
     }
 
     private function enumValue(mixed $value): mixed

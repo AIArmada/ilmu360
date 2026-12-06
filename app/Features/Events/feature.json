@@ -46,13 +46,7 @@
         ],
         "table:event_references": [
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction",
-            "App\\Features\\Events\\Actions\\Submission\\SubmissionRelationSync",
             "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
-        ],
-        "table:event_locations": [
-            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
         ],
         "table:event_access_policies": [
             "App\\Features\\Events\\Actions\\Authoring\\CreateInitialEventAccessPolicyAction",
@@ -132,6 +126,7 @@
         "table:event_time_expressions",
         "table:event_links",
         "table:event_audiences",
-        "table:event_audience_profiles"
+        "table:event_audience_profiles",
+        "table:event_locations"
     ]
 }

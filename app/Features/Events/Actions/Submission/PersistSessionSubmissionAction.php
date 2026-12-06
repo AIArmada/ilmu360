@@ -15,8 +15,8 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
-use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
+use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction;
+use AIArmada\Events\Features\Venues\Api\EventLocationSelection;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\EventAuthoring;
@@ -37,6 +37,7 @@ final readonly class PersistSessionSubmissionAction
         private SubmissionRelationSync $relationSync,
         private SyncEventTimeExpressionAction $timeExpressions,
         private SyncEventScopeContentAction $content,
+        private SyncEventLocationsAction $locations,
         private CreateScopedEventSubmissionAction $submissions,
     ) {}
 
@@ -117,7 +118,6 @@ final readonly class PersistSessionSubmissionAction
     private function persistSessionDetails(EventSession $session, ValidatedEventSubmission $submission): void
     {
         $state = $submission->state;
-        $scope = ['event_id' => $session->event_id, 'event_occurrence_id' => $session->event_occurrence_id];
 
         $links = [];
 
@@ -168,28 +168,18 @@ final readonly class PersistSessionSubmissionAction
             return;
         }
 
-        $institution = $submission->targetInstitutionId === null ? null : EventModel::query('institution')->find($submission->targetInstitutionId);
-        $spaceIds = $state['space_ids'] ?? [];
-        $spaces = EventModel::query('space')->whereKey($spaceIds)->get(['id', 'name', 'space_type'])->keyBy('id');
-        $spaceTypeIds = VenueSpaceType::query()->whereIn('code', $spaces->pluck('space_type')->filter()->unique())->pluck('id', 'code');
-        $locationIds = $spaceIds === [] ? [null] : $spaceIds;
+        $institution = $submission->targetInstitutionId === null
+            ? null
+            : EventModel::query('institution')->findOrFail($submission->targetInstitutionId);
+        $spaceIds = is_array($state['space_ids'] ?? null)
+            ? array_values(array_unique(array_filter($state['space_ids'], is_string(...))))
+            : [];
+        $selections = array_map(
+            static fn (?string $spaceId): EventLocationSelection => new EventLocationSelection($submission->targetVenueId, $spaceId),
+            $spaceIds === [] ? [null] : $spaceIds,
+        );
 
-        foreach ($locationIds as $order => $spaceId) {
-            $space = $spaces->get($spaceId);
-            EventLocation::query()->create($scope + [
-                'event_session_id' => $session->getKey(),
-                'location_role' => $order === 0 ? 'primary' : 'additional',
-                'locationable_type' => $institution?->getMorphClass(),
-                'locationable_id' => $institution?->getKey(),
-                'venue_id' => $submission->targetVenueId,
-                'venue_space_id' => $spaceId,
-                'venue_space_type_id' => $space === null ? null : $spaceTypeIds->get($space->space_type),
-                'space_name_snapshot' => $space?->name,
-                'visibility' => 'public',
-                'status' => 'active',
-                'sort_order' => $order,
-            ]);
-        }
+        $this->locations->syncScope($session, $selections, $institution);
     }
 
     /**
