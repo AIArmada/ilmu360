@@ -80,7 +80,7 @@ runs:
       if: inputs.install-dependencies == 'true'
       shell: bash
       run: |
-        jq -e '[(.packages + ."packages-dev")[] | select((.dist.url // "") | contains("packages.filamentphp.com")) | .name] | all(. == "filament/blueprint")' composer.lock
+        jq -e '[(.packages + ."packages-dev")[] | select([.dist.url, .source.url] | any((. // "") | contains("packages.filamentphp.com"))) | .name] | all(. == "filament/blueprint")' composer.lock
 
     - name: Restore installed Composer dependencies
       if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
@@ -123,7 +123,13 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
-      run: composer config --global github-oauth.github.com "$GITHUB_TOKEN"
+        COMPOSER_AUTH: ${{ inputs.composer-auth }}
+      run: |
+        if ! jq -e 'type == "object" and length > 0' <<< "$COMPOSER_AUTH" > /dev/null 2>&1; then
+          echo 'Composer authentication JSON is missing or invalid' >&2
+          exit 1
+        fi
+        composer config --global github-oauth.github.com "$GITHUB_TOKEN"
 
     - name: Install Composer dependencies
       if: inputs.install-dependencies == 'true' && steps.vendor-cache.outputs.cache-hit != 'true' && (inputs.download-only != 'true' || steps.warm-cache.outputs.cache-hit != 'true')
@@ -147,22 +153,34 @@ runs:
         done
         exit 1
 
-    - name: Reinstall licensed dependency on vendor cache hit
+    - name: Restore licensed dependency on vendor cache hit
       if: inputs.install-dependencies == 'true' && inputs.download-only != 'true' && steps.vendor-cache.outputs.cache-hit == 'true'
       shell: bash
       env:
         COMPOSER_AUTH: ${{ inputs.composer-auth }}
         COMPOSER_MAX_PARALLEL_HTTP: 4
       run: |
+        if [[ ! -f vendor/filament/blueprint/composer.json && -f vendor/composer/installed.json ]]; then
+          metadata=vendor/composer/installed.json
+          jq '.packages |= map(select(.name != "filament/blueprint"))' "$metadata" > "$metadata.tmp"
+          mv "$metadata.tmp" "$metadata"
+        fi
         for attempt in 1 2 3; do
-          if composer reinstall filament/blueprint --prefer-dist --no-interaction --no-progress --no-scripts; then
+          if composer install --prefer-dist --no-interaction --no-progress --no-scripts; then
             exit 0
           fi
           if [[ "$attempt" -lt 3 ]]; then
-            sleep $((attempt * 15))
+            sleep $((attempt * 15 + RANDOM % 10))
           fi
         done
         exit 1
+
+    - name: Verify licensed dependency was installed
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
+      shell: bash
+      run: |
+        test -f vendor/filament/blueprint/composer.json
+        composer show filament/blueprint --no-interaction > /dev/null
 
     - name: Remove licensed archives before shared cache save
       if: inputs.install-dependencies == 'true' && inputs.cache-mode == 'read-write' && steps.vendor-cache.outputs.cache-hit != 'true' && steps.warm-cache.outputs.cache-hit != 'true'
