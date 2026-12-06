@@ -54,6 +54,12 @@ jobs:
           git grep -n -i -E "['\"](sqlite|mysql|mariadb|sqlsrv)['\"]|pdo_(sqlite|mysql|sqlsrv)" -- app bootstrap config database tests routes tools resources || status=$?
           test "$status" -eq 1
 
+      - name: Reject database dialect dispatch in application SQL
+        run: |
+          status=0
+          git grep -n -i -E 'getDriverName[[:space:]]*\(|(SQLite|MySql|MariaDb|SqlServer)(Connection|Grammar|Processor)|\b(json_each|json_extract|strftime)[[:space:]]*\(' -- app bootstrap config database routes tools ':(exclude)database/migrations/0001_01_00_000000_enable_postgresql_extensions.php' || status=$?
+          test "$status" -eq 1
+
       - name: Resolve test execution scope
         id: execution
         env:
