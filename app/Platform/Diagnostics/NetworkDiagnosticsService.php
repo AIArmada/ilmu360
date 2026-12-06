@@ -577,6 +577,7 @@ class NetworkDiagnosticsService
         if (isset($parsedUrl['driver']) && $parsedUrl['driver'] !== 'pgsql') {
             $driver = $parsedUrl['driver'];
         }
+
         $host = $this->nullableString($connection['host'] ?? null) ?? ($parsedUrl['host'] ?? null);
         $port = $this->nullableInt($connection['port'] ?? null) ?? ($parsedUrl['port'] ?? null) ?? $this->defaultPort($driver);
         $database = $this->nullableString($connection['database'] ?? null) ?? ($parsedUrl['database'] ?? null);

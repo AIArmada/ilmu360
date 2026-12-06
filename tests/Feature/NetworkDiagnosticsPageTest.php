@@ -173,6 +173,29 @@ ENV
     }
 });
 
+it('rejects unsupported candidate database drivers and URL schemes before probing', function (?string $driver, ?string $url): void {
+    setNetworkDiagnosticsEnv([
+        'NETWORK_DIAGNOSTICS_SAMPLE_COUNT' => '1',
+        'NETWORK_DIAGNOSTICS_TARGET_DB_DRIVER' => $driver,
+        'NETWORK_DIAGNOSTICS_TARGET_DB_URL' => $url,
+        'NETWORK_DIAGNOSTICS_TARGET_DB_HOST' => 'unreachable.invalid',
+        'NETWORK_DIAGNOSTICS_TARGET_DB_DATABASE' => 'candidate',
+    ]);
+
+    $report = app(NetworkDiagnosticsService::class)->run();
+    $target = $report['target_database'];
+
+    expect($target)->not->toBeNull()
+        ->and($target['errors'])->toBe(['Unsupported database driver [unsupported].'])
+        ->and($target['resolved_ips'])->toBe([])
+        ->and($target['tcp_metric'])->toBeNull()
+        ->and($target['connect_metric']['success_count'])->toBe(0)
+        ->and($target['query_metric']['success_count'])->toBe(0);
+})->with([
+    'unsupported driver' => ['unsupported', null],
+    'unsupported URL with pgsql driver' => ['pgsql', 'unsupported://unreachable.invalid/candidate'],
+]);
+
 function setNetworkDiagnosticsEnv(array $values): void
 {
     foreach ($values as $key => $value) {

@@ -60,6 +60,8 @@ The application is being rebranded to **ilmu360°** (ilmu360 with a degree sign 
 
 # Database Guidelines
 
+- **PostgreSQL 19 only**: no alternative database drivers, compatibility branches, or alternate-engine test fixtures.
+
 - **Primary keys**: `uuid('id')->primary()`. **Foreign keys**: `foreignUuid('col')` only — UUIDs end-to-end, no integer geography FKs.
 - **Geography**: package addressing storage only — `country_id`, `state_id`, `city_id` plus role-based `address_area_assignments` (see `.ai/guidelines/addressing.blade.php`).
 - **Never** database foreign-key constraints or referential cascades; enforce reference integrity in application logic (models/actions/services). Unique indexes, including PostgreSQL partial unique indexes, are permitted for business uniqueness.
