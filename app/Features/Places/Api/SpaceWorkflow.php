@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\Places\Api;
 
-use Illuminate\Contracts\Auth\Authenticatable;
-
 /**
  * Space admin and lifecycle workflow boundary.
  *
@@ -19,7 +17,7 @@ interface SpaceWorkflow
      *
      * @param  array<string, mixed>  $payload
      */
-    public function saveFromAdmin(array $payload, ?Authenticatable $actor, ?string $spaceId = null): string;
+    public function saveFromAdmin(array $payload, string $actorId, ?string $spaceId = null): string;
 
     /**
      * Delete spaces through the owning feature; returns the deleted count.
@@ -28,5 +26,5 @@ interface SpaceWorkflow
      *
      * @param  list<string>  $spaceIds
      */
-    public function delete(array $spaceIds, ?Authenticatable $actor): int;
+    public function delete(array $spaceIds, string $actorId): int;
 }

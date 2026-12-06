@@ -70,7 +70,7 @@ class SpacesTable
                                 array_values($records
                                     ->map(static fn (Model $space): string => (string) $space->getKey())
                                     ->all()),
-                                Filament::auth()->user(),
+                                (string) Filament::auth()->id(),
                             );
 
                             $action->success();

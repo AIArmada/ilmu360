@@ -33,7 +33,7 @@ final readonly class SaveSpaceAction
      */
     public function handle(?Authenticatable $actor, array $data, ?Model $space = null): Model
     {
-        if ($actor === null) {
+        if (! $actor instanceof Authenticatable) {
             throw new AuthorizationException;
         }
 
@@ -75,7 +75,6 @@ final readonly class SaveSpaceAction
                     'venue_id' => __('Detach institution links before assigning the space to a venue.'),
                 ]);
             }
-
         }
 
         if (

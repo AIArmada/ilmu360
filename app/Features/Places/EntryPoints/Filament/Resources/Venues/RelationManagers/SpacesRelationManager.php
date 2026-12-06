@@ -46,7 +46,7 @@ final class SpacesRelationManager extends RelationManager
                         $spaceId = app(SpaceWorkflow::class)->saveFromAdmin([
                             ...$data,
                             'venue_id' => (string) $this->getOwnerRecord()->getKey(),
-                        ], Filament::auth()->user());
+                        ], (string) Filament::auth()->id());
 
                         return Space::query()->findOrFail($spaceId);
                     }),
@@ -54,13 +54,13 @@ final class SpacesRelationManager extends RelationManager
             ->recordActions([
                 EditAction::make()
                     ->using(function (array $data, Space $record): Space {
-                        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, Filament::auth()->user(), (string) $record->getKey());
+                        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, (string) Filament::auth()->id(), (string) $record->getKey());
 
                         return Space::query()->findOrFail($spaceId);
                     }),
                 DeleteAction::make()
                     ->action(function (DeleteAction $action, Space $record): void {
-                        app(SpaceWorkflow::class)->delete([(string) $record->getKey()], Filament::auth()->user());
+                        app(SpaceWorkflow::class)->delete([(string) $record->getKey()], (string) Filament::auth()->id());
 
                         $action->success();
                     }),

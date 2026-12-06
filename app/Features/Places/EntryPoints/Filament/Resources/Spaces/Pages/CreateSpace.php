@@ -22,7 +22,7 @@ class CreateSpace extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, Filament::auth()->user());
+        $spaceId = app(SpaceWorkflow::class)->saveFromAdmin($data, (string) Filament::auth()->id());
 
         return Space::query()->findOrFail($spaceId);
     }
