@@ -86,6 +86,15 @@ final readonly class MembershipAccountStateAction
     public function restore(string $accountId, array $snapshot): void
     {
         DB::transaction(function () use ($accountId, $snapshot): void {
+            $accountClass = MorphModelResolver::resolve('user');
+            if ((new $accountClass)->getConnection() !== DB::connection()) {
+                throw new RuntimeException('Membership restoration requires a shared database connection.');
+            }
+
+            if (! Str::isUuid($accountId) || $accountClass::query()->whereKey($accountId)->lockForUpdate()->first() === null) {
+                throw new RuntimeException('Membership restoration account no longer exists.');
+            }
+
             foreach (self::MEMBER_TABLES as $table => $subjectKey) {
                 $rows = $this->validatedMembershipRows($table, $subjectKey, $accountId, $snapshot[$table] ?? []);
 

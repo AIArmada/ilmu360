@@ -121,3 +121,21 @@ it('rejects conflicting membership restoration without undoing a current role', 
         ->toThrow(RuntimeException::class, 'Membership role changed after the account was deleted.')
         ->and(DB::table('institution_members')->where('institution_id', $institution->getKey())->where('user_id', $user->getKey())->value('role'))->toBe('editor');
 });
+
+it('rejects standalone membership restoration when the account no longer exists', function (): void {
+    $user = User::factory()->create();
+    $institution = Institution::factory()->create();
+    addTestMember($institution, $user, 'viewer');
+    $application = MembershipApplication::factory()->for($institution, 'subject')->create([
+        'applicant_id' => $user->getKey(),
+        'status' => 'pending',
+    ]);
+    $state = app(MembershipAccountStateAction::class);
+    $accountId = (string) $user->getKey();
+    $snapshot = $state->snapshot($accountId);
+    $user->delete();
+
+    expect(fn () => $state->restore($accountId, $snapshot))->toThrow(RuntimeException::class, 'Membership restoration account no longer exists.')
+        ->and(DB::table('institution_members')->where('institution_id', $institution->getKey())->where('user_id', $accountId)->exists())->toBeFalse()
+        ->and($application->fresh()->applicant_id)->toBeNull();
+});
