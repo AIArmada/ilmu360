@@ -11,7 +11,6 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Queries\VenueDirectoryQuery;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
@@ -194,7 +193,7 @@ it('normalizes stored spatial filters and rejects invalid values through the fil
 });
 
 it('ranks nearby events by exact distance without replacing an explicit venue with its institution', function (): void {
-    if (DB::connection()->getDriverName() !== 'pgsql' || ! Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location')) {
+    if (! Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location')) {
         $this->markTestSkipped('Requires a migrated PostGIS geography column.');
     }
 

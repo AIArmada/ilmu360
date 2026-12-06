@@ -619,8 +619,8 @@ class NetworkDiagnosticsService
 
         $parts = parse_url($url);
 
-        if (! is_array($parts)) {
-            return [];
+        if (! is_array($parts) || ! isset($parts['scheme'])) {
+            return ['driver' => 'invalid-url'];
         }
 
         $query = [];
@@ -657,6 +657,10 @@ class NetworkDiagnosticsService
     protected function connectionValidationError(array $connection): ?string
     {
         $driver = $connection['driver'];
+
+        if ($driver === 'invalid-url') {
+            return 'Database URL must include a valid PostgreSQL scheme.';
+        }
 
         if (! is_string($driver) || $driver === '') {
             return 'Database driver is missing. Check the connection settings in the active environment.';

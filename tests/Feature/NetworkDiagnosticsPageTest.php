@@ -173,7 +173,7 @@ ENV
     }
 });
 
-it('rejects unsupported candidate database drivers and URL schemes before probing', function (?string $driver, ?string $url): void {
+it('rejects unsupported candidate database drivers and URL schemes before probing', function (?string $driver, ?string $url, string $error): void {
     setNetworkDiagnosticsEnv([
         'NETWORK_DIAGNOSTICS_SAMPLE_COUNT' => '1',
         'NETWORK_DIAGNOSTICS_TARGET_DB_DRIVER' => $driver,
@@ -186,14 +186,16 @@ it('rejects unsupported candidate database drivers and URL schemes before probin
     $target = $report['target_database'];
 
     expect($target)->not->toBeNull()
-        ->and($target['errors'])->toBe(['Unsupported database driver [unsupported].'])
+        ->and($target['errors'])->toBe([$error])
         ->and($target['resolved_ips'])->toBeEmpty()
         ->and($target['tcp_metric'])->toBeNull()
         ->and($target['connect_metric']['success_count'])->toBe(0)
         ->and($target['query_metric']['success_count'])->toBe(0);
 })->with([
-    'unsupported driver' => ['unsupported', null],
-    'unsupported URL with pgsql driver' => ['pgsql', 'unsupported://unreachable.invalid/candidate'],
+    'unsupported driver' => ['unsupported', null, 'Unsupported database driver [unsupported].'],
+    'unsupported URL with pgsql driver' => ['pgsql', 'unsupported://unreachable.invalid/candidate', 'Unsupported database driver [unsupported].'],
+    'schemeless URL with pgsql driver' => ['pgsql', '/tmp/foo.db', 'Database URL must include a valid PostgreSQL scheme.'],
+    'malformed URL with pgsql driver' => ['pgsql', 'postgresql://host:99999/candidate', 'Database URL must include a valid PostgreSQL scheme.'],
 ]);
 
 function setNetworkDiagnosticsEnv(array $values): void
