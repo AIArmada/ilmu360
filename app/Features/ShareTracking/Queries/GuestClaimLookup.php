@@ -6,6 +6,7 @@ namespace App\Features\ShareTracking\Queries;
 
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\GuestClaims;
 use App\Features\ShareTracking\Api\GuestClaimSnapshot;
 use App\Features\ShareTracking\Services\ShareProfileScope;
@@ -27,8 +28,9 @@ final readonly class GuestClaimLookup implements GuestClaims
         }
 
         if ($lockAffiliate) {
-            Affiliate::query()->withoutOwnerScope()
-                ->whereKey($affiliateId)->lockForUpdate()->first();
+            if (! $this->lockMarkedGuestAffiliate($affiliateId)) {
+                return null;
+            }
         }
 
         $claim = ShareProfileScope::guestClaims()
@@ -76,11 +78,13 @@ final readonly class GuestClaimLookup implements GuestClaims
             return false;
         }
 
-        $affiliate = Affiliate::query()
-            ->withoutOwnerScope()
+        $affiliate = OwnerContext::withOwner(null, static fn (): ?Affiliate => Affiliate::query()
+            ->globalOnly()
             ->whereKey($affiliateId)
+            ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
+            ->where('metadata->'.ShareTrackingProfile::KIND_KEY, ShareTrackingProfile::KIND_GUEST)
             ->lockForUpdate()
-            ->first();
+            ->first());
 
         return ShareTrackingProfile::isMarkedGuest($affiliate);
     }

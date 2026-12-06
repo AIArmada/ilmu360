@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Models\DonationBank;
 use App\Features\DonationChannels\Models\DonationChannel;
@@ -22,7 +23,6 @@ use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\Reports\Models\Report;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\ShareTracking\Models\ShareBrowserSelection;
 use App\Features\ShareTracking\Models\ShareEffectReceipt;
 use App\Features\ShareTracking\Models\ShareOutcomeCorrection;
@@ -68,7 +68,7 @@ it('resolves application factories for Commerce model subclasses', function (): 
         ->and(EventCheckin::factory())->toBeInstanceOf(EventCheckinFactory::class)
         ->and(Registration::factory())->toBeInstanceOf(RegistrationFactory::class)
         ->and(Report::factory())->toBeInstanceOf(ReportFactory::class)
-        ->and(SavedSearch::factory())->toBeInstanceOf(SavedSearchFactory::class);
+        ->and(SavedSearchFactory::new()->modelName())->toBe(SavedSearch::class);
 });
 
 it('resolves model and factory classes for standalone model attributes', function (): void {

@@ -3,10 +3,8 @@
 namespace App\Features\Communications\Support\Normalization;
 
 use AIArmada\Communications\Enums\NotificationFamily as PkgFamily;
-use AIArmada\Communications\Enums\NotificationPriority as PkgPriority;
 use AIArmada\Communications\Enums\NotificationTrigger as PkgTrigger;
 use App\Features\Communications\Api\NotificationFamily as AppFamily;
-use App\Features\Communications\Api\NotificationPriority as AppPriority;
 use App\Features\Communications\Api\NotificationTrigger as AppTrigger;
 
 final readonly class EnumMapper
@@ -54,16 +52,6 @@ final readonly class EnumMapper
         };
     }
 
-    public static function toPkgPriority(AppPriority $priority): PkgPriority
-    {
-        return match ($priority) {
-            AppPriority::Low => PkgPriority::Low,
-            AppPriority::Medium => PkgPriority::Normal,
-            AppPriority::High => PkgPriority::High,
-            AppPriority::Urgent => PkgPriority::Urgent,
-        };
-    }
-
     public static function toAppFamily(PkgFamily $family): ?AppFamily
     {
         return match ($family) {
@@ -75,16 +63,6 @@ final readonly class EnumMapper
             PkgFamily::SystemAnnouncement => AppFamily::SubmissionWorkflow,
             PkgFamily::DigestWeekly => AppFamily::Sharing,
             default => null,
-        };
-    }
-
-    public static function toAppPriority(PkgPriority $priority): AppPriority
-    {
-        return match ($priority) {
-            PkgPriority::Low => AppPriority::Low,
-            PkgPriority::Normal => AppPriority::Medium,
-            PkgPriority::High => AppPriority::High,
-            PkgPriority::Urgent => AppPriority::Urgent,
         };
     }
 }

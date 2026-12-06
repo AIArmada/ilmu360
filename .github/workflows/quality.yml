@@ -444,7 +444,7 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           docker exec "$POSTGRES_CONTAINER" createdb -U postgres extraction_schema_test
-          DB_DATABASE=extraction_schema_test php artisan migrate --force --no-interaction
+          DB_DATABASE=extraction_schema_test php artisan migrate:fresh --seed --force --no-interaction
           owner_role=$(DB_DATABASE=extraction_schema_test php <<'PHP'
           <?php require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo \AIArmada\Membership\Enums\MemberRole::Owner->spatieRoleName();
           PHP

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Api\SpeakerStatus;
 use App\Features\Persons\Models\Person;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use Illuminate\Database\Seeder;
@@ -1549,7 +1549,7 @@ class ReferenceSeeder extends Seeder
             'title' => 'Sunting Idaman Penuntut - Pada Menghuraikan Yang Kusut (Ilmu Fiqah)',
             'slug' => 'sunting-idaman-penuntut-pada-menghuraikan-yang-kusut-ilmu-fiqah',
             'parent_reference_id' => '019d477a-623c-7225-95db-a665a368fc61',
-            'part_type' => 'jilid',
+            'part_type' => 'volume',
             'part_number' => '1',
             'part_label' => 'Bahagian Ibadat - Penggal Yang Pertama',
             'created_at' => '2026-05-03 11:52:24',
@@ -1948,7 +1948,7 @@ class ReferenceSeeder extends Seeder
     private function buildReferenceParts(array $row): array
     {
         $type = ReferencePartType::tryFrom(mb_strtolower(trim((string) ($row['part_type'] ?? ''))))
-            ?? ReferencePartType::Jilid;
+            ?? ReferencePartType::Volume;
 
         return [[
             'type' => $type->value,

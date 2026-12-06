@@ -3,10 +3,12 @@
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Contacting\Enums\SocialPlatform;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Engagement\Api\EventEngagement;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventSchedulePageData;
 use App\Features\Events\Models\Event;
@@ -14,13 +16,11 @@ use App\Features\Inspirations\Models\Inspiration;
 use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\EntryPoints\Filament\Resources\Institutions\InstitutionResource;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Features\ShareTracking\Api\ShareTrackingContract;
 use App\Models\User;
@@ -391,7 +391,7 @@ it('renders institution event cards with localized prayer timing stacked person 
             ->create([
                 'status' => 'approved',
                 'visibility' => EventVisibility::Public,
-                'delivery_mode' => EventFormat::Physical,
+                'delivery_mode' => EventFormat::InPerson,
                 'starts_at' => now()->addDays(3)->setTime(18, 45),
                 'title' => 'Kuliah Maghrib Institusi',
                 'timing_mode' => TimingMode::PrayerRelative,
@@ -944,7 +944,7 @@ it('hides event card locations on the institution event list but keeps them on t
         ->create([
             'status' => 'approved',
             'visibility' => EventVisibility::Public,
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'default_venue_id' => $venue->id,
             'starts_at' => now()->addDay(),
             'title' => 'Kuliah KL',

@@ -2,14 +2,12 @@
 
 namespace App\Features\Places\Models;
 
-use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use AIArmada\Events\Features\Venues\Models\VenueSpace;
 use App\Features\Institutions\Models\Institution;
 use App\Platform\Auditing\AuditsModelChanges;
 use Database\Factories\SpaceFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 
@@ -46,21 +44,6 @@ class Space extends VenueSpace implements AuditableContract
         $state = is_int($count) || $count === null ? $state : $count;
 
         return $factory->state($state);
-    }
-
-    /**
-     * Space facilities through the canonical venue_space_id column.
-     *
-     * The inherited relation leaves the foreign key implicit, which resolves
-     * from this class basename to a nonexistent space_id; pin the canonical
-     * package column explicitly.
-     *
-     * @return HasMany<VenueFacility, $this>
-     */
-    #[\Override]
-    public function facilities(): HasMany
-    {
-        return $this->hasMany(VenueFacility::class, 'venue_space_id');
     }
 
     /**

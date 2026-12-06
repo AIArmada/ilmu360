@@ -1,8 +1,8 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Contributions\Api\ContributionOrganizer;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\SubmissionContextResolver;
 use App\Features\Events\Support\AdminEventFormStateBuilder;

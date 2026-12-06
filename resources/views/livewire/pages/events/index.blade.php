@@ -71,8 +71,8 @@
     $referenceLabels = $this->referenceOptionLabels($selectedReferenceIds);
     $keyPersonRoleLabels = \App\Features\Events\Api\Enums\EventKeyPersonRole::nonSpeakerOptions();
     $eventCategoryLabels = $selectedEventCategories !== [] ? $this->eventCategoryOptions : [];
-    $eventFormatLabels = collect(\App\Features\Events\Api\Enums\EventFormat::cases())
-        ->mapWithKeys(fn (\App\Features\Events\Api\Enums\EventFormat $format): array => [$format->value => $format->getLabel()])
+    $eventFormatLabels = collect(\AIArmada\Events\Data\EventFormat::cases())
+        ->mapWithKeys(fn (\AIArmada\Events\Data\EventFormat $format): array => [$format->value => \App\Features\Events\Api\EventFormatPresenter::label($format)])
         ->all();
     $ageGroupLabels = collect(\App\Features\Events\Api\Enums\EventAgeGroup::cases())
         ->mapWithKeys(fn (\App\Features\Events\Api\Enums\EventAgeGroup $group): array => [$group->value => $group->getLabel()])
@@ -701,11 +701,11 @@
                                         $primaryOccurrence = $scheduleLeaf->occurrence;
                                         $scheduleTitle = $scheduleLeaf->title();
                                         $eventChangeBadgeLabel = $event->public_change_badge_label;
-                                        $eventFormat = $event->delivery_mode instanceof \App\Features\Events\Api\Enums\EventFormat
+                                        $eventFormat = $event->delivery_mode instanceof \AIArmada\Events\Data\EventFormat
                                             ? $event->delivery_mode
-                                            : \App\Features\Events\Api\Enums\EventFormat::tryFrom((string) $event->delivery_mode);
-                                        $formatValue = $eventFormat?->value ?? \App\Features\Events\Api\Enums\EventFormat::Physical->value;
-                                        $formatLabel = $eventFormat?->getLabel() ?? __('Physical');
+                                            : \AIArmada\Events\Data\EventFormat::tryFrom((string) $event->delivery_mode);
+                                        $formatValue = $eventFormat?->value ?? \AIArmada\Events\Data\EventFormat::InPerson->value;
+                                        $formatLabel = \App\Features\Events\Api\EventFormatPresenter::label($eventFormat) ?? __('Physical');
                                         $scheduleLocation = $primaryOccurrence->locations->first()
                                             ?? $scheduleLeaf->sessions->first()?->locations->first()
                                             ?? $event->primaryLocation;
@@ -728,7 +728,7 @@
                                         $locationSecondaryText = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::formatShort($addressModel) ?: null;
 
                                         if ($locationPrimaryText === null && $locationSecondaryText === null) {
-                                            $locationPrimaryText = $formatValue === \App\Features\Events\Api\Enums\EventFormat::Online->value ? __('Online') : __('Location pending');
+                                            $locationPrimaryText = $formatValue === \AIArmada\Events\Data\EventFormat::Online->value ? __('Online') : __('Location pending');
                                         }
 
                                         $cardStart = $scheduleLeaf->startsAt();

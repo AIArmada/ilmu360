@@ -535,7 +535,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      */
     public function reports(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('report'), 'entity');
+        return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
     /**

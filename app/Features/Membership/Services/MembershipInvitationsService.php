@@ -8,25 +8,25 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Membership\Actions\AcceptInvitationAction;
 use AIArmada\Membership\Actions\InviteMemberAction;
 use AIArmada\Membership\Actions\RevokeInvitationAction;
-use AIArmada\Membership\Enums\InvitationStatus;
+use AIArmada\Membership\Data\MembershipIdentity;
 use AIArmada\Membership\Enums\MemberRole;
 use AIArmada\Membership\Exceptions\AlreadyMemberException;
 use AIArmada\Membership\Exceptions\InvalidInvitationException;
 use AIArmada\Membership\Exceptions\PendingApplicationConflictException;
 use AIArmada\Membership\Exceptions\PendingInvitationExistsException;
-use AIArmada\Membership\Models\MembershipInvitation;
-use AIArmada\Membership\Support\InvitationChannelManager;
+use AIArmada\Membership\Queries\MembershipInvitationsQuery;
+use App\Features\Membership\Api\MemberInvitationAccess;
 use App\Features\Membership\Api\MembershipInvitationDetail;
 use App\Features\Membership\Api\MembershipInvitations;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Models\User;
 use App\Platform\Models\MorphModelResolver;
-use Illuminate\Database\Eloquent\Builder;
+use App\Shared\Auth\AccountActor;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use InvalidArgumentException;
 use RuntimeException;
 
 final readonly class MembershipInvitationsService implements MembershipInvitations
@@ -35,89 +35,64 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         private InviteMemberAction $inviteMember,
         private AcceptInvitationAction $acceptInvitation,
         private RevokeInvitationAction $revokeInvitation,
-        private InvitationChannelManager $channels,
+        private MembershipInvitationsQuery $invitations,
     ) {}
 
-    public function find(string $invitationId): ?MembershipInvitationDetail
+    public function find(string $invitationId, AccountActor $actor): ?MembershipInvitationDetail
     {
-        if (! Str::isUuid($invitationId)) {
+        $invitation = OwnerContext::withOwner(null, fn () => $this->invitations->find($invitationId));
+
+        if (! $invitation instanceof MemberInvitation
+            || ! $invitation->subject_type instanceof MemberSubjectType
+            || ! $this->canRead($actor, $invitation->subject_type, (string) $invitation->subject_id)) {
             return null;
         }
 
-        $invitation = $this->query()->find($invitationId);
-
-        return $invitation instanceof Model
-            ? MembershipValueMapper::invitation($invitation)
-            : null;
+        return MembershipValueMapper::invitation($invitation);
     }
 
     public function findByToken(string $rawToken): ?MembershipInvitationDetail
     {
-        $modelClass = MorphModelResolver::resolve('member_invitation');
-        $invitation = $this->query()
-            ->where('token', $modelClass::tokenForStorage($rawToken))
-            ->first();
+        $invitation = OwnerContext::withOwner(null, fn () => $this->invitations->findByToken($rawToken));
 
-        return $invitation instanceof Model
-            ? MembershipValueMapper::invitation($invitation)
-            : null;
+        return $invitation instanceof MemberInvitation ? MembershipValueMapper::invitation($invitation) : null;
     }
 
-    public function pendingForSubject(
-        MemberSubjectType $subjectType,
-        string $subjectId,
-    ): array {
-        if (! Str::isUuid($subjectId)) {
+    public function pendingForSubject(MemberSubjectType $subjectType, string $subjectId, AccountActor $actor): array
+    {
+        if (! $this->canRead($actor, $subjectType, $subjectId)) {
             return [];
         }
 
-        return array_values($this->pendingQuery($subjectType, $subjectId)
-            ->latest('created_at')
-            ->get()
-            ->map(static fn (Model $invitation): MembershipInvitationDetail => MembershipValueMapper::invitation($invitation))
-            ->all());
+        return OwnerContext::withOwner(null, fn (): array => array_map(
+            MembershipValueMapper::invitation(...),
+            $this->invitations->pendingForSubject(new MembershipIdentity($subjectType->value, $subjectId)),
+        ));
     }
 
-    public function recentForSubject(
-        MemberSubjectType $subjectType,
-        string $subjectId,
-        int $limit = 20,
-    ): array {
-        if (! Str::isUuid($subjectId)) {
+    public function recentForSubject(MemberSubjectType $subjectType, string $subjectId, AccountActor $actor, int $limit = 20): array
+    {
+        if (! $this->canRead($actor, $subjectType, $subjectId)) {
             return [];
         }
 
-        return array_values($this->query()
-            ->where('subject_type', $subjectType->value)
-            ->where('subject_id', $subjectId)
-            ->latest('created_at')
-            ->orderByDesc('id')
-            ->limit(max(0, min(100, $limit)))
-            ->get()
-            ->map(static fn (Model $invitation): MembershipInvitationDetail => MembershipValueMapper::invitation($invitation))
-            ->all());
+        return OwnerContext::withOwner(null, fn (): array => array_map(
+            MembershipValueMapper::invitation(...),
+            $this->invitations->recentForSubject(new MembershipIdentity($subjectType->value, $subjectId), $limit),
+        ));
     }
 
-    public function pendingExistsForRecipient(
-        MemberSubjectType $subjectType,
-        string $subjectId,
-        string $channel,
-        string $recipient,
-    ): bool {
-        if (! Str::isUuid($subjectId)) {
-            return false;
-        }
+    public function pendingExistsForRecipient(MemberSubjectType $subjectType, string $subjectId, string $channel, string $recipient, AccountActor $actor): bool
+    {
+        return $this->canRead($actor, $subjectType, $subjectId)
+            && OwnerContext::withOwner(null, fn (): bool => $this->invitations->pendingExistsForRecipient(
+                new MembershipIdentity($subjectType->value, $subjectId), $channel, $recipient,
+            ));
+    }
 
-        try {
-            $normalizedRecipient = $this->channels->channel($channel)->normalize($recipient);
-        } catch (InvalidArgumentException) {
-            return false;
-        }
-
-        return $this->pendingQuery($subjectType, $subjectId)
-            ->where('channel', $channel)
-            ->where('recipient', $normalizedRecipient)
-            ->exists();
+    private function canRead(AccountActor $actor, MemberSubjectType $type, string $id): bool
+    {
+        return Str::isUuid($id) && app(MemberInvitationAccess::class)->canInvite($actor, $type, $id);
     }
 
     public function invite(
@@ -132,12 +107,15 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             throw ValidationException::withMessages(['invitation' => 'Invalid subject or inviter identifier.']);
         }
 
+        $inviter = User::query()->findOrFail($inviterId);
+        $this->authorizeSubject($inviter, $subjectType, $subjectId);
+
         try {
             return OwnerContext::withOwner(null, fn (): MembershipInvitationDetail => MembershipValueMapper::invitation($this->inviteMember->handle(
                 $this->subject($subjectType, $subjectId),
                 $recipient,
                 MemberRole::from($role),
-                $this->account($inviterId),
+                $inviter,
                 channel: $channel,
             )));
         } catch (PendingInvitationExistsException|PendingApplicationConflictException|AlreadyMemberException $exception) {
@@ -151,7 +129,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             throw ValidationException::withMessages(['invitation' => 'This invitation is no longer valid.']);
         }
 
-        $invitation = $this->query()->findOrFail($invitationId);
+        $invitation = MemberInvitation::query()->globalOnly()->findOrFail($invitationId);
 
         if (! $invitation instanceof MemberInvitation) {
             throw new RuntimeException('The member invitation model must extend the package invitation.');
@@ -167,7 +145,7 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             throw ValidationException::withMessages(['invitation' => $exception->getMessage()]);
         }
 
-        return MembershipValueMapper::invitation($this->query()->findOrFail($invitationId));
+        return MembershipValueMapper::invitation(MemberInvitation::query()->globalOnly()->findOrFail($invitationId));
     }
 
     public function revoke(string $invitationId, string $actorId): void
@@ -176,13 +154,22 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
             throw ValidationException::withMessages(['invitation' => 'This invitation is no longer valid.']);
         }
 
-        $invitation = $this->query()->findOrFail($invitationId);
+        $invitation = MemberInvitation::query()->globalOnly()->findOrFail($invitationId);
 
-        if (! $invitation instanceof MembershipInvitation) {
+        if (! $invitation instanceof MemberInvitation) {
             throw new RuntimeException('The member invitation model must extend the package invitation.');
         }
 
-        $this->revokeInvitation->handle($invitation, $this->account($actorId));
+        $actor = User::query()->findOrFail($actorId);
+        $subjectType = $invitation->subject_type;
+
+        if (! $subjectType instanceof MemberSubjectType) {
+            throw new AuthorizationException;
+        }
+
+        $this->authorizeSubject($actor, $subjectType, (string) $invitation->subject_id);
+
+        OwnerContext::withOwner(null, fn () => $this->revokeInvitation->handle($invitation, $actor));
     }
 
     private function subject(MemberSubjectType $subjectType, string $subjectId): Model
@@ -192,36 +179,10 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         return $modelClass::query()->findOrFail($subjectId);
     }
 
-    private function account(string $accountId): Model
+    private function authorizeSubject(User $actor, MemberSubjectType $subjectType, string $subjectId): void
     {
-        $modelClass = MorphModelResolver::resolve('user');
-
-        return $modelClass::query()->findOrFail($accountId);
-    }
-
-    /**
-     * @return Builder<MemberInvitation>
-     */
-    private function pendingQuery(
-        MemberSubjectType $subjectType,
-        string $subjectId,
-    ): Builder {
-        return $this->query()
-            ->where('subject_type', $subjectType->value)
-            ->where('subject_id', $subjectId)
-            ->where('status', InvitationStatus::Pending->value)
-            ->where(function (Builder $query): void {
-                $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
-            });
-    }
-
-    /**
-     * @return Builder<MemberInvitation>
-     */
-    private function query(): Builder
-    {
-        $modelClass = MorphModelResolver::resolve('member_invitation');
-
-        return $modelClass::query();
+        if (! app(MemberInvitationAccess::class)->canInvite($actor, $subjectType, $subjectId)) {
+            throw new AuthorizationException;
+        }
     }
 }

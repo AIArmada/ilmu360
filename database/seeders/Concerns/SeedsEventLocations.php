@@ -2,7 +2,7 @@
 
 namespace Database\Seeders\Concerns;
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Api\InstitutionSpaceLinks;

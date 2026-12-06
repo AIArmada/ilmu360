@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\SuggestUpdate;
@@ -7,7 +8,6 @@ use App\Features\Contributions\Enums\ContributionRequestStatus;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;

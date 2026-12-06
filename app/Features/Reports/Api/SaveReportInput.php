@@ -11,6 +11,7 @@ final readonly class SaveReportInput
      */
     public function __construct(
         public array $attributes,
+        public string $actorId,
         public ?string $reportId = null,
     ) {}
 }

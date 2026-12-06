@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Platform\Location\VisitorCountryResolver;
@@ -32,7 +32,7 @@ function d0VisibilityEvent(string $title, string $status, string $visibility, bo
         'title' => $title,
         'institution_id' => Institution::factory(),
         'default_venue_id' => null,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'status' => $status,
         'visibility' => $visibility,
         'published_at' => now()->subDay(),

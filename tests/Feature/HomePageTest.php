@@ -4,12 +4,13 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Livewire\Components\EventFilters;
@@ -20,7 +21,6 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
@@ -284,7 +284,7 @@ it('lists every speaker name below the location on the featured homepage cards',
         'ends_at' => $startsAt->copy()->setTime(11, 35),
         'timing_mode' => TimingMode::Absolute->value,
         'institution_id' => $institution->id,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
     ]);
 
     $firstSpeaker = Person::factory()->create(['name' => 'Ahmad Albab']);
@@ -327,7 +327,7 @@ it('lists every speaker name below the location on the featured homepage cards',
         'visibility' => 'public',
         'starts_at' => now()->addDays(4),
         'institution_id' => $branchInstitution->id,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
     ]);
 
     $this->get('/')
@@ -486,15 +486,15 @@ it('keeps explicit filter values over homepage defaults', function () {
     app(VisitorCountryResolver::class)->forget();
 
     Livewire::withQueryParams([
-        'event_format' => [EventFormat::Physical->value],
+        'event_format' => [EventFormat::InPerson->value],
         'language_codes' => ['en'],
         'gender' => EventGenderRestriction::MenOnly->value,
         'age_group' => [EventAgeGroup::Youth->value],
         'children_allowed' => '0',
         'is_muslim_only' => '1',
     ])->test(EventFilters::class)
-        ->assertSet('event_format', [EventFormat::Physical->value])
-        ->assertSet('filterData.event_format', [EventFormat::Physical->value])
+        ->assertSet('event_format', [EventFormat::InPerson->value])
+        ->assertSet('filterData.event_format', [EventFormat::InPerson->value])
         ->assertSet('language_codes', ['en'])
         ->assertSet('filterData.language_codes', ['en'])
         ->assertSet('gender', EventGenderRestriction::MenOnly->value)
@@ -566,7 +566,7 @@ it('shows upcoming occurrence and session cards with their own links, times and 
         'visibility' => 'public',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'timing_mode' => TimingMode::Absolute->value,
     ]);
     $occurrence = $event->occurrences()->firstOrFail();

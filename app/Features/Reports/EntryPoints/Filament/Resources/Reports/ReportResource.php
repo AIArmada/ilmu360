@@ -66,7 +66,7 @@ class ReportResource extends Resource
     #[\Override]
     public static function getEloquentQuery(): Builder
     {
-        return Report::query()->with(['entity', 'reporter', 'handler', 'media']);
+        return Report::query()->with(['reportable', 'reporter', 'reviewedBy', 'media']);
     }
 
     #[\Override]

@@ -5,36 +5,52 @@ declare(strict_types=1);
 namespace App\Features\Moderation\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Moderation\Actions\DeleteModerationActionsForActionableAction;
+use AIArmada\Moderation\Actions\ManageModerationActorLifecycleAction;
+use AIArmada\Moderation\Actions\RecordModerationAction as PackageRecordModerationAction;
+use AIArmada\Moderation\Enums\ModerationActionType;
 use App\Features\Moderation\Api\ModerationActionHistory;
 use App\Features\Moderation\Api\RecordedModerationAction;
 use App\Features\Moderation\Api\RecordModerationAction;
 use App\Features\Moderation\Models\ModerationReview;
 use App\Models\User;
+use App\Platform\Models\MorphModelResolver;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
-use RuntimeException;
+use InvalidArgumentException;
 
-/**
- * Canonical persistence for recorded moderation actions.
- *
- * Creation runs under the global owner context, matching the event moderation
- * transitions that previously created review rows directly. Account detach and
- * restore only rewrite the acting-account link and keep the review rows.
- */
 final readonly class ModerationActionStore implements ModerationActionHistory, RecordModerationAction
 {
+    public function __construct(
+        private PackageRecordModerationAction $writer,
+        private ManageModerationActorLifecycleAction $lifecycle,
+        private DeleteModerationActionsForActionableAction $delete,
+    ) {}
+
     public function record(array $attributes): RecordedModerationAction
     {
-        /** @var ModerationReview $review */
-        $review = OwnerContext::withOwner(null, static fn (): ModerationReview => ModerationReview::create($attributes));
+        return OwnerContext::withOwner(null, function () use ($attributes): RecordedModerationAction {
+            $target = $this->resolve($attributes['actionable_type'], $attributes['actionable_id']);
+            $actorType = $attributes['actioned_by_type'];
+            $actorId = $attributes['actioned_by_id'];
 
-        if (! $review->exists) {
-            throw new RuntimeException('Moderation action was not persisted.');
-        }
+            if (($actorType === null) !== ($actorId === null)) {
+                throw new InvalidArgumentException('A complete moderation actor identity is required.');
+            }
 
-        return new RecordedModerationAction(
-            id: (string) $review->getKey(),
-            notes: $review->notes,
-        );
+            $actor = $actorType !== null && $actorId !== null ? $this->resolve($actorType, $actorId) : null;
+            $record = $this->writer->execute(
+                $target,
+                ModerationActionType::from($attributes['type']),
+                $attributes['reason'] ?? '',
+                $actor,
+                $attributes['metadata'] ?? null,
+                $attributes['notes'],
+                ModerationReview::class,
+            );
+
+            return new RecordedModerationAction(id: (string) $record->getKey(), notes: $record->notes);
+        });
     }
 
     public function idsForAccount(string $accountId): array
@@ -43,12 +59,7 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
             return [];
         }
 
-        return array_values(ModerationReview::query()
-            ->where('actioned_by_type', (new User)->getMorphClass())
-            ->where('actioned_by_id', $accountId)
-            ->pluck('id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+        return OwnerContext::withOwner(null, fn (): array => $this->lifecycle->snapshotForActor(User::query()->findOrFail($accountId)));
     }
 
     public function detachAccount(string $accountId): void
@@ -57,13 +68,7 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
             return;
         }
 
-        ModerationReview::query()
-            ->where('actioned_by_type', (new User)->getMorphClass())
-            ->where('actioned_by_id', $accountId)
-            ->update([
-                'actioned_by_type' => null,
-                'actioned_by_id' => null,
-            ]);
+        OwnerContext::withOwner(null, fn () => $this->lifecycle->detachActor(User::query()->findOrFail($accountId)));
     }
 
     public function restoreAccount(string $accountId, array $actionIds): void
@@ -72,16 +77,7 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
             return;
         }
 
-        foreach (array_chunk(array_unique(array_filter($actionIds, Str::isUuid(...))), 500) as $batch) {
-            ModerationReview::query()
-                ->whereKey($batch)
-                ->whereNull('actioned_by_type')
-                ->whereNull('actioned_by_id')
-                ->update([
-                    'actioned_by_type' => (new User)->getMorphClass(),
-                    'actioned_by_id' => $accountId,
-                ]);
-        }
+        OwnerContext::withOwner(null, fn () => $this->lifecycle->restoreActor(User::query()->findOrFail($accountId), $actionIds));
     }
 
     public function deleteForActionable(string $actionableType, string $actionableId): void
@@ -90,13 +86,22 @@ final readonly class ModerationActionStore implements ModerationActionHistory, R
             return;
         }
 
-        ModerationReview::query()
-            ->where('actionable_type', $actionableType)
-            ->where('actionable_id', $actionableId)
-            ->eachById(static function (ModerationReview $review): void {
-                if (! OwnerContext::withOwner(null, static fn () => $review->delete())) {
-                    throw new RuntimeException('Moderation review was not deleted.');
-                }
-            });
+        OwnerContext::withOwner(null, fn () => $this->delete->execute($this->resolve($actionableType, $actionableId), ModerationReview::class));
+    }
+
+    private function resolve(string $type, string $id): Model
+    {
+        if (! Str::isUuid($id)) {
+            throw new InvalidArgumentException('Invalid moderation record identity.');
+        }
+
+        $class = MorphModelResolver::resolve($type);
+        $record = $class::query()->findOrFail($id);
+
+        if ($record->getMorphClass() !== $type) {
+            throw new InvalidArgumentException('Invalid moderation record type.');
+        }
+
+        return $record;
     }
 }

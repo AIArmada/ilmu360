@@ -14,10 +14,10 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Api\InstitutionLookup;
@@ -544,10 +544,7 @@ class Index extends Component implements HasForms
                             ->searchable()
                             ->preload()
                             ->multiple()
-                            ->options(collect(EventFormat::cases())
-                                ->mapWithKeys(fn (EventFormat $format): array => [$format->value => $format->getLabel()])
-                                ->all()
-                            )
+                            ->options(EventFormatPresenter::options())
                             ->extraAttributes(['data-signal-control' => 'event_format'])
                             ->live(),
                     ]),

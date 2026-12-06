@@ -5,16 +5,18 @@ declare(strict_types=1);
 namespace App\Features\Events\Services;
 
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Contributions\Api\SubmissionEntityAccess;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventContributionOptionsCountry;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Api\EventTaxonomyCode;
+use App\Features\Events\Api\EventVisibilityPresenter;
 use App\Features\Events\Api\Filament\EventContributionFormContext;
 use App\Features\Events\Api\Filament\EventContributionFormFields;
 use App\Features\Events\Api\Filament\EventContributionFormMode;
@@ -323,8 +325,8 @@ final class EventContributionFormSchemaService implements EventContributionFormS
                             Radio::make($keys[EventContributionFormFields::EVENT_FORMAT])
                                 ->label(__('Format Majlis'))
                                 ->required()
-                                ->options(EventFormat::class)
-                                ->default(EventFormat::Physical)
+                                ->options(EventFormatPresenter::options())
+                                ->default(EventFormat::InPerson)
                                 ->afterStateUpdated(function (Set $set, mixed $state) use ($keys): void {
                                     if ($state === EventFormat::Online || $state === EventFormat::Online->value) {
                                         $set($keys[EventContributionFormFields::SPACE_IDS], []);
@@ -337,7 +339,7 @@ final class EventContributionFormSchemaService implements EventContributionFormS
                             Radio::make($keys[EventContributionFormFields::VISIBILITY])
                                 ->label(__('Keterlihatan'))
                                 ->required()
-                                ->options(EventVisibility::class)
+                                ->options(EventVisibilityPresenter::options())
                                 ->default(EventVisibility::Public)
                                 ->afterStateUpdatedJs($context->progressUpdateJs)
                                 ->hidden($isCreate)
@@ -731,7 +733,7 @@ final class EventContributionFormSchemaService implements EventContributionFormS
             ->afterStateUpdatedJs($context->progressUpdateJs)
             ->afterStateUpdated(function (mixed $state, Set $set, Get $get) use ($context, $keys): void {
                 if (EventContributionFormRules::hasCommunityCategorySelection($state)) {
-                    $set($keys[EventContributionFormFields::EVENT_FORMAT], EventFormat::Physical->value);
+                    $set($keys[EventContributionFormFields::EVENT_FORMAT], EventFormat::InPerson->value);
                 }
 
                 if ($context->mode->isCreate()) {
@@ -1580,7 +1582,7 @@ final class EventContributionFormSchemaService implements EventContributionFormS
         $storedFormat = $this->eventFor($context)?->delivery_mode;
         $storedFormat = $storedFormat instanceof \BackedEnum ? $storedFormat->value : $storedFormat;
 
-        if ($value === EventFormat::Physical->value
+        if ($value === EventFormat::InPerson->value
             || (is_string($storedFormat) && $storedFormat !== '' && $value === $storedFormat)) {
             return false;
         }

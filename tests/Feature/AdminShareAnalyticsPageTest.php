@@ -78,7 +78,7 @@ it('shows not configured and withholds share measurements without a reporting st
     $administrator = User::factory()->create();
     $administrator->assignRole('super_admin');
 
-    $report = app(AdminShareAnalyticsService::class)->dashboard();
+    $report = app(AdminShareAnalyticsService::class)->dashboard($administrator);
 
     expect($report['summary'])->toBe([
         'affiliates' => 0,
@@ -273,4 +273,11 @@ it('keeps cached product signal timestamps in the viewer timezone', function () 
         ->get(ProductSignals::getUrl(panel: 'admin'))
         ->assertSuccessful()
         ->assertSee('7:00 PM');
+});
+
+it('denies analytics dashboard access to a non-administrator', function (): void {
+    $user = User::factory()->create();
+
+    expect(fn () => app(AdminShareAnalyticsService::class)->dashboard($user))
+        ->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
 });

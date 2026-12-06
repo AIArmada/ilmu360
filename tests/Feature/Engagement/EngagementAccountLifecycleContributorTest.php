@@ -35,15 +35,15 @@ it('snapshots, detaches and restores venue follows with the venue morph alias', 
     $contributor = app(EngagementAccountLifecycleContributor::class);
     $snapshot = $contributor->snapshot((string) $user->getKey());
 
-    expect($snapshot['user_venue'])->toHaveCount(1)
-        ->and($snapshot['user_venue'][0])
+    expect($snapshot['follows'])->toHaveCount(1)
+        ->and($snapshot['follows'][0])
         ->toMatchArray([
             'follower_type' => 'user',
             'follower_id' => (string) $user->getKey(),
             'followable_type' => 'venue',
             'followable_id' => (string) $venue->getKey(),
         ])
-        ->and($snapshot['user_venue'][0]['status'])->toBe(FollowStatus::Active);
+        ->and($snapshot['follows'][0]['status'])->toBe(FollowStatus::Active->value);
 
     $contributor->detach((string) $user->getKey());
 
@@ -71,42 +71,35 @@ it('snapshots, detaches and restores venue follows with the venue morph alias', 
             ->count())->toBe(1);
 });
 
-it('restores follows only for the account being restored regardless of embedded actor identifiers', function (): void {
+it('rejects an interaction snapshot belonging to another actor', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
     $venue = Venue::factory()->create();
+    OwnerContext::withOwner(null, fn (): Follow => Follow::query()->create([
+        'follower_type' => $other->getMorphClass(),
+        'follower_id' => $other->getKey(),
+        'followable_type' => $venue->getMorphClass(),
+        'followable_id' => $venue->getKey(),
+        'status' => 'active',
+    ]));
 
     $contributor = app(EngagementAccountLifecycleContributor::class);
-    $contributor->restore((string) $user->getKey(), [
-        'user_venue' => [[
-            'follower_type' => $other->getMorphClass(),
-            'follower_id' => (string) $other->getKey(),
-            'followable_type' => $venue->getMorphClass(),
-            'followable_id' => (string) $venue->getKey(),
-            'status' => 'active',
-        ]],
-    ]);
+    $snapshot = $contributor->snapshot((string) $other->getKey());
 
-    expect(Follow::query()->where('follower_id', $user->getKey())->where('followable_id', $venue->getKey())->exists())->toBeTrue()
-        ->and(Follow::query()->where('follower_id', $other->getKey())->where('followable_id', $venue->getKey())->exists())->toBeFalse();
+    expect(fn () => $contributor->restore((string) $user->getKey(), $snapshot))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Follow::query()->where('follower_id', $user->getKey())->exists())->toBeFalse()
+        ->and(Follow::query()->where('follower_id', $other->getKey())->exists())->toBeTrue();
 });
 
-it('ignores malformed snapshot sections, identifiers and unsupported follow types', function (): void {
+it('rejects malformed snapshot sections and identifiers', function (): void {
     $user = User::factory()->create();
-    $venue = Venue::factory()->create();
     $contributor = app(EngagementAccountLifecycleContributor::class);
 
-    $contributor->restore((string) $user->getKey(), [
-        'user_venue' => [
-            ['followable_type' => 'user', 'followable_id' => (string) $venue->getKey()],
-            ['followable_type' => 'venue', 'followable_id' => 'invalid-uuid'],
-        ],
-        'event_saves' => 'invalid',
-        'event_attendees' => [['event_id' => 'invalid-uuid', 'response_type' => 'going']],
-        'followings' => [['followable_type' => 'invalid-morph', 'followable_id' => (string) $venue->getKey()]],
-    ]);
-
-    expect(Follow::query()->where('follower_id', $user->getKey())->exists())->toBeFalse();
+    expect(fn () => $contributor->restore((string) $user->getKey(), [
+        'follows' => [], 'bookmarks' => 'invalid', 'responses' => [], 'collection_items' => [],
+    ]))->toThrow(InvalidArgumentException::class)
+        ->and(Follow::query()->where('follower_id', $user->getKey())->exists())->toBeFalse();
 });
 
 it('does not resurrect cancelled attendance or removed bookmarks during account restoration', function (): void {
@@ -140,8 +133,8 @@ it('does not resurrect cancelled attendance or removed bookmarks during account 
     $contributor = app(EngagementAccountLifecycleContributor::class);
     $snapshot = $contributor->snapshot($accountId);
 
-    expect(array_column($snapshot['event_attendees'], 'event_id'))->toBe([(string) $activeEvent->getKey()])
-        ->and(array_column($snapshot['event_saves'], 'bookmarkable_id'))->toBe([(string) $activeEvent->getKey()]);
+    expect(array_column($snapshot['responses'], 'respondable_id'))->toBe([(string) $activeEvent->getKey()])
+        ->and(array_column($snapshot['bookmarks'], 'bookmarkable_id'))->toBe([(string) $activeEvent->getKey()]);
 
     $contributor->detach($accountId);
 
@@ -160,16 +153,26 @@ it('rolls back earlier restored interactions when a later creation is vetoed', f
     $event = Event::factory()->create();
     $accountId = (string) $user->getKey();
 
+    OwnerContext::withOwner(null, function () use ($user, $venue, $event): void {
+        Follow::query()->create([
+            'follower_type' => $user->getMorphClass(), 'follower_id' => $user->getKey(),
+            'followable_type' => $venue->getMorphClass(), 'followable_id' => $venue->getKey(),
+            'status' => 'active',
+        ]);
+        Bookmark::query()->create([
+            'bookmarker_type' => $user->getMorphClass(), 'bookmarker_id' => $user->getKey(),
+            'bookmarkable_type' => $event->getMorphClass(), 'bookmarkable_id' => $event->getKey(),
+            'status' => 'active',
+        ]);
+    });
+
+    $contributor = app(EngagementAccountLifecycleContributor::class);
+    $snapshot = $contributor->snapshot($accountId);
+    $contributor->detach($accountId);
     Bookmark::creating(static fn (): bool => false);
 
-    expect(fn () => app(EngagementAccountLifecycleContributor::class)->restore($accountId, [
-        'user_venue' => [[
-            'followable_type' => $venue->getMorphClass(),
-            'followable_id' => (string) $venue->getKey(),
-            'status' => 'active',
-        ]],
-        'event_saves' => [['bookmarkable_id' => (string) $event->getKey()]],
-    ]))->toThrow(RuntimeException::class, 'Bookmark restoration was vetoed.')
+    expect(fn () => $contributor->restore($accountId, $snapshot))
+        ->toThrow(RuntimeException::class, 'Interaction restoration failed.')
         ->and(Follow::query()->where('follower_id', $accountId)->exists())->toBeFalse()
         ->and(Bookmark::query()->where('bookmarker_id', $accountId)->exists())->toBeFalse();
 });
@@ -214,10 +217,7 @@ it('preserves private responses and never overwrites existing attendance on rest
         ->and($restored->metadata)->toBe(['preference' => 'private'])
         ->and($current->fresh()->isCancelled())->toBeTrue()
         ->and($current->fresh()->visibility)->toBe('public')
-        ->and(Response::query()->forResponder($user)->forRespondable($private)->public()->exists())->toBeFalse();
-
-    $contributor->restore($accountId, ['event_attendees' => [
-        ['event_id' => (string) Event::factory()->create()->getKey(), 'response_type' => 'going'],
-    ]]);
-    expect(Response::query()->forResponder($user)->count())->toBe(2);
+        ->and(Response::query()->forResponder($user)->forRespondable($private)->public()->exists())->toBeFalse()
+        ->and(fn () => $contributor->restore($accountId, ['responses' => [['respondable_id' => 'invalid']]]))->toThrow(InvalidArgumentException::class)
+        ->and(Response::query()->forResponder($user)->count())->toBe(2);
 });

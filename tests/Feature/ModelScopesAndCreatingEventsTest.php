@@ -1,8 +1,8 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Actions\CreateSavedSearch;
+use App\Features\Events\Models\Event;
 use App\Features\References\Models\Reference;
-use App\Features\Reports\Models\Report;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 
 it('filters active references to verified and pending status', function () {
@@ -17,41 +17,40 @@ it('filters active references to verified and pending status', function () {
         ->not->toContain((string) $draft->getKey());
 });
 
-it('sets reporter_type to user morph class on report creation', function () {
+it('uses canonical polymorphic report identities without implicit reporter defaults', function (): void {
+    $user = User::factory()->create();
+    $target = Event::factory()->create();
+    $writer = app(AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport::class);
+    $authenticated = $writer->execute($target, $user, ['report_type' => 'wrong_info']);
+    $anonymous = $writer->execute($target, null, ['report_type' => 'wrong_info']);
+
+    expect($authenticated->reporter_type)->toBe($user->getMorphClass())
+        ->and($authenticated->reporter_id)->toBe($user->getKey())
+        ->and($anonymous->reporter_type)->toBeNull()
+        ->and($anonymous->reporter_id)->toBeNull();
+});
+
+it('sets the canonical owner identity through the saved search writer', function (): void {
     $user = User::factory()->create();
 
-    $report = Report::factory()->create([
-        'reporter_type' => null,
-        'reporter_id' => $user->id,
+    $search = app(CreateSavedSearch::class)->execute($user, [
+        'name' => 'Canonical search',
     ]);
 
-    expect($report->reporter_type)->toBe((new User)->getMorphClass());
+    expect($search->user_type)->toBe($user->getMorphClass())
+        ->and($search->user_id)->toBe((string) $user->getKey());
 });
 
-it('does not override explicit reporter_type on report creation', function () {
-    $report = Report::factory()->create([
-        'reporter_type' => 'custom_bot',
-        'reporter_id' => null,
-    ]);
-
-    expect($report->reporter_type)->toBe('custom_bot');
-});
-
-it('sets user_type to user morph class on saved search creation', function () {
+it('does not accept a forged saved search owner identity', function (): void {
     $user = User::factory()->create();
+    $other = User::factory()->create();
 
-    $search = SavedSearch::factory()->create([
-        'user_type' => null,
-        'user_id' => $user->id,
-    ]);
-
-    expect($search->user_type)->toBe((new User)->getMorphClass());
-});
-
-it('does not override explicit user_type on saved search creation', function () {
-    $search = SavedSearch::factory()->create([
+    $search = app(CreateSavedSearch::class)->execute($user, [
+        'name' => 'Protected search',
         'user_type' => 'custom_type',
+        'user_id' => $other->getKey(),
     ]);
 
-    expect($search->user_type)->toBe('custom_type');
+    expect($search->user_type)->toBe($user->getMorphClass())
+        ->and($search->user_id)->toBe((string) $user->getKey());
 });

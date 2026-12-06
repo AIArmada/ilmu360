@@ -1,8 +1,8 @@
 <?php
 
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Models\Event;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Features\References\Observers\ReferenceObserver;
@@ -48,7 +48,7 @@ it('rejects invalid hierarchy changes without orphaning children', function (): 
     $edition = Reference::factory()->edition()->create(['parent_id' => $work->id]);
     $part = Reference::factory()->part()->create(['parent_id' => $edition->id]);
 
-    expect(fn () => $edition->update(['record_kind' => 'part', 'part_type' => 'jilid', 'part_number' => '3']))
+    expect(fn () => $edition->update(['record_kind' => 'part', 'part_type' => 'volume', 'part_number' => '3']))
         ->toThrow(ValidationException::class)
         ->and(fn () => $work->update(['type' => 'article']))->toThrow(ValidationException::class)
         ->and(fn () => Reference::factory()->edition()->create(['parent_id' => $part->id]))->toThrow(ValidationException::class)
@@ -103,7 +103,7 @@ it('shows edition parts and their events on the work detail page', function (): 
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'published',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
 
     $this->get(route('references.show', $work))->assertOk()->assertSee('Edisi Semakan')->assertSee('Jilid 2')->assertSee('Kuliah Edisi Semakan');

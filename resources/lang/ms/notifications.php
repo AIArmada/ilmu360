@@ -122,7 +122,7 @@ return [
         ],
         'priority' => [
             'low' => 'Rendah',
-            'medium' => 'Sederhana',
+            'normal' => 'Sederhana',
             'high' => 'Tinggi',
             'urgent' => 'Segera',
         ],

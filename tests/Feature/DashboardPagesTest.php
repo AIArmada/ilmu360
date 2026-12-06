@@ -4,8 +4,8 @@ use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\Models\Event;
@@ -20,8 +20,8 @@ use App\Features\Places\Models\Space;
 use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Filament\Tables\Enums\PaginationMode;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -126,11 +126,11 @@ it('renders the reference-inspired user dashboard with a real saved search panel
         'checked_in_at' => now()->subDay(),
     ]);
 
-    SavedSearch::factory()->for($user)->create([
+    SavedSearchFactory::new()->for($user)->create([
         'name' => 'Kuliah KL Daily',
     ]);
 
-    SavedSearch::factory()->for($otherUser)->create([
+    SavedSearchFactory::new()->for($otherUser)->create([
         'name' => 'Other User Search',
     ]);
 
@@ -249,7 +249,7 @@ it('shows followed-entity stats without the follow category cards on the dashboa
     $user->follow($reference);
     $user->follow($followedInstitution);
 
-    SavedSearch::factory()->for($user)->create([
+    SavedSearchFactory::new()->for($user)->create([
         'name' => 'Kuliah Subuh KL',
     ]);
 

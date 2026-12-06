@@ -13,6 +13,8 @@ use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Interactions\Concerns\HasResponses;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode as PackageRegistrationMode;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventAccessPolicy;
@@ -31,16 +33,15 @@ use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\Membership\Traits\HasMembers;
 use AIArmada\Organizations\Models\Organization;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\DonationChannels\Concerns\HasDonationChannels;
 use App\Features\DonationChannels\Models\DonationChannel;
 use App\Features\Engagement\Api\GoingWindow;
 use App\Features\Events\Actions\Authoring\AssignEventCreatorAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventCategoryCatalog;
@@ -61,7 +62,6 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
@@ -1504,7 +1504,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             'language_codes' => $languageCodes,
             'gender' => $gender instanceof EventGenderRestriction ? $gender->value : ((is_string($gender) && $gender !== '') ? $gender : 'all'),
             'age_group' => $ageGroupValues,
-            'event_format' => $eventFormat instanceof EventFormat ? $eventFormat->value : ((is_string($eventFormat) && $eventFormat !== '') ? $eventFormat : 'physical'),
+            'event_format' => $eventFormat instanceof EventFormat ? $eventFormat->value : ((is_string($eventFormat) && $eventFormat !== '') ? $eventFormat : 'in_person'),
             'children_allowed' => $this->children_allowed ?? true,
             'is_muslim_only' => (bool) $this->is_muslim_only,
             'has_event_url' => $hasEventUrl,
@@ -2151,7 +2151,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function reports(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('report'), 'entity');
+        return $this->morphMany(MorphModelResolver::resolve('report'), 'reportable');
     }
 
     /**

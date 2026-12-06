@@ -1,9 +1,9 @@
 <?php
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchService;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
@@ -327,7 +327,7 @@ describe('Event Search Filters', function () {
             Event::factory()->create([
                 'institution_id' => Institution::factory(),
                 'default_venue_id' => null,
-                'delivery_mode' => EventFormat::Physical,
+                'delivery_mode' => EventFormat::InPerson,
                 'title' => 'Event '.$index,
                 'status' => 'approved',
                 'visibility' => 'public',
@@ -419,7 +419,7 @@ describe('Event Search Filters', function () {
         Event::factory()->count(5)->create([
             'institution_id' => Institution::factory(),
             'default_venue_id' => null,
-            'delivery_mode' => EventFormat::Physical,
+            'delivery_mode' => EventFormat::InPerson,
             'status' => 'approved',
             'visibility' => 'public',
             'published_at' => now(),

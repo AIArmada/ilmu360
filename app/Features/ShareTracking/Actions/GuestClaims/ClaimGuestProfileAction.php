@@ -197,7 +197,7 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
         }
 
         $attributionIds = AffiliateAttribution::query()
-            ->withoutOwnerScope()
+            ->globalOnly()
             ->where('affiliate_id', $claim->affiliateId)
             ->select('id');
 

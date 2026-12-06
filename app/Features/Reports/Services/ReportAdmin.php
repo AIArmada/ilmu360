@@ -31,24 +31,24 @@ final readonly class ReportAdmin implements ReportAdminContract
     public function fields(): array
     {
         return [
-            $this->field('entity_type', 'string', required: true, default: 'event', allowedValues: $this->reportSubjects->validKeys(), meta: [
+            $this->field('reportable_type', 'string', required: true, default: 'event', allowedValues: $this->reportSubjects->validKeys(), meta: [
                 'mutation_semantics' => 'replace_scalar',
-                'paired_with' => 'entity_id',
+                'paired_with' => 'reportable_id',
             ]),
-            $this->field('entity_id', 'string', required: true, meta: [
+            $this->field('reportable_id', 'string', required: true, meta: [
                 'mutation_semantics' => 'replace_scalar',
-                'paired_with' => 'entity_type',
-                'relation_lookup' => 'resolved_from_entity_type',
+                'paired_with' => 'reportable_type',
+                'relation_lookup' => 'resolved_from_reportable_type',
             ]),
-            $this->field('category', 'string', required: true, default: 'wrong_info', allowedValues: $this->resolveReportCategoryOptionsAction->validKeys(), meta: [
+            $this->field('report_type', 'string', required: true, default: 'wrong_info', allowedValues: $this->resolveReportCategoryOptionsAction->validKeys(), meta: [
                 'mutation_semantics' => 'replace_scalar',
-                'allowed_values_resolved_from' => 'entity_type',
+                'allowed_values_resolved_from' => 'reportable_type',
             ]),
-            $this->field('description', 'string', required: false, maxLength: 2000, meta: $this->trimmedStringMutationMeta()),
+            $this->field('message', 'string', required: false, maxLength: 2000, meta: $this->trimmedStringMutationMeta()),
             $this->field('status', 'string', required: true, default: 'open', allowedValues: ['open', 'triaged', 'resolved', 'dismissed']),
             $this->field('reporter_id', 'string', required: false, meta: $this->nullableRelationScalarMeta('users')),
-            $this->field('handled_by', 'string', required: false, meta: $this->nullableRelationScalarMeta('users')),
-            $this->field('resolution_note', 'string', required: false, maxLength: 2000, meta: $this->trimmedStringMutationMeta()),
+            $this->field('reviewed_by_id', 'string', required: false, meta: $this->nullableRelationScalarMeta('users')),
+            $this->field('resolution', 'string', required: false, maxLength: 2000, meta: $this->trimmedStringMutationMeta()),
             $this->field('evidence', 'array<file>', required: false, acceptedMimeTypes: $this->evidenceMimeTypes(), maxFileSizeKb: $this->maxUploadSizeKb(), maxFiles: 8, meta: $this->multipleMediaFieldMutationMeta('clear_evidence', explicitNull: 'preserve_existing_collection')),
             $this->field('clear_evidence', 'boolean', required: false, default: false),
         ];
@@ -60,14 +60,14 @@ final readonly class ReportAdmin implements ReportAdminContract
         $maxUploadSize = 'max:'.$this->maxUploadSizeKb();
 
         return [
-            'entity_type' => [$required, 'string', Rule::in($this->reportSubjects->validKeys())],
-            'entity_id' => [$required, 'uuid'],
-            'category' => [$required, 'string', Rule::in($this->resolveReportCategoryOptionsAction->validKeys())],
-            'description' => ['nullable', 'string', 'max:2000', 'required_if:category,other'],
+            'reportable_type' => [$required, 'string', Rule::in($this->reportSubjects->validKeys())],
+            'reportable_id' => [$required, 'uuid'],
+            'report_type' => [$required, 'string', Rule::in($this->resolveReportCategoryOptionsAction->validKeys())],
+            'message' => ['nullable', 'string', 'max:2000', 'required_if:report_type,other'],
             'status' => [$required, Rule::in(['open', 'triaged', 'resolved', 'dismissed'])],
             'reporter_id' => ['nullable', 'uuid', 'exists:users,id'],
-            'handled_by' => ['nullable', 'uuid', 'exists:users,id'],
-            'resolution_note' => ['nullable', 'string', 'max:2000'],
+            'reviewed_by_id' => ['nullable', 'uuid', 'exists:users,id'],
+            'resolution' => ['nullable', 'string', 'max:2000'],
             'evidence' => ['nullable', 'array', 'max:8'],
             'evidence.*' => ['file', 'mimetypes:image/jpeg,image/png,image/webp,application/pdf', $maxUploadSize],
             'clear_evidence' => ['sometimes', 'boolean'],
@@ -77,14 +77,14 @@ final readonly class ReportAdmin implements ReportAdminContract
     public function createDefaults(): array
     {
         return [
-            'entity_type' => 'event',
-            'entity_id' => null,
-            'category' => 'wrong_info',
-            'description' => null,
+            'reportable_type' => 'event',
+            'reportable_id' => null,
+            'report_type' => 'wrong_info',
+            'message' => null,
             'status' => 'open',
             'reporter_id' => null,
-            'handled_by' => null,
-            'resolution_note' => null,
+            'reviewed_by_id' => null,
+            'resolution' => null,
             'clear_evidence' => false,
         ];
     }
@@ -98,14 +98,14 @@ final readonly class ReportAdmin implements ReportAdminContract
         $record = Report::query()->findOrFail($reportId);
 
         return [
-            'entity_type' => (string) $record->entity_type,
-            'entity_id' => (string) $record->entity_id,
-            'category' => (string) $record->category,
-            'description' => $record->description,
-            'status' => (string) $record->getAttribute('status'),
+            'reportable_type' => (string) $record->reportable_type,
+            'reportable_id' => (string) $record->reportable_id,
+            'report_type' => (string) $record->report_type,
+            'message' => $record->message,
+            'status' => $record->status->value,
             'reporter_id' => $record->reporter_id !== null ? (string) $record->reporter_id : null,
-            'handled_by' => $record->handled_by !== null ? (string) $record->handled_by : null,
-            'resolution_note' => $record->resolution_note,
+            'reviewed_by_id' => $record->reviewed_by_id !== null ? (string) $record->reviewed_by_id : null,
+            'resolution' => $record->resolution,
             'clear_evidence' => false,
         ];
     }
@@ -121,9 +121,9 @@ final readonly class ReportAdmin implements ReportAdminContract
         return array_merge($payload, $this->saveReportAction->normalize($payload, $report));
     }
 
-    public function save(array $payload, ?string $reportId = null): ReportSnapshot
+    public function save(array $payload, string $actorId, ?string $reportId = null): ReportSnapshot
     {
-        return $this->commands->save(new SaveReportInput($payload, $reportId));
+        return $this->commands->save(new SaveReportInput($payload, $actorId, $reportId));
     }
 
     /**

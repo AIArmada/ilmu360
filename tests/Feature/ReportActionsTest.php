@@ -1,5 +1,9 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Actions\DeleteReports;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\ManageReportActorLifecycleAction;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -9,6 +13,8 @@ use App\Features\Reports\Actions\ResolveReportEntityMetadataAction;
 use App\Features\Reports\Actions\ResolveReportFormContextAction;
 use App\Features\Reports\Api\ReportSubjectResolver;
 use App\Features\Reports\Models\Report;
+use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Str;
 
@@ -111,63 +117,74 @@ it('resolves selected report subjects across bounded identifier batches', functi
 
 it('allows optional report descriptions and resolution notes to be cleared', function (): void {
     $report = Report::factory()->create([
+        'report_type' => 'wrong_info',
+        'status' => ReportStatus::Open,
         'message' => 'Original description',
         'resolution' => 'Original resolution',
     ]);
 
-    $report->fill(['description' => null, 'resolution_note' => null])->save();
+    $this->seed(RoleSeeder::class);
+    $actor = User::factory()->create();
+    $actor->assignRole('moderator');
 
-    expect($report->refresh()->description)->toBeNull()
-        ->and($report->resolution_note)->toBeNull()
+    app(App\Features\Reports\Actions\SaveReportAction::class)->handle(['message' => null, 'resolution' => null], (string) $actor->getKey(), $report);
+
+    expect($report->refresh()->message)->toBeNull()
+        ->and($report->resolution)->toBeNull()
         ->and($report->getRawOriginal('message'))->toBeNull()
         ->and($report->getRawOriginal('resolution'))->toBeNull();
 });
 
 it('rejects malformed report updates rather than silently clearing stored values', function (string $field, mixed $value): void {
+    $this->seed(RoleSeeder::class);
+    $actor = User::factory()->create();
+    $actor->assignRole('moderator');
     $institution = Institution::factory()->create();
     $report = Report::factory()->create([
-        'entity_type' => 'institution',
-        'entity_id' => $institution->getKey(),
+        'reportable_type' => 'institution',
+        'reportable_id' => $institution->getKey(),
         'report_type' => 'wrong_info',
         'message' => 'Preserve this description',
         'resolution' => 'Preserve this resolution',
-        'status' => Report::STATUS_OPEN,
+        'status' => ReportStatus::Open,
     ]);
 
-    expect(fn () => app(App\Features\Reports\Actions\SaveReportAction::class)->handle([$field => $value], $report))
+    expect(fn () => app(App\Features\Reports\Actions\SaveReportAction::class)->handle([$field => $value], (string) $actor->getKey(), $report))
         ->toThrow(Illuminate\Validation\ValidationException::class)
-        ->and($report->refresh()->description)->toBe('Preserve this description')
-        ->and($report->resolution_note)->toBe('Preserve this resolution');
+        ->and($report->refresh()->message)->toBe('Preserve this description')
+        ->and($report->resolution)->toBe('Preserve this resolution');
 })->with([
-    ['description', ['invalid']],
-    ['resolution_note', true],
-    ['description', str_repeat('a', 2001)],
+    ['message', ['invalid']],
+    ['resolution', true],
+    ['message', str_repeat('a', 2001)],
     ['reporter_id', ['invalid']],
-    ['handled_by', false],
-    ['entity_id', null],
-    ['category', null],
+    ['reviewed_by_id', false],
+    ['reportable_id', null],
+    ['report_type', null],
 ]);
 
 it('rejects vetoed report persistence and deletion', function (): void {
-    $report = Report::factory()->create(['status' => Report::STATUS_OPEN]);
-    $lifecycle = app(App\Features\Reports\Contracts\ReportLifecycle::class);
+    $report = Report::factory()->create(['status' => ReportStatus::Open]);
+    $this->seed(RoleSeeder::class);
+    $actor = User::factory()->create();
+    $actor->assignRole('moderator');
 
     EventFacade::listen('eloquent.saving: '.Report::class, static fn (): bool => false);
-    expect(fn () => $lifecycle->transition($report, 'triaged'))->toThrow(RuntimeException::class, 'Report was not persisted.')
+    expect(app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Triaged, $actor))->toBeFalse()
         ->and($report->refresh()->getRawOriginal('status'))->toBe('open');
 
     EventFacade::listen('eloquent.deleting: '.Report::class, static fn (): bool => false);
-    expect(fn () => $lifecycle->delete($report))->toThrow(RuntimeException::class, 'Report was not deleted.')
+    expect(fn () => app(DeleteReports::class)->execute([(string) $report->getKey()]))->toThrow(RuntimeException::class, 'Report deletion was rejected.')
         ->and(Report::query()->whereKey($report->getKey())->exists())->toBeTrue();
 });
 
-it('ignores malformed report account identifiers before UUID queries', function (): void {
-    $report = Report::factory()->create();
-    $lifecycle = app(App\Features\Reports\Contracts\ReportLifecycle::class);
-    $lifecycle->detachReporter($report, 'invalid');
-    $lifecycle->detachHandler($report, 'invalid');
-    $lifecycle->restoreReporterLinks($report, 'invalid', [(string) $report->getKey()]);
-    $lifecycle->restoreHandlerLinks($report, 'invalid', [(string) $report->getKey()]);
+it('rejects malformed report restoration identifiers before writes', function (): void {
+    $actor = User::factory()->create();
+    $report = Report::factory()->create(['reporter_id' => $actor->getKey(), 'reviewed_by_id' => $actor->getKey()]);
+    $lifecycle = app(ManageReportActorLifecycleAction::class);
 
-    expect($report->refresh()->exists)->toBeTrue();
+    expect(fn () => $lifecycle->restore($actor, ['reporter' => [(string) $report->getKey()], 'handler' => ['invalid']]))
+        ->toThrow(InvalidArgumentException::class)
+        ->and($report->refresh()->reporter_id)->toBe($actor->getKey())
+        ->and($report->reviewed_by_id)->toBe($actor->getKey());
 });

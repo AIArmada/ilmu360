@@ -2,19 +2,21 @@
 
 declare(strict_types=1);
 
+use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Factories\SavedSearchFactory;
+use Illuminate\Validation\ValidationException;
 
 it('returns the latest owner summaries without exposing another polymorphic owner', function (): void {
     $owner = User::factory()->create();
-    $oldest = SavedSearch::factory()->create(['user_id' => $owner->id, 'created_at' => '2025-01-01 00:00:00']);
-    $newest = SavedSearch::factory()->create(['user_id' => $owner->id, 'created_at' => '2025-03-01 00:00:00']);
-    $middle = SavedSearch::factory()->create(['user_id' => $owner->id, 'created_at' => '2025-02-01 00:00:00']);
-    SavedSearch::factory()->create(['user_type' => 'other-owner', 'user_id' => $owner->id, 'created_at' => '2025-04-01 00:00:00']);
-    SavedSearch::factory()->create(['created_at' => '2025-05-01 00:00:00']);
+    $oldest = SavedSearchFactory::new()->create(['user_id' => $owner->id, 'created_at' => '2025-01-01 00:00:00']);
+    $newest = SavedSearchFactory::new()->create(['user_id' => $owner->id, 'created_at' => '2025-03-01 00:00:00']);
+    $middle = SavedSearchFactory::new()->create(['user_id' => $owner->id, 'created_at' => '2025-02-01 00:00:00']);
+    SavedSearchFactory::new()->create(['user_type' => 'other-owner', 'user_id' => $owner->id, 'created_at' => '2025-04-01 00:00:00']);
+    SavedSearchFactory::new()->create(['created_at' => '2025-05-01 00:00:00']);
 
     $reader = app(SavedSearchReader::class);
     $limited = $reader->forOwner($owner->getMorphClass(), $owner->id, 2);
@@ -25,8 +27,8 @@ it('returns the latest owner summaries without exposing another polymorphic owne
         ->and($limited[0])->toBeInstanceOf(SavedSearchSnapshot::class);
 });
 
-it('returns detached search content and immutable timestamp values', function (string|array|null $query): void {
-    $savedSearch = SavedSearch::factory()->create([
+it('returns detached search content and immutable timestamp values', function (?string $query): void {
+    $savedSearch = SavedSearchFactory::new()->create([
         'name' => 'Original name',
         'query' => $query,
         'filters' => ['language_codes' => ['ms']],
@@ -60,17 +62,27 @@ it('returns detached search content and immutable timestamp values', function (s
     ));
 })->with([
     'text query' => ['kuliah'],
-    'structured query' => [['search' => 'kuliah']],
     'empty query' => [null],
 ]);
 
+it('rejects structured query input instead of treating it as saved search text', function (): void {
+    $owner = User::factory()->create();
+
+    expect(fn () => app(SavedSearchCommands::class)->create($owner->getMorphClass(), (string) $owner->getKey(), [
+        'name' => 'Invalid query',
+        'query' => ['search' => 'kuliah'],
+        'notify' => 'weekly',
+    ]))->toThrow(ValidationException::class)
+        ->and(app(SavedSearchReader::class)->forOwner($owner->getMorphClass(), (string) $owner->getKey()))->toBeEmpty();
+});
+
 it('streams subscribed candidates while preserving unknown notification cadences', function (): void {
     $owner = User::factory()->create();
-    $searches = SavedSearch::factory()->count(4)->create(['user_id' => $owner->id, 'notify' => 'daily']);
+    $searches = SavedSearchFactory::new()->count(4)->create(['user_id' => $owner->id, 'notify' => 'daily']);
     $searches[0]->update(['notify' => 'instant']);
     $searches[1]->update(['notify' => 'weekly']);
     $searches[2]->update(['notify' => 'unrecognized']);
-    SavedSearch::factory()->create(['user_id' => $owner->id, 'notify' => 'off']);
+    SavedSearchFactory::new()->create(['user_id' => $owner->id, 'notify' => 'off']);
 
     $candidates = iterator_to_array(app(SavedSearchReader::class)->notificationCandidates());
 
@@ -80,13 +92,13 @@ it('streams subscribed candidates while preserving unknown notification cadences
 
 it('captures complete restoration attributes only for the requested owner', function (): void {
     $owner = User::factory()->create();
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $owner->id,
         'meta' => ['source' => 'restoration'],
         'created_at' => '2025-01-01 02:03:04',
     ])->refresh();
-    SavedSearch::factory()->create(['user_type' => 'other-owner', 'user_id' => $owner->id]);
-    SavedSearch::factory()->create();
+    SavedSearchFactory::new()->create(['user_type' => 'other-owner', 'user_id' => $owner->id]);
+    SavedSearchFactory::new()->create();
 
     $snapshot = app(SavedSearchReader::class)->restorationSnapshotForOwner($owner->getMorphClass(), $owner->id);
 
@@ -94,7 +106,7 @@ it('captures complete restoration attributes only for the requested owner', func
 });
 
 it('reports missing sources after deletion without changing an existing snapshot', function (): void {
-    $savedSearch = SavedSearch::factory()->create(['name' => 'Retained value']);
+    $savedSearch = SavedSearchFactory::new()->create(['name' => 'Retained value']);
     $reader = app(SavedSearchReader::class);
     $snapshot = $reader->find($savedSearch->id);
     expect($reader->exists($savedSearch->id))->toBeTrue();
@@ -120,8 +132,8 @@ it('rejects malformed reader keys and handles nonpositive limits without queryin
 
 it('streams all subscribed searches across keyset pages without skipping candidates', function (): void {
     $owner = User::factory()->create();
-    $searches = SavedSearch::factory()->count(201)->create(['user_id' => $owner->getKey(), 'notify' => 'daily']);
-    SavedSearch::factory()->create(['user_id' => $owner->getKey(), 'notify' => 'off']);
+    $searches = SavedSearchFactory::new()->count(201)->create(['user_id' => $owner->getKey(), 'notify' => 'daily']);
+    SavedSearchFactory::new()->create(['user_id' => $owner->getKey(), 'notify' => 'off']);
 
     expect(array_column(iterator_to_array(app(SavedSearchReader::class)->notificationCandidates()), 'id'))
         ->toEqualCanonicalizing($searches->modelKeys());

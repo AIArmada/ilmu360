@@ -4,14 +4,14 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Contacting\Enums\ContactMethodType;
 use AIArmada\Contacting\Enums\ContactPurpose;
 use AIArmada\Contacting\Enums\SocialPlatform;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Persons\Enums\AffiliationType;
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Persons\Features\Affiliations\Models\Affiliation;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Models\Series;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Persons\Models\Affiliation;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\EntryPoints\Http\VenueDirectoryController;
 use App\Features\Places\Models\Venue;
@@ -312,7 +312,7 @@ it('mirrors the public person page payload for app clients', function () {
         'title' => 'Majlis API Lepas',
         'status' => 'approved',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'institution_id' => $institution->id,
         'default_venue_id' => $venue->id,
         'starts_at' => now()->subDays(2)->setTime(20, 0),
@@ -329,7 +329,7 @@ it('mirrors the public person page payload for app clients', function () {
         'title' => 'Forum API Moderator',
         'status' => 'approved',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'institution_id' => $institution->id,
         'default_venue_id' => $venue->id,
         'starts_at' => now()->addWeek()->setTime(20, 0),
@@ -369,7 +369,7 @@ it('mirrors the public person page payload for app clients', function () {
         ->and($response->json('data.upcoming_events.0.reference_study_subtitle'))->toBe('Kitab API')
         ->and($response->json('data.upcoming_events.0.event_categories.0.name'))->toBe('Kuliah / Ceramah')
         ->and($response->json('data.upcoming_events.0.event_format'))->toBe('hybrid')
-        ->and($response->json('data.upcoming_events.0.event_format_label'))->toBe(EventFormat::Hybrid->getLabel())
+        ->and($response->json('data.upcoming_events.0.event_format_label'))->toBe(App\Features\Events\Api\EventFormatPresenter::label(EventFormat::Hybrid))
         ->and($response->json('data.upcoming_events.0.timing_display'))->not->toBeEmpty()
         ->and($response->json('data.upcoming_events.0.location'))->toBe('Dewan Seri API, Mentakab, Temerloh, Pahang')
         ->and($response->json('data.upcoming_events.0.is_remote'))->toBeTrue()

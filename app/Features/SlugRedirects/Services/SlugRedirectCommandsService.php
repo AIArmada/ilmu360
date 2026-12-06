@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\Services;
 
-use App\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction;
-use App\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction;
+use AIArmada\CommerceSupport\Data\RecordReference;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\MarkSlugRedirectUsedAction;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Actions\PurgeSlugRedirectsAction;
 use App\Features\SlugRedirects\Actions\RecordSlugRedirectAction;
 use App\Features\SlugRedirects\Api\SlugRedirectCommands;
+use Illuminate\Support\Str;
 
 final readonly class SlugRedirectCommandsService implements SlugRedirectCommands
 {
@@ -29,11 +31,13 @@ final readonly class SlugRedirectCommandsService implements SlugRedirectCommands
 
     public function purge(string $redirectableType, string $redirectableId): void
     {
-        $this->purgeSlugRedirectsAction->handle($redirectableType, $redirectableId);
+        if (Str::isUuid($redirectableId) && $redirectableType !== '') {
+            $this->purgeSlugRedirectsAction->execute(new RecordReference($redirectableType, $redirectableId));
+        }
     }
 
     public function markUsed(string $redirectId): void
     {
-        $this->markSlugRedirectUsedAction->handle($redirectId);
+        $this->markSlugRedirectUsedAction->execute($redirectId);
     }
 }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches\Policies;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Shared\Auth\ResourceOwner;
 
 class SavedSearchPolicy

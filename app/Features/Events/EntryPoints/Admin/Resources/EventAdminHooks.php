@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Admin\Resources;
 
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
+use App\Features\Events\Api\EventVisibilityPolicy;
+use App\Features\Events\Api\EventVisibilityPresenter;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Http\Data\EventPayloadData;
 use App\Features\Prayer\Api\PrayerReference;
@@ -46,17 +48,13 @@ final readonly class EventAdminHooks implements AdminResourceHooks
                 'key' => 'visibility',
                 'label' => 'Visibility',
                 'type' => 'select',
-                'options' => collect(EventVisibility::cases())->mapWithKeys(
-                    static fn (EventVisibility $visibility): array => [$visibility->value => $visibility->getLabel()]
-                )->all(),
+                'options' => EventVisibilityPresenter::options(),
             ],
             [
                 'key' => 'event_format',
                 'label' => 'Event Format',
                 'type' => 'select',
-                'options' => collect(EventFormat::cases())->mapWithKeys(
-                    static fn (EventFormat $format): array => [$format->value => $format->getLabel()]
-                )->all(),
+                'options' => EventFormatPresenter::options(),
             ],
             [
                 'key' => 'event_category_ids',
@@ -114,7 +112,7 @@ final readonly class EventAdminHooks implements AdminResourceHooks
 
         if (array_key_exists('visibility', $filters)) {
             $visibleValues = array_values(array_filter(
-                array_map(static fn (string $value): ?string => EventVisibility::tryFrom($value)?->value, $this->normalizeArrayFilter($filters['visibility'])),
+                array_map(static fn (string $value): ?string => EventVisibilityPolicy::tryFrom($value)?->value, $this->normalizeArrayFilter($filters['visibility'])),
             ));
 
             if ($visibleValues === []) {

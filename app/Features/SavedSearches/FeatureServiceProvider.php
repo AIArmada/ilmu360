@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Features\SavedSearches\Actions\CreateSavedSearchWithAttributionAction;
 use App\Features\SavedSearches\Actions\DeleteSavedSearchWithAttributionReversalAction;
 use App\Features\SavedSearches\Api\CreateSavedSearchWithAttribution;
@@ -13,7 +14,6 @@ use App\Features\SavedSearches\Api\SavedSearchExecutor;
 use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
 use App\Features\SavedSearches\EntryPoints\ApiDocumentation\SavedSearchesRequestExampleContributor;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Features\SavedSearches\Policies\SavedSearchPolicy;
 use App\Features\SavedSearches\Queries\DatabaseSavedSearchReader;
 use App\Features\SavedSearches\Services\EventSavedSearchExecutor;
@@ -28,6 +28,7 @@ class FeatureServiceProvider extends FeatureModule
 {
     public function register(): void
     {
+        config()->set('commerce-support.saved_searches.max_per_owner', config('saved-searches.max_per_owner'));
         $this->app->bind(SavedSearchExecutor::class, EventSavedSearchExecutor::class);
         $this->app->bind(SavedSearchReader::class, DatabaseSavedSearchReader::class);
         $this->app->bind(SavedSearchCommandsContract::class, SavedSearchCommands::class);

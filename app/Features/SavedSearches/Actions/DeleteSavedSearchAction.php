@@ -4,28 +4,25 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches\Actions;
 
-use App\Features\SavedSearches\Models\SavedSearch;
-use Illuminate\Support\Facades\DB;
+use AIArmada\CommerceSupport\Features\UserPreferences\Actions\DeleteSavedSearch;
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
+use App\Features\SavedSearches\Queries\ResolveSavedSearchOwner;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
-final class DeleteSavedSearchAction
+final readonly class DeleteSavedSearchAction
 {
     use AsAction;
 
+    public function __construct(
+        private ResolveSavedSearchOwner $owners,
+        private DeleteSavedSearch $writer,
+    ) {}
+
     public function handle(SavedSearch $savedSearch): void
     {
-        DB::transaction(function () use ($savedSearch): void {
-            $current = SavedSearch::query()
-                ->where('user_type', $savedSearch->user_type)
-                ->where('user_id', $savedSearch->user_id)
-                ->whereKey($savedSearch->getKey())
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($current->delete() !== true) {
-                throw new RuntimeException('Saved search deletion failed.');
-            }
-        });
+        if (! $this->writer->execute($this->owners->resolve($savedSearch->user_type, $savedSearch->user_id), (string) $savedSearch->getKey())) {
+            throw new RuntimeException('Saved search deletion failed.');
+        }
     }
 }

@@ -8,7 +8,6 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Contracts\CanInteract;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
-use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Features\ShareTracking\Api\Data\ShareSubject;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
@@ -51,12 +50,13 @@ final readonly class FollowSubjectAction
         ?Request $request = null,
     ): FollowSubjectResult {
         return DB::transaction(function () use ($subject, $user, $metadata, $request): FollowSubjectResult {
-            $follow = OwnerContext::withOwner(null, fn (): Follow => $this->engagement->follow($user, $subject));
+            $result = OwnerContext::withOwner(null, fn () => $this->engagement->followResult($user, $subject));
+            $follow = $result->record;
 
             // Reactivations reuse the follow row: only rows created by this
             // call freeze a decision, so earlier relationships can never earn
             // later through a new cookie.
-            $created = $follow->wasRecentlyCreated;
+            $created = $result->created;
 
             if ($created) {
                 $this->shareOutcomes->recordFollow(

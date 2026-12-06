@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -23,7 +23,7 @@ function groupedCardEvent(Institution $institution, string $title): Event
         'published_at' => now()->subDay(),
         'starts_at' => null,
         'ends_at' => null,
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'metadata' => ['public_submission_group' => ['key' => 'group-'.Str::uuid()]],
     ]);
 
@@ -33,7 +33,7 @@ function groupedCardEvent(Institution $institution, string $title): Event
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'published',
         'visibility' => EventVisibility::Public->value,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'starts_at' => now()->addDays(2),
         'ends_at' => now()->addDays(2)->addHours(2),
     ]);
@@ -124,7 +124,7 @@ it('paginates grouped private events and excludes inactive saved-only events', f
         'visibility' => EventVisibility::Private,
         'starts_at' => null,
         'ends_at' => null,
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'metadata' => ['public_submission_group' => ['key' => 'private-'.Str::uuid()]],
     ]);
     $private->occurrences()->create([
@@ -133,7 +133,7 @@ it('paginates grouped private events and excludes inactive saved-only events', f
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'published',
         'visibility' => EventVisibility::Private->value,
-        'delivery_mode' => EventFormat::Physical->value,
+        'delivery_mode' => EventFormat::InPerson->value,
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHours(2),
     ]);

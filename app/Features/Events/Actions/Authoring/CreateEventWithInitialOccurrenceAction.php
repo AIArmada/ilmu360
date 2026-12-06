@@ -3,10 +3,10 @@
 namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Events\Data\ScheduleKind;
 use App\Features\Events\Api\AdvancedEventCreator;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\EventScheduleInput;
@@ -72,7 +72,7 @@ final readonly class CreateEventWithInitialOccurrenceAction implements AdvancedE
             }
 
             $owner = $organization ?? $user;
-            $eventFormat = (string) ($form['event_format'] ?? $form['default_event_format'] ?? EventFormat::Physical->value);
+            $eventFormat = (string) ($form['event_format'] ?? $form['default_event_format'] ?? EventFormat::InPerson->value);
             $categoryIds = is_array($form['event_category_ids'] ?? null)
                 ? $form['event_category_ids']
                 : (is_array($form['default_event_category_ids'] ?? null) ? $form['default_event_category_ids'] : []);

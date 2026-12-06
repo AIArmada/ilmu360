@@ -3,10 +3,10 @@
 namespace App\Features\Institutions\EntryPoints\Livewire\Pages;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Contributions\Api\SubmissionEntityAccess;
 use App\Features\Events\Api\Data\InstitutionDashboardEventCard;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Api\InstitutionEventTable;
 use App\Features\Institutions\Models\Institution;

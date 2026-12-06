@@ -2,11 +2,13 @@
 
 namespace App\Features\References\EntryPoints\Filament\Forms;
 
+use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
+use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Rules\Isbn;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Api\Filament\ReferenceQuickCreate;
+use App\Features\References\Api\ReferencePartTypePresenter;
+use App\Features\References\Api\ReferenceTypePresenter;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Models\User;
@@ -90,7 +92,7 @@ class ReferenceFormSchema implements ReferenceQuickCreate
             Placeholder::make('inherited_authors')->label(__('Authors (from parent work)'))
                 ->content(fn (Get $get): string => self::inheritedAuthorNames($get, $publicOnly))
                 ->visible(fn (Get $get): bool => self::hasParent($get)),
-            Select::make('type')->label(__('Reference Type'))->options(ReferenceType::class)
+            Select::make('type')->label(__('Reference Type'))->options(ReferenceTypePresenter::options())
                 ->default(ReferenceType::Book->value)->required()->live()
                 ->afterStateUpdated(function (Set $set, mixed $state): void {
                     if (self::value($state) !== ReferenceType::Book->value) {
@@ -120,8 +122,8 @@ class ReferenceFormSchema implements ReferenceQuickCreate
                 ->helperText(__('Optional label, such as Revised edition or Cetakan ketiga.'))
                 ->visible(fn (Get $get): bool => self::value($get('record_kind')) === 'edition')
                 ->dehydrated(fn (Get $get): bool => self::value($get('record_kind')) === 'edition'),
-            Select::make('part_type')->label(__('Section Type'))->options(ReferencePartType::class)->live()
-                ->default(ReferencePartType::Jilid->value)->required(fn (Get $get): bool => self::isPart($get))
+            Select::make('part_type')->label(__('Section Type'))->options(ReferencePartTypePresenter::options())->live()
+                ->default(ReferencePartType::Volume->value)->required(fn (Get $get): bool => self::isPart($get))
                 ->formatStateUsing(fn (mixed $state, ?Reference $record): mixed => $record?->partTypeValue() ?? $state)
                 ->visible(fn (Get $get): bool => self::isPart($get))->dehydrated(fn (Get $get): bool => self::isPart($get)),
             TextInput::make('part_number')->label(__('Number'))->placeholder('2')->live(onBlur: true)->maxLength(255)
@@ -173,7 +175,7 @@ class ReferenceFormSchema implements ReferenceQuickCreate
             'publisher' => $data['publisher'] ?? null,
             'year' => $data['publication_year'] ?? null,
             'reference_parts' => [[
-                'type' => self::value($data['part_type'] ?? ReferencePartType::Jilid->value),
+                'type' => self::value($data['part_type'] ?? ReferencePartType::Volume->value),
                 'value' => $data['part_number'] ?? null,
                 'label' => $data['part_label'] ?? null,
             ]],

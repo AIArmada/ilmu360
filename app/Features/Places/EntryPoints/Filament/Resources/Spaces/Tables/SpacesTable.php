@@ -10,6 +10,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -69,6 +70,7 @@ class SpacesTable
                                 array_values($records
                                     ->map(static fn (Model $space): string => (string) $space->getKey())
                                     ->all()),
+                                (string) Filament::auth()->id(),
                             );
 
                             $action->success();

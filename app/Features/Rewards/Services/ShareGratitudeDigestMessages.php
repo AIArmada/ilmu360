@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards\Services;
 
+use AIArmada\Communications\Enums\NotificationPriority;
 use App\Features\Communications\Api\InAppNotificationPayload;
 use App\Features\Communications\Api\ManagedNotificationMessage;
 use App\Features\Communications\Api\NotificationFamily;
-use App\Features\Communications\Api\NotificationPriority;
 use App\Features\Communications\Api\NotificationTransport;
 use App\Features\Communications\Api\NotificationTrigger;
 

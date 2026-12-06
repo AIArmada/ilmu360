@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Submission;
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventCategoryPolicyResolver;
 use App\Features\Events\Api\SubmissionValues;
@@ -48,7 +48,7 @@ final readonly class ValidateEventSubmissionCategoriesAction
     {
         if (
             $this->hasCommunityCategorySelection($validated['event_category_ids'] ?? [], $validationKeyPrefix)
-            && (($validated['event_format'] ?? EventFormat::Physical->value) !== EventFormat::Physical->value)
+            && (($validated['event_format'] ?? EventFormat::InPerson->value) !== EventFormat::InPerson->value)
         ) {
             throw ValidationException::withMessages([
                 SubmissionValues::prefixedKey('event_format', $validationKeyPrefix) => __('Jenis majlis komuniti mesti menggunakan format fizikal.'),

@@ -44,7 +44,11 @@ final class ShareRedirectController extends Controller
             abort(404);
         }
 
-        $tracked = Link::query()->withoutOwnerScope()->where('slug', $slug)->first();
+        $tracked = Link::query()->withoutOwnerScope()
+            ->where('slug', $slug)
+            ->whereNull('slug_prefix')
+            ->where('subject_type', (new AffiliateLink)->getMorphClass())
+            ->first();
 
         // Inactive rows resolve too: disabled credit still opens the public
         // destination. Branded rows never resolve under the short entry.
@@ -65,7 +69,13 @@ final class ShareRedirectController extends Controller
             ->whereKey($tracked->subject_id)
             ->firstOrFail();
 
-        if (! $this->isEligibleShareLink($shareLink)) {
+        $affiliate = Affiliate::query()->withoutOwnerScope()
+            ->whereKey($shareLink->affiliate_id)
+            ->first();
+
+        abort_unless(ShareTrackingProfile::isMarked($affiliate), 404);
+
+        if (! $shareLink->isEnabled() || ! ShareTrackingProfile::isEligibleForNewCredit($affiliate)) {
             // Disabled credit behaves like a plain URL: the public
             // destination opens with no share token, so a dead token can
             // never clear the visitor's unrelated valid selection.
@@ -122,19 +132,5 @@ final class ShareRedirectController extends Controller
             : $this->shareTrackingUrlService->appendQueryParameters($destinationUrl, $forwarded);
 
         return redirect()->to($target, 302);
-    }
-
-    private function isEligibleShareLink(AffiliateLink $link): bool
-    {
-        if (! $link->isEnabled()) {
-            return false;
-        }
-
-        $affiliate = Affiliate::query()
-            ->withoutOwnerScope()
-            ->whereKey($link->affiliate_id)
-            ->first();
-
-        return ShareTrackingProfile::isEligibleForNewCredit($affiliate);
     }
 }

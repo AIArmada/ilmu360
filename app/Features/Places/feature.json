@@ -17,21 +17,16 @@
       "App\\Features\\Places\\Actions\\Venues\\SaveVenueAction",
       "App\\Features\\Places\\Persistence\\VenueWriter"
     ],
-    "table:venue_spaces": [
-      "App\\Features\\Places\\Actions\\Spaces\\DeleteSpaceAction",
-      "App\\Features\\Places\\Actions\\Spaces\\SaveSpaceAction",
-      "App\\Features\\Places\\Persistence\\SpaceWriter"
-    ],
     "store:venue-search": [
       "App\\Features\\Places\\Persistence\\VenueSearchCacheStore"
     ]
   },
   "aliases": {
     "institution_space": "table:institution_space",
-    "venue": "table:venues",
-    "space": "table:venue_spaces"
+    "venue": "table:venues"
   },
   "package_owned": [
-    "table:venue_facilities"
+    "table:venue_facilities",
+    "table:venue_spaces"
   ]
 }

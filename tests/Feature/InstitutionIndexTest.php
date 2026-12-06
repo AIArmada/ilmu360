@@ -675,7 +675,7 @@ it('counts occurrences as majlis and nests sessions inside the institution card'
             'timezone' => 'Asia/Kuala_Lumpur',
             'status' => 'scheduled',
             'visibility' => 'public',
-            'delivery_mode' => 'physical',
+            'delivery_mode' => 'in_person',
         ]);
     }
 

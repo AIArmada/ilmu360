@@ -2,10 +2,10 @@
 
 use AIArmada\Addressing\Features\Geography\Models\AddressArea;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use Illuminate\Support\Str;
@@ -15,7 +15,7 @@ function createVisibleEventForSearch(array $attributes = []): Event
     return Event::factory()->create(array_merge([
         'institution_id' => Institution::factory(),
         'default_venue_id' => null,
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ], $attributes));
 }
 
