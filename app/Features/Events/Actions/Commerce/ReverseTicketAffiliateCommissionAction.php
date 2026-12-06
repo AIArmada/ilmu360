@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Commerce;
 
 use AIArmada\Events\Features\Commerce\Actions\ReverseTicketAffiliateCommissionAction as ReverseCommission;
+use AIArmada\Events\Features\Commerce\Api\TicketCommissionReversalResult;
 use App\Features\Events\Api\TicketAffiliateReversals;
 use App\Features\ShareTracking\Api\EffectReceipts;
 
@@ -32,8 +33,8 @@ final readonly class ReverseTicketAffiliateCommissionAction implements TicketAff
         return $result->reversalId;
     }
 
-    public function hasOpenPayoutReservation(string $conversionId): bool
+    public function reverseDeferred(string $registrationId, string $conversionId, string $orderId, string $reason): TicketCommissionReversalResult
     {
-        return $this->reversal->hasOpenPayoutReservation($conversionId);
+        return $this->reversal->reverseDeferred($registrationId, $conversionId, $orderId, $reason);
     }
 }

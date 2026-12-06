@@ -491,3 +491,16 @@ it('ships with the share cash door and affiliate bonus programs disabled', funct
         ->and(config('affiliates.bonuses.consistency.enabled'))->toBeFalse()
         ->and(config('affiliates.bonuses.growth.enabled'))->toBeFalse();
 });
+
+it('does not record a commission for a registration cancelled before checkout commission recording', function (): void {
+    $fixture = seedTicketAffiliateCommissionCheckout();
+    $first = $fixture['registrations'][0];
+    $second = $fixture['registrations'][1];
+    app(RegistrationServiceInterface::class)->cancel((string) $first->getKey(), 'Cancelled before commission recording');
+
+    $ids = [(string) $first->getKey(), (string) $second->getKey()];
+    $recorded = app(TicketAffiliateCommissions::class)->recordForCheckout((string) $fixture['session']->getKey(), $ids);
+
+    expect($recorded)->toBe([(string) $second->getKey()])
+        ->and(AffiliateConversion::query()->where('affiliate_id', $fixture['affiliate']->getKey())->sole()->subject_id)->toBe((string) $second->getKey());
+});
