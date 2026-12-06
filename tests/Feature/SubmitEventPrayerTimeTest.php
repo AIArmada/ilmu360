@@ -18,8 +18,7 @@ afterEach(function () {
     Carbon::setTestNow();
 });
 
-it('shows base prayer time options without selecting a date', function () {
-    // Base options should always be available
+it('shows base options and hides date-dependent prayer options without a date', function () {
     assertSubmitEventPrayerOptions(
         Livewire::test(Create::class),
         [
@@ -29,15 +28,8 @@ it('shows base prayer time options without selecting a date', function () {
             EventPrayerTime::SelepasMaghrib,
             EventPrayerTime::SelepasIsyak,
             EventPrayerTime::LainWaktu,
+            EventPrayerTime::SebelumMaghrib,
         ],
-    );
-});
-
-it('hides conditional prayer time options without a date', function () {
-    // Jumaat and Tarawih require a qualifying date to appear
-    assertSubmitEventPrayerOptions(
-        Livewire::test(Create::class),
-        [EventPrayerTime::SebelumMaghrib],
         [
             EventPrayerTime::SebelumJumaat,
             EventPrayerTime::SelepasJumaat,

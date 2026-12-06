@@ -548,24 +548,6 @@ it('allows administrators to delete slug redirects in the admin resource', funct
     expect(SlugRedirect::query()->find($redirect->getKey()))->toBeNull();
 });
 
-it('searches and labels slug redirect subjects by their registered type', function () {
-    $institution = Institution::factory()->create([
-        'name' => 'Masjid Carian Jenis',
-        'status' => 'verified',
-    ]);
-    $person = Person::factory()->create([
-        'name' => 'Ustaz Carian Jenis',
-        'status' => 'verified',
-    ]);
-
-    expect(SlugRedirectForm::redirectableSearchResults('institution', 'Masjid Carian'))
-        ->toHaveKey((string) $institution->getKey())
-        ->and(SlugRedirectForm::redirectableSearchResults('person', 'Ustaz Carian'))
-        ->toHaveKey((string) $person->getKey())
-        ->and(SlugRedirectForm::redirectableOptionLabel('institution', $institution->getKey()))
-        ->toBe($institution->name.' ('.$institution->slug.')');
-});
-
 it('searches and labels every registered slug subject type', function (): void {
     $institution = Institution::factory()->create([
         'name' => 'Masjid Semua Jenis',
