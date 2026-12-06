@@ -140,8 +140,31 @@ $committedDatabaseTests = [
     __DIR__.'/Feature/TestBaselineTruncationTest.php',
 ];
 
+// Tier 0: Unit files use Pest's default case unless they explicitly opt into Laravel.
+// Tier 1: application boot without database reset or baseline fixtures.
+$databaseFreeTests = [
+    __DIR__.'/Feature/CommercePackageConfigurationTest.php',
+    __DIR__.'/Feature/FilamentScriptVersionTest.php',
+    __DIR__.'/Feature/OctaneCompatibilityTest.php',
+    __DIR__.'/Feature/RouteCachingGuardTest.php',
+    __DIR__.'/Feature/SocialIconTest.php',
+];
+
+pest()->in(...$databaseFreeTests)->beforeEach(function (): void {
+    DB::beforeExecuting(static function (string $query): never {
+        throw new RuntimeException('Database-free test attempted SQL: '.$query);
+    });
+});
+
+// Tier 2: transactional Feature tests and explicitly bound integration Unit tests.
+// Tier 3: committed-state integration with native truncation and reseeding.
 pest()->use(DatabaseTruncation::class, SeedsTestBaseline::class)->in(...$committedDatabaseTests);
-pest()->use(RefreshDatabase::class, SeedsTestBaseline::class)->in('Browser', ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests)));
+pest()->use(RefreshDatabase::class, SeedsTestBaseline::class)->in(
+    'Browser',
+    ...array_values(array_diff(glob(__DIR__.'/Feature/*') ?: [], $committedDatabaseTests, $databaseFreeTests)),
+);
+
+// Tier 4: existing real-driver group and Browser partition retain their proofs.
 
 pest()->extend(TestCase::class)
     ->beforeEach(function () {

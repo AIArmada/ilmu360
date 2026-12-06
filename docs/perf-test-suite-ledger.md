@@ -32,7 +32,7 @@ All 18 JUnit timing artifacts were downloaded and parsed. 605 files, 210 dataset
 | 0 | Partial | Exact-base run, all 18 JUnit reports and job durations verified; separate partitions and profiling outstanding |
 | 1 | Implemented, verification pending | Worker XML deprecation, canonical user factory, projection guards, batched languages, immutable image bytes and regression tests |
 | 2 | Implemented, verification pending | Native test-only baseline seeding for Feature/Browser; no duplicate hooks; reset mode includes seed profile; transaction/truncation probe; broader mutable fixture audit and deterministic cross-mode run pending |
-| 3 | Pending | Explicit tiers and SQL guard |
+| 3 | Implemented, verification pending | Five audited Feature files use DB-free tier with beforeExecuting guard; all 97 Unit file bindings inspected; browser and real-driver partition retained |
 | 4 | Pending | Split using JUnit timings; verify identities and partition |
 | 5 | Pending | Individual RBAC/media/bulk fixture audit |
 | 6 | Conditional | Only with measured evidence |
@@ -70,3 +70,9 @@ Wave 1 first commit: `49eacc8e4d11c9e0ae839ee2c14b62cad92448fe`.
 - Reviewed DonationBankAdminTest, DonationBankCatalogTest, DonationChannelInternationalTest, SaveDonationChannelActionTest, SignalsIntegrationTest, CommittedShareSignalsTest, ProductSignalsTelemetryTest, AppFeedbackSignalsTest and PlaywrightSmokeTest. Existing explicit scenario setup, foreign-country catalog initialization, deleted/retired-bank proofs, missing tracked-property deletion and browser domain override remain unchanged. Further exact-reference audit is pending.
 - New regression probes use an independently connected PostgreSQL session to verify the baseline is committed before a transaction starts; each dataset case mutates English and checks visibility from that connection. Both reset tiers check country, timezone, title, bank catalog, language and tracked-property fixtures, plus database identity. A deterministic mixed-mode execution is still required to prove both boundary directions.
 - No global per-test baseline seed or exception swallowing remains. Existing non-seed global setup remains unchanged.
+
+### Wave 3 implementation
+
+- Inspected all 97 Unit files (including the new image fixture regression). Thirty files have no application TestCase binding; the other 67 opt in explicitly. No global Laravel binding or filesystem hook was added for Unit. Existing explicitly database-bound Unit files retain their own reset semantics.
+- Five Feature files (CommercePackageConfiguration, FilamentScriptVersion, OctaneCompatibility, RouteCachingGuard, SocialIcon) only exercise application configuration, routing, assets or filesystem behavior in their test bodies. Excluded them from seeded RefreshDatabase and attached a beforeExecuting SQL rejection hook. Existing non-seed application hooks remain in place. CI must verify indirect boot/hook behavior before treating this tier as proven.
+- Real-driver group and Browser partition unchanged. No LazilyRefreshDatabase introduced.
