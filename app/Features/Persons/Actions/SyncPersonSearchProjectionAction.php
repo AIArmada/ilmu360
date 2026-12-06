@@ -9,7 +9,6 @@ use App\Features\Persons\Models\Person;
 use App\Features\Persons\Support\PersonSearchText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
@@ -24,13 +23,11 @@ final readonly class SyncPersonSearchProjectionAction
 
     public function sync(Model $person, bool $bustCache = true): void
     {
-        if (Schema::hasColumn('persons', 'searchable_name')) {
-            Person::query()
-                ->whereKey($person->getKey())
-                ->update([
-                    'searchable_name' => PersonSearchText::searchableText($person),
-                ]);
-        }
+        Person::query()
+            ->whereKey($person->getKey())
+            ->update([
+                'searchable_name' => PersonSearchText::searchableText($person),
+            ]);
 
         $this->syncTerms($person);
 
@@ -43,11 +40,9 @@ final readonly class SyncPersonSearchProjectionAction
     {
         $personId = $person instanceof Model ? (string) $person->getKey() : $person;
 
-        if (Schema::hasTable('person_search_terms')) {
-            DB::table('person_search_terms')
-                ->where('person_id', $personId)
-                ->delete();
-        }
+        DB::table('person_search_terms')
+            ->where('person_id', $personId)
+            ->delete();
 
         if ($bustCache) {
             $this->bustPublicSearchCache();
@@ -84,10 +79,6 @@ final readonly class SyncPersonSearchProjectionAction
 
     private function syncTerms(Model $person): void
     {
-        if (! Schema::hasTable('person_search_terms')) {
-            return;
-        }
-
         DB::table('person_search_terms')
             ->where('person_id', $person->getKey())
             ->delete();
