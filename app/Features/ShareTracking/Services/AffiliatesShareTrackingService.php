@@ -6,7 +6,6 @@ namespace App\Features\ShareTracking\Services;
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
-use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Exceptions\SealedIdentityException as PackageSealedIdentityException;
 use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
@@ -20,15 +19,15 @@ use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
-use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
-use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
+use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\RevalidateIdentitySeal;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
+use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
+use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
-use AIArmada\Affiliates\States\Active;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
@@ -114,6 +113,8 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private OutboundShareTouchpointWriter $outboundShareTouchpoints,
         private PassiveNavigationAttributionWriter $passiveNavigationAttributions,
         private VisitTouchpointWriter $visitTouchpoints,
+        private CreateGlobalAffiliateIdentity $createGlobalAffiliateIdentity,
+        private TouchActivityCredential $touchActivityCredential,
     ) {}
 
     /**
@@ -1887,35 +1888,25 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             $attempts++;
 
             try {
-                return DB::transaction(function (): array {
-                    $affiliate = OwnerContext::withOwner(null, fn (): Affiliate => Affiliate::query()->create([
-                        'code' => 'MG'.Str::upper(Str::random(12)),
-                        'name' => 'Anonymous Share Profile',
-                        'description' => 'ilmu360 anonymous share-tracking profile',
-                        'status' => Active::class,
-                        'commission_type' => CommissionType::Percentage,
-                        'commission_rate' => 0,
-                        'currency' => (string) config('affiliates.currency.default', 'MYR'),
-                        'metadata' => ShareTrackingProfile::guestMetadata(),
-                        'purpose' => ShareTrackingProfile::PURPOSE_SHARE_GUEST,
-                        'activated_at' => now(),
-                    ]));
+                $identity = OwnerContext::withOwner(null, fn () => $this->createGlobalAffiliateIdentity->handle(
+                    new GlobalAffiliateIdentityData(
+                        code: 'MG'.Str::upper(Str::random(12)),
+                        name: 'Anonymous Share Profile',
+                        purpose: ShareTrackingProfile::PURPOSE_SHARE_GUEST,
+                        identityMarker: ShareTrackingProfile::guestMetadata(),
+                        activityCredentialTtlDays: (int) config('share-tracking.guest_credential.ttl_days', 30),
+                        ownershipCapabilityTtlDays: (int) config('share-tracking.claim_capability.ttl_days', 30),
+                        description: 'ilmu360 anonymous share-tracking profile',
+                    ),
+                ));
+                $affiliate = Affiliate::query()->globalOnly()->findOrFail($identity->affiliateId);
+                $credential = $identity->activityCredential->plaintextSecret;
+                $capability = $identity->ownershipCapability->plaintextSecret;
 
-                    $credential = app(IssueActivityCredential::class)->run($affiliate, [
-                        'ttl_days' => (int) config('share-tracking.guest_credential.ttl_days', 30),
-                    ]);
+                $this->queueGuestCredentialCookie($credential);
+                $this->queueClaimCapabilityCookie($capability);
 
-                    // Separate single-purpose claim capability: the only
-                    // ownership proof a future authenticated claim accepts.
-                    $claimCapability = app(IssueOwnershipCapability::class)->run($affiliate, [
-                        'ttl_days' => (int) config('share-tracking.claim_capability.ttl_days', 30),
-                    ]);
-
-                    $this->queueGuestCredentialCookie($credential['plaintext_secret']);
-                    $this->queueClaimCapabilityCookie($claimCapability['plaintext_secret']);
-
-                    return [$affiliate, $credential['plaintext_secret'], $claimCapability['plaintext_secret']];
-                });
+                return [$affiliate, $credential, $capability];
             } catch (QueryException $exception) {
                 if (! $this->isUniqueViolation($exception) || $attempts >= 3) {
                     throw $exception;
@@ -1927,6 +1918,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     private function findGuestAffiliateForCredential(string $credential): ?Affiliate
     {
         $record = AffiliateCredential::query()
+            ->globalOnly()
             ->where('verifier_hash', hash('sha256', $credential))
             ->where('status', 'active')
             ->whereNull('revoked_at')
@@ -1937,17 +1929,16 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $affiliate = Affiliate::query()->whereKey($record->affiliate_id)->first();
+        $affiliate = Affiliate::query()->globalOnly()->whereKey($record->affiliate_id)->first();
 
-        if (! ShareTrackingProfile::isMarkedGuest($affiliate)) {
+        if (! $affiliate instanceof Affiliate || ! ShareTrackingProfile::isMarkedGuest($affiliate)) {
             return null;
         }
 
-        AffiliateCredential::query()
-            ->whereKey($record->getKey())
-            ->update(['last_used_at' => now()]);
-
-        return $affiliate;
+        return OwnerContext::withOwner(null, fn (): bool => $this->touchActivityCredential->handle(
+            (string) $affiliate->getKey(),
+            $credential,
+        )) ? $affiliate : null;
     }
 
     private function presentedGuestCredential(Request $request): ?string
