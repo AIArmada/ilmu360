@@ -40,7 +40,7 @@ use Tests\TestCase;
 
 beforeEach(function (): void {
     $this->analyticsAdmin = User::factory()->create();
-    $this->analyticsAdmin->assignRole(\Spatie\Permission\Models\Role::findOrCreate('admin', 'web'));
+    $this->analyticsAdmin->assignRole(AIArmada\Authz\Features\Authorization\Models\Role::findOrCreate('admin', 'web'));
     $this->sharer = User::factory()->create([
         'name' => 'WP1 Sharer',
         'email' => 'wp1-sharer@example.test',

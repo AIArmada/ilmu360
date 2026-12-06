@@ -1001,7 +1001,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 ? AffiliateAttribution::query()->withoutOwnerScope()->whereKey($persistedAttributionId)->where('attribution_type', 'landing')->lockForUpdate()->first()
                 : null;
 
-            if ($attribution instanceof AffiliateAttribution && (string) $attribution->attribution_type !== 'landing') {
+            if ($attribution instanceof AffiliateAttribution && ! ShareTrackingProfile::isMarked($this->affiliateForAttribution($attribution))) {
                 $attribution = null;
             }
 
@@ -2076,7 +2076,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->where('custom_slug', $normalizedToken)->first();
+        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->where('custom_slug', $normalizedToken)
+            ->whereIn('affiliate_id', Affiliate::query()->withoutOwnerScope()
+                ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
+                ->whereIn('metadata->'.ShareTrackingProfile::KIND_KEY, [ShareTrackingProfile::KIND_MEMBER, ShareTrackingProfile::KIND_GUEST])
+                ->select('id'))
+            ->first();
 
         if (! $link instanceof AffiliateLink) {
             return null;
@@ -2093,7 +2099,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->where('custom_slug', $normalizedToken)->first();
+        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+            ->where('custom_slug', $normalizedToken)
+            ->whereIn('affiliate_id', Affiliate::query()->withoutOwnerScope()
+                ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
+                ->whereIn('metadata->'.ShareTrackingProfile::KIND_KEY, [ShareTrackingProfile::KIND_MEMBER, ShareTrackingProfile::KIND_GUEST])
+                ->select('id'))
+            ->first();
 
         if (! $link instanceof AffiliateLink || ! $this->isEligibleShareLink($link)) {
             return null;
@@ -2672,7 +2684,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function affiliateForAttribution(AffiliateAttribution $attribution): ?Affiliate
     {
-        return Affiliate::query()->whereKey($attribution->affiliate_id)->first();
+        try {
+            $owner = OwnerTupleParser::fromRow($attribution, OwnerTupleColumns::forModelClass(AffiliateAttribution::class))->toOwnerModelOrFail();
+        } catch (InvalidArgumentException|\Illuminate\Database\Eloquent\ModelNotFoundException) {
+            return null;
+        }
+
+        return Affiliate::query()->forOwner($owner)->whereKey($attribution->affiliate_id)->first();
     }
 
     private function ownerForAffiliateLink(AffiliateLink $link): ?User

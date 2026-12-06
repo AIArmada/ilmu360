@@ -279,5 +279,5 @@ it('denies analytics dashboard access to a non-administrator', function (): void
     $user = User::factory()->create();
 
     expect(fn () => app(AdminShareAnalyticsService::class)->dashboard($user))
-        ->toThrow(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        ->toThrow(Symfony\Component\HttpKernel\Exception\HttpException::class);
 });

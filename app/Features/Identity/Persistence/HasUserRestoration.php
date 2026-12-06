@@ -116,7 +116,7 @@ trait HasUserRestoration
             return;
         }
 
-        $authorization = $snapshot['authorization'];
+        $authorization = $snapshot['authorization'] ?? null;
 
         if (! is_array($authorization)) {
             throw new \Illuminate\Auth\Access\AuthorizationException('Invalid authorization snapshot.');
@@ -155,5 +155,4 @@ trait HasUserRestoration
 
         DB::table('oauth_access_tokens')->where('user_id', $this->id)->delete();
     }
-
 }
