@@ -412,7 +412,7 @@ it('denies token mutations for a view-only user directory actor', function (): v
     expect($target->fresh()->tokens()->pluck('name')->all())->toBe(['Existing token']);
 });
 
-it('denies protected role updates when the actor loses directory write access after mounting', function (): void {
+it('denies account updates when the actor loses directory write access after mounting', function (): void {
     setPermissionsTeamId(null);
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $admin = User::factory()->create();
@@ -422,13 +422,16 @@ it('denies protected role updates when the actor loses directory write access af
     $institution = Institution::factory()->create();
     addTestMember($institution, $target, MemberRole::Owner);
 
+    $originalName = $target->name;
     $component = Livewire::actingAs($admin)
         ->test(EditUser::class, ['record' => $target->getKey()])
-        ->set('protectedRoleSelections.institution.'.$institution->getKey(), 'editor');
+        ->fillForm(['name' => 'Forbidden account update']);
 
     $admin->removeRole($role);
     $this->actingAs($admin->fresh());
-    $component->call('applyProtectedScopedRole', 'institution', (string) $institution->getKey())->assertForbidden();
+    $component->call('save')->assertForbidden();
+
+    expect($target->fresh()->name)->toBe($originalName);
 
     expect(app(App\Features\Membership\Api\MembershipDirectory::class)->hasRole(
         (string) $target->getKey(),

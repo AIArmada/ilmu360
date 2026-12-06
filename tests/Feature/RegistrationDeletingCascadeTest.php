@@ -252,7 +252,7 @@ it('rolls back registration dependent cleanup when attendance deletion is vetoed
 
     expect(fn () => OwnerContext::withOwner($event, fn () => app(DeleteRegistrationDependents::class)
         ->deleteRegistration($registration)))
-        ->toThrow(LogicException::class, 'A registration dependent could not be deleted.');
+        ->toThrow(LogicException::class, 'Participant attendance deletion was vetoed.');
 
     $this->assertModelExists($registration);
     $this->assertModelExists($participant);
