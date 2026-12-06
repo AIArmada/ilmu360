@@ -155,7 +155,7 @@ it('keeps complete account inbox lifecycle memory and reads bounded as history g
 
         gc_collect_cycles();
         expect(DB::connection()->logging())->toBeFalse()
-            ->and(config('clockwork.enable'))->toBeFalse();
+            ->and(app('clockwork.support')->isCollectingData())->toBeFalse();
         $reads = 0;
         $measuring = true;
         memory_reset_peak_usage();

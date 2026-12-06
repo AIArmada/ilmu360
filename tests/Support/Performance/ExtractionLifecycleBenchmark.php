@@ -52,7 +52,8 @@ function measureExtractionLifecycle(string $operation, Closure $callback): void
         $transactions++;
     });
 
-    expect(DB::connection()->logging())->toBeFalse();
+    expect(DB::connection()->logging())->toBeFalse()
+        ->and(app('clockwork.support')->isCollectingData())->toBeFalse();
     gc_collect_cycles();
     memory_reset_peak_usage();
     $start = memory_get_usage();
