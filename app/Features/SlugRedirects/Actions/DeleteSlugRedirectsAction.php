@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\SlugRedirects\Actions;
 
-use App\Features\SlugRedirects\Models\SlugRedirect;
+use AIArmada\CommerceSupport\Features\SlugRedirects\Models\SlugRedirect;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;

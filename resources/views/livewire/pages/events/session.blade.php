@@ -40,7 +40,7 @@
             : $event->resolvedLocationAddress());
     $addressDisplayLines = \AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter::displayLines($primaryAddress);
     $venueDisplayName = $scopedVenueName ?? $locationVenue?->name ?? $locationInstitution?->display_name ?? $detail->locationLabel($location) ?? $event->resolvedLocationName();
-    $isOnlineOnly = (string) $event->delivery_mode === \App\Features\Events\Api\Enums\EventFormat::Online->value
+    $isOnlineOnly = (string) $event->delivery_mode === \AIArmada\Events\Data\EventFormat::Online->value
         && $location === null
         && $locationVenue === null
         && $primaryAddress === null;

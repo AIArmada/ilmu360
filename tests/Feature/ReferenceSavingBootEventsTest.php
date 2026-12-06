@@ -1,7 +1,7 @@
 <?php
 
 use AIArmada\References\Enums\ReferenceStatus;
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Models\User;
@@ -82,15 +82,15 @@ it('normalizes part fields for book references with a parent', function () {
         'type' => ReferenceType::Book->value,
         'record_kind' => 'part',
         'parent_id' => $parent->id,
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => '2',
         'part_label' => null,
     ]);
 
     expect($reference->parent_id)->toBe((string) $parent->getKey())
-        ->and($reference->partTypeValue())->toBe('jilid')
+        ->and($reference->partTypeValue())->toBe('volume')
         ->and($reference->partNumberValue())->toBe('2')
-        ->and($reference->fresh()->partTypeValue())->toBe('jilid')
+        ->and($reference->fresh()->partTypeValue())->toBe('volume')
         ->and($reference->fresh()->partNumberValue())->toBe('2');
 });
 
@@ -101,7 +101,7 @@ it('rejects editions and parts for non-book references', function () {
         'type' => ReferenceType::Article->value,
         'record_kind' => 'part',
         'parent_id' => $parent->id,
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => '2',
     ]))->toThrow(ValidationException::class);
 });
@@ -110,7 +110,7 @@ it('clears part fields when parent_id is blank for book references', function ()
     $reference = Reference::factory()->create([
         'type' => ReferenceType::Book->value,
         'parent_id' => null,
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => 2,
     ]);
 
@@ -137,7 +137,7 @@ it('retains label-only host reference parts in the canonical grouped projection'
         'type' => ReferenceType::Book->value,
         'record_kind' => 'part',
         'parent_id' => $parent->id,
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => null,
         'part_label' => 'Muqaddimah',
     ])->fresh();

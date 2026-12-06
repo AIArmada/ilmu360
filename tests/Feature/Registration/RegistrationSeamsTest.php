@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Events\PaymentRefunded;
+use AIArmada\Events\Features\Attendance\Api\ParticipantAttendanceStatus;
 use AIArmada\Events\Features\Attendance\Models\EventAttendanceLog;
 use AIArmada\Events\Features\Commerce\EntryPoints\Listeners\CompletePendingRefundOnPaymentRefunded;
 use AIArmada\Events\Features\Registrations\Actions\MergeEventRegistrationMetadataAction;
@@ -27,7 +28,6 @@ use App\Features\Registration\Api\AdmissionRegistration;
 use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\AttendanceState;
 use App\Features\Registration\Api\CheckInNotifier;
-use App\Features\Registration\Api\Enums\EventAttendanceStatus;
 use App\Features\Registration\Api\RegistrationLookup;
 use App\Features\Registration\Contributors\RegistrationAccountLifecycleContributor;
 use App\Features\Registration\FeatureServiceProvider as RegistrationFeatureServiceProvider;
@@ -284,14 +284,14 @@ it('records staff participant attendance through the scalar boundary', function 
     $attendanceId = $commands->setParticipantAttendance(
         eventId: (string) $event->getKey(),
         participantId: (string) $participant->getKey(),
-        status: EventAttendanceStatus::DidNotAttend->value,
+        status: ParticipantAttendanceStatus::DidNotAttend->value,
         actorId: (string) $staff->getKey(),
         note: 'Seam correction',
     );
 
     expect($attendanceId)->toBe($created['checkin_id'])
         ->and(EventCheckin::query()->whereKey($attendanceId)->value('attendance_type'))
-        ->toBe(EventAttendanceStatus::DidNotAttend->value);
+        ->toBe(ParticipantAttendanceStatus::DidNotAttend->value);
 
     $commands->clearAttendance(
         eventId: (string) $event->getKey(),
@@ -319,7 +319,7 @@ it('records staff participant attendance through the scalar boundary', function 
     $replacementId = $commands->setParticipantAttendance(
         eventId: (string) $event->getKey(),
         participantId: (string) $participant->getKey(),
-        status: EventAttendanceStatus::Attended->value,
+        status: ParticipantAttendanceStatus::Attended->value,
         actorId: (string) $staff->getKey(),
     );
 

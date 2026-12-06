@@ -136,7 +136,7 @@ function sampleEventSummarySchema(string $id = 'event-1', string $slug = 'weekly
         status: 'approved',
         status_label: 'Approved',
         event_categories: [['id' => 'term-tafsir', 'code' => 'tafsir', 'name' => 'Tafsir', 'path' => 'Tafsir', 'is_primary' => true]],
-        event_format: 'physical',
+        event_format: 'in_person',
         event_format_label: 'Physical',
         reference_study_subtitle: 'Tafsir Surah Al-Baqarah',
         location: 'Shah Alam, Selangor',

@@ -2,13 +2,13 @@
 
 use AIArmada\Authz\Features\Authorization\Models\Role;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\EntryPoints\Mcp\Tools\AdminGetContributionRequestReviewSchemaTool;
 use App\Features\Contributions\EntryPoints\Mcp\Tools\AdminReviewContributionRequestTool;
 use App\Features\Contributions\Enums\ContributionRequestType;
 use App\Features\Contributions\Models\ContributionRequest;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminGetEventModerationSchemaTool;
 use App\Features\Events\EntryPoints\Mcp\Tools\AdminModerateEventTool;
 use App\Features\Events\Models\Event;
@@ -76,7 +76,7 @@ it('keeps admin api and admin mcp event filter results aligned', function () {
     Event::factory()->create([
         'title' => 'Admin Parity Wrong Format Event',
         'status' => 'approved',
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'visibility' => EventVisibility::Public,
     ]);
 
@@ -249,15 +249,15 @@ it('keeps admin api and admin mcp report triage workflows aligned', function () 
     $apiReport = Report::factory()->create([
         'reporter_id' => $apiReporter->getKey(),
         'status' => 'open',
-        'handled_by' => null,
-        'resolution_note' => null,
+        'reviewed_by_id' => null,
+        'resolution' => null,
     ]);
 
     $mcpReport = Report::factory()->create([
         'reporter_id' => $mcpReporter->getKey(),
         'status' => 'open',
-        'handled_by' => null,
-        'resolution_note' => null,
+        'reviewed_by_id' => null,
+        'resolution' => null,
     ]);
 
     Sanctum::actingAs($admin);
@@ -292,13 +292,13 @@ it('keeps admin api and admin mcp report triage workflows aligned', function () 
     $mcpAction = adminMcpStructuredContent($mcpActionResponse)['data'] ?? [];
 
     expect(data_get($apiAction, 'resource.key'))->toBe(data_get($mcpAction, 'resource.key'))
-        ->and(paritySelectedAttributes(data_get($apiAction, 'record.attributes', []), ['status', 'handled_by', 'resolution_note']))
-        ->toEqual(paritySelectedAttributes(data_get($mcpAction, 'record.attributes', []), ['status', 'handled_by', 'resolution_note']))
+        ->and(paritySelectedAttributes(data_get($apiAction, 'record.attributes', []), ['status', 'reviewed_by_id', 'resolution']))
+        ->toEqual(paritySelectedAttributes(data_get($mcpAction, 'record.attributes', []), ['status', 'reviewed_by_id', 'resolution']))
         ->and($apiReport->fresh()?->status)->toBe($mcpReport->fresh()?->status)
-        ->and($apiReport->fresh()?->handled_by)->toBe($admin->getKey())
-        ->and($mcpReport->fresh()?->handled_by)->toBe($admin->getKey())
-        ->and($apiReport->fresh()?->resolution_note)->toBe('Handled through the parity test.')
-        ->and($mcpReport->fresh()?->resolution_note)->toBe('Handled through the parity test.');
+        ->and($apiReport->fresh()?->reviewed_by_id)->toBe($admin->getKey())
+        ->and($mcpReport->fresh()?->reviewed_by_id)->toBe($admin->getKey())
+        ->and($apiReport->fresh()?->resolution)->toBe('Handled through the parity test.')
+        ->and($mcpReport->fresh()?->resolution)->toBe('Handled through the parity test.');
 });
 
 it('keeps admin api and admin mcp contribution request review workflows aligned', function () {

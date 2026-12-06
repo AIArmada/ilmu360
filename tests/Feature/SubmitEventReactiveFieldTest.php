@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;

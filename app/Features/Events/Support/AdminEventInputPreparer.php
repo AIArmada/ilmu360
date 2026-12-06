@@ -2,13 +2,13 @@
 
 namespace App\Features\Events\Support;
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use App\Features\Events\Actions\Authoring\GenerateEventSlugAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventCategoryPolicyResolver;
 use App\Features\Events\Services\OrganizerResolver;
@@ -105,7 +105,7 @@ final readonly class AdminEventInputPreparer
             'delivery_mode' => $this->normalizeEnumValue(
                 $state['event_format'] ?? $event->delivery_mode,
                 EventFormat::class,
-                EventFormat::Physical->value,
+                EventFormat::InPerson->value,
             ),
             'visibility' => $this->normalizeEnumValue(
                 $state['visibility'] ?? $event->visibility,

@@ -189,9 +189,9 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
      *     event_submissions: int
      * }
      */
-    public function summaryForLink(ShareTrackingLinkData $link): array
+    public function summaryForLink(User $user, ShareTrackingLinkData $link): array
     {
-        return $this->affiliates->summaryForLink($link);
+        return $this->affiliates->summaryForLink($user, $link);
     }
 
     /**
@@ -208,41 +208,41 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
      *     event_submissions: int
      * }>
      */
-    public function providerBreakdownForLink(ShareTrackingLinkData $link): Collection
+    public function providerBreakdownForLink(User $user, ShareTrackingLinkData $link): Collection
     {
-        return $this->affiliates->providerBreakdownForLink($link);
+        return $this->affiliates->providerBreakdownForLink($user, $link);
     }
 
     /**
      * @return Collection<int, array{date: string, visits: int, outcomes: int, signups: int, event_registrations: int, event_checkins: int, event_submissions: int}>
      */
-    public function dailyPerformanceForLink(ShareTrackingLinkData $link, int $days = 14, ?string $timezone = null): Collection
+    public function dailyPerformanceForLink(User $user, ShareTrackingLinkData $link, int $days = 14, ?string $timezone = null): Collection
     {
-        return $this->affiliates->dailyPerformanceForLink($link, $days, $timezone);
+        return $this->affiliates->dailyPerformanceForLink($user, $link, $days, $timezone);
     }
 
     /**
      * @return Collection<int, array{outcome_type: string, label: string, count: int}>
      */
-    public function outcomeBreakdownForLink(ShareTrackingLinkData $link): Collection
+    public function outcomeBreakdownForLink(User $user, ShareTrackingLinkData $link): Collection
     {
-        return $this->affiliates->outcomeBreakdownForLink($link);
+        return $this->affiliates->outcomeBreakdownForLink($user, $link);
     }
 
     /**
      * @return Collection<int, ShareTrackingVisitData>
      */
-    public function recentVisitsForLink(ShareTrackingLinkData $link, int $limit = 20): Collection
+    public function recentVisitsForLink(User $user, ShareTrackingLinkData $link, int $limit = 20): Collection
     {
-        return $this->affiliates->recentVisitsForLink($link, $limit);
+        return $this->affiliates->recentVisitsForLink($user, $link, $limit);
     }
 
     /**
      * @return Collection<int, ShareTrackingOutcomeData>
      */
-    public function recentOutcomesForLink(ShareTrackingLinkData $link, int $limit = 20): Collection
+    public function recentOutcomesForLink(User $user, ShareTrackingLinkData $link, int $limit = 20): Collection
     {
-        return $this->affiliates->recentOutcomesForLink($link, $limit);
+        return $this->affiliates->recentOutcomesForLink($user, $link, $limit);
     }
 
     /**
@@ -253,9 +253,9 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
      *     latest_activity_at: CarbonInterface|null
      * }
      */
-    public function activityWindowForLink(ShareTrackingLinkData $link): array
+    public function activityWindowForLink(User $user, ShareTrackingLinkData $link): array
     {
-        return $this->affiliates->activityWindowForLink($link);
+        return $this->affiliates->activityWindowForLink($user, $link);
     }
 
     private function subjectTypeLabel(string $subjectType): string

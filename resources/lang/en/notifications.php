@@ -122,7 +122,7 @@ return [
         ],
         'priority' => [
             'low' => 'Low',
-            'medium' => 'Medium',
+            'normal' => 'Medium',
             'high' => 'High',
             'urgent' => 'Urgent',
         ],

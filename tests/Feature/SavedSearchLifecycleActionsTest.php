@@ -2,19 +2,20 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
 it('deletes only searches matching both owner type and owner identity', function (): void {
     $owner = User::factory()->create();
-    $owned = SavedSearch::factory()->create(['user_id' => $owner->getKey()]);
-    $otherOwner = SavedSearch::factory()->create();
-    $otherType = SavedSearch::factory()->create([
+    $owned = SavedSearchFactory::new()->create(['user_id' => $owner->getKey()]);
+    $otherOwner = SavedSearchFactory::new()->create();
+    $otherType = SavedSearchFactory::new()->create([
         'user_type' => 'another-owner-type',
         'user_id' => $owner->getKey(),
     ]);
@@ -28,13 +29,13 @@ it('deletes only searches matching both owner type and owner identity', function
 
 it('deletes every owned search across multiple chunks without affecting other owners', function (): void {
     $owner = User::factory()->create();
-    $otherOwner = SavedSearch::factory()->create();
-    $otherType = SavedSearch::factory()->create([
+    $otherOwner = SavedSearchFactory::new()->create();
+    $otherType = SavedSearchFactory::new()->create([
         'user_type' => 'another-owner-type',
         'user_id' => $owner->getKey(),
     ]);
 
-    SavedSearch::factory()->count(1001)->create([
+    SavedSearchFactory::new()->count(1001)->create([
         'user_id' => $owner->getKey(),
         'user_type' => $owner->getMorphClass(),
     ]);
@@ -50,7 +51,7 @@ it('deletes every owned search across multiple chunks without affecting other ow
 });
 
 it('restores the original attributes and timestamps without replaying creation events', function (): void {
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'name' => 'Restored search',
         'query' => 'kuliah',
         'created_at' => '2025-01-02 03:00:00',
@@ -74,7 +75,7 @@ it('restores the original attributes and timestamps without replaying creation e
 
 it('enforces the saved search limit at the locked account boundary', function (): void {
     $owner = User::factory()->create();
-    SavedSearch::factory()->count(9)->create(['user_id' => $owner->getKey(), 'user_type' => $owner->getMorphClass()]);
+    SavedSearchFactory::new()->count(9)->create(['user_id' => $owner->getKey(), 'user_type' => $owner->getMorphClass()]);
     $commands = app(SavedSearchCommands::class);
     $data = ['name' => 'Another search', 'notify' => 'daily'];
 
@@ -87,7 +88,7 @@ it('enforces the saved search limit at the locked account boundary', function ()
 
 it('validates the resulting saved search location on partial updates', function (): void {
     $owner = User::factory()->create();
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_id' => $owner->getKey(),
         'user_type' => $owner->getMorphClass(),
         'radius_km' => null,
@@ -119,7 +120,7 @@ it('validates the resulting saved search location on partial updates', function 
 
 it('rejects invalid direct saved search updates without persisting any attributes', function (array $attributes): void {
     $owner = User::factory()->create();
-    $search = SavedSearch::factory()->create([
+    $search = SavedSearchFactory::new()->create([
         'user_id' => $owner->getKey(),
         'user_type' => $owner->getMorphClass(),
         'name' => 'Original',
@@ -166,7 +167,7 @@ it('rejects noncanonical saved search owner types at creation', function (): voi
 });
 
 it('rejects deletion of a saved search using a stale owner snapshot', function (): void {
-    $search = SavedSearch::factory()->create();
+    $search = SavedSearchFactory::new()->create();
     $newOwner = User::factory()->create();
     SavedSearch::query()->whereKey($search->getKey())->update(['user_id' => $newOwner->getKey()]);
 
@@ -177,8 +178,8 @@ it('rejects deletion of a saved search using a stale owner snapshot', function (
 
 it('rolls back the entire owned-search deletion when a record deletion is vetoed', function (): void {
     $owner = User::factory()->create();
-    $first = SavedSearch::factory()->create(['user_id' => $owner->getKey()]);
-    $second = SavedSearch::factory()->create(['user_id' => $owner->getKey()]);
+    $first = SavedSearchFactory::new()->create(['user_id' => $owner->getKey()]);
+    $second = SavedSearchFactory::new()->create(['user_id' => $owner->getKey()]);
     $blocked = max((string) $first->getKey(), (string) $second->getKey());
     Event::listen('eloquent.deleting: '.SavedSearch::class, static fn (SavedSearch $search): ?bool => $search->getKey() === $blocked ? false : null);
 
@@ -190,7 +191,7 @@ it('rolls back the entire owned-search deletion when a record deletion is vetoed
 });
 
 it('restores distinct saved search snapshots and ignores malformed owner identifiers', function (): void {
-    $search = SavedSearch::factory()->create();
+    $search = SavedSearchFactory::new()->create();
     $attributes = $search->attributesToArray();
     $search->delete();
     $commands = app(SavedSearchCommands::class);

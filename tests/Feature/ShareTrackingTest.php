@@ -12,14 +12,14 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
 use AIArmada\Events\Contracts\RegistrationServiceInterface;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\FilamentAffiliates\Features\Attribution\EntryPoints\Filament\Resources\AffiliateLinkResource\Pages\EditAffiliateLink;
 use App\Features\Engagement\Actions\ManageEngagementAccountLifecycleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -151,7 +151,7 @@ function shareSubmitEventFormData(array $fixtures, array $overrides = []): array
         'event_date' => now()->addDays(5)->toDateString(),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'description' => 'Attributed event submission description',
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -1418,7 +1418,7 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
 
     expect($eventLinkData)->not->toBeNull();
 
-    $recentVisits = app(ShareTrackingAnalyticsService::class)->recentVisitsForLink($eventLinkData);
+    $recentVisits = app(ShareTrackingAnalyticsService::class)->recentVisitsForLink($this->sharer, $eventLinkData);
     $recentResponses = app(ShareTrackingAnalyticsService::class)->recentOutcomesForUser($this->sharer);
 
     expect($recentVisits->first())->not->toBeNull()
@@ -1683,7 +1683,7 @@ test('link outcome breakdown returns integer counts ordered by volume', function
 
     expect($linkData)->not->toBeNull();
 
-    $breakdown = app(ShareTrackingAnalyticsService::class)->outcomeBreakdownForLink($linkData);
+    $breakdown = app(ShareTrackingAnalyticsService::class)->outcomeBreakdownForLink($this->sharer, $linkData);
 
     expect($breakdown)->toHaveCount(2)
         ->and($breakdown->pluck('outcome_type')->all())->toBe(['event_checkin', 'event_submission'])

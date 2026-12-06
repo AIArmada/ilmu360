@@ -1,9 +1,10 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
+use AIArmada\References\Enums\ReferenceType;
 use App\Features\Events\Api\Enums\EventChangeType;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventChangeSeverity;
 use App\Features\Events\Models\Event;
@@ -12,7 +13,6 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerReference;
-use App\Features\References\Api\Enums\ReferenceType;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -114,7 +114,7 @@ it('filters events through canonical package query parameters', function () {
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
         'published_at' => now(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
         'institution_id' => $otherInstitution->id,
         'default_venue_id' => $otherVenue->id,
         'event_category_ids' => [eventCategoryId('forum_diskusi')],

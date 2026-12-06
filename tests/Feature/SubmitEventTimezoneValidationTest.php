@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\SubmitEventPrefill;
@@ -198,7 +198,7 @@ it('enforces the timezone choice through the frontend api', function () {
         'event_date' => now()->addDay()->toDateString(),
         'prayer_time' => 'lain_waktu',
         'custom_time' => '20:15',
-        'event_format' => 'physical',
+        'event_format' => 'in_person',
         'visibility' => 'public',
         'gender' => 'all',
         'age_group' => ['all_ages'],

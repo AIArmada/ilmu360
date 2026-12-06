@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\FilamentEvents\Resources\EventOccurrenceResource;
@@ -9,7 +10,6 @@ use AIArmada\FilamentEvents\Resources\EventSessionResource;
 use AIArmada\FilamentSeating\RelationManagers\SeatMapsRelationManager;
 use AIArmada\FilamentTicketing\RelationManagers\TicketTypesRelationManager;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\EventResource;
 use App\Features\Events\EntryPoints\Filament\Resources\Events\Pages\CreateEvent;
@@ -127,7 +127,7 @@ it('creates events from the app admin form through the Events authoring action',
                 'title' => 'Action Authored Programme',
                 'status' => 'draft',
                 'visibility' => 'public',
-                'event_format' => EventFormat::Physical->value,
+                'event_format' => EventFormat::InPerson->value,
                 'event_date' => $eventDate,
                 'prayer_time' => EventPrayerTime::LainWaktu->value,
                 'custom_time' => '10:00',
@@ -200,7 +200,7 @@ it('exposes independent cover and schedule controls on occurrence and session re
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ]);
     $session = EventSession::query()->create([
         'event_id' => $event->getKey(),
@@ -212,7 +212,7 @@ it('exposes independent cover and schedule controls on occurrence and session re
         'timezone' => 'Asia/Kuala_Lumpur',
         'status' => 'scheduled',
         'visibility' => 'public',
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'sort_order' => 1,
     ]);
 

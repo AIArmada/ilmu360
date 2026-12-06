@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Governance\Models\EventSubmission;
 use App\Features\Communications\Api\NotificationCadence;
@@ -11,8 +12,8 @@ use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Events\EntryPoints\Jobs\NotifySavedSearchMatchesJob;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\SavedSearchNotificationRecorder;
@@ -28,7 +29,7 @@ it('groups matching search snapshots into one owner notification with the fastes
         'published_at' => now(),
         'starts_at' => now()->addDays(2),
     ]);
-    $searches = SavedSearch::factory()->count(4)->sequence(
+    $searches = SavedSearchFactory::new()->count(4)->sequence(
         ['name' => 'Weekly search', 'notify' => 'weekly'],
         ['name' => 'Daily search', 'notify' => 'daily'],
         ['name' => 'Instant search', 'notify' => 'instant'],
@@ -39,15 +40,15 @@ it('groups matching search snapshots into one owner notification with the fastes
         'filters' => [],
         'lat' => null, 'lng' => null, 'radius_km' => null,
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $owner->id, 'query' => 'absentwordxyz', 'filters' => [], 'notify' => 'instant',
         'lat' => null, 'lng' => null, 'radius_km' => null,
     ]);
-    SavedSearch::factory()->create(['notify' => 'off']);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create(['notify' => 'off']);
+    SavedSearchFactory::new()->create([
         'user_type' => (new Institution)->getMorphClass(), 'user_id' => $owner->id, 'notify' => 'instant',
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => (string) Str::uuid(), 'notify' => 'instant',
     ]);
     $service = app(SavedSearchNotificationRecorder::class);
@@ -74,7 +75,7 @@ it('uses daily cadence for unknown subscriptions and ignores structured text que
         'status' => 'approved', 'visibility' => 'public',
         'published_at' => now(), 'starts_at' => now()->addDays(2),
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'query' => ['search' => 'absentwordxyz'], 'filters' => [], 'notify' => 'unrecognized',
         'lat' => null, 'lng' => null, 'radius_km' => null,
     ]);
@@ -96,19 +97,19 @@ it('matches complete geographic searches nearby and falls back to text for incom
         'status' => 'approved', 'visibility' => 'public',
         'published_at' => now(), 'starts_at' => now()->addDays(2),
     ]);
-    $near = SavedSearch::factory()->create([
+    $near = SavedSearchFactory::new()->create([
         'query' => null, 'filters' => [], 'notify' => 'weekly',
         'lat' => 3.1390, 'lng' => 101.6869, 'radius_km' => 12,
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'query' => null, 'filters' => [], 'notify' => 'weekly',
         'lat' => 5.4, 'lng' => 100.3, 'radius_km' => 12,
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'query' => 'absentwordxyz', 'filters' => [], 'notify' => 'weekly',
         'lat' => 3.1390, 'lng' => null, 'radius_km' => 12,
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'query' => 'absentwordxyz', 'filters' => [], 'notify' => 'weekly',
         'lat' => 3.1390, 'lng' => 101.6869, 'radius_km' => 12,
     ]);
@@ -137,7 +138,7 @@ it('notifies matching saved searches for an owned published event and ignores ma
         'published_at' => now(),
         'starts_at' => now()->addDays(2),
     ]));
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $recipient->getKey(),
         'query' => 'owned kuliah',
         'filters' => [],
@@ -173,7 +174,7 @@ it('matches a newly published event independently of its position in a saved sea
         'published_at' => now(),
         'starts_at' => now()->addDays(3),
     ]);
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $user->getKey(),
         'query' => null,
         'filters' => [],

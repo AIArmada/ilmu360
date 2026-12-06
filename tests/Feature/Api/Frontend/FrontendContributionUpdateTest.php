@@ -170,7 +170,7 @@ it('normalizes event update context to public organizer values and exposes looku
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'gender' => 'all',
         'age_group' => ['all_ages'],
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'visibility' => 'public',
         'starts_at' => $startsAt,
         'ends_at' => $endsAt,
@@ -872,7 +872,7 @@ it('maps public event organizer values back to persistence classes during direct
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
         'gender' => 'all',
         'age_group' => ['all_ages'],
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'visibility' => 'public',
     ]);
 

@@ -1,10 +1,10 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -49,7 +49,7 @@ function submitEventMediaFormData(array $fixtures, array $overrides = []): array
         'event_date' => $fixtures['event_date'],
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'event_category_ids' => eventCategoryId('kuliah_ceramah'),
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
         'languages' => [languageId('ms')],

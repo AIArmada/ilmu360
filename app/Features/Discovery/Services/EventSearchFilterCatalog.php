@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Discovery\Services;
 
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Discovery\Api\SearchFilterCatalog;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Prayer\Api\EventPrayerTime;
 
 final readonly class EventSearchFilterCatalog implements SearchFilterCatalog
@@ -34,7 +35,7 @@ final readonly class EventSearchFilterCatalog implements SearchFilterCatalog
     public function label(string $filterKey, string $value): ?string
     {
         $label = match ($filterKey) {
-            'event_format' => EventFormat::tryFrom($value)?->getLabel(),
+            'event_format' => EventFormatPresenter::label(EventFormat::tryFrom($value)),
             'gender' => EventGenderRestriction::tryFrom($value)?->getLabel(),
             'age_group' => EventAgeGroup::tryFrom($value)?->getLabel(),
             'key_person_roles' => EventKeyPersonRole::tryFrom($value)?->getLabel(),

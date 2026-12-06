@@ -1,5 +1,8 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Actions\CreateReport;
+use AIArmada\CommerceSupport\Features\Reporting\Actions\TransitionReport;
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Confirmed;
 use AIArmada\Events\Features\Registrations\States\RegistrationStatus\Pending;
 use AIArmada\Membership\Drivers\EmailInvitationChannel;
@@ -11,31 +14,31 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Membership\Models\MemberInvitation;
 use App\Features\Persons\Models\Person;
 use App\Features\Registration\Models\Registration;
-use App\Features\Reports\Models\Report;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 
-it('keeps report lifecycle fields behind transitionStatus', function (): void {
+it('keeps report lifecycle fields behind the canonical transition action', function (): void {
     $person = Person::factory()->create(['status' => 'verified']);
     $forgedAt = now()->subDay();
 
-    $report = Report::makeOpen();
-    $report->fill([
-        'entity_type' => 'person',
-        'entity_id' => $person->getKey(),
-        'category' => 'wrong_info',
-        'description' => 'Lifecycle test report',
-    ])->save();
+    $this->seed(RoleSeeder::class);
+    $actor = User::factory()->create();
+    $actor->assignRole('moderator');
+    $report = app(CreateReport::class)->execute($person, $actor, [
+        'report_type' => 'wrong_info',
+        'message' => 'Lifecycle test report',
+    ]);
 
     expect(fn () => $report->fill([
-        'status' => Report::STATUS_RESOLVED,
+        'status' => ReportStatus::Resolved,
         'resolved_at' => $forgedAt,
         'last_state_change_at' => $forgedAt,
     ]))->toThrow(MassAssignmentException::class);
 
     $report->refresh();
 
-    expect($report->status)->toBe(Report::STATUS_OPEN)
+    expect($report->status)->toBe(ReportStatus::Open)
         ->and($report->reported_at)->not->toBeNull()
         ->and($report->resolved_at)->toBeNull()
         ->and($report->last_state_change_at)->not->toBeNull()
@@ -43,10 +46,10 @@ it('keeps report lifecycle fields behind transitionStatus', function (): void {
         ->and($report->getCasts()['last_state_change_at'])->toBe('immutable_datetime');
 
     $initialLastStateChange = $report->last_state_change_at;
-    $report->transitionStatus(Report::STATUS_RESOLVED);
+    app(TransitionReport::class)->execute((string) $report->getKey(), ReportStatus::Resolved, $actor);
     $report->refresh();
 
-    expect($report->status)->toBe(Report::STATUS_RESOLVED)
+    expect($report->status)->toBe(ReportStatus::Resolved)
         ->and($report->resolved_at)->not->toBeNull()
         ->and($report->last_state_change_at?->greaterThanOrEqualTo($initialLastStateChange))->toBeTrue();
 });

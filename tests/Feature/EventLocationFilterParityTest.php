@@ -21,7 +21,7 @@ function parityPublicAttributes(array $overrides = []): array
         'visibility' => 'public',
         'published_at' => now(),
         'starts_at' => now()->addDays(2),
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
     ], $overrides);
 }
 

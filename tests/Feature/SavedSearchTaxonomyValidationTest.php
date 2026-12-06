@@ -1,9 +1,10 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -45,7 +46,7 @@ it('creates saved searches using the matching taxonomy vocabulary', function (st
 it('updates saved searches using the matching taxonomy vocabulary', function (string $filter, string $vocabulary): void {
     $user = User::factory()->create();
     Sanctum::actingAs($user);
-    $savedSearch = SavedSearch::factory()->create(['user_id' => $user->id, 'name' => 'Original Search']);
+    $savedSearch = SavedSearchFactory::new()->create(['user_id' => $user->id, 'name' => 'Original Search']);
     $term = savedSearchValidationTerm($vocabulary);
 
     $this->patchJson('/api/v1/saved-searches/'.$savedSearch->id, [
@@ -87,7 +88,7 @@ it('rejects cross-vocabulary updates without changing the saved search', functio
     $user = User::factory()->create();
     Sanctum::actingAs($user);
     $term = savedSearchValidationTerm($vocabulary);
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'name' => 'Keep Original',
         'filters' => [$filter => [$term->id]],

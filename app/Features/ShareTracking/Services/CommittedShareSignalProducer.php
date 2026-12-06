@@ -10,6 +10,7 @@ use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use App\Features\ShareTracking\Api\MarkedShareAffiliateIds;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
 use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
@@ -85,6 +86,7 @@ final readonly class CommittedShareSignalProducer
 
         $missing = AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
             ->where($touchpoints.'.touchpoint_type', self::TOUCHPOINT_TYPE)
+            ->whereIn($touchpoints.'.affiliate_id', app(MarkedShareAffiliateIds::class)->allMarkedAffiliateIds())
             ->whereNotExists(function ($query) use ($signals, $signalKey, $touchpointId, $property): void {
                 $query->selectRaw('1')->from($signals)
                     ->where($signals.'.tracked_property_id', $property->getKey())

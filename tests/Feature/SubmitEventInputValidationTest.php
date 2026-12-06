@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Catalog\Models\EventAudienceProfile;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
@@ -7,9 +9,7 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use AIArmada\Membership\Enums\MemberRole;
 use App\Features\Events\Actions\Submission\ValidateEventSubmissionInputAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Http\SubmitEventRequestHandler;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -49,7 +49,7 @@ function submitInputValidationPayload(EventTerm $domainTag, EventTerm $disciplin
         'event_date' => now()->addDays(5)->format('Y-m-d'),
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'event_category_ids' => [eventCategoryId('kuliah_ceramah')],
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -207,7 +207,7 @@ it('accepts enum objects and applies omitted-key defaults', function () {
 
     $result = app(SubmitEventRequestHandler::class)->handle(
         state: submitInputValidationPayload($this->domainTag, $this->disciplineTag, [
-            'event_format' => EventFormat::Physical,
+            'event_format' => EventFormat::InPerson,
             'age_group' => [EventAgeGroup::AllAges],
             'primary_organizer_id' => $person->getKey(),
             'persons' => [$person->getKey()],
@@ -223,7 +223,7 @@ it('accepts enum objects and applies omitted-key defaults', function () {
     $occurrence = $result['occurrence']->fresh();
 
     expect($event->visibility)->toBe(EventVisibility::Public)
-        ->and($occurrence->delivery_mode)->toBe(EventFormat::Physical->value)
+        ->and($occurrence->delivery_mode)->toBe(EventFormat::InPerson->value)
         ->and(EventAudienceProfile::query()->where('event_occurrence_id', $occurrence->getKey())->sole()->is_child_friendly)->toBeTrue()
         ->and($result['visibility'])->toBe(EventVisibility::Public->value);
 });
@@ -327,7 +327,7 @@ it('normalizes blank optional enums to canonical defaults', function () {
         'gender' => null,
     ]);
 
-    expect($normalized['event_format'])->toBe(EventFormat::Physical->value)
+    expect($normalized['event_format'])->toBe(EventFormat::InPerson->value)
         ->and($normalized['visibility'])->toBe(EventVisibility::Public->value)
         ->and($normalized['gender'])->toBe(EventGenderRestriction::All->value);
 
@@ -367,7 +367,7 @@ it('persists canonical enums for blank optional enum input', function () {
     $event = $result['event']->fresh();
     $occurrence = $result['occurrence']->fresh();
 
-    expect($occurrence->delivery_mode)->toBe(EventFormat::Physical->value)
+    expect($occurrence->delivery_mode)->toBe(EventFormat::InPerson->value)
         ->and($event->visibility)->toBe(EventVisibility::Public)
         ->and(EventAudience::query()->where('event_occurrence_id', $occurrence->getKey())->where('audience_type', 'gender')->value('value'))->toBe(EventGenderRestriction::All->value);
 });

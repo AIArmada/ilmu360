@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Features\References\EntryPoints\Admin\Resources;
 
 use AIArmada\Contacting\Enums\SocialPlatform;
+use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
+use AIArmada\References\Enums\ReferenceType;
 use AIArmada\References\Rules\Isbn;
-use App\Features\References\Api\Enums\ReferencePartType;
-use App\Features\References\Api\Enums\ReferenceType;
+use App\Features\References\Api\ReferenceTypePolicy;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Models\User;
@@ -66,7 +67,7 @@ final readonly class ReferenceMutationHooks implements AdminMutationHooks
             'title' => [$required, 'string', 'max:255'],
             'author_ids' => ['sometimes', 'nullable', 'array'],
             'author_ids.*' => ['uuid', Rule::exists('persons', 'id')->whereIn('status', ['verified', 'pending'])],
-            'type' => [$required, Rule::enum(ReferenceType::class)],
+            'type' => [$required, Rule::in(ReferenceTypePolicy::values())],
             'parent_id' => ['nullable', 'uuid', Rule::exists('references', 'id')->where('type', ReferenceType::Book->value)->whereIn('record_kind', ['work', 'edition'])],
             'record_kind' => ['sometimes', Rule::enum(ReferenceRecordKind::class)],
             'edition_number' => ['nullable', 'integer', 'min:1'],
@@ -168,7 +169,7 @@ final readonly class ReferenceMutationHooks implements AdminMutationHooks
                 ordering: 'input_order',
                 safeClientStrategy: 'omit_field_to_preserve_or_send_full_relation_ids',
             )),
-            $this->field('type', 'string', required: true, default: ReferenceType::Book->value, allowedValues: $this->enumValues(ReferenceType::class)),
+            $this->field('type', 'string', required: true, default: ReferenceType::Book->value, allowedValues: ReferenceTypePolicy::values()),
             $this->field('parent_id', 'string', required: false, meta: [
                 'relation' => 'references',
                 'accepted_parent_scope' => 'work_or_edition_books',
@@ -181,7 +182,7 @@ final readonly class ReferenceMutationHooks implements AdminMutationHooks
             $this->field('isbn', 'string', required: false, maxLength: 20),
             $this->field('language', 'string', required: false, maxLength: 10, meta: $this->trimmedStringMutationMeta()),
             $this->field('url', 'url', required: false, maxLength: 255),
-            $this->field('part_type', 'string', required: false, default: ReferencePartType::Jilid->value, allowedValues: $this->enumValues(ReferencePartType::class), meta: [
+            $this->field('part_type', 'string', required: false, default: ReferencePartType::Volume->value, allowedValues: $this->enumValues(ReferencePartType::class), meta: [
                 'used_when' => 'record_kind_is_part',
             ]),
             $this->field('part_number', 'string', required: false, maxLength: 255, meta: $this->trimmedStringMutationMeta()),

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Prayer\Api;
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use BackedEnum;
 
 /**

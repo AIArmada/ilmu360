@@ -1,14 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Membership\Models;
 
 use AIArmada\Membership\Enums\InvitationStatus;
 use AIArmada\Membership\Models\MembershipInvitation as PackageMembershipInvitation;
 use App\Features\Membership\Api\MemberSubjectType;
-use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use OwenIt\Auditing\Contracts\Auditable;
 
 /**
@@ -34,46 +34,12 @@ class MemberInvitation extends PackageMembershipInvitation implements Auditable
 
     protected static bool $ownerScopeEnabled = false;
 
-    /**
-     * @var list<string>
-     */
-    #[\Override]
-    protected $fillable = [
-        'subject_type',
-        'subject_id',
-        'channel',
-        'recipient',
-        'role',
-        'invited_by',
-    ];
-
     #[\Override]
     protected function casts(): array
     {
         return [
+            ...parent::casts(),
             'subject_type' => MemberSubjectType::class,
-            'status' => InvitationStatus::class,
-            'expires_at' => 'immutable_datetime',
-            'expired_at' => 'immutable_datetime',
-            'accepted_at' => 'immutable_datetime',
-            'revoked_at' => 'immutable_datetime',
-            'last_state_change_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * @return BelongsTo<User, $this>
-     */
-    public function acceptedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'accepted_by');
-    }
-
-    /**
-     * @return BelongsTo<User, $this>
-     */
-    public function revokedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'revoked_by');
     }
 }

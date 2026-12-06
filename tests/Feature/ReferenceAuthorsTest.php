@@ -127,7 +127,7 @@ it('inherits effective authors from the root work without storing child links', 
         'type' => 'book',
         'record_kind' => 'part',
         'parent_id' => (string) $edition->getKey(),
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => '1',
         'status' => 'verified',
     ]);
@@ -156,7 +156,7 @@ it('requires explicit authorship removal before a work becomes a child record', 
         ->and(fn () => $reference->update([
             'record_kind' => 'part',
             'parent_id' => $parent->getKey(),
-            'part_type' => 'jilid',
+            'part_type' => 'volume',
             'part_number' => '1',
         ]))->toThrow(ValidationException::class, 'Remove authorship before changing a work to another record kind.');
 
@@ -166,7 +166,7 @@ it('requires explicit authorship removal before a work becomes a child record', 
     $reference->update([
         'record_kind' => 'part',
         'parent_id' => $parent->getKey(),
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => '1',
     ]);
 
@@ -200,7 +200,7 @@ it('preserves the parent authors when explicitly cleared work becomes a child wi
         'title' => 'Simultaneous Candidate Renamed',
         'record_kind' => 'part',
         'parent_id' => $parent->getKey(),
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => '1',
     ]);
 
@@ -662,7 +662,7 @@ it('shows inherited authors on child quick creates without storing duplicates', 
         'type' => 'book',
         'record_kind' => 'part',
         'parent_id' => (string) $work->getKey(),
-        'part_type' => 'jilid',
+        'part_type' => 'volume',
         'part_number' => '1',
         'author_ids' => [(string) $author->getKey()],
     ]);

@@ -17,5 +17,9 @@
     "store:oauth-transactions": [
       "App\\Features\\Identity\\Persistence\\OAuthTransactionStore"
     ]
-  }
+  },
+  "package_owned": [
+    "table:model_has_roles",
+    "table:model_has_permissions"
+  ]
 }

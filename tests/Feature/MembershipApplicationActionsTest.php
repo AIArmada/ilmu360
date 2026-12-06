@@ -259,13 +259,14 @@ it('enforces reviewer authorization at the membership application write boundary
 it('rejects malformed account and invitation identifiers before database lookups', function (): void {
     $applications = app(MembershipApplications::class);
     $invitations = app(MembershipInvitations::class);
+    $actor = User::factory()->create();
 
     expect($applications->forApplicantPage('invalid', 1, 20))->toBe(['items' => [], 'has_more' => false])
         ->and($applications->cancelForApplicant('invalid', (string) str()->uuid()))->toBeNull()
-        ->and($invitations->find('invalid'))->toBeNull()
-        ->and($invitations->pendingForSubject(MemberSubjectType::Institution, 'invalid'))->toBeEmpty()
-        ->and($invitations->recentForSubject(MemberSubjectType::Institution, 'invalid'))->toBeEmpty()
-        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, 'invalid', 'email', 'person@example.test'))->toBeFalse();
+        ->and($invitations->find('invalid', $actor))->toBeNull()
+        ->and($invitations->pendingForSubject(MemberSubjectType::Institution, 'invalid', $actor))->toBeEmpty()
+        ->and($invitations->recentForSubject(MemberSubjectType::Institution, 'invalid', $actor))->toBeEmpty()
+        ->and($invitations->pendingExistsForRecipient(MemberSubjectType::Institution, 'invalid', 'email', 'person@example.test', $actor))->toBeFalse();
 });
 
 it('checks membership by account and subject without loading the full member directory', function (): void {

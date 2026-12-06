@@ -4,16 +4,16 @@ use AIArmada\Communications\Enums\NotificationFamily;
 use AIArmada\Communications\Enums\NotificationPriority;
 use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\Communications\EntryPoints\Livewire\NotificationsIndex;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Features\Identity\EntryPoints\Fortify\CreateNewUser;
 use App\Features\Identity\EntryPoints\Fortify\ResetUserPassword;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
 use App\Platform\Telemetry\ProductSignalSchemaRegistry;
+use Database\Factories\SavedSearchFactory;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
@@ -316,7 +316,7 @@ it('records signals events for api and saved search executions', function () {
         'status' => 'approved',
         'visibility' => EventVisibility::Public,
     ]);
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'query' => 'Signals',
         'filters' => ['language_codes' => ['ms']],
@@ -347,7 +347,7 @@ it('records signals events for api and saved search executions', function () {
 
 it('records one normalized saved-search execution signal including zero-value location', function () {
     $user = User::factory()->create();
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'query' => 'Signals Zero Location',
         'filters' => [
@@ -463,7 +463,7 @@ it('does not break search execution when signals ingestion fails', function () {
     });
 
     $user = User::factory()->create();
-    $savedSearch = SavedSearch::factory()->create([
+    $savedSearch = SavedSearchFactory::new()->create([
         'user_id' => $user->id,
         'query' => 'Signals',
         'filters' => ['language_codes' => ['ms']],

@@ -1,6 +1,6 @@
 <?php
 
-use App\Features\Events\Api\Enums\EventFormat;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 
@@ -80,7 +80,7 @@ it('removes repeated city and state names from public event card locations', fun
         'visibility' => 'public',
         'published_at' => now(),
         'starts_at' => now()->addDay(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ]);
 
     $this->get(route('events.index', ['search' => 'Unique location event']))
@@ -155,7 +155,7 @@ it('renders the going action on public event index cards', function () {
         'published_at' => now()->subMinute(),
         'starts_at' => now()->addDay(),
         'ends_at' => now()->addDay()->addHour(),
-        'delivery_mode' => EventFormat::Physical,
+        'delivery_mode' => EventFormat::InPerson,
     ]);
 
     $this->get(route('events.index', ['search' => 'Majlis Akan Hadir Card']))

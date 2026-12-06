@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\EntryPoints\Filament\Resources\Reports\Pages;
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
 use App\Features\Reports\Models\Report;
 use Filament\Actions\CreateAction;
@@ -28,7 +29,7 @@ class ListReports extends ListRecords
     #[\Override]
     public function getDefaultActiveTab(): string|int|null
     {
-        return Report::STATUS_OPEN;
+        return ReportStatus::Open->value;
     }
 
     /**
@@ -49,24 +50,24 @@ class ListReports extends ListRecords
         return [
             'open' => Tab::make('open')
                 ->label(__('Open'))
-                ->badge($countFor(Report::STATUS_OPEN))
+                ->badge($countFor(ReportStatus::Open->value))
                 ->badgeColor('danger')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', Report::STATUS_OPEN)),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', ReportStatus::Open->value)),
             'triaged' => Tab::make('triaged')
                 ->label(__('Triaged'))
-                ->badge($countFor(Report::STATUS_TRIAGED))
+                ->badge($countFor(ReportStatus::Triaged->value))
                 ->badgeColor('warning')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', Report::STATUS_TRIAGED)),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', ReportStatus::Triaged->value)),
             'resolved' => Tab::make('resolved')
                 ->label(__('Resolved'))
-                ->badge($countFor(Report::STATUS_RESOLVED))
+                ->badge($countFor(ReportStatus::Resolved->value))
                 ->badgeColor('success')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', Report::STATUS_RESOLVED)),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', ReportStatus::Resolved->value)),
             'dismissed' => Tab::make('dismissed')
                 ->label(__('Dismissed'))
-                ->badge($countFor(Report::STATUS_DISMISSED))
+                ->badge($countFor(ReportStatus::Dismissed->value))
                 ->badgeColor('gray')
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', Report::STATUS_DISMISSED)),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', ReportStatus::Dismissed->value)),
             'all' => Tab::make('all')
                 ->label(__('All'))
                 ->badgeColor('gray'),

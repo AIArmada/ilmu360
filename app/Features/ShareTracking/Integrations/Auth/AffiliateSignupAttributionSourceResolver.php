@@ -63,7 +63,10 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
         }
 
         $attribution = AffiliateAttribution::query()->withoutOwnerScope()
-            ->whereKey($selection->id)->first();
+            ->whereKey($selection->id)
+            ->where('affiliate_link_id', $selection->linkId)
+            ->where('attribution_type', 'landing')
+            ->first();
 
         if (! $attribution instanceof AffiliateAttribution
             || $attribution->attribution_type !== 'landing'
@@ -189,7 +192,13 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
 
     private function affiliateFor(AffiliateAttribution $attribution): ?Affiliate
     {
-        $affiliate = Affiliate::query()->withoutOwnerScope()
+        try {
+            $owner = OwnerTupleParser::fromRow($attribution, OwnerTupleColumns::forModelClass(AffiliateAttribution::class))->toOwnerModelOrFail();
+        } catch (InvalidArgumentException|ModelNotFoundException) {
+            return null;
+        }
+
+        $affiliate = Affiliate::query()->forOwner($owner)
             ->whereKey($attribution->affiliate_id)->first();
 
         if (! $affiliate instanceof Affiliate) {
@@ -215,10 +224,16 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
             return null;
         }
 
-        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
+        try {
+            $owner = OwnerTupleParser::fromRow($attribution, OwnerTupleColumns::forModelClass(AffiliateAttribution::class))->toOwnerModelOrFail();
+        } catch (InvalidArgumentException|ModelNotFoundException) {
+            return null;
+        }
+
+        $link = OwnerContext::withOwner($owner, fn (): ?AffiliateLink => AffiliateLink::query()
             ->whereKey($attribution->affiliate_link_id)
             ->where('affiliate_id', $attribution->affiliate_id)
-            ->first();
+            ->first());
 
         return $link instanceof AffiliateLink && $link->isEnabled() ? $link : null;
     }

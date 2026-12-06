@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace App\Features\Organizations\EntryPoints\Livewire\Pages;
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\RegistrationMode;
 use AIArmada\Organizations\Models\Organization;
 use AIArmada\Seating\Contracts\SeatingMode;
 use AIArmada\Ticketing\Data\PricingMode;
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Membership\Api\OrganizationEventAccessContract;
 use App\Features\Organizations\Api\OrganizationEventCreator;
 use App\Models\User;
@@ -52,7 +53,7 @@ final class CreateEvent extends Component
             'timezone' => $timezone,
             'starts_at' => $startsAt->format('Y-m-d\\TH:i'),
             'ends_at' => $startsAt->copy()->addHours(2)->format('Y-m-d\\TH:i'),
-            'delivery_mode' => EventFormat::Physical->value,
+            'delivery_mode' => EventFormat::InPerson->value,
             'visibility' => EventVisibility::Public->value,
             'registration_mode' => RegistrationMode::Required->value,
             'pricing_mode' => PricingMode::Free->value,
@@ -218,7 +219,7 @@ final class CreateEvent extends Component
     {
         return view('livewire.pages.dashboard.organizations.create-event', [
             'organization' => $this->organization(),
-            'eventFormatOptions' => collect(EventFormat::cases())->mapWithKeys(fn (EventFormat $format): array => [$format->value => $format->label()])->all(),
+            'eventFormatOptions' => collect(EventFormat::cases())->mapWithKeys(fn (EventFormat $format): array => [$format->value => EventFormatPresenter::label($format)])->all(),
             'visibilityOptions' => [
                 EventVisibility::Public->value => __('Public'),
                 EventVisibility::Unlisted->value => __('Unlisted'),

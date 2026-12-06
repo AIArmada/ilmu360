@@ -2,7 +2,8 @@
 
 namespace App\Features\References\EntryPoints\Filament\Resources\References\Tables;
 
-use App\Features\References\Api\Enums\ReferenceType;
+use AIArmada\References\Enums\ReferenceType;
+use App\Features\References\Api\ReferenceTypePresenter;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use Filament\Actions\BulkActionGroup;
@@ -40,7 +41,7 @@ class ReferencesTable
                     ->wrap(),
                 TextColumn::make('type')
                     ->badge()
-                    ->formatStateUsing(fn (string $state): string => ReferenceType::tryFrom($state)?->getLabel() ?? ucfirst($state))
+                    ->formatStateUsing(fn (string $state): string => ReferenceTypePresenter::label(ReferenceType::tryFrom($state)) ?? ucfirst($state))
                     ->color(fn (string $state): string => match ($state) {
                         ReferenceType::Book->value => 'warning',
                         ReferenceType::Article->value => 'info',

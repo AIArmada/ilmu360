@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Mcp\Tools;
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
-use App\Features\Events\Api\Enums\EventVisibility;
+use App\Features\Events\Api\EventVisibilityPolicy;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Platform\Mcp\Tools\Member\AbstractMemberTool;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -44,8 +45,8 @@ abstract class AbstractMemberEventSubmissionTool extends AbstractMemberTool
                 ->description('Supply only to submit on behalf of an institution you manage.'),
             'persons' => $schema->array()->items(clone $uuid)
                 ->description('Speaker IDs from member-find-event-speakers.'),
-            'event_format' => $schema->string()->enum(array_column(EventFormat::cases(), 'value'))->default(EventFormat::Physical->value),
-            'visibility' => $schema->string()->enum(array_column(EventVisibility::cases(), 'value'))->default(EventVisibility::Public->value),
+            'event_format' => $schema->string()->enum(array_column(EventFormat::cases(), 'value'))->default(EventFormat::InPerson->value),
+            'visibility' => $schema->string()->enum(array_column(EventVisibilityPolicy::cases(), 'value'))->default(EventVisibility::Public->value),
             'gender' => $schema->string()->enum(array_column(EventGenderRestriction::cases(), 'value'))->default(EventGenderRestriction::All->value),
             'age_group' => $schema->array()->items($schema->string()->enum(array_column(EventAgeGroup::cases(), 'value')))->min(1),
             'children_allowed' => $schema->boolean(),

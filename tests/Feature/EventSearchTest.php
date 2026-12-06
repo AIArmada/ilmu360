@@ -1,6 +1,7 @@
 <?php
 
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
@@ -9,7 +10,6 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\Models\Event;
@@ -307,7 +307,7 @@ describe('Event Search Filters', function () {
             'timezone' => 'Asia/Kuala_Lumpur',
             'status' => 'published',
             'visibility' => 'public',
-            'delivery_mode' => 'physical',
+            'delivery_mode' => 'in_person',
         ]);
         $session = app(CreateEventSessionAction::class)->handle($occurrence, [
             'title' => 'Sesi Utama',
@@ -316,7 +316,7 @@ describe('Event Search Filters', function () {
             'timezone' => 'Asia/Kuala_Lumpur',
             'status' => 'published',
             'visibility' => 'public',
-            'delivery_mode' => 'physical',
+            'delivery_mode' => 'in_person',
         ]);
         EventTimeExpression::query()->create([
             'event_id' => $event->id,
@@ -778,7 +778,7 @@ describe('Event Search Filters', function () {
                 'title' => 'Lokasi Hierarki Event',
                 'status' => 'approved',
                 'visibility' => 'public',
-                'delivery_mode' => EventFormat::Physical,
+                'delivery_mode' => EventFormat::InPerson,
                 'published_at' => now(),
                 'starts_at' => now()->addDays(1),
             ]);

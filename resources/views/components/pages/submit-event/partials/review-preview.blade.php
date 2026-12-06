@@ -1,10 +1,10 @@
 @php
     use App\Features\Events\Api\Enums\EventAgeGroup;
-    use App\Features\Events\Api\Enums\EventFormat;
+    use AIArmada\Events\Data\EventFormat;
     use App\Features\Events\Api\Enums\EventGenderRestriction;
     use App\Features\Events\Api\Enums\EventKeyPersonRole;
     use App\Features\Prayer\Api\EventPrayerTime;
-    use App\Features\Events\Api\Enums\EventVisibility;
+    use AIArmada\Events\Data\EventVisibility;
     use App\Features\Institutions\Models\Institution;
     use App\Features\References\Models\Reference;
     use App\Features\Places\Models\Space;
@@ -139,7 +139,7 @@
         : null;
 
     $formatEnum = EventFormat::tryFrom($toScalar($get('event_format')));
-    $visibilityEnum = EventVisibility::tryFrom($toScalar($get('visibility')));
+    $visibilityEnum = \App\Features\Events\Api\EventVisibilityPolicy::tryFrom($toScalar($get('visibility')));
     $genderEnum = EventGenderRestriction::tryFrom($toScalar($get('gender')));
 
     $ageGroupLabels = collect($asList($get('age_group')))
@@ -432,11 +432,11 @@
             </div>
             <div>
                 <dt class="{{ $dtClass }}">{{ __('Format Majlis') }}</dt>
-                <dd class="{{ $ddBase }} {{ $valueClass($toLabel($formatEnum?->label())) }}">{{ $toLabel($formatEnum?->label()) }}</dd>
+                <dd class="{{ $ddBase }} {{ $valueClass($toLabel(\App\Features\Events\Api\EventFormatPresenter::label($formatEnum))) }}">{{ $toLabel(\App\Features\Events\Api\EventFormatPresenter::label($formatEnum)) }}</dd>
             </div>
             <div>
                 <dt class="{{ $dtClass }}">{{ __('Keterlihatan') }}</dt>
-                <dd class="{{ $ddBase }} {{ $valueClass($toLabel($visibilityEnum?->getLabel())) }}">{{ $toLabel($visibilityEnum?->getLabel()) }}</dd>
+                <dd class="{{ $ddBase }} {{ $valueClass($toLabel(\App\Features\Events\Api\EventVisibilityPresenter::label($visibilityEnum))) }}">{{ $toLabel(\App\Features\Events\Api\EventVisibilityPresenter::label($visibilityEnum)) }}</dd>
             </div>
             <div>
                 <dt class="{{ $dtClass }}">{{ __('Pautan Majlis') }}</dt>

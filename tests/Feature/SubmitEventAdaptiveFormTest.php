@@ -1,5 +1,7 @@
 <?php
 
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventAudience;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
@@ -7,10 +9,8 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
-use App\Features\Events\Api\Enums\EventVisibility;
 use App\Features\Events\EntryPoints\Livewire\Pages\SubmitEvent\Create;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventSubmission;
@@ -123,7 +123,7 @@ it('defaults the driver selections and starts with sensible downstream values', 
         ->toMatchArray([
             'event_category_ids' => eventCategoryId('kuliah_ceramah'),
             'domain_tags' => [adaptiveSubmitEventTopicId('agama-kerohanian')],
-            'event_format' => EventFormat::Physical->value,
+            'event_format' => EventFormat::InPerson->value,
             'visibility' => 'public',
             'gender' => 'all',
             'children_allowed' => true,
@@ -253,7 +253,7 @@ it('keeps a private visibility when duplicating an event', function (): void {
         'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
         'end_time' => '22:00',
         'description' => 'Private duplicate test',
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -379,7 +379,7 @@ it('removes physical location requirements when an event becomes online', functi
         'domain_tags' => [adaptiveSubmitEventTopicId('pendidikan')],
         'title' => 'Online progress test',
         'event_date' => now()->addDays(7)->format('Y-m-d'),
-        'event_format' => EventFormat::Physical->value,
+        'event_format' => EventFormat::InPerson->value,
         'visibility' => EventVisibility::Public->value,
         'gender' => EventGenderRestriction::All->value,
         'age_group' => [EventAgeGroup::AllAges->value],
@@ -609,7 +609,7 @@ it('persists the muslim-only choice for non-religious topics', function (): void
             'event_date' => now()->addDays(5)->toDateString(),
             'prayer_time' => EventPrayerTime::SelepasMaghrib->value,
             'description' => 'Location sensitive community class.',
-            'event_format' => EventFormat::Physical->value,
+            'event_format' => EventFormat::InPerson->value,
             'visibility' => EventVisibility::Public->value,
             'gender' => EventGenderRestriction::All->value,
             'age_group' => [EventAgeGroup::AllAges->value],

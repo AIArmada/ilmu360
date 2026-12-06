@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Queries;
 
-use App\Features\Events\Api\Enums\EventVisibility;
+use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use Illuminate\Database\Eloquent\Builder;
 

@@ -10,6 +10,7 @@ use App\Features\Places\Actions\Spaces\DetachInstitutionSpaceAction;
 use App\Features\Places\Actions\Spaces\SaveSpaceAction;
 use App\Features\Places\Actions\Spaces\SyncInstitutionSpacesAction;
 use App\Features\Places\Api\SpaceEligibility;
+use App\Features\Places\Api\SpaceWorkflow;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\Pages\EditSpace;
 use App\Features\Places\EntryPoints\Filament\Resources\Spaces\RelationManagers\InstitutionsRelationManager;
 use App\Features\Places\Models\Space;
@@ -19,6 +20,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\VenueSpaceTypeSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -53,17 +55,21 @@ it('enforces catalog and owner-scoped space eligibility for every selected id', 
 });
 
 it('uses scoped slug uniqueness and stores venue ownership', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $venue = Venue::factory()->create();
     $otherVenue = Venue::factory()->create();
     $action = app(SaveSpaceAction::class);
 
-    $catalog = $action->handle(['name' => 'Catalog Hall', 'slug' => 'shared-hall']);
-    $owned = $action->handle([
+    $catalog = $action->handle($administrator, ['name' => 'Catalog Hall', 'slug' => 'shared-hall']);
+    $owned = $action->handle($administrator, [
         'name' => 'Venue Hall',
         'slug' => 'shared-hall',
         'venue_id' => $venue->getKey(),
     ]);
-    $otherOwned = $action->handle([
+    $otherOwned = $action->handle($administrator, [
         'name' => 'Other Venue Hall',
         'slug' => 'shared-hall',
         'venue_id' => $otherVenue->getKey(),
@@ -72,7 +78,7 @@ it('uses scoped slug uniqueness and stores venue ownership', function (): void {
     expect($catalog->venue_id)->toBeNull()
         ->and($owned->venue_id)->toBe((string) $venue->getKey())
         ->and($otherOwned->venue_id)->toBe((string) $otherVenue->getKey())
-        ->and(fn (): mixed => $action->handle([
+        ->and(fn (): mixed => $action->handle($administrator, [
             'name' => 'Duplicate Venue Hall',
             'slug' => 'shared-hall',
             'venue_id' => $venue->getKey(),
@@ -113,6 +119,10 @@ it('uses seeded taxonomy and preserves space names on event locations', function
 });
 
 it('rejects inactive taxonomy codes and institution links on venue-owned spaces', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     (new VenueSpaceTypeSeeder)->run();
     VenueSpaceType::query()->where('code', 'hall')->update(['is_active' => false]);
 
@@ -120,12 +130,12 @@ it('rejects inactive taxonomy codes and institution links on venue-owned spaces'
     $venue = Venue::factory()->create();
     $institution = Institution::factory()->create();
 
-    expect(fn (): mixed => $action->handle([
+    expect(fn (): mixed => $action->handle($administrator, [
         'name' => 'Invalid Type',
         'slug' => 'invalid-type',
         'space_type' => 'hall',
     ]))->toThrow(ValidationException::class)
-        ->and(fn (): mixed => $action->handle([
+        ->and(fn (): mixed => $action->handle($administrator, [
             'name' => 'Venue Institution Space',
             'slug' => 'venue-institution-space',
             'venue_id' => (string) $venue->getKey(),
@@ -134,11 +144,15 @@ it('rejects inactive taxonomy codes and institution links on venue-owned spaces'
 });
 
 it('uses institution pivot capacity overrides in event payloads', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $institution = Institution::factory()->create();
     $venue = Venue::factory()->create();
     $space = Space::factory()->create(['capacity' => 300]);
 
-    app(SaveSpaceAction::class)->handle([
+    app(SaveSpaceAction::class)->handle($administrator, [
         'name' => $space->name,
         'slug' => $space->slug,
         'institutions' => [(string) $institution->getKey()],
@@ -167,10 +181,14 @@ it('uses institution pivot capacity overrides in event payloads', function (): v
 });
 
 it('clears an institution capacity override when the selected override is removed', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $institution = Institution::factory()->create();
     $space = Space::factory()->create();
 
-    app(SaveSpaceAction::class)->handle([
+    app(SaveSpaceAction::class)->handle($administrator, [
         'name' => $space->name,
         'slug' => $space->slug,
         'institutions' => [(string) $institution->getKey()],
@@ -180,7 +198,7 @@ it('clears an institution capacity override when the selected override is remove
         ]],
     ], $space);
 
-    app(SaveSpaceAction::class)->handle([
+    app(SaveSpaceAction::class)->handle($administrator, [
         'name' => $space->name,
         'slug' => $space->slug,
         'institutions' => [(string) $institution->getKey()],
@@ -192,6 +210,10 @@ it('clears an institution capacity override when the selected override is remove
 });
 
 it('clears all institution capacity overrides without unlinking institutions when the override list is empty', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $firstInstitution = Institution::factory()->create();
     $secondInstitution = Institution::factory()->create();
     $space = Space::factory()->create();
@@ -201,7 +223,7 @@ it('clears all institution capacity overrides without unlinking institutions whe
         $secondInstitution->getKey() => ['capacity' => 180],
     ]);
 
-    app(SaveSpaceAction::class)->handle([
+    app(SaveSpaceAction::class)->handle($administrator, [
         'name' => $space->name,
         'slug' => $space->slug,
         'institution_space_overrides' => [],
@@ -214,6 +236,10 @@ it('clears all institution capacity overrides without unlinking institutions whe
 });
 
 it('preserves unlisted institution links and capacities when applying partial overrides', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $firstInstitution = Institution::factory()->create();
     $secondInstitution = Institution::factory()->create();
     $space = Space::factory()->create();
@@ -223,7 +249,7 @@ it('preserves unlisted institution links and capacities when applying partial ov
         $secondInstitution->getKey() => ['capacity' => 180],
     ]);
 
-    app(SaveSpaceAction::class)->handle([
+    app(SaveSpaceAction::class)->handle($administrator, [
         'name' => $space->name,
         'slug' => $space->slug,
         'institution_space_overrides' => [[
@@ -358,13 +384,17 @@ it('batches institution space links and preserves existing capacity overrides an
 });
 
 it('rolls back space edits when institution link validation fails', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $institution = Institution::factory()->create();
     $space = Space::factory()->create(['name' => 'Original Hall', 'venue_id' => null]);
     $space->institutions()->attach($institution, ['capacity' => 80]);
     $action = app(SaveSpaceAction::class);
 
     foreach (['malformed', [(string) Str::uuid()]] as $links) {
-        expect(fn () => $action->handle(['name' => 'Changed Hall', 'institutions' => $links], $space->fresh()))
+        expect(fn () => $action->handle($administrator, ['name' => 'Changed Hall', 'institutions' => $links], $space->fresh()))
             ->toThrow(ValidationException::class)
             ->and($space->fresh()->name)->toBe('Original Hall')
             ->and($space->institutions()->whereKey($institution->getKey())->firstOrFail()->pivot->capacity)->toBe(80);
@@ -372,12 +402,16 @@ it('rolls back space edits when institution link validation fails', function ():
 });
 
 it('refuses to assign a linked catalog space to a venue', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $institution = Institution::factory()->create();
     $venue = Venue::factory()->create();
     $space = Space::factory()->create(['venue_id' => null]);
     $space->institutions()->attach($institution);
 
-    expect(fn () => app(SaveSpaceAction::class)->handle(['venue_id' => (string) $venue->getKey()], $space))
+    expect(fn () => app(SaveSpaceAction::class)->handle($administrator, ['venue_id' => (string) $venue->getKey()], $space))
         ->toThrow(ValidationException::class)
         ->and($space->fresh()->venue_id)->toBeNull()
         ->and($space->institutions()->whereKey($institution->getKey())->exists())->toBeTrue();
@@ -394,11 +428,36 @@ it('rejects malformed space replacement keys without detaching existing institut
 });
 
 it('rejects malformed or missing venue identifiers before updating spaces', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+
     $space = Space::factory()->create(['venue_id' => null]);
     $action = app(SaveSpaceAction::class);
 
     foreach (['invalid', ['invalid'], (string) Str::uuid()] as $venueId) {
-        expect(fn () => $action->handle(['venue_id' => $venueId], $space))->toThrow(ValidationException::class)
+        expect(fn () => $action->handle($administrator, ['venue_id' => $venueId], $space))->toThrow(ValidationException::class)
             ->and($space->refresh()->venue_id)->toBeNull();
     }
+});
+
+it('authorizes canonical space writes and deletes selected spaces atomically', function (): void {
+    $this->seed(RoleSeeder::class);
+    $administrator = User::factory()->create();
+    $administrator->assignRole('super_admin');
+    $outsider = User::factory()->create();
+    $first = Space::factory()->create();
+    $second = Space::factory()->create();
+    $event = Event::factory()->create();
+    $event->syncLocation(null, [(string) $second->getKey()]);
+    $workflow = app(SpaceWorkflow::class);
+    $firstId = (string) $first->getKey();
+    $secondId = (string) $second->getKey();
+
+    expect(fn () => $workflow->saveFromAdmin(['name' => 'Unauthorised'], (string) $outsider->getKey(), $firstId))->toThrow(AuthorizationException::class)
+        ->and(fn () => $workflow->delete([$firstId], (string) $outsider->getKey()))->toThrow(AuthorizationException::class)
+        ->and(fn () => $workflow->delete([$firstId, $secondId], (string) $administrator->getKey()))->toThrow(AuthorizationException::class)
+        ->and(Space::query()->whereKey([$firstId, $secondId])->count())->toBe(2)
+        ->and($workflow->delete([$firstId], (string) $administrator->getKey()))->toBe(1)
+        ->and(Space::query()->whereKey($firstId)->exists())->toBeFalse();
 });

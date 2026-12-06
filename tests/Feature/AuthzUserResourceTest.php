@@ -16,8 +16,8 @@ use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
-use App\Features\SavedSearches\Models\SavedSearch;
 use App\Models\User;
+use Database\Factories\SavedSearchFactory;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -327,7 +327,7 @@ it('shows authz user activity memberships follows submissions and saved searches
         ],
     ]);
 
-    SavedSearch::factory()->create([
+    SavedSearchFactory::new()->create([
         'user_id' => $targetUser->id,
         'name' => 'My Saved Search',
         'query' => 'tafsir',

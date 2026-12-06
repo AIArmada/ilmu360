@@ -24,7 +24,7 @@ function tarawihFilterEvent(string $title, ?PrayerReference $reference, PrayerOf
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
         'ends_at' => now()->addDays(2)->addHours(2),
-        'delivery_mode' => 'physical',
+        'delivery_mode' => 'in_person',
         'timing_mode' => TimingMode::PrayerRelative,
         'prayer_reference' => $reference,
         'prayer_offset' => $offset,

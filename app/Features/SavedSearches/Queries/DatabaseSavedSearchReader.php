@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\SavedSearches\Queries;
 
+use AIArmada\CommerceSupport\Features\UserPreferences\Models\SavedSearch;
 use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
-use App\Features\SavedSearches\Models\SavedSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -114,7 +114,7 @@ final class DatabaseSavedSearchReader implements SavedSearchReader
             lng: $savedSearch->lng,
             radiusKm: $savedSearch->radius_km,
             createdAt: $savedSearch->created_at !== null ? CarbonImmutable::instance($savedSearch->created_at) : null,
-            payload: $savedSearch->toArray(),
+            payload: $savedSearch->attributesToArray(),
             updatedAt: $savedSearch->updated_at !== null ? CarbonImmutable::instance($savedSearch->updated_at) : null,
         );
     }

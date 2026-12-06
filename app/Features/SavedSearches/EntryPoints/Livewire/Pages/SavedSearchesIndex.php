@@ -3,6 +3,7 @@
 namespace App\Features\SavedSearches\EntryPoints\Livewire\Pages;
 
 use AIArmada\Addressing\Support\LocationLevelLabels;
+use AIArmada\CommerceSupport\Features\UserPreferences\Api\NotificationCadence;
 use App\Features\Discovery\Api\SearchFilterCatalog;
 use App\Features\Discovery\Api\SearchFilterKeys;
 use App\Features\Discovery\Api\SearchFilterLabels;
@@ -12,7 +13,6 @@ use App\Features\SavedSearches\Api\DeleteSavedSearchWithAttributionReversal;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
 use App\Features\SavedSearches\Api\SavedSearchReader;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
-use App\Features\SavedSearches\Enums\NotificationFrequency;
 use App\Features\SavedSearches\Exceptions\SavedSearchLimitReachedException;
 use App\Platform\Ui\InteractsWithToasts;
 use App\Shared\Auth\ResourceOwner;
@@ -227,10 +227,10 @@ class SavedSearchesIndex extends Component
     public function notifyOptions(): array
     {
         return [
-            NotificationFrequency::Off->value => __('Paused'),
-            NotificationFrequency::Instant->value => __('Instant'),
-            NotificationFrequency::Daily->value => __('Daily'),
-            NotificationFrequency::Weekly->value => __('Weekly'),
+            NotificationCadence::Off->value => __('Paused'),
+            NotificationCadence::Instant->value => __('Instant'),
+            NotificationCadence::Daily->value => __('Daily'),
+            NotificationCadence::Weekly->value => __('Weekly'),
         ];
     }
 

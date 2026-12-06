@@ -172,7 +172,7 @@ test('all additive dakwah counts reconcile across summaries links subjects chann
         ->and($channels->firstWhere('provider', 'direct'))->toMatchArray(['visits' => 1, 'distinct_browsers' => 1, 'outcomes' => 1]);
 
     $link = $analytics->findLinkForUser($user, $eventLink->id);
-    expect($analytics->summaryForLink($link))->toBe([
+    expect($analytics->summaryForLink($user, $link))->toBe([
         'outbound_shares' => 2,
         'visits' => 3,
         'distinct_browsers' => 2,
@@ -182,19 +182,19 @@ test('all additive dakwah counts reconcile across summaries links subjects chann
         'event_checkins' => 1,
         'event_submissions' => 1,
     ])
-        ->and($analytics->outcomeBreakdownForLink($link)->pluck('count', 'outcome_type')->all())->toEqual($expectedOutcomes)
-        ->and($analytics->recentVisitsForLink($link))->toHaveCount(3)
-        ->and($analytics->recentOutcomesForLink($link))->toHaveCount(11)
+        ->and($analytics->outcomeBreakdownForLink($user, $link)->pluck('count', 'outcome_type')->all())->toEqual($expectedOutcomes)
+        ->and($analytics->recentVisitsForLink($user, $link))->toHaveCount(3)
+        ->and($analytics->recentOutcomesForLink($user, $link))->toHaveCount(11)
         ->and($analytics->recentOutcomesForUser($user))->toHaveCount(12)
-        ->and($analytics->providerBreakdownForLink($link)->sum('outcomes'))->toBe(11)
-        ->and($analytics->providerBreakdownForLink($link)->sum('visits'))->toBe(3)
+        ->and($analytics->providerBreakdownForLink($user, $link)->sum('outcomes'))->toBe(11)
+        ->and($analytics->providerBreakdownForLink($user, $link)->sum('visits'))->toBe(3)
         ->and($link->lastSharedAt->toIso8601String())->toBe('2026-11-05T07:05:00+00:00');
-    $activity = $analytics->activityWindowForLink($link);
+    $activity = $analytics->activityWindowForLink($user, $link);
     expect($activity['first_seen_at']->toIso8601String())->toBe('2026-11-05T07:15:00+00:00')
         ->and($activity['last_visit_at']->toIso8601String())->toBe('2026-11-05T07:25:00+00:00')
         ->and($activity['last_outcome_at']->toIso8601String())->toBe('2026-11-05T08:00:00+00:00')
         ->and($activity['latest_activity_at']->toIso8601String())->toBe('2026-11-05T08:00:00+00:00');
-    $daily = $analytics->dailyPerformanceForLink($link, 14, 'UTC');
+    $daily = $analytics->dailyPerformanceForLink($user, $link, 14, 'UTC');
     expect($daily)->toHaveCount(14)
         ->and($daily->firstWhere('date', '2026-11-05'))->toMatchArray(['visits' => 3, 'outcomes' => 11, 'signups' => 1, 'event_registrations' => 1, 'event_checkins' => 1, 'event_submissions' => 1])
         ->and($daily->sum('visits'))->toBe(3)
@@ -222,7 +222,7 @@ test('a reversed conversion disappears consistently without deleting the histori
         ->and($analytics->subjectSummariesForUser($user)->sum('total_outcomes'))->toBe(0)
         ->and($analytics->providerBreakdownForUser($user))->toBeEmpty()
         ->and($analytics->recentOutcomesForUser($user))->toBeEmpty()
-        ->and($analytics->outcomeBreakdownForLink($analytics->findLinkForUser($user, $link->id)))->toBeEmpty();
+        ->and($analytics->outcomeBreakdownForLink($user, $analytics->findLinkForUser($user, $link->id)))->toBeEmpty();
     $this->assertDatabaseHas((new AffiliateConversion)->getTable(), ['id' => $conversion->id, 'status' => 'reversed']);
 });
 
@@ -322,7 +322,7 @@ test('daily visits and outcomes use the full 25 hour viewer day through the autu
     }
 
     $analytics = app(ShareTrackingAnalyticsService::class);
-    $daily = $analytics->dailyPerformanceForLink($analytics->findLinkForUser($user, $link->id), 14, 'America/New_York');
+    $daily = $analytics->dailyPerformanceForLink($user, $analytics->findLinkForUser($user, $link->id), 14, 'America/New_York');
 
     expect($daily->firstWhere('date', '2026-10-31'))->toMatchArray(['visits' => 1, 'signups' => 1, 'outcomes' => 1])
         ->and($daily->firstWhere('date', '2026-11-01'))->toMatchArray(['visits' => 4, 'signups' => 4, 'outcomes' => 4])

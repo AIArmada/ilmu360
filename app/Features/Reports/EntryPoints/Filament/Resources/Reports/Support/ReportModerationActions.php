@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Reports\EntryPoints\Filament\Resources\Reports\Support;
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use App\Features\Reports\Api\ReportCommands;
 use App\Features\Reports\Api\TriageReportInput;
 use App\Features\Reports\EntryPoints\Filament\Resources\Reports\ReportResource;
@@ -46,7 +47,7 @@ final class ReportModerationActions
                     ->maxLength(2000),
             ])
             ->authorize(fn (Report $record): bool => self::canResolve($record))
-            ->visible(fn (Report $record): bool => $record->status === Report::STATUS_OPEN && self::canResolve($record))
+            ->visible(fn (Report $record): bool => $record->status === ReportStatus::Open && self::canResolve($record))
             ->action(function (Report $record, array $data, ReportCommands $commands) use ($afterAction): void {
                 self::perform($record, 'triage', $data, $commands, 'Report marked as triaged', $afterAction);
             });
@@ -71,7 +72,7 @@ final class ReportModerationActions
                     ->maxLength(2000),
             ])
             ->authorize(fn (Report $record): bool => self::canResolve($record))
-            ->visible(fn (Report $record): bool => in_array($record->status, [Report::STATUS_OPEN, Report::STATUS_TRIAGED], true)
+            ->visible(fn (Report $record): bool => in_array($record->status, [ReportStatus::Open, ReportStatus::Triaged], true)
                 && self::canResolve($record))
             ->action(function (Report $record, array $data, ReportCommands $commands) use ($afterAction): void {
                 self::perform($record, 'resolve', $data, $commands, 'Report resolved', $afterAction);
@@ -97,7 +98,7 @@ final class ReportModerationActions
                     ->maxLength(2000),
             ])
             ->authorize(fn (Report $record): bool => self::canResolve($record))
-            ->visible(fn (Report $record): bool => in_array($record->status, [Report::STATUS_OPEN, Report::STATUS_TRIAGED], true)
+            ->visible(fn (Report $record): bool => in_array($record->status, [ReportStatus::Open, ReportStatus::Triaged], true)
                 && self::canResolve($record))
             ->action(function (Report $record, array $data, ReportCommands $commands) use ($afterAction): void {
                 self::perform($record, 'dismiss', $data, $commands, 'Report dismissed', $afterAction);
@@ -118,9 +119,9 @@ final class ReportModerationActions
             ->modalDescription('Return this closed report to the open queue for another review pass.')
             ->authorize(fn (Report $record): bool => self::canResolve($record))
             ->visible(fn (Report $record): bool => in_array($record->status, [
-                Report::STATUS_TRIAGED,
-                Report::STATUS_RESOLVED,
-                Report::STATUS_DISMISSED,
+                ReportStatus::Triaged,
+                ReportStatus::Resolved,
+                ReportStatus::Dismissed,
             ], true) && self::canResolve($record))
             ->action(function (Report $record, ReportCommands $commands) use ($afterAction): void {
                 self::perform($record, 'reopen', [], $commands, 'Report reopened', $afterAction);

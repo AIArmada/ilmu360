@@ -2,9 +2,9 @@
 
 namespace App\Features\Events\Support;
 
+use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\ScheduleKind;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
-use App\Features\Events\Api\Enums\EventFormat;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerLocationData;
 use App\Features\Prayer\Api\PrayerLocationResolver;
@@ -50,7 +50,7 @@ final readonly class AdminEventScheduleResolver
         // location: online saves anchor to the organizer institution
         // through the same selector frontend submit/preview use.
         [$prayerInstitutionId, $prayerVenueId] = PrayerTargetSelector::forSave(
-            $state['event_format'] ?? EventFormat::Physical->value,
+            $state['event_format'] ?? EventFormat::InPerson->value,
             $primaryOrganizerKind,
             $primaryOrganizerId,
             $institutionId,

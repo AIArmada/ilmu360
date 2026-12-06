@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\CommerceSupport\Features\Reporting\Api\ReportStatus;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Membership\Enums\ApplicationStatus;
 use AIArmada\Membership\Enums\MemberRole;
@@ -83,11 +84,11 @@ it('offers every contribution launcher with live pulse counts on the overview ta
 
     Report::factory()->create([
         'reporter_id' => $user->id,
-        'entity_type' => $institution->getMorphClass(),
-        'entity_id' => $institution->id,
+        'reportable_type' => $institution->getMorphClass(),
+        'reportable_id' => $institution->id,
         'status' => 'open',
-        'category' => 'wrong_info',
-        'description' => 'Butiran institusi tidak tepat.',
+        'report_type' => 'wrong_info',
+        'message' => 'Butiran institusi tidak tepat.',
     ]);
 
     MembershipApplication::factory()->for($person, 'subject')->create([
@@ -310,20 +311,20 @@ it('filters and searches report submissions by status, text and record name', fu
 
     $open = Report::factory()->create([
         'reporter_id' => $user->id,
-        'entity_type' => $institution->getMorphClass(),
-        'entity_id' => $institution->id,
+        'reportable_type' => $institution->getMorphClass(),
+        'reportable_id' => $institution->id,
         'status' => 'open',
-        'category' => 'wrong_info',
-        'description' => 'Alamat salah.',
+        'report_type' => 'wrong_info',
+        'message' => 'Alamat salah.',
     ]);
 
     Report::factory()->create([
         'reporter_id' => $user->id,
-        'entity_type' => $institution->getMorphClass(),
-        'entity_id' => $institution->id,
+        'reportable_type' => $institution->getMorphClass(),
+        'reportable_id' => $institution->id,
         'status' => 'resolved',
-        'category' => 'wrong_info',
-        'description' => 'Sudah selesai.',
+        'report_type' => 'wrong_info',
+        'message' => 'Sudah selesai.',
     ]);
 
     $component = Livewire::actingAs($user)->test(ContributionsIndex::class);
@@ -346,7 +347,7 @@ it('filters and searches report submissions by status, text and record name', fu
         ->assertSee('Alamat salah.')
         ->assertSee('Sudah selesai.');
 
-    expect($open->fresh()->status)->toBe('open');
+    expect($open->fresh()->status)->toBe(ReportStatus::Open);
 });
 
 it('filters event submissions by status group and title search', function (): void {
@@ -720,11 +721,11 @@ it('counts triaged reports as in review in the summary totals', function (): voi
 
     Report::factory()->create([
         'reporter_id' => $user->id,
-        'entity_type' => $institution->getMorphClass(),
-        'entity_id' => $institution->id,
+        'reportable_type' => $institution->getMorphClass(),
+        'reportable_id' => $institution->id,
         'status' => 'triaged',
-        'category' => 'wrong_info',
-        'description' => 'Sedang disemak oleh moderator.',
+        'report_type' => 'wrong_info',
+        'message' => 'Sedang disemak oleh moderator.',
     ]);
 
     $metrics = Livewire::actingAs($user)->test(ContributionsIndex::class)->instance()->summaryMetrics;
@@ -1077,19 +1078,19 @@ it('inspects every contribution family and enforces ownership isolation', functi
 
     $report = Report::factory()->create([
         'reporter_id' => $user->id,
-        'entity_type' => $institution->getMorphClass(),
-        'entity_id' => $institution->id,
+        'reportable_type' => $institution->getMorphClass(),
+        'reportable_id' => $institution->id,
         'status' => 'open',
-        'category' => 'wrong_info',
-        'description' => 'Alamat masjid tidak tepat.',
+        'report_type' => 'wrong_info',
+        'message' => 'Alamat masjid tidak tepat.',
     ]);
     $foreignReport = Report::factory()->create([
         'reporter_id' => $other->id,
-        'entity_type' => $institution->getMorphClass(),
-        'entity_id' => $institution->id,
+        'reportable_type' => $institution->getMorphClass(),
+        'reportable_id' => $institution->id,
         'status' => 'open',
-        'category' => 'wrong_info',
-        'description' => 'Laporan orang lain.',
+        'report_type' => 'wrong_info',
+        'message' => 'Laporan orang lain.',
     ]);
 
     $claim = MembershipApplication::factory()->for($institution, 'subject')->create([

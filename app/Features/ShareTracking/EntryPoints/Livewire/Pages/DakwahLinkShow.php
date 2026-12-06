@@ -62,7 +62,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function summary(): array
     {
-        return $this->analytics()->summaryForLink($this->linkData());
+        return $this->analytics()->summaryForLink($this->currentUser(), $this->linkData());
     }
 
     /**
@@ -82,7 +82,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function providerBreakdown(): Collection
     {
-        return $this->analytics()->providerBreakdownForLink($this->linkData());
+        return $this->analytics()->providerBreakdownForLink($this->currentUser(), $this->linkData());
     }
 
     /**
@@ -119,7 +119,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function dailyPerformance(): Collection
     {
-        return $this->analytics()->dailyPerformanceForLink($this->linkData(), 14, UserDateTimeFormatter::resolveTimezone());
+        return $this->analytics()->dailyPerformanceForLink($this->currentUser(), $this->linkData(), 14, UserDateTimeFormatter::resolveTimezone());
     }
 
     /**
@@ -128,7 +128,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function outcomeBreakdown(): Collection
     {
-        return $this->analytics()->outcomeBreakdownForLink($this->linkData());
+        return $this->analytics()->outcomeBreakdownForLink($this->currentUser(), $this->linkData());
     }
 
     /**
@@ -137,7 +137,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function recentVisits(): Collection
     {
-        return $this->analytics()->recentVisitsForLink($this->linkData(), 20);
+        return $this->analytics()->recentVisitsForLink($this->currentUser(), $this->linkData(), 20);
     }
 
     /**
@@ -146,7 +146,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function recentOutcomes(): Collection
     {
-        return $this->analytics()->recentOutcomesForLink($this->linkData(), 20);
+        return $this->analytics()->recentOutcomesForLink($this->currentUser(), $this->linkData(), 20);
     }
 
     /**
@@ -160,7 +160,7 @@ class DakwahLinkShow extends Component
     #[Computed]
     public function activityWindow(): array
     {
-        return $this->analytics()->activityWindowForLink($this->linkData());
+        return $this->analytics()->activityWindowForLink($this->currentUser(), $this->linkData());
     }
 
     protected function analytics(): ShareTrackingAnalyticsService
