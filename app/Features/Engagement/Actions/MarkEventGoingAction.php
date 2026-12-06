@@ -54,13 +54,14 @@ final readonly class MarkEventGoingAction
                 ->active()
                 ->exists();
 
-            $response = $this->engagement->respond($user, $event, 'going');
+            $result = $this->engagement->responseResult($user, $event, 'going');
+            $response = $result->record;
 
             // Reactivations reuse the response row: only rows created by this
             // call freeze an outcome decision. The public status keeps its
             // action-level meaning (the user newly expressed going) while
             // response_created carries the row-level truth for provenance.
-            $responseCreated = $response->wasRecentlyCreated;
+            $responseCreated = $result->created;
 
             $pricingMode = $event->getAttribute('pricing_mode') instanceof PricingMode
                 ? $event->getAttribute('pricing_mode')->value

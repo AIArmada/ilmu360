@@ -77,7 +77,7 @@ it('stores lifecycle state under contributor and authorization keys', function (
         ->and($snapshot['reports']['handled_report_ids'])->toContain((string) $report->id)
         ->and($snapshot['saved_searches']['records'])->toHaveCount(1)
         ->and($snapshot['saved_searches']['records'][0]['id'])->toBe($savedSearch->id)
-        ->and($snapshot['engagement'])->toHaveKeys(['user_venue', 'event_saves', 'event_attendees', 'followings'])
+        ->and($snapshot['engagement'])->toHaveKeys(['follows', 'bookmarks', 'responses', 'collection_items'])
         ->and($snapshot['ai'])->toHaveKey('ai_usage_log_ids')
         ->and($snapshot['communications'])->toHaveKeys(['notification_setting', 'notification_destinations', 'notification_inboxes'])
         ->and($snapshot['authorization'])->toHaveKeys(['model_has_roles', 'model_has_permissions'])
