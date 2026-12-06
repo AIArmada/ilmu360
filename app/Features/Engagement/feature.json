@@ -5,6 +5,10 @@
   "package_owned": [
     "table:bookmark_collection_items",
     "table:bookmarks",
+    "table:engagement_bookmark_collection_items",
+    "table:engagement_bookmarks",
+    "table:engagement_follows",
+    "table:engagement_responses",
     "table:follows",
     "table:responses"
   ]
