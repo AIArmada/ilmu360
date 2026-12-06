@@ -45,14 +45,14 @@ abstract class TestCase extends BaseTestCase
             self::$databaseResetMode = $mode;
         }
 
-        if (! RefreshDatabaseState::$migrated || $mode === DatabaseMigrations::class) {
+        if (RefreshDatabaseState::$migrated === false || $mode === DatabaseMigrations::class) {
             self::$tableExists = [];
         }
 
         return parent::setUpTraits();
     }
 
-    protected function testSchemaHasTable(string $table): bool
+    protected function schemaHasTableForTest(string $table): bool
     {
         $connection = DB::connection();
         $key = $connection->getName().'|'.$connection->getDatabaseName().'|'.$connection->getConfig('search_path').'|'.$table;
