@@ -6,8 +6,6 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Grammar;
-use Illuminate\Database\PostgresConnection;
-use Illuminate\Database\SQLiteConnection;
 use InvalidArgumentException;
 
 final readonly class PrimaryOccurrenceSql implements Expression
@@ -81,17 +79,8 @@ final readonly class PrimaryOccurrenceSql implements Expression
     public static function forOccurrenceUserTime(int $offsetMinutes): self
     {
         $column = self::tableIdentifier((new EventOccurrence)->getTable()).'.starts_at';
-        $connection = Event::query()->getConnection();
 
-        if (! $connection instanceof PostgresConnection && ! $connection instanceof SQLiteConnection) {
-            throw new InvalidArgumentException('Unsupported event schedule database connection.');
-        }
-
-        return new self(match ($connection->getDriverName()) {
-            'pgsql' => "to_char({$column} + interval '{$offsetMinutes} minutes', 'HH24:MI')",
-            'sqlite' => "strftime('%H:%M', datetime({$column}, '{$offsetMinutes} minutes'))",
-            default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
-        });
+        return new self("to_char({$column} + interval '{$offsetMinutes} minutes', 'HH24:MI')");
     }
 
     public static function institutionPublicCount(string $eventsTable, string $occurrencesTable, int $statusCount): self
@@ -170,10 +159,7 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
         $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
 
-        /** @var PostgresConnection|SQLiteConnection $connection */
-        $connection = Event::query()->getConnection();
-
-        $groupKeyExists = self::groupKeyExists($eventsTable, $connection);
+        $groupKeyExists = self::groupKeyExists($eventsTable);
         $upcomingStatuses = self::sqlStringList(Event::UPCOMING_SCHEDULE_STATUSES);
         $publicVisibilities = self::sqlStringList(Event::PUBLIC_SCHEDULE_VISIBILITIES);
         $effectiveEnd = "coalesce({$occurrencesTable}.ends_at, {$occurrencesTable}.starts_at)";
@@ -192,10 +178,7 @@ final readonly class PrimaryOccurrenceSql implements Expression
         $occurrencesTable = self::tableIdentifier((string) config('events.database.tables.event_occurrences', 'event_occurrences'));
         $eventsTable = self::tableIdentifier($eventsTable ?? (new Event)->getTable());
 
-        /** @var PostgresConnection|SQLiteConnection $connection */
-        $connection = Event::query()->getConnection();
-
-        $groupKeyExists = self::groupKeyExists($eventsTable, $connection);
+        $groupKeyExists = self::groupKeyExists($eventsTable);
         $upcomingStatuses = self::sqlStringList(Event::UPCOMING_SCHEDULE_STATUSES);
         $publicVisibilities = self::sqlStringList(Event::PUBLIC_SCHEDULE_VISIBILITIES);
         $nowUtc = now()->utc()->format('Y-m-d H:i:s');
@@ -206,11 +189,7 @@ final readonly class PrimaryOccurrenceSql implements Expression
             $excludedStatuses = self::sqlStringList([EventOccurrence::DRAFT, EventOccurrence::ARCHIVED, 'cancelled', 'completed']);
             $publicParent = "({$eventsTable}.status = 'approved' and {$eventsTable}.visibility in ({$publicVisibilities}))";
             $eligibility = "(case when {$publicParent} then ({$eligibility}) else {$occurrencesTable}.status not in ({$excludedStatuses}) end)";
-            $groupKeyExists = match ($connection->getDriverName()) {
-                'pgsql' => "jsonb_typeof(({$eventsTable}.metadata)::jsonb->'public_submission_group'->'key') = 'string'",
-                'sqlite' => "json_type({$eventsTable}.metadata, '$.public_submission_group.key') = 'text'",
-                default => throw new InvalidArgumentException('Unsupported event schedule database connection.'),
-            };
+            $groupKeyExists = "jsonb_typeof(({$eventsTable}.metadata)::jsonb->'public_submission_group'->'key') = 'string'";
         }
 
         $groupedOccurrence = "(select {$selectExpression} from {$occurrencesTable} where {$occurrencesTable}.event_id = {$eventsTable}.id and {$eligibility} and {$occurrencesTable}.starts_at >= '{$nowUtc}' order by {$occurrencesTable}.starts_at asc, {$occurrencesTable}.created_at asc, {$occurrencesTable}.id asc limit 1)";
@@ -227,23 +206,12 @@ final readonly class PrimaryOccurrenceSql implements Expression
     {
         $startsAtSql = self::column('starts_at', $eventsTable, $publicOnly);
 
-        /** @var PostgresConnection|SQLiteConnection $connection */
-        $connection = Event::query()->getConnection();
-
-        return match ($connection->getDriverName()) {
-            'pgsql' => "to_char(({$startsAtSql}) + interval '{$offsetMinutes} minutes', 'HH24:MI')",
-            'sqlite' => "strftime('%H:%M', datetime(({$startsAtSql}), '{$offsetMinutes} minutes'))",
-            default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
-        };
+        return "to_char(({$startsAtSql}) + interval '{$offsetMinutes} minutes', 'HH24:MI')";
     }
 
-    private static function groupKeyExists(string $eventsTable, PostgresConnection|SQLiteConnection $connection): string
+    private static function groupKeyExists(string $eventsTable): string
     {
-        return match ($connection->getDriverName()) {
-            'pgsql' => "{$eventsTable}.metadata->'public_submission_group'->>'key' is not null",
-            'sqlite' => "json_extract({$eventsTable}.metadata, '$.public_submission_group.key') is not null",
-            default => throw new InvalidArgumentException(sprintf('Unsupported database driver [%s].', $connection->getDriverName())),
-        };
+        return "{$eventsTable}.metadata->'public_submission_group'->>'key' is not null";
     }
 
     private static function tableIdentifier(string $table): string
