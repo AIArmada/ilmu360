@@ -6,6 +6,7 @@ import re
 import statistics
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -222,6 +223,52 @@ def create_worker_database(database):
                     f'CREATE DATABASE "{database}"'], check=True)
 
 
+def fixture_inventory(paths):
+    patterns = {
+        "rbac": re.compile(r"\b(?:RoleSeeder|PermissionSeeder|EventRoleSeeder|ScopedMemberRolesSeeder)\b"),
+        "media": re.compile(r"\bfakeGeneratedImageUpload\s*\(|::fake\s*\(\s*\)\s*->\s*image\s*\(|->\s*(?:addMedia\w*|toMediaCollection|clearMediaCollection)\s*\(|\bPerformConversionsJob\b"),
+        "batch_boundaries": re.compile(r"\b(?:501|1_001|1001)\b"),
+        "mutable_baseline": re.compile(r"\b(?:TrackedProperty|DonationBank|DonationBankCatalogSeeder|seedDonationBankCatalogForTests)\b"),
+    }
+    inventory = {category: [] for category in patterns}
+    for path in sorted(paths):
+        for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+            for category, pattern in patterns.items():
+                if pattern.search(line):
+                    inventory[category].append({"file": str(path), "line": number, "source": line.strip()})
+    return inventory
+
+
+def write_fixture_inventory(destination):
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "tests"], text=True)
+    paths = [path for path in tracked.split("\0") if path.endswith(".php")]
+    inventory = fixture_inventory(paths)
+    output = {
+        "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+        "php_files_scanned": len(paths),
+        "categories": {
+            category: {"files": len({match["file"] for match in matches}), "matches": matches}
+            for category, matches in inventory.items()
+        },
+    }
+    Path(destination).write_text(json.dumps(output, indent=2) + "\n", encoding="utf-8")
+
+
+def run_measured_worker(worker):
+    args, env, report, metadata = worker
+    start = time.perf_counter()
+    status = subprocess.run(["/usr/bin/time", "-f", "%M", "-o", str(report), *args],
+                            env=env, check=False).returncode
+    elapsed = time.perf_counter() - start
+    rss = int(report.read_text(encoding="utf-8").splitlines()[-1])
+    return {**metadata, "elapsed_seconds": round(elapsed, 6), "peak_rss_kib": rss, "exit_code": status}
+
+
+def write_worker_metrics(destination, metrics):
+    Path(destination).with_name("pest-worker-metrics.json").write_text(
+        json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+
+
 def run_workers(shard, weights, workers, destination):
     assignments = balance(shard, weights, workers)
     configs = []
@@ -231,7 +278,9 @@ def run_workers(shard, weights, workers, destination):
         try:
             for token, files in enumerate(assignments, 1):
                 database = f"ilmu360_test_test_{token}"
+                start = time.perf_counter()
                 create_worker_database(database)
+                database_creation = time.perf_counter() - start
                 config = Path(f".phpunit-shard-worker-{token}.xml")
                 if config.exists():
                     raise ValueError(f"Refusing to overwrite {config}")
@@ -242,18 +291,22 @@ def run_workers(shard, weights, workers, destination):
                 commands.append((["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
                                   "--configuration", str(config), "--log-junit", str(report), *files],
                                  {**os.environ, "DB_DATABASE": database,
-                                  "ILMU360_CI_WORKER_DATABASE": database}))
+                                  "ILMU360_CI_WORKER_DATABASE": database},
+                                 Path(directory) / f"worker-{token}.rss",
+                                 {"worker": token, "database": database, "files": files,
+                                  "estimated_seconds": round(sum(weights[path] for path in files), 6),
+                                  "empty_database_creation_seconds": round(database_creation, 6)}))
                 print(f"Worker {token}: {len(files)} files, database {database}, "
                       f"estimated {sum(weights[path] for path in files):.1f}s", flush=True)
             with ThreadPoolExecutor(max_workers=len(commands)) as pool:
-                statuses = list(pool.map(lambda worker: subprocess.run(worker[0], env=worker[1],
-                                                                     check=False).returncode, commands))
+                metrics = list(pool.map(run_measured_worker, commands))
+            write_worker_metrics(destination, metrics)
             if all(report.is_file() for report in reports):
                 combine_reports(reports, destination)
             else:
                 print("A worker did not produce JUnit output", file=sys.stderr)
                 return 1
-            return 1 if any(status != 0 for status in statuses) else 0
+            return 1 if any(worker["exit_code"] != 0 for worker in metrics) else 0
         finally:
             for config in configs:
                 config.unlink(missing_ok=True)
@@ -341,6 +394,20 @@ def self_test():
         merged = Path(directory) / "merged.xml"
         combine_reports([Path(directory) / str(i) / "pest-results.xml" for i in range(SHARDS)], merged)
         assert len(ET.parse(merged).getroot().findall(".//testcase")) == len(files)
+        fixture = Path(directory) / "FixtureTest.php"
+        fixture.write_text("RoleSeeder::class\nfakeGeneratedImageUpload('test.png');\n"
+                           "range(1, 1_001);\nTrackedProperty::query();\n", encoding="utf-8")
+        inventory = fixture_inventory([fixture])
+        assert {category: len(matches) for category, matches in inventory.items()} == {
+            "rbac": 1, "media": 1, "batch_boundaries": 1, "mutable_baseline": 1,
+        }
+        assert inventory["batch_boundaries"][0]["line"] == 3
+        report = Path(directory) / "worker.rss"
+        measured = run_measured_worker(([sys.executable, "-c", "pass"], os.environ, report, {"worker": 1}))
+        assert measured["exit_code"] == 0 and measured["peak_rss_kib"] > 0
+        assert measured["elapsed_seconds"] > 0
+        write_worker_metrics(merged, [measured])
+        assert json.loads(merged.with_name("pest-worker-metrics.json").read_text()) == [measured]
     print("Shard planner self-tests passed", file=sys.stderr)
 
 
@@ -348,6 +415,9 @@ def main():
     command = sys.argv[1]
     if command == "self-test":
         self_test()
+        return
+    if command == "inventory":
+        write_fixture_inventory(sys.argv[2])
         return
     files, renderer = partition()
     if command == "renderer":
@@ -389,7 +459,14 @@ def main():
             sys.exit(run_workers(shard, weights, workers, destination))
         args = ["vendor/bin/pest", "--no-tia", "--colors=always", "--compact",
                 "--log-junit", destination]
-        os.execv(args[0], args + shard)
+        with TemporaryDirectory(prefix="ilmu360-pest-") as directory:
+            measured = run_measured_worker((args + shard, os.environ, Path(directory) / "worker.rss",
+                                            {"worker": 1, "database": os.environ.get("DB_DATABASE"),
+                                             "files": shard,
+                                             "estimated_seconds": round(sum(weights[path] for path in shard), 6),
+                                             "empty_database_creation_seconds": None}))
+            write_worker_metrics(destination, [measured])
+            sys.exit(measured["exit_code"])
     elif command == "collect":
         timings = collect_reports(sys.argv[2], files)
         Path(sys.argv[3]).write_text(json.dumps(timings, indent=2) + "\n")

@@ -216,3 +216,28 @@ Latest measured largest file: SubmitEventSubmissionTimezoneTest.php, 29 cases / 
 - EventSearchTest: preserve the original PermissionSeeder and RoleSeeder calls in all eight cases that create/authenticate a user for saved/going filters and re-entry behavior. The other 27 cases are public search/rendering/cache/location checks; they retain locale/state setup and scenario taxonomy data, but no longer create unused application RBAC definitions.
 - FrontendInstitutionDirectoryTest: preserve the EventRoleSeeder globally because real event fixtures may use event role codes. Scope PermissionSeeder to the eight cases that create users (including authenticated follow and bearer-token behavior). Preserve the global owner context, team-id reset and cache invalidation, including cache invalidation after the explicit case seed. The 18 other cases exercise public search, metadata, card/cache/QR serialization, and geography. No media pipeline or test assertions changed in either file. Require exact-head CI and JUnit parity.
 - Additional media inspection: PublicPagesTest and InstitutionIndexTest retain actual poster/avatar/logo fallback and responsive presentation fixtures. Existing source search uses the default branch and returned stale paths for several moved/deleted tests; those results are not counted as an exact-branch audit.
+
+### Third full benchmark and fixture/profiling continuation
+
+[Quality run 47637689608](https://github.com/AIArmada/ilmu360/actions/runs/47637689608), exact head d4ab636b4b8971fa603470e47472d4e7273f2903: 29/29 jobs and 18/18 shards passed. Previous intermediate run cancelled on superseding push; all its completed static checks passed.
+
+| Metric | Synchronized baseline | Third green candidate | Reduction |
+| --- | ---: | ---: | ---: |
+| Aggregate job elapsed | 61m 41s | 47m 14s | 23.4% |
+| Rounded runner-minute estimate | 79 | 61 | 22.8% |
+| Shard job elapsed sum | 51m 52s | 38m 19s | 26.1% |
+| Shard Pest step sum | 35m 07s | 22m 04s | 37.2% |
+| Shard non-Pest overhead | 16m 45s | 16m 15s | 3.0% |
+| Shard PHP/Composer setup | 6m 48s | 6m 16s | 7.8% |
+| Slowest shard job | 4m 18s | 2m 50s | 34.1% |
+| Slowest Pest step | 3m 21s | 1m 47s | 46.8% |
+| Summed JUnit testcase seconds | 7114.941190 | 4649.007126 | 34.7% |
+
+Reparsed all 18 candidate archives against all 18 synchronized baseline archives and normalized every Wave 4 relocation (including SubmitEventTimezoneValidationTest). Results: 5,955 unique cases across 635 files; 910 dataset rows; 39,593 assertions; four unchanged skipped identities; zero missing originals, duplicates, cross-shard duplicate files, failures or errors. Only the unchanged RewardPayoutRaceTest case differs (39→38 assertions according to its actual concurrent outcome); the other 5,947 original case counts/statuses match. Seven regression cases contribute 112 assertions. Normalized identity digest: 563d59b317b4e86502cac812f841d650b19e7895ef526985b3af28970490894a. Full path/name/assertion/status digest: 5bb75d8b18a86263504fa2a16ea16b658086d680e0074c69116e12dbc9873818.
+
+- PersonSlugGenerationTest: the 14 cases include only one creating an event and syncing key people. Move EventRoleSeeder into that case; retain explicit authorization setup elsewhere.
+- MembershipApplicationPagesTest: two actual 1200×800 PNG evidence uploads are used to assert two persisted attachments and application metadata. Keep both real uploads and 3:2 aspect ratio, reduce to 120×80. The form requires accepted MIME and maximum size, not minimum dimensions. No change to the evidence-validation, profile-image, or conversion lifecycle cases.
+- Reviewed exact-branch PersonAdminEditSocialMediaLabelTest, PersonAdminFollowersTableTest, MembershipApplicationActionsTest, MembershipManagedScopeTest, ModerationServiceTest, PublicSubmissionLockActionsTest, LatestEventSubmissionTest, PublicSubmissionOccurrenceGroupingTest, SubmitEventSubmissionSecurityTest, AdvancedBuilderMembershipOptionsTest, AuthzGlobalRoleCacheTest, DirectoryCardFollowTest, DirectoryPublishingPermissionTest, FilamentGlobalRolePanelAccessTest, EditInstitutionSocialMediaTest and PersonFollowTest. Retained authorization, role mutation, submission and real attachment rollback setups. DirectoryPublishingPermissionTest already uses small images. DonationBankCatalogTest and DonationChannelInternationalTest retain scenario-specific foreign-country catalog initialization.
+- Exact-checkout inventory: the shard-timings job scans every tracked PHP file under tests and uploads file/line-level candidate references for RBAC, media, batch boundaries, and mutable baseline fixtures. It records the checked-out SHA and counts. The lexical inventory is a review queue, not a claim of exhaustive semantic audit; default-branch search results are not used.
+- Worker diagnostic metrics: every worker now records its assigned files, estimated workload, measured subprocess elapsed seconds, GNU time peak RSS in KiB, exit code, and isolated empty database creation time. Upload alongside JUnit without changing JUnit collection, automatic worker count, or database identity safeguards. Empty database creation is distinct from migration/schema initialization. These are new diagnostic measurements; comparable baseline RSS and database creation metrics remain unmeasured.
+- All new source changes require exact-head full Quality and parity. SQL counts, migration counts/times, conversion-job execution counts, separate-partition per-case parity and complete semantic fixture review remain outstanding. No speculative Wave 6 template cloning or Scramble changes.

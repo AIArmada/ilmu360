@@ -648,7 +648,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: pest-timing-${{ matrix.shard }}
-          path: ${{ runner.temp }}/pest-results.xml
+          path: |
+            ${{ runner.temp }}/pest-results.xml
+            ${{ runner.temp }}/pest-worker-metrics.json
           if-no-files-found: warn
           retention-days: 7
 
@@ -778,6 +780,15 @@ jobs:
           path: ${{ runner.temp }}/pest-timings
       - name: Collect measured file durations
         run: python3 .github/scripts/test-shards.py collect "$RUNNER_TEMP/pest-timings" "$RUNNER_TEMP/ilmu360-shard-timings.json"
+      - name: Record exact-checkout fixture inventory
+        run: python3 .github/scripts/test-shards.py inventory "$RUNNER_TEMP/test-fixture-inventory.json"
+      - name: Upload fixture inventory
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-fixture-inventory
+          path: ${{ runner.temp }}/test-fixture-inventory.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/ilmu360-shard-timings.json
