@@ -329,20 +329,26 @@ it('rejects cross-affiliate cohort facts and fraud references', function (): voi
     $report = static fn (): array => (new ShareCohortAuthority)->summarize(CarbonImmutable::parse('2026-06-17T00:00:00Z'), 6);
     $week = static fn (): array => collect($report()['cohorts'])->firstWhere('cohort_week', '2026-05-11');
 
-    expect($week()['first_shares'])->toBe(1)
-        ->and($week()['participations'])->toBe(1)
+    $result = $week();
+
+    expect($result['first_shares'])->toBe(1)
+        ->and($result['participations'])->toBe(1)
         ->and($foreignAffiliateId)->not->toBe($conversion->affiliate_id);
 
     DB::table($touchpoint->getTable())->where('id', $touchpoint->id)->update(['owner_id' => $founder->getKey()]);
 
-    expect($week()['first_shares'])->toBe(0)
-        ->and($week()['participations'])->toBe(0);
+    $result = $week();
+
+    expect($result['first_shares'])->toBe(0)
+        ->and($result['participations'])->toBe(0);
 
     DB::table($touchpoint->getTable())->where('id', $touchpoint->id)->update(['owner_id' => $member->getKey()]);
     DB::table($conversion->getTable())->where('id', $conversion->id)->update(['owner_id' => $founder->getKey()]);
 
-    expect($week()['first_shares'])->toBe(1)
-        ->and($week()['participations'])->toBe(0);
+    $result = $week();
+
+    expect($result['first_shares'])->toBe(1)
+        ->and($result['participations'])->toBe(0);
 
     DB::table($conversion->getTable())->where('id', $conversion->id)->update(['owner_id' => $member->getKey()]);
 
@@ -358,6 +364,41 @@ it('rejects cross-affiliate cohort facts and fraud references', function (): voi
         'confirmed_at' => CarbonImmutable::parse('2026-05-23T10:00:00Z'),
     ]);
 
-    expect($week()['fraud_excluded'])->toBe(0)
-        ->and($week()['participations'])->toBe(1);
+    $result = $week();
+
+    expect($result['fraud_excluded'])->toBe(0)
+        ->and($result['participations'])->toBe(1);
+});
+
+it('keeps cohort query counts independent of the number of accounts and reporting weeks', function (): void {
+    $authority = new ShareCohortAuthority;
+    $asOf = CarbonImmutable::parse('2026-06-17T00:00:00Z');
+    $capture = static function (int $weeks) use ($authority, $asOf): array {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $report = $authority->summarize($asOf, $weeks);
+            $queries = collect(DB::getQueryLog())->filter(
+                static fn (array $query): bool => str_contains($query['query'], 'as signup_day'),
+            );
+
+            return [array_sum(array_column($report['cohorts'], 'denominator')), $queries->count()];
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    };
+
+    expect($capture(6))->toBe([0, 6]);
+
+    User::factory()->create(['created_at' => CarbonImmutable::parse('2026-05-11T10:00:00Z')]);
+
+    expect($capture(6))->toBe([1, 6]);
+
+    User::factory()->count(49)->create(['created_at' => CarbonImmutable::parse('2026-05-11T11:00:00Z')]);
+
+    expect($capture(6))->toBe([50, 6])
+        ->and($capture(52))->toBe([50, 6])
+        ->and($capture(52))->toBe([50, 6]);
 });

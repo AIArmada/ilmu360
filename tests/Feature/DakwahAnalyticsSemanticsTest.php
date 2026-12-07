@@ -141,3 +141,64 @@ test('link pages and subject rankings are selected by PostgreSQL with stable tie
         ->and($analytics->linksForUser($user, 'visits', limit: 2))->toHaveCount(2)
         ->and($analytics->paginateLinksForUser($user, 'recent', null, 'active', 'all', 1, 2, 'page', '/dakwah')->total())->toBe(0);
 });
+
+test('bounded page queries remain constant for empty, single and larger member libraries', function (): void {
+    $user = User::factory()->create();
+    $analytics = app(ShareTrackingAnalyticsService::class);
+    $capture = static function () use ($analytics, $user): array {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $page = $analytics->paginateLinksForUser($user, 'recent', null, 'all', 'all', 1, 5, 'page', '/dakwah');
+            $queries = DB::getQueryLog();
+
+            return [$page->total(), $page->count(), count($queries), $queries];
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    };
+
+    [$emptyTotal, $emptyRows, $emptyQueries] = $capture();
+
+    app(AffiliatesShareTrackingService::class)->attributedUrl($user, route('events.index'), 'Events');
+    $link = AffiliateLink::query()->firstOrFail();
+    [$singleTotal, $singleRows, $singleQueries] = $capture();
+
+    foreach (range(1, 32) as $index) {
+        AffiliateLink::query()->create([
+            'affiliate_id' => $link->affiliate_id,
+            'destination_url' => 'https://ilmu360.test/fixture/'.$index,
+            'tracking_url' => 'https://ilmu360.test/r/fixture-'.$index,
+            'custom_slug' => 'library-fixture-'.$index,
+            'subject_type' => 'page',
+            'subject_key' => 'page:fixture-'.$index,
+            'subject_instance' => 'default',
+        ]);
+    }
+
+    [$total, $rows, $queryCount, $queries] = $capture();
+    [$warmTotal, $warmRows, $warmQueries] = $capture();
+
+    expect([$emptyTotal, $emptyRows])->toBe([0, 0])
+        ->and([$singleTotal, $singleRows])->toBe([1, 1])
+        ->and([$total, $rows])->toBe([33, 5])
+        ->and([$warmTotal, $warmRows])->toBe([33, 5])
+        ->and($emptyQueries)->toBe($singleQueries)
+        ->and($queryCount)->toBe($singleQueries)
+        ->and($warmQueries)->toBe($singleQueries)
+        ->and($queryCount)->toBeLessThanOrEqual(6);
+
+    $pageQuery = collect($queries)->first(
+        static fn (array $query): bool => str_contains($query['query'], 'link_metrics') && str_contains($query['query'], 'limit 5'),
+    );
+
+    expect($pageQuery)->not->toBeNull();
+
+    $plan = DB::selectOne('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$pageQuery['query'], $pageQuery['bindings']);
+    $explain = json_decode($plan->{'QUERY PLAN'}, true, flags: JSON_THROW_ON_ERROR);
+
+    expect($explain[0]['Plan']['Actual Rows'])->toBe(5)
+        ->and($explain[0]['Execution Time'])->toBeGreaterThanOrEqual(0);
+});

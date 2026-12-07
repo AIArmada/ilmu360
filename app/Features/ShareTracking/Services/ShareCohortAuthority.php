@@ -243,6 +243,7 @@ final class ShareCohortAuthority
         $query->whereIn($alias.'.affiliate_id', $ids);
     }
 
+    /** @param  literal-string  $factAlias */
     private static function whereCohortFactOwner(Builder $query, string $factAlias, string $sharerAlias, string $claims): void
     {
         $query->where(static function (Builder $owner) use ($factAlias, $sharerAlias, $claims): void {
@@ -264,6 +265,10 @@ final class ShareCohortAuthority
         });
     }
 
+    /**
+     * @param  literal-string  $factAlias
+     * @param  literal-string  $attributionAlias
+     */
     private static function matchAttribution(Builder $query, string $factAlias, string $attributionAlias): void
     {
         $query->whereColumn($factAlias.'.affiliate_id', $attributionAlias.'.affiliate_id')
