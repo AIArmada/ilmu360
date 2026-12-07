@@ -29,6 +29,10 @@ jobs:
           install-dependencies: 'false'
           github-token: ${{ github.token }}
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis, curl, zip, bcmath, sockets
+      - name: Resolve path package branch identity
+        run: |
+          git -C ../commerce switch -C main
+          test "$(git -C ../commerce rev-parse HEAD)" = "$(cat .github/commerce-revision)"
       - name: Resolve the complete dependency graph
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
