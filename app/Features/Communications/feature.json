@@ -1,7 +1,14 @@
 {
   "schema": 1,
   "name": "Communications",
-  "owns": {},
+  "owns": {
+    "table:account_inbox_snapshots": [
+      "App\\Features\\Communications\\Persistence\\AccountInboxSnapshotStore"
+    ],
+    "table:account_inbox_snapshot_chunks": [
+      "App\\Features\\Communications\\Persistence\\AccountInboxSnapshotStore"
+    ]
+  },
   "package_owned": [
     "table:communication_destinations",
     "table:communication_preferences",

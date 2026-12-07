@@ -70,11 +70,56 @@ BEGIN
         RAISE NOTICE '%', definition;
     END LOOP;
 
-    IF EXISTS (
-        SELECT 1 FROM pg_constraint
-         WHERE contype = 'f' AND pg_table_is_visible(conrelid)
-           AND conrelid IN ('event_locations'::regclass, 'ticket_ticket_type_seating_options'::regclass)
-    ) THEN
-        RAISE EXCEPTION 'Event locations and ticket seating options must not declare foreign keys';
+    SELECT string_agg(format('%I.%I: %s', n.nspname, t.relname, pg_get_constraintdef(c.oid)), E'\n' ORDER BY t.relname, c.conname)
+      INTO definition
+      FROM pg_constraint c
+      JOIN pg_class t ON t.oid = c.conrelid
+      JOIN pg_namespace n ON n.oid = t.relnamespace
+     WHERE c.contype = 'f' AND n.nspname = current_schema()
+       AND NOT EXISTS (
+           SELECT 1 FROM pg_depend d
+            WHERE d.classid = 'pg_class'::regclass AND d.objid = t.oid
+              AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e'
+       );
+    IF definition IS NOT NULL THEN
+        RAISE EXCEPTION 'Application schema contains foreign keys: %', definition;
     END IF;
+
+    SELECT string_agg(format('%I.%I', t.relname, a.attname), ', ' ORDER BY t.relname, a.attname)
+      INTO definition
+      FROM pg_attribute a
+      JOIN pg_class t ON t.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = t.relnamespace
+     WHERE n.nspname = current_schema() AND t.relkind IN ('r', 'p')
+       AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'json'::regtype
+       AND NOT EXISTS (
+           SELECT 1 FROM pg_depend d
+            WHERE d.classid = 'pg_class'::regclass AND d.objid = t.oid
+              AND d.refclassid = 'pg_extension'::regclass AND d.deptype = 'e'
+       );
+    IF definition IS NOT NULL THEN
+        RAISE EXCEPTION 'Application schema contains non-JSONB columns: %', definition;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+         WHERE conrelid = 'account_inbox_snapshot_chunks'::regclass AND contype = 'p'
+           AND pg_get_constraintdef(oid) = 'PRIMARY KEY (snapshot_id, "position")'
+    ) AND NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+         WHERE conrelid = 'account_inbox_snapshot_chunks'::regclass AND contype = 'p'
+           AND pg_get_constraintdef(oid) = 'PRIMARY KEY (snapshot_id, position)'
+    ) THEN
+        RAISE EXCEPTION 'Durable inbox snapshot chunk identity is missing';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+         WHERE table_schema = current_schema() AND table_name = 'account_inbox_snapshot_chunks'
+           AND column_name = 'payload' AND udt_name = 'jsonb'
+    ) THEN
+        RAISE EXCEPTION 'Durable inbox snapshot payload must be JSONB';
+    END IF;
+
+    RAISE NOTICE 'All application-schema relations passed foreign-key and JSONB catalog checks';
 END $$;

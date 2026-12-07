@@ -5,6 +5,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -46,4 +47,36 @@ it('rejects unavailable space and venue replacements before removing current loc
         ->and(fn () => $event->syncLocation((string) Str::uuid()))
         ->toThrow(ValidationException::class)
         ->and(EventLocation::query()->where('event_id', $event->getKey())->where('venue_space_id', $space->getKey())->exists())->toBeTrue();
+});
+
+it('measures guarded event location replacement as the selected spaces grow', function (): void {
+    $venue = Venue::factory()->create();
+    $event = Event::factory()->create(['default_venue_id' => $venue->getKey()]);
+    $spaces = Space::factory()->count(8)->create();
+    $ids = $spaces->modelKeys();
+
+    $measure = static function (array $selection) use ($event, $venue): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $event->syncLocation((string) $venue->getKey(), $selection);
+            $reads = count(array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query['query'])), 'select')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        expect(EventLocation::query()->where('event_id', $event->getKey())->whereNull('event_occurrence_id')->whereNull('event_session_id')->orderBy('sort_order')->pluck('venue_space_id')->all())->toBe($selection);
+
+        return $reads;
+    };
+
+    $small = $measure(array_slice($ids, 0, 2));
+    $large = $measure($ids);
+
+    fwrite(STDOUT, sprintf("\nEvent location replacement SELECTs: 2 spaces=%d; 8 spaces replacing 2=%d\n", $small, $large));
+
+    expect($small)->toBeGreaterThan(0)
+        ->and($large)->toBeLessThanOrEqual(6 * $small);
 });

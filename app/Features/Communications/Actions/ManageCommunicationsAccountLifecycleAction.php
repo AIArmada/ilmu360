@@ -7,6 +7,8 @@ namespace App\Features\Communications\Actions;
 use AIArmada\Communications\Features\Inbox\Actions\ManageRecipientInboxLifecycle;
 use AIArmada\Communications\Features\RecipientRouting\Actions\ManageRecipientRoutingLifecycle;
 use AIArmada\Communications\Features\RecipientRouting\Data\RecipientRoutingSnapshot;
+use App\Features\Communications\Persistence\AccountInboxSnapshotStore;
+use RuntimeException;
 
 final readonly class ManageCommunicationsAccountLifecycleAction
 {
@@ -14,6 +16,7 @@ final readonly class ManageCommunicationsAccountLifecycleAction
         private ResolveNotificationRecipientModelAction $resolveRecipient,
         private ManageRecipientRoutingLifecycle $routing,
         private ManageRecipientInboxLifecycle $inboxes,
+        private AccountInboxSnapshotStore $snapshots,
     ) {}
 
     /** @return array<string, mixed> */
@@ -27,7 +30,7 @@ final readonly class ManageCommunicationsAccountLifecycleAction
             return [
                 'notification_setting' => $routing->basePreference,
                 'notification_destinations' => $routing->destinations,
-                'notification_inboxes' => $this->inboxes->snapshot($recipient),
+                'notification_inbox_snapshot' => $this->snapshots->capture($recipient),
             ];
         });
     }
@@ -46,12 +49,16 @@ final readonly class ManageCommunicationsAccountLifecycleAction
     {
         $recipient = $this->resolveRecipient->handle($accountId);
         $recipient->getConnection()->transaction(function () use ($recipient, $snapshot): void {
+            if (! array_key_exists('notification_inbox_snapshot', $snapshot)) {
+                throw new RuntimeException('Invalid communications account snapshot.');
+            }
+
             $preference = $snapshot['notification_setting'] ?? null;
             $this->routing->restore($recipient, new RecipientRoutingSnapshot(
                 is_array($preference) ? $preference : null,
                 $this->rows($snapshot['notification_destinations'] ?? null),
             ));
-            $this->inboxes->restore($recipient, $this->rows($snapshot['notification_inboxes'] ?? null));
+            $this->snapshots->restore($recipient, $snapshot['notification_inbox_snapshot']);
         });
     }
 

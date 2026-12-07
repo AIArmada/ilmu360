@@ -14,6 +14,7 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
     public function __construct(
         private UserMorphType $userMorphType,
         private ManageScopedRoleLifecycleAction $lifecycle,
+        private MembershipScopedAssignmentRestorationPolicy $policy,
     ) {}
 
     public function snapshot(string $accountId): array
@@ -28,7 +29,7 @@ final readonly class EloquentScopedMembershipRoleStore implements ScopedMembersh
 
     public function restore(string $accountId, array $snapshot): void
     {
-        $this->lifecycle->restore($this->actor($accountId), $snapshot);
+        $this->lifecycle->restore($this->actor($accountId), $snapshot, $this->policy);
     }
 
     private function actor(string $accountId): RecordReference
