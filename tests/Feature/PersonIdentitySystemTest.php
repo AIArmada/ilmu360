@@ -19,6 +19,7 @@ use App\Features\Persons\Actions\SyncPersonNamesAction;
 use App\Features\Persons\Actions\SyncPersonTitleAssignmentsAction;
 use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Models\Person;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -267,4 +268,114 @@ it('preserves affiliation roles on retained records and removes them on detach',
         ->and($role->fresh())->not->toBeNull()
         ->and($action->detach($person, [(string) $institution->getKey()]))->toBe(1)
         ->and($role->fresh())->toBeNull();
+});
+
+it('keeps retained title selection reads constant while preserving assignment metadata', function (): void {
+    $person = Person::factory()->create();
+    $titles = Title::query()->limit(8)->pluck('id')->all();
+    expect($titles)->toHaveCount(8);
+    $action = app(SyncPersonTitleAssignmentsAction::class);
+    $action->handleIds($person, $titles);
+    $before = $person->titleAssignments()->orderBy('id')->get(['id', 'title_id', 'date_awarded'])->toArray();
+
+    $measure = static function (Closure $operation): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $operation();
+
+            return count(array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query['query'])), 'select')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    };
+
+    $reads = $measure(fn () => $action->handleIds($person, $titles));
+
+    fwrite(STDOUT, sprintf("\nRetained title selection: 8 assignments, %d SELECTs\n", $reads));
+
+    expect($reads)->toBeLessThanOrEqual(3)
+        ->and($person->titleAssignments()->orderBy('id')->get(['id', 'title_id', 'date_awarded'])->toArray())->toBe($before);
+});
+
+it('measures name replacement reads and preserves all selected names', function (): void {
+    $person = Person::factory()->create();
+    $action = app(SyncPersonNamesAction::class);
+    $saved = 0;
+    Person::saved(static function (Person $record) use ($person, &$saved): void {
+        if ($record->is($person)) {
+            $saved++;
+        }
+    });
+    $measure = static function (int $count) use ($person, $action, &$saved): int {
+        $rows = array_map(static fn (int $index): array => [
+            'full_name' => 'Measured name '.$index,
+            'is_primary' => $index === 1,
+        ], range(1, $count));
+
+        $saved = 0;
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $action->handle($person, $rows);
+
+            $reads = count(array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query['query'])), 'select')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        expect($saved)->toBe(1)
+            ->and($person->names()->count())->toBe($count)
+            ->and($person->names()->where('is_primary', true)->count())->toBe(1)
+            ->and($person->fresh()->searchable_name)->toContain('measured name 1');
+
+        return $reads;
+    };
+
+    $small = $measure(2);
+    $large = $measure(8);
+
+    fwrite(STDOUT, sprintf("\nName replacement SELECTs: 2 rows=%d; 8 rows replacing 2=%d\n", $small, $large));
+
+    expect($small)->toBeGreaterThan(0)
+        ->and($large)->toBeLessThanOrEqual(6 * $small);
+});
+
+it('reads affiliation audit rows once per snapshot and preserves the selected records', function (): void {
+    $person = Person::factory()->create();
+    $institutions = Institution::factory()->count(8)->create();
+    $rows = $institutions->map(static fn (Institution $institution): array => [
+        'institution_id' => (string) $institution->getKey(),
+        'position' => 'Original',
+    ])->all();
+    $action = app(SyncPersonAffiliationsAction::class);
+    $action->handle($person, $rows);
+    $ids = Affiliation::query()->where('affiliatable_id', $person->getKey())->orderBy('id')->pluck('id')->all();
+
+    $rows = array_map(static fn (array $row): array => array_replace($row, ['position' => 'Updated']), $rows);
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $action->handle($person, $rows);
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $reads = array_filter($queries, static fn (array $query): bool => str_starts_with(mb_strtolower(mb_ltrim($query['query'])), 'select'));
+    $auditReads = array_filter($reads, static fn (array $query): bool => str_contains($query['query'], 'from "affiliations"') && str_contains($query['query'], 'order by "is_primary" desc'));
+    $duplicateReads = array_filter($reads, static fn (array $query): bool => str_contains($query['query'], 'select "institution_id" from "affiliations"'));
+
+    fwrite(STDOUT, sprintf("\nAffiliation replacement: 8 rows, %d SELECTs, %d ordered audit reads\n", count($reads), count($auditReads)));
+
+    expect($auditReads)->toHaveCount(2)
+        ->and($duplicateReads)->toBeEmpty()
+        ->and(Affiliation::query()->where('affiliatable_id', $person->getKey())->orderBy('id')->pluck('id')->all())->toBe($ids)
+        ->and(Affiliation::query()->where('affiliatable_id', $person->getKey())->where('position', 'Updated')->count())->toBe(8);
 });

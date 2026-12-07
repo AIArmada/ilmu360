@@ -44,6 +44,7 @@ final class FeatureServiceProvider extends FeatureModule
     public function register(): void
     {
         $this->commands([
+            EntryPoints\Console\Commands\PruneAccountInboxSnapshotsCommand::class,
             EntryPoints\Console\Commands\ResolveDigestMailAmbiguityCommand::class,
         ]);
 
@@ -85,6 +86,13 @@ final class FeatureServiceProvider extends FeatureModule
         if (! $this->app->runningInConsole()) {
             return;
         }
+
+        Schedule::command('communications:prune-account-inbox-snapshots')
+            ->dailyAt('04:10')
+            ->timezone('UTC')
+            ->name('communications-prune-account-inbox-snapshots')
+            ->onOneServer()
+            ->withoutOverlapping();
 
         Schedule::command('communications:dispatch-due')
             ->everyMinute()

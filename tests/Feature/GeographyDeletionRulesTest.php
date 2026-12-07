@@ -19,12 +19,11 @@ it('rejects deleting a state while it has child districts', function (): void {
 
     expect(fn () => $state->delete())->toThrow(ValidationException::class, 'Delete or reassign')
         ->and($state->fresh())->not->toBeNull()
-        ->and($district->fresh()?->parent_id)->toBe($state->getKey());
-
-    $district->delete();
-    $state->delete();
-
+        ->and($district->fresh()?->parent_id)->toBe($state->getKey())
+        ->and($district->delete())->toBeTrue()
+        ->and($state->delete())->toBeTrue();
     $this->assertModelMissing($state);
+    $this->assertModelMissing($district);
 });
 
 it('rejects deleting a district while it has child subdistricts', function (): void {
@@ -35,12 +34,11 @@ it('rejects deleting a district while it has child subdistricts', function (): v
 
     expect(fn () => $district->delete())->toThrow(ValidationException::class, 'Delete or reassign')
         ->and($district->fresh())->not->toBeNull()
-        ->and($subdistrict->fresh()?->parent_id)->toBe($district->getKey());
-
-    $subdistrict->delete();
-    $district->delete();
-
+        ->and($subdistrict->fresh()?->parent_id)->toBe($district->getKey())
+        ->and($subdistrict->delete())->toBeTrue()
+        ->and($district->delete())->toBeTrue();
     $this->assertModelMissing($district);
+    $this->assertModelMissing($subdistrict);
 });
 
 it('rejects deleting a referenced subdistrict until the address assignment is removed', function (): void {
@@ -76,9 +74,8 @@ it('rejects deleting a referenced subdistrict until the address assignment is re
     ]);
 
     expect($references->hasAreaReferences($subdistrictId))->toBeFalse()
-        ->and($references->hasAreaReferences((string) $geo['district']->getKey()))->toBeTrue();
-
-    $subdistrict->delete();
+        ->and($references->hasAreaReferences((string) $geo['district']->getKey()))->toBeTrue()
+        ->and($subdistrict->delete())->toBeTrue();
 
     $this->assertModelMissing($subdistrict);
 });
