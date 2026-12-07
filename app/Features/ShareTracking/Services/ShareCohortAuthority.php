@@ -37,8 +37,8 @@ use InvalidArgumentException;
  * - denominator: all signups in the week;
  * - attributed: signups with frozen attributed signup evidence
  *   (attributed signup conversion naming them as actor);
- * - first_shares: attributed-sample members with a first committed
- *   outbound_share touchpoint inside their window;
+ * - first_shares: members with a first committed outbound_share touchpoint
+ *   inside their window, independently of recorded signup attribution;
  * - participations: first-sharers with accepted (qualified/approved/
  *   paid) downstream conversions inside their window;
  * - fraud_excluded: members with CONFIRMED fraud signals on their own
@@ -123,23 +123,19 @@ final class ShareCohortAuthority
         });
 
         $firstShares = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
-            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasFirstShare($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
         $participations = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
-            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasAcceptedParticipation($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString, not: true);
         });
 
         $fraud = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
-            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
         $reversed = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
-            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasReversedConversion($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString, not: true);
         });

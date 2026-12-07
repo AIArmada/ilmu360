@@ -403,7 +403,7 @@ it('keeps cohort query counts independent of the number of accounts and reportin
         ->and($capture(52))->toBe([50, 6]);
 });
 
-it('requires attributed signups and a committed share before participation', function (): void {
+it('counts unknown signup attribution independently and requires a committed share before participation', function (): void {
     $founder = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-04-01T10:00:00Z')]);
     $unknown = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-05-11T10:00:00Z')]);
     scoFirstShare($this, $unknown, CarbonImmutable::parse('2026-05-12T10:00:00Z'));
@@ -419,14 +419,15 @@ it('requires attributed signups and a committed share before participation', fun
 
     expect($week['denominator'])->toBe(2)
         ->and($week['attributed_signups'])->toBe(1)
-        ->and($week['first_shares'])->toBe(1)
-        ->and($week['participations'])->toBe(0);
+        ->and($week['unknown'])->toBe(1)
+        ->and($week['first_shares'])->toBe(2)
+        ->and($week['participations'])->toBe(1);
 
     scoParticipation($this, $member, CarbonImmutable::parse('2026-05-14T11:00:00Z'));
 
     $week = collect($authority->summarize($asOf, 6)['cohorts'])->firstWhere('cohort_week', '2026-05-11');
 
-    expect($week['participations'])->toBe(1);
+    expect($week['participations'])->toBe(2);
 });
 
 it('does not exclude valid cohort participation because of out-of-window source facts', function (): void {
