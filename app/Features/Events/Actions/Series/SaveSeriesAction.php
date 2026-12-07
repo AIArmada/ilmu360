@@ -64,6 +64,10 @@ final readonly class SaveSeriesAction
                 throw ValidationException::withMessages(['slug' => __('The slug has already been taken.')]);
             }
 
+            if (! $series instanceof HasMedia) {
+                throw new RuntimeException('Expected a media-capable event series model.');
+            }
+
             $this->syncLanguages($series, $data);
             $this->syncMedia($series, $data);
 

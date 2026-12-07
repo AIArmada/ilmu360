@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Services;
 
-use App\Features\Events\Actions\Series\DeleteSeriesAction;
+use AIArmada\Events\Features\Catalog\Actions\DeleteEventSeriesAction;
 use App\Features\Events\Actions\Series\SaveSeriesAction;
 use App\Features\Events\Api\SeriesAuthoring;
 use App\Features\Events\Models\Series;
@@ -18,7 +18,7 @@ final readonly class SeriesAuthoringService implements SeriesAuthoring
 {
     public function __construct(
         private SaveSeriesAction $saveSeries,
-        private DeleteSeriesAction $deleteSeries,
+        private DeleteEventSeriesAction $deleteSeries,
         private SlugOrUuidResolver $slugOrUuidResolver,
     ) {}
 
@@ -50,7 +50,7 @@ final readonly class SeriesAuthoringService implements SeriesAuthoring
 
     public function delete(string $seriesId): bool
     {
-        return $this->deleteSeries->handle($seriesId);
+        return $this->deleteSeries->handle(new Series, $seriesId);
     }
 
     public function deleteMany(array $seriesIds): int
@@ -58,7 +58,7 @@ final readonly class SeriesAuthoringService implements SeriesAuthoring
         $deleted = 0;
 
         foreach (array_values(array_unique($seriesIds)) as $seriesId) {
-            if ($this->deleteSeries->handle($seriesId)) {
+            if ($this->delete($seriesId)) {
                 $deleted++;
             }
         }
