@@ -7,8 +7,8 @@ namespace App\Features\ShareTracking\Actions\CommittedSignals;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
+use App\Features\ShareTracking\Integrations\Signals\ResolveCommittedShareProperty;
 use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
 use Carbon\CarbonImmutable;
@@ -54,18 +54,21 @@ use Throwable;
  */
 final class DrainCommittedShareSignalsAction implements CommittedShareSignals
 {
+    public function __construct(private readonly ResolveCommittedShareProperty $property) {}
+
     /**
      * @return array{processed: int, projected: int, failed: int}
      */
     public function drain(int $batch = 25): array
     {
         $batch = clamp($batch, 1, 100);
+        $propertyId = $this->property->id();
         $processed = 0;
         $projected = 0;
         $failed = 0;
 
         for ($i = 0; $i < $batch; $i++) {
-            $event = $this->nextEvent();
+            $event = $this->nextEvent($propertyId);
 
             if (! $event instanceof SignalEvent) {
                 break;
@@ -114,33 +117,31 @@ final class DrainCommittedShareSignalsAction implements CommittedShareSignals
         });
     }
 
-    private function nextEvent(): ?SignalEvent
+    private function nextEvent(string $propertyId): ?SignalEvent
     {
-        return $this->fenced(function (Model $cursor): ?SignalEvent {
-            $backlog = $this->nextBacklogEvent($cursor);
+        return $this->fenced(function (Model $cursor) use ($propertyId): ?SignalEvent {
+            $backlog = $this->nextBacklogEvent($cursor, $propertyId);
 
             if ($backlog instanceof SignalEvent) {
                 return $backlog;
             }
 
-            return $this->nextForwardEvent($cursor);
+            return $this->nextForwardEvent($cursor, $propertyId);
         });
     }
 
     /** @return Builder<SignalEvent> */
-    private function committedEvents(): Builder
+    private function committedEvents(string $propertyId): Builder
     {
         return SignalEvent::query()->globalOnly()
-            ->whereIn('tracked_property_id', TrackedProperty::query()->globalOnly()
-                ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
-                ->select('id'))
+            ->where('tracked_property_id', $propertyId)
             ->where('event_name', CommittedShareSignal::EVENT_NAME)
             ->where('ingestion_source', SignalEvent::INGESTION_SOURCE_TRUSTED);
     }
 
-    private function nextForwardEvent(Model $cursor): ?SignalEvent
+    private function nextForwardEvent(Model $cursor, string $propertyId): ?SignalEvent
     {
-        $query = $this->committedEvents();
+        $query = $this->committedEvents($propertyId);
 
         $at = $cursor->getAttribute('last_occurred_at');
         $id = $cursor->getAttribute('last_signal_event_id');
@@ -166,7 +167,7 @@ final class DrainCommittedShareSignalsAction implements CommittedShareSignals
      * so out-of-order commits and backdated recovery can never hide
      * behind the cursor.
      */
-    private function nextBacklogEvent(Model $cursor): ?SignalEvent
+    private function nextBacklogEvent(Model $cursor, string $propertyId): ?SignalEvent
     {
         $at = $cursor->getAttribute('last_occurred_at');
         $id = $cursor->getAttribute('last_signal_event_id');
@@ -186,7 +187,7 @@ final class DrainCommittedShareSignalsAction implements CommittedShareSignals
         $idempotencyKey = $grammar->wrap($events.'.idempotency_key');
         $sourceEventId = $grammar->wrap($events.'.source_event_id');
 
-        return $this->committedEvents()
+        return $this->committedEvents($propertyId)
             ->where(function ($position) use ($at, $id): void {
                 $position->where('occurred_at', '<', $at)
                     ->orWhere(function ($tie) use ($at, $id): void {
