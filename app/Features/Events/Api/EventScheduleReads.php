@@ -20,19 +20,11 @@ use Carbon\CarbonInterface;
 interface EventScheduleReads
 {
     /**
-     * Public event candidates matching the owner-applied parent filters, with
-     * immutable eligible schedule facts for Discovery's leaf-level filters.
-     *
-     * @param  array<string, mixed>  $filters
-     */
-    public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet;
-
-    /**
      * Page of public occurrence ids matching the owner-applied filters,
-     * ordered like {@see \App\Features\Events\Services\PublicScheduleDiscoveryService::compareByTime()}.
+     * with deterministic SQL ordering and exact structured predicates.
      *
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, has_matching_events: bool}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,

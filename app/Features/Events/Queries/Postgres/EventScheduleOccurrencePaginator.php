@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Queries\Postgres;
 
+use AIArmada\CommerceSupport\Support\StringSimilarity;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
@@ -12,6 +13,7 @@ use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
 use App\Features\Events\Api\EventScheduleFactSet;
 use App\Features\Events\Api\EventScheduleTimeFact;
+use App\Features\Events\Models\Builders\EventBuilder;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Policies\PublicSchedulePolicy;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
@@ -31,38 +33,6 @@ final readonly class EventScheduleOccurrencePaginator
         private EventFilterQueryBuilder $filterQueryBuilder,
         private EventScheduleHydrator $scheduleHydrator,
     ) {}
-
-    /**
-     * @param  array<string, mixed>  $filters
-     */
-    public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet
-    {
-        return $this->collectFactBatches(
-            $this->filterQueryBuilder->buildPublicEventQuery($query, $filters)
-                ->with($this->scheduleHydrator->scheduleFactRelations()),
-        );
-    }
-
-    /** @param Builder<Event> $query */
-    private function collectFactBatches(Builder $query): EventScheduleFactSet
-    {
-        $eventIds = [];
-        $leaves = [];
-
-        $query->reorder()->chunkById(200, function (EloquentCollection $events) use (&$eventIds, &$leaves): void {
-            $facts = $this->scheduleFactSet($events);
-
-            foreach ($facts->eventIds as $id) {
-                $eventIds[] = $id;
-            }
-
-            foreach ($facts->leaves as $leaf) {
-                $leaves[] = $leaf;
-            }
-        }, 'events.id', 'id');
-
-        return new EventScheduleFactSet($eventIds, $leaves);
-    }
 
     /**
      * @param  list<string>  $eventIds
@@ -98,7 +68,7 @@ final readonly class EventScheduleOccurrencePaginator
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, has_matching_events: bool}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
@@ -107,7 +77,6 @@ final readonly class EventScheduleOccurrencePaginator
         int $perPage,
         string $sort = 'time',
     ): array {
-        $occurrencesTable = (new EventOccurrence)->getTable();
         $parentFilters = $filters;
 
         foreach ([
@@ -126,7 +95,39 @@ final readonly class EventScheduleOccurrencePaginator
 
         $parentFilters['time_scope'] = 'all';
 
-        $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($query, $parentFilters)->select('events.id');
+        $normalizedQuery = $this->filterQueryBuilder->normalizeSearchQuery($query);
+        $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($normalizedQuery, $parentFilters)->select('events.id');
+        $result = $this->paginateMatchingOccurrences($parentEventQuery, $filters, $page, $perPage, $sort, $normalizedQuery);
+
+        if ($result['total'] > 0 || $normalizedQuery === null || mb_strlen($normalizedQuery) < 3 || (clone $parentEventQuery)->exists()) {
+            return $result;
+        }
+
+        return $this->paginateMatchingOccurrences(
+            $this->filterQueryBuilder->buildFuzzyPublicEventQuery($normalizedQuery, $parentFilters)->select('events.id'),
+            $filters,
+            $page,
+            $perPage,
+            $sort,
+            $normalizedQuery,
+            fuzzy: true,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     */
+    private function paginateMatchingOccurrences(
+        EventBuilder $parentEventQuery,
+        array $filters,
+        int $page,
+        int $perPage,
+        string $sort,
+        ?string $normalizedQuery,
+        bool $fuzzy = false,
+    ): array {
+        $occurrencesTable = (new EventOccurrence)->getTable();
         $timeScope = $this->filterQueryBuilder->normalizeTimeScope($filters['time_scope'] ?? null);
 
         $occurrenceQuery = DB::table("{$occurrencesTable} as occ")
@@ -150,13 +151,15 @@ final readonly class EventScheduleOccurrencePaginator
         $titleExpression = "trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title))";
         $direction = $timeScope === 'past' ? 'desc' : 'asc';
 
-        $normalizedQuery = $this->filterQueryBuilder->normalizeSearchQuery($query);
-
         if ($sort === 'relevance' && $normalizedQuery !== null) {
-            $occurrenceQuery->orderByRaw(
-                "CASE WHEN {$titleExpression} ILIKE ? THEN 0 WHEN ev.title ILIKE ? THEN 1 ELSE 2 END",
-                ["%{$normalizedQuery}%", "%{$normalizedQuery}%"],
-            );
+            if ($fuzzy) {
+                $occurrenceQuery->orderByRaw('word_similarity(?, lower(ev.title)) desc', [StringSimilarity::normalize($normalizedQuery)]);
+            } else {
+                $occurrenceQuery->orderByRaw(
+                    "CASE WHEN {$titleExpression} ILIKE ? THEN 0 WHEN ev.title ILIKE ? THEN 1 ELSE 2 END",
+                    ["%{$normalizedQuery}%", "%{$normalizedQuery}%"],
+                );
+            }
         }
 
         $occurrenceQuery
@@ -176,10 +179,6 @@ final readonly class EventScheduleOccurrencePaginator
             ? ($page - 1) * $perPage + $rows->count()
             : (clone $occurrenceQuery)->reorder()->count();
 
-        $hasMatchingEvents = $total > 0
-            || $this->filterQueryBuilder->normalizeSearchQuery($query) === null
-            || (clone $parentEventQuery)->exists();
-
         return [
             'rows' => array_values($rows
                 ->map(static fn (object $row): array => [
@@ -188,7 +187,6 @@ final readonly class EventScheduleOccurrencePaginator
                 ])
                 ->all()),
             'total' => $total,
-            'has_matching_events' => $hasMatchingEvents,
         ];
     }
 

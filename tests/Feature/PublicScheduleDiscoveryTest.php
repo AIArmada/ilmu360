@@ -134,7 +134,7 @@ it('filters immutable schedule facts before hydrating the selected page leaves',
         'starts_at' => now()->addDays(2),
     ]);
 
-    $factSet = app(EventScheduleReads::class)->publicScheduleFactSet(null, ['time_scope' => 'all']);
+    $factSet = app(EventScheduleReads::class)->scheduleFactsForEventIds([(string) $event->getKey()]);
     $eventFacts = collect($factSet->leaves)
         ->where('eventId', (string) $event->getKey())
         ->values();
@@ -600,7 +600,7 @@ it('does not render stale search ids from the discovery fallback or nearby path'
     );
 
     $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($hitIds): void {
-        $mock->shouldReceive('searchIds')->once()->andReturn($hitIds);
+        $mock->shouldNotReceive('searchIds');
         $mock->shouldReceive('searchNearbyIds')->once()->andReturn($hitIds);
     });
 
@@ -665,45 +665,68 @@ it('revalidates public state between fact selection and final hydration', functi
         'starts_at' => now()->addDays(2),
     ]);
     $readers = app(EventScheduleReads::class);
-    $facts = $readers->publicScheduleFactSet('Hydration Race Programme', ['time_scope' => 'all']);
+    $selection = $readers->paginatePublicScheduleOccurrences('Hydration Race Programme', ['time_scope' => 'all'], 1, 12);
+    $eventIds = array_column($selection['rows'], 'event_id');
 
-    expect($facts->eventIds)->toContain((string) $event->getKey());
+    expect($eventIds)->toContain((string) $event->getKey());
 
     $event->updateQuietly(['visibility' => 'private']);
 
-    expect(app(PostgresEventDiscovery::class)->hydrateScheduleEvents($facts->eventIds))->toBeEmpty();
+    expect(app(PostgresEventDiscovery::class)->hydrateScheduleEvents($eventIds))->toBeEmpty();
 });
 
-it('starts fallback candidate paging at page one and continues past stale search hits', function (): void {
-    $event = Event::factory()->create([
-        'title' => 'Complete Candidate Programme',
+it('paginates fuzzy occurrences in PostgreSQL after applying temporal and visibility filters', function (): void {
+    $early = Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $late = Event::factory()->create([
+        'title' => 'Melawati',
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
     ]);
-    $id = (string) $event->getKey();
+    Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'private',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addHours(2),
+    ]);
+    Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDays(3),
+        'starts_at' => now()->subDays(2),
+        'ends_at' => now()->subDay(),
+    ]);
 
-    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($id): void {
-        $mock->shouldReceive('searchIds')->once()
-            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 1)
-            ->andReturn(new EventSearchHitIds([], total: 0, candidateTotal: 101));
-        $mock->shouldReceive('searchIds')->once()
-            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 2)
-            ->andReturn(new EventSearchHitIds([$id], total: 101, candidateTotal: 101));
+    $this->mock(EventSearchReader::class, function (MockInterface $mock): void {
+        $mock->shouldNotReceive('searchIds');
     });
 
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 1, 1);
+    $second = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 2, 1);
+    $empty = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 3, 1);
+
+    expect($first['total'])->toBe(2)
+        ->and(array_column($first['rows'], 'event_id'))->toBe([(string) $early->getKey()])
+        ->and(array_column($second['rows'], 'event_id'))->toBe([(string) $late->getKey()])
+        ->and($empty['total'])->toBe(2)
+        ->and($empty['rows'])->toBeEmpty();
+
     request()->query->set('page', 2);
+    $page = app(PublicScheduleDiscoveryService::class)->search('Melawti', ['time_scope' => 'upcoming'], 1);
 
-    $page = app(PublicScheduleDiscoveryService::class)->search(
-        query: 'Zqxv Jkqz',
-        filters: ['time_scope' => 'all'],
-        perPage: 1,
-    );
-
-    expect($page->total())->toBe(1)
+    expect($page->total())->toBe(2)
         ->and($page->currentPage())->toBe(2)
-        ->and($page->items())->toBeEmpty();
+        ->and($page->items()[0]->eventId())->toBe((string) $late->getKey());
 });
 
 it('denies occurrence and session Livewire actions when the selected public schedule becomes private', function (): void {

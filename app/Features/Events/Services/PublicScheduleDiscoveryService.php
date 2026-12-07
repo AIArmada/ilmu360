@@ -80,37 +80,13 @@ final readonly class PublicScheduleDiscoveryService
 
         $currentPage = max(1, (int) Paginator::resolveCurrentPage());
 
-        if (
-            $criteria->latitude === null
-            && $criteria->longitude === null
-        ) {
+        if ($criteria->latitude === null || $criteria->longitude === null) {
             $pageResult = $this->paginateSchedulePageWithOptionalCache(
                 $criteria,
                 $currentPage,
                 $perPage,
                 $sort,
             );
-
-            if ($criteria->text !== null && ! $pageResult['has_matching_events']) {
-                $factSet = $this->collectSearchFacts(
-                    fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchIds(
-                        query: $criteria->text,
-                        filters: $eventFilters,
-                        perPage: $batchSize,
-                        sort: $sort,
-                        page: $page,
-                    ),
-                );
-                $leaves = $this->sortLeaves(
-                    collect($factSet->leaves)
-                        ->filter(fn (EventScheduleFact $fact): bool => $this->matchesFilters($fact, $criteria->filters))
-                        ->values(),
-                    $sort,
-                    $criteria->filters,
-                );
-
-                return $this->paginateFacts($leaves, $perPage);
-            }
 
             return new Paginator(
                 items: $this->hydrateSelectedOccurrences($pageResult['rows']),
@@ -125,37 +101,19 @@ final readonly class PublicScheduleDiscoveryService
             );
         }
 
-        if ($criteria->latitude !== null && $criteria->longitude !== null) {
-            $latitude = $criteria->latitude;
-            $longitude = $criteria->longitude;
-            $factSet = $this->collectSearchFacts(
-                fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchNearbyIds(
-                    lat: $latitude,
-                    lng: $longitude,
-                    radiusKm: (int) ($criteria->radiusKm ?? 15),
-                    filters: $eventFilters,
-                    perPage: $batchSize,
-                    query: $criteria->text,
-                    page: $page,
-                ),
-            );
-        } else {
-            $directFactSet = $this->scheduleFacts->publicScheduleFactSet($criteria->text, $eventFilters);
-
-            if ($criteria->text === null || $directFactSet->eventIds !== []) {
-                $factSet = $directFactSet;
-            } else {
-                $factSet = $this->collectSearchFacts(
-                    fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchIds(
-                        query: $criteria->text,
-                        filters: $eventFilters,
-                        perPage: $batchSize,
-                        sort: $sort,
-                        page: $page,
-                    ),
-                );
-            }
-        }
+        $latitude = $criteria->latitude;
+        $longitude = $criteria->longitude;
+        $factSet = $this->collectSearchFacts(
+            fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchNearbyIds(
+                lat: $latitude,
+                lng: $longitude,
+                radiusKm: (int) ($criteria->radiusKm ?? 15),
+                filters: $eventFilters,
+                perPage: $batchSize,
+                query: $criteria->text,
+                page: $page,
+            ),
+        );
 
         $leaves = $this->sortLeaves(
             collect($factSet->leaves)
@@ -208,7 +166,7 @@ final readonly class PublicScheduleDiscoveryService
     }
 
     /**
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, has_matching_events: bool}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
      */
     private function paginateSchedulePageWithOptionalCache(
         EventDiscoveryCriteria $criteria,
@@ -256,7 +214,6 @@ final readonly class PublicScheduleDiscoveryService
             return [
                 'rows' => $cached['rows'],
                 'total' => $cached['total'],
-                'has_matching_events' => true,
             ];
         } catch (Throwable $exception) {
             Log::warning('Default schedule page cache failed, using uncached results', [

@@ -67,14 +67,6 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
     }
 
     /**
-     * @param  array<string, mixed>  $filters
-     */
-    public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet
-    {
-        return $this->schedulePaginator->publicScheduleFactSet($query, $filters);
-    }
-
-    /**
      * @param  list<string>  $personIds
      * @param  list<string>  $institutionIds
      * @param  list<string>  $referenceIds
@@ -112,7 +104,7 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, has_matching_events: bool}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,

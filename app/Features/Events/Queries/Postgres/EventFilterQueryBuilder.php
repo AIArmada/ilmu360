@@ -34,7 +34,6 @@ use App\Platform\Location\SpatialAddressQuery;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -83,7 +82,7 @@ final readonly class EventFilterQueryBuilder
             return EventDiscoveryPageProjector::fromPaginator($directMatches);
         }
 
-        return EventDiscoveryPageProjector::fromPaginator($this->fuzzySearchWithDatabase($filters, $query, $perPage, $criteria->page));
+        return EventDiscoveryPageProjector::fromPaginator($this->rankedFuzzyQuery($query, $filters)->paginate($perPage, page: $criteria->page));
     }
 
     public function searchIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
@@ -116,7 +115,7 @@ final readonly class EventFilterQueryBuilder
             return $this->hitIdsFromPaginator($directMatches);
         }
 
-        return $this->fuzzySearchIdsWithDatabase($filters, $query, $perPage, $criteria->page);
+        return $this->hitIdsFromPaginator($this->rankedFuzzyQuery($query, $filters)->paginate($perPage, ['events.id'], 'page', $criteria->page));
     }
 
     public function nearby(EventDiscoveryCriteria $criteria): EventDiscoveryPage
@@ -852,102 +851,28 @@ final readonly class EventFilterQueryBuilder
             ->orderBy('events.id');
     }
 
-    /**
-     * @param  array<string, mixed>  $filters
-     * @return LengthAwarePaginator<int, Event>
-     */
-    private function fuzzySearchWithDatabase(array $filters, string $search, int $perPage, int $currentPage): LengthAwarePaginator
+    /** @param array<string, mixed> $filters */
+    public function buildFuzzyPublicEventQuery(string $search, array $filters): EventBuilder
     {
-        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage, $currentPage);
-        $currentPage = $ranked['currentPage'];
-        $paginationMeta = [
-            'path' => request()->url(),
-            'query' => request()->query(),
-        ];
-
-        if ($ranked['paginatedIds'] === []) {
-            return new Paginator(collect(), $ranked['total'], $perPage, $currentPage, $paginationMeta);
-        }
-
-        $paginatedIds = $ranked['paginatedIds'];
-        $positions = array_flip($paginatedIds);
-        $events = $this->buildDatabaseQuery(null, $filters)
-            ->whereIn('events.id', $paginatedIds)
-            ->get()
-            ->sortBy(static fn (Event $event): int => $positions[(string) $event->getKey()] ?? PHP_INT_MAX)
-            ->values();
-
-        return new Paginator($events, $ranked['total'], $perPage, $currentPage, $paginationMeta);
-    }
-
-    /**
-     * @param  array<string, mixed>  $filters
-     */
-    private function fuzzySearchIdsWithDatabase(array $filters, string $search, int $perPage, int $currentPage): EventSearchHitIds
-    {
-        $ranked = $this->rankedFuzzySearchIds($filters, $search, $perPage, $currentPage);
-
-        return new EventSearchHitIds(
-            eventIds: $ranked['paginatedIds'],
-            distances: [],
-            total: $ranked['total'],
-        );
-    }
-
-    /**
-     * @param  array<string, mixed>  $filters
-     * @return array{paginatedIds: list<string>, total: int, currentPage: int}
-     */
-    private function rankedFuzzySearchIds(array $filters, string $search, int $perPage, int $currentPage): array
-    {
+        $query = $this->buildDatabaseQuery(null, $filters);
         $normalizedSearch = StringSimilarity::normalize($search);
-        $currentPage = max(1, $currentPage);
 
-        if ($normalizedSearch === '') {
-            $paginator = $this->buildDatabaseQuery(null, $filters)
-                ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', (new Event)->getTable(), publicOnly: true))
-                ->orderBy('events.id')
-                ->paginate($perPage, ['events.id'], 'page', $currentPage);
-
-            return [
-                'paginatedIds' => array_values(array_map(static fn (Event $event): string => (string) $event->getKey(), $paginator->items())),
-                'total' => $paginator->total(),
-                'currentPage' => $currentPage,
-            ];
+        if (mb_strlen($normalizedSearch) < 3) {
+            return $query->whereRaw('1 = 0');
         }
 
-        $candidateQuery = $this->buildDatabaseQuery(null, $filters)
-            ->select(['events.id', 'events.title'])
-            ->tap(fn (Builder $query): Builder => $this->fuzzyMatcher->applyFuzzyTitleCandidateFilter($query, $normalizedSearch))
-            ->tap(fn (Builder $query): Builder => $this->fuzzyMatcher->applyFuzzyTitleCandidateOrdering($query, $normalizedSearch));
+        $this->fuzzyMatcher->constrain($query, $normalizedSearch);
 
-        $rankedCandidates = $candidateQuery
-            ->cursor()
-            ->map(fn (Event $event): array => [
-                'id' => (string) $event->id,
-                'score' => $this->fuzzyMatcher->eventSimilarityScore($normalizedSearch, $event),
-            ])
-            ->filter(static fn (array $candidate): bool => $candidate['score'] >= 0.70)
-            ->collect()
-            ->sortByDesc('score')
-            ->values();
+        return $query;
+    }
 
-        if ($rankedCandidates->isEmpty()) {
-            return [
-                'paginatedIds' => [],
-                'total' => 0,
-                'currentPage' => $currentPage,
-            ];
-        }
+    /** @param array<string, mixed> $filters */
+    private function rankedFuzzyQuery(string $search, array $filters): EventBuilder
+    {
+        $query = $this->buildFuzzyPublicEventQuery($search, $filters);
+        $this->fuzzyMatcher->order($query, StringSimilarity::normalize($search));
 
-        /** @var list<string> $orderedIds */
-        $orderedIds = $rankedCandidates->pluck('id')->all();
-
-        return [
-            'paginatedIds' => array_slice($orderedIds, ($currentPage - 1) * $perPage, $perPage),
-            'total' => count($orderedIds),
-            'currentPage' => $currentPage,
-        ];
+        return $query;
     }
 
     /**
