@@ -5,25 +5,9 @@ REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$REPO_ROOT"
 
 BINARY="$REPO_ROOT/frankenphp"
-VERSION=$(cat "$REPO_ROOT/scripts/frankenphp/VERSION")
-EXPECTED_SHA256=$(cat "$REPO_ROOT/scripts/frankenphp/SHA256")
-
-current_version() {
-    [ -x "$BINARY" ] || return 1
-    "$BINARY" version 2>/dev/null | sed -n 's/^FrankenPHP v\([0-9][0-9.]*\).*/\1/p'
-}
-
-verify_php_runtime() {
-    "$1" version | grep -Eq 'PHP 8\.6\.[0-9]+'
-}
-
-if [ "$(current_version || true)" = "$VERSION" ] && verify_php_runtime "$BINARY"; then
-    echo "FrankenPHP v${VERSION} is installed."
-    exit 0
-fi
 
 if ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
-    echo "The pinned FrankenPHP build requires glibc; install v${VERSION} manually for this libc." >&2
+    echo "FrankenPHP deployment requires glibc." >&2
     exit 1
 fi
 
@@ -36,35 +20,65 @@ case "$(uname -m)" in
         ;;
 esac
 
-if [ "$ASSET" != "frankenphp-linux-x86_64-gnu" ]; then
-    echo "No pinned checksum for ${ASSET}; update scripts/frankenphp/SHA256 before installing." >&2
-    exit 1
+RELEASE=$(curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 \
+    -H 'Accept: application/vnd.github+json' \
+    'https://api.github.com/repos/php/frankenphp/releases/latest')
+METADATA=$(printf '%s' "$RELEASE" | php -r '
+    $release = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
+    $tag = $release["tag_name"] ?? "";
+    if (($release["draft"] ?? true) || ($release["prerelease"] ?? true) || !preg_match("/\\Av[0-9]+\\.[0-9]+\\.[0-9]+\\z/", $tag)) {
+        fwrite(STDERR, "Invalid stable FrankenPHP release.\n");
+        exit(1);
+    }
+    foreach ($release["assets"] ?? [] as $asset) {
+        if (($asset["name"] ?? "") !== $argv[1]) {
+            continue;
+        }
+        $digest = $asset["digest"] ?? "";
+        if (!preg_match("/\\Asha256:([a-f0-9]{64})\\z/", $digest, $matches)) {
+            break;
+        }
+        echo $tag, " ", $matches[1], PHP_EOL;
+        exit(0);
+    }
+    fwrite(STDERR, "No verified FrankenPHP asset digest available.\n");
+    exit(1);
+' -- "$ASSET")
+read -r VERSION EXPECTED_SHA256 <<EOF
+$METADATA
+EOF
+
+verify_runtime() {
+    VERSION_OUTPUT=$("$1" version) || return 1
+    printf '%s\n' "$VERSION_OUTPUT" | grep -Fq "FrankenPHP $VERSION " || return 1
+    printf '%s\n' "$VERSION_OUTPUT" | grep -Eq 'PHP 8\.6\.[0-9]+([[:space:]]|$)'
+}
+
+if [ -x "$BINARY" ] && printf '%s  %s\n' "$EXPECTED_SHA256" "$BINARY" | sha256sum --check --status && verify_runtime "$BINARY"; then
+    echo "Latest FrankenPHP $VERSION is installed and verified."
+    exit 0
 fi
 
-DOWNLOAD_DIR="$REPO_ROOT/storage/app/frankenphp"
-mkdir -p "$DOWNLOAD_DIR"
-TMP=$(mktemp "$DOWNLOAD_DIR/frankenphp.XXXXXX")
-trap 'rm -f "$TMP"' EXIT INT TERM
+TMP=$(mktemp "$REPO_ROOT/.frankenphp.XXXXXX")
+trap 'rm -f "$TMP"' EXIT
+trap 'exit 1' HUP INT TERM
 
-echo "==> Downloading FrankenPHP v${VERSION} (${ASSET})"
-curl -fL --retry 3 --connect-timeout 15 \
-    "https://github.com/php/frankenphp/releases/download/v${VERSION}/${ASSET}" \
+echo "==> Downloading latest stable FrankenPHP $VERSION ($ASSET)"
+curl -fL --retry 3 --connect-timeout 15 --max-time 600 \
+    "https://github.com/php/frankenphp/releases/download/$VERSION/$ASSET" \
     -o "$TMP"
 
-ACTUAL_SHA256=$(sha256sum "$TMP" | awk '{print $1}')
-if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
-    echo "Checksum mismatch for FrankenPHP v${VERSION}." >&2
-    echo "expected: ${EXPECTED_SHA256}" >&2
-    echo "actual:   ${ACTUAL_SHA256}" >&2
+if ! printf '%s  %s\n' "$EXPECTED_SHA256" "$TMP" | sha256sum --check --status; then
+    echo "FrankenPHP release digest mismatch; refusing installation." >&2
     exit 1
 fi
 
 chmod 0755 "$TMP"
-if ! verify_php_runtime "$TMP"; then
-    echo "Pinned FrankenPHP must embed PHP 8.6." >&2
+if ! verify_runtime "$TMP"; then
+    echo "FrankenPHP must match $VERSION and embed PHP 8.6." >&2
     exit 1
 fi
-mv "$TMP" "$BINARY"
-trap - EXIT INT TERM
 
+mv -f "$TMP" "$BINARY"
+echo "Installed verified FrankenPHP $VERSION."
 "$BINARY" version
