@@ -348,6 +348,8 @@ it('restores a deleted user together with key relationships and child records', 
     ]);
     $affiliateConversion->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
 
+    DB::table($affiliate->getTable())->where('id', $affiliate->id)->update(['code' => 'restore-me-renamed']);
+
     $history = app(ManageShareTrackingAccountLifecycleAction::class);
     $snapshot = $history->snapshot((string) $user->getKey());
 
@@ -716,7 +718,7 @@ it('restores a deleted user together with key relationships and child records', 
 
     assertDatabaseHas($affiliate->getTable(), [
         'id' => $affiliate->id,
-        'code' => 'restore-me-affiliate',
+        'code' => 'restore-me-renamed',
         'name' => 'Restore Me Affiliate',
     ]);
 
@@ -728,17 +730,20 @@ it('restores a deleted user together with key relationships and child records', 
     assertDatabaseHas($affiliateAttribution->getTable(), [
         'id' => $affiliateAttribution->id,
         'affiliate_id' => $affiliate->id,
+        'affiliate_code' => 'restore-me-affiliate',
     ]);
 
     assertDatabaseHas($affiliateTouchpoint->getTable(), [
         'id' => $affiliateTouchpoint->id,
         'affiliate_id' => $affiliate->id,
+        'affiliate_code' => 'restore-me-affiliate',
         'affiliate_attribution_id' => $affiliateAttribution->id,
     ]);
 
     assertDatabaseHas($affiliateConversion->getTable(), [
         'id' => $affiliateConversion->id,
         'affiliate_id' => $affiliate->id,
+        'affiliate_code' => 'restore-me-affiliate',
         'affiliate_attribution_id' => $affiliateAttribution->id,
     ]);
 

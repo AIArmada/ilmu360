@@ -168,6 +168,10 @@ final readonly class AdminShareAnalyticsService
      */
     private function profilesForIds(array $ids): Collection
     {
+        if ($ids === []) {
+            return collect();
+        }
+
         /** @var array<string, AffiliateReportingIdentity> $profiles */
         $profiles = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateIdentitiesByMetadata::class)
             ->globalReportingIdentities($ids, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
@@ -372,6 +376,10 @@ final readonly class AdminShareAnalyticsService
             ->get();
 
         $topIds = array_values($ranked->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+        if ($topIds === []) {
+            return [];
+        }
+
         $profiles = $this->profilesForIds($topIds);
         $browserCounts = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateActivityMetrics::class)->distinctVisitorsByDimension($topIds, $startedAt, $now));
 
@@ -455,6 +463,10 @@ final readonly class AdminShareAnalyticsService
             ->get();
 
         $linkIds = array_values($links->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+        if ($linkIds === []) {
+            return [];
+        }
+
         $browserCounts = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateActivityMetrics::class)->distinctVisitorsByDimension($affiliateIds, $startedAt, $now, $linkIds));
         $profileIds = array_values($links->pluck('affiliate_id')->map(static fn (mixed $id): string => (string) $id)->unique()->all());
         $affiliatesById = $this->profilesForIds($profileIds);

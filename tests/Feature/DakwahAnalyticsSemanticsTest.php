@@ -185,7 +185,7 @@ test('bounded page queries remain constant for empty, single and larger member l
         ->and([$singleTotal, $singleRows])->toBe([1, 1])
         ->and([$total, $rows])->toBe([33, 5])
         ->and([$warmTotal, $warmRows])->toBe([33, 5])
-        ->and($emptyQueries)->toBe($singleQueries)
+        ->and($emptyQueries)->toBeLessThan($singleQueries)
         ->and($queryCount)->toBe($singleQueries)
         ->and($warmQueries)->toBe($singleQueries)
         ->and($queryCount)->toBeLessThanOrEqual(6);

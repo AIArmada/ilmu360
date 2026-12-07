@@ -144,7 +144,13 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         string $outcomeType = 'all',
         ?int $limit = null,
     ): Collection {
-        $query = $this->orderedLinks($user, $sort, $subjectType, $status, $outcomeType);
+        $affiliateIds = $this->affiliateIdsForUser($user);
+
+        if ($affiliateIds === []) {
+            return collect();
+        }
+
+        $query = $this->orderedLinks($user, $affiliateIds, $sort, $subjectType, $status, $outcomeType);
 
         if ($limit !== null) {
             $query->limit($limit);
@@ -156,7 +162,13 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     /** @return LengthAwarePaginator<int, ShareTrackingLinkData> */
     public function paginateLinksForUser(User $user, string $sort, ?string $subjectType, string $status, string $outcomeType, int $page, int $perPage, string $pageName, string $path): LengthAwarePaginator
     {
-        $query = $this->orderedLinks($user, $sort, $subjectType, $status, $outcomeType);
+        $affiliateIds = $this->affiliateIdsForUser($user);
+
+        if ($affiliateIds === []) {
+            return new LengthAwarePaginator(collect(), 0, $perPage, $page, ['pageName' => $pageName, 'path' => $path]);
+        }
+
+        $query = $this->orderedLinks($user, $affiliateIds, $sort, $subjectType, $status, $outcomeType);
         $total = (clone $query)->reorder()->count();
         $items = $query->forPage($page, $perPage)->get()->map($this->mapLinkRow(...));
 
@@ -166,7 +178,13 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     /** @return Collection<int, stdClass> */
     public function subjectMetricsForUser(User $user, ?int $limit = null): Collection
     {
-        $query = $this->linkMetricsQuery($user, 'all')
+        $affiliateIds = $this->affiliateIdsForUser($user);
+
+        if ($affiliateIds === []) {
+            return collect();
+        }
+
+        $query = $this->linkMetricsQuery($user, $affiliateIds, 'all')
             ->selectRaw('COUNT(*) AS links, SUM(visits_count) AS visits, SUM(signups_count) AS signups, SUM(registrations_count) AS event_registrations, SUM(checkins_count) AS event_checkins, SUM(submissions_count) AS event_submissions, SUM(outcomes_count) AS total_outcomes');
 
         if ($limit === null) {
@@ -185,9 +203,10 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->get();
     }
 
-    private function orderedLinks(User $user, string $sort, ?string $subjectType, string $status, string $outcomeType): QueryBuilder
+    /** @param  list<string>  $affiliateIds */
+    private function orderedLinks(User $user, array $affiliateIds, string $sort, ?string $subjectType, string $status, string $outcomeType): QueryBuilder
     {
-        $query = $this->linkMetricsQuery($user, $outcomeType);
+        $query = $this->linkMetricsQuery($user, $affiliateIds, $outcomeType);
 
         if (filled($subjectType) && $subjectType !== 'all') {
             $query->where('subject_type', $subjectType);
@@ -221,9 +240,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         return $query->orderByRaw('latest_activity_at DESC NULLS LAST')->orderBy('id');
     }
 
-    private function linkMetricsQuery(User $user, string $outcomeType): QueryBuilder
+    /** @param  list<string>  $affiliateIds */
+    private function linkMetricsQuery(User $user, array $affiliateIds, string $outcomeType): QueryBuilder
     {
-        $affiliateIds = $this->affiliateIdsForUser($user);
         $model = new AffiliateLink;
         $links = $this->authorizedLinks($user, $affiliateIds)
             ->toBase()
