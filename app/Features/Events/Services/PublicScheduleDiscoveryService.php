@@ -250,7 +250,7 @@ final readonly class PublicScheduleDiscoveryService
             ->values()
             ->all();
 
-        return $this->hydrateSelectedOccurrences($rows, withOccurrenceReferences: true);
+        return $this->hydrateSelectedOccurrences(array_values($rows), withOccurrenceReferences: true);
     }
 
     /** Prime scoped venue address projections; do not mutate Eloquent relations. */

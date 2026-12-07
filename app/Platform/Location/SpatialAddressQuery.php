@@ -563,7 +563,7 @@ final readonly class SpatialAddressQuery
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $query
-     * @param  \Closure(\Illuminate\Database\Query\Builder): void  $constrainAddress
+     * @param  \Closure(QueryBuilder): void  $constrainAddress
      */
     private function applyEventDualOwnerExists(
         Builder $query,

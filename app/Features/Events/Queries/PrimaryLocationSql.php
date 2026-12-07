@@ -33,9 +33,9 @@ final readonly class PrimaryLocationSql implements Expression
         $eventVenue = self::effectiveVenue($eventsTable)->sql;
         $occurrenceVenue = "(select scoped.venue_id from {$locationsTable} as scoped"
             ." where scoped.event_id = {$eventsTable}.id and scoped.event_occurrence_id = {$occurrencesTable}.id"
-            ." and scoped.event_session_id is null and scoped.status = 'active' and scoped.visibility = 'public'"
-            ." and scoped.venue_id is not null"
-            ." order by case when scoped.location_role = 'primary' then 0 else 1 end, scoped.sort_order, scoped.created_at, scoped.id limit 1)";
+            .' and scoped.event_session_id is null and scoped.status = \'active\' and scoped.visibility = \'public\''
+            .' and scoped.venue_id is not null'
+            .' order by case when scoped.location_role = \'primary\' then 0 else 1 end, scoped.sort_order, scoped.created_at, scoped.id limit 1)';
 
         return new self("coalesce({$occurrenceVenue}, {$eventVenue})");
     }
@@ -49,7 +49,9 @@ final readonly class PrimaryLocationSql implements Expression
     {
         $venueTable = self::identifier($venueTable);
 
-        return new self("exists (select 1 from {$venueTable} where {$venueTable}.id = ({$effectiveVenue->sql}))");
+        $venueSql = $effectiveVenue->sql;
+
+        return new self("exists (select 1 from {$venueTable} where {$venueTable}.id = ({$venueSql}))");
     }
 
     private static function identifier(string $table): string

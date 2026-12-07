@@ -423,3 +423,5 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 ### Implementation update — event cache scope admission
 
 - All three global event discovery cache reads/writes share a single admission guard at their persistence boundary. An active owner resolves directly without touching shared cache entries. Added coverage for default event IDs, default occurrence pages and homepage featured occurrences. The narrow default upcoming page has no timezone-dependent filters, so its cache key now omits timezone; UTC minute partitioning remains until temporal-expiry work in W3.3. Updated key assertions directly, with no old-key compatibility or dual read. No changes to the broader owner-scoping contract or historical data.
+
+- Quality run [2057](https://github.com/AIArmada/ilmu360/actions/runs/47927522975) reported zero architecture violations and passed Rector and Commerce namespace contracts. Corrected PHPStan's list-shape mismatch at explicit-ID occurrence hydration and addressed three Pint-reported files. Latest head verification remains pending; no suppressions or relaxed checks.

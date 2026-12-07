@@ -9,8 +9,8 @@ use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
 use App\Features\Discovery\Services\EventSearchFilterRules;
 use App\Features\Discovery\Services\EventSearchService;
-use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
 use App\Features\Events\Api\EventScheduleReads;
+use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Models\Institution;
@@ -198,7 +198,7 @@ it('normalizes stored spatial filters and rejects invalid values through the fil
 });
 
 it('ranks nearby events by exact distance without replacing an explicit venue with its institution', function (): void {
-    if (! Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location')) {
+    if (Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location') === false) {
         $this->markTestSkipped('Requires a migrated PostGIS geography column.');
     }
 
