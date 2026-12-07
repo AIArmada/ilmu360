@@ -81,11 +81,10 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
 
     /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactsForEventIds(array $eventIds, array $distanceByEventId = []): EventScheduleFactSet
+    public function scheduleFactsForEventIds(array $eventIds): EventScheduleFactSet
     {
-        return $this->schedulePaginator->scheduleFactsForEventIds($eventIds, $distanceByEventId);
+        return $this->schedulePaginator->scheduleFactsForEventIds($eventIds);
     }
 
     /**
@@ -104,7 +103,7 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
@@ -112,8 +111,11 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
         int $page,
         int $perPage,
         string $sort = 'time',
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?float $radiusKm = null,
     ): array {
-        return $this->schedulePaginator->paginatePublicScheduleOccurrences($query, $filters, $page, $perPage, $sort);
+        return $this->schedulePaginator->paginatePublicScheduleOccurrences($query, $filters, $page, $perPage, $sort, $latitude, $longitude, $radiusKm);
     }
 
     /**
@@ -151,20 +153,17 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
 
     /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      * @param  list<string>|null  $occurrenceIds
      * @return EloquentCollection<int, Event>
      */
     public function hydrateScheduleEvents(
         array $eventIds,
         bool $withOccurrenceReferences = false,
-        array $distanceByEventId = [],
         ?array $occurrenceIds = null,
     ): EloquentCollection {
         return $this->scheduleHydrator->hydrateScheduleEvents(
             $eventIds,
             $withOccurrenceReferences,
-            $distanceByEventId,
             $occurrenceIds,
         );
     }

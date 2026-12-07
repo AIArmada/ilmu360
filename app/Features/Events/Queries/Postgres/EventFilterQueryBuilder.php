@@ -8,6 +8,7 @@ use AIArmada\Addressing\Data\AddressLocationData;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\StringSimilarity;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
@@ -34,6 +35,7 @@ use App\Platform\Location\SpatialAddressQuery;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -972,6 +974,30 @@ final readonly class EventFilterQueryBuilder
             ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true))
             ->orderBy("{$eventsTable}.id")
             ->paginate($perPage, page: $page);
+    }
+
+    public function applyOccurrenceNearby(QueryBuilder $query, float $latitude, float $longitude, int $radiusKm): void
+    {
+        $venue = PrimaryLocationSql::effectiveOccurrenceVenue('ev', 'occ');
+
+        $query->whereRaw('coalesce(occ.delivery_mode, ev.delivery_mode, ?) in (?, ?)', [
+            EventFormat::InPerson->value,
+            EventFormat::InPerson->value,
+            EventFormat::Hybrid->value,
+        ]);
+
+        $this->spatialAddressQuery->applyNearbyOwnerDistance(
+            $query,
+            $latitude,
+            $longitude,
+            $radiusKm,
+            'ev',
+            $venue,
+            PrimaryLocationSql::venueExistsFor($venue, $this->placeCatalog->venueTable()),
+            $this->placeCatalog->venueMorphType(),
+            $this->institutionLookup->institutionMorphType(),
+            ['occ.event_id', 'occ.id as occurrence_id'],
+        );
     }
 
     /**

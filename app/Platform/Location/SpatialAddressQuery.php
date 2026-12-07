@@ -12,6 +12,7 @@ use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use InvalidArgumentException;
 
 final readonly class SpatialAddressQuery
@@ -347,6 +348,34 @@ final readonly class SpatialAddressQuery
         string $institutionMorphType,
         ?array $columns = null,
     ): void {
+        $this->applyNearbyOwnerDistance(
+            $query->getQuery(),
+            $lat,
+            $lng,
+            $radiusKm,
+            $eventsTable,
+            $effectiveVenueSql,
+            $venueExistsSql,
+            $venueMorphType,
+            $institutionMorphType,
+            $columns ?? ["{$eventsTable}.*"],
+        );
+        $query->orderBy('distance_km');
+    }
+
+    /** @param list<string> $columns */
+    public function applyNearbyOwnerDistance(
+        QueryBuilder $query,
+        float $lat,
+        float $lng,
+        int $radiusKm,
+        string $eventsTable,
+        Expression $effectiveVenueSql,
+        Expression $venueExistsSql,
+        string $venueMorphType,
+        string $institutionMorphType,
+        array $columns,
+    ): void {
         SpatialLocation::validateCoordinates($lat, $lng);
 
         $radiusKm = max(1, $radiusKm);
@@ -354,7 +383,7 @@ final readonly class SpatialAddressQuery
         $addressesTable = AddressingTableResolver::resolve('addresses');
         $institutionIdExpression = "{$eventsTable}.institution_id";
         $connection = $query->getConnection();
-        $grammar = $query->getQuery()->getGrammar();
+        $grammar = $query->getGrammar();
 
         if ($this->isPostgisActive()) {
             $nearbyOwners = $connection->table("{$addressesTable} as nearby_addresses")
@@ -384,9 +413,8 @@ final readonly class SpatialAddressQuery
                         });
                     });
                 })
-                ->select($columns ?? ["{$eventsTable}.*"])
-                ->addSelect('nearby_owners.distance_km')
-                ->orderBy('distance_km', 'asc');
+                ->select($columns)
+                ->addSelect('nearby_owners.distance_km');
 
             return;
         }
@@ -415,11 +443,10 @@ final readonly class SpatialAddressQuery
             ->whereNotNull($longitudeExpression)
             ->whereRaw(SpatialAddressSql::coordinateBounds($latitudeExpression), [$box['min_lat'], $box['max_lat']])
             ->whereRaw(SpatialAddressSql::coordinateBounds($longitudeExpression), [$box['min_lng'], $box['max_lng']])
-            ->select($columns ?? ["{$eventsTable}.*"])
+            ->select($columns)
             ->addSelect(SpatialAddressSql::eventHaversineDistance($latitudeExpression, $longitudeExpression))
-            ->whereRaw(SpatialAddressSql::eventHaversineWithin($latitudeExpression, $longitudeExpression), [...$distanceBindings, $radiusKm])
-            ->orderBy('distance_km', 'asc');
-        $query->getQuery()->addBinding($distanceBindings, 'select');
+            ->whereRaw(SpatialAddressSql::eventHaversineWithin($latitudeExpression, $longitudeExpression), [...$distanceBindings, $radiusKm]);
+        $query->addBinding($distanceBindings, 'select');
     }
 
     /**

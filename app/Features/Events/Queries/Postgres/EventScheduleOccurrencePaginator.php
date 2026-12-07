@@ -36,9 +36,8 @@ final readonly class EventScheduleOccurrencePaginator
 
     /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactsForEventIds(array $eventIds, array $distanceByEventId = []): EventScheduleFactSet
+    public function scheduleFactsForEventIds(array $eventIds): EventScheduleFactSet
     {
         $eventIds = array_values(array_unique($eventIds));
 
@@ -63,12 +62,12 @@ final readonly class EventScheduleOccurrencePaginator
         /** @var EloquentCollection<int, Event> $orderedEvents */
         $orderedEvents = new EloquentCollection($events->all());
 
-        return $this->scheduleFactSet($orderedEvents, $distanceByEventId);
+        return $this->scheduleFactSet($orderedEvents);
     }
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
@@ -76,6 +75,9 @@ final readonly class EventScheduleOccurrencePaginator
         int $page,
         int $perPage,
         string $sort = 'time',
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?float $radiusKm = null,
     ): array {
         $parentFilters = $filters;
 
@@ -97,7 +99,7 @@ final readonly class EventScheduleOccurrencePaginator
 
         $normalizedQuery = $this->filterQueryBuilder->normalizeSearchQuery($query);
         $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($normalizedQuery, $parentFilters)->select('events.id');
-        $result = $this->paginateMatchingOccurrences($parentEventQuery, $filters, $page, $perPage, $sort, $normalizedQuery);
+        $result = $this->paginateMatchingOccurrences($parentEventQuery, $filters, $page, $perPage, $sort, $normalizedQuery, $latitude, $longitude, $radiusKm);
 
         if ($result['total'] > 0 || $normalizedQuery === null || mb_strlen($normalizedQuery) < 3 || (clone $parentEventQuery)->exists()) {
             return $result;
@@ -110,13 +112,16 @@ final readonly class EventScheduleOccurrencePaginator
             $perPage,
             $sort,
             $normalizedQuery,
+            $latitude,
+            $longitude,
+            $radiusKm,
             fuzzy: true,
         );
     }
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
      */
     private function paginateMatchingOccurrences(
         EventBuilder $parentEventQuery,
@@ -125,6 +130,9 @@ final readonly class EventScheduleOccurrencePaginator
         int $perPage,
         string $sort,
         ?string $normalizedQuery,
+        ?float $latitude,
+        ?float $longitude,
+        ?float $radiusKm,
         bool $fuzzy = false,
     ): array {
         $occurrencesTable = (new EventOccurrence)->getTable();
@@ -134,7 +142,16 @@ final readonly class EventScheduleOccurrencePaginator
             ->join('events as ev', 'ev.id', '=', 'occ.event_id')
             ->whereIn('occ.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
             ->whereIn('occ.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
-            ->whereNotNull('occ.starts_at');
+            ->whereNotNull('occ.starts_at')
+            ->select('occ.event_id', 'occ.id as occurrence_id');
+
+        if ($latitude !== null && $longitude !== null) {
+            $this->filterQueryBuilder->applyOccurrenceNearby($occurrenceQuery, $latitude, $longitude, (int) ($radiusKm ?? 15));
+
+            if ($sort === 'distance') {
+                $occurrenceQuery->orderBy('distance_km');
+            }
+        }
 
         if ($sort === 'popular') {
             $rankedParents = (clone $parentEventQuery)->withCount('savedBy');
@@ -171,7 +188,6 @@ final readonly class EventScheduleOccurrencePaginator
         $perPage = max(1, $perPage);
 
         $rows = (clone $occurrenceQuery)
-            ->select('occ.event_id', 'occ.id as occurrence_id')
             ->forPage($page, $perPage)
             ->get();
 
@@ -184,6 +200,7 @@ final readonly class EventScheduleOccurrencePaginator
                 ->map(static fn (object $row): array => [
                     'event_id' => (string) $row->event_id,
                     'occurrence_id' => (string) $row->occurrence_id,
+                    ...(is_numeric($row->distance_km ?? null) ? ['distance_km' => (float) $row->distance_km] : []),
                 ])
                 ->all()),
             'total' => $total,
@@ -192,9 +209,8 @@ final readonly class EventScheduleOccurrencePaginator
 
     /**
      * @param  EloquentCollection<int, Event>  $events
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactSet(EloquentCollection $events, array $distanceByEventId = []): EventScheduleFactSet
+    public function scheduleFactSet(EloquentCollection $events): EventScheduleFactSet
     {
         $eventIds = [];
         $leaves = [];
@@ -207,8 +223,6 @@ final readonly class EventScheduleOccurrencePaginator
             $eventId = (string) $event->getKey();
             $eventIds[] = $eventId;
 
-            $distance = $distanceByEventId[$eventId] ?? ($event->getAttributes()['distance_km'] ?? null);
-            $distanceKm = is_numeric($distance) ? (float) $distance : null;
             $eventTimeFacts = $this->scheduleTimeFacts($event->timeExpressions);
 
             foreach ($event->occurrences as $occurrence) {
@@ -243,7 +257,6 @@ final readonly class EventScheduleOccurrencePaginator
                     eventTimeExpressions: $eventTimeFacts,
                     sessionIds: $sessionIds,
                     isFeatured: (bool) $occurrence->is_featured,
-                    distanceKm: $distanceKm,
                 );
             }
         }

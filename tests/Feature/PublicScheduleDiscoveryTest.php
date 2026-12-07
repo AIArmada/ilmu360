@@ -7,7 +7,6 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
@@ -584,24 +583,17 @@ it('rejects rehydrated search ids whose events are no longer publicly visible', 
         ->toBe([(string) $public->getKey()]);
 });
 
-it('does not render stale search ids from the discovery fallback or nearby path', function (): void {
-    $private = Event::factory()->create([
+it('uses PostgreSQL for public schedule discovery without accepting remote candidate ids', function (): void {
+    Event::factory()->create([
         'title' => 'Stale Fallback Private Programme',
         'status' => 'approved',
         'visibility' => 'private',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
     ]);
-    $privateEventId = (string) $private->getKey();
-    $hitIds = new EventSearchHitIds(
-        eventIds: [$privateEventId],
-        distances: [$privateEventId => 2.5],
-        total: 1,
-    );
-
-    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($hitIds): void {
+    $this->mock(EventSearchReader::class, function (MockInterface $mock): void {
         $mock->shouldNotReceive('searchIds');
-        $mock->shouldReceive('searchNearbyIds')->once()->andReturn($hitIds);
+        $mock->shouldNotReceive('searchNearbyIds');
     });
 
     $service = app(PublicScheduleDiscoveryService::class);

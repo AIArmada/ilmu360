@@ -9,23 +9,17 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
-use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder;
-use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Events\Api\EventScheduleFact;
-use App\Features\Events\Api\EventScheduleFactSet;
 use App\Features\Events\Api\EventScheduleReads;
-use App\Features\Events\Api\EventScheduleTimeFact;
 use App\Features\Events\Api\EventSearchCache;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Policies\PublicSchedulePolicy;
 use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Support\PublicScheduleLeaf as PublicScheduleLeafValue;
 use App\Features\Events\Support\VenueAddressResolver;
-use App\Features\Prayer\Api\EventPrayerTime;
-use App\Features\Prayer\Api\PrayerOffset;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -39,7 +33,6 @@ final readonly class PublicScheduleDiscoveryService
     public function __construct(
         private PostgresEventDiscovery $scheduleEvents,
         private EventScheduleReads $scheduleFacts,
-        private EventSearchReader $eventSearch,
         private SubjectFollows $subjectFollows,
         private VenueAddressResolver $venueAddresses,
         private EventDiscoveryCriteriaBuilder $criteriaFactory,
@@ -60,113 +53,25 @@ final readonly class PublicScheduleDiscoveryService
         ?float $radiusKm = null,
     ): LengthAwarePaginator {
         $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $latitude, $longitude, $radiusKm);
-        $eventFilters = $criteria->filters;
-
-        foreach ([
-            'starts_after',
-            'starts_before',
-            'starts_on_local_date',
-            'time_scope',
-            'prayer_time',
-            'timing_mode',
-            'starts_time_from',
-            'starts_time_until',
-            'has_end_time',
-        ] as $filter) {
-            unset($eventFilters[$filter]);
-        }
-
-        $eventFilters['time_scope'] = 'all';
 
         $currentPage = max(1, (int) Paginator::resolveCurrentPage());
+        $pageResult = $this->paginateSchedulePageWithOptionalCache($criteria, $currentPage, $perPage, $sort);
 
-        if ($criteria->latitude === null || $criteria->longitude === null) {
-            $pageResult = $this->paginateSchedulePageWithOptionalCache(
-                $criteria,
-                $currentPage,
-                $perPage,
-                $sort,
-            );
-
-            return new Paginator(
-                items: $this->hydrateSelectedOccurrences($pageResult['rows']),
-                total: $pageResult['total'],
-                perPage: $perPage,
-                currentPage: $currentPage,
-                options: [
-                    'path' => Paginator::resolveCurrentPath(),
-                    'pageName' => 'page',
-                    'query' => request()->query(),
-                ],
-            );
-        }
-
-        $latitude = $criteria->latitude;
-        $longitude = $criteria->longitude;
-        $factSet = $this->collectSearchFacts(
-            fn (int $page, int $batchSize): EventSearchHitIds => $this->eventSearch->searchNearbyIds(
-                lat: $latitude,
-                lng: $longitude,
-                radiusKm: (int) ($criteria->radiusKm ?? 15),
-                filters: $eventFilters,
-                perPage: $batchSize,
-                query: $criteria->text,
-                page: $page,
-            ),
+        return new Paginator(
+            items: $this->hydrateSelectedOccurrences($pageResult['rows']),
+            total: $pageResult['total'],
+            perPage: $perPage,
+            currentPage: $currentPage,
+            options: [
+                'path' => Paginator::resolveCurrentPath(),
+                'pageName' => 'page',
+                'query' => request()->query(),
+            ],
         );
-
-        $leaves = $this->sortLeaves(
-            collect($factSet->leaves)
-                ->filter(fn (EventScheduleFact $fact): bool => $this->matchesFilters($fact, $criteria->filters))
-                ->values(),
-            $sort,
-            $criteria->filters,
-        );
-
-        return $this->paginateFacts($leaves, $perPage);
-    }
-
-    /** @param callable(int, int): EventSearchHitIds $fetch */
-    private function collectSearchFacts(callable $fetch): EventScheduleFactSet
-    {
-        $batchSize = 100;
-        $page = 1;
-        $seen = [];
-        $eventIds = [];
-        $leaves = [];
-
-        do {
-            $hits = $fetch($page, $batchSize);
-            $ids = [];
-
-            foreach ($hits->eventIds as $id) {
-                if (! isset($seen[$id])) {
-                    $seen[$id] = true;
-                    $ids[] = $id;
-                }
-            }
-
-            if ($ids !== []) {
-                $facts = $this->scheduleFacts->scheduleFactsForEventIds($ids, $hits->distances);
-
-                foreach ($facts->eventIds as $id) {
-                    $eventIds[] = $id;
-                }
-
-                foreach ($facts->leaves as $leaf) {
-                    $leaves[] = $leaf;
-                }
-            }
-
-            $hasMore = $page * $batchSize < ($hits->candidateTotal ?? $hits->total);
-            $page++;
-        } while ($hasMore);
-
-        return new EventScheduleFactSet($eventIds, $leaves);
     }
 
     /**
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
      */
     private function paginateSchedulePageWithOptionalCache(
         EventDiscoveryCriteria $criteria,
@@ -181,6 +86,9 @@ final readonly class PublicScheduleDiscoveryService
                 $currentPage,
                 $perPage,
                 $sort,
+                $criteria->latitude,
+                $criteria->longitude,
+                $criteria->radiusKm,
             );
         }
 
@@ -257,27 +165,6 @@ final readonly class PublicScheduleDiscoveryService
         return $filters === [];
     }
 
-    /**
-     * @param  Collection<int, EventScheduleFact>  $leaves
-     * @param  array<string, mixed>  $filters
-     * @return Collection<int, EventScheduleFact>
-     */
-    private function sortLeaves(Collection $leaves, string $sort, array $filters): Collection
-    {
-        if ($sort === 'distance') {
-            return $leaves->sort(fn (EventScheduleFact $left, EventScheduleFact $right): int => $this->compareByDistance($left, $right))->values();
-        }
-
-        if (($filters['time_scope'] ?? null) === 'past') {
-            // Past listings read newest-first ("Terbaru"): the most recently
-            // held majlis should lead, mirroring how upcoming listings lead
-            // with the soonest one.
-            return $leaves->sort(fn (EventScheduleFact $left, EventScheduleFact $right): int => $this->compareByTime($right, $left))->values();
-        }
-
-        return $leaves->sort(fn (EventScheduleFact $left, EventScheduleFact $right): int => $this->compareByTime($left, $right))->values();
-    }
-
     /** @return Collection<int, PublicScheduleLeafValue> */
     public function homepageSelection(?string $accountId): Collection
     {
@@ -334,7 +221,7 @@ final readonly class PublicScheduleDiscoveryService
     }
 
     /** @param iterable<int, EventSession> $sessions */
-    public function leafFor(Event $event, EventOccurrence $occurrence, iterable $sessions = []): PublicScheduleLeafValue
+    public function leafFor(Event $event, EventOccurrence $occurrence, iterable $sessions = [], ?float $distanceKm = null): PublicScheduleLeafValue
     {
         $sessionModels = [];
 
@@ -344,7 +231,7 @@ final readonly class PublicScheduleDiscoveryService
             }
         }
 
-        return new PublicScheduleLeafValue($event, $occurrence, new Collection($sessionModels));
+        return new PublicScheduleLeafValue($event, $occurrence, new Collection($sessionModels), $distanceKm);
     }
 
     /**
@@ -355,11 +242,16 @@ final readonly class PublicScheduleDiscoveryService
     {
         $eventIds = array_values(array_unique($eventIds));
         $factSet = $this->scheduleFacts->scheduleFactsForEventIds($eventIds);
-        $leaves = collect($factSet->leaves)
+        $rows = collect($factSet->leaves)
             ->sort(fn (EventScheduleFact $left, EventScheduleFact $right): int => $this->compareByTime($left, $right))
-            ->values();
+            ->map(static fn (EventScheduleFact $fact): array => [
+                'event_id' => $fact->eventId,
+                'occurrence_id' => $fact->occurrenceId,
+            ])
+            ->values()
+            ->all();
 
-        return $this->hydrateLeaves($leaves, withOccurrenceReferences: true);
+        return $this->hydrateSelectedOccurrences($rows, withOccurrenceReferences: true);
     }
 
     /** Prime scoped venue address projections; do not mutate Eloquent relations. */
@@ -435,173 +327,6 @@ final readonly class PublicScheduleDiscoveryService
         $this->venueAddresses->prime(array_values($venueIds->all()));
     }
 
-    /**
-     * @param  array<string, mixed>  $filters
-     */
-    private function matchesFilters(EventScheduleFact $fact, array $filters): bool
-    {
-        $startsAt = $fact->startsAt;
-        $endsAt = $fact->endsAt;
-        $now = UserDateTimeFormatter::userNow()->utc();
-        $endInstant = $endsAt ?? $startsAt;
-        $timeScope = is_string($filters['time_scope'] ?? null) ? $filters['time_scope'] : 'upcoming';
-
-        if ($timeScope === 'past' && $endInstant->greaterThanOrEqualTo($now)) {
-            return false;
-        }
-
-        if ($timeScope === 'upcoming' && $endInstant->lessThan($now)) {
-            return false;
-        }
-
-        $startsAfter = UserDateTimeFormatter::parseUserDateToUtc($filters['starts_after'] ?? null);
-
-        if ($startsAfter instanceof CarbonInterface && (
-            $endsAt instanceof CarbonInterface
-                ? $endsAt->lessThan($startsAfter)
-                : $startsAt->lessThan($startsAfter)
-        )) {
-            return false;
-        }
-
-        $startsBefore = UserDateTimeFormatter::parseUserDateToUtc($filters['starts_before'] ?? null, true);
-
-        if ($startsBefore instanceof CarbonInterface && $startsAt->greaterThan($startsBefore)) {
-            return false;
-        }
-
-        $startsOnLocalDate = $filters['starts_on_local_date'] ?? null;
-
-        if (is_string($startsOnLocalDate) && $startsOnLocalDate !== '') {
-            $localStart = $startsAt->timezone(UserDateTimeFormatter::resolveTimezone())->toDateString();
-
-            if ($localStart !== $startsOnLocalDate) {
-                return false;
-            }
-        }
-
-        $hasEndTime = $filters['has_end_time'] ?? null;
-
-        if ($hasEndTime === true && ! $endsAt instanceof CarbonInterface) {
-            return false;
-        }
-
-        if ($hasEndTime === false && $endsAt instanceof CarbonInterface) {
-            return false;
-        }
-
-        $expressions = $this->timeExpressions($fact);
-        $timingMode = $filters['timing_mode'] ?? null;
-
-        if ($timingMode === 'prayer_relative' && ! collect($expressions)->contains(static fn (EventScheduleTimeFact $expression): bool => $expression->timeMode === 'prayer_relative')) {
-            return false;
-        }
-
-        if ($timingMode === 'absolute' && collect($expressions)->contains(static fn (EventScheduleTimeFact $expression): bool => $expression->timeMode === 'prayer_relative')) {
-            return false;
-        }
-
-        $prayerTimeFilter = $filters['prayer_time'] ?? null;
-        $prayerTimes = is_array($prayerTimeFilter)
-            ? $prayerTimeFilter
-            : (is_string($prayerTimeFilter) ? [$prayerTimeFilter] : []);
-        $prayerTimes = array_values(array_filter(
-            $prayerTimes,
-            static fn (mixed $prayerTime): bool => is_string($prayerTime) && trim($prayerTime) !== '',
-        ));
-
-        if ($prayerTimes !== [] && ! collect($expressions)->contains(
-            fn (EventScheduleTimeFact $expression): bool => array_any(
-                $prayerTimes,
-                fn (mixed $prayerTime): bool => is_string($prayerTime) && $this->matchesPrayerTimeExpression($expression, $prayerTime),
-            ),
-        )) {
-            return false;
-        }
-
-        $localTime = $startsAt->timezone(UserDateTimeFormatter::resolveTimezone())->format('H:i');
-        $from = $this->normalizeTime($filters['starts_time_from'] ?? null);
-        $until = $this->normalizeTime($filters['starts_time_until'] ?? null);
-
-        if ($timingMode === 'absolute' && $from !== null && $until !== null) {
-            $inside = $from <= $until
-                ? $localTime >= $from && $localTime <= $until
-                : $localTime >= $from || $localTime <= $until;
-
-            if (! $inside) {
-                return false;
-            }
-        } elseif ($timingMode === 'absolute' && $from !== null && $localTime < $from) {
-            return false;
-        } elseif ($timingMode === 'absolute' && $until !== null && $localTime > $until) {
-            return false;
-        }
-
-        return true;
-    }
-
-    private function matchesPrayerTimeExpression(EventScheduleTimeFact $expression, string $prayerTime): bool
-    {
-        $normalizedPrayerTime = mb_strtolower(trim($prayerTime));
-        $prayerTimeEnum = EventPrayerTime::tryFrom($normalizedPrayerTime);
-        $displayLabel = mb_strtolower($expression->displayLabel);
-        $anchorCode = $expression->anchorCode;
-
-        if (! $prayerTimeEnum instanceof EventPrayerTime) {
-            return str_contains($displayLabel, $normalizedPrayerTime)
-                || str_contains(mb_strtolower($anchorCode), $normalizedPrayerTime);
-        }
-
-        $prayerReference = $prayerTimeEnum->toPrayerReference()?->value;
-
-        if ($prayerReference === null) {
-            return str_contains($displayLabel, mb_strtolower($prayerTimeEnum->getLabel()));
-        }
-
-        $offset = $prayerTimeEnum->getDefaultOffset();
-        $relation = $offset instanceof PrayerOffset && $offset->minutes() < 0 ? 'before' : 'after';
-
-        if ($expression->relation !== $relation) {
-            return false;
-        }
-
-        return $anchorCode === $prayerReference
-            || str_contains($displayLabel, mb_strtolower($prayerTimeEnum->getLabel()));
-    }
-
-    /** @return list<EventScheduleTimeFact> */
-    private function timeExpressions(EventScheduleFact $fact): array
-    {
-        return $fact->occurrenceTimeExpressions !== []
-            ? $fact->occurrenceTimeExpressions
-            : $fact->eventTimeExpressions;
-    }
-
-    private function normalizeTime(mixed $value): ?string
-    {
-        if (! is_string($value) || trim($value) === '') {
-            return null;
-        }
-
-        try {
-            return now(UserDateTimeFormatter::resolveTimezone())
-                ->setTimeFromTimeString($value)
-                ->format('H:i');
-        } catch (Throwable) {
-            return null;
-        }
-    }
-
-    private function compareByDistance(EventScheduleFact $left, EventScheduleFact $right): int
-    {
-        $distanceResult = ($left->distanceKm ?? PHP_FLOAT_MAX)
-            <=> ($right->distanceKm ?? PHP_FLOAT_MAX);
-
-        return $distanceResult !== 0
-            ? $distanceResult
-            : $this->compareByTime($left, $right);
-    }
-
     private function compareByTime(EventScheduleFact $left, EventScheduleFact $right): int
     {
         $startResult = $left->startsAt->getTimestamp()
@@ -617,92 +342,13 @@ final readonly class PublicScheduleDiscoveryService
     }
 
     /**
-     * @param  Collection<int, EventScheduleFact>  $facts
-     * @return LengthAwarePaginator<int, PublicScheduleLeafValue>
-     */
-    private function paginateFacts(Collection $facts, int $perPage): LengthAwarePaginator
-    {
-        $currentPage = Paginator::resolveCurrentPage();
-        $selectedFacts = $facts->forPage($currentPage, $perPage)->values();
-        $items = $this->hydrateLeaves($selectedFacts);
-
-        return new Paginator(
-            items: $items,
-            total: $facts->count(),
-            perPage: $perPage,
-            currentPage: $currentPage,
-            options: [
-                'path' => Paginator::resolveCurrentPath(),
-                'pageName' => 'page',
-                'query' => request()->query(),
-            ],
-        );
-    }
-
-    /**
-     * Hydrate only facts selected for a page or explicit model-bound section.
-     *
-     * @param  Collection<int, EventScheduleFact>  $facts
-     * @return Collection<int, PublicScheduleLeafValue>
-     */
-    private function hydrateLeaves(Collection $facts, bool $withOccurrenceReferences = false): Collection
-    {
-        if ($facts->isEmpty()) {
-            return collect();
-        }
-
-        $eventIds = $facts
-            ->map(static fn (EventScheduleFact $fact): string => $fact->eventId)
-            ->unique()
-            ->values()
-            ->all();
-        $distanceByEventId = $facts
-            ->filter(static fn (EventScheduleFact $fact): bool => $fact->distanceKm !== null)
-            ->mapWithKeys(static fn (EventScheduleFact $fact): array => $fact->distanceKm === null ? [] : [$fact->eventId => $fact->distanceKm]);
-        $events = $this->scheduleEvents->hydrateScheduleEvents(
-            array_values($eventIds),
-            withOccurrenceReferences: $withOccurrenceReferences,
-            distanceByEventId: $distanceByEventId->all(),
-            occurrenceIds: array_values($facts->map(static fn (EventScheduleFact $fact): string => $fact->occurrenceId)->unique()->all()),
-        );
-        $this->primeVenueAddresses($events);
-        $eventsById = $events->keyBy(static fn (Event $event): string => (string) $event->getKey());
-        $leaves = collect();
-
-        foreach ($facts as $fact) {
-            $event = $eventsById->get($fact->eventId);
-
-            if (! $event instanceof Event || ! $event->relationLoaded('occurrences')) {
-                continue;
-            }
-
-            $occurrence = $event->occurrences->first(
-                static fn (EventOccurrence $candidate): bool => (string) $candidate->getKey() === $fact->occurrenceId,
-            );
-
-            if (! $occurrence instanceof EventOccurrence || ! $occurrence->relationLoaded('sessions')) {
-                continue;
-            }
-
-            $selectedSessionIds = array_fill_keys($fact->sessionIds, true);
-            $sessions = $occurrence->sessions
-                ->filter(static fn (EventSession $session): bool => isset($selectedSessionIds[(string) $session->getKey()]))
-                ->values();
-
-            $leaves->push($this->leafFor($event, $occurrence, $sessions));
-        }
-
-        return $leaves;
-    }
-
-    /**
      * Hydrate exactly the selected occurrence rows, constraining both the
      * parent ids and the occurrence ids loaded per event.
      *
-     * @param  list<array{event_id: string, occurrence_id: string}>  $rows
+     * @param  list<array{event_id: string, occurrence_id: string, distance_km?: float}>  $rows
      * @return Collection<int, PublicScheduleLeafValue>
      */
-    private function hydrateSelectedOccurrences(array $rows): Collection
+    private function hydrateSelectedOccurrences(array $rows, bool $withOccurrenceReferences = false): Collection
     {
         if ($rows === []) {
             return collect();
@@ -713,6 +359,7 @@ final readonly class PublicScheduleDiscoveryService
 
         $events = $this->scheduleEvents->hydrateScheduleEvents(
             $eventIds,
+            withOccurrenceReferences: $withOccurrenceReferences,
             occurrenceIds: $occurrenceIds,
         );
         $this->primeVenueAddresses($events);
@@ -738,7 +385,7 @@ final readonly class PublicScheduleDiscoveryService
                 ->filter(static fn (EventSession $session): bool => PublicSchedulePolicy::isMeaningfulSession($session))
                 ->values();
 
-            $leaves->push($this->leafFor($event, $occurrence, $sessions));
+            $leaves->push($this->leafFor($event, $occurrence, $sessions, $row['distance_km'] ?? null));
         }
 
         return $leaves->values();

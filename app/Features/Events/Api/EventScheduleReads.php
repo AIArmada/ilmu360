@@ -24,7 +24,7 @@ interface EventScheduleReads
      * with deterministic SQL ordering and exact structured predicates.
      *
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
@@ -32,6 +32,9 @@ interface EventScheduleReads
         int $page,
         int $perPage,
         string $sort = 'time',
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?float $radiusKm = null,
     ): array;
 
     /**
@@ -78,9 +81,8 @@ interface EventScheduleReads
      * its input models; Events owns the query and eligibility policy.
      *
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactsForEventIds(array $eventIds, array $distanceByEventId = []): EventScheduleFactSet;
+    public function scheduleFactsForEventIds(array $eventIds): EventScheduleFactSet;
 
     /**
      * Event ids matched by the homepage follow predicates, used to order the

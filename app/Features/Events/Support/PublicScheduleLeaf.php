@@ -26,6 +26,7 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
         public Event $event,
         public EventOccurrence $occurrence,
         public Collection $sessions = new Collection,
+        public ?float $distanceKm = null,
     ) {}
 
     public function entityType(): string
@@ -89,6 +90,7 @@ final readonly class PublicScheduleLeaf implements \App\Features\Discovery\Api\P
             $this->sessions
                 ->filter(static fn (EventSession $session): bool => isset($wanted[(string) $session->getKey()]))
                 ->values(),
+            $this->distanceKm,
         );
     }
 

@@ -25,14 +25,12 @@ final readonly class EventScheduleHydrator
 
     /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      * @param  list<string>|null  $occurrenceIds
      * @return EloquentCollection<int, Event>
      */
     public function hydrateScheduleEvents(
         array $eventIds,
         bool $withOccurrenceReferences = false,
-        array $distanceByEventId = [],
         ?array $occurrenceIds = null,
     ): EloquentCollection {
         if ($eventIds === []) {
@@ -72,14 +70,6 @@ final readonly class EventScheduleHydrator
             ->map(static fn (string $eventId): ?Event => $events->get($eventId))
             ->filter()
             ->values();
-
-        foreach ($orderedEvents as $event) {
-            $eventId = (string) $event->getKey();
-
-            if (array_key_exists($eventId, $distanceByEventId)) {
-                $event->setAttribute('distance_km', $distanceByEventId[$eventId]);
-            }
-        }
 
         return new EloquentCollection($orderedEvents->all());
     }
