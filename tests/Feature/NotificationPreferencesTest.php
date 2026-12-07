@@ -6,7 +6,9 @@ use AIArmada\Communications\Enums\NotificationTrigger;
 use AIArmada\Communications\Features\Inbox\Models\NotificationInbox;
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
 use App\Features\Communications\Api\AccountNotificationPreferences;
+use App\Features\Communications\Api\NotificationCatalog;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 it('requires authentication for notification center api endpoints', function () {
@@ -407,4 +409,37 @@ it('retains the previous email destination when its replacement is vetoed', func
     $destinations = CommunicationDestination::query()->where('recipient_id', $id)->where('channel', 'email')->get();
     expect($destinations)->toHaveCount(1)
         ->and($destinations->first()?->address)->toBe('original@example.test');
+});
+
+it('bounds preference reads independently of notification catalog size and preserves existing choices', function (): void {
+    $user = User::factory()->create();
+    $id = (string) $user->getKey();
+    $preferences = app(AccountNotificationPreferences::class);
+    $countReads = static function (Closure $operation): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $operation();
+
+            return count(array_filter(DB::getQueryLog(), static fn (array $entry): bool => str_starts_with(mb_strtolower(mb_ltrim($entry['query'])), 'select') && str_contains($entry['query'], 'communication_preferences')));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    };
+
+    $cold = $countReads(fn () => $preferences->stateFor($id));
+    $warm = $countReads(fn () => $preferences->stateFor($id));
+
+    $families = array_fill_keys(array_keys(NotificationCatalog::families()), ['enabled' => false]);
+    $triggers = array_fill_keys(array_keys(NotificationCatalog::triggers()), ['enabled' => false]);
+    $save = $countReads(fn () => $preferences->save($id, ['families' => $families, 'triggers' => $triggers]));
+
+    fwrite(STDOUT, sprintf("\nPreference SELECTs: cold=%d warm=%d full-save=%d\n", $cold, $warm, $save));
+
+    expect($cold)->toBeLessThanOrEqual(4)
+        ->and($warm)->toBeLessThanOrEqual(4)
+        ->and($save)->toBeLessThanOrEqual(8)
+        ->and($preferences->stateFor($id)['families']['event_updates']['enabled'])->toBeFalse()
+        ->and($preferences->stateFor($id)['triggers']['event_cancelled']['enabled'])->toBeFalse();
 });

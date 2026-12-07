@@ -10,10 +10,12 @@ use App\Features\Organizations\Api\OrganizationAccess;
 use App\Features\Organizations\Api\OrganizationCommands;
 use App\Features\Organizations\Api\OrganizationEventCreator;
 use App\Features\Organizations\Api\OrganizationWorkspace;
+use App\Features\Organizations\Contributors\OrganizationAccountLifecycleContributor;
 use App\Features\Organizations\Services\OrganizationAccessService;
 use App\Features\Organizations\Services\OrganizationCommandsService;
 use App\Features\Organizations\Services\OrganizationWorkspaceService;
 use App\Platform\FeatureModule;
+use App\Shared\Auth\AccountLifecycleContributor;
 
 /**
  * Organizations owns organization behaviour while package migrations and
@@ -38,6 +40,7 @@ final class FeatureServiceProvider extends FeatureModule
         $this->app->bind(OrganizationWorkspace::class, OrganizationWorkspaceService::class);
         $this->app->bind(OrganizationCommands::class, OrganizationCommandsService::class);
         $this->app->bind(OrganizationEventCreator::class, CreateOrganizationEventAction::class);
+        $this->app->tag([OrganizationAccountLifecycleContributor::class], AccountLifecycleContributor::TAG);
         config(['organizations.resolver' => RequestCurrentOrganizationResolver::class]);
     }
 }

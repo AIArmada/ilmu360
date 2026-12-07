@@ -1265,9 +1265,9 @@ it('does not restore membership pivots for a different account', function (): vo
     $snapshot = $action->snapshot((string) $other->getKey());
     $action->detach((string) $other->getKey());
 
-    $action->restore((string) $user->getKey(), $snapshot);
-
-    expect($institution->members()->exists())->toBeFalse();
+    expect(fn () => $action->restore((string) $user->getKey(), $snapshot))
+        ->toThrow(RuntimeException::class, 'Invalid membership restoration row.')
+        ->and($institution->members()->exists())->toBeFalse();
 
     $action->restore((string) $other->getKey(), $snapshot);
 

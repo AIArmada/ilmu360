@@ -523,6 +523,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Verify and tune PostgreSQL 19 RAM-backed storage
@@ -533,7 +534,7 @@ jobs:
       - name: Provision PostgreSQL 19 isolated fixture binaries
         if: >-
           github.event_name == 'pull_request'
-          && needs.changes.outputs.full-suite == 'false'
+          && (needs.changes.outputs.full-suite == 'false' || contains(github.event.pull_request.labels.*.name, 'extraction-audit'))
         run: |
           bash .github/scripts/setup-postgres19-fixture.sh
           mkdir -p storage/framework/testing/real-driver-pg19
@@ -585,6 +586,12 @@ jobs:
           test -n "$owner_role"
           docker exec -i "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -v owner_role="$owner_role" -U postgres -d extraction_schema_test < .github/scripts/extraction-schema-check.sql
           docker exec "$POSTGRES_CONTAINER" dropdb -U postgres extraction_schema_test
+
+      - name: Verify account lifecycle PostgreSQL contention without skipped proofs
+        if: >-
+          github.event_name == 'pull_request'
+          && (needs.changes.outputs.full-suite == 'false' || contains(github.event.pull_request.labels.*.name, 'extraction-audit'))
+        run: vendor/bin/pest --no-tia --compact --fail-on-skipped tests/Feature/Identity/MembershipRestorationPostgresRaceTest.php
 
       - name: Verify real Redis cache and queue semantics
         run: vendor/bin/pest --no-tia --compact --log-junit "$RUNNER_TEMP/redis-junit.xml" tests/Feature/Wave2InfrastructureTest.php
@@ -755,6 +762,23 @@ jobs:
         with:
           name: test-profile-comparison
           path: ${{ runner.temp }}/test-profile/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Measure extraction lifecycle on exact historical and candidate pairs
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit')
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          CANDIDATE_REVISION: ${{ github.event.pull_request.head.sha }}
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: python3 .github/scripts/benchmark-extraction-lifecycle.py "$RUNNER_TEMP/extraction-lifecycle-benchmark"
+
+      - name: Upload extraction lifecycle benchmark evidence
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit') && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: extraction-lifecycle-benchmark
+          path: ${{ runner.temp }}/extraction-lifecycle-benchmark/
           if-no-files-found: error
           retention-days: 7
 
