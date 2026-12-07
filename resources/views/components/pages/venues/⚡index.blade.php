@@ -4,11 +4,13 @@ use AIArmada\Addressing\Support\LocationLevelLabels;
 use App\Platform\Location\LocationSlugResolver;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 new
+    #[Layout('layouts.public')]
     #[Title('Venues - ilmu360°')]
     class extends Component
     {

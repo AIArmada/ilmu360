@@ -107,7 +107,9 @@
         });
     </script>
     @livewireStyles
-    @filamentStyles(['app'])
+    @if($workspaceAssets ?? true)
+        @filamentStyles(['app'])
+    @endif
     @signalsTracker(['properties' => ['surface' => 'public']])
     @stack('head')
 </head>
@@ -614,7 +616,9 @@
 
             <div data-toast-root class="hidden" aria-hidden="true"></div>
 
-            @livewire('notifications')
+            @if($workspaceAssets ?? true)
+                @livewire('notifications')
+            @endif
 
             {{-- Tag invocation: @include renders Blaze-compiled components empty. --}}
             <x-ui.toast-stack />
@@ -780,7 +784,9 @@
         @stack('prelivewire-scripts')
     @livewireScripts
     @fluxScripts
-    @filamentScripts(['app', 'aiarmada/commerce-support', 'filament/support', 'filament/schemas', 'filament/forms', 'filament/actions', 'filament/notifications'])
+    @if($workspaceAssets ?? true)
+        @filamentScripts(['app', 'aiarmada/commerce-support', 'filament/support', 'filament/schemas', 'filament/forms', 'filament/actions', 'filament/notifications'])
+    @endif
     @stack('scripts')
 </body>
 

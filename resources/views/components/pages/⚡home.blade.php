@@ -1,276 +1,273 @@
 <?php
-
-use App\Features\Events\Api\Enums\EventFormat;
-use App\Features\Events\Api\Enums\TimingMode;
-use App\Features\Prayer\Api\EventPrayerTime;
-
-use App\Features\Engagement\Api\EventEngagement;
-use App\Features\Engagement\Api\EventEngagementToggles;
-use App\Features\Events\Support\PublicScheduleLeaf;
-use App\Features\Events\Models\Event;
-use App\Features\Persons\Models\Person;
-use App\Models\User;
-use App\Features\Events\Services\PublicScheduleDiscoveryService;
-use App\Features\Events\Services\EventDetailPresenter;
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use App\Features\Engagement\Api\EventEngagement;
+use App\Features\Engagement\Api\EventEngagementToggles;
+use App\Features\Events\Api\Enums\EventFormat;
+use App\Features\Events\Api\Enums\TimingMode;
+use App\Features\Events\Models\Event;
+use App\Features\Events\Services\EventDetailPresenter;
+use App\Features\Events\Services\PublicScheduleDiscoveryService;
+use App\Features\Events\Support\PublicScheduleLeaf;
+use App\Features\Persons\Models\Person;
+use App\Features\Prayer\Api\EventPrayerTime;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
-new
-    #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu di Malaysia')]
-    class extends Component
+new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu di Malaysia')] class extends Component
+{
+    /** @return \Illuminate\Support\Collection<int, PublicScheduleLeaf> */
+    #[Computed]
+    public function featuredEvents(): \Illuminate\Support\Collection
     {
-        /** @return \Illuminate\Support\Collection<int, PublicScheduleLeaf> */
-        #[Computed]
-        public function featuredEvents(): \Illuminate\Support\Collection
-        {
-            return app(PublicScheduleDiscoveryService::class)->homepageSelection(auth()->id() !== null ? (string) auth()->id() : null);
+        return app(PublicScheduleDiscoveryService::class)->homepageSelection(auth()->id() !== null ? (string) auth()->id() : null);
+    }
+
+    public function toggleSave(string $eventId): void
+    {
+        $loginUrl = app(EventEngagementToggles::class)->toggleSave($eventId, route('home'));
+
+        if ($loginUrl !== null) {
+            $this->redirect($loginUrl, navigate: true);
+        }
+    }
+
+    public function toggleGoing(string $eventId): void
+    {
+        $loginUrl = app(EventEngagementToggles::class)->toggleGoing($eventId, route('home'));
+
+        if ($loginUrl !== null) {
+            $this->redirect($loginUrl, navigate: true);
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    #[Computed]
+    public function savedEventIds(): array
+    {
+        $user = auth()->user();
+
+        if (! $user instanceof User) {
+            return [];
         }
 
-        public function toggleSave(string $eventId): void
-        {
-            $loginUrl = app(EventEngagementToggles::class)->toggleSave($eventId, route('home'));
+        $eventIds = $this->featuredEvents
+            ->map(fn (PublicScheduleLeaf $leaf): string => (string) $leaf->event->getKey())
+            ->values()
+            ->all();
 
-            if ($loginUrl !== null) {
-                $this->redirect($loginUrl, navigate: true);
-            }
+        if ($eventIds === []) {
+            return [];
         }
 
-        public function toggleGoing(string $eventId): void
-        {
-            $loginUrl = app(EventEngagementToggles::class)->toggleGoing($eventId, route('home'));
+        return app(EventEngagement::class)
+            ->savedEventIdsFor((string) $user->getKey(), array_values($eventIds));
+    }
 
-            if ($loginUrl !== null) {
-                $this->redirect($loginUrl, navigate: true);
-            }
+    /**
+     * @return list<string>
+     */
+    #[Computed]
+    public function goingEventIds(): array
+    {
+        $user = auth()->user();
+
+        if (! $user instanceof User) {
+            return [];
         }
 
-        /**
-         * @return list<string>
-         */
-        #[Computed]
-        public function savedEventIds(): array
-        {
-            $user = auth()->user();
+        $eventIds = $this->featuredEvents
+            ->map(fn (PublicScheduleLeaf $leaf): string => (string) $leaf->event->getKey())
+            ->values()
+            ->all();
 
-            if (! $user instanceof User) {
-                return [];
-            }
-
-            $eventIds = $this->featuredEvents
-                ->map(fn (PublicScheduleLeaf $leaf): string => (string) $leaf->event->getKey())
-                ->values()
-                ->all();
-
-            if ($eventIds === []) {
-                return [];
-            }
-
-            return app(EventEngagement::class)
-                ->savedEventIdsFor((string) $user->getKey(), array_values($eventIds));
+        if ($eventIds === []) {
+            return [];
         }
 
-        /**
-         * @return list<string>
-         */
-        #[Computed]
-        public function goingEventIds(): array
-        {
-            $user = auth()->user();
+        return app(EventEngagement::class)
+            ->goingEventIdsFor((string) $user->getKey(), array_values($eventIds));
+    }
 
-            if (! $user instanceof User) {
-                return [];
+    /**
+     * @return array{event: Event, location: string, address: string, embed_url: string, directions_url: string}|null
+     */
+    #[Computed]
+    public function featuredMapLocation(): ?array
+    {
+        foreach ($this->featuredEvents as $leaf) {
+            $event = $leaf->event;
+
+            if ((string) $event->delivery_mode === \App\Features\Events\Api\Enums\EventFormat::Online->value) {
+                continue;
             }
 
-            $eventIds = $this->featuredEvents
-                ->map(fn (PublicScheduleLeaf $leaf): string => (string) $leaf->event->getKey())
-                ->values()
-                ->all();
+            $presenter = new EventDetailPresenter($event);
+            $location = $presenter->primaryLocationFor($event);
+            $address = $location?->primaryAddress()
+                ?? $event->resolvedLocationAddress();
+            $latitude = $location?->latitude ?? $address?->latitude;
+            $longitude = $location?->longitude ?? $address?->longitude;
+            $coordinates = filled($latitude) && filled($longitude)
+                ? (string) $latitude.','.(string) $longitude
+                : null;
+            $googleMapsUrl = $location?->google_maps_url ?? $address?->google_maps_url;
+            $addressDisplayLines = AddressHierarchyFormatter::displayLines($address);
+            $mapQuery = implode(', ', array_filter([
+                $event->venue?->name ?? $event->institution?->name,
+                $presenter->locationLabel($location),
+                $address?->line1,
+                $address?->line2,
+                $addressDisplayLines['locality'] ?? null,
+                $addressDisplayLines['regional'] ?? null,
+                $address?->city,
+                $address?->state,
+            ]));
+            $normalizedMapQuery = null;
 
-            if ($eventIds === []) {
-                return [];
-            }
+            if (filled($googleMapsUrl)) {
+                $queryString = parse_url((string) $googleMapsUrl, PHP_URL_QUERY);
 
-            return app(EventEngagement::class)
-                ->goingEventIdsFor((string) $user->getKey(), array_values($eventIds));
-        }
-
-        /**
-         * @return array{event: Event, location: string, address: string, embed_url: string, directions_url: string}|null
-         */
-        #[Computed]
-        public function featuredMapLocation(): ?array
-        {
-            foreach ($this->featuredEvents as $leaf) {
-                $event = $leaf->event;
-
-                if ((string) $event->delivery_mode === \App\Features\Events\Api\Enums\EventFormat::Online->value) {
-                    continue;
+                if (is_string($queryString) && $queryString !== '') {
+                    parse_str($queryString, $queryParameters);
+                    $normalizedMapQuery = $queryParameters['query'] ?? $queryParameters['q'] ?? null;
                 }
-
-                $presenter = new EventDetailPresenter($event);
-                $location = $presenter->primaryLocationFor($event);
-                $address = $location?->primaryAddress()
-                    ?? $event->resolvedLocationAddress();
-                $latitude = $location?->latitude ?? $address?->latitude;
-                $longitude = $location?->longitude ?? $address?->longitude;
-                $coordinates = filled($latitude) && filled($longitude)
-                    ? (string) $latitude . ',' . (string) $longitude
-                    : null;
-                $googleMapsUrl = $location?->google_maps_url ?? $address?->google_maps_url;
-                $addressDisplayLines = AddressHierarchyFormatter::displayLines($address);
-                $mapQuery = implode(', ', array_filter([
-                    $event->venue?->name ?? $event->institution?->name,
-                    $presenter->locationLabel($location),
-                    $address?->line1,
-                    $address?->line2,
-                    $addressDisplayLines['locality'] ?? null,
-                    $addressDisplayLines['regional'] ?? null,
-                    $address?->city,
-                    $address?->state,
-                ]));
-                $normalizedMapQuery = null;
-
-                if (filled($googleMapsUrl)) {
-                    $queryString = parse_url((string) $googleMapsUrl, PHP_URL_QUERY);
-
-                    if (is_string($queryString) && $queryString !== '') {
-                        parse_str($queryString, $queryParameters);
-                        $normalizedMapQuery = $queryParameters['query'] ?? $queryParameters['q'] ?? null;
-                    }
-                }
-
-                if (! filled($normalizedMapQuery) && $coordinates !== null) {
-                    $normalizedMapQuery = $coordinates;
-                }
-
-                if (! filled($normalizedMapQuery)) {
-                    $normalizedMapQuery = $mapQuery;
-                }
-
-                if (! filled($normalizedMapQuery)) {
-                    continue;
-                }
-
-                $addressLabel = AddressHierarchyFormatter::formatBlock($address);
-                $directionsUrl = filled($googleMapsUrl)
-                    ? (string) $googleMapsUrl
-                    : ($coordinates !== null
-                        ? 'https://www.google.com/maps/dir/?api=1&destination=' . urlencode($coordinates)
-                        : 'https://www.google.com/maps/search/?api=1&query=' . urlencode($mapQuery));
-
-                return [
-                    'event' => $event,
-                    'location' => $event->venue?->name
-                        ?? $event->institution?->name
-                        ?? $presenter->locationLabel($location)
-                        ?? __('Lokasi majlis'),
-                    'address' => $addressLabel !== '' ? $addressLabel : ($coordinates ?? __('Lokasi pada peta')),
-                    'embed_url' => 'https://www.google.com/maps?q=' . urlencode((string) $normalizedMapQuery) . '&output=embed',
-                    'directions_url' => $directionsUrl,
-                ];
             }
 
-            return null;
-        }
-
-        #[Computed]
-        public function featuredPersons(): Collection
-        {
-            $versionKey = config('discovery.cache.versions.persons_featured', 'discovery:v:persons:featured');
-
-            /** @var list<string> $ids */
-            $ids = app(\App\Shared\Cache\DiscoveryCache::class)->remember(
-                is_string($versionKey) && $versionKey !== '' ? $versionKey : 'discovery:v:persons:featured',
-                'home:featured_person_ids',
-                (int) config('discovery.cache.ttls.homepage_featured', 120),
-                static fn (): array => Person::query()
-                    ->active()
-                    ->speakers()
-                    ->featured()
-                    ->ordered()
-                    ->orderBy('persons.id')
-                    ->take(5)
-                    ->pluck('persons.id')
-                    ->map(static fn (mixed $id): string => (string) $id)
-                    ->values()
-                    ->all(),
-            );
-
-            if ($ids === []) {
-                return new Collection;
+            if (! filled($normalizedMapQuery) && $coordinates !== null) {
+                $normalizedMapQuery = $coordinates;
             }
 
-            $positions = array_flip($ids);
-
-            return new Collection(
-                Person::query()
-                    ->whereIn('persons.id', $ids)
-                    ->with([
-                        'media' => static fn ($query) => $query->where('collection_name', 'profile'),
-                        'titleAssignments' => static fn ($query) => $query
-                            ->where('status', \AIArmada\Persons\Enums\AssignmentStatus::Active)
-                            ->with('title.category'),
-                    ])
-                    ->get()
-                    ->sortBy(static fn (Person $person): int => $positions[(string) $person->getKey()] ?? PHP_INT_MAX)
-                    ->values()
-                    ->all(),
-            );
-        }
-
-        #[Computed]
-        public function eventDateLinks(): array
-        {
-            $today = UserDateTimeFormatter::userNow()->startOfDay();
-            $nextWeekStart = $today->copy()->startOfWeek()->addWeek();
-            $thisMonthStart = $today->copy()->startOfMonth();
-            $nextMonthStart = $thisMonthStart->copy()->addMonth();
-
-            if ($today->isSaturday()) {
-                $weekendStart = $today;
-                $weekendEnd = $today->copy()->next(Carbon::SUNDAY);
-            } elseif ($today->isSunday()) {
-                $weekendStart = $today;
-                $weekendEnd = $today;
-            } else {
-                $weekendStart = $today->copy()->next(Carbon::SATURDAY);
-                $weekendEnd = $weekendStart->copy()->next(Carbon::SUNDAY);
+            if (! filled($normalizedMapQuery)) {
+                $normalizedMapQuery = $mapQuery;
             }
+
+            if (! filled($normalizedMapQuery)) {
+                continue;
+            }
+
+            $addressLabel = AddressHierarchyFormatter::formatBlock($address);
+            $directionsUrl = filled($googleMapsUrl)
+                ? (string) $googleMapsUrl
+                : ($coordinates !== null
+                    ? 'https://www.google.com/maps/dir/?api=1&destination='.urlencode($coordinates)
+                    : 'https://www.google.com/maps/search/?api=1&query='.urlencode($mapQuery));
 
             return [
-                'today' => $this->dateRangeEventIndexQuery($today, $today),
-                'malam_ini' => [
-                    ...$this->dateRangeEventIndexQuery($today, $today),
-                    'timing_mode' => TimingMode::PrayerRelative->value,
-                    'prayer_time' => [EventPrayerTime::SelepasMaghrib->value, EventPrayerTime::SelepasIsyak->value],
-                ],
-                'tomorrow' => $this->dateRangeEventIndexQuery($today->copy()->addDay(), $today->copy()->addDay()),
-                'this_week' => $this->dateRangeEventIndexQuery($today->copy()->startOfWeek(), $today->copy()->endOfWeek()),
-                'weekend' => $this->dateRangeEventIndexQuery($weekendStart, $weekendEnd),
-                'this_month' => $this->dateRangeEventIndexQuery($thisMonthStart, $today->copy()->endOfMonth()),
-                'next_week' => $this->dateRangeEventIndexQuery($nextWeekStart, $nextWeekStart->copy()->endOfWeek()),
-                'next_month' => $this->dateRangeEventIndexQuery($nextMonthStart, $nextMonthStart->copy()->endOfMonth()),
+                'event' => $event,
+                'location' => $event->venue?->name
+                    ?? $event->institution?->name
+                    ?? $presenter->locationLabel($location)
+                    ?? __('Lokasi majlis'),
+                'address' => $addressLabel !== '' ? $addressLabel : ($coordinates ?? __('Lokasi pada peta')),
+                'embed_url' => 'https://www.google.com/maps?q='.urlencode((string) $normalizedMapQuery).'&output=embed',
+                'directions_url' => $directionsUrl,
             ];
         }
 
-        /**
-         * @return array{starts_after: string, starts_before: string, time_scope: string}
-         */
-        private function dateRangeEventIndexQuery(CarbonInterface $startDate, CarbonInterface $endDate): array
-        {
-            return [
-                'starts_after' => $startDate->toDateString(),
-                'starts_before' => $endDate->toDateString(),
-                'time_scope' => 'all',
-            ];
+        return null;
+    }
+
+    #[Computed]
+    public function featuredPersons(): Collection
+    {
+        $versionKey = config('discovery.cache.versions.persons_featured', 'discovery:v:persons:featured');
+
+        /** @var list<string> $ids */
+        $ids = app(\App\Shared\Cache\DiscoveryCache::class)->remember(
+            is_string($versionKey) && $versionKey !== '' ? $versionKey : 'discovery:v:persons:featured',
+            'home:featured_person_ids',
+            (int) config('discovery.cache.ttls.homepage_featured', 120),
+            static fn (): array => Person::query()
+                ->active()
+                ->speakers()
+                ->featured()
+                ->ordered()
+                ->orderBy('persons.id')
+                ->take(5)
+                ->pluck('persons.id')
+                ->map(static fn (mixed $id): string => (string) $id)
+                ->values()
+                ->all(),
+        );
+
+        if ($ids === []) {
+            return new Collection;
         }
-    };
+
+        $positions = array_flip($ids);
+
+        return new Collection(
+            Person::query()
+                ->whereIn('persons.id', $ids)
+                ->with([
+                    'media' => static fn ($query) => $query->where('collection_name', 'profile'),
+                    'titleAssignments' => static fn ($query) => $query
+                        ->where('status', \AIArmada\Persons\Enums\AssignmentStatus::Active)
+                        ->with('title.category'),
+                ])
+                ->get()
+                ->sortBy(static fn (Person $person): int => $positions[(string) $person->getKey()] ?? PHP_INT_MAX)
+                ->values()
+                ->all(),
+        );
+    }
+
+    #[Computed]
+    public function eventDateLinks(): array
+    {
+        $today = UserDateTimeFormatter::userNow()->startOfDay();
+        $nextWeekStart = $today->copy()->startOfWeek()->addWeek();
+        $thisMonthStart = $today->copy()->startOfMonth();
+        $nextMonthStart = $thisMonthStart->copy()->addMonth();
+
+        if ($today->isSaturday()) {
+            $weekendStart = $today;
+            $weekendEnd = $today->copy()->next(Carbon::SUNDAY);
+        } elseif ($today->isSunday()) {
+            $weekendStart = $today;
+            $weekendEnd = $today;
+        } else {
+            $weekendStart = $today->copy()->next(Carbon::SATURDAY);
+            $weekendEnd = $weekendStart->copy()->next(Carbon::SUNDAY);
+        }
+
+        return [
+            'today' => $this->dateRangeEventIndexQuery($today, $today),
+            'malam_ini' => [
+                ...$this->dateRangeEventIndexQuery($today, $today),
+                'timing_mode' => TimingMode::PrayerRelative->value,
+                'prayer_time' => [EventPrayerTime::SelepasMaghrib->value, EventPrayerTime::SelepasIsyak->value],
+            ],
+            'tomorrow' => $this->dateRangeEventIndexQuery($today->copy()->addDay(), $today->copy()->addDay()),
+            'this_week' => $this->dateRangeEventIndexQuery($today->copy()->startOfWeek(), $today->copy()->endOfWeek()),
+            'weekend' => $this->dateRangeEventIndexQuery($weekendStart, $weekendEnd),
+            'this_month' => $this->dateRangeEventIndexQuery($thisMonthStart, $today->copy()->endOfMonth()),
+            'next_week' => $this->dateRangeEventIndexQuery($nextWeekStart, $nextWeekStart->copy()->endOfWeek()),
+            'next_month' => $this->dateRangeEventIndexQuery($nextMonthStart, $nextMonthStart->copy()->endOfMonth()),
+        ];
+    }
+
+    /**
+     * @return array{starts_after: string, starts_before: string, time_scope: string}
+     */
+    private function dateRangeEventIndexQuery(CarbonInterface $startDate, CarbonInterface $endDate): array
+    {
+        return [
+            'starts_after' => $startDate->toDateString(),
+            'starts_before' => $endDate->toDateString(),
+            'time_scope' => 'all',
+        ];
+    }
+};
 ?>
 
 @section('title', __('ilmu360° - Cari Kuliah & Majlis Ilmu di Malaysia'))

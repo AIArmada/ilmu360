@@ -16,6 +16,7 @@ use App\Platform\Location\LocationSlugResolver;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -23,6 +24,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 new
+#[Layout('layouts.public')]
 #[Title('Institutions - ilmu360°')]
 class extends Component
 {

@@ -338,7 +338,7 @@ Status is tracked by slice below. No benchmark or infrastructure gate is complet
 | W1.3 All five surface query remediation | In progress; CI pending | SQL reference-family aggregation and correlated upcoming-speaker predicate implemented; location and remaining query plans pending. |
 | W1.4 Counting and pagination | Implemented in part; CI pending | Removed window totals across five paginators; preserved exact totals, inferred from nonempty short pages, counted full/empty deep pages independently. Bounded deep-page/UX decision and measured performance pending. |
 | W1.5 Directory rank | Pending | Existing IDs, pivot/wrap and index benchmarks |
-| W2.1 Public/workspace assets | Pending | Browser matrix, preserved user features, JS/CSS payloads |
+| W2.1 Public/workspace assets | In progress; CI pending | Browser matrix, preserved user features, JS/CSS payloads |
 | W2.2 Filter/results/home decomposition | In progress; CI pending | URL/history/GET and lightweight state |
 | W2.3 Catalog endpoints and request scheduling | In progress; CI pending | Security, limits, cancellation and accessibility |
 | W2.4 Fonts/media/stats | Pending | Measured paint, LCP/INP/CLS and cold-cache results |
@@ -445,3 +445,8 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 ### Implementation update — conservative event engine routing
 
 - The canonical criteria now treats all explicit structured filters, coordinate requests, non-relevance sorts and empty search text as authoritative-database queries. Only unconstrained text relevance is a candidate for remote acceleration; active owner context also forces the database before consulting engine availability. Removed the old partial filter denylist and its unused helper; updated the previous routing assumptions in tests and added a matrix covering eligibility. Replaced raw exception messages on event search/cache fallback with exception class only to avoid logging query bindings or search terms. Candidate eligibility is not collection readiness or permission to activate Typesense. W5's field-level revalidation, durable publication, shared circuit breaker, exact count and bounded refill remain release blockers, as do the other four surfaces' capability routing.
+
+### Implementation update — initial public asset boundary and CI formatting
+
+- The homepage and four audited directory SFCs use the lightweight public layout, which delegates to the single shared application shell with authoring-only Filament directives and global Filament notification component omitted. Removed the unused person-directory action modals. Livewire and Flux remain available; the authenticated notification bell is distinct from the Filament notification component and is retained. The majlis listing still uses Filament and stays on the form-capable shell until its filter decomposition. Shared CSS still imports Filament; complete dedicated workspace asset compilation, explicit Livewire asset policy and browser transition proof are pending. This is a staged, real asset ownership boundary, not a second copy of the layout.
+- Quality run [2060](https://github.com/AIArmada/ilmu360/actions/runs/47929455674) passed PHPStan, Rector and Commerce namespace contracts, but reported a Pint issue in the modified homepage SFC. Normalized homepage import and anonymous class/concatenation formatting for rerun. The targeted integration job was still in progress at inspection. No runtime, browser or full-suite pass claimed.

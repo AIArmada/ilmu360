@@ -341,3 +341,9 @@ it('serves webp assets with picture fallbacks, hero prioritization, and no dupli
         $this->get($url)->assertOk()->assertSee('fetchpriority="high"', false);
     }
 });
+
+it('does not mount filament notifications on the lightweight public home and directory shells', function () {
+    foreach (['/', '/institusi', '/penceramah', '/rujukan', '/tempat'] as $path) {
+        $this->get($path)->assertOk()->assertDontSee('filament-actions::modals', false);
+    }
+});
