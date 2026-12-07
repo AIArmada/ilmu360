@@ -10,12 +10,15 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\MarkedShareAffiliateIds;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
+use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -161,16 +164,32 @@ final readonly class AdminShareAnalyticsService
 
     /**
      * @param  list<string>  $ids
-     * @return Collection<string, Affiliate>
+     * @return Collection<string, array{code: string, name: string, email: string|null}>
      */
     private function profilesForIds(array $ids): Collection
     {
-        return Affiliate::query()
-            ->withoutOwnerScope()
-            ->whereIn('id', $ids)
-            ->with('owner')
-            ->get()
-            ->keyBy('id');
+        $profiles = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateIdentitiesByMetadata::class)
+            ->globalReportingIdentities($ids, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
+        $ownerType = (new User)->getMorphClass();
+        $ownerIds = [];
+
+        foreach ($profiles as $profile) {
+            if ($profile->reference->ownerType === $ownerType && $profile->reference->ownerId !== null) {
+                $ownerIds[] = $profile->reference->ownerId;
+            }
+        }
+
+        $users = User::query()->whereIn('id', array_unique($ownerIds))->get(['id', 'name', 'email'])->keyBy('id');
+
+        return collect($profiles)->map(static function (AffiliateReportingIdentity $profile) use ($users, $ownerType): array {
+            $user = $profile->reference->ownerType === $ownerType ? $users->get($profile->reference->ownerId) : null;
+
+            return [
+                'code' => $profile->code,
+                'name' => $user instanceof User ? $user->name : $profile->name,
+                'email' => $user instanceof User ? $user->email : $profile->contactEmail,
+            ];
+        });
     }
 
     /**
@@ -361,17 +380,15 @@ final readonly class AdminShareAnalyticsService
             $id = (string) $row->id;
             $affiliate = $profiles->get($id);
 
-            if (! $affiliate instanceof Affiliate) {
+            if ($affiliate === null) {
                 continue;
             }
 
-            $user = $affiliate->owner;
-
             $result[] = [
                 'affiliate_id' => $id,
-                'affiliate_code' => $affiliate->code,
-                'user_name' => $user instanceof User ? $user->name : $affiliate->name,
-                'user_email' => $user instanceof User ? $user->email : $affiliate->contact_email,
+                'affiliate_code' => $affiliate['code'],
+                'user_name' => $affiliate['name'],
+                'user_email' => $affiliate['email'],
                 'links' => (int) $row->links,
                 'visits' => (int) $row->visits,
                 'distinct_browsers' => $browserCounts[$id] ?? 0,
@@ -444,15 +461,14 @@ final readonly class AdminShareAnalyticsService
         return array_values($links
             ->map(function (stdClass $link) use ($affiliatesById, $browserCounts): array {
                 $affiliate = $affiliatesById->get($link->affiliate_id);
-                $user = $affiliate?->owner;
 
                 return [
                     'link_id' => (string) $link->id,
                     'title_snapshot' => $link->subject_title_snapshot,
                     'subject_type' => $link->subject_type ?: 'page',
                     'destination_url' => (string) $link->destination_url,
-                    'affiliate_code' => $affiliate?->code,
-                    'sharer_name' => $user instanceof User ? $user->name : $affiliate?->name,
+                    'affiliate_code' => $affiliate['code'] ?? null,
+                    'sharer_name' => $affiliate['name'] ?? null,
                     'outbound_shares' => (int) $link->outbound_shares,
                     'visits' => (int) $link->visits,
                     'distinct_browsers' => $browserCounts[(string) $link->id] ?? 0,
@@ -492,14 +508,13 @@ final readonly class AdminShareAnalyticsService
 
         return array_values($visits->map(function (stdClass $visit) use ($affiliates): array {
             $affiliate = $affiliates->get($visit->affiliate_id);
-            $user = $affiliate?->owner;
 
             return [
                 'subject' => str((string) ($visit->subject_type ?? 'page'))->headline()->toString(),
                 'provider' => $this->providerLabel((string) ($visit->channel ?? 'direct')),
                 'visit_kind' => str(is_string($visit->visit_kind) && $visit->visit_kind !== '' ? $visit->visit_kind : 'visit')->replace('_', ' ')->headline()->toString(),
                 'channel' => is_string($visit->channel) && $visit->channel !== '' ? $visit->channel : null,
-                'sharer_name' => $user instanceof User ? $user->name : $affiliate?->name,
+                'sharer_name' => $affiliate['name'] ?? null,
                 'occurred_at' => $visit->touched_at === null ? null : CarbonImmutable::parse($visit->touched_at, 'UTC')->toDateTimeString(),
             ];
         })->all());
@@ -533,13 +548,12 @@ final readonly class AdminShareAnalyticsService
 
         return array_values($outcomes->map(function (stdClass $conversion) use ($affiliates): array {
             $affiliate = $affiliates->get($conversion->affiliate_id);
-            $user = $affiliate?->owner;
 
             return [
                 'conversion_type' => str((string) $conversion->conversion_type)->replace('_', ' ')->headline()->toString(),
                 'subject_type' => str((string) ($conversion->subject_type ?? 'page'))->headline()->toString(),
                 'title_snapshot' => (string) ($conversion->subject_title_snapshot ?: config('app.name')),
-                'sharer_name' => $user instanceof User ? $user->name : $affiliate?->name,
+                'sharer_name' => $affiliate['name'] ?? null,
                 'occurred_at' => $conversion->occurred_at === null ? null : CarbonImmutable::parse($conversion->occurred_at, 'UTC')->toDateTimeString(),
             ];
         })->all());
