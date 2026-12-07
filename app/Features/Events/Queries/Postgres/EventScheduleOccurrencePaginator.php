@@ -105,6 +105,7 @@ final readonly class EventScheduleOccurrencePaginator
         array $filters,
         int $page,
         int $perPage,
+        string $sort = 'time',
     ): array {
         $occurrencesTable = (new EventOccurrence)->getTable();
         $parentFilters = $filters;
@@ -130,16 +131,33 @@ final readonly class EventScheduleOccurrencePaginator
 
         $occurrenceQuery = DB::table("{$occurrencesTable} as occ")
             ->join('events as ev', 'ev.id', '=', 'occ.event_id')
-            ->whereIn('occ.event_id', $parentEventQuery->toBase())
             ->whereIn('occ.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
             ->whereIn('occ.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
             ->whereNotNull('occ.starts_at');
+
+        if ($sort === 'popular') {
+            $rankedParents = (clone $parentEventQuery)->withCount('savedBy');
+            $occurrenceQuery
+                ->joinSub($rankedParents->toBase(), 'ranked_events', 'ranked_events.id', '=', 'occ.event_id')
+                ->orderByDesc('ranked_events.saved_by_count');
+        } else {
+            $occurrenceQuery->whereIn('occ.event_id', $parentEventQuery->toBase());
+        }
 
         $this->applyOccurrenceWindowFilters($occurrenceQuery, $filters, 'occ');
         $this->applyOccurrenceTimeExpressionFilters($occurrenceQuery, $filters);
 
         $titleExpression = "trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title))";
         $direction = $timeScope === 'past' ? 'desc' : 'asc';
+
+        $normalizedQuery = $this->filterQueryBuilder->normalizeSearchQuery($query);
+
+        if ($sort === 'relevance' && $normalizedQuery !== null) {
+            $occurrenceQuery->orderByRaw(
+                "CASE WHEN {$titleExpression} ILIKE ? THEN 0 WHEN ev.title ILIKE ? THEN 1 ELSE 2 END",
+                ["%{$normalizedQuery}%", "%{$normalizedQuery}%"],
+            );
+        }
 
         $occurrenceQuery
             ->orderBy('occ.starts_at', $direction)

@@ -334,7 +334,7 @@ This PR starts as a planning and handover commit. No implementation, benchmarks,
 | W0.3 Criteria-to-engine coverage matrix and search corpus | Pending | Characterization, semantic and target-quality tests |
 | W0.4 Writer inventory, Octane and instrumentation | Pending | Canonical writer/scope inventory, request lifecycle and telemetry proof |
 | W1.1 Zero request-path health probes | Implemented; CI pending | Read-only fresh observation; console/scheduled producer; cold/expired/disabled/busted/store-failure tests. Full collection readiness and circuit breaker remain W5. |
-| W1.2 SQL sorting, fuzzy and nearby; delete unbounded PHP | Pending | Full criteria before pagination; sort/geo/search tests |
+| W1.2 SQL sorting, fuzzy and nearby; delete unbounded PHP | In progress; CI pending | Direct SQL popularity/relevance sorting before pagination; distance with no coordinates uses direct chronological path. Fuzzy and nearby cutover and unbounded fallback removal still pending. |
 | W1.3 All five surface query remediation | In progress; CI pending | SQL reference-family aggregation and correlated upcoming-speaker predicate implemented; location and remaining query plans pending. |
 | W1.4 Counting and pagination | Implemented in part; CI pending | Removed window totals across five paginators; preserved exact totals, inferred from nonempty short pages, counted full/empty deep pages independently. Bounded deep-page/UX decision and measured performance pending. |
 | W1.5 Directory rank | Pending | Existing IDs, pivot/wrap and index benchmarks |
@@ -391,3 +391,7 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 
 - Reference-family cards now deduplicate by family/occurrence in SQL, rank the next event deterministically and return only one aggregate row per requested family. Reused a single bound JSONB family-map query for reference-family counts and card facts rather than expanding a UNION per reference. Preserved future-start, public-status and distinct-occurrence semantics; `ReferenceFamilyTest` now covers overlapping links and next-event identity. Existing reference-card tests remain.
 - Replaced the upcoming-speaker full ID list with an owner-provided immutable correlated EXISTS predicate via `EventScheduleReads`. Preserved existing future-start and public event/occurrence status predicates, and removed the superseded list method. Existing `PersonIndexTest` exercises upcoming, past and unlisted speakers. Further scope/visibility and benchmark verification pending.
+
+### Implementation update — direct occurrence sorting
+
+- Forwarded the existing sort parameter to the SQL occurrence paginator. Popularity uses the existing canonical `savedBy` count on eligible parents; direct relevance prioritizes effective occurrence and parent title matches before existing chronological ties. Both are applied before pagination. Distance without coordinates now uses the SQL path instead of gathering all facts solely to order null distances. Added direct pagination tests for popularity and relevance. Fuzzy/nearby fallback remains outstanding; do not mark W1.2 complete until that path is replaced and verified.

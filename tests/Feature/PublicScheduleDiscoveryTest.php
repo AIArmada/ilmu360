@@ -1,5 +1,6 @@
 <?php
 
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
@@ -28,6 +29,7 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Models\Reference;
+use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
 use Livewire\Livewire;
 use Mockery\MockInterface;
@@ -767,4 +769,66 @@ it('uses public occurrences for public end instants and institution counts', fun
 
     expect(Event::query()->whereKey([$public->getKey(), $hidden->getKey()])->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), '>=', now())->pluck('id')->all())->toBe([$public->getKey()])
         ->and($queries->institutionEventStats([(string) $institution->getKey()])[(string) $institution->getKey()]['public'])->toBe(1);
+});
+
+
+it('orders direct public occurrence pages by popularity before applying the page limit', function (): void {
+    $earlier = Event::factory()->create([
+        'title' => 'Earlier Direct Popularity Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $saved = Event::factory()->create([
+        'title' => 'Later Direct Popularity Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(3),
+    ]);
+    app(ManageInteractionsAction::class)->bookmark(User::factory()->create(), $saved);
+
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->paginatePublicScheduleOccurrences('Direct Popularity Fixture', [], 1, 1, 'popular');
+    $second = $reader->paginatePublicScheduleOccurrences('Direct Popularity Fixture', [], 2, 1, 'popular');
+    $chronological = $reader->paginatePublicScheduleOccurrences('Direct Popularity Fixture', [], 1, 1, 'time');
+
+    expect($first['total'])->toBe(2)
+        ->and(array_column($first['rows'], 'event_id'))->toBe([(string) $saved->getKey()])
+        ->and(array_column($second['rows'], 'event_id'))->toBe([(string) $earlier->getKey()])
+        ->and(array_column($chronological['rows'], 'event_id'))->toBe([(string) $earlier->getKey()]);
+});
+
+it('ranks direct title matches before related occurrence matches and chronological ties', function (): void {
+    $earlier = Event::factory()->create([
+        'title' => 'Earlier Related Search Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $earlier->occurrences()->firstOrFail()->update(['title' => 'Other Occurrence Title']);
+    app(CreateEventSessionAction::class)->handle($earlier->occurrences()->firstOrFail(), [
+        'title' => 'Unique Relevance Phrase',
+        'slug' => 'unique-relevance-phrase',
+        'starts_at' => now()->addDays(2)->addHour(),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+    $later = Event::factory()->create([
+        'title' => 'Unique Relevance Phrase',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(3),
+    ]);
+
+    $reader = app(EventScheduleReads::class);
+    $ranked = $reader->paginatePublicScheduleOccurrences('Unique Relevance Phrase', [], 1, 1, 'relevance');
+    $chronological = $reader->paginatePublicScheduleOccurrences('Unique Relevance Phrase', [], 1, 1, 'time');
+
+    expect($ranked['total'])->toBe(2)
+        ->and(array_column($ranked['rows'], 'event_id'))->toBe([(string) $later->getKey()])
+        ->and(array_column($chronological['rows'], 'event_id'))->toBe([(string) $earlier->getKey()]);
 });

@@ -83,7 +83,6 @@ final readonly class PublicScheduleDiscoveryService
         if (
             $criteria->latitude === null
             && $criteria->longitude === null
-            && $sort !== 'distance'
         ) {
             $pageResult = $this->paginateSchedulePageWithOptionalCache(
                 $criteria,
