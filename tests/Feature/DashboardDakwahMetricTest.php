@@ -15,7 +15,9 @@ test('dashboard presents an attributed follow as a recorded response rather than
     $user = User::factory()->create();
     $linkData = app(AffiliatesShareTrackingService::class)->createOrReuseLink($user, route('institutions.index'), 'Institutions');
     $link = AffiliateLink::query()->findOrFail($linkData->id);
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $link->affiliate_id,
         'affiliate_code' => Affiliate::query()->whereKey($link->affiliate_id)->value('code'),
         'affiliate_link_id' => $link->id,

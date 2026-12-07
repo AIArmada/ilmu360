@@ -43,7 +43,9 @@ test('channel breakdown includes unattributed channels so visits reconcile with 
     app(AffiliatesShareTrackingService::class)->attributedUrl($user, route('events.index'), 'Events');
     $link = AffiliateLink::query()->firstOrFail();
 
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $link->affiliate_id,
         'affiliate_code' => Affiliate::query()->whereKey($link->affiliate_id)->value('code'),
         'subject_key' => $link->id,
@@ -57,7 +59,9 @@ test('channel breakdown includes unattributed channels so visits reconcile with 
     ]);
 
     foreach ([null, '', 'whatsapp'] as $channel) {
-        AffiliateTouchpoint::query()->create([
+        AffiliateTouchpoint::query()->forceCreate([
+            'owner_type' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_type,
+            'owner_id' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_id,
             'affiliate_id' => $link->affiliate_id,
             'affiliate_code' => $attribution->affiliate_code,
             'affiliate_attribution_id' => $attribution->id,
