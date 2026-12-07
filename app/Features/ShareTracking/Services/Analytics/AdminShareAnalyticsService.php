@@ -168,6 +168,7 @@ final readonly class AdminShareAnalyticsService
      */
     private function profilesForIds(array $ids): Collection
     {
+        /** @var array<string, AffiliateReportingIdentity> $profiles */
         $profiles = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateIdentitiesByMetadata::class)
             ->globalReportingIdentities($ids, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
         $ownerType = (new User)->getMorphClass();

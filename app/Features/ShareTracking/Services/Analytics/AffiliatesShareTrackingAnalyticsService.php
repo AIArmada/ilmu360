@@ -801,8 +801,8 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         $priority = array_flip($this->shareTrackingService->supportedProviders());
 
         return $rows
-            ->sortBy(fn (\stdClass $row): int => $priority[(string) $row->provider] ?? PHP_INT_MAX)
-            ->map(function (\stdClass $row): array {
+            ->sortBy(fn (stdClass $row): int => $priority[(string) $row->provider] ?? PHP_INT_MAX)
+            ->map(function (stdClass $row): array {
                 $provider = (string) $row->provider;
 
                 return [
