@@ -11,7 +11,6 @@ use App\Features\Persons\Services\PersonSearchService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Database\Query\Expression;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -400,7 +399,7 @@ final readonly class PersonDirectoryQuery
             })
             ->when($upcomingOnly, function (Builder $query): void {
                 $predicate = $this->scheduleReads->upcomingSpeakerPredicate();
-                $query->whereRaw(new Expression($predicate->sql), $predicate->bindings);
+                $query->whereRaw(new UpcomingSpeakerPredicate($predicate), $predicate->bindings);
             });
     }
 
