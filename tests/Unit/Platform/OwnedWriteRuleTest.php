@@ -1008,7 +1008,7 @@ PHP);
     }
 });
 
-it('isolates concrete third-party model writes in Host adapters', function (): void {
+it('rejects direct Commerce affiliate model writes even in Host adapters', function (): void {
     $project = ownedWriteFixture();
 
     try {
@@ -1023,11 +1023,10 @@ final class ExternalAffiliateWriter
 PHP);
 
         $analysis = runOwnedWriteAnalysis($project);
-        expect($analysis['exitCode'])->toBe(0, $analysis['stderr'].$analysis['stdout'])
-            ->and(decodeOwnedWriteReport($analysis['stdout'])['totals'])->toBe([
-                'errors' => 0,
-                'file_errors' => 0,
-            ]);
+        expect($analysis['exitCode'])->toBe(1, $analysis['stderr'].$analysis['stdout']);
+        $report = decodeOwnedWriteReport($analysis['stdout']);
+        $messages = $report['files'][$project->path.'/app/Host/Affiliates/ExternalAffiliateWriter.php']['messages'] ?? [];
+        expect(array_column($messages, 'identifier'))->toContain('architecture.foreignWrite');
     } finally {
         $project->remove();
     }

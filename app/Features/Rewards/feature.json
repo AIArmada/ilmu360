@@ -7,5 +7,40 @@
       "App\\Features\\Rewards\\Actions\\GratitudeDigests\\DispatchDueRewardDigestsAction",
       "App\\Features\\Rewards\\Actions\\GratitudeDigests\\CancelRewardDigestAction"
     ]
-  }
+  },
+  "package_owned": [
+    "table:reward_adjustments",
+    "table:reward_appeal_decisions",
+    "table:reward_appeals",
+    "table:reward_award_entries",
+    "table:reward_awards",
+    "table:reward_badge_grants",
+    "table:reward_benefit_grants",
+    "table:reward_benefit_items",
+    "table:reward_benefit_stock_buckets",
+    "table:reward_benefit_stock_movements",
+    "table:reward_budget_buckets",
+    "table:reward_budget_movements",
+    "table:reward_cap_counters",
+    "table:reward_enrollment_acceptances",
+    "table:reward_enrollment_periods",
+    "table:reward_enrollments",
+    "table:reward_funding_entries",
+    "table:reward_funding_sources",
+    "table:reward_milestone_contributions",
+    "table:reward_milestone_cycles",
+    "table:reward_payees",
+    "table:reward_payout_requests",
+    "table:reward_point_buckets",
+    "table:reward_point_lots",
+    "table:reward_point_movements",
+    "table:reward_point_operations",
+    "table:reward_point_reservation_submissions",
+    "table:reward_program_versions",
+    "table:reward_programs",
+    "table:reward_recoveries",
+    "table:reward_source_component_claims",
+    "table:reward_source_coordinators",
+    "table:reward_version_publications"
+  ]
 }
