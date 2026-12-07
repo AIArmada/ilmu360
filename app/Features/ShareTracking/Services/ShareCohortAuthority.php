@@ -118,42 +118,30 @@ final class ShareCohortAuthority
         $anchorString = $anchor->format('Y-m-d H:i:s');
 
         $denominators = $this->countsBySignupDay($tables, $anchorString, $asOfString, static function (Builder $query): void {});
-        $attributed = $this->countsBySignupDay($tables, $anchorString, $asOfString, static function (Builder $query) use ($tables, $startString, $asOfString): void {
-            $conversions = $tables['conversions'];
-            $attributions = $tables['attributions'];
-
-            $query->whereExists(static function (Builder $exists) use ($conversions, $attributions, $startString, $asOfString): void {
-                $exists->select(DB::raw('1'))
-                    ->from("{$conversions} as c")
-                    ->join("{$attributions} as signup_attribution", 'signup_attribution.id', '=', 'c.affiliate_attribution_id')
-                    ->whereColumn('c.actor_user_id', 'u.id')
-                    ->where('c.conversion_type', 'signup')
-                    ->whereNotNull('c.affiliate_attribution_id')
-                    ->where('c.status', '!=', 'rejected')
-                    ->where('c.occurred_at', '>=', $startString)
-                    ->where('c.occurred_at', '<=', $asOfString);
-                self::matchAttribution($exists, 'c', 'signup_attribution');
-                self::restrictMarkedFact($exists, 'c', [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]);
-            });
+        $attributed = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
         $firstShares = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasFirstShare($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
         $participations = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
-            $this->whereHasFirstShare($query, $tables, $windowEnd, $startString, $asOfString);
+            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
             $this->whereHasAcceptedParticipation($query, $tables, $windowEnd, $startString, $asOfString);
-            $this->whereHasConfirmedFraud($query, $tables, not: true);
+            $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString, not: true);
         });
 
-        $fraud = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables): void {
-            $this->whereHasConfirmedFraud($query, $tables);
+        $fraud = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
+            $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
-        $reversed = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables): void {
-            $this->whereHasReversedConversion($query, $tables);
-            $this->whereHasConfirmedFraud($query, $tables, not: true);
+        $reversed = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
+            $this->whereHasReversedConversion($query, $tables, $windowEnd, $startString, $asOfString);
+            $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString, not: true);
         });
 
         $cohorts = [];
@@ -301,19 +289,51 @@ final class ShareCohortAuthority
      * @param  array<string, string>  $tables
      * @param  literal-string  $windowEnd
      */
+    private function whereHasAttributedSignup(Builder $query, array $tables, string $windowEnd, string $startString, string $asOfString): void
+    {
+        $conversions = $tables['conversions'];
+        $attributions = $tables['attributions'];
+
+        $query->whereExists(static function (Builder $exists) use ($conversions, $attributions, $windowEnd, $startString, $asOfString): void {
+            $exists->selectRaw('1')
+                ->from("{$conversions} as c")
+                ->join("{$attributions} as signup_attribution", 'signup_attribution.id', '=', 'c.affiliate_attribution_id')
+                ->whereColumn('c.actor_user_id', 'u.id')
+                ->where('c.conversion_type', 'signup')
+                ->where('c.status', '!=', 'rejected');
+            self::matchAttribution($exists, 'c', 'signup_attribution');
+            self::restrictMarkedFact($exists, 'c', [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]);
+            self::withinWindow($exists, 'c.occurred_at', $windowEnd, $startString, $asOfString);
+        });
+    }
+
+    /** @param  literal-string  $windowEnd */
+    private static function withinWindow(Builder $query, string $column, string $windowEnd, string $startString, string $asOfString): void
+    {
+        $query->whereColumn($column, '>=', 'u.created_at')
+            ->where($column, '<=', DB::raw($windowEnd))
+            ->where($column, '>=', $startString)
+            ->where($column, '<=', $asOfString);
+    }
+
+    /**
+     * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
+     */
     private function whereHasFirstShare(
         Builder $query,
         array $tables,
         string $windowEnd,
         string $startString,
         string $asOfString,
+        ?string $beforeColumn = null,
     ): void {
         $touchpoints = $tables['touchpoints'];
         $attributions = $tables['attributions'];
         $claims = $tables['claims'];
 
         $query->whereExists(static function (Builder $exists) use (
-            $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
+            $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString, $beforeColumn
         ): void {
             $exists->select(DB::raw('1'))
                 ->from("{$touchpoints} as t")
@@ -321,11 +341,11 @@ final class ShareCohortAuthority
                 ->where('t.touchpoint_type', 'outbound_share');
             self::matchAttribution($exists, 't', 'a');
             self::whereCohortFactOwner($exists, 't', 'a', $claims);
-            $exists
-                ->where('t.touched_at', '>=', DB::raw('u.created_at'))
-                ->where('t.touched_at', '<=', DB::raw($windowEnd))
-                ->where('t.touched_at', '>=', $startString)
-                ->where('t.touched_at', '<=', $asOfString);
+            self::withinWindow($exists, 't.touched_at', $windowEnd, $startString, $asOfString);
+
+            if ($beforeColumn !== null) {
+                $exists->whereColumn('t.touched_at', '<=', $beforeColumn);
+            }
         });
     }
 
@@ -343,25 +363,23 @@ final class ShareCohortAuthority
         $conversions = $tables['conversions'];
         $claims = $tables['claims'];
 
-        $query->whereExists(static function (Builder $exists) use (
-            $conversions, $claims, $windowEnd, $startString, $asOfString
+        $query->whereExists(function (Builder $exists) use (
+            $tables, $conversions, $claims, $windowEnd, $startString, $asOfString
         ): void {
             $exists->select(DB::raw('1'))
                 ->from("{$conversions} as c2")
                 ->whereIn('c2.status', ShareMetricReader::VALID_STATUSES);
             self::whereCohortFactOwner($exists, 'c2', 'c2', $claims);
-            $exists
-                ->where('c2.occurred_at', '>=', DB::raw('u.created_at'))
-                ->where('c2.occurred_at', '<=', DB::raw($windowEnd))
-                ->where('c2.occurred_at', '>=', $startString)
-                ->where('c2.occurred_at', '<=', $asOfString);
+            self::withinWindow($exists, 'c2.occurred_at', $windowEnd, $startString, $asOfString);
+            $this->whereHasFirstShare($exists, $tables, $windowEnd, $startString, $asOfString, 'c2.occurred_at');
         });
     }
 
     /**
      * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
      */
-    private function whereHasConfirmedFraud(Builder $query, array $tables, bool $not = false): void
+    private function whereHasConfirmedFraud(Builder $query, array $tables, string $windowEnd, string $startString, string $asOfString, bool $not = false): void
     {
         $fraud = $tables['fraud'];
         $conversions = $tables['conversions'];
@@ -370,22 +388,23 @@ final class ShareCohortAuthority
         $claims = $tables['claims'];
 
         $query->whereExists(static function (Builder $exists) use (
-            $fraud, $conversions, $touchpoints, $attributions, $claims
+            $fraud, $conversions, $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
         ): void {
             $exists->select(DB::raw('1'))
                 ->from("{$fraud} as f")
                 ->where('f.status', FraudSignalStatus::Confirmed->value)
                 ->where(static function (Builder $evidence) use (
-                    $conversions, $touchpoints, $attributions, $claims
+                    $conversions, $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
                 ): void {
-                    $evidence->whereExists(static function (Builder $conversion) use ($conversions, $claims): void {
+                    $evidence->whereExists(static function (Builder $conversion) use ($conversions, $claims, $windowEnd, $startString, $asOfString): void {
                         $conversion->select(DB::raw('1'))
                             ->from("{$conversions} as cf")
                             ->whereColumn('cf.id', 'f.conversion_id')
                             ->whereColumn('cf.affiliate_id', 'f.affiliate_id');
                         self::whereCohortFactOwner($conversion, 'cf', 'cf', $claims);
+                        self::withinWindow($conversion, 'cf.occurred_at', $windowEnd, $startString, $asOfString);
                     })->orWhereExists(static function (Builder $touchpoint) use (
-                        $touchpoints, $attributions, $claims
+                        $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
                     ): void {
                         $touchpoint->select(DB::raw('1'))
                             ->from("{$touchpoints} as tf")
@@ -395,6 +414,7 @@ final class ShareCohortAuthority
                             ->where('tf.touchpoint_type', 'outbound_share');
                         self::matchAttribution($touchpoint, 'tf', 'af');
                         self::whereCohortFactOwner($touchpoint, 'tf', 'af', $claims);
+                        self::withinWindow($touchpoint, 'tf.touched_at', $windowEnd, $startString, $asOfString);
                     });
                 });
         }, not: $not);
@@ -402,17 +422,19 @@ final class ShareCohortAuthority
 
     /**
      * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
      */
-    private function whereHasReversedConversion(Builder $query, array $tables): void
+    private function whereHasReversedConversion(Builder $query, array $tables, string $windowEnd, string $startString, string $asOfString): void
     {
         $conversions = $tables['conversions'];
         $claims = $tables['claims'];
 
-        $query->whereExists(static function (Builder $exists) use ($conversions, $claims): void {
+        $query->whereExists(static function (Builder $exists) use ($conversions, $claims, $windowEnd, $startString, $asOfString): void {
             $exists->select(DB::raw('1'))
                 ->from("{$conversions} as cr")
                 ->where('cr.status', 'reversed');
             self::whereCohortFactOwner($exists, 'cr', 'cr', $claims);
+            self::withinWindow($exists, 'cr.occurred_at', $windowEnd, $startString, $asOfString);
         });
     }
 }
