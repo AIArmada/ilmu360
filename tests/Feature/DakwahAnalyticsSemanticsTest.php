@@ -109,9 +109,11 @@ test('link pages and subject rankings are selected by PostgreSQL with stable tie
     $user = User::factory()->create();
     $other = User::factory()->create();
     $share = app(AffiliatesShareTrackingService::class);
+
     foreach (['events.index', 'institutions.index', 'persons.index'] as $route) {
         $share->attributedUrl($user, route($route), $route);
     }
+
     $share->attributedUrl($other, route('events.index'), 'Foreign');
     $analytics = app(ShareTrackingAnalyticsService::class);
 
@@ -121,6 +123,7 @@ test('link pages and subject rankings are selected by PostgreSQL with stable tie
     try {
         $page = $analytics->paginateLinksForUser($user, 'recent', null, 'all', 'all', 2, 2, 'page', '/dakwah');
         $queries = collect(DB::getQueryLog())->pluck('query');
+
         expect($page->total())->toBe(3)
             ->and($page->count())->toBe(1)
             ->and($queries->contains(fn (string $sql): bool => str_contains($sql, 'link_metrics') && str_contains($sql, 'limit 2 offset 2')))->toBeTrue();
@@ -131,6 +134,7 @@ test('link pages and subject rankings are selected by PostgreSQL with stable tie
 
     $first = $analytics->paginateLinksForUser($user, 'recent', null, 'all', 'all', 1, 2, 'page', '/dakwah');
     $all = $analytics->linksForUser($user);
+
     expect($first->getCollection()->pluck('id')->concat($page->getCollection()->pluck('id'))->all())->toBe($all->pluck('id')->all())
         ->and($analytics->subjectSummariesForUser($user)->sum('links'))->toBe(3)
         ->and($analytics->topSubjectsForUser($user, 2))->toHaveCount(2)

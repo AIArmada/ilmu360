@@ -317,8 +317,8 @@ it('dispatches a committed confirmed fraud recheck only for the exact frozen sha
         app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, (string) $actor->getKey());
 
         throw new RuntimeException('Roll back fraud review.');
-    }))->toThrow(RuntimeException::class, 'Roll back fraud review.');
-    expect($signal->refresh()->status)->toBe(FraudSignalStatus::Dismissed);
+    }))->toThrow(RuntimeException::class, 'Roll back fraud review.')
+        ->and($signal->refresh()->status)->toBe(FraudSignalStatus::Dismissed);
     Queue::assertNotPushed(RecheckRewardAwardsJob::class);
 
     app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, (string) $actor->getKey());
@@ -327,11 +327,11 @@ it('dispatches a committed confirmed fraud recheck only for the exact frozen sha
 
     OwnerContext::withOwner(null, function () use ($key, $award): void {
         $recheck = new RecheckRewardAwardsJob($key, systemEnumeration: true);
-        app()->call([$recheck, 'handle']);
+        app()->call($recheck->handle(...));
         expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
 
         $entries = $award->entries()->count();
-        app()->call([$recheck, 'handle']);
+        app()->call($recheck->handle(...));
         expect($award->entries()->count())->toBe($entries);
     });
 
