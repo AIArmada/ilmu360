@@ -406,3 +406,15 @@ test('only unconstrained text relevance is a remote event discovery candidate', 
         ->and($factory->fromSearch('tafsir', ['time_scope' => 'past'], 20, 'relevance')->requiresDatabaseFiltering)->toBeTrue()
         ->and($factory->fromSearch(null, [], 20, 'relevance')->requiresDatabaseFiltering)->toBeTrue();
 });
+
+test('canonical event criteria enforce public search and pagination bounds', function () {
+    $factory = new EventDiscoveryCriteriaFactory;
+    $criteria = $factory->fromSearch('tafsir', [], 500, 'distance', 3.139, 101.6869, 5000, page: 0);
+
+    expect($criteria->perPage)->toBe(50)
+        ->and($criteria->page)->toBe(1)
+        ->and($criteria->radiusKm)->toBe(1000.0);
+
+    expect(fn () => $factory->fromSearch(str_repeat('a', 256), [], 12, 'time'))
+        ->toThrow(\Illuminate\Validation\ValidationException::class);
+});

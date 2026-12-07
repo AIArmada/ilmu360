@@ -172,6 +172,8 @@ it('builds homepage date shortcut ranges in the viewer timezone after local midn
         'starts_after' => '2026-04-17',
         'starts_before' => '2026-04-17',
         'time_scope' => 'all',
+        'timing_mode' => TimingMode::PrayerRelative->value,
+        'prayer_time' => [EventPrayerTime::SelepasMaghrib->value, EventPrayerTime::SelepasIsyak->value],
     ])->and($ranges['tomorrow'])->toBe([
         'starts_after' => '2026-04-18',
         'starts_before' => '2026-04-18',

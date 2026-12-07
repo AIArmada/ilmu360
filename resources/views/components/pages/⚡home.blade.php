@@ -1,4 +1,5 @@
 <?php
+
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressHierarchyFormatter;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use App\Features\Engagement\Api\EventEngagement;
@@ -106,7 +107,7 @@ new #[Layout('layouts.public')] #[Title('ilmu360° - Cari Kuliah & Majlis Ilmu d
         foreach ($this->featuredEvents as $leaf) {
             $event = $leaf->event;
 
-            if ((string) $event->delivery_mode === \App\Features\Events\Api\Enums\EventFormat::Online->value) {
+            if ((string) $event->delivery_mode === EventFormat::Online->value) {
                 continue;
             }
 

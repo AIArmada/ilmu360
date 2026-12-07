@@ -54,13 +54,13 @@ final readonly class PublicScheduleDiscoveryService
     ): LengthAwarePaginator {
         $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $latitude, $longitude, $radiusKm);
 
-        $currentPage = max(1, (int) Paginator::resolveCurrentPage());
-        $pageResult = $this->paginateSchedulePageWithOptionalCache($criteria, $currentPage, $perPage, $sort);
+        $currentPage = $criteria->page;
+        $pageResult = $this->paginateSchedulePageWithOptionalCache($criteria, $currentPage, $criteria->perPage, $criteria->sort);
 
         return new Paginator(
             items: $this->hydrateSelectedOccurrences($pageResult['rows']),
             total: $pageResult['total'],
-            perPage: $perPage,
+            perPage: $criteria->perPage,
             currentPage: $currentPage,
             options: [
                 'path' => Paginator::resolveCurrentPath(),

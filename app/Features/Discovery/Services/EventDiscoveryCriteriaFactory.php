@@ -14,6 +14,7 @@ use App\Platform\Location\SpatialAddressQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder
 {
@@ -34,6 +35,10 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         ?float $radiusKm = null,
         ?int $page = null,
     ): EventDiscoveryCriteria {
+        if ($text !== null && mb_strlen($text) > 255) {
+            throw ValidationException::withMessages(['search' => 'Search must not exceed 255 characters.']);
+        }
+
         $normalizedFilters = $this->normalizeFilters($filters);
         $normalizedText = $this->normalizeText($text);
         $startsAfter = $this->parseDate($normalizedFilters['starts_after'] ?? null, false);
@@ -65,9 +70,9 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             ]),
             latitude: $latitude,
             longitude: $longitude,
-            radiusKm: $radiusKm,
+            radiusKm: $radiusKm === null ? null : max(1.0, min(1000.0, $radiusKm)),
             page: max(1, $page ?? Paginator::resolveCurrentPage()),
-            perPage: $perPage,
+            perPage: max(1, min(50, $perPage)),
             requiresDatabaseFiltering: $normalizedText === null
                 || $sort !== 'relevance'
                 || $normalizedFilters !== []
@@ -226,5 +231,4 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
 
         return $date instanceof CarbonImmutable ? $date : ($date?->toImmutable());
     }
-
 }
