@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\RecheckRewardAwardsJob;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
+use App\Features\ShareTracking\Api\SourceAttributionReceiptSnapshot;
 use App\Features\ShareTracking\Api\SourceReceiptReader;
 use InvalidArgumentException;
 
@@ -40,7 +41,7 @@ final readonly class QueueConfirmedShareFraudRecheck
 
         $receipt = $this->receipts->findByBusinessKey($key);
 
-        if ($receipt === null || $receipt->businessKey !== $key || $receipt->attributionId !== $event->attributionId
+        if (! $receipt instanceof SourceAttributionReceiptSnapshot || $receipt->businessKey !== $key || $receipt->attributionId !== $event->attributionId
             || $receipt->outcomeType !== $type->value || $receipt->sourceTransitionId !== $parsed['source_transition_id']) {
             return;
         }

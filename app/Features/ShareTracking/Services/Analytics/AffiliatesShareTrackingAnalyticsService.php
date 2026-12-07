@@ -60,7 +60,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
 
         $start = $this->reportingStart();
 
-        if ($start === null) {
+        if (! $start instanceof CarbonInterface) {
             return $this->emptySummary();
         }
 
@@ -726,7 +726,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     {
         $start = $this->reportingStart();
 
-        if ($start === null) {
+        if (! $start instanceof CarbonInterface) {
             return 0;
         }
 
@@ -768,7 +768,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
 
         $facts = $outboundRows->unionAll($visitRows)->unionAll($conversionRows)->unionAll($landingRows);
 
-        $rows = $facts->getConnection()->query()
+        $rows = (new AffiliateTouchpoint)->getConnection()->query()
             ->fromSub($facts, 'provider_facts')
             ->select('provider')
             ->selectRaw("COUNT(*) FILTER (WHERE kind = 'outbound') AS outbound_shares")
@@ -785,7 +785,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->keyBy('provider');
 
         return collect($this->shareTrackingService->supportedProviders())
-            ->merge($rows->keys())
+            ->merge($rows->keys()->map(static fn (mixed $provider): string => (string) $provider))
             ->unique()
             ->filter(fn (string $provider): bool => $rows->has($provider))
             ->map(function (string $provider) use ($rows): array {
@@ -1006,6 +1006,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
 
     /**
      * @template T of Model
+     *
      * @param  Builder<T>  $query
      * @param  list<string>  $affiliateIds
      * @return Builder<T>

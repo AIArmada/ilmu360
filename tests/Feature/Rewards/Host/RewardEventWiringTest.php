@@ -245,7 +245,6 @@ it('awards the claimant for proven guest sharer history', function (): void {
     expect((string) $award->recipient_id)->toBe((string) $claimant->getKey());
 });
 
-
 it('dispatches a committed confirmed fraud recheck only for the exact frozen share receipt', function (): void {
     Queue::fake();
 

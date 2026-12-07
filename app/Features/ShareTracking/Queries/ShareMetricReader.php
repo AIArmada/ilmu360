@@ -109,7 +109,7 @@ final class ShareMetricReader
         $owner = $sharer === null ? null : $this->memberUser($sharer);
         $affiliateIds = $sharer === null
             ? app(MarkedShareAffiliateIds::class)->allMarkedAffiliateIds()
-            : ($owner === null ? [] : ShareProfileScope::affiliateIdsForUser($owner));
+            : ($owner instanceof User ? ShareProfileScope::affiliateIdsForUser($owner) : []);
 
         if ($affiliateIds === [] || $windowStart->greaterThan($windowEnd)) {
             return $this->blank($definitionVersion, $startedAt, $sharer === null ? 'global' : 'member', $windowStart, $windowEnd, $tz->getName());

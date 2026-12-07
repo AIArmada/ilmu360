@@ -216,6 +216,7 @@ final readonly class ManageShareTrackingAccountLifecycleAction
                 AffiliateAttribution::class => $this->restoreAttribution->restoreAttribution($row),
                 AffiliateTouchpoint::class => $this->restoreAttribution->restoreTouchpoint($row),
                 AffiliateConversion::class => $this->restoreConversion->handle($row),
+                default => throw new LogicException('Unsupported share history record.'),
             };
         }
     }

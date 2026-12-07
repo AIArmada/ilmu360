@@ -219,7 +219,7 @@ it('tracks fraud suspect/confirmed/dismissed readings', function (): void {
         'detected_at' => CarbonImmutable::now('UTC'),
     ]);
     expect($reader->read($key)->fraudStatus)->toBe(RewardSourceFraudStatus::Clear)
-        ->and(app(\AIArmada\Rewards\Contracts\RewardCorrectionKeySource::class)->causeFor($key))->toBeNull();
+        ->and(app(AIArmada\Rewards\Contracts\RewardCorrectionKeySource::class)->causeFor($key))->toBeNull();
 });
 
 it('marks paid registrations as purchaser and cancelled ones invalid', function (): void {

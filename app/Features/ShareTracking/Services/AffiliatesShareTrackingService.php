@@ -31,6 +31,7 @@ use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
+use AIArmada\Affiliates\Features\Identity\Api\IssuedGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
@@ -1777,7 +1778,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             $attempts++;
 
             try {
-                $identity = OwnerContext::withOwner(null, fn () => $this->createGlobalAffiliateIdentity->handle(
+                $identity = OwnerContext::withOwner(null, fn (): IssuedGlobalAffiliateIdentity => $this->createGlobalAffiliateIdentity->handle(
                     new GlobalAffiliateIdentityData(
                         code: 'MG'.Str::upper(Str::random(12)),
                         name: 'Anonymous Share Profile',
@@ -1788,7 +1789,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                         description: 'ilmu360 anonymous share-tracking profile',
                     ),
                 ));
-                $affiliate = Affiliate::query()->globalOnly()->findOrFail($identity->affiliateId);
+                $affiliate = Affiliate::query()->globalOnly()->whereKey($identity->affiliateId)->firstOrFail();
                 $credential = $identity->activityCredential->plaintextSecret;
                 $capability = $identity->ownershipCapability->plaintextSecret;
 

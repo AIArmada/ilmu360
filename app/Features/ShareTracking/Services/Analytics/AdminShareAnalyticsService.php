@@ -252,7 +252,7 @@ final readonly class AdminShareAnalyticsService
             ->selectRaw("channel, 'conversion' AS kind, conversion_type AS outcome, NULL::text AS visitor");
 
         $facts = $outbound->unionAll($visits)->unionAll($landings)->unionAll($conversions);
-        $rows = $facts->getConnection()->query()
+        $rows = (new AffiliateTouchpoint)->getConnection()->query()
             ->fromSub($facts, 'provider_facts')
             ->select('channel')
             ->selectRaw("COUNT(*) FILTER (WHERE kind = 'outbound') AS outbound_shares")
