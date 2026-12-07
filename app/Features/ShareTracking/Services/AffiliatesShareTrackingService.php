@@ -2410,11 +2410,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
         $selection = ShareBrowserSelection::query()->useWritePdo()->where('browser_key', $browserKey)->first();
 
-        if (! $selection instanceof ShareBrowserSelection || $selection->current_attribution_id === null) {
+        $attributionId = $selection instanceof ShareBrowserSelection ? $selection->current_attribution_id : null;
+
+        if ($attributionId === null) {
             return null;
         }
 
-        $attribution = OwnerContext::withOwner(null, fn (): ?AffiliateAttribution => app(ReadAttributions::class)->findBrowserLanding($selection->current_attribution_id, $browserKey, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
+        $attribution = OwnerContext::withOwner(null, fn (): ?AffiliateAttribution => app(ReadAttributions::class)->findBrowserLanding($attributionId, $browserKey, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
 
         if (! $attribution instanceof AffiliateAttribution) {
             return null;
