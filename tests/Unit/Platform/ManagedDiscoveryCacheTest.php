@@ -242,3 +242,24 @@ it('does not publish an observation that was invalidated during a probe', functi
     expect($result)->toBeFalse()
         ->and(Cache::has("{$key}:{$old}"))->toBeFalse();
 });
+
+it('does not claim a generation exists when the store rejects its creation', function (): void {
+    $store = Mockery::mock(RepositoryContract::class);
+    $key = 'test:discovery:failed-create';
+    $store->shouldReceive('get')->twice()->with($key)->andReturnNull();
+    $store->shouldReceive('add')->once()->with($key, Mockery::type('string'))->andReturnFalse();
+    Cache::shouldReceive('store')->once()->andReturn($store);
+
+    expect(fn (): string => app(DiscoveryCache::class)->version($key))
+        ->toThrow(RuntimeException::class, 'Discovery cache generation could not be established.');
+});
+
+it('does not acknowledge a rejected generation invalidation', function (): void {
+    $store = Mockery::mock(RepositoryContract::class);
+    $key = 'test:discovery:failed-bump';
+    $store->shouldReceive('forever')->once()->with($key, Mockery::type('string'))->andReturnFalse();
+    Cache::shouldReceive('store')->once()->andReturn($store);
+
+    expect(fn (): string => app(DiscoveryCache::class)->bump($key))
+        ->toThrow(RuntimeException::class, 'Discovery cache generation could not be invalidated.');
+});

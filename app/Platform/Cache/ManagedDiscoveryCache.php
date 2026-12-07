@@ -13,6 +13,7 @@ use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -58,20 +59,30 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         $raced = $store->get($versionKey);
-        $resolved = is_string($raced) && $raced !== '' ? $raced : $candidate;
 
-        if ($memoize) {
-            $this->versionMemo[$versionKey] = $resolved;
+        if (! is_string($raced) || $raced === '') {
+            unset($this->versionMemo[$versionKey]);
+
+            throw new RuntimeException('Discovery cache generation could not be established.');
         }
 
-        return $resolved;
+        if ($memoize) {
+            $this->versionMemo[$versionKey] = $raced;
+        }
+
+        return $raced;
     }
 
     public function bump(string $versionKey): string
     {
+        unset($this->versionMemo[$versionKey]);
+
         $store = $this->store();
         $version = (string) Str::ulid();
-        $store->forever($versionKey, $version);
+
+        if (! $store->forever($versionKey, $version)) {
+            throw new RuntimeException('Discovery cache generation could not be invalidated.');
+        }
 
         if ($this->shouldMemoize($store)) {
             $this->versionMemo[$versionKey] = $version;
