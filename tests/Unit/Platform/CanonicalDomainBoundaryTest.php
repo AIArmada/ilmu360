@@ -61,6 +61,7 @@ it('keeps member share readers and account lifecycle free from raw owner scope b
         'Services/Analytics/AdminShareAnalyticsService.php',
         'Services/ShareCohortAuthority.php',
         'Services/Analytics/AffiliatesShareTrackingAnalyticsService.php',
+        'Services/AffiliatesShareTrackingService.php',
         'Services/ShareProfileScope.php',
         'Services/ShareTrackingAnalyticsService.php',
     ];
