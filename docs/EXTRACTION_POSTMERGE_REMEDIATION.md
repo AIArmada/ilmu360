@@ -136,3 +136,6 @@ I04/I07: added full deleted-account transaction rollback regression for corrupte
 - Finding 7: top ledger now reflects prior verified evidence and pending new exact-head gates; PR completion checkboxes remain open until fresh paired CI. No merge authorization.
 
 - Commerce main advanced to 2e767bfad04db089b50a5cdf77ba593bea0b5835; six non-overlapping target files reconciled in f811dd19881950b85fbbceabac5e8a7f1ef25225. Prior Shard 2 and static analysis passed on 9dca6b9e. Re-pin this host to the synchronized exact upstream commit; revalidate all gates, including new two-connection order regression. No merge authorization.
+
+### Merge authorization and fresh exact-pair gate
+- User authorized the paired merge, subject to both final exact-head verification gates. Previous Commerce CI 47757376230 passed all required jobs; Ilmu360 Quality 47757418375 was still running at inspection. Commerce main advanced to d9ab0295d995b0530864c98e12c836d6b21dc95b; three disjoint target paths reconciled in 6af233b3721e959e5cee5c78a527d05e77100481. Re-pin the host to that exact commit and retain all required CI, including caller inventory and targeted races. Upstream first, downstream second; no merge performed until gates pass.
