@@ -23,6 +23,8 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
@@ -139,55 +141,148 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         ?string $subjectType = null,
         string $status = 'all',
         string $outcomeType = 'all',
+        ?int $limit = null,
     ): Collection {
-        $affiliateIds = $this->affiliateIdsForUser($user);
+        $query = $this->orderedLinks($user, $sort, $subjectType, $status, $outcomeType);
 
-        if ($affiliateIds === []) {
-            return collect();
+        if ($limit !== null) {
+            $query->limit($limit);
         }
 
-        $withholdMeasurements = ! ShareTrackingMeasurement::isConfigured();
+        return $query->get()->map($this->mapLinkRow(...));
+    }
 
-        $outboundShares = $withholdMeasurements ? collect() : $this->touchpointLinkTotals($this->outboundSharesQuery($user, $affiliateIds))->groupBy('affiliate_link_id');
-        $visits = $withholdMeasurements ? collect() : $this->touchpointLinkTotals($this->visitTouchpointsQuery($user, $affiliateIds))->groupBy('affiliate_link_id');
-        $conversions = $withholdMeasurements ? collect() : $this->conversionLinkTotals($this->conversionsQuery($user, $affiliateIds))->groupBy('affiliate_link_id');
+    /** @return LengthAwarePaginator<int, ShareTrackingLinkData> */
+    public function paginateLinksForUser(User $user, string $sort, ?string $subjectType, string $status, string $outcomeType, int $page, int $perPage, string $pageName, string $path): LengthAwarePaginator
+    {
+        $query = $this->orderedLinks($user, $sort, $subjectType, $status, $outcomeType);
+        $total = (clone $query)->reorder()->count();
+        $items = $query->forPage($page, $perPage)->get()->map($this->mapLinkRow(...));
 
+        return new LengthAwarePaginator($items, $total, $perPage, $page, ['pageName' => $pageName, 'path' => $path]);
+    }
+
+    /** @return Collection<int, stdClass> */
+    public function subjectMetricsForUser(User $user, ?int $limit = null): Collection
+    {
+        $query = $this->linkMetricsQuery($user, 'all')
+            ->selectRaw('COUNT(*) AS links, SUM(visits_count) AS visits, SUM(signups_count) AS signups, SUM(registrations_count) AS event_registrations, SUM(checkins_count) AS event_checkins, SUM(submissions_count) AS event_submissions, SUM(outcomes_count) AS total_outcomes');
+
+        if ($limit === null) {
+            return $query->addSelect('subject_type')->groupBy('subject_type')->orderByDesc('visits')->orderBy('subject_type')->get();
+        }
+
+        return $query->addSelect('subject_key')
+            ->selectRaw('(array_agg(subject_type ORDER BY latest_activity_at DESC NULLS LAST, id))[1] AS subject_type, (array_agg(title_snapshot ORDER BY latest_activity_at DESC NULLS LAST, id))[1] AS title_snapshot')
+            ->groupBy('subject_key')
+            ->orderByDesc('total_outcomes')
+            ->orderByDesc('visits')
+            ->orderByDesc('event_checkins')
+            ->orderByDesc('event_registrations')
+            ->orderBy('subject_key')
+            ->limit($limit)
+            ->get();
+    }
+
+    private function orderedLinks(User $user, string $sort, ?string $subjectType, string $status, string $outcomeType): QueryBuilder
+    {
+        $query = $this->linkMetricsQuery($user, $outcomeType);
+
+        if (filled($subjectType) && $subjectType !== 'all') {
+            $query->where('subject_type', $subjectType);
+        }
+
+        if (filled($outcomeType) && $outcomeType !== 'all') {
+            $query->where('matching_outcomes', '>', 0);
+        }
+
+        $cutoff = now()->subDays((int) config('share-tracking.ttl_days', 30));
+
+        if ($status === 'active') {
+            $query->where('latest_activity_at', '>=', $cutoff);
+        } elseif ($status !== 'all') {
+            $query->where(fn (QueryBuilder $filter) => $filter->whereNull('latest_activity_at')->orWhere('latest_activity_at', '<', $cutoff));
+        }
+
+        $column = match ($sort) {
+            'visits' => 'visits_count',
+            'signups' => 'signups_count',
+            'registrations' => 'registrations_count',
+            'checkins' => 'checkins_count',
+            'submissions' => 'submissions_count',
+            default => null,
+        };
+
+        if ($column !== null) {
+            $query->orderByDesc($column);
+        }
+
+        return $query->orderByRaw('latest_activity_at DESC NULLS LAST')->orderBy('id');
+    }
+
+    private function linkMetricsQuery(User $user, string $outcomeType): QueryBuilder
+    {
+        $affiliateIds = $this->affiliateIdsForUser($user);
+        $model = new AffiliateLink;
         $links = AffiliateLink::query()
             ->forAffiliateOwner($user, includeGlobal: true)
             ->whereIn('affiliate_id', $affiliateIds)
-            ->get()
-            ->map(fn (AffiliateLink $link): ShareTrackingLinkData => $this->buildLinkData(
-                $user,
-                $link,
-                $affiliateIds,
-                $withholdMeasurements,
-                $outboundShares->get($link->id, collect()),
-                $visits->get($link->id, collect()),
-                $conversions->get($link->id, collect()),
-            ))
-            ->when(
-                filled($subjectType) && $subjectType !== 'all',
-                fn (Collection $collection): Collection => $collection->filter(
-                    fn (ShareTrackingLinkData $link): bool => $link->subjectType === $subjectType,
-                ),
-            )
-            ->when(
-                filled($outcomeType) && $outcomeType !== 'all',
-                fn (Collection $collection): Collection => $collection->filter(
-                    fn (ShareTrackingLinkData $link): bool => $conversions->get($link->id, collect())->contains('conversion_type', $outcomeType),
-                ),
-            )
-            ->filter(function (ShareTrackingLinkData $link) use ($status): bool {
-                if ($status === 'all') {
-                    return true;
-                }
+            ->toBase()
+            ->select(['id', 'subject_id', 'destination_url'])
+            ->selectRaw("COALESCE(NULLIF(subject_type, ''), 'page') AS subject_type, COALESCE(NULLIF(subject_key, ''), 'page:unknown') AS subject_key, COALESCE(NULLIF(subject_title_snapshot, ''), ?) AS title_snapshot", [(string) config('app.name')]);
+        $connection = $model->getConnection();
+        $query = $connection->query()->fromSub($links, 'l')->select('l.*');
 
-                $isActive = $link->latestActivityAt()?->greaterThanOrEqualTo(now()->subDays((int) config('share-tracking.ttl_days', 30))) ?? false;
+        if (! ShareTrackingMeasurement::isConfigured()) {
+            $query->selectRaw('0 AS outbound_shares, 0 AS visits_count, 0 AS outcomes_count, 0 AS signups_count, 0 AS registrations_count, 0 AS checkins_count, 0 AS submissions_count, 0 AS matching_outcomes, NULL::timestamptz AS last_shared_at, NULL::timestamptz AS latest_visit_at, NULL::timestamptz AS latest_outcome_at, NULL::timestamptz AS latest_activity_at');
+        } else {
+            $outbound = $this->outboundSharesQuery($user, $affiliateIds)->toBase()
+                ->whereNotNull('affiliate_link_id')
+                ->select('affiliate_link_id')
+                ->selectRaw('COUNT(*) AS total, MAX(touched_at) AS latest_at')
+                ->groupBy('affiliate_link_id');
+            $visits = $this->visitTouchpointsQuery($user, $affiliateIds)->toBase()
+                ->whereNotNull('affiliate_link_id')
+                ->select('affiliate_link_id')
+                ->selectRaw('COUNT(*) AS total, MAX(touched_at) AS latest_at')
+                ->groupBy('affiliate_link_id');
+            $outcomes = $this->conversionsQuery($user, $affiliateIds)->toBase()
+                ->whereNotNull('affiliate_link_id')
+                ->select('affiliate_link_id')
+                ->selectRaw("COUNT(*) AS total, COUNT(*) FILTER (WHERE conversion_type = 'signup') AS signups, COUNT(*) FILTER (WHERE conversion_type = 'event_registration') AS registrations, COUNT(*) FILTER (WHERE conversion_type = 'event_checkin') AS checkins, COUNT(*) FILTER (WHERE conversion_type = 'event_submission') AS submissions, COUNT(*) FILTER (WHERE conversion_type = ?) AS matching, MAX(occurred_at) AS latest_at", [$outcomeType])
+                ->groupBy('affiliate_link_id');
 
-                return $status === 'active' ? $isActive : ! $isActive;
-            });
+            $query->leftJoinSub($outbound, 's', 's.affiliate_link_id', '=', 'l.id')
+                ->leftJoinSub($visits, 'v', 'v.affiliate_link_id', '=', 'l.id')
+                ->leftJoinSub($outcomes, 'c', 'c.affiliate_link_id', '=', 'l.id')
+                ->selectRaw('COALESCE(s.total, 0) AS outbound_shares, COALESCE(v.total, 0) AS visits_count, COALESCE(c.total, 0) AS outcomes_count, COALESCE(c.signups, 0) AS signups_count, COALESCE(c.registrations, 0) AS registrations_count, COALESCE(c.checkins, 0) AS checkins_count, COALESCE(c.submissions, 0) AS submissions_count, COALESCE(c.matching, 0) AS matching_outcomes, s.latest_at AS last_shared_at, v.latest_at AS latest_visit_at, c.latest_at AS latest_outcome_at, GREATEST(s.latest_at, v.latest_at, c.latest_at) AS latest_activity_at');
+        }
 
-        return $this->sortLinks($links->values(), $sort);
+        return $connection->query()->fromSub($query, 'link_metrics');
+    }
+
+    private function mapLinkRow(stdClass $row): ShareTrackingLinkData
+    {
+        return new ShareTrackingLinkData(
+            id: (string) $row->id,
+            backend: 'affiliates',
+            subjectType: (string) $row->subject_type,
+            subjectId: $this->nullableString($row->subject_id),
+            subjectKey: (string) $row->subject_key,
+            destinationUrl: (string) $row->destination_url,
+            canonicalUrl: (string) $row->destination_url,
+            titleSnapshot: (string) $row->title_snapshot,
+            lastSharedAt: $this->asCarbon($row->last_shared_at),
+            outboundShares: (int) $row->outbound_shares,
+            visitsCount: (int) $row->visits_count,
+            outcomesCount: (int) $row->outcomes_count,
+            signupsCount: (int) $row->signups_count,
+            eventRegistrationsCount: (int) $row->registrations_count,
+            eventCheckinsCount: (int) $row->checkins_count,
+            eventSubmissionsCount: (int) $row->submissions_count,
+            latestVisitAt: $this->asCarbon($row->latest_visit_at),
+            latestOutcomeAt: $this->asCarbon($row->latest_outcome_at),
+        );
     }
 
     /**
@@ -716,24 +811,6 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->selectRaw('COUNT(*) AS total, MAX(occurred_at) AS latest_at')
             ->groupBy('affiliate_link_id', 'conversion_type')
             ->get();
-    }
-
-    /**
-     * @param  Collection<int, ShareTrackingLinkData>  $links
-     * @return Collection<int, ShareTrackingLinkData>
-     */
-    private function sortLinks(Collection $links, string $sort): Collection
-    {
-        $sorted = match ($sort) {
-            'visits' => $links->sortByDesc(fn (ShareTrackingLinkData $link): int => $link->visitsCount),
-            'signups' => $links->sortByDesc(fn (ShareTrackingLinkData $link): int => $link->signupsCount),
-            'registrations' => $links->sortByDesc(fn (ShareTrackingLinkData $link): int => $link->eventRegistrationsCount),
-            'checkins' => $links->sortByDesc(fn (ShareTrackingLinkData $link): int => $link->eventCheckinsCount),
-            'submissions' => $links->sortByDesc(fn (ShareTrackingLinkData $link): int => $link->eventSubmissionsCount),
-            default => $links->sortByDesc(fn (ShareTrackingLinkData $link): int => $link->latestActivityAt()?->getTimestamp() ?? 0),
-        };
-
-        return $sorted->values();
     }
 
     /** @param  list<string>  $affiliateIds */

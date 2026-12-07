@@ -21,7 +21,6 @@ use Dedoc\Scramble\Attributes\PathParameter;
 use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
@@ -63,15 +62,10 @@ class ShareAnalyticsController extends FrontendController
         $page = (int) ($validated['page'] ?? 1);
         $perPage = ApiPagination::normalizePerPage((int) ($validated['per_page'] ?? 12), default: 12, max: 50);
 
-        $filteredLinks = $this->analytics->linksForUser(
-            $user,
-            $sort,
-            $subjectType,
-            $status,
-            $outcomeType,
+        $paginator = $this->analytics->paginateLinksForUser(
+            $user, $sort, $subjectType, $status, $outcomeType, $page, $perPage, 'page', $request->url(),
         );
-        $topLinks = $this->analytics->linksForUser($user, 'visits')->take(3)->values();
-        $paginator = $this->paginateLinks($filteredLinks, $page, $perPage, $request);
+        $topLinks = $this->analytics->linksForUser($user, 'visits', limit: 3);
 
         return response()->json([
             'data' => [
@@ -190,24 +184,6 @@ class ShareAnalyticsController extends FrontendController
         return array_map(
             static fn (ShareOutcomeType $type): string => $type->value,
             ShareOutcomeType::cases(),
-        );
-    }
-
-    /**
-     * @param  Collection<int, ShareTrackingLinkData>  $links
-     * @return LengthAwarePaginator<int, ShareTrackingLinkData>
-     */
-    private function paginateLinks(Collection $links, int $page, int $perPage, Request $request): LengthAwarePaginator
-    {
-        return new LengthAwarePaginator(
-            $links->forPage($page, $perPage)->values(),
-            $links->count(),
-            $perPage,
-            $page,
-            [
-                'path' => $request->url(),
-                'pageName' => 'page',
-            ],
         );
     }
 
