@@ -52,20 +52,7 @@ use Tests\TestCase;
  */
 function wp2RaceWorker(string $test): array
 {
-    $database = RealDriverFixture::createWorkerDatabase($test);
-    $previous = RealDriverFixture::useWorkerDatabase($database, Wp1RealDriverHarness::WORKER_CONNECTION);
-
-    try {
-        Wp2RealDriverHarness::migrateWorkerDatabase();
-
-    } catch (Throwable $exception) {
-        RealDriverFixture::restoreDatabase($previous, Wp1RealDriverHarness::WORKER_CONNECTION);
-        RealDriverFixture::dropDatabase($database);
-
-        throw $exception;
-    }
-
-    return [$database, $previous];
+    return Wp2RealDriverHarness::createMigratedWorkerDatabase($test);
 }
 
 function wp2RaceTeardown(string $database, string $previous): void
@@ -537,12 +524,9 @@ function wp2InheritCorrectionRaceCase(TestCase $testCase): void
 
 function wp2PrepareRaceCase(TestCase $testCase): void
 {
-    $database = RealDriverFixture::createWorkerDatabase('preparerace');
-    $previous = RealDriverFixture::useWorkerDatabase($database, Wp1RealDriverHarness::WORKER_CONNECTION);
+    [$database, $previous] = Wp2RealDriverHarness::createMigratedWorkerDatabase('preparerace');
 
     try {
-        Wp2RealDriverHarness::migrateWorkerDatabase();
-
         config()->set('events.features.commerce.public_paid_checkout_enabled', true);
 
         $organizer = User::factory()->create();

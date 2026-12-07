@@ -87,6 +87,7 @@ final class RealDriverFixture
                 $state['server']['pid'] = self::readServerPid();
                 $state['server']['ready'] = true;
                 self::ensureRoleAndDatabase($binaries);
+                self::dropStaleTemplateDatabases($binaries);
             }
 
             $processId = getmypid();
@@ -215,6 +216,95 @@ final class RealDriverFixture
         $connection->statement('CREATE DATABASE "'.$database.'"');
     }
 
+    /**
+     * @param  callable(): void  $migrateTemplate
+     */
+    public static function createWorkerDatabaseFromTemplate(
+        string $test,
+        string $templateKey,
+        string $connectionName,
+        callable $migrateTemplate,
+        string $databasePrefix = 'share_rewards_test_',
+        string $namePrefix = '',
+    ): string {
+        $database = self::workerDatabaseName($test, $databasePrefix, $namePrefix);
+        self::createDatabaseFromTemplate($database, $templateKey, $connectionName, $migrateTemplate);
+
+        return $database;
+    }
+
+    /**
+     * @param  callable(): void  $migrateTemplate
+     */
+    public static function createDatabaseFromTemplate(
+        string $database,
+        string $templateKey,
+        string $connectionName,
+        callable $migrateTemplate,
+    ): void {
+        self::guardWorkerDatabaseName($database);
+        Assert::assertMatchesRegularExpression('/^[a-z0-9_]{1,16}$/', $templateKey, 'Invalid real-driver template key.');
+        self::ensureRunning();
+
+        $serverPid = self::readServerPid();
+        if ($serverPid === null) {
+            throw new RuntimeException('Unable to determine the owned PostgreSQL fixture PID.');
+        }
+
+        $templateDatabase = 'share_rewards_test_tpl_'.$templateKey.'_'.$serverPid;
+        self::guardWorkerDatabaseName($templateDatabase);
+
+        $lock = self::acquireTemplateLock($templateKey);
+
+        try {
+            $base = self::baseConnection();
+            $ready = $base->scalar(
+                'SELECT 1 FROM pg_database WHERE datname = ? AND datallowconn = false',
+                [$templateDatabase],
+            );
+
+            if ((int) $ready !== 1) {
+                $base->statement(
+                    'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ? AND pid <> pg_backend_pid()',
+                    [$templateDatabase],
+                );
+                self::dropDatabaseWithConnection($templateDatabase, $base);
+                $base->statement('CREATE DATABASE "'.$templateDatabase.'"');
+                DB::purge(self::BASE_CONNECTION);
+
+                $previous = self::useWorkerDatabase($templateDatabase, $connectionName);
+
+                try {
+                    $migrateTemplate();
+                } catch (Throwable $exception) {
+                    self::restoreDatabase($previous, $connectionName);
+                    $cleanupBase = self::baseConnection();
+                    $cleanupBase->statement(
+                        'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ? AND pid <> pg_backend_pid()',
+                        [$templateDatabase],
+                    );
+                    self::dropDatabaseWithConnection($templateDatabase, $cleanupBase);
+
+                    throw $exception;
+                }
+
+                self::restoreDatabase($previous, $connectionName);
+                $base = self::baseConnection();
+                $base->statement(
+                    'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ? AND pid <> pg_backend_pid()',
+                    [$templateDatabase],
+                );
+                $base->statement('ALTER DATABASE "'.$templateDatabase.'" WITH ALLOW_CONNECTIONS false');
+            }
+
+            self::dropDatabaseWithConnection($database, $base);
+            $base->statement('CREATE DATABASE "'.$database.'" TEMPLATE "'.$templateDatabase.'" STRATEGY = FILE_COPY');
+            DB::purge(self::BASE_CONNECTION);
+        } finally {
+            self::releaseLock($lock);
+        }
+    }
+
     public static function dropDatabase(string $database): void
     {
         self::guardWorkerDatabaseName($database);
@@ -333,7 +423,15 @@ final class RealDriverFixture
         $directory = dirname($dataDirectory);
         $options = "-h '' -p ".self::POSTGRES_PORT
             .' -c unix_socket_directories='.escapeshellarg($directory)
-            .' -c unix_socket_permissions=0700';
+            .' -c unix_socket_permissions=0700'
+            .' -c fsync=off'
+            .' -c synchronous_commit=off'
+            .' -c full_page_writes=off'
+            .' -c checkpoint_timeout=1h'
+            .' -c autovacuum=off'
+            .' -c jit=off'
+            .' -c work_mem=32MB'
+            .' -c maintenance_work_mem=256MB';
         try {
             self::runProcess([
                 $binaries['pg_ctl'],
@@ -396,6 +494,36 @@ final class RealDriverFixture
             '-O', self::DATABASE_ROLE,
             self::BASE_DATABASE,
         ], timeout: 45);
+    }
+
+    /** @param array<string, string> $binaries */
+    private static function dropStaleTemplateDatabases(array $binaries): void
+    {
+        $arguments = [
+            $binaries['psql'],
+            '-h', self::socketDirectory(), '-p', self::POSTGRES_PORT,
+            '-U', self::DATABASE_ROLE,
+            '-d', 'postgres',
+            '-v', 'ON_ERROR_STOP=1',
+        ];
+        $existing = self::runProcess([
+            ...$arguments,
+            '-tAc',
+            "SELECT datname FROM pg_database WHERE datname LIKE 'share_rewards_test_tpl_%'",
+        ]);
+
+        foreach (preg_split('/\R+/', trim($existing->getOutput())) ?: [] as $template) {
+            if ($template === '') {
+                continue;
+            }
+
+            self::guardWorkerDatabaseName($template);
+            self::runProcess([
+                ...$arguments,
+                '-c',
+                'DROP DATABASE IF EXISTS "'.$template.'"',
+            ]);
+        }
     }
 
     /**
@@ -656,6 +784,22 @@ final class RealDriverFixture
         }
 
         self::$stateLock = $lock;
+
+        return $lock;
+    }
+
+    /** @return resource */
+    private static function acquireTemplateLock(string $templateKey): mixed
+    {
+        $path = self::rootDirectory().'/template-'.$templateKey.'.lock';
+        $lock = fopen($path, 'c');
+        if ($lock === false || ! flock($lock, LOCK_EX)) {
+            if (is_resource($lock)) {
+                fclose($lock);
+            }
+
+            throw new RuntimeException("Unable to lock real-driver template state [{$path}].");
+        }
 
         return $lock;
     }
