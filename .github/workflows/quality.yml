@@ -983,6 +983,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       BCRYPT_ROUNDS: '4'
       CACHE_STORE: array
       SESSION_DRIVER: array
@@ -1004,6 +1005,12 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec --user root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -1014,6 +1021,9 @@ jobs:
 
       - name: Rebuild and seed PostgreSQL schema
         run: php artisan migrate:fresh --seed --force --no-interaction
+
+      - name: Verify discovery spatial database contract
+        run: php artisan discovery:verify-database --no-interaction
 
   browser:
     name: Browser smoke (Chromium)
