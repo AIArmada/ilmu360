@@ -13,7 +13,7 @@ return [
             'homepage_featured' => 120,
             'homepage_stats' => 300,
             'submission_options' => 900,
-            'health_check' => 30,
+            'health_check' => 45,
             'sitemap' => 3600,
             'http_catalog_max_age' => 300,
             'http_catalog_stale_while_revalidate' => 600,

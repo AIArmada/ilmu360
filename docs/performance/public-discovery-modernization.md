@@ -329,11 +329,11 @@ This PR starts as a planning and handover commit. No implementation, benchmarks,
 
 | Work item | Status | Evidence / exit gate |
 | --- | --- | --- |
-| W0.1 PostGIS environments and backup/restore | Pending | Installation/configuration and spherical query proof |
+| W0.1 PostGIS environments and backup/restore | In progress; environment verification blocked | Existing extension migration supports PostGIS, but app config and PG19 CI fixture do not prove availability. Local runner has PHP 8.4, no Composer or PG19 runtime; cannot clone GitHub from it. CI and staging/production verification required. |
 | W0.2 Four-tier benchmark harness and baseline | Pending | Reproducible report and retained harness |
 | W0.3 Criteria-to-engine coverage matrix and search corpus | Pending | Characterization, semantic and target-quality tests |
 | W0.4 Writer inventory, Octane and instrumentation | Pending | Canonical writer/scope inventory, request lifecycle and telemetry proof |
-| W1.1 Zero request-path health probes | Pending | No network probe on HTTP; disabled/unknown routes to PG |
+| W1.1 Zero request-path health probes | Implemented; CI pending | Read-only fresh observation; console/scheduled producer; cold/expired/disabled/busted/store-failure tests. Full collection readiness and circuit breaker remain W5. |
 | W1.2 SQL sorting, fuzzy and nearby; delete unbounded PHP | Pending | Full criteria before pagination; sort/geo/search tests |
 | W1.3 All five surface query remediation | Pending | Query plans, location/reference/upcoming semantic tests |
 | W1.4 Counting and pagination | Pending | Product decision, exact/approx count contracts, bounded paging |
@@ -374,3 +374,8 @@ This PR starts as a planning and handover commit. No implementation, benchmarks,
 ## 9. Final release gates
 
 Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is independently complete only when its relevant tasks are verified or explicitly not applicable with evidence, all five surfaces work with Typesense disabled, the chosen PostgreSQL architecture is cleanly cut over, benchmarks and CI pass, and reusable performance infrastructure remains maintained. Milestone B is complete only when production readiness, privacy, durable publication, parity, fallback capacity and activation are verified; it cannot be marked complete just because PostgreSQL works. Track each milestone separately in the PR. Stop only for a genuine blocker or explicit approval requirement; otherwise continue through all applicable work. No merge or deployment until authorized.
+
+### Implementation update — zero-probe health slice
+
+- Replaced request-path health computation with a read-only fresh observation and fail-closed behavior. Only the registered `discovery:refresh-search-health` console command/scheduler can probe. Cache bust invalidates the observed generation. No new probe runs on cold HTTP reads; expired observations are not used by readers. Node health is not collection readiness; full per-surface safety remains Wave 5, and production Typesense must remain disabled until that gate.
+- Regression coverage updated in `tests/Unit/SearchHealthCheckTest.php` and `tests/Feature/DiscoveryCacheRefactoringTest.php`. Local PHP 8.4 lacks project dependencies and network access to GitHub, so runtime test execution is not claimed. CI evidence must be captured before verification.

@@ -107,11 +107,12 @@ it('busts discovery cache scopes and reports status via artisan commands', funct
 
     config()->set('discovery.search.driver');
     config()->set('scout.driver', 'typesense');
-    config()->set('scout.typesense.client-settings', ['api_key' => 'test', 'nodes' => []]);
+    config()->set('scout.typesense.client-settings', ['api_key' => 'test', 'nodes' => [['host' => 'typesense.test']]]);
     $probe = Mockery::mock(SearchHealthProbe::class);
-    $probe->shouldReceive('isHealthy')->twice()->andReturn(true, false);
+    $probe->shouldReceive('isHealthy')->once()->andReturn(true);
     app()->instance(SearchHealthProbe::class, $probe);
 
+    $this->artisan('discovery:refresh-search-health')->assertSuccessful();
     expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
     $this->artisan('discovery:cache-bust', ['--scope' => 'health'])
         ->assertSuccessful();
