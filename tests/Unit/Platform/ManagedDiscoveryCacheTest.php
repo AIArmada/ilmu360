@@ -185,3 +185,62 @@ it('bypasses unavailable discovery cache storage without retrying its resolver',
 
     expect($value)->toBe('database')->and($calls)->toBe(1);
 });
+
+it('reads the authoritative generation even when the request memo has an older value', function (): void {
+    config()->set('discovery.cache.store', 'file');
+    $store = Cache::store('file');
+    $cache = app(DiscoveryCache::class);
+    $versionKey = 'test:discovery:external-bump:'.Str::uuid();
+    $key = 'test:discovery:external-value:'.Str::uuid();
+    $old = $cache->version($versionKey);
+    $store->put("{$key}:{$old}", 'old', 60);
+    $current = (string) Str::ulid();
+    $store->forever($versionKey, $current);
+
+    try {
+        expect($cache->remember($versionKey, $key, 60, static fn (): string => 'current'))->toBe('current')
+            ->and($cache->version($versionKey))->toBe($current)
+            ->and($store->get("{$key}:{$current}"))->toBe('current');
+    } finally {
+        $store->forget($versionKey);
+        $store->forget("{$key}:{$old}");
+        $store->forget("{$key}:{$current}");
+    }
+});
+
+it('does not extend a cache fill lifetime by the time spent resolving it', function (): void {
+    $this->freezeTime();
+    $cache = app(DiscoveryCache::class);
+    $versionKey = 'test:discovery:expiry:v';
+    $key = 'test:discovery:expiry:k';
+    $version = $cache->version($versionKey);
+
+    expect($cache->remember($versionKey, $key, 10, function (): string {
+        $this->travel(8)->seconds();
+
+        return 'first';
+    }))->toBe('first');
+
+    expect(Cache::get("{$key}:{$version}"))->toBe('first');
+
+    $this->travel(3)->seconds();
+
+    expect(Cache::get("{$key}:{$version}"))->toBeNull()
+        ->and($cache->remember($versionKey, $key, 10, static fn (): string => 'fresh'))->toBe('fresh');
+});
+
+it('does not publish an observation that was invalidated during a probe', function (): void {
+    $cache = app(DiscoveryCache::class);
+    $versionKey = 'test:discovery:observation:v';
+    $key = 'test:discovery:observation:k';
+    $old = $cache->version($versionKey);
+
+    $result = $cache->refreshBoolObservation($versionKey, $key, 45, function () use ($cache, $versionKey): bool {
+        $cache->bump($versionKey);
+
+        return true;
+    });
+
+    expect($result)->toBeFalse()
+        ->and(Cache::has("{$key}:{$old}"))->toBeFalse();
+});

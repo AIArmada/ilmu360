@@ -32,6 +32,11 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             return $this->versionMemo[$versionKey];
         }
 
+        return $this->readVersion($store, $versionKey, $memoize);
+    }
+
+    private function readVersion(Repository $store, string $versionKey, bool $memoize): string
+    {
         $existing = $store->get($versionKey);
 
         if (is_string($existing) && $existing !== '') {
@@ -77,13 +82,13 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     public function remember(string $versionKey, string $key, int $ttlSeconds, Closure $resolver): mixed
     {
-        if (! (bool) config('discovery.cache.enabled', true)) {
+        if ($ttlSeconds <= 0 || ! (bool) config('discovery.cache.enabled', true)) {
             return $resolver();
         }
 
         try {
-            $version = $this->version($versionKey);
             $store = $this->store();
+            $version = $this->readVersion($store, $versionKey, $this->shouldMemoize($store));
             $cacheKey = "{$key}:{$version}";
             $cached = $store->get($cacheKey);
 
@@ -118,11 +123,12 @@ final class ManagedDiscoveryCache implements DiscoveryCache
                 return $cached;
             }
 
+            $expiresAt = now()->addSeconds($ttlSeconds);
             $value = $resolver();
 
             try {
-                if ($store->get($versionKey) === $version) {
-                    $store->put($cacheKey, $value, max(1, $ttlSeconds));
+                if ($expiresAt->isFuture() && $store->get($versionKey) === $version) {
+                    $store->put($cacheKey, $value, $expiresAt);
                 }
             } catch (Throwable $exception) {
                 Log::warning('Discovery cache publication failed', ['exception_type' => $exception::class]);
@@ -146,7 +152,8 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         $store = $this->store();
-        $key .= ':'.$this->version($versionKey);
+        $version = $this->readVersion($store, $versionKey, $this->shouldMemoize($store));
+        $key .= ':'.$version;
 
         if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
             return false;
@@ -159,10 +166,14 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         try {
+            $expiresAt = now()->addSeconds($ttl);
             $healthy = $resolver();
-            $store->put($key, $healthy, $ttl);
 
-            return $healthy;
+            if (! $expiresAt->isFuture() || $store->get($versionKey) !== $version) {
+                return false;
+            }
+
+            return $store->put($key, $healthy, $expiresAt) && $healthy;
         } finally {
             $lock->release();
         }
