@@ -4,25 +4,20 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Authoring;
 
-use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
-use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
+use AIArmada\Events\Features\Taxonomy\Actions\EnsureEventTaxonomyTermAction as EnsurePackageEventTaxonomyTerm;
 use App\Features\Events\Api\EventTaxonomyCode;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/**
- * Resolve or create the package taxonomy/term pair used by the contribution
- * form's create-option flow. Pending tags are created active with the same
- * defaults as the previous inline form write.
- */
 final readonly class EnsureEventTaxonomyTermAction
 {
+    public function __construct(private EnsurePackageEventTaxonomyTerm $terms) {}
+
     public function handle(string $eventTaxonomyCode, string $name): string
     {
         $name = trim($name);
-        $code = Str::slug($name);
 
-        if ($name === '' || $code === '') {
+        if ($name === '' || Str::slug($name) === '') {
             return '';
         }
 
@@ -32,28 +27,11 @@ final readonly class EnsureEventTaxonomyTermAction
             throw new InvalidArgumentException("Unsupported event taxonomy code [{$eventTaxonomyCode}].");
         }
 
-        $taxonomy = EventTaxonomy::query()->firstOrCreate(
-            ['code' => $type->value],
-            [
-                'name' => $type->label(),
-                'description' => $type->description(),
-                'is_hierarchical' => false,
-                'is_active' => true,
-            ],
-        );
-
-        $term = EventTerm::query()->firstOrCreate(
-            [
-                'event_taxonomy_id' => $taxonomy->getKey(),
-                'code' => $code,
-            ],
-            [
-                'name' => $name,
-                'sort_order' => 0,
-                'is_active' => true,
-            ],
-        );
-
-        return (string) $term->getKey();
+        return $this->terms->handle($type->value, $name, [
+            'name' => $type->label(),
+            'description' => $type->description(),
+            'is_hierarchical' => false,
+            'is_active' => true,
+        ]);
     }
 }

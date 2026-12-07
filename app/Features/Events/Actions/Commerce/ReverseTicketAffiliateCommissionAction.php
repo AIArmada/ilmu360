@@ -1,119 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Features\Events\Actions\Commerce;
 
-use AIArmada\Affiliates\Exceptions\OpenPayoutReservationException;
-use AIArmada\Affiliates\Features\Conversions\Actions\ReverseAffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
-use AIArmada\Affiliates\Features\Conversions\Queries\ReadConversionPayoutReservation;
-use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
-use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
-use AIArmada\Events\Features\Registrations\Models\EventRegistration as PackageEventRegistration;
+use AIArmada\Events\Features\Commerce\Actions\ReverseTicketAffiliateCommissionAction as ReverseCommission;
+use AIArmada\Events\Features\Commerce\Api\TicketCommissionReversalResult;
 use App\Features\Events\Api\TicketAffiliateReversals;
 use App\Features\ShareTracking\Api\EffectReceipts;
 
 final readonly class ReverseTicketAffiliateCommissionAction implements TicketAffiliateReversals
 {
     public function __construct(
-        private ReverseAffiliateConversion $reverseAffiliateConversion,
+        private ReverseCommission $reversal,
         private EffectReceipts $effectReceipts,
-        private ReadConversionPayoutReservation $reservations,
     ) {}
 
     public function reverse(string $registrationId, string $reason): ?string
     {
-        $registration = PackageEventRegistration::query()->whereKey($registrationId)->first();
+        $result = $this->reversal->reverse($registrationId, $reason);
 
-        if (! $registration instanceof PackageEventRegistration) {
-            return null;
-        }
-
-        $reversal = $this->handle($registration, $reason);
-
-        return $reversal instanceof AffiliateConversion ? (string) $reversal->getKey() : null;
-    }
-
-    public function hasOpenPayoutReservation(string $conversionId): bool
-    {
-        $conversion = AffiliateConversion::query()
-            ->withoutOwnerScope()
-            ->whereKey($conversionId)
-            ->first();
-
-        if (! $conversion instanceof AffiliateConversion) {
-            return false;
-        }
-
-        $tuple = OwnerTupleParser::fromRow($conversion, OwnerTupleColumns::forModelClass(AffiliateConversion::class), allowMalformed: true);
-        if ($tuple->isUnresolved()) {
-            return false;
-        }
-
-        return OwnerContext::withOwner($tuple->toOwnerModel(), fn (): bool => $this->reservations->isOpen($conversionId));
-    }
-
-    private function handle(PackageEventRegistration $registration, string $reason): ?AffiliateConversion
-    {
-        $orderId = $registration->external_order_id;
-
-        if (! is_string($orderId) || $orderId === '') {
-            return null;
-        }
-
-        $externalReference = sprintf('ticket:%s:registration:%s', $orderId, $registration->getKey());
-
-        // Registration UUIDs are globally unique. This exact-key read is
-        // followed by order/registration snapshot checks and owner-scoped
-        // reversal; it does not expose a tenant-wide conversion query.
-        $conversion = AffiliateConversion::query()
-            ->withoutOwnerScope()
-            ->where('external_reference', $externalReference)
-            ->where('conversion_type', 'purchase')
-            ->first();
-
-        if (! $conversion instanceof AffiliateConversion
-            || (string) data_get($conversion->metadata ?? [], 'order_id', '') !== $orderId
-            || (string) data_get($conversion->metadata ?? [], 'registration_id', '') !== (string) $registration->getKey()) {
-            return null;
-        }
-
-        $tuple = OwnerTupleParser::fromRow($conversion, OwnerTupleColumns::forModelClass(AffiliateConversion::class), allowMalformed: true);
-
-        if ($tuple->isUnresolved()) {
-            return null;
-        }
-
-        $owner = $tuple->toOwnerModel();
-
-        try {
-            /** @var AffiliateConversion $reversal */
-            $reversal = OwnerContext::withOwner(
-                $owner,
-                fn (): AffiliateConversion => $this->reverseAffiliateConversion->handle($conversion, $reason),
+        if ($result->deferredConversionId !== null && $result->orderId !== null) {
+            $this->effectReceipts->ensureTicketReversal(
+                effectKey: 'ticket-affiliate-reversal:'.hash('sha256', $result->deferredConversionId),
+                registrationId: $registrationId,
+                conversionId: $result->deferredConversionId,
+                orderId: $result->orderId,
+                reason: $reason,
             );
-
-            return $reversal;
-        } catch (OpenPayoutReservationException) {
-            $this->deferReversal($conversion, $registration, $reason);
-
-            return null;
         }
+
+        return $result->reversalId;
     }
 
-    private function deferReversal(
-        AffiliateConversion $conversion,
-        PackageEventRegistration $registration,
-        string $reason,
-    ): void {
-        $conversionId = (string) $conversion->getKey();
-
-        $this->effectReceipts->ensureTicketReversal(
-            effectKey: 'ticket-affiliate-reversal:'.hash('sha256', $conversionId),
-            registrationId: (string) $registration->getKey(),
-            conversionId: $conversionId,
-            orderId: (string) $registration->external_order_id,
-            reason: $reason,
-        );
+    public function reverseDeferred(string $registrationId, string $conversionId, string $orderId, string $reason): TicketCommissionReversalResult
+    {
+        return $this->reversal->reverseDeferred($registrationId, $conversionId, $orderId, $reason);
     }
 }

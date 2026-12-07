@@ -48,41 +48,17 @@ it('keeps extracted domain resources under package ownership', function (): void
     }
 });
 
-it('keeps member share readers and account lifecycle free from raw owner scope bypasses', function (): void {
-    $root = dirname(__DIR__, 3).'/app/Features/ShareTracking';
-    $files = [
-        'Actions/AccountLifecycle/ManageShareTrackingAccountLifecycleAction.php',
-        'Actions/GuestClaims/ClaimGuestProfileAction.php',
-        'Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php',
-        'EntryPoints/Http/ShareAnalyticsController.php',
-        'EntryPoints/Http/ShareRedirectController.php',
-        'EntryPoints/Livewire/Pages/DakwahLinkShow.php',
-        'Integrations/Auth/AffiliateSignupAttributionSourceResolver.php',
-        'Queries/GuestClaimLookup.php',
-        'Queries/DatabaseMarkedShareAffiliateIds.php',
-        'Queries/ShareMetricReader.php',
-        'Services/Analytics/AdminShareAnalyticsService.php',
-        'Services/ShareCohortAuthority.php',
-        'Services/Analytics/AffiliatesShareTrackingAnalyticsService.php',
-        'Services/AffiliatesShareTrackingService.php',
-        'Services/CommittedShareSignalProducer.php',
-        'Services/ShareProfileScope.php',
-        'Services/ShareTrackingAnalyticsService.php',
-    ];
-
-    foreach ($files as $file) {
-        expect(hasRawShareOwnerScopeBypass(file_get_contents($root.'/'.$file)))->toBeFalse();
-    }
-});
-
-it('keeps every host Rewards PHP source free from raw owner scope bypasses', function (): void {
-    $root = dirname(__DIR__, 3).'/app/Features/Rewards';
-    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+it('keeps every host ShareTracking and Rewards PHP source free from raw owner scope bypasses', function (): void {
+    $root = dirname(__DIR__, 3).'/app/Features';
     $violations = [];
 
-    foreach ($files as $file) {
-        if ($file->getExtension() === 'php' && hasRawShareOwnerScopeBypass(file_get_contents($file->getPathname()))) {
-            $violations[] = $file->getPathname();
+    foreach (['ShareTracking', 'Rewards'] as $feature) {
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$feature, FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            if ($file->getExtension() === 'php' && hasRawShareOwnerScopeBypass(file_get_contents($file->getPathname()))) {
+                $violations[] = $file->getPathname();
+            }
         }
     }
 

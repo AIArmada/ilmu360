@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Submission;
 
 use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventTimeExpressionWrite;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
-use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
-use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
+use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction;
+use AIArmada\Events\Features\Venues\Api\EventLocationSelection;
 use AIArmada\Events\Platform\EventContentNormalizer;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
@@ -20,7 +22,9 @@ use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Support\EventModel;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\HardcodedPrayerFallback;
+use BackedEnum;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Support\Str;
 
 final readonly class PersistOccurrenceSubmissionAction
@@ -31,6 +35,9 @@ final readonly class PersistOccurrenceSubmissionAction
         private SyncEventLanguagesAction $syncLanguages,
         private EventContentNormalizer $contentNormalizer,
         private SubmissionRelationSync $relationSync,
+        private SyncEventTimeExpressionAction $timeExpressions,
+        private SyncEventScopeContentAction $content,
+        private SyncEventLocationsAction $locations,
     ) {}
 
     /**
@@ -61,7 +68,7 @@ final readonly class PersistOccurrenceSubmissionAction
             'title' => $state['title'],
             'slug' => $this->uniqueOccurrenceSlug($event, $submission),
             'starts_at' => CarbonImmutable::createFromInterface($submission->startsAt)->setTimezone('UTC'),
-            'ends_at' => $submission->endsAt instanceof \DateTimeInterface
+            'ends_at' => $submission->endsAt instanceof DateTimeInterface
                 ? CarbonImmutable::createFromInterface($submission->endsAt)->setTimezone('UTC')
                 : null,
             'timezone' => $submission->timezone,
@@ -137,50 +144,30 @@ final readonly class PersistOccurrenceSubmissionAction
         ValidatedEventSubmission $submission,
     ): void {
         $state = $submission->state;
-        $scope = [
-            'event_id' => $event->getKey(),
-            'event_occurrence_id' => $occurrence->getKey(),
-            'event_session_id' => null,
-        ];
+
+        $links = [];
 
         foreach (['event_url' => 'external', 'live_url' => 'streaming', 'recording_url' => 'recording'] as $field => $type) {
-            if (filled($state[$field] ?? null)) {
-                $occurrence->links()->create($scope + [
-                    'link_type' => $type,
-                    'url' => $state[$field],
-                    'visibility' => 'public',
-                ]);
-            }
+            $value = $state[$field] ?? null;
+            $links[$type] = filled($value) ? (string) $value : null;
         }
 
-        $occurrence->audiences()->create($scope + [
-            'audience_type' => 'gender',
-            'value' => $state['gender'] ?? EventGenderRestriction::All->value,
-        ]);
+        $this->content->handle(
+            $occurrence,
+            links: $links,
+            audiences: [
+                'gender' => [(string) ($state['gender'] ?? EventGenderRestriction::All->value)],
+                'age_group' => array_values(array_unique(array_map(strval(...), $state['age_group'] ?? [EventAgeGroup::AllAges->value]))),
+                'religion' => ($state['is_muslim_only'] ?? false) ? ['muslim_only'] : [],
+            ],
+            writeChildFriendly: true,
+            childFriendly: (bool) ($state['children_allowed'] ?? true),
+        );
 
-        foreach ($state['age_group'] ?? [EventAgeGroup::AllAges->value] as $order => $ageGroup) {
-            $occurrence->audiences()->create($scope + [
-                'audience_type' => 'age_group',
-                'value' => $ageGroup,
-                'sort_order' => $order,
-            ]);
-        }
-
-        if ($state['is_muslim_only'] ?? false) {
-            $occurrence->audiences()->create($scope + [
-                'audience_type' => 'religion',
-                'value' => 'muslim_only',
-            ]);
-        }
-
-        $occurrence->audienceProfiles()->create($scope + [
-            'is_child_friendly' => $state['children_allowed'] ?? true,
-        ]);
-
-        $this->persistPrayerExpression($scope, $submission);
+        $this->persistPrayerExpression($occurrence, $submission);
 
         if (($state['event_format'] ?? EventFormat::InPerson->value) !== EventFormat::Online->value) {
-            $this->persistOccurrenceLocations($scope, $submission);
+            $this->persistOccurrenceLocations($occurrence, $submission);
         }
 
         $this->authoring->syncOccurrenceKeyPeople(
@@ -205,10 +192,7 @@ final readonly class PersistOccurrenceSubmissionAction
         $this->relationSync->syncOccurrenceReferences($event, $occurrence, $state['references'] ?? null);
     }
 
-    /**
-     * @param  array<string, mixed>  $scope
-     */
-    private function persistPrayerExpression(array $scope, ValidatedEventSubmission $submission): void
+    private function persistPrayerExpression(EventOccurrence $occurrence, ValidatedEventSubmission $submission): void
     {
         $prayerTime = $submission->prayerTime;
 
@@ -235,58 +219,37 @@ final readonly class PersistOccurrenceSubmissionAction
             ], static fn (mixed $value): bool => $value !== null),
         ];
 
-        EventTimeExpression::query()->create($scope + [
-            'time_mode' => 'prayer_relative',
-            'anchor_type' => 'prayer',
-            'anchor_code' => $submission->prayerReference,
-            'relation' => $offset < 0 ? 'before' : 'after',
-            'offset_minutes' => abs($offset),
-            'display_label' => $submission->prayerDisplayText,
-            'resolver_class' => (string) config('events.time_expressions.resolver'),
-            'metadata' => $expressionMetadata,
-            'resolved_starts_at' => $submission->startsAt,
-            'resolved_at' => now(),
-        ]);
+        $this->timeExpressions->handle($occurrence, 'prayer', new EventTimeExpressionWrite(
+            timeMode: 'prayer_relative',
+            anchorCode: $submission->prayerReference,
+            relation: $offset < 0 ? 'before' : 'after',
+            offsetMinutes: abs($offset),
+            displayLabel: $submission->prayerDisplayText,
+            resolverClass: (string) config('events.time_expressions.resolver'),
+            resolvedStartsAt: $submission->startsAt,
+            metadata: $expressionMetadata,
+        ));
     }
 
-    /**
-     * @param  array<string, mixed>  $scope
-     */
-    private function persistOccurrenceLocations(
-        array $scope,
-        ValidatedEventSubmission $submission,
-    ): void {
+    private function persistOccurrenceLocations(EventOccurrence $occurrence, ValidatedEventSubmission $submission): void
+    {
         $spaceIds = is_array($submission->state['space_ids'] ?? null)
-            ? array_values(array_filter($submission->state['space_ids'], is_string(...)))
+            ? array_values(array_unique(array_filter($submission->state['space_ids'], is_string(...))))
             : [];
         $institution = $submission->targetInstitutionId === null
             ? null
-            : EventModel::query('institution')->find($submission->targetInstitutionId);
-        $spaces = EventModel::query('space')->whereKey($spaceIds)->get(['id', 'name', 'space_type'])->keyBy('id');
-        $spaceTypeIds = VenueSpaceType::query()
-            ->whereIn('code', $spaces->pluck('space_type')->filter()->unique())
-            ->pluck('id', 'code');
-        $locationIds = $spaceIds === [] ? [null] : $spaceIds;
+            : EventModel::query('institution')->findOrFail($submission->targetInstitutionId);
 
-        foreach ($locationIds as $order => $spaceId) {
-            $space = $spaces->get($spaceId);
-            EventLocation::query()->create($scope + [
-                'location_role' => $order === 0 ? 'primary' : 'additional',
-                'locationable_type' => $institution?->getMorphClass(),
-                'locationable_id' => $institution?->getKey(),
-                'venue_id' => $submission->targetVenueId,
-                'venue_space_id' => $spaceId,
-                'venue_space_type_id' => $space === null ? null : $spaceTypeIds->get($space->space_type),
-                'space_name_snapshot' => $space?->name,
-                'visibility' => 'public',
-                'status' => 'active',
-                'sort_order' => $order,
-            ]);
-        }
+        $selections = array_map(
+            static fn (?string $spaceId): EventLocationSelection => new EventLocationSelection($submission->targetVenueId, $spaceId),
+            $spaceIds === [] ? [null] : $spaceIds,
+        );
+
+        $this->locations->syncScope($occurrence, $selections, $institution);
     }
 
     private function enumValue(mixed $value): mixed
     {
-        return $value instanceof \BackedEnum ? $value->value : $value;
+        return $value instanceof BackedEnum ? $value->value : $value;
     }
 }

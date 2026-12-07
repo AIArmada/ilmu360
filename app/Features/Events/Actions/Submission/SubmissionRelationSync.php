@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Submission;
 
+use AIArmada\Events\Features\Catalog\Actions\SyncEventReferencesAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
-use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Events\Api\SubmissionValues;
 use App\Features\Events\Queries\PublicReferenceConstraint;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * Relation-mapping helpers shared by the new-event and session persistence
@@ -22,7 +23,10 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class SubmissionRelationSync
 {
-    public function __construct(private PublicReferenceConstraint $references) {}
+    public function __construct(
+        private PublicReferenceConstraint $references,
+        private SyncEventReferencesAction $referenceSync,
+    ) {}
 
     /** @param array<string, mixed> $state */
     public function assertCatalogSelectionsAreAvailable(array $state, string $validationKeyPrefix): void
@@ -73,103 +77,44 @@ final readonly class SubmissionRelationSync
         ])->all());
     }
 
-    /**
-     * Event references are owned here so the API media-only callback and the
-     * Livewire media-only callback share one writer. The pivot defaults
-     * (reference, book, public) apply; sort order preserves input order.
-     *
-     * @param  \App\Features\Events\Models\Event  $event
-     */
     public function syncEventReferences(PackageEvent $event, mixed $references): void
     {
-        if (! is_array($references)) {
-            return;
-        }
+        $ids = $this->referenceIds($references);
 
-        $ids = collect($references)
-            ->filter(fn (mixed $id): bool => is_string($id) && Str::isUuid($id))
-            ->unique()
-            ->values();
-
-        if ($ids->isEmpty()) {
-            return;
-        }
-
-        EventReference::query()
-            ->where('event_id', $event->getKey())
-            ->whereNull('event_occurrence_id')
-            ->whereNull('event_session_id')
-            ->delete();
-
-        foreach ($ids as $sort => $id) {
-            EventReference::query()->create([
-                'event_id' => $event->getKey(),
-                'event_occurrence_id' => null,
-                'event_session_id' => null,
-                'referenceable_type' => 'reference',
-                'referenceable_id' => $id,
-                'reference_type' => 'book',
-                'visibility' => 'public',
-                'sort_order' => $sort,
-            ]);
+        if ($ids !== []) {
+            $this->referenceSync->handle($event, 'reference', $ids, 'book', 'public');
         }
     }
 
-    /**
-     * Session references mirror the event pivot defaults
-     * (reference/Reference, book, public) on session-scoped rows.
-     */
     public function syncSessionReferences(PackageEvent $event, EventOccurrence $occurrence, EventSession $session, mixed $references): void
     {
-        if (! is_array($references)) {
-            return;
+        if ((string) $session->event_id !== (string) $event->getKey() || (string) $session->event_occurrence_id !== (string) $occurrence->getKey()) {
+            throw new InvalidArgumentException('The session does not belong to the submitted event occurrence.');
         }
 
-        $ids = collect($references)
-            ->filter(fn (mixed $id): bool => is_string($id) && Str::isUuid($id))
-            ->unique()
-            ->values();
-
-        foreach ($ids as $sort => $id) {
-            EventReference::query()->create([
-                'event_id' => $event->getKey(),
-                'event_occurrence_id' => $occurrence->getKey(),
-                'event_session_id' => $session->getKey(),
-                'referenceable_type' => 'reference',
-                'referenceable_id' => $id,
-                'reference_type' => 'book',
-                'visibility' => 'public',
-                'sort_order' => $sort,
-            ]);
+        if (is_array($references)) {
+            $this->referenceSync->handle($session, 'reference', $this->referenceIds($references), 'book', 'public');
         }
     }
 
-    /**
-     * Occurrence references mirror the existing event and session reference
-     * defaults while keeping each contribution scoped to its submitted date.
-     */
     public function syncOccurrenceReferences(PackageEvent $event, EventOccurrence $occurrence, mixed $references): void
     {
+        if ((string) $occurrence->event_id !== (string) $event->getKey()) {
+            throw new InvalidArgumentException('The occurrence does not belong to the submitted event.');
+        }
+
+        if (is_array($references)) {
+            $this->referenceSync->handle($occurrence, 'reference', $this->referenceIds($references), 'book', 'public');
+        }
+    }
+
+    /** @return list<string> */
+    private function referenceIds(mixed $references): array
+    {
         if (! is_array($references)) {
-            return;
+            return [];
         }
 
-        $ids = collect($references)
-            ->filter(fn (mixed $id): bool => is_string($id) && Str::isUuid($id))
-            ->unique()
-            ->values();
-
-        foreach ($ids as $sort => $id) {
-            EventReference::query()->create([
-                'event_id' => $event->getKey(),
-                'event_occurrence_id' => $occurrence->getKey(),
-                'event_session_id' => null,
-                'referenceable_type' => 'reference',
-                'referenceable_id' => $id,
-                'reference_type' => 'book',
-                'visibility' => 'public',
-                'sort_order' => $sort,
-            ]);
-        }
+        return array_values(array_unique(array_filter($references, static fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
     }
 }

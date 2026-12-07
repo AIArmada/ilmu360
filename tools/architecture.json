@@ -1,105 +1,96 @@
 {
-  "schema": 1,
-  "root_store_writers": {
-    "App\\Platform\\Documentation\\DocumentationSearchCacheStore": {
-      "adapter": "cache",
-      "resource": "store:infrastructure.documentation-search-cache",
-      "reason": "The platform documentation search cache stores immutable release-derived searchable text.",
-      "expires": "2027-06-30"
+    "schema": 1,
+    "root_store_writers": {
+        "App\\Platform\\Documentation\\DocumentationSearchCacheStore": {
+            "adapter": "cache",
+            "resource": "store:infrastructure.documentation-search-cache",
+            "reason": "The platform documentation search cache stores immutable release-derived searchable text.",
+            "expires": "2027-06-30"
+        },
+        "App\\Platform\\Media\\MediaUrlGenerator": {
+            "adapter": "cache",
+            "resource": "store:infrastructure.media-url-cache",
+            "reason": "The platform media URL generator caches infrastructure URL resolutions.",
+            "expires": "2027-06-30"
+        },
+        "App\\Platform\\ApiDocumentation\\ApiDocumentationDocumentResolver": {
+            "adapter": "cache",
+            "resource": "store:infrastructure.api-documentation-cache",
+            "reason": "The root API documentation resolver caches source-derived OpenAPI documents.",
+            "expires": "2027-06-30"
+        },
+        "App\\Platform\\Cache\\ManagedDiscoveryCache": {
+            "adapter": "cache",
+            "resource": "store:infrastructure.discovery-cache",
+            "reason": "The platform discovery cache manager stores versioned frontend discovery and catalog entries.",
+            "expires": "2027-06-30"
+        }
     },
-    "App\\Platform\\Media\\MediaUrlGenerator": {
-      "adapter": "cache",
-      "resource": "store:infrastructure.media-url-cache",
-      "reason": "The platform media URL generator caches infrastructure URL resolutions.",
-      "expires": "2027-06-30"
-    },
-    "App\\Platform\\ApiDocumentation\\ApiDocumentationDocumentResolver": {
-      "adapter": "cache",
-      "resource": "store:infrastructure.api-documentation-cache",
-      "reason": "The root API documentation resolver caches source-derived OpenAPI documents.",
-      "expires": "2027-06-30"
-    },
-    "App\\Platform\\Cache\\ManagedDiscoveryCache": {
-      "adapter": "cache",
-      "resource": "store:infrastructure.discovery-cache",
-      "reason": "The platform discovery cache manager stores versioned frontend discovery and catalog entries.",
-      "expires": "2027-06-30"
-    }
-  },
-  "exceptions": [
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Platform/Auditing/EloquentAuditRecorder.php",
-      "target": "table:unknown",
-      "model": "App\\Platform\\Auditing\\Models\\Audit",
-      "reason": "Owen's configured audits table and lifecycle remain package-owned; this exact Platform adapter records the Registration export audit through the canonical app Audit model.",
-      "owner": "Platform",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Registration/Actions/PrepareAdmissionCheckoutAction.php",
-      "target": "table:unknown",
-      "model": "AIArmada\\Checkout\\Models\\CheckoutSession",
-      "reason": "Registration stores its event-specific payment payload on the package CheckoutSession returned by the Checkout contract; Checkout owns the session table and exposes no update operation for this payload.",
-      "owner": "Registration",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Events/Actions/Submission/CompleteEventSubmissionWritesAction.php",
-      "target": "table:contact_methods",
-      "model": "AIArmada\\Contacting\\Features\\ContactMethods\\Models\\ContactMethod",
-      "relation": "contactMethods",
-      "relation_owner": "App\\Features\\Events\\Models\\EventSubmission",
-      "reason": "E2b records guest submitter contacts on the event submission through the Contacting package relation; Contacting remains the canonical owner.",
-      "owner": "Events",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Contributions/EntryPoints/Livewire/Pages/SuggestUpdate.php",
-      "target": "table:media",
-      "model": "Spatie\\MediaLibrary\\MediaCollections\\Models\\Media",
-      "reason": "Contribution suggestion media adoption uploads the staged file into the pending request collection and deletes the transfer row through the package Media model; Media Library owns the media table.",
-      "owner": "Contributions",
-      "expires": "2027-06-30",
-      "validated_by": "phpstan"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Identity/Persistence/EloquentAccountSettingsStore.php",
-      "target": "table:unknown",
-      "model": "Laravel\\Sanctum\\PersonalAccessToken",
-      "model_provider": "sanctum",
-      "relation": "tokens",
-      "relation_owner": "App\\Models\\User",
-      "reason": "Identity revokes an account-scoped Sanctum token through the canonical User relation; token storage remains Sanctum-owned.",
-      "owner": "Identity",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Identity/Persistence/EloquentAccountAccess.php",
-      "target": "table:users",
-      "model": "App\\Models\\User",
-      "reason": "Identity owns account lifecycle writes to the framework User model; the users table stays framework-owned and this exact persistence adapter is the only app writer.",
-      "owner": "Identity",
-      "expires": "2027-06-30"
-    },
-    {
-      "rule": "architecture.writeLocation",
-      "file": "app/Features/Identity/Persistence/EloquentAccountSettingsStore.php",
-      "target": "table:users",
-      "model": "App\\Models\\User",
-      "reason": "Identity owns account lifecycle writes to the framework User model; the users table stays framework-owned and this exact persistence adapter is the only app writer.",
-      "owner": "Identity",
-      "expires": "2027-06-30"
-    }
-  ],
-  "read_adapters": {},
-  "root_models": [
-    "app/Models/User.php",
-    "app/Models/PassportUser.php"
-  ]
+    "exceptions": [
+        {
+            "rule": "architecture.writeLocation",
+            "file": "app/Platform/Auditing/EloquentAuditRecorder.php",
+            "target": "table:unknown",
+            "model": "App\\Platform\\Auditing\\Models\\Audit",
+            "reason": "Owen's configured audits table and lifecycle remain package-owned; this exact Platform adapter records the Registration export audit through the canonical app Audit model.",
+            "owner": "Platform",
+            "expires": "2027-06-30"
+        },
+        {
+            "rule": "architecture.writeLocation",
+            "file": "app/Features/Events/Actions/Submission/CompleteEventSubmissionWritesAction.php",
+            "target": "table:contact_methods",
+            "model": "AIArmada\\Contacting\\Features\\ContactMethods\\Models\\ContactMethod",
+            "relation": "contactMethods",
+            "relation_owner": "App\\Features\\Events\\Models\\EventSubmission",
+            "reason": "E2b records guest submitter contacts on the event submission through the Contacting package relation; Contacting remains the canonical owner.",
+            "owner": "Events",
+            "expires": "2027-06-30"
+        },
+        {
+            "rule": "architecture.writeLocation",
+            "file": "app/Features/Contributions/EntryPoints/Livewire/Pages/SuggestUpdate.php",
+            "target": "table:media",
+            "model": "Spatie\\MediaLibrary\\MediaCollections\\Models\\Media",
+            "reason": "Contribution suggestion media adoption uploads the staged file into the pending request collection and deletes the transfer row through the package Media model; Media Library owns the media table.",
+            "owner": "Contributions",
+            "expires": "2027-06-30",
+            "validated_by": "phpstan"
+        },
+        {
+            "rule": "architecture.writeLocation",
+            "file": "app/Features/Identity/Persistence/EloquentAccountSettingsStore.php",
+            "target": "table:unknown",
+            "model": "Laravel\\Sanctum\\PersonalAccessToken",
+            "model_provider": "sanctum",
+            "relation": "tokens",
+            "relation_owner": "App\\Models\\User",
+            "reason": "Identity revokes an account-scoped Sanctum token through the canonical User relation; token storage remains Sanctum-owned.",
+            "owner": "Identity",
+            "expires": "2027-06-30"
+        },
+        {
+            "rule": "architecture.writeLocation",
+            "file": "app/Features/Identity/Persistence/EloquentAccountAccess.php",
+            "target": "table:users",
+            "model": "App\\Models\\User",
+            "reason": "Identity owns account lifecycle writes to the framework User model; the users table stays framework-owned and this exact persistence adapter is the only app writer.",
+            "owner": "Identity",
+            "expires": "2027-06-30"
+        },
+        {
+            "rule": "architecture.writeLocation",
+            "file": "app/Features/Identity/Persistence/EloquentAccountSettingsStore.php",
+            "target": "table:users",
+            "model": "App\\Models\\User",
+            "reason": "Identity owns account lifecycle writes to the framework User model; the users table stays framework-owned and this exact persistence adapter is the only app writer.",
+            "owner": "Identity",
+            "expires": "2027-06-30"
+        }
+    ],
+    "read_adapters": {},
+    "root_models": [
+        "app/Models/User.php",
+        "app/Models/PassportUser.php"
+    ]
 }
