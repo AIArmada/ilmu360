@@ -13,6 +13,7 @@ use App\Features\Events\Api\Data\PersonDashboardEventPage;
 use App\Features\Events\Api\Data\PlannerEventCard;
 use App\Features\Events\Api\EventCollections;
 use App\Features\Events\Api\EventDirectoryProjectionProvider;
+use App\Features\Events\Api\EventDirectorySqlColumn;
 use App\Features\Events\Api\EventDirectorySqlProjection;
 use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Api\EventScheduleFactSet;
@@ -402,9 +403,9 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
         return $this->homepageAndCollectionQueries->personDirectoryFacts($personIds);
     }
 
-    public function upcomingSpeakerPersonIds(): array
+    public function upcomingSpeakerPredicate(): EventDirectorySqlColumn
     {
-        return $this->homepageAndCollectionQueries->upcomingSpeakerPersonIds();
+        return $this->homepageAndCollectionQueries->upcomingSpeakerPredicate();
     }
 
     public function venueEventCounts(array $venueIds): array

@@ -281,12 +281,7 @@ interface EventScheduleReads
      */
     public function personDirectoryFacts(array $personIds): array;
 
-    /**
-     * Person ids with at least one upcoming public speaker occurrence.
-     *
-     * @return list<string>
-     */
-    public function upcomingSpeakerPersonIds(): array;
+    public function upcomingSpeakerPredicate(): EventDirectorySqlColumn;
 
     /**
      * Active public event counts keyed by default venue id.

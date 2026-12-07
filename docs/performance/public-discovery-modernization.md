@@ -335,7 +335,7 @@ This PR starts as a planning and handover commit. No implementation, benchmarks,
 | W0.4 Writer inventory, Octane and instrumentation | Pending | Canonical writer/scope inventory, request lifecycle and telemetry proof |
 | W1.1 Zero request-path health probes | Implemented; CI pending | Read-only fresh observation; console/scheduled producer; cold/expired/disabled/busted/store-failure tests. Full collection readiness and circuit breaker remain W5. |
 | W1.2 SQL sorting, fuzzy and nearby; delete unbounded PHP | Pending | Full criteria before pagination; sort/geo/search tests |
-| W1.3 All five surface query remediation | Pending | Query plans, location/reference/upcoming semantic tests |
+| W1.3 All five surface query remediation | In progress; CI pending | SQL reference-family aggregation and correlated upcoming-speaker predicate implemented; location and remaining query plans pending. |
 | W1.4 Counting and pagination | Implemented in part; CI pending | Removed window totals across five paginators; preserved exact totals, inferred from nonempty short pages, counted full/empty deep pages independently. Bounded deep-page/UX decision and measured performance pending. |
 | W1.5 Directory rank | Pending | Existing IDs, pivot/wrap and index benchmarks |
 | W2.1 Public/workspace assets | Pending | Browser matrix, preserved user features, JS/CSS payloads |
@@ -386,3 +386,8 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 
 - Removed `COUNT(*) OVER ()` from the five audited paginators. Their selection queries now have independent LIMIT/OFFSET and no window-total work; first-page empty and nonempty short pages infer exact totals at their selection snapshot. Full pages and empty deep pages use a separate scoped count without ordering. Existing length-aware pagination remains unchanged; no product-facing pagination contract changed. Renamed window-specific methods and removed hidden total attributes.
 - Updated existing query-shape regression assertions in `PublicDirectoryPerformanceTest`, `InstitutionDirectoryQueryTest`, and `VenueSearchAndDirectoryTest`, keeping existing numeric route query budgets and exact-total assertions. Separate count queries may observe concurrent mutations and may regress cold requests; benchmark validation is still required. No local test execution claimed.
+
+### Implementation update — directory facts and upcoming speakers
+
+- Reference-family cards now deduplicate by family/occurrence in SQL, rank the next event deterministically and return only one aggregate row per requested family. Reused a single bound JSONB family-map query for reference-family counts and card facts rather than expanding a UNION per reference. Preserved future-start, public-status and distinct-occurrence semantics; `ReferenceFamilyTest` now covers overlapping links and next-event identity. Existing reference-card tests remain.
+- Replaced the upcoming-speaker full ID list with an owner-provided immutable correlated EXISTS predicate via `EventScheduleReads`. Preserved existing future-start and public event/occurrence status predicates, and removed the superseded list method. Existing `PersonIndexTest` exercises upcoming, past and unlisted speakers. Further scope/visibility and benchmark verification pending.
