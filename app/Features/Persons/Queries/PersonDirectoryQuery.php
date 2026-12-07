@@ -124,26 +124,38 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly)) {
+            $query = $this->searchService->applyPublicSearch(
+                $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
+                $search,
+            );
+
+            if ($sort === 'name') {
+                return $this->attachUpcomingEventCountsToPaginator(
+                    $this->paginateQuery(
+                        $this->applySort($query, $sort),
+                        $page,
+                        ['path' => $requestUrl !== '' ? $requestUrl : $paginationMeta['path'], 'query' => $requestQuery],
+                        $perPage,
+                        appendQuery: false,
+                    ),
+                );
+            }
+
+            return $this->attachUpcomingEventCountsToPaginator(
+                $this->paginateQuery(
+                    $query->orderBy('persons.family_name')->orderBy('persons.name')->orderBy('persons.id'),
+                    $page,
+                    $paginationMeta,
+                    $perPage,
+                ),
+            );
+        }
+
         $matchingIds = $this->searchService->publicSearchIds($search);
 
         if ($matchingIds === []) {
             return $this->emptyPaginator($page, $paginationMeta, $perPage);
-        }
-
-        if ($sort === 'name') {
-            return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateQuery(
-                    $this->applySort(
-                        $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)
-                            ->whereIn('persons.id', $matchingIds),
-                        $sort,
-                    ),
-                    $page,
-                    ['path' => $requestUrl !== '' ? $requestUrl : $paginationMeta['path'], 'query' => $requestQuery],
-                    $perPage,
-                    appendQuery: false,
-                ),
-            );
         }
 
         return $this->orderedIdPaginator(
@@ -184,8 +196,18 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly)) {
+            $normalizedSearch = $this->searchService->normalizedSearch($search);
+            $candidateIds = $normalizedSearch === null ? [] : $this->searchService->scopedFuzzySearchIds(
+                $this->scopedPersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
+                $normalizedSearch,
+            );
+        } else {
+            $candidateIds = $this->searchService->publicFuzzySearchIds($search);
+        }
+
         return $this->orderedIdPaginator(
-            $this->searchService->publicFuzzySearchIds($search),
+            $candidateIds,
             $sort,
             $titleId,
             $languageId,
@@ -292,17 +314,7 @@ final readonly class PersonDirectoryQuery
 
         $positions = array_flip($orderedIds);
 
-        $scopedIds = $this->applyDirectoryFilters(
-            Person::query()
-                ->speakers()
-                ->whereIn('status', ['verified', 'pending']),
-            $titleId,
-            $languageId,
-            $stateId,
-            $upcomingOnly,
-            $followedOnly,
-            $followingPersonIds,
-        )
+        $scopedIds = $this->scopedPersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)
             ->whereIn('persons.id', $orderedIds)
             ->pluck('persons.id')
             ->map(static fn (mixed $id): string => (string) $id)
@@ -337,17 +349,7 @@ final readonly class PersonDirectoryQuery
         bool $followedOnly,
         array $followingPersonIds,
     ): Builder {
-        return $this->applyDirectoryFilters(
-            Person::query()
-                ->speakers()
-                ->whereIn('status', ['verified', 'pending']),
-            $titleId,
-            $languageId,
-            $stateId,
-            $upcomingOnly,
-            $followedOnly,
-            $followingPersonIds,
-        )->select(['persons.id', 'persons.name', 'persons.middle_name', 'persons.family_name', 'persons.gender', 'persons.slug', 'persons.status', 'persons.speaker_status', 'persons.is_featured', 'persons.order_column', 'persons.nationality_country_id', 'persons.published_at', 'persons.verified_at', 'persons.verified_by', 'persons.allow_public_event_submission', 'persons.public_submission_locked_at', 'persons.public_submission_locked_by'])->with([
+        return $this->scopedPersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)->select(['persons.id', 'persons.name', 'persons.middle_name', 'persons.family_name', 'persons.gender', 'persons.slug', 'persons.status', 'persons.speaker_status', 'persons.is_featured', 'persons.order_column', 'persons.nationality_country_id', 'persons.published_at', 'persons.verified_at', 'persons.verified_by', 'persons.allow_public_event_submission', 'persons.public_submission_locked_at', 'persons.public_submission_locked_by'])->with([
             'media' => static function (MorphMany $relation): void {
                 $relation->where('collection_name', 'profile');
             },
@@ -360,6 +362,36 @@ final readonly class PersonDirectoryQuery
                     ->with('title.category');
             },
         ]);
+    }
+
+    private function requiresScopedSearch(?string $sort, ?string $titleId, ?string $languageId, ?string $stateId, bool $upcomingOnly, bool $followedOnly): bool
+    {
+        return $sort === 'name' || $titleId !== null || $languageId !== null || $stateId !== null || $upcomingOnly || $followedOnly;
+    }
+
+    /**
+     * @param  list<string>  $followingPersonIds
+     * @return Builder<Person>
+     */
+    private function scopedPersonsQuery(
+        ?string $titleId,
+        ?string $languageId,
+        ?string $stateId,
+        bool $upcomingOnly,
+        bool $followedOnly,
+        array $followingPersonIds,
+    ): Builder {
+        return $this->applyDirectoryFilters(
+            Person::query()
+                ->speakers()
+                ->whereIn('status', ['verified', 'pending']),
+            $titleId,
+            $languageId,
+            $stateId,
+            $upcomingOnly,
+            $followedOnly,
+            $followingPersonIds,
+        );
     }
 
     /**

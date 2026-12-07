@@ -65,6 +65,21 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
 
     /**
      * @param  Builder<Person>  $query
+     * @return Builder<Person>
+     */
+    public function applyPublicSearch(Builder $query, string $search): Builder
+    {
+        $normalizedSearch = $this->normalizedSearch($search);
+
+        if ($normalizedSearch === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $this->applyIndexedSearchWithLocalIndex($query, $normalizedSearch);
+    }
+
+    /**
+     * @param  Builder<Person>  $query
      * @return list<string>
      */
     public function scopedSearchIds(Builder $query, string $search): array
@@ -242,7 +257,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
      * @param  Builder<Person>  $query
      * @return list<string>
      */
-    private function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
         $model = $query->getModel();
         $keyColumn = $model->qualifyColumn($model->getKeyName());

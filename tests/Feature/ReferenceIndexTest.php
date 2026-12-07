@@ -370,3 +370,24 @@ it('scrolls reference pagination to the results region', function () {
         ->assertSuccessful()
         ->assertSee('const targetSelector = &#039;#reference-results&#039;;', false);
 });
+
+it('keeps the followed reference scope during typo tolerant search', function () {
+    $user = User::factory()->create();
+    $followed = Reference::factory()->create([
+        'title' => 'Bulugh al-Maram',
+        'status' => 'verified',
+    ]);
+    Reference::factory()->create([
+        'title' => 'Bulugh al-Maram Other Edition',
+        'status' => 'verified',
+    ]);
+
+    $user->follow($followed);
+
+    Livewire::actingAs($user)
+        ->test('pages.references.index')
+        ->set('followed_only', true)
+        ->set('search', 'Bulugh al Mram')
+        ->assertSee('Bulugh al-Maram')
+        ->assertDontSee('Bulugh al-Maram Other Edition');
+});

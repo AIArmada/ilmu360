@@ -156,3 +156,22 @@ it('retains fuzzy venue matches beyond the configured search batch size', functi
 
     expect($ids)->toBe($venues->pluck('id')->sort()->values()->all());
 });
+
+it('applies venue type before fuzzy candidate scoring', function (): void {
+    $venue = Venue::factory()->create([
+        'name' => 'Dewan Riyadhus Solihin',
+        'venue_type' => VenueType::Dewan,
+        'status' => 'verified',
+    ]);
+
+    $result = app(VenueDirectoryQuery::class)->paginate(
+        search: 'Riyadhsu',
+        countryId: null,
+        stateId: null,
+        venueType: VenueType::Dewan->value,
+        page: 1,
+    );
+
+    expect($result->total())->toBe(1)
+        ->and($result->items()[0]->getKey())->toBe($venue->getKey());
+});

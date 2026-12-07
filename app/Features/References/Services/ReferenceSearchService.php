@@ -61,6 +61,21 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
     /**
      * @param  Builder<Reference>  $query
+     * @return Builder<Reference>
+     */
+    public function applyPublicSearch(Builder $query, string $search): Builder
+    {
+        $normalizedSearch = $this->normalizedSearch($search);
+
+        if ($normalizedSearch === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $this->applyDatabaseSearch($query, $normalizedSearch);
+    }
+
+    /**
+     * @param  Builder<Reference>  $query
      * @return list<string>
      */
     public function scopedSearchIds(Builder $query, string $search): array
@@ -242,7 +257,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      * @param  Builder<Reference>  $query
      * @return list<string>
      */
-    private function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
         $model = $query->getModel();
 

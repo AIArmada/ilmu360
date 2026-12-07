@@ -174,8 +174,15 @@ final readonly class VenueDirectoryQuery
         ?array $bounds = null,
         ?string $polygon = null,
     ): LengthAwarePaginator {
+        $candidateIds = $this->hasScopedFilters($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $bounds, $polygon)
+            ? $this->searchService->scopedFuzzySearchIds(
+                $this->scopedVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon),
+                $search,
+            )
+            : $this->searchService->publicFuzzySearchIds($search);
+
         $orderedIds = $this->filterSearchIdsToCurrentScope(
-            $this->searchService->publicFuzzySearchIds($search),
+            $candidateIds,
             $countryId,
             $stateId,
             $areas,

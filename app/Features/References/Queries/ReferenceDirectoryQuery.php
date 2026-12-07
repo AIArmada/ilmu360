@@ -89,6 +89,15 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($followedOnly) {
+            $query = $this->searchService->applyPublicSearch(
+                $this->baseReferencesQuery(includeParts: true, followedOnly: true, followingReferenceIds: $followingReferenceIds),
+                $search,
+            )->orderBy('references.title')->orderBy('references.id');
+
+            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        }
+
         $matchingIds = $this->filterSearchIdsToCurrentScope(
             $this->searchService->publicSearchIds($search),
             $followedOnly,
@@ -122,8 +131,18 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($followedOnly) {
+            $normalizedSearch = $this->searchService->normalizedSearch($search);
+            $candidateIds = $normalizedSearch === null ? [] : $this->searchService->scopedFuzzySearchIds(
+                $this->applyFollowedOnlyFilter(Reference::query()->active(), true, $followingReferenceIds),
+                $normalizedSearch,
+            );
+        } else {
+            $candidateIds = $this->searchService->publicFuzzySearchIds($search);
+        }
+
         $orderedIds = $this->filterSearchIdsToCurrentScope(
-            $this->searchService->publicFuzzySearchIds($search),
+            $candidateIds,
             $followedOnly,
             $followingReferenceIds,
         );

@@ -95,16 +95,25 @@ class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
             return [];
         }
 
-        return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            $rows = Venue::query()
-                ->active()
-                ->where('status', 'verified')
-                ->select(['id', 'name', 'slug'])
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
+        return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
+            Venue::query()->active()->where('status', 'verified'),
+            $normalizedSearch,
+        ));
+    }
 
-            return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-        });
+    /**
+     * @param  Builder<Venue>  $query
+     * @return list<string>
+     */
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
+    {
+        $rows = (clone $query)
+            ->reorder()
+            ->select(['venues.id', 'venues.name', 'venues.slug'])
+            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
+            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
+
+        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
     }
 
     public function bustPublicSearchCache(): void

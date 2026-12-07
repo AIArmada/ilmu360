@@ -1086,3 +1086,26 @@ it('scrolls person pagination to the results region', function () {
         ->assertSuccessful()
         ->assertSee('const targetSelector = &#039;#person-results&#039;;', false);
 });
+
+it('keeps the followed speaker scope during typo tolerant search', function () {
+    $user = User::factory()->create();
+    $followed = Person::factory()->create([
+        'name' => 'Ahmad Fauzi',
+        'status' => 'verified',
+    ]);
+    $other = Person::factory()->create([
+        'name' => 'Ahmad Hafiz',
+        'status' => 'verified',
+    ]);
+
+    $user->follow($followed);
+    app(PersonSearchService::class)->syncPersonRecord($followed);
+    app(PersonSearchService::class)->syncPersonRecord($other);
+
+    Livewire::actingAs($user)
+        ->test('pages.persons.index')
+        ->set('followed_only', true)
+        ->set('search', 'Ahmda')
+        ->assertSee('Ahmad Fauzi')
+        ->assertDontSee('Ahmad Hafiz');
+});
