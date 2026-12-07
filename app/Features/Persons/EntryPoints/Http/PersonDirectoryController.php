@@ -192,16 +192,16 @@ final class PersonDirectoryController extends FrontendController
             404,
         );
 
-        $otherRoleUpcomingPerPage = max(1, min($request->integer('other_role_upcoming_per_page', 6), 50));
+        $otherRoleUpcomingPerPage = clamp($request->integer('other_role_upcoming_per_page', 6), 1, 50);
         $otherRoleUpcoming = $this->eventCollections->personParticipations((string) $record->id, past: false, perPage: $otherRoleUpcomingPerPage, now: $now);
 
-        $otherRolePastPerPage = max(1, min($request->integer('other_role_past_per_page', 6), 50));
+        $otherRolePastPerPage = clamp($request->integer('other_role_past_per_page', 6), 1, 50);
         $otherRolePast = $this->eventCollections->personParticipations((string) $record->id, past: true, perPage: $otherRolePastPerPage, now: $now);
 
-        $upcomingPerPage = max(1, min($request->integer('upcoming_per_page', 10), 50));
+        $upcomingPerPage = clamp($request->integer('upcoming_per_page', 10), 1, 50);
         $upcomingEvents = $this->eventCollections->forPerson((string) $record->id, past: false, perPage: $upcomingPerPage, now: $now);
 
-        $pastPerPage = max(1, min($request->integer('past_per_page', 10), 50));
+        $pastPerPage = clamp($request->integer('past_per_page', 10), 1, 50);
         $pastEvents = $this->eventCollections->forPerson((string) $record->id, past: true, perPage: $pastPerPage, now: $now);
 
         return response()->json([

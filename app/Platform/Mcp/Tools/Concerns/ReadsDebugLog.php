@@ -46,7 +46,7 @@ trait ReadsDebugLog
             return $result;
         }
 
-        $limit = $all ? self::MAX_LINES : min(self::MAX_LINES, max(1, $lines));
+        $limit = $all ? self::MAX_LINES : clamp($lines, 1, self::MAX_LINES);
         /** @var SplQueue<string> $recent */
         $recent = new SplQueue;
         $retainedBytes = 0;

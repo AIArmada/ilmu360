@@ -13,7 +13,11 @@ current_version() {
     "$BINARY" version 2>/dev/null | sed -n 's/^FrankenPHP v\([0-9][0-9.]*\).*/\1/p'
 }
 
-if [ "$(current_version || true)" = "$VERSION" ]; then
+verify_php_runtime() {
+    "$1" version | grep -Eq 'PHP 8\.6\.[0-9]+'
+}
+
+if [ "$(current_version || true)" = "$VERSION" ] && verify_php_runtime "$BINARY"; then
     echo "FrankenPHP v${VERSION} is installed."
     exit 0
 fi
@@ -56,6 +60,10 @@ if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
 fi
 
 chmod 0755 "$TMP"
+if ! verify_php_runtime "$TMP"; then
+    echo "Pinned FrankenPHP must embed PHP 8.6." >&2
+    exit 1
+fi
 mv "$TMP" "$BINARY"
 trap - EXIT INT TERM
 

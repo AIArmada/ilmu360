@@ -171,10 +171,10 @@ final class ReferenceDirectoryController extends FrontendController
             ? $this->referenceQueries->familyReferenceIds((string) $record->getKey())
             : $this->referenceQueries->defaultEventReferenceIds((string) $record->getKey());
 
-        $upcomingPerPage = max(1, min($request->integer('upcoming_per_page', 10), 50));
+        $upcomingPerPage = clamp($request->integer('upcoming_per_page', 10), 1, 50);
         $upcomingEvents = $this->eventCollections->forReferences($referenceEventIds, past: false, perPage: $upcomingPerPage, now: $now);
 
-        $pastPerPage = max(1, min($request->integer('past_per_page', 10), 50));
+        $pastPerPage = clamp($request->integer('past_per_page', 10), 1, 50);
         $pastEvents = $this->eventCollections->forReferences($referenceEventIds, past: true, perPage: $pastPerPage, now: $now);
 
         return response()->json([

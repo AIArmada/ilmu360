@@ -37,7 +37,7 @@ final readonly class DispatchShareEffectReceiptsAction implements PendingShareEf
 
     public function dispatch(int $limit = 50, ?string $workerId = null): int
     {
-        $limit = max(1, min($limit, 200));
+        $limit = clamp($limit, 1, 200);
         $workerId ??= 'dispatch-'.gethostname().'-'.getmypid();
         $processed = 0;
 

@@ -68,7 +68,7 @@ final readonly class CommittedShareSignalProducer
     /** @return array{recovered: int, failed: int} */
     public function recoverMissing(int $limit = 25): array
     {
-        $limit = max(1, min($limit, 100));
+        $limit = clamp($limit, 1, 100);
         $property = TrackedProperty::query()->globalOnly()
             ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
             ->first();

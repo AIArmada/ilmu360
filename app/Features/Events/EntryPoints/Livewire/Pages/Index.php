@@ -1901,7 +1901,7 @@ class Index extends Component implements HasForms
             'has_end_time' => $this->normalizeNullableBoolean($this->has_end_time),
             'lat' => filled($this->lat) ? $this->lat : null,
             'lng' => filled($this->lng) ? $this->lng : null,
-            'radius_km' => max(1, min(1000, $this->radius_km)),
+            'radius_km' => clamp($this->radius_km, 1, 1000),
             'sort' => in_array($this->sort, ['time', 'relevance', 'popular', 'distance'], true) ? $this->sort : $defaults['sort'],
         ];
     }
@@ -2044,7 +2044,7 @@ class Index extends Component implements HasForms
             'has_end_time' => $this->normalizeNullableBoolean($normalized['has_end_time'] ?? null),
             'lat' => filled($normalized['lat']) ? (string) $normalized['lat'] : null,
             'lng' => filled($normalized['lng']) ? (string) $normalized['lng'] : null,
-            'radius_km' => max(1, min(1000, (int) ($normalized['radius_km'] ?? $defaults['radius_km']))),
+            'radius_km' => clamp((int) ($normalized['radius_km'] ?? $defaults['radius_km']), 1, 1000),
             'sort' => $sort,
         ];
     }

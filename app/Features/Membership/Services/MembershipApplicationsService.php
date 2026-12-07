@@ -75,8 +75,8 @@ final readonly class MembershipApplicationsService implements MembershipApplicat
             return ['items' => [], 'has_more' => false];
         }
 
-        $page = max(1, min($page, intdiv(PHP_INT_MAX, 100)));
-        $perPage = max(1, min(100, $perPage));
+        $page = clamp($page, 1, intdiv(PHP_INT_MAX, 100));
+        $perPage = clamp($perPage, 1, 100);
 
         return OwnerContext::withOwner(null, function () use ($accountId, $page, $perPage, $status, $search): array {
             $applications = $this->query()

@@ -9,7 +9,7 @@
     ],
     "license": "MIT",
     "require": {
-        "php": "^8.5",
+        "php": "^8.6",
         "aiarmada/addressing": "dev-main",
         "aiarmada/affiliates": "dev-main",
         "aiarmada/authz": "dev-main",

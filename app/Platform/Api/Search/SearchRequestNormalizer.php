@@ -152,7 +152,7 @@ class SearchRequestNormalizer
 
     public function normalizedRadiusKm(Request $request): int
     {
-        return max(1, min($request->integer('radius_km', 15), 100));
+        return clamp($request->integer('radius_km', 15), 1, 100);
     }
 
     public function normalizedInt(mixed $value): ?int

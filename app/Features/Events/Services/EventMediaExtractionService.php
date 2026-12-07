@@ -110,7 +110,7 @@ final readonly class EventMediaExtractionService implements EventMediaExtraction
                     attachments: [$attachment],
                     provider: $resolvedProvider,
                     model: $resolvedModel,
-                    timeout: max(1, min(120, (int) config('ai.features.event_media_extraction.timeout_seconds', 60))),
+                    timeout: clamp((int) config('ai.features.event_media_extraction.timeout_seconds', 60), 1, 120),
                 ),
             );
 
