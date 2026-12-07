@@ -412,26 +412,26 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         $visits = $this->visitTouchpointsQueryForLink($user, $link->id, $affiliateIds)
             ->where('touched_at', '>=', $fromUtc)
             ->toBase()
-            ->selectRaw('timezone(?, touched_at)::date as local_day, COUNT(*) as total', [$tz->getName()])
-            ->groupBy('local_day')
-            ->pluck('total', 'local_day');
+            ->selectRaw("timezone(?, touched_at)::date AS local_day, 'visit' AS kind, NULL::text AS conversion_type, COUNT(*) AS total", [$tz->getName()])
+            ->groupBy('local_day');
 
         $outcomes = $this->conversionsQueryForLink($user, $link->id, $affiliateIds)
             ->where('occurred_at', '>=', $fromUtc)
             ->toBase()
-            ->selectRaw('timezone(?, occurred_at)::date as local_day, conversion_type, COUNT(*) as total', [$tz->getName()])
-            ->groupBy('local_day', 'conversion_type')
-            ->get()
-            ->groupBy('local_day');
+            ->selectRaw("timezone(?, occurred_at)::date AS local_day, 'conversion' AS kind, conversion_type, COUNT(*) AS total", [$tz->getName()])
+            ->groupBy('local_day', 'conversion_type');
+
+        $dailyRows = $visits->unionAll($outcomes)->get()->groupBy('local_day');
 
         return collect(range(0, max($days - 1, 0)))
-            ->map(function (int $offset) use ($fromDate, $visits, $outcomes): array {
+            ->map(function (int $offset) use ($fromDate, $dailyRows): array {
                 $date = $fromDate->copy()->addDays($offset)->toDateString();
-                $dailyOutcomes = $outcomes->get($date, collect())->pluck('total', 'conversion_type');
+                $rows = $dailyRows->get($date, collect());
+                $dailyOutcomes = $rows->where('kind', 'conversion')->pluck('total', 'conversion_type');
 
                 return [
                     'date' => $date,
-                    'visits' => (int) $visits->get($date, 0),
+                    'visits' => (int) $rows->where('kind', 'visit')->sum('total'),
                     'outcomes' => (int) $dailyOutcomes->sum(),
                     'signups' => (int) $dailyOutcomes->get('signup', 0),
                     'event_registrations' => (int) $dailyOutcomes->get('event_registration', 0),
@@ -556,9 +556,24 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ];
         }
 
-        $firstSeen = $this->landingAttributionsQueryForLink($user, $link->id, $affiliateIds)->min('first_seen_at');
-        $lastVisit = $this->visitTouchpointsQueryForLink($user, $link->id, $affiliateIds)->max('touched_at');
-        $lastOutcome = $this->conversionsQueryForLink($user, $link->id, $affiliateIds)->max('occurred_at');
+        $window = (new AffiliateTouchpoint)->getConnection()->query()
+            ->selectSub(
+                $this->landingAttributionsQueryForLink($user, $link->id, $affiliateIds)->toBase()->selectRaw('MIN(first_seen_at)'),
+                'first_seen_at',
+            )
+            ->selectSub(
+                $this->visitTouchpointsQueryForLink($user, $link->id, $affiliateIds)->toBase()->selectRaw('MAX(touched_at)'),
+                'last_visit_at',
+            )
+            ->selectSub(
+                $this->conversionsQueryForLink($user, $link->id, $affiliateIds)->toBase()->selectRaw('MAX(occurred_at)'),
+                'last_outcome_at',
+            )
+            ->first();
+
+        $firstSeen = $window->first_seen_at ?? null;
+        $lastVisit = $window->last_visit_at ?? null;
+        $lastOutcome = $window->last_outcome_at ?? null;
         $latestActivity = collect([
             $this->asCarbon($firstSeen),
             $this->asCarbon($lastVisit),
