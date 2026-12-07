@@ -3,14 +3,17 @@
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\PageViewsReport;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\SignalsDashboard;
 use AIArmada\FilamentSignals\FilamentSignalsPlugin;
+use App\Platform\Cache\ResetDiscoveryCacheMemo;
 use App\Platform\Media\AuditedMediaObserver;
 use App\Platform\Time\ResetPresentationTimeState;
 use App\Providers\Filament\AdminPanelProvider;
+use App\Shared\Cache\DiscoveryCache;
 use Filament\Panel;
 use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Carbon;
 use Laravel\Octane\Contracts\OperationTerminated;
+use Laravel\Octane\Events\RequestTerminated;
 use Laravel\Octane\Listeners\CollectGarbage;
 use Laravel\Octane\Listeners\DisconnectFromDatabases;
 
@@ -75,4 +78,14 @@ it('resets mutable timezone and Carbon locale between worker operations', functi
         FilamentTimezone::set();
         Carbon::setLocale((string) config('app.locale'));
     }
+});
+
+it('clears the discovery generation memo at request termination', function (): void {
+    expect(config('octane.listeners.'.RequestTerminated::class))->toContain(ResetDiscoveryCacheMemo::class);
+
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldReceive('resetRequestMemo')->once();
+    app()->instance(DiscoveryCache::class, $cache);
+
+    app(ResetDiscoveryCacheMemo::class)->handle();
 });

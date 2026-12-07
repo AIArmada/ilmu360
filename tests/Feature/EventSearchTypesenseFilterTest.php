@@ -417,3 +417,11 @@ test('canonical event criteria enforce public search and pagination bounds', fun
         ->and($criteria->radiusKm)->toBe(1000.0)
         ->and(fn () => $factory->fromSearch(str_repeat('a', 256), [], 12, 'time'))->toThrow(ValidationException::class);
 });
+
+test('bounds selected facets without truncating internal matching ids', function () {
+    $factory = new EventDiscoveryCriteriaFactory;
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 51));
+
+    expect(fn () => $factory->fromSearch(null, ['person_ids' => $ids], 12, 'time'))->toThrow(ValidationException::class)
+        ->and($factory->fromSearch(null, ['matching_event_id' => $ids], 12, 'time')->filters['matching_event_id'])->toBe($ids);
+});

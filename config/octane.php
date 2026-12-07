@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Platform\Cache\ResetDiscoveryCacheMemo;
 use App\Platform\Time\ResetPresentationTimeState;
 use Laravel\Octane\Contracts\OperationTerminated;
 use Laravel\Octane\Events\RequestHandled;
@@ -60,6 +61,7 @@ return [
         ],
 
         RequestTerminated::class => [
+            ResetDiscoveryCacheMemo::class,
             // FlushUploadedFiles::class,
         ],
 

@@ -494,3 +494,9 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 ### CI corrections after Wave 0/3 implementation
 
 Run [47935932355](https://github.com/AIArmada/ilmu360/actions/runs/47935932355) passed PHPStan and Commerce namespace checks but identified Rector/Pint issues, including outdated test-double signatures. Corrected the affected source and tests without suppressions or compatibility signatures. Reverification is required on the new head.
+
+### Implementation update — request isolation, filter admission and asset entry points
+
+- W0.4/W3: added the explicit Octane RequestTerminated listener for the scoped discovery generation memo, alongside existing scoped container cleanup. Added listener configuration and invocation regression coverage.
+- W1.1: capped explicit selected facet lists at 50, rejecting oversize input rather than changing its meaning through truncation. The internal matching-event ID restriction remains uncapped; it is not an external facet. The cap is a conservative application admission policy, not a measured performance threshold.
+- W2.1: public/auth CSS and workspace CSS now have separate Vite entry points. Both consume a single shared style source; only the workspace entry imports the Filament schema and compiled styles and scans vendor Filament views. Workspace import order is preserved, and public pages already using the public layout select the lighter entry. Majlis remains on the workspace entry until its actual Filament form dependency is removed. Vite build, rendered CSS equivalence, navigation across layouts, and measured byte reduction are outstanding; no browser or runtime success is claimed.

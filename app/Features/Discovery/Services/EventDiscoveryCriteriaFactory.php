@@ -39,6 +39,12 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             throw ValidationException::withMessages(['search' => 'Search must not exceed 255 characters.']);
         }
 
+        foreach (['area_assignments', 'person_ids', 'reference_ids', 'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids', 'domain_tag_ids', 'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'event_category_ids', 'language_codes', 'event_format', 'age_group', 'key_person_roles'] as $key) {
+            if (is_array($filters[$key] ?? null) && count($filters[$key]) > 50) {
+                throw ValidationException::withMessages([$key => 'Select no more than 50 filter values.']);
+            }
+        }
+
         $normalizedFilters = $this->normalizeFilters($filters);
         $normalizedText = $this->normalizeText($text);
         $startsAfter = $this->parseDate($normalizedFilters['starts_after'] ?? null, false);
