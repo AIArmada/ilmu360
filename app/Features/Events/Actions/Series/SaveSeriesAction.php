@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Series;
 
+use AIArmada\Events\Features\Catalog\Actions\SaveEventSeriesAction;
 use AIArmada\Events\Features\Catalog\Models\EventSeries;
 use App\Features\Events\Support\EventModel;
 use App\Platform\Media\MediaCollectionSync;
@@ -20,6 +21,7 @@ final readonly class SaveSeriesAction
 
     public function __construct(
         private MediaCollectionSync $mediaSyncService,
+        private SaveEventSeriesAction $seriesWriter,
     ) {}
 
     /**
@@ -41,7 +43,7 @@ final readonly class SaveSeriesAction
                 throw new RuntimeException('Expected a media-capable event series model.');
             }
 
-            $series->fill([
+            $attributes = [
                 'title' => $this->normalizeRequiredString($data['title'] ?? $series->title, 'Series'),
                 'slug' => $this->normalizeRequiredString($data['slug'] ?? $series->slug, 'slug'),
                 'description' => array_key_exists('description', $data)
@@ -54,11 +56,12 @@ final readonly class SaveSeriesAction
                 'status' => array_key_exists('status', $data)
                     ? (string) $data['status']
                     : ($creating ? 'active' : (string) $series->status),
-            ]);
+            ];
 
-            $this->ensureUniqueSlug($seriesClass, $series, (string) $series->slug);
-            if (! $series->save()) {
-                throw new RuntimeException('Event series save was vetoed.');
+            try {
+                $series = $this->seriesWriter->handle($series, $attributes);
+            } catch (ValidationException) {
+                throw ValidationException::withMessages(['slug' => __('The slug has already been taken.')]);
             }
 
             $this->syncLanguages($series, $data);
@@ -128,24 +131,6 @@ final readonly class SaveSeriesAction
             'gallery',
             replace: is_array($gallery),
         );
-    }
-
-    /**
-     * @param  class-string<EventSeries>  $seriesClass
-     */
-    private function ensureUniqueSlug(string $seriesClass, EventSeries $series, string $slug): void
-    {
-        $query = $seriesClass::query()->where('slug', $slug);
-
-        if ($series->exists) {
-            $query->whereKeyNot($series->getKey());
-        }
-
-        if ($query->exists()) {
-            throw ValidationException::withMessages([
-                'slug' => __('The slug has already been taken.'),
-            ]);
-        }
     }
 
     private function normalizeVisibility(mixed $value): string

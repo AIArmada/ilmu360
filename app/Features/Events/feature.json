@@ -21,16 +21,6 @@
             "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
             "App\\Features\\Events\\Persistence\\EventStatusWriter"
         ],
-        "table:event_series_items": [
-            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction"
-        ],
-        "table:event_series": [
-            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
-            "App\\Features\\Events\\Actions\\Series\\SaveSeriesAction"
-        ],
-        "table:event_series_rules": [
-            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction"
-        ],
         "table:event_classifications": [
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
@@ -118,6 +108,10 @@
         "table:event_audiences",
         "table:event_audience_profiles",
         "table:event_locations",
-        "table:event_references"
+        "table:event_references",
+        "table:event_terms",
+        "table:event_series",
+        "table:event_series_items",
+        "table:event_series_rules"
     ]
 }
