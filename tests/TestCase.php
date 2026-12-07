@@ -51,7 +51,16 @@ abstract class TestCase extends BaseTestCase
         // Rebuild when the reset mode or committed seed profile changes.
         $resetMode = $mode === null ? null : $mode.'|'.(isset($traits[SeedsTestBaseline::class]) ? 'seeded' : 'unseeded');
 
-        if ($resetMode !== null && $resetMode !== self::$databaseResetMode) {
+        if (
+            self::$databaseResetMode === null
+            && $workerDatabase !== null
+            && $mode === RefreshDatabase::class
+            && isset($traits[SeedsTestBaseline::class])
+            && ($_SERVER['ILMU360_CI_PREMIGRATED_SEEDED'] ?? null) === '1'
+        ) {
+            RefreshDatabaseState::$migrated = true;
+            self::$databaseResetMode = $resetMode;
+        } elseif ($resetMode !== null && $resetMode !== self::$databaseResetMode) {
             RefreshDatabaseState::$migrated = false;
             self::$databaseResetMode = $resetMode;
         }
