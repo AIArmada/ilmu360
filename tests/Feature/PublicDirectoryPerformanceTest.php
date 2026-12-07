@@ -293,7 +293,7 @@ it('pushes majlis occurrence pagination into SQL with independent totals and pag
     DB::disableQueryLog();
 
     $selection = $queries->filter(
-        static fn (string $query): bool => str_contains($query, 'from "event_occurrences" as "occ"')
+        static fn (string $query): bool => str_starts_with($query, 'select "occ"."event_id", "occ"."id" as "occurrence_id" from "event_occurrences" as "occ"')
             && str_contains($query, 'limit'),
     );
 

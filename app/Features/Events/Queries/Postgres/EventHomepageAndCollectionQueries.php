@@ -1334,7 +1334,7 @@ final readonly class EventHomepageAndCollectionQueries
     {
         $familyMap = $this->referenceFamilyMap($referenceFamilies);
 
-        if ($familyMap === null) {
+        if (! $familyMap instanceof QueryBuilder) {
             return [];
         }
 
@@ -1398,7 +1398,7 @@ final readonly class EventHomepageAndCollectionQueries
     {
         $familyMap = $this->referenceFamilyMap($referenceFamilies);
 
-        if ($familyMap === null) {
+        if (! $familyMap instanceof QueryBuilder) {
             return [];
         }
 

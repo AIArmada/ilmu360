@@ -771,7 +771,6 @@ it('uses public occurrences for public end instants and institution counts', fun
         ->and($queries->institutionEventStats([(string) $institution->getKey()])[(string) $institution->getKey()]['public'])->toBe(1);
 });
 
-
 it('orders direct public occurrence pages by popularity before applying the page limit', function (): void {
     $earlier = Event::factory()->create([
         'title' => 'Earlier Direct Popularity Fixture',

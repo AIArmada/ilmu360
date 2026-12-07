@@ -399,7 +399,7 @@ final readonly class PersonDirectoryQuery
             })
             ->when($upcomingOnly, function (Builder $query): void {
                 $predicate = $this->scheduleReads->upcomingSpeakerPredicate();
-                $query->whereRaw($predicate->sql, $predicate->bindings);
+                $query->whereRaw($predicate, $predicate->bindings);
             });
     }
 

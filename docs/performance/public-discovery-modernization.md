@@ -11,7 +11,7 @@
 1. **Do less work first; cache and project only what benchmarks prove necessary.** Correct SQL/PHP defects and trim public frontend bloat before committing to persistent read projections. PostgreSQL projections in Wave 4 are **genuinely optional**—adopted only if optimized normalized queries fail to meet latency/scale budgets (`R1`).
 2. **PostgreSQL 19 is the authoritative discovery engine.** Typesense is not yet deployed in production and, once deployed, acts strictly as a **capability-based accelerator** (full-text and typo-tolerant workloads) when both healthy and collection-ready—never an unconditional primary for structured/chronological queries.
 3. **Correctness, public visibility, and owner isolation outrank speed.** No projection, Redis cache, or Typesense document may become the final authorization decision. Visibility must be enforced at **both** root-record hydration (`EventScheduleHydrator.php:87–107`) **and** related searchable-field level (`R4`). No `OwnerContext::setForRequest(null)` or `withoutGlobalScope(OwnerScope::class)` in `app/`.
-4. **Hard cutover, zero permanent legacy code.** Follow `ilmu360`'s No Parallel Implementations policy: validate the winning architecture, cut over cleanly, and delete superseded query builders, temporary benchmark harnesses, unused DTOs, jobs, configs, and flags.
+4. **Hard cutover, no backward compatibility, no legacy, no leftovers, no backfill.** Replace each runtime path atomically with its callers, tests, configuration and bindings. Delete superseded implementations in the same slice; no adapters for old contracts, old cache keys, dual reads/writes, compatibility flags, or historical data updates. Retain reusable benchmarks and regression tests, not rejected experiments.
 5. **Octane worker safety.** Every cache, resolver, circuit breaker, request-memo store (`DiscoveryCache::resetRequestMemo()`), and PostgreSQL session setting (e.g., `pg_trgm.word_similarity_threshold` via `SET LOCAL` inside a transaction) must isolate strictly to a single request with zero cross-request leakage (`R9`).
 6. **Strict Dune & `AIArmada/commerce` boundaries.** All new projectors and query services must respect `app/Features/*/Api` boundaries. `AIArmada/commerce` PRs contain only generic, owner-scope-verified optimizations justified by package contracts; all `ilmu360`-specific discovery concepts stay in `ilmu360`.
 7. **Existing deployed indexes (do not duplicate):**
@@ -124,7 +124,7 @@
    - Remove `COUNT(*) OVER ()` from all 5 paginators.
    - Use `LIMIT perPage + 1` (`simplePaginate` / keyset cursor) where exact totals are not required; retain exact counts only where numbered last-page UX is explicitly required, with bounded maximum offset depth.
 5. **Stable Uniform `discovery_rank` + Daily Pivot Wrap-Around (`R11`):**
-   - Replace `Institution::publicDirectoryOrder()` and `Person::publicDirectoryOrder()` UUIDv7 substring sorts with a stable, uniformly distributed `discovery_rank` (populated once on insert, indexed `(discovery_rank, id)`) queried via a daily rotating pivot:
+   - Replace `Institution::publicDirectoryOrder()` and `Person::publicDirectoryOrder()` UUIDv7 substring sorts with a stable, approximately uniformly distributed rank deterministically derived from the immutable existing ID (benchmark an expression index or generated column; no insert-only rank, nullable transition or data backfill) queried via a daily rotating pivot:
      - First pass: `WHERE discovery_rank >= :daily_pivot ORDER BY discovery_rank ASC, id ASC LIMIT :per_page`
      - Wrap-around pass (only when `< per_page` rows remain at the tail): `WHERE discovery_rank < :daily_pivot ORDER BY discovery_rank ASC, id ASC LIMIT :remaining`
    - Zero daily full-table writes, uniform exposure, and index-backed pagination.
@@ -221,7 +221,7 @@
 
 ### Wave 6 — Hard Cutover, Observability & Cleanup
 1. If Wave 4 adopted a projection, run validated initialization and parity verification against authoritative source tables before cutover (`R1`).
-2. Cut over cleanly and **delete** all superseded query builders, temporary benchmark code, unused DTOs, jobs, configs, bindings, and feature flags.
+2. Verify each completed slice already deleted its superseded query builders, rejected experiments, unused DTOs, jobs, configs, bindings and flags. Retain the reusable benchmark harness and tests. No deferred legacy cleanup.
 3. Finalize production dashboards & alerts (selection vs hydration latency, engine routing split, fallback rate, zero-result rate, outbox depth, oldest pending change, lag, failed jobs, Redis hit/eviction rate, DB pool saturation) and rehearse release-level rollback.
 
 ---
@@ -323,9 +323,9 @@ Validation order per slice: targeted Pest and browser characterization/regressio
 | Browser | direct and navigated public/workspace pages, login/logout, back/forward, shareable GET URL, keyboard/screen reader/mobile, request cancellation, loading/empty/error states, notification functionality and asset contracts |
 | Operations | Redis/Typesense disabled/down/cold, PG load and pool saturation, controlled overload, privacy-safe metrics, backup/restore, release rollback, no production synthetic writes |
 
-## 8. Progress ledger — initial state
+## 8. Progress ledger
 
-This PR starts as a planning and handover commit. No implementation, benchmarks, infrastructure provisioning or CI success is asserted.
+Status is tracked by slice below. No benchmark or infrastructure gate is complete until supported by measured evidence.
 
 | Work item | Status | Evidence / exit gate |
 | --- | --- | --- |
@@ -356,7 +356,7 @@ This PR starts as a planning and handover commit. No implementation, benchmarks,
 | W5.4 Capacity, indexing and alias activation | Pending | Partial import recovery, compound load/failure tests |
 | Milestone B activation and cleanup | Pending | Typesense infrastructure ready and authorized; all applicable gates |
 | Commerce companion changes | Pending evidence | Only justified generic changes; coordinated PRs/pins |
-| Final verification and merge authorization | Pending | CI, benchmarks, operations, no leftovers; explicit approval |
+| Final verification and merge authorization | Pending | CI, benchmarks, operations, strict hard-cutover audit (no backward compatibility, legacy, leftovers or backfill); explicit approval |
 
 ### Decision register (initial)
 
@@ -395,3 +395,9 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 ### Implementation update — direct occurrence sorting
 
 - Forwarded the existing sort parameter to the SQL occurrence paginator. Popularity uses the existing canonical `savedBy` count on eligible parents; direct relevance prioritizes effective occurrence and parent title matches before existing chronological ties. Both are applied before pagination. Distance without coordinates now uses the SQL path instead of gathering all facts solely to order null distances. Added direct pagination tests for popularity and relevance. Fuzzy/nearby fallback remains outstanding; do not mark W1.2 complete until that path is replaced and verified.
+
+### Strict hard-cutover audit and CI corrections
+
+- User reaffirmed the no-backward-compatibility, no-legacy, no-leftovers, no-backfill requirement. This applies to every slice and any linked Commerce work. The deterministic rank must work for existing IDs without a data update; no insert-only transition. Rebuildable derived search indexes, if eventually justified, are initialized from current authoritative data, never by mutating historical source rows. Do not create a projection merely to retain an older implementation.
+- Audited the current PR diff: old `rememberLastKnownBool`, `upcomingSpeakerPersonIds`, window-total methods and `matching_total` runtime attributes are removed, not aliased. No migration or source-data backfill has been added. The outstanding fuzzy/nearby cutover must remove its superseded runtime path and dependent tests in the same implementation slice; its existing code is still active and W1.2 is not complete.
+- Quality run [2052](https://github.com/AIArmada/ilmu360/actions/runs/47897627156) failed Rector (nullable query builder checks), Pint (extra blank line), PHPStan (untyped SQL predicate) and focused Commerce integration (one overbroad query-shape matcher; 348 passed in that test batch and 314 passed in another). Corrected the typed immutable SQL boundary, nullable checks, formatting and selection query identification. The query test still requires exactly one actual occurrence-page selection and one page hydration, not an allowance for duplicates. No quality suppression, baseline change or test-count relaxation. Reverification pending.
