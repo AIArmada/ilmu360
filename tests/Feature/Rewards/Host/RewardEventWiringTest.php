@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReference;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
@@ -249,9 +250,24 @@ it('dispatches a committed confirmed fraud recheck only for the exact frozen sha
     Queue::fake();
 
     $actor = User::factory()->create();
+    $claimant = User::factory()->create();
+    [$program] = rewireEnrolledRecognition('rewire-fraud', $claimant);
     $affiliate = RewardHostFixtures::guestAffiliate();
+    AffiliateClaim::query()->create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'claimant_type' => $claimant->getMorphClass(),
+        'claimant_id' => (string) $claimant->getKey(),
+        'capability_verifier_hash' => hash('sha256', 'rewire-fraud-claim'),
+        'status' => 'active',
+        'claimed_at' => CarbonImmutable::now('UTC'),
+    ]);
     $key = ShareOutcomeBusinessKey::signup((string) $actor->getKey());
-    $attributionId = (string) Str::uuid();
+    $attribution = AffiliateAttribution::query()->create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_code' => $affiliate->code,
+        'cookie_value' => 'rewire-fraud-'.Str::uuid(),
+    ]);
+    $attributionId = (string) $attribution->getKey();
 
     RewardHostFixtures::receipt($key, 'user:'.$actor->getKey(), [
         'attribution_id' => $attributionId,
@@ -264,6 +280,14 @@ it('dispatches a committed confirmed fraud recheck only for the exact frozen sha
         'external_reference' => $key,
         'actor_user_id' => (string) $actor->getKey(),
     ]);
+    OwnerContext::withOwner(null, function () use ($key): void {
+        app()->call([new EvaluateRewardEntitlementJob($key, systemEnumeration: true), 'handle']);
+    });
+
+    $award = RewardAward::query()->where('program_id', $program->getKey())->where('source_business_key', $key)->sole();
+    expect($award->status)->toBe(RewardAwardStatus::Approved)
+        ->and((string) $award->recipient_id)->toBe((string) $claimant->getKey());
+
     $signal = AffiliateFraudSignal::query()->create([
         'affiliate_id' => (string) $affiliate->getKey(),
         'conversion_id' => (string) $conversion->getKey(),
@@ -289,7 +313,27 @@ it('dispatches a committed confirmed fraud recheck only for the exact frozen sha
     app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Dismissed, (string) $actor->getKey());
     Queue::assertNotPushed(RecheckRewardAwardsJob::class);
 
+    expect(fn () => DB::transaction(function () use ($signal, $actor): void {
+        app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, (string) $actor->getKey());
+
+        throw new RuntimeException('Roll back fraud review.');
+    }))->toThrow(RuntimeException::class, 'Roll back fraud review.');
+    expect($signal->refresh()->status)->toBe(FraudSignalStatus::Dismissed);
+    Queue::assertNotPushed(RecheckRewardAwardsJob::class);
+
     app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, (string) $actor->getKey());
 
     Queue::assertPushed(RecheckRewardAwardsJob::class, fn (RecheckRewardAwardsJob $job): bool => $job->businessKey === $key && $job->systemEnumeration);
+
+    OwnerContext::withOwner(null, function () use ($key, $award): void {
+        $recheck = new RecheckRewardAwardsJob($key, systemEnumeration: true);
+        app()->call([$recheck, 'handle']);
+        expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
+
+        $entries = $award->entries()->count();
+        app()->call([$recheck, 'handle']);
+        expect($award->entries()->count())->toBe($entries);
+    });
+
+    expect(RewardAward::query()->where('program_id', $program->getKey())->where('source_business_key', $key)->count())->toBe(1);
 });
