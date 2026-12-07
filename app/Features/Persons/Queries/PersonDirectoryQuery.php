@@ -50,7 +50,7 @@ final readonly class PersonDirectoryQuery
 
         if ($normalizedSearch === null) {
             return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateWithWindowTotal(
+                $this->paginateQuery(
                     $this->applySort(
                         $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
                         $sort,
@@ -132,7 +132,7 @@ final readonly class PersonDirectoryQuery
 
         if ($sort === 'name') {
             return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateWithWindowTotal(
+                $this->paginateQuery(
                     $this->applySort(
                         $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)
                             ->whereIn('persons.id', $matchingIds),
@@ -239,7 +239,7 @@ final readonly class PersonDirectoryQuery
 
         if ($sort === 'name') {
             return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateWithWindowTotal(
+                $this->paginateQuery(
                     $this->applySort(
                         $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)
                             ->whereIn('persons.id', $orderedIds),
@@ -407,7 +407,7 @@ final readonly class PersonDirectoryQuery
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
      * @return LengthAwarePaginator<int, Person>
      */
-    private function paginateWithWindowTotal(
+    private function paginateQuery(
         Builder $query,
         int $page,
         array $paginationMeta,
@@ -415,23 +415,12 @@ final readonly class PersonDirectoryQuery
         bool $appendQuery = true,
     ): LengthAwarePaginator {
         $persons = (clone $query)
-            ->selectRaw('count(*) over () as matching_total')
             ->forPage($page, $perPage)
             ->get();
 
-        $firstPerson = $persons->first();
-        $total = $firstPerson instanceof Person
-            ? (int) $firstPerson->getAttribute('matching_total')
-            : 0;
-
-        // A page beyond the end has no row from which to read the window
-        // total, so fall back to a scoped count without changing the normal
-        // request path.
-        if ($persons->isEmpty() && $page > 1) {
-            $total = (clone $query)->reorder()->count();
-        }
-
-        $persons->each(static fn (Person $person): Person => $person->makeHidden('matching_total'));
+        $total = $persons->count() < $perPage && ($page === 1 || $persons->isNotEmpty())
+            ? ($page - 1) * $perPage + $persons->count()
+            : (clone $query)->reorder()->count();
 
         $paginator = new LengthAwarePaginator(
             $persons,

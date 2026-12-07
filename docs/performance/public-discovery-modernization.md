@@ -336,7 +336,7 @@ This PR starts as a planning and handover commit. No implementation, benchmarks,
 | W1.1 Zero request-path health probes | Implemented; CI pending | Read-only fresh observation; console/scheduled producer; cold/expired/disabled/busted/store-failure tests. Full collection readiness and circuit breaker remain W5. |
 | W1.2 SQL sorting, fuzzy and nearby; delete unbounded PHP | Pending | Full criteria before pagination; sort/geo/search tests |
 | W1.3 All five surface query remediation | Pending | Query plans, location/reference/upcoming semantic tests |
-| W1.4 Counting and pagination | Pending | Product decision, exact/approx count contracts, bounded paging |
+| W1.4 Counting and pagination | Implemented in part; CI pending | Removed window totals across five paginators; preserved exact totals, inferred from nonempty short pages, counted full/empty deep pages independently. Bounded deep-page/UX decision and measured performance pending. |
 | W1.5 Directory rank | Pending | Existing IDs, pivot/wrap and index benchmarks |
 | W2.1 Public/workspace assets | Pending | Browser matrix, preserved user features, JS/CSS payloads |
 | W2.2 Filter/results/home decomposition | Pending | URL/history/GET and lightweight state |
@@ -381,3 +381,8 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 - Regression coverage updated in `tests/Unit/SearchHealthCheckTest.php` and `tests/Feature/DiscoveryCacheRefactoringTest.php`. Local PHP 8.4 lacks project dependencies and network access to GitHub, so runtime test execution is not claimed. CI evidence must be captured before verification.
 
 - Follow-up within W1.1: the scheduler now actively refreshes observations before expiry rather than waiting for the cached value to expire. Removed stale last-known fallback from the observation writer; added warm-to-unhealthy regression coverage. No runtime proof yet.
+
+### Implementation update — independent pagination totals
+
+- Removed `COUNT(*) OVER ()` from the five audited paginators. Their selection queries now have independent LIMIT/OFFSET and no window-total work; first-page empty and nonempty short pages infer exact totals at their selection snapshot. Full pages and empty deep pages use a separate scoped count without ordering. Existing length-aware pagination remains unchanged; no product-facing pagination contract changed. Renamed window-specific methods and removed hidden total attributes.
+- Updated existing query-shape regression assertions in `PublicDirectoryPerformanceTest`, `InstitutionDirectoryQueryTest`, and `VenueSearchAndDirectoryTest`, keeping existing numeric route query budgets and exact-total assertions. Separate count queries may observe concurrent mutations and may regress cold requests; benchmark validation is still required. No local test execution claimed.

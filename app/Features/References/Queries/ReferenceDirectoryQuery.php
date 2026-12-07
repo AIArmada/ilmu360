@@ -46,7 +46,7 @@ final readonly class ReferenceDirectoryQuery
                 followingReferenceIds: $followingReferenceIds,
             )->orderBy('references.title')->orderBy('references.id');
 
-            $paginator = $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
+            $paginator = $this->paginateQuery($query, $page, $paginationMeta, $perPage);
         } elseif (mb_strlen($normalizedSearch) < self::MIN_SEARCH_LENGTH) {
             return $this->emptyPaginator($page, $paginationMeta, $perPage);
         } else {
@@ -213,27 +213,19 @@ final readonly class ReferenceDirectoryQuery
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
      * @return LengthAwarePaginator<int, Reference>
      */
-    private function paginateWithWindowTotal(
+    private function paginateQuery(
         Builder $query,
         int $page,
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
         $items = (clone $query)
-            ->selectRaw('count(*) over () as matching_total')
             ->forPage($page, $perPage)
             ->get();
 
-        $firstItem = $items->first();
-        $total = $firstItem instanceof Reference
-            ? (int) $firstItem->getAttribute('matching_total')
-            : 0;
-
-        if ($items->isEmpty() && $page > 1) {
-            $total = (clone $query)->reorder()->count();
-        }
-
-        $items->each(static fn (Reference $reference): Reference => $reference->makeHidden('matching_total'));
+        $total = $items->count() < $perPage && ($page === 1 || $items->isNotEmpty())
+            ? ($page - 1) * $perPage + $items->count()
+            : (clone $query)->reorder()->count();
 
         return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);
     }

@@ -50,7 +50,7 @@ final readonly class VenueDirectoryQuery
             $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $parsedBounds, $normalizedPolygon)
                 ->orderBy('venues.name')->orderBy('venues.id');
 
-            $paginator = $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
+            $paginator = $this->paginateQuery($query, $page, $paginationMeta, $perPage);
             $this->attachEventCounts($paginator->items());
 
             return $paginator;
@@ -150,7 +150,7 @@ final readonly class VenueDirectoryQuery
         $query = $this->searchService->applyPublicSearch($query, $search)
             ->orderBy('venues.name')->orderBy('venues.id');
 
-        return $this->paginateWithWindowTotal($query, $page, $paginationMeta, $perPage);
+        return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
     }
 
     /**
@@ -414,27 +414,19 @@ final readonly class VenueDirectoryQuery
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
      * @return LengthAwarePaginator<int, Venue>
      */
-    private function paginateWithWindowTotal(
+    private function paginateQuery(
         Builder $query,
         int $page,
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
         $venues = (clone $query)
-            ->selectRaw('count(*) over () as matching_total')
             ->forPage($page, $perPage)
             ->get();
 
-        $firstVenue = $venues->first();
-        $total = $firstVenue instanceof Venue
-            ? (int) $firstVenue->getAttribute('matching_total')
-            : 0;
-
-        if ($venues->isEmpty() && $page > 1) {
-            $total = (clone $query)->reorder()->count();
-        }
-
-        $venues->each(static fn (Venue $venue): Venue => $venue->makeHidden('matching_total'));
+        $total = $venues->count() < $perPage && ($page === 1 || $venues->isNotEmpty())
+            ? ($page - 1) * $perPage + $venues->count()
+            : (clone $query)->reorder()->count();
 
         return new LengthAwarePaginator($venues, $total, $perPage, $page, $paginationMeta)
             ->appends($paginationMeta['query']);

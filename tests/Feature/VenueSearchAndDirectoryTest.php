@@ -48,7 +48,7 @@ it('caches public venue search and fuzzy search ids and busts when venues change
         ->and($service->publicSearchIds('Ghazali'))->not->toContain((string) $newVenue->id);
 });
 
-it('paginates venues with window-function totals and scopes media eager loading to main and cover', function (): void {
+it('infers totals for a short first venue page and scopes media eager loading to main and cover', function (): void {
     Storage::fake('public');
     config()->set('media-library.disk_name', 'public');
 
@@ -90,7 +90,7 @@ it('paginates venues with window-function totals and scopes media eager loading 
 
     expect($paginator->total())->toBe(1)
         ->and(collect($paginator->items())->pluck('id')->all())->toBe([(string) $venue->id])
-        ->and($queries->filter(static fn (string $sql): bool => str_contains($sql, 'count(*) over ()')))->toHaveCount(1)
+        ->and($queries->filter(static fn (string $sql): bool => str_contains($sql, 'count(*) over ()')))->toBeEmpty()
         ->and($queries->filter(static fn (string $sql): bool => str_contains($sql, 'count(*) as "aggregate"')))->toBeEmpty()
         ->and($mediaEntries)->not->toBeEmpty()
         ->and($mediaEntries->every(

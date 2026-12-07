@@ -138,23 +138,12 @@ final readonly class InstitutionDirectoryQuery
     private function paginateQuery(Builder $query, int $page, array $paginationMeta, int $perPage): LengthAwarePaginator
     {
         $institutions = (clone $query)
-            ->selectRaw('count(*) over () as matching_total')
             ->forPage($page, $perPage)
             ->get();
 
-        $firstInstitution = $institutions->first();
-        $total = $firstInstitution instanceof Institution
-            ? (int) $firstInstitution->getAttribute('matching_total')
-            : 0;
-
-        // A page beyond the end has no row from which to read the window
-        // total. This is rare and keeps pagination totals correct without
-        // adding a count query to the normal request path.
-        if ($institutions->isEmpty() && $page > 1) {
-            $total = (clone $query)->reorder()->count();
-        }
-
-        $institutions->each(static fn (Institution $institution): Institution => $institution->makeHidden('matching_total'));
+        $total = $institutions->count() < $perPage && ($page === 1 || $institutions->isNotEmpty())
+            ? ($page - 1) * $perPage + $institutions->count()
+            : (clone $query)->reorder()->count();
 
         return new LengthAwarePaginator($institutions, $total, $perPage, $page, $paginationMeta);
     }

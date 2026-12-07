@@ -47,10 +47,10 @@ it('paginates scoped direct institution search without resolving every matching 
         ))->toBeEmpty()
         ->and($queries->filter(
             static fn (string $query): bool => str_contains($query, 'count(*) over ()'),
-        ))->toHaveCount(1)
+        ))->toBeEmpty()
         ->and($queries->filter(
             static fn (string $query): bool => str_contains($query, 'count(*) as "aggregate"'),
-        ))->toBeEmpty();
+        ))->toHaveCount(1);
 });
 
 it('uses cached publicSearchIds when unscoped direct institution search runs', function () {

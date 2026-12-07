@@ -244,9 +244,9 @@ it('serves public directory pages without lazy-loading violations and within bou
     $countAggregate = static fn (string $query, string $table): bool => str_contains($query, 'from "'.$table.'"')
         && str_contains($query, 'count(*) as "aggregate"');
 
-    expect($guest['/penceramah']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'persons')))->toBeEmpty()
-        ->and($guest['/institusi']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'institutions')))->toBeEmpty()
-        ->and($guest['/rujukan']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'references')))->toBeEmpty()
+    expect($guest['/penceramah']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'persons'))->count())->toBeLessThanOrEqual(1)
+        ->and($guest['/institusi']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'institutions'))->count())->toBeLessThanOrEqual(1)
+        ->and($guest['/rujukan']['queries']->filter(static fn (string $query): bool => $countAggregate($query, 'references'))->count())->toBeLessThanOrEqual(1)
         ->and($guest['/majlis']['queries']->filter(static fn (string $query): bool => str_contains($query, '0 = 1')))->toBeEmpty();
 });
 
@@ -281,7 +281,7 @@ it('keeps the event filter form unmounted while the panel is closed and mounts i
         ->assertSet('filterFormMounted', true);
 });
 
-it('pushes majlis occurrence pagination into SQL with windowed counts and page-scoped hydration', function (): void {
+it('pushes majlis occurrence pagination into SQL with independent totals and page-scoped hydration', function (): void {
     seedPublicDirectoryPerformanceData();
 
     DB::enableQueryLog();
@@ -292,13 +292,13 @@ it('pushes majlis occurrence pagination into SQL with windowed counts and page-s
     $queries = collect(DB::getQueryLog())->pluck('query');
     DB::disableQueryLog();
 
-    $windowed = $queries->filter(
-        static fn (string $query): bool => str_contains($query, 'from "event_occurrences"')
-            && str_contains($query, 'count(*) over ()')
+    $selection = $queries->filter(
+        static fn (string $query): bool => str_contains($query, 'from "event_occurrences" as "occ"')
             && str_contains($query, 'limit'),
     );
 
-    expect($windowed)->toHaveCount(1);
+    expect($selection)->toHaveCount(1)
+        ->and($queries->filter(static fn (string $query): bool => str_contains($query, 'count(*) over ()')))->toBeEmpty();
 
     $hydration = $queries->filter(
         static fn (string $query): bool => str_starts_with($query, 'select * from "event_occurrences"')

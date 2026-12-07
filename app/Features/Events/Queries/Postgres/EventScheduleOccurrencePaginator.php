@@ -146,18 +146,17 @@ final readonly class EventScheduleOccurrencePaginator
             ->orderByRaw("{$titleExpression} {$direction}")
             ->orderBy('occ.id', $direction);
 
+        $page = max(1, $page);
+        $perPage = max(1, $perPage);
+
         $rows = (clone $occurrenceQuery)
             ->select('occ.event_id', 'occ.id as occurrence_id')
-            ->selectRaw('count(*) over () as matching_total')
-            ->forPage(max(1, $page), max(1, $perPage))
+            ->forPage($page, $perPage)
             ->get();
 
-        $firstRow = $rows->first();
-        $total = $firstRow !== null ? (int) $firstRow->matching_total : 0;
-
-        if ($firstRow === null && $page > 1) {
-            $total = (int) (clone $occurrenceQuery)->count();
-        }
+        $total = $rows->count() < $perPage && ($page === 1 || $rows->isNotEmpty())
+            ? ($page - 1) * $perPage + $rows->count()
+            : (clone $occurrenceQuery)->reorder()->count();
 
         $hasMatchingEvents = $total > 0
             || $this->filterQueryBuilder->normalizeSearchQuery($query) === null
