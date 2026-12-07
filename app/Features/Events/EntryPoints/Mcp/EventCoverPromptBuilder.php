@@ -108,7 +108,7 @@ class EventCoverPromptBuilder
         $creativeDirection = $this->optionalString($options['creative_direction'] ?? null);
         $includeExistingMedia = $options['include_existing_media'] ?? true;
         $includeExistingMedia = is_bool($includeExistingMedia) ? $includeExistingMedia : true;
-        $maxReferenceMedia = max(0, min(10, (int) ($options['max_reference_media'] ?? 10)));
+        $maxReferenceMedia = clamp((int) ($options['max_reference_media'] ?? 10), 0, 10);
 
         $selectedMedia = array_slice(
             $this->selectedMedia($event, $target['collection'], $includeExistingMedia),

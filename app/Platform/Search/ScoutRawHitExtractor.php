@@ -57,7 +57,7 @@ final class ScoutRawHitExtractor
      */
     public function collectTypesenseIds(int $batchSize, Closure $fetchPage): array
     {
-        $perPage = max(1, min(250, $batchSize));
+        $perPage = clamp($batchSize, 1, 250);
         $ids = [];
         $expected = null;
 

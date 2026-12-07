@@ -72,7 +72,7 @@ final class CreateEvent extends Component
 
     public function goToStep(int $step): void
     {
-        $this->activeStep = max(1, min(3, $step));
+        $this->activeStep = clamp($step, 1, 3);
     }
 
     public function nextStep(): void

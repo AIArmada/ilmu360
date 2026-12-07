@@ -37,7 +37,7 @@ final class OrganizationController extends Controller
             ->public()
             ->when($search !== '', fn (Builder $query): Builder => $query->whereLike('name', "%{$search}%"))
             ->orderBy('name')
-            ->paginate(min(max($request->integer('per_page', 20), 1), 50));
+            ->paginate(clamp($request->integer('per_page', 20), 1, 50));
 
         return response()->json([
             'data' => $organizations->getCollection()->map(fn (Organization $organization): array => $this->publicPayload($organization))->values()->all(),

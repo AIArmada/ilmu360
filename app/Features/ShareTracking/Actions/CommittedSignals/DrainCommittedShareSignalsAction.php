@@ -59,7 +59,7 @@ final class DrainCommittedShareSignalsAction implements CommittedShareSignals
      */
     public function drain(int $batch = 25): array
     {
-        $batch = max(1, min($batch, 100));
+        $batch = clamp($batch, 1, 100);
         $processed = 0;
         $projected = 0;
         $failed = 0;

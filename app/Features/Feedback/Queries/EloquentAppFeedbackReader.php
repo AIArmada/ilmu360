@@ -21,7 +21,7 @@ final readonly class EloquentAppFeedbackReader implements AppFeedbackReader
         ?string $status = null,
         ?string $search = null,
     ): AppFeedbackPage {
-        $perPage = max(1, min(100, $perPage));
+        $perPage = clamp($perPage, 1, 100);
         $page = max($page, 1);
         if (! Str::isUuid($reporterId)) {
             return new AppFeedbackPage([], 0, $perPage, $page, 1);

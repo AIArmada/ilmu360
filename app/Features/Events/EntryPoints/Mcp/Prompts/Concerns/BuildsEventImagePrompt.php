@@ -56,7 +56,7 @@ trait BuildsEventImagePrompt
     {
         $builder = app(EventCoverPromptBuilder::class);
 
-        $maxReferenceMedia = max(0, min(8, (int) ($arguments['max_reference_media'] ?? 4)));
+        $maxReferenceMedia = clamp((int) ($arguments['max_reference_media'] ?? 4), 0, 8);
 
         $result = $builder->build($event, [
             'target_collection' => $targetCollection,
@@ -79,8 +79,8 @@ trait BuildsEventImagePrompt
 
         $messages = [Response::text($promptText)];
 
-        $remaining = max(0, min(6 * 1024 * 1024, (int) config('mcp.image_prompts.max_embedded_bytes', 6 * 1024 * 1024)));
-        $perImageLimit = max(0, min(2 * 1024 * 1024, (int) config('mcp.image_prompts.max_image_bytes', 2 * 1024 * 1024)));
+        $remaining = clamp((int) config('mcp.image_prompts.max_embedded_bytes', 6 * 1024 * 1024), 0, 6 * 1024 * 1024);
+        $perImageLimit = clamp((int) config('mcp.image_prompts.max_image_bytes', 2 * 1024 * 1024), 0, 2 * 1024 * 1024);
 
         foreach ($contentMedia as $mediaItem) {
             if ($remaining === 0 || $perImageLimit === 0) {

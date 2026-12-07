@@ -411,7 +411,7 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
             ->orderByRaw('case when planner_starts_at < ? then planner_starts_at end desc', [$now])
             ->orderByDesc($table.'.created_at')
             ->orderByDesc($table.'.id')
-            ->paginate(max(1, min(100, $perPage)), [$table.'.*'], 'registered_page', max(1, $page));
+            ->paginate(clamp($perPage, 1, 100), [$table.'.*'], 'registered_page', max(1, $page));
 
         return [
             'items' => array_values(array_map(fn (Registration $row): RegistrationSnapshot => $this->snapshots->registration($row), $rows->items())),
@@ -431,7 +431,7 @@ final readonly class DatabaseRegistrationLookup implements RegistrationLookup, R
             ->with([...array_map(static fn (string $relation): string => 'event.'.$relation, $this->plannerEventRelations()), 'verifiedBy:id,name'])
             ->orderByDesc('checked_in_at')
             ->orderByDesc('id')
-            ->paginate(max(1, min(100, $perPage)), ['*'], 'checkins_page', max(1, $page));
+            ->paginate(clamp($perPage, 1, 100), ['*'], 'checkins_page', max(1, $page));
 
         return [
             'items' => array_values(array_map($this->snapshots->checkIn(...), $rows->items())),

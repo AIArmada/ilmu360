@@ -59,7 +59,7 @@ class McpEventSearchService implements AdminEventSearch
     {
         $query = $this->normalizeOptionalString($arguments['query'] ?? null);
         $page = max(1, (int) ($arguments['page'] ?? 1));
-        $perPage = max(1, min(100, (int) ($arguments['per_page'] ?? 12)));
+        $perPage = clamp((int) ($arguments['per_page'] ?? 12), 1, 100);
 
         $sort = (string) ($arguments['sort'] ?? 'time');
 
@@ -69,7 +69,7 @@ class McpEventSearchService implements AdminEventSearch
 
         $lat = $this->normalizeOptionalFloat($arguments['lat'] ?? null);
         $lng = $this->normalizeOptionalFloat($arguments['lng'] ?? null);
-        $radiusKm = max(1, min(1000, (int) ($arguments['radius_km'] ?? 15)));
+        $radiusKm = clamp((int) ($arguments['radius_km'] ?? 15), 1, 1000);
 
         if ($sort === 'distance' && ($lat === null || $lng === null)) {
             $sort = 'time';

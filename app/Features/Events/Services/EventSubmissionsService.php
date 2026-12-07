@@ -268,7 +268,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
         $page = $query
             ->latest('created_at')
             ->orderByDesc('id')
-            ->paginate(perPage: max(1, min(100, $perPage)), pageName: $pageName);
+            ->paginate(perPage: clamp($perPage, 1, 100), pageName: $pageName);
 
         return new EventSubmissionPage(
             items: array_values($page->getCollection()->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))->all()),
@@ -285,7 +285,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
             ->with($this->submissionRelations())
             ->latest('created_at')
             ->orderByDesc('id')
-            ->limit(max(1, min(100, $limit)))
+            ->limit(clamp($limit, 1, 100))
             ->get()
             ->map(fn (EventSubmission $submission): EventSubmissionCard => $this->cards->toCard($submission))
             ->all());
@@ -327,7 +327,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
             ])
             ->orderBy('events.title')
             ->orderBy('events.id')
-            ->limit(max(1, min($limit, 100)));
+            ->limit(clamp($limit, 1, 100));
 
         $term = trim($search);
 
@@ -500,7 +500,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
             ->with(['event.media', 'event.institution.media', 'event.venue', 'event.persons', 'event.references', 'occurrence.involvements.involveable', 'occurrence.references.referenceable'])
             ->latest()
             ->orderByDesc('id')
-            ->paginate(max(1, min(100, $perPage)), ['*'], 'submitted_page', max(1, $page));
+            ->paginate(clamp($perPage, 1, 100), ['*'], 'submitted_page', max(1, $page));
 
         return [
             'items' => array_values(array_map($this->cards->toCard(...), $rows->items())),

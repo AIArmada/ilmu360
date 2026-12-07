@@ -167,12 +167,12 @@ class NetworkDiagnosticsService
 
     protected function sampleCount(): int
     {
-        return max(1, min(5, $this->envInt('NETWORK_DIAGNOSTICS_SAMPLE_COUNT', 3)));
+        return clamp($this->envInt('NETWORK_DIAGNOSTICS_SAMPLE_COUNT', 3), 1, 5);
     }
 
     protected function timeoutMs(): int
     {
-        return max(250, min(5000, $this->envInt('NETWORK_DIAGNOSTICS_TIMEOUT_MS', 1000)));
+        return clamp($this->envInt('NETWORK_DIAGNOSTICS_TIMEOUT_MS', 1000), 250, 5000);
     }
 
     /**
