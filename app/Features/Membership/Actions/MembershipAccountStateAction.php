@@ -91,12 +91,21 @@ final readonly class MembershipAccountStateAction
                 throw new RuntimeException('Membership restoration requires a shared database connection.');
             }
 
-            if (! Str::isUuid($accountId) || $accountClass::query()->whereKey($accountId)->lockForUpdate()->first() === null) {
+            if (! Str::isUuid($accountId)) {
+                throw new RuntimeException('Membership restoration account no longer exists.');
+            }
+
+            $lockedRows = [];
+            foreach (self::MEMBER_TABLES as $table => $subjectKey) {
+                $lockedRows[$table] = $this->lockMembershipSubjects($subjectKey, $accountId, $snapshot[$table] ?? []);
+            }
+
+            if ($accountClass::query()->whereKey($accountId)->lockForUpdate()->first() === null) {
                 throw new RuntimeException('Membership restoration account no longer exists.');
             }
 
             foreach (self::MEMBER_TABLES as $table => $subjectKey) {
-                $rows = $this->validatedMembershipRows($table, $subjectKey, $accountId, $snapshot[$table] ?? []);
+                $rows = $this->validatedMembershipRows($table, $subjectKey, $accountId, $lockedRows[$table]);
 
                 foreach (array_chunk($rows, 100) as $batch) {
                     DB::table($table)->insert($batch);
@@ -124,14 +133,13 @@ final readonly class MembershipAccountStateAction
         });
     }
 
-    /** @return list<array<string, mixed>> */
-    private function validatedMembershipRows(string $table, string $subjectKey, string $accountId, mixed $snapshot): array
+    /** @return array<string, array<string, mixed>> */
+    private function lockMembershipSubjects(string $subjectKey, string $accountId, mixed $snapshot): array
     {
         if (! is_array($snapshot) || ! array_is_list($snapshot)) {
             throw new RuntimeException('Invalid membership restoration snapshot.');
         }
 
-        $ownerRole = MemberRole::Owner->spatieRoleName();
         $rows = [];
 
         foreach ($snapshot as $row) {
@@ -166,15 +174,27 @@ final readonly class MembershipAccountStateAction
         }
 
         ksort($rows, SORT_STRING);
-        $insert = [];
-
-        foreach (array_chunk($rows, 100, true) as $batch) {
-            $ids = array_keys($batch);
+        foreach (array_chunk(array_keys($rows), 100) as $ids) {
             $subjects = $subjectClass::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
             if ($subjects->count() !== count($ids)) {
                 throw new RuntimeException('Membership restoration subject no longer exists.');
             }
+        }
 
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function validatedMembershipRows(string $table, string $subjectKey, string $accountId, array $rows): array
+    {
+        $ownerRole = MemberRole::Owner->spatieRoleName();
+        $insert = [];
+
+        foreach (array_chunk($rows, 100, true) as $batch) {
+            $ids = array_keys($batch);
             $members = DB::table($table)
                 ->whereIn($subjectKey, $ids)
                 ->where(static function ($query) use ($accountId, $ownerRole): void {

@@ -9,6 +9,7 @@ use AIArmada\Organizations\Actions\CreateOrganizationAction;
 use AIArmada\Organizations\Models\Organization;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Actions\MembershipAccountStateAction;
 use App\Features\Membership\Contributors\MembershipAccountLifecycleContributor;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
@@ -16,6 +17,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -180,3 +182,39 @@ it('serializes organization member addition against account deletion in both ord
             ->and(Organization::query()->findOrFail($organizationId)->ownerMember()->sole()->getKey())->toBe($owner->getKey());
     });
 })->with([true, false]);
+
+it('locks membership subjects before the persisted account during standalone restoration', function (): void {
+    withMembershipRestoreRaceDatabase(function (string $firstName, string $secondName): void {
+        $user = User::factory()->create();
+        $subject = Institution::factory()->create();
+        addTestMember($subject, $user, 'viewer');
+
+        $accountId = (string) $user->getKey();
+        $state = app(MembershipAccountStateAction::class);
+        $snapshot = $state->snapshot($accountId);
+        $observing = true;
+        $observed = false;
+
+        DB::listen(static function (QueryExecuted $query) use ($firstName, $secondName, $accountId, &$observing, &$observed): void {
+            if (! $observing || $observed || $query->connectionName !== $firstName
+                || ! str_contains($query->sql, '"institutions"') || ! str_contains($query->sql, 'for update')) {
+                return;
+            }
+
+            $observed = true;
+            $second = DB::connection($secondName);
+            $second->transaction(static function () use ($second, $accountId): void {
+                expect($second->table('users')->where('id', $accountId)->lock('for update nowait')->first())->not->toBeNull();
+            });
+        });
+
+        try {
+            $state->restore($accountId, $snapshot);
+        } finally {
+            $observing = false;
+        }
+
+        expect($observed)->toBeTrue()
+            ->and($subject->members()->whereKey($accountId)->exists())->toBeTrue();
+    });
+});
