@@ -75,6 +75,20 @@ it('keeps member share readers and account lifecycle free from raw owner scope b
     }
 });
 
+it('keeps every host Rewards PHP source free from raw owner scope bypasses', function (): void {
+    $root = dirname(__DIR__, 3).'/app/Features/Rewards';
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+    $violations = [];
+
+    foreach ($files as $file) {
+        if ($file->getExtension() === 'php' && hasRawShareOwnerScopeBypass(file_get_contents($file->getPathname()))) {
+            $violations[] = $file->getPathname();
+        }
+    }
+
+    expect($violations)->toBeEmpty();
+});
+
 function hasRawShareOwnerScopeBypass(string $source): bool
 {
     return preg_match('/\b(?:withoutOwnerScope|withoutGlobalScopes?|newQueryWithoutScopes?)\s*\(/i', $source) === 1;
