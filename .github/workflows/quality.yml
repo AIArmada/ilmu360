@@ -323,13 +323,13 @@ jobs:
             git diff --name-only -z --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.php' > "$RUNNER_TEMP/pint-files"
             mapfile -d '' -t files < "$RUNNER_TEMP/pint-files"
             if (( ${#files[@]} )); then
-              vendor/bin/pint --test --parallel -v -- "${files[@]}"
+              vendor/bin/pint --test --parallel -- "${files[@]}"
             else
               echo 'No changed PHP files'
             fi
             exit 0
           fi
-          vendor/bin/pint --test --parallel -v --cache-file=.pint.cache
+          vendor/bin/pint --test --parallel --cache-file=.pint.cache
 
       - name: Save Pint cache
         if: ${{ steps.mode.outputs.full == 'true' && steps.run-pint.outcome == 'success' && steps.pint-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/refactor') }}

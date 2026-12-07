@@ -749,9 +749,8 @@ it('restores a deleted user together with key relationships and child records', 
         ->and(array_column($restoredHistory['links'], 'id'))->toBe([$affiliateLink->id])
         ->and(array_column($restoredHistory['attributions'], 'id'))->toBe([$affiliateAttribution->id])
         ->and(array_column($restoredHistory['touchpoints'], 'id'))->toBe([$affiliateTouchpoint->id])
-        ->and(array_column($restoredHistory['conversions'], 'id'))->toBe([$affiliateConversion->id]);
-
-    expect(Affiliate::query()->where('code', 'restore-me-commercial')->count())->toBe(1);
+        ->and(array_column($restoredHistory['conversions'], 'id'))->toBe([$affiliateConversion->id])
+        ->and(Affiliate::query()->where('code', 'restore-me-commercial')->count())->toBe(1);
 
     assertDatabaseHas($commercialLink->getTable(), [
         'id' => $commercialLink->id,

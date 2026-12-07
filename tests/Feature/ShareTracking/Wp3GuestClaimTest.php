@@ -488,7 +488,7 @@ it('revalidates a guest claim in the link lookup after identity selection', func
     $claim = AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
     $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
 
-    expect($analytics->{$method}($this->claimant, $linkId))->not->toBeNull();
+    expect($analytics->$method($this->claimant, $linkId))->not->toBeNull();
 
     $armed = true;
     $claimTable = $claim->getTable();
@@ -502,7 +502,7 @@ it('revalidates a guest claim in the link lookup after identity selection', func
         app(RevokeAffiliateClaim::class)->handle($claim);
     });
 
-    expect($analytics->{$method}($this->claimant, $linkId))->toBeNull()
+    expect($analytics->$method($this->claimant, $linkId))->toBeNull()
         ->and($armed)->toBeFalse()
         ->and($claim->fresh()->status)->toBe('revoked');
 })->with(['findLinkForUser', 'trackedUrlForUser']);

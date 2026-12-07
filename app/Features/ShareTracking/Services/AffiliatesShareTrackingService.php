@@ -1550,7 +1550,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     }
 
     /**
-     * @param array{subject_type: string, subject_id: string|null, subject_key: string, destination_url: string, canonical_url: string, title_snapshot: string, metadata: array<string, mixed>} $target
+     * @param  array{subject_type: string, subject_id: string|null, subject_key: string, destination_url: string, canonical_url: string, title_snapshot: string, metadata: array<string, mixed>}  $target
      */
     private function createOrReuseAffiliateLinkInTransaction(Affiliate $affiliate, array $target, string $resolvedOrigin, ?string $guestCredential = null): AffiliateLink
     {
