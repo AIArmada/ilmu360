@@ -237,7 +237,6 @@ new #[Layout('layouts.public')] #[Title('Venues - ilmu360°')] class extends Com
 
         return $normalized;
     }
-
 };
 ?>
 

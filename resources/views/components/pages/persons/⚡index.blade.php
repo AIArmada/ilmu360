@@ -193,6 +193,7 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
 
         return $following;
     }
+
     private function normalizedFilterId(?string $value): ?string
     {
         if (! is_string($value)) {

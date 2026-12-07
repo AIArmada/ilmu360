@@ -370,7 +370,8 @@ test('structured criteria require database filtering even when typesense support
 
 test('discovery criteria sanitize structured filters before either search engine executes', function () {
     $id = (string) Str::uuid();
-    $criteria = (new EventDiscoveryCriteriaFactory())->fromSearch(null, [
+    $factory = new EventDiscoveryCriteriaFactory;
+    $criteria = $factory->fromSearch(null, [
         'moderator_ids' => [$id, $id, ['invalid'], 'invalid'],
         'imam_ids' => ['invalid', $id],
         'khatib_ids' => $id,

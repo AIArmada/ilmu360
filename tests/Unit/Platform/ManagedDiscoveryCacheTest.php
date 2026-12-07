@@ -218,9 +218,8 @@ it('does not extend a cache fill lifetime by the time spent resolving it', funct
         $this->travel(8)->seconds();
 
         return 'first';
-    }))->toBe('first');
-
-    expect(Cache::get("{$key}:{$version}"))->toBe('first');
+    }))->toBe('first')
+        ->and(Cache::get("{$key}:{$version}"))->toBe('first');
 
     $this->travel(3)->seconds();
 
