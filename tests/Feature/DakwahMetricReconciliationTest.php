@@ -33,7 +33,9 @@ function dakwahReconciliationLink(User $user, string $url, string $title = 'Shar
 
 function dakwahReconciliationTouchpoint(AffiliateLink $link, string $kind, string $browser, ?string $channel, string $at, string $visitKind = 'landing'): AffiliateTouchpoint
 {
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $link->affiliate_id,
         'affiliate_code' => Affiliate::query()->whereKey($link->affiliate_id)->value('code'),
         'affiliate_link_id' => $link->id,
@@ -49,7 +51,9 @@ function dakwahReconciliationTouchpoint(AffiliateLink $link, string $kind, strin
         'last_seen_at' => $at,
     ]);
 
-    return AffiliateTouchpoint::query()->create([
+    return AffiliateTouchpoint::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $link->affiliate_id,
         'affiliate_code' => $attribution->affiliate_code,
         'affiliate_attribution_id' => $attribution->id,
@@ -67,7 +71,9 @@ function dakwahReconciliationTouchpoint(AffiliateLink $link, string $kind, strin
 
 function dakwahReconciliationConversion(AffiliateLink $link, string $type, string $status = 'qualified', ?string $channel = 'whatsapp', string $at = '2026-11-05T08:00:00Z'): AffiliateConversion
 {
-    return AffiliateConversion::query()->create([
+    return AffiliateConversion::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $link->affiliate_id,
         'affiliate_code' => Affiliate::query()->whereKey($link->affiliate_id)->value('code'),
         'affiliate_link_id' => $link->id,

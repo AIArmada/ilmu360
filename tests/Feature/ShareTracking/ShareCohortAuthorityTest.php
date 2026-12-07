@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 // R1 proof: ShareCohortAuthority implements the landing → signup →
 // first COMMITTED outbound share → accepted participation funnel with
@@ -25,6 +26,7 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -302,4 +304,159 @@ it('withholds cohorts before the reporting start', function (): void {
 
     expect($report['status'])->toBe('not_configured')
         ->and($report['cohorts'])->toBeEmpty();
+});
+
+it('excludes future signups from the current partial cohort week', function (): void {
+    User::factory()->create(['created_at' => CarbonImmutable::parse('2026-06-15T10:00:00Z')]);
+    User::factory()->create(['created_at' => CarbonImmutable::parse('2026-06-17T12:00:01Z')]);
+
+    $report = (new ShareCohortAuthority)->summarize(CarbonImmutable::parse('2026-06-17T12:00:00Z'), 1);
+    $week = $report['cohorts'][0];
+
+    expect($week['cohort_week'])->toBe('2026-06-15')
+        ->and($week['denominator'])->toBe(1)
+        ->and($week['pending'])->toBe(1)
+        ->and($week['first_shares'])->toBeNull();
+});
+
+it('rejects cross-affiliate cohort facts and fraud references', function (): void {
+    $founder = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-04-01T10:00:00Z')]);
+    $member = scoSignup($this, $founder, 'Scoped Cohort', 'scoped-cohort@example.test', CarbonImmutable::parse('2026-05-11T10:00:00Z'));
+    scoFirstShare($this, $member, CarbonImmutable::parse('2026-05-15T10:00:00Z'));
+    $conversion = scoParticipation($this, $member, CarbonImmutable::parse('2026-05-20T10:00:00Z'))['conversion'];
+    $touchpoint = AffiliateTouchpoint::query()->where('affiliate_id', $conversion->affiliate_id)->where('touchpoint_type', 'outbound_share')->firstOrFail();
+    $foreignAffiliateId = AffiliateConversion::query()->where('actor_user_id', $member->getKey())->where('conversion_type', 'signup')->value('affiliate_id');
+    $report = static fn (): array => (new ShareCohortAuthority)->summarize(CarbonImmutable::parse('2026-06-17T00:00:00Z'), 6);
+    $week = static fn (): array => collect($report()['cohorts'])->firstWhere('cohort_week', '2026-05-11');
+
+    $result = $week();
+
+    expect($result['first_shares'])->toBe(1)
+        ->and($result['participations'])->toBe(1)
+        ->and($foreignAffiliateId)->not->toBe($conversion->affiliate_id);
+
+    DB::table($touchpoint->getTable())->where('id', $touchpoint->id)->update(['owner_id' => $founder->getKey()]);
+
+    $result = $week();
+
+    expect($result['first_shares'])->toBe(0)
+        ->and($result['participations'])->toBe(0);
+
+    DB::table($touchpoint->getTable())->where('id', $touchpoint->id)->update(['owner_id' => $member->getKey()]);
+    DB::table($conversion->getTable())->where('id', $conversion->id)->update(['owner_id' => $founder->getKey()]);
+
+    $result = $week();
+
+    expect($result['first_shares'])->toBe(1)
+        ->and($result['participations'])->toBe(0);
+
+    DB::table($conversion->getTable())->where('id', $conversion->id)->update(['owner_id' => $member->getKey()]);
+
+    AffiliateFraudSignal::query()->create([
+        'affiliate_id' => $foreignAffiliateId,
+        'conversion_id' => $conversion->id,
+        'rule_code' => 'SCO_FOREIGN_REFERENCE',
+        'risk_points' => 90,
+        'severity' => FraudSeverity::High,
+        'description' => 'Mismatched affiliate evidence',
+        'status' => FraudSignalStatus::Confirmed,
+        'detected_at' => CarbonImmutable::parse('2026-05-22T10:00:00Z'),
+        'confirmed_at' => CarbonImmutable::parse('2026-05-23T10:00:00Z'),
+    ]);
+
+    $result = $week();
+
+    expect($result['fraud_excluded'])->toBe(0)
+        ->and($result['participations'])->toBe(1);
+});
+
+it('keeps cohort query counts independent of the number of accounts and reporting weeks', function (): void {
+    $authority = new ShareCohortAuthority;
+    $asOf = CarbonImmutable::parse('2026-06-17T00:00:00Z');
+    $capture = static function (int $weeks) use ($authority, $asOf): array {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+
+        try {
+            $report = $authority->summarize($asOf, $weeks);
+            $queries = collect(DB::getQueryLog())->filter(
+                static fn (array $query): bool => str_contains($query['query'], 'as signup_day'),
+            );
+
+            return [array_sum(array_column($report['cohorts'], 'denominator')), $queries->count()];
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    };
+
+    expect($capture(6))->toBe([0, 6]);
+
+    User::factory()->create(['created_at' => CarbonImmutable::parse('2026-05-11T10:00:00Z')]);
+
+    expect($capture(6))->toBe([1, 6]);
+
+    User::factory()->count(49)->create(['created_at' => CarbonImmutable::parse('2026-05-11T11:00:00Z')]);
+
+    expect($capture(6))->toBe([50, 6])
+        ->and($capture(52))->toBe([50, 6])
+        ->and($capture(52))->toBe([50, 6]);
+});
+
+it('counts unknown signup attribution independently and requires a committed share before participation', function (): void {
+    $founder = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-04-01T10:00:00Z')]);
+    $unknown = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-05-11T10:00:00Z')]);
+    scoFirstShare($this, $unknown, CarbonImmutable::parse('2026-05-12T10:00:00Z'));
+    scoParticipation($this, $unknown, CarbonImmutable::parse('2026-05-13T10:00:00Z'));
+
+    $member = scoSignup($this, $founder, 'Ordered Cohort', 'ordered-cohort@example.test', CarbonImmutable::parse('2026-05-11T11:00:00Z'));
+    scoParticipation($this, $member, CarbonImmutable::parse('2026-05-12T11:00:00Z'));
+    scoFirstShare($this, $member, CarbonImmutable::parse('2026-05-13T11:00:00Z'));
+
+    $authority = new ShareCohortAuthority;
+    $asOf = CarbonImmutable::parse('2026-06-17T00:00:00Z');
+    $week = collect($authority->summarize($asOf, 6)['cohorts'])->firstWhere('cohort_week', '2026-05-11');
+
+    expect($week['denominator'])->toBe(2)
+        ->and($week['attributed_signups'])->toBe(1)
+        ->and($week['unknown'])->toBe(1)
+        ->and($week['first_shares'])->toBe(2)
+        ->and($week['participations'])->toBe(1);
+
+    scoParticipation($this, $member, CarbonImmutable::parse('2026-05-14T11:00:00Z'));
+
+    $week = collect($authority->summarize($asOf, 6)['cohorts'])->firstWhere('cohort_week', '2026-05-11');
+
+    expect($week['participations'])->toBe(2);
+});
+
+it('does not exclude valid cohort participation because of out-of-window source facts', function (): void {
+    $founder = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-04-01T10:00:00Z')]);
+    $member = scoSignup($this, $founder, 'Window Cohort', 'window-cohort@example.test', CarbonImmutable::parse('2026-05-11T10:00:00Z'));
+    scoFirstShare($this, $member, CarbonImmutable::parse('2026-05-12T10:00:00Z'));
+    scoParticipation($this, $member, CarbonImmutable::parse('2026-05-13T10:00:00Z'));
+
+    $late = scoParticipation($this, $member, CarbonImmutable::parse('2026-06-12T10:00:00Z'));
+    $future = scoParticipation($this, $member, CarbonImmutable::parse('2026-06-19T10:00:00Z'))['conversion'];
+
+    expect(app(ShareOutcomeReversals::class)->reverse($late['business_key'], 'outside-window', (string) $founder->getKey()))->not->toBeNull();
+
+    AffiliateFraudSignal::query()->create([
+        'affiliate_id' => $future->affiliate_id,
+        'conversion_id' => $future->id,
+        'rule_code' => 'SCO_OUTSIDE_WINDOW',
+        'risk_points' => 90,
+        'severity' => FraudSeverity::High,
+        'description' => 'Out-of-window source fact',
+        'status' => FraudSignalStatus::Confirmed,
+        'detected_at' => CarbonImmutable::parse('2026-06-20T10:00:00Z'),
+        'confirmed_at' => CarbonImmutable::parse('2026-06-21T10:00:00Z'),
+    ]);
+
+    $week = collect((new ShareCohortAuthority)->summarize(CarbonImmutable::parse('2026-06-17T00:00:00Z'), 6)['cohorts'])->firstWhere('cohort_week', '2026-05-11');
+
+    expect($week['first_shares'])->toBe(1)
+        ->and($week['participations'])->toBe(1)
+        ->and($week['fraud_excluded'])->toBe(0)
+        ->and($week['reversed_excluded'])->toBe(0);
 });

@@ -64,7 +64,9 @@ test('landing browser history remains visible in channel breakdowns without visi
     app(AffiliatesShareTrackingService::class)->attributedUrl($user, route('events.index'), 'Events');
     $link = AffiliateLink::query()->firstOrFail();
 
-    AffiliateAttribution::query()->create([
+    AffiliateAttribution::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($link->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $link->affiliate_id,
         'affiliate_code' => Affiliate::query()->whereKey($link->affiliate_id)->value('code'),
         'affiliate_link_id' => $link->id,
@@ -101,7 +103,9 @@ test('landing browser history remains visible in channel breakdowns without visi
 function dakwahBoundaryFacts(AffiliateLink $linkedPage, AffiliateLink $factOwner, CarbonInterface $at): AffiliateAttribution
 {
     $reference = (string) Str::uuid();
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($factOwner->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($factOwner->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $factOwner->affiliate_id,
         'affiliate_code' => Affiliate::query()->whereKey($factOwner->affiliate_id)->value('code'),
         'affiliate_link_id' => $linkedPage->id,
@@ -117,7 +121,9 @@ function dakwahBoundaryFacts(AffiliateLink $linkedPage, AffiliateLink $factOwner
     ]);
 
     foreach (['outbound_share', 'visit'] as $type) {
-        AffiliateTouchpoint::query()->create([
+        AffiliateTouchpoint::query()->forceCreate([
+            'owner_type' => Affiliate::query()->whereKey($factOwner->affiliate_id)->firstOrFail()->owner_type,
+            'owner_id' => Affiliate::query()->whereKey($factOwner->affiliate_id)->firstOrFail()->owner_id,
             'affiliate_id' => $factOwner->affiliate_id,
             'affiliate_code' => $attribution->affiliate_code,
             'affiliate_attribution_id' => $attribution->id,
@@ -129,7 +135,9 @@ function dakwahBoundaryFacts(AffiliateLink $linkedPage, AffiliateLink $factOwner
         ]);
     }
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => Affiliate::query()->whereKey($factOwner->affiliate_id)->firstOrFail()->owner_type,
+        'owner_id' => Affiliate::query()->whereKey($factOwner->affiliate_id)->firstOrFail()->owner_id,
         'affiliate_id' => $factOwner->affiliate_id,
         'affiliate_code' => $attribution->affiliate_code,
         'affiliate_attribution_id' => $attribution->id,

@@ -6,35 +6,44 @@ namespace App\Features\ShareTracking\Services;
 
 use AIArmada\Affiliates\Data\AffiliateConversionData;
 use AIArmada\Affiliates\Data\AffiliateOutcomeDisposition;
-use AIArmada\Affiliates\Enums\CommissionType;
 use AIArmada\Affiliates\Exceptions\SealedIdentityException as PackageSealedIdentityException;
 use AIArmada\Affiliates\Features\Attribution\Actions\CreateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Actions\DeleteAttributions;
+use AIArmada\Affiliates\Features\Attribution\Actions\DisarmAffiliateTracking;
+use AIArmada\Affiliates\Features\Attribution\Actions\UpdateTrackingLink;
+use AIArmada\Affiliates\Features\Attribution\Api\TrackingLinkAdministration;
+use AIArmada\Affiliates\Features\Attribution\Data\TrackingLinkSubjectData;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Affiliates\Features\Attribution\Support\AffiliateLinkDestination;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadTrackingLinks;
+use AIArmada\Affiliates\Features\Conversions\Actions\RemoveNonfinancialConversions;
 use AIArmada\Affiliates\Features\Conversions\Api\OutcomePosting;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateBalance;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ApprovedConversion;
 use AIArmada\Affiliates\Features\Conversions\States\ConversionStatus;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
-use AIArmada\Affiliates\Features\Identity\Actions\IssueActivityCredential;
-use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
+use AIArmada\Affiliates\Features\Identity\Actions\CreateGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Actions\RevalidateIdentitySeal;
+use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateActivityCredentials;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
+use AIArmada\Affiliates\Features\Identity\Actions\TouchActivityCredential;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateLifecycleReference;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
+use AIArmada\Affiliates\Features\Identity\Api\GlobalAffiliateIdentityData;
+use AIArmada\Affiliates\Features\Identity\Api\IssuedGlobalAffiliateIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateCredential;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateOwnershipCapability;
-use AIArmada\Affiliates\States\Active;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
 use AIArmada\Affiliates\Support\IpHasher;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\CommerceSupport\Support\OwnerScopeConfigFactory;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleColumns;
 use AIArmada\CommerceSupport\Support\OwnerTuple\OwnerTupleParser;
-use AIArmada\Links\Actions\UpdateLink;
 use AIArmada\Links\Models\Link;
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitlementJob;
 use App\Features\Referrals\Api\ReferralOutcomeWorkflow;
@@ -60,7 +69,6 @@ use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\Api\ShareTrackingContract;
 use App\Features\ShareTracking\Api\SourceAttributionReceipts;
-use App\Features\ShareTracking\Api\TrackedShareLinkDetacher;
 use App\Features\ShareTracking\Api\VisitTouchpointData;
 use App\Features\ShareTracking\Api\VisitTouchpointWriter;
 use App\Features\ShareTracking\Exceptions\SealedGuestIdentityException;
@@ -78,7 +86,6 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonInterface;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
@@ -102,9 +109,10 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     public function __construct(
         private ShareTrackingUrlService $shareTrackingUrlService,
         private CreateTrackingLink $createTrackingLink,
+        private UpdateTrackingLink $updateTrackingLink,
+        private TrackingLinkAdministration $trackingLinks,
         private OutcomePosting $recordAffiliateOutcome,
         private FinancialObligationReader $financialObligations,
-        private TrackedShareLinkDetacher $trackedShareLinkDetacher,
         private BrowserSelectionWriter $browserSelections,
         private EffectReceipts $effectReceipts,
         private SourceAttributionReceipts $sourceReceipts,
@@ -114,6 +122,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         private OutboundShareTouchpointWriter $outboundShareTouchpoints,
         private PassiveNavigationAttributionWriter $passiveNavigationAttributions,
         private VisitTouchpointWriter $visitTouchpoints,
+        private CreateGlobalAffiliateIdentity $createGlobalAffiliateIdentity,
+        private TouchActivityCredential $touchActivityCredential,
+        private RevokeAffiliateActivityCredentials $revokeActivityCredentials,
+        private DisarmAffiliateTracking $disarmAffiliateTracking,
+        private RemoveNonfinancialConversions $removeNonfinancialConversions,
+        private DeleteAttributions $deleteAttributions,
+        private AffiliateRemoval $affiliateRemoval,
     ) {}
 
     /**
@@ -998,7 +1013,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
         return DB::transaction(function () use ($persistedAttributionId, $type, $businessKey, $sourceTransitionId, $subject, $metadata, $actor, $occurredAt): ?ShareTrackingOutcomeData {
             $attribution = Str::isUuid($persistedAttributionId)
-                ? AffiliateAttribution::query()->withoutOwnerScope()->whereKey($persistedAttributionId)->where('attribution_type', 'landing')->lockForUpdate()->first()
+                ? OwnerContext::withOwner(null, fn (): ?AffiliateAttribution => app(ReadAttributions::class)->lockPersistedLanding($persistedAttributionId, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]))
                 : null;
 
             if ($attribution instanceof AffiliateAttribution && ! ShareTrackingProfile::isMarked($this->affiliateForAttribution($attribution))) {
@@ -1191,69 +1206,48 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             // nonzero money/held counters, including signed reversal legs)
             // are never deleted by tracking cleanup, and the source facts
             // they reference stay as reward evidence.
+            $affiliate = Affiliate::query()->forOwner($user, includeGlobal: false)->whereKey($affiliate->getKey())->lockForUpdate()->firstOrFail();
+            if (! ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())) {
+                throw new LogicException('Share profile changed during account cleanup.');
+            }
+
             $preservedConversionIds = $this->monetaryConversionIds($affiliate);
             $referencedLinkIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_link_id');
             $referencedAttributionIds = $this->preservedConversionReferenceIds($affiliate, $preservedConversionIds, 'affiliate_attribution_id');
             $hasFinancialRecords = $preservedConversionIds !== [] || $this->financialObligations->hasNonConversionFinancialRecords((string) $affiliate->getKey());
 
-            $this->revokeGuestCredentials($affiliate);
+            $this->revokeActivityCredentials->handle($affiliate->lifecycleReference());
 
             // Non-monetary conversions only; preserved rows keep their ids,
             // values and payout links untouched.
-            AffiliateConversion::query()
-                ->where('affiliate_id', $affiliate->getKey())
-                ->when($preservedConversionIds !== [], fn ($query) => $query->whereNotIn('id', $preservedConversionIds))
-                ->delete();
+            $this->removeNonfinancialConversions->handle($affiliate->lifecycleReference());
 
-            // Attributions referenced by preserved conversions stay: model
-            // deletion would null the preserved row's attribution reference.
-            // The rest are model deletes so their touchpoints cascade.
-            AffiliateAttribution::query()
-                ->where('affiliate_id', $affiliate->getKey())
-                ->when($referencedAttributionIds !== [], fn ($query) => $query->whereNotIn('id', $referencedAttributionIds))
-                ->eachById(function (AffiliateAttribution $attribution): void {
-                    if (! $attribution->delete()) {
-                        throw new \RuntimeException('Attribution deletion was vetoed.');
-                    }
-                });
+            if ($referencedAttributionIds !== []) {
+                $referencedLinkIds = array_values(array_unique(array_merge(
+                    $referencedLinkIds,
+                    AffiliateAttribution::query()->where('affiliate_id', $affiliate->getKey())
+                        ->whereIn('id', $referencedAttributionIds)->whereNotNull('affiliate_link_id')
+                        ->pluck('affiliate_link_id')->map(static fn (mixed $id): string => (string) $id)->all(),
+                    AffiliateTouchpoint::query()->where('affiliate_id', $affiliate->getKey())
+                        ->whereIn('affiliate_attribution_id', $referencedAttributionIds)->whereNotNull('affiliate_link_id')
+                        ->pluck('affiliate_link_id')->map(static fn (mixed $id): string => (string) $id)->all(),
+                )));
+            }
 
-            $this->deleteUnreferencedTouchpoints($affiliate, $referencedLinkIds, $referencedAttributionIds);
+            $this->deleteAttributions->deleteUnreferencedForAffiliate(
+                $affiliate->lifecycleReference(),
+                $referencedAttributionIds,
+                $referencedLinkIds,
+            );
 
-            // Model deletes so the vendor callback removes the links-managed
-            // tracked rows (and their clicks); a bulk delete would orphan them.
-            // Each doomed share link first detaches its tracked row into a
-            // canonical minimal public redirect: published short URLs keep
-            // opening their public destination with credit and private
-            // identity revoked, instead of 404ing with the owner.
-            AffiliateLink::query()
-                ->where('affiliate_id', $affiliate->getKey())
-                ->when($referencedLinkIds !== [], fn ($query) => $query->whereNotIn('id', $referencedLinkIds))
-                ->eachById(function (AffiliateLink $link): void {
-                    $this->trackedShareLinkDetacher->detachTrackedShareLink((string) $link->getKey());
-
-                    if (! $link->delete()) {
-                        throw new \RuntimeException('Share link deletion was vetoed.');
-                    }
-                });
-
-            // Money and payout operations are never deleted by tracking
-            // cleanup. When financial rows exist, the profile stays as the
-            // restricted payee/ledger record needed for settlement, with its
-            // referenced source facts kept but disarmed: retained links are
-            // disabled and retained cookie capabilities are expired so no
-            // new credit can accrue after the owner is gone.
             if ($hasFinancialRecords) {
-                $this->disarmPreservedShareFacts($affiliate, $referencedLinkIds, $referencedAttributionIds);
+                $this->trackingLinks->deleteForAffiliate((string) $affiliate->getKey(), preservePublicLinks: true, retainedLinkIds: $referencedLinkIds);
+                $this->disarmAffiliateTracking->handle($affiliate->lifecycleReference(), expireAttributions: true);
 
                 return;
             }
 
-            AffiliateBalance::query()->where('affiliate_id', $affiliate->getKey())->delete();
-            AffiliateCredential::query()->where('affiliate_id', $affiliate->id)->delete();
-            AffiliateOwnershipCapability::query()->where('affiliate_id', $affiliate->id)->delete();
-            if (! $affiliate->delete()) {
-                throw new \RuntimeException('Affiliate deletion was vetoed.');
-            }
+            $this->affiliateRemoval->delete((string) $affiliate->getKey(), preservePublicLinks: true);
         }));
     }
 
@@ -1263,15 +1257,16 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         // never adopted, and code/name/description prefixes are never read.
         $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
 
-        return Affiliate::query()
+        $affiliate = Affiliate::query()
             ->where($config->ownerTypeColumn, $user->getMorphClass())
             ->where($config->ownerIdColumn, $user->getKey())
-            ->get()
-            ->first(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
-                $affiliate,
-                $user->getMorphClass(),
-                (string) $user->getKey(),
-            ));
+            ->whereJsonContains('metadata', ShareTrackingProfile::memberMetadata())
+            ->orderBy('id')
+            ->first();
+
+        return ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())
+            ? $affiliate
+            : null;
     }
 
     /**
@@ -1361,6 +1356,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
         if ($claim instanceof AffiliateClaim) {
             $mine = $claim->isActive()
+                && hash_equals((string) $claim->capability_verifier_hash, $capability->verifier_hash)
                 && $claim->claimant_type === $user->getMorphClass()
                 && (string) $claim->claimant_id === (string) $user->getKey();
 
@@ -1415,6 +1411,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ->where('affiliate_id', $affiliate->id)
             ->where(function ($query): void {
                 $query->whereNotNull('affiliate_payout_id')
+                    ->orWhereNotNull('paid_at')
                     ->orWhere('commission_minor', '!=', 0)
                     ->orWhere('held_minor', '!=', 0)
                     ->orWhere('value_minor', '!=', 0)
@@ -1454,76 +1451,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             ->all());
     }
 
-    /**
-     * @param  list<string>  $linkIds
-     * @param  list<string>  $attributionIds
-     */
-    private function deleteUnreferencedTouchpoints(Affiliate $affiliate, array $linkIds, array $attributionIds): void
-    {
-        $touchpoints = AffiliateTouchpoint::query()->where('affiliate_id', $affiliate->id);
-
-        if ($linkIds !== [] || $attributionIds !== []) {
-            // NOT IN never matches NULL, so null references are deleted
-            // explicitly while preserved references are kept as evidence.
-            $touchpoints->where(function ($query) use ($linkIds, $attributionIds): void {
-                $query->where(function ($subquery) use ($attributionIds): void {
-                    $subquery->whereNull('affiliate_attribution_id');
-
-                    if ($attributionIds !== []) {
-                        $subquery->orWhereNotIn('affiliate_attribution_id', $attributionIds);
-                    }
-                })->where(function ($subquery) use ($linkIds): void {
-                    $subquery->whereNull('affiliate_link_id');
-
-                    if ($linkIds !== []) {
-                        $subquery->orWhereNotIn('affiliate_link_id', $linkIds);
-                    }
-                });
-            });
-        }
-
-        $touchpoints->delete();
-    }
-
-    /**
-     * @param  list<string>  $linkIds
-     * @param  list<string>  $attributionIds
-     */
-    private function disarmPreservedShareFacts(Affiliate $affiliate, array $linkIds, array $attributionIds): void
-    {
-        if ($linkIds !== []) {
-            AffiliateLink::query()
-                ->where('affiliate_id', $affiliate->id)
-                ->whereIn('id', $linkIds)
-                ->whereNull('deactivated_at')
-                ->update(['deactivated_at' => now()]);
-        }
-
-        if ($attributionIds !== []) {
-            AffiliateAttribution::query()
-                ->where('affiliate_id', $affiliate->id)
-                ->whereIn('id', $attributionIds)
-                ->where(function ($query): void {
-                    $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                })
-                ->update(['expires_at' => now()]);
-        }
-    }
-
-    private function revokeGuestCredentials(Affiliate $affiliate): void
-    {
-        $credentials = AffiliateCredential::query()
-            ->where('affiliate_id', $affiliate->id)
-            ->where('status', 'active')
-            ->get();
-
-        foreach ($credentials as $credential) {
-            if (! $credential->forceFill(['status' => 'revoked', 'revoked_at' => now()])->save()) {
-                throw new \RuntimeException('Credential revocation was vetoed.');
-            }
-        }
-    }
-
     private function revokeGuestClaimsForClaimant(User $user): void
     {
         // Claim rows are preserved as permanent revoked ownership records:
@@ -1561,17 +1488,14 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return;
         }
 
-        OwnerContext::withOwner(null, static function () use ($guestIds): void {
-            AffiliateCredential::query()
-                ->globalOnly()
-                ->whereIn('affiliate_id', $guestIds)
-                ->where('status', 'active')
-                ->update(['status' => 'revoked', 'revoked_at' => now()]);
+        OwnerContext::withOwner(null, function () use ($guestIds): void {
+            sort($guestIds);
 
-            AffiliateLink::query()
-                ->whereIn('affiliate_id', $guestIds)
-                ->whereNull('deactivated_at')
-                ->update(['deactivated_at' => now()]);
+            foreach ($guestIds as $guestId) {
+                $reference = new AffiliateLifecycleReference($guestId, null, null);
+                $this->revokeActivityCredentials->handle($reference);
+                $this->disarmAffiliateTracking->handle($reference, expireAttributions: false);
+            }
         });
     }
 
@@ -1626,7 +1550,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     }
 
     /**
-     * @param  array<string, mixed>  $target
+     * @param  array{subject_type: string, subject_id: string|null, subject_key: string, destination_url: string, canonical_url: string, title_snapshot: string, metadata: array<string, mixed>}  $target
      */
     private function createOrReuseAffiliateLinkInTransaction(Affiliate $affiliate, array $target, string $resolvedOrigin, ?string $guestCredential = null): AffiliateLink
     {
@@ -1667,30 +1591,20 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 throw new InvalidArgumentException('This share link predates issued share tokens and cannot be shared. Ask an administrator to review it before sharing again.');
             }
 
-            $link->fill([
-                'destination_url' => $target['destination_url'],
-                'subject_type' => $target['subject_type'],
-                'subject_key' => $target['subject_key'],
-                'subject_id' => $target['subject_id'],
-                'subject_instance' => 'default',
-                'origin' => $resolvedOrigin,
-                'subject_title_snapshot' => Str::limit((string) ($target['title_snapshot'] ?? ''), 200, ''),
-                'subject_metadata' => $target['metadata'] ?? null,
-            ]);
-
-            if ($link->isDirty()) {
-                if (! $link->save()) {
-                    throw new \RuntimeException('Persistence was vetoed.');
-                }
-            } else {
-                if (! $link->touch()) {
-                    throw new \RuntimeException('Persistence was vetoed.');
-                }
-            }
-
-            $this->syncTrackedDestination($link);
-
-            return $link;
+            return $this->updateTrackingLink->refreshIdentitySubject(
+                (string) $lockedAffiliate->getKey(),
+                (string) $link->getKey(),
+                new TrackingLinkSubjectData(
+                    destinationUrl: $target['destination_url'],
+                    origin: $resolvedOrigin,
+                    type: $target['subject_type'],
+                    key: $target['subject_key'],
+                    id: $target['subject_id'],
+                    instance: 'default',
+                    title: $target['title_snapshot'],
+                    metadata: $target['metadata'],
+                ),
+            );
         }
 
         // tracking_url stays links-managed (prohibited input); the opaque
@@ -1712,25 +1626,6 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
                 'custom_slug' => $this->generateShareToken(),
             ],
         );
-    }
-
-    /**
-     * Keep the single links-managed tracked row pointed at the current
-     * app-owned destination. Reuse may refresh the destination page URL;
-     * the managed short URL must follow it as the one redirect authority.
-     */
-    private function syncTrackedDestination(AffiliateLink $link): void
-    {
-        $tracked = $link->trackedLink()->first();
-
-        if ($tracked instanceof Link && $tracked->destination_url !== $link->destination_url) {
-            UpdateLink::run(
-                $tracked,
-                ['destination_url' => $link->destination_url],
-                false,
-                AffiliateLinkDestination::allowedHosts($link->destination_url),
-            );
-        }
     }
 
     private function ensureAffiliateForUser(User $user): Affiliate
@@ -1886,35 +1781,25 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             $attempts++;
 
             try {
-                return DB::transaction(function (): array {
-                    $affiliate = OwnerContext::withOwner(null, fn (): Affiliate => Affiliate::query()->create([
-                        'code' => 'MG'.Str::upper(Str::random(12)),
-                        'name' => 'Anonymous Share Profile',
-                        'description' => 'ilmu360 anonymous share-tracking profile',
-                        'status' => Active::class,
-                        'commission_type' => CommissionType::Percentage,
-                        'commission_rate' => 0,
-                        'currency' => (string) config('affiliates.currency.default', 'MYR'),
-                        'metadata' => ShareTrackingProfile::guestMetadata(),
-                        'purpose' => ShareTrackingProfile::PURPOSE_SHARE_GUEST,
-                        'activated_at' => now(),
-                    ]));
+                $identity = OwnerContext::withOwner(null, fn (): IssuedGlobalAffiliateIdentity => $this->createGlobalAffiliateIdentity->handle(
+                    new GlobalAffiliateIdentityData(
+                        code: 'MG'.Str::upper(Str::random(12)),
+                        name: 'Anonymous Share Profile',
+                        purpose: ShareTrackingProfile::PURPOSE_SHARE_GUEST,
+                        identityMarker: ShareTrackingProfile::guestMetadata(),
+                        activityCredentialTtlDays: (int) config('share-tracking.guest_credential.ttl_days', 30),
+                        ownershipCapabilityTtlDays: (int) config('share-tracking.claim_capability.ttl_days', 30),
+                        description: 'ilmu360 anonymous share-tracking profile',
+                    ),
+                ));
+                $affiliate = Affiliate::query()->globalOnly()->whereKey($identity->affiliateId)->firstOrFail();
+                $credential = $identity->activityCredential->plaintextSecret;
+                $capability = $identity->ownershipCapability->plaintextSecret;
 
-                    $credential = app(IssueActivityCredential::class)->run($affiliate, [
-                        'ttl_days' => (int) config('share-tracking.guest_credential.ttl_days', 30),
-                    ]);
+                $this->queueGuestCredentialCookie($credential);
+                $this->queueClaimCapabilityCookie($capability);
 
-                    // Separate single-purpose claim capability: the only
-                    // ownership proof a future authenticated claim accepts.
-                    $claimCapability = app(IssueOwnershipCapability::class)->run($affiliate, [
-                        'ttl_days' => (int) config('share-tracking.claim_capability.ttl_days', 30),
-                    ]);
-
-                    $this->queueGuestCredentialCookie($credential['plaintext_secret']);
-                    $this->queueClaimCapabilityCookie($claimCapability['plaintext_secret']);
-
-                    return [$affiliate, $credential['plaintext_secret'], $claimCapability['plaintext_secret']];
-                });
+                return [$affiliate, $credential, $capability];
             } catch (QueryException $exception) {
                 if (! $this->isUniqueViolation($exception) || $attempts >= 3) {
                     throw $exception;
@@ -1926,6 +1811,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     private function findGuestAffiliateForCredential(string $credential): ?Affiliate
     {
         $record = AffiliateCredential::query()
+            ->globalOnly()
             ->where('verifier_hash', hash('sha256', $credential))
             ->where('status', 'active')
             ->whereNull('revoked_at')
@@ -1936,17 +1822,16 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $affiliate = Affiliate::query()->whereKey($record->affiliate_id)->first();
+        $affiliate = Affiliate::query()->globalOnly()->whereKey($record->affiliate_id)->first();
 
-        if (! ShareTrackingProfile::isMarkedGuest($affiliate)) {
+        if (! $affiliate instanceof Affiliate || ! ShareTrackingProfile::isMarkedGuest($affiliate)) {
             return null;
         }
 
-        AffiliateCredential::query()
-            ->whereKey($record->getKey())
-            ->update(['last_used_at' => now()]);
-
-        return $affiliate;
+        return OwnerContext::withOwner(null, fn (): bool => $this->touchActivityCredential->handle(
+            (string) $affiliate->getKey(),
+            $credential,
+        )) ? $affiliate : null;
     }
 
     private function presentedGuestCredential(Request $request): ?string
@@ -2083,21 +1968,13 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
 
     private function findMarkedShareLinkByToken(string $token): ?AffiliateLink
     {
-        $link = AffiliateLink::query()->withoutGlobalScope('affiliate_owner')
-            ->where('custom_slug', $token)
-            ->whereIn('affiliate_id', Affiliate::query()->withoutOwnerScope()
-                ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
-                ->whereIn('metadata->'.ShareTrackingProfile::KIND_KEY, [ShareTrackingProfile::KIND_MEMBER, ShareTrackingProfile::KIND_GUEST])
-                ->select('id'))
-            ->first();
+        $link = OwnerContext::withOwner(null, fn (): ?AffiliateLink => app(ReadTrackingLinks::class)->findByGlobalToken($token, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
 
         if (! $link instanceof AffiliateLink) {
             return null;
         }
 
-        $affiliate = Affiliate::query()->withoutOwnerScope()
-            ->whereKey($link->affiliate_id)
-            ->first();
+        $affiliate = OwnerContext::withOwner(null, fn (): ?Affiliate => app(ReadAffiliateIdentitiesByMetadata::class)->findGlobalMatching($link->affiliate_id, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
 
         if (! ShareTrackingProfile::isEligibleForNewCredit($affiliate)) {
             return null;
@@ -2259,7 +2136,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
     {
         do {
             $token = Str::lower(Str::random(self::SHARE_TOKEN_LENGTH));
-        } while (AffiliateLink::query()->withoutGlobalScope('affiliate_owner')->where('custom_slug', $token)->exists());
+        } while (OwnerContext::withOwner(null, fn (): bool => app(ReadTrackingLinks::class)->tokenExistsGlobally($token)));
 
         return $token;
     }
@@ -2297,13 +2174,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $locked = AffiliateAttribution::query()
-            ->withoutOwnerScope()
-            ->whereKey($attributionId)
-            ->where('visitor_key', $browserKey)
-            ->where('attribution_type', 'landing')
-            ->lockForUpdate()
-            ->first();
+        $locked = OwnerContext::withOwner(null, fn (): ?AffiliateAttribution => app(ReadAttributions::class)->findBrowserLanding($attributionId, $browserKey, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()], lock: true));
 
         if (! $locked instanceof AffiliateAttribution) {
             return null;
@@ -2543,11 +2414,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             return null;
         }
 
-        $attribution = AffiliateAttribution::query()->withoutOwnerScope()->useWritePdo()
-            ->whereKey($selection->current_attribution_id)
-            ->where('visitor_key', $browserKey)
-            ->where('attribution_type', 'landing')
-            ->first();
+        $attribution = OwnerContext::withOwner(null, fn (): ?AffiliateAttribution => app(ReadAttributions::class)->findBrowserLanding($selection->current_attribution_id, $browserKey, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
 
         if (! $attribution instanceof AffiliateAttribution) {
             return null;
@@ -2681,7 +2548,7 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
             channel: $provider,
         ));
 
-        $link->increment('clicks');
+        $this->trackingLinks->recordClick((string) $link->getKey());
 
         $this->outboundShareTouchpoints->recordOutboundShare(new OutboundShareTouchpointData(
             attributionId: $attribution->attributionId,

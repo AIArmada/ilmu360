@@ -7,17 +7,25 @@ namespace App\Features\ShareTracking\Services\Analytics;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateFactScopeReader;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateReportingIdentity;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Features\ShareTracking\Api\MarkedShareAffiliateIds;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * @phpstan-type ShareAnalyticsSummary array{
@@ -142,65 +150,64 @@ final readonly class AdminShareAnalyticsService
         $startedAt = CarbonImmutable::parse((string) ShareTrackingMeasurement::reportingStart(), 'UTC');
         $now = CarbonImmutable::now('UTC');
 
-        // Marker scope: share analytics reads only marked share profiles.
-        // Commercial profiles and their facts never enter this report.
-        $affiliates = Affiliate::query()->withoutOwnerScope()
-            ->whereJsonContains('metadata->'.ShareTrackingProfile::MARKER_KEY, true)
-            ->whereIn('metadata->'.ShareTrackingProfile::KIND_KEY, [ShareTrackingProfile::KIND_MEMBER, ShareTrackingProfile::KIND_GUEST])
-            ->with('owner')->get()
-            ->filter(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarked($affiliate))
-            ->values();
-        $affiliateIds = array_values($affiliates->map(fn (Affiliate $affiliate): string => (string) $affiliate->id)->all());
-        $users = $this->usersForAffiliates($affiliates);
-
-        $summary = $this->summary($affiliates, $affiliateIds, $startedAt, $now);
+        $affiliateIds = app(MarkedShareAffiliateIds::class)->allMarkedAffiliateIds();
 
         return [
-            'summary' => $summary,
+            'summary' => $this->summary($affiliateIds, $startedAt, $now),
             'provider_breakdown' => $this->providerBreakdown($affiliateIds, $startedAt, $now),
-            'top_sharers' => $this->topSharers($affiliates, $users, $affiliateIds, $startedAt, $now, $topSharersLimit),
-            'top_links' => $this->topLinks($affiliates, $users, $affiliateIds, $startedAt, $now, $topLinksLimit),
-            'recent_visits' => $this->recentVisits($affiliates, $users, $affiliateIds, $startedAt, $recentVisitsLimit),
-            'recent_outcomes' => $this->recentOutcomes($affiliates, $users, $affiliateIds, $startedAt, $recentOutcomesLimit),
+            'top_sharers' => $this->topSharers($affiliateIds, $startedAt, $now, $topSharersLimit),
+            'top_links' => $this->topLinks($affiliateIds, $startedAt, $now, $topLinksLimit),
+            'recent_visits' => $this->recentVisits($affiliateIds, $startedAt, $now, $recentVisitsLimit),
+            'recent_outcomes' => $this->recentOutcomes($affiliateIds, $startedAt, $now, $recentOutcomesLimit),
         ];
     }
 
     /**
-     * @param  Collection<int, Affiliate>  $affiliates
-     * @return Collection<string, User>
+     * @param  list<string>  $ids
+     * @return Collection<string, array{code: string, name: string, email: string|null}>
      */
-    private function usersForAffiliates(Collection $affiliates): Collection
+    private function profilesForIds(array $ids): Collection
     {
-        $userIds = $affiliates
-            ->map(fn (Affiliate $affiliate): ?string => $this->userIdForAffiliate($affiliate))
-            ->filter(fn (mixed $userId): bool => is_string($userId) && $userId !== '')
-            ->unique()
-            ->values();
-
-        if ($userIds->isEmpty()) {
+        if ($ids === []) {
             return collect();
         }
 
-        return User::query()
-            ->whereIn('id', $userIds->all())
-            ->get()
-            ->keyBy('id');
+        /** @var array<string, AffiliateReportingIdentity> $profiles */
+        $profiles = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateIdentitiesByMetadata::class)
+            ->globalReportingIdentities($ids, [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]));
+        $ownerType = (new User)->getMorphClass();
+        $ownerIds = [];
+
+        foreach ($profiles as $profile) {
+            if ($profile->reference->ownerType === $ownerType && $profile->reference->ownerId !== null) {
+                $ownerIds[] = $profile->reference->ownerId;
+            }
+        }
+
+        $users = User::query()->whereIn('id', array_unique($ownerIds))->get(['id', 'name', 'email'])->keyBy('id');
+
+        return collect($profiles)->map(static function (AffiliateReportingIdentity $profile) use ($users, $ownerType): array {
+            $user = $profile->reference->ownerType === $ownerType ? $users->get($profile->reference->ownerId) : null;
+
+            return [
+                'code' => $profile->code,
+                'name' => $user instanceof User ? $user->name : $profile->name,
+                'email' => $user instanceof User ? $user->email : $profile->contactEmail,
+            ];
+        });
     }
 
     /**
-     * @param  Collection<int, Affiliate>  $affiliates
      * @param  list<string>  $affiliateIds
      * @return ShareAnalyticsSummary
      */
     private function summary(
-        Collection $affiliates,
         array $affiliateIds,
         CarbonImmutable $startedAt,
         CarbonImmutable $now,
     ): array {
         $linkTable = (new AffiliateLink)->getTable();
-        $links = $affiliateIds === [] ? 0 : (int) DB::table($linkTable)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $links = $affiliateIds === [] ? 0 : (int) $this->scopedFacts($linkTable, $affiliateIds, false)
             ->count();
 
         if ($affiliateIds === []) {
@@ -218,7 +225,7 @@ final readonly class AdminShareAnalyticsService
         }
 
         return [
-            'affiliates' => $affiliates->count(),
+            'affiliates' => count($affiliateIds),
             'shared_links' => $links,
             'outbound_shares' => (int) $totals['recorded_shares'],
             'visits' => (int) $totals['recorded_visits'],
@@ -245,90 +252,83 @@ final readonly class AdminShareAnalyticsService
         $attributionTable = (new AffiliateAttribution)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
-        $channels = collect($this->shareTrackingService->supportedProviders());
+        $touchpoints = $this->scopedFacts($touchpointTable, $affiliateIds)
+            ->whereBetween('touched_at', [$startedAt, $now])
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '');
+        $outbound = (clone $touchpoints)
+            ->where('touchpoint_type', 'outbound_share')
+            ->selectRaw("channel, 'outbound' AS kind, NULL::text AS outcome, NULL::text AS visitor");
+        $visits = (clone $touchpoints)
+            ->where('touchpoint_type', 'visit')
+            ->selectRaw("channel, 'visit' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
+        $landings = $this->scopedFacts($attributionTable, $affiliateIds)
+            ->where('attribution_type', 'landing')
+            ->whereBetween('first_seen_at', [$startedAt, $now])
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '')
+            ->selectRaw("channel, 'landing' AS kind, NULL::text AS outcome, NULLIF(visitor_key, '') AS visitor");
+        $conversions = $this->scopedFacts($conversionTable, $affiliateIds)
+            ->whereIn('status', ShareMetricReader::VALID_STATUSES)
+            ->whereBetween('occurred_at', [$startedAt, $now])
+            ->whereNotNull('channel')
+            ->where('channel', '!=', '')
+            ->selectRaw("channel, 'conversion' AS kind, conversion_type AS outcome, NULL::text AS visitor");
 
-        foreach ([
-            DB::table($touchpointTable)->whereIn('affiliate_id', $affiliateIds)->where('touched_at', '>=', $startedAt)->distinct()->pluck('channel'),
-            DB::table($attributionTable)->whereIn('affiliate_id', $affiliateIds)->where('attribution_type', 'landing')->where('first_seen_at', '>=', $startedAt)->distinct()->pluck('channel'),
-            DB::table($conversionTable)->whereIn('affiliate_id', $affiliateIds)->where('occurred_at', '>=', $startedAt)->distinct()->pluck('channel'),
-        ] as $observed) {
-            $channels = $channels->merge($observed);
+        $facts = $outbound->unionAll($visits)->unionAll($landings)->unionAll($conversions);
+        $rows = (new AffiliateTouchpoint)->getConnection()->query()
+            ->fromSub($facts, 'provider_facts')
+            ->select('channel')
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'outbound') AS outbound_shares")
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'visit') AS visits")
+            ->selectRaw('COUNT(DISTINCT visitor) AS distinct_browsers')
+            ->selectRaw("COUNT(*) FILTER (WHERE kind = 'conversion') AS outcomes")
+            ->selectRaw("COUNT(*) FILTER (WHERE outcome = 'signup') AS signups")
+            ->groupBy('channel')
+            ->orderBy('channel')
+            ->get();
+
+        $providers = [];
+
+        foreach ($rows as $row) {
+            if ((int) $row->outbound_shares === 0 && (int) $row->visits === 0 && (int) $row->outcomes === 0) {
+                continue;
+            }
+
+            $providers[] = [
+                'provider' => (string) $row->channel,
+                'label' => $this->providerLabel((string) $row->channel),
+                'outbound_shares' => (int) $row->outbound_shares,
+                'visits' => (int) $row->visits,
+                'distinct_browsers' => (int) $row->distinct_browsers,
+                'outcomes' => (int) $row->outcomes,
+                'signups' => (int) $row->signups,
+            ];
         }
 
-        return array_values($channels
-            ->filter(fn (mixed $provider): bool => is_string($provider) && $provider !== '')
-            ->unique()
-            ->values()
-            ->map(function (string $provider) use (
-                $affiliateIds, $touchpointTable, $attributionTable, $conversionTable, $startedAt, $now
-            ): array {
-                $outbound = (int) DB::table($touchpointTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->where('touchpoint_type', 'outbound_share')
-                    ->where('channel', $provider)
-                    ->where('touched_at', '>=', $startedAt)
-                    ->where('touched_at', '<=', $now)
-                    ->count();
+        $priority = array_flip($this->shareTrackingService->supportedProviders());
+        usort($providers, static fn (array $left, array $right): int => [
+            $right['outcomes'],
+            $right['visits'],
+            $right['outbound_shares'],
+            $priority[$left['provider']] ?? PHP_INT_MAX,
+            $left['provider'],
+        ] <=> [
+            $left['outcomes'],
+            $left['visits'],
+            $left['outbound_shares'],
+            $priority[$right['provider']] ?? PHP_INT_MAX,
+            $right['provider'],
+        ]);
 
-                $visits = (int) DB::table($touchpointTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->where('touchpoint_type', 'visit')
-                    ->where('channel', $provider)
-                    ->where('touched_at', '>=', $startedAt)
-                    ->where('touched_at', '<=', $now)
-                    ->count();
-
-                $browsers = $this->distinctBrowsers($touchpointTable, $attributionTable, $affiliateIds, $startedAt, $now, $provider, null);
-
-                $outcomes = (int) DB::table($conversionTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-                    ->where('channel', $provider)
-                    ->where('occurred_at', '>=', $startedAt)
-                    ->where('occurred_at', '<=', $now)
-                    ->count();
-
-                $signups = (int) DB::table($conversionTable)
-                    ->whereIn('affiliate_id', $affiliateIds)
-                    ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-                    ->where('channel', $provider)
-                    ->where('conversion_type', 'signup')
-                    ->where('occurred_at', '>=', $startedAt)
-                    ->where('occurred_at', '<=', $now)
-                    ->count();
-
-                return [
-                    'provider' => $provider,
-                    'label' => $this->providerLabel($provider),
-                    'outbound_shares' => $outbound,
-                    'visits' => $visits,
-                    'distinct_browsers' => $browsers,
-                    'outcomes' => $outcomes,
-                    'signups' => $signups,
-                ];
-            })
-            ->filter(fn (array $provider): bool => collect([$provider['outbound_shares'], $provider['visits'], $provider['outcomes']])->contains(fn (int $count): bool => $count > 0))
-            ->sort(fn (array $left, array $right): int => [
-                $right['outcomes'],
-                $right['visits'],
-                $right['outbound_shares'],
-            ] <=> [
-                $left['outcomes'],
-                $left['visits'],
-                $left['outbound_shares'],
-            ])
-            ->all());
+        return $providers;
     }
 
     /**
-     * @param  Collection<int, Affiliate>  $affiliates
-     * @param  Collection<string, User>  $users
      * @param  list<string>  $affiliateIds
      * @return list<ShareTopSharerRow>
      */
     private function topSharers(
-        Collection $affiliates,
-        Collection $users,
         array $affiliateIds,
         CarbonImmutable $startedAt,
         CarbonImmutable $now,
@@ -340,129 +340,82 @@ final readonly class AdminShareAnalyticsService
 
         $linkTable = (new AffiliateLink)->getTable();
         $touchpointTable = (new AffiliateTouchpoint)->getTable();
-        $attributionTable = (new AffiliateAttribution)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
-        $linksByAffiliate = DB::table($linkTable)
-            ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->groupBy('affiliate_id')
-            ->pluck('total', 'affiliate_id')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
-
-        $visitsByAffiliate = DB::table($touchpointTable)
-            ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
+        $linksByAffiliate = $this->scopedFacts($linkTable, $affiliateIds, false)
+            ->selectRaw('affiliate_id, COUNT(*) AS links, MAX(updated_at) AS latest_link')
+            ->groupBy('affiliate_id');
+        $visitsByAffiliate = $this->scopedFacts($touchpointTable, $affiliateIds)
             ->where('touchpoint_type', 'visit')
-            ->where('touched_at', '>=', $startedAt)
-            ->where('touched_at', '<=', $now)
-            ->groupBy('affiliate_id')
-            ->pluck('total', 'affiliate_id')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
-
-        $outcomesByAffiliate = DB::table($conversionTable)
-            ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
+            ->whereBetween('touched_at', [$startedAt, $now])
+            ->selectRaw('affiliate_id, COUNT(*) AS visits, MAX(touched_at) AS latest_visit')
+            ->groupBy('affiliate_id');
+        $outcomesByAffiliate = $this->scopedFacts($conversionTable, $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-            ->where('occurred_at', '>=', $startedAt)
-            ->where('occurred_at', '<=', $now)
-            ->groupBy('affiliate_id')
-            ->pluck('total', 'affiliate_id')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
+            ->whereBetween('occurred_at', [$startedAt, $now])
+            ->selectRaw('affiliate_id, COUNT(*) AS outcomes, MAX(occurred_at) AS latest_outcome')
+            ->selectRaw("COUNT(*) FILTER (WHERE conversion_type = 'signup') AS signups")
+            ->selectRaw("COUNT(*) FILTER (WHERE conversion_type = 'event_registration') AS event_registrations")
+            ->groupBy('affiliate_id');
+        $profileTable = (new Affiliate)->getTable();
 
-        $ranked = $affiliates
-            ->map(fn (Affiliate $affiliate): array => [
-                'affiliate' => $affiliate,
-                'outcomes' => (int) ($outcomesByAffiliate[(string) $affiliate->id] ?? 0),
-                'visits' => (int) ($visitsByAffiliate[(string) $affiliate->id] ?? 0),
-                'links' => (int) ($linksByAffiliate[(string) $affiliate->id] ?? 0),
-            ])
-            ->sort(fn (array $left, array $right): int => [
-                $right['outcomes'],
-                $right['visits'],
-                $right['links'],
-            ] <=> [
-                $left['outcomes'],
-                $left['visits'],
-                $left['links'],
-            ])
-            ->take($limit)
-            ->values();
+        $ranked = DB::table("$profileTable as p")
+            ->whereIn('p.id', $affiliateIds)
+            ->leftJoinSub($linksByAffiliate, 'l', 'l.affiliate_id', '=', 'p.id')
+            ->leftJoinSub($visitsByAffiliate, 'v', 'v.affiliate_id', '=', 'p.id')
+            ->leftJoinSub($outcomesByAffiliate, 'c', 'c.affiliate_id', '=', 'p.id')
+            ->select('p.id')
+            ->selectRaw('COALESCE(l.links, 0) AS links, COALESCE(v.visits, 0) AS visits, COALESCE(c.outcomes, 0) AS outcomes')
+            ->selectRaw('COALESCE(c.signups, 0) AS signups, COALESCE(c.event_registrations, 0) AS event_registrations')
+            ->selectRaw('GREATEST(l.latest_link, v.latest_visit, c.latest_outcome) AS latest_activity')
+            ->orderByDesc('outcomes')
+            ->orderByDesc('visits')
+            ->orderByDesc('links')
+            ->orderBy('p.id')
+            ->limit($limit)
+            ->get();
 
-        $topIds = array_values($ranked->map(fn (array $row): string => (string) $row['affiliate']->id)->all());
+        $topIds = array_values($ranked->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+        if ($topIds === []) {
+            return [];
+        }
 
-        $signupsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'signup', $startedAt, $now);
-        $registrationsByAffiliate = $this->conversionTypeCounts($conversionTable, $topIds, 'event_registration', $startedAt, $now);
+        $profiles = $this->profilesForIds($topIds);
+        $browserCounts = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateActivityMetrics::class)->distinctVisitorsByDimension($topIds, $startedAt, $now));
 
-        $latestLinks = DB::table($linkTable)
-            ->selectRaw('affiliate_id, MAX(updated_at) as latest')
-            ->whereIn('affiliate_id', $topIds)
-            ->groupBy('affiliate_id')
-            ->pluck('latest', 'affiliate_id')
-            ->all();
-        $latestVisits = DB::table($touchpointTable)
-            ->selectRaw('affiliate_id, MAX(touched_at) as latest')
-            ->whereIn('affiliate_id', $topIds)
-            ->where('touchpoint_type', 'visit')
-            ->where('touched_at', '>=', $startedAt)
-            ->groupBy('affiliate_id')
-            ->pluck('latest', 'affiliate_id')
-            ->all();
-        $latestOutcomes = DB::table($conversionTable)
-            ->selectRaw('affiliate_id, MAX(occurred_at) as latest')
-            ->whereIn('affiliate_id', $topIds)
-            ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-            ->where('occurred_at', '>=', $startedAt)
-            ->groupBy('affiliate_id')
-            ->pluck('latest', 'affiliate_id')
-            ->all();
+        $result = [];
 
-        return array_values($ranked
-            ->map(function (array $row) use (
-                $users, $signupsByAffiliate, $registrationsByAffiliate,
-                $latestLinks, $latestVisits, $latestOutcomes,
-                $touchpointTable, $attributionTable, $startedAt, $now
-            ): array {
-                /** @var Affiliate $affiliate */
-                $affiliate = $row['affiliate'];
-                $id = (string) $affiliate->id;
-                $user = $users->get($this->userIdForAffiliate($affiliate));
+        foreach ($ranked as $row) {
+            $id = (string) $row->id;
+            $affiliate = $profiles->get($id);
 
-                $latest = collect([$latestLinks[$id] ?? null, $latestVisits[$id] ?? null, $latestOutcomes[$id] ?? null])
-                    ->filter(fn (mixed $value): bool => $value !== null)
-                    ->map(fn (mixed $value): CarbonInterface => CarbonImmutable::parse($value, 'UTC'))
-                    ->sortByDesc(fn (CarbonInterface $value): int => $value->getTimestamp())
-                    ->first();
+            if ($affiliate === null) {
+                continue;
+            }
 
-                return [
-                    'affiliate_id' => $affiliate->id,
-                    'affiliate_code' => $affiliate->code,
-                    'user_name' => $user instanceof User ? $user->name : $affiliate->name,
-                    'user_email' => $user instanceof User ? $user->email : $affiliate->contact_email,
-                    'links' => $row['links'],
-                    'visits' => $row['visits'],
-                    'distinct_browsers' => $this->distinctBrowsers($touchpointTable, $attributionTable, [$id], $startedAt, $now, null, null),
-                    'outcomes' => $row['outcomes'],
-                    'signups' => (int) ($signupsByAffiliate[$id] ?? 0),
-                    'event_registrations' => (int) ($registrationsByAffiliate[$id] ?? 0),
-                    'last_activity_at' => $latest instanceof CarbonInterface ? $latest->toDateTimeString() : null,
-                ];
-            })
-            ->all());
+            $result[] = [
+                'affiliate_id' => $id,
+                'affiliate_code' => $affiliate['code'],
+                'user_name' => $affiliate['name'],
+                'user_email' => $affiliate['email'],
+                'links' => (int) $row->links,
+                'visits' => (int) $row->visits,
+                'distinct_browsers' => $browserCounts[$id] ?? 0,
+                'outcomes' => (int) $row->outcomes,
+                'signups' => (int) $row->signups,
+                'event_registrations' => (int) $row->event_registrations,
+                'last_activity_at' => $row->latest_activity === null ? null : CarbonImmutable::parse($row->latest_activity, 'UTC')->toDateTimeString(),
+            ];
+        }
+
+        return $result;
     }
 
     /**
-     * @param  Collection<int, Affiliate>  $affiliates
-     * @param  Collection<string, User>  $users
      * @param  list<string>  $affiliateIds
      * @return list<ShareTopLinkRow>
      */
     private function topLinks(
-        Collection $affiliates,
-        Collection $users,
         array $affiliateIds,
         CarbonImmutable $startedAt,
         CarbonImmutable $now,
@@ -472,269 +425,160 @@ final readonly class AdminShareAnalyticsService
             return [];
         }
 
-        (new AffiliateLink)->getTable();
+        $linkTable = (new AffiliateLink)->getTable();
         $touchpointTable = (new AffiliateTouchpoint)->getTable();
-        $attributionTable = (new AffiliateAttribution)->getTable();
         $conversionTable = (new AffiliateConversion)->getTable();
 
-        $visitsByLink = DB::table($touchpointTable)
-            ->selectRaw('affiliate_link_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('touchpoint_type', 'visit')
-            ->where('touched_at', '>=', $startedAt)
-            ->where('touched_at', '<=', $now)
-            ->whereNotNull('affiliate_link_id')
-            ->groupBy('affiliate_link_id')
-            ->pluck('total', 'affiliate_link_id')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
-
-        $outboundByLink = DB::table($touchpointTable)
-            ->selectRaw('affiliate_link_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('touchpoint_type', 'outbound_share')
-            ->where('touched_at', '>=', $startedAt)
-            ->where('touched_at', '<=', $now)
-            ->whereNotNull('affiliate_link_id')
-            ->groupBy('affiliate_link_id')
-            ->pluck('total', 'affiliate_link_id')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
-
-        $outcomesByLink = DB::table($conversionTable)
-            ->selectRaw('affiliate_link_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
+        $touchpoints = $this->scopedFacts($touchpointTable, $affiliateIds)
+            ->whereBetween('touched_at', [$startedAt, $now])
+            ->whereIn('touchpoint_type', ['visit', 'outbound_share'])
+            ->select('affiliate_id', 'affiliate_link_id')
+            ->selectRaw("COUNT(*) FILTER (WHERE touchpoint_type = 'visit') AS visits")
+            ->selectRaw("COUNT(*) FILTER (WHERE touchpoint_type = 'outbound_share') AS outbound_shares")
+            ->groupBy('affiliate_id', 'affiliate_link_id');
+        $conversions = $this->scopedFacts($conversionTable, $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-            ->where('occurred_at', '>=', $startedAt)
-            ->where('occurred_at', '<=', $now)
-            ->whereNotNull('affiliate_link_id')
-            ->groupBy('affiliate_link_id')
-            ->pluck('total', 'affiliate_link_id')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
+            ->whereBetween('occurred_at', [$startedAt, $now])
+            ->select('affiliate_id', 'affiliate_link_id')
+            ->selectRaw('COUNT(*) AS outcomes')
+            ->groupBy('affiliate_id', 'affiliate_link_id');
 
-        $links = AffiliateLink::query()
-            ->withoutGlobalScope('affiliate_owner')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->latest('updated_at')
-            ->limit(500)
+        $links = $this->scopedFacts($linkTable, $affiliateIds, false, 'l')
+            ->leftJoinSub($touchpoints, 't', static function (JoinClause $join): void {
+                $join->on('t.affiliate_link_id', '=', 'l.id')
+                    ->on('t.affiliate_id', '=', 'l.affiliate_id');
+            })
+            ->leftJoinSub($conversions, 'c', static function (JoinClause $join): void {
+                $join->on('c.affiliate_link_id', '=', 'l.id')
+                    ->on('c.affiliate_id', '=', 'l.affiliate_id');
+            })
+            ->select('l.id', 'l.affiliate_id', 'l.subject_title_snapshot', 'l.subject_type', 'l.destination_url', 'l.updated_at')
+            ->selectRaw('COALESCE(t.visits, 0) AS visits, COALESCE(t.outbound_shares, 0) AS outbound_shares, COALESCE(c.outcomes, 0) AS outcomes')
+            ->orderByDesc('outcomes')
+            ->orderByDesc('visits')
+            ->orderByDesc('outbound_shares')
+            ->orderByDesc('l.updated_at')
+            ->orderBy('l.id')
+            ->limit($limit)
             ->get();
 
-        $affiliatesById = $affiliates->keyBy('id');
+        $linkIds = array_values($links->pluck('id')->map(static fn (mixed $id): string => (string) $id)->all());
+        if ($linkIds === []) {
+            return [];
+        }
+
+        $browserCounts = OwnerContext::withOwner(null, static fn (): array => app(ReadAffiliateActivityMetrics::class)->distinctVisitorsByDimension($affiliateIds, $startedAt, $now, $linkIds));
+        $profileIds = array_values($links->pluck('affiliate_id')->map(static fn (mixed $id): string => (string) $id)->unique()->all());
+        $affiliatesById = $this->profilesForIds($profileIds);
 
         return array_values($links
-            ->map(fn (AffiliateLink $link): array => [
-                'link' => $link,
-                'outcomes' => (int) ($outcomesByLink[(string) $link->id] ?? 0),
-                'visits' => (int) ($visitsByLink[(string) $link->id] ?? 0),
-                'outbound_shares' => (int) ($outboundByLink[(string) $link->id] ?? 0),
-            ])
-            ->sort(fn (array $left, array $right): int => [
-                $right['outcomes'],
-                $right['visits'],
-                $right['outbound_shares'],
-            ] <=> [
-                $left['outcomes'],
-                $left['visits'],
-                $left['outbound_shares'],
-            ])
-            ->take($limit)
-            ->map(function (array $row) use (
-                $affiliatesById, $users, $touchpointTable, $attributionTable, $startedAt, $now
-            ): array {
-                /** @var AffiliateLink $link */
-                $link = $row['link'];
+            ->map(function (stdClass $link) use ($affiliatesById, $browserCounts): array {
                 $affiliate = $affiliatesById->get($link->affiliate_id);
-                $user = $affiliate instanceof Affiliate ? $users->get($this->userIdForAffiliate($affiliate)) : null;
 
                 return [
-                    'link_id' => $link->id,
+                    'link_id' => (string) $link->id,
                     'title_snapshot' => $link->subject_title_snapshot,
                     'subject_type' => $link->subject_type ?: 'page',
-                    'destination_url' => $link->destination_url,
-                    'affiliate_code' => $affiliate?->code,
-                    'sharer_name' => $user instanceof User ? $user->name : $affiliate?->name,
-                    'outbound_shares' => $row['outbound_shares'],
-                    'visits' => $row['visits'],
-                    'distinct_browsers' => $this->distinctBrowsers($touchpointTable, $attributionTable, [], $startedAt, $now, null, (string) $link->id),
-                    'outcomes' => $row['outcomes'],
-                    'last_shared_at' => $link->updated_at?->toDateTimeString(),
+                    'destination_url' => (string) $link->destination_url,
+                    'affiliate_code' => $affiliate['code'] ?? null,
+                    'sharer_name' => $affiliate['name'] ?? null,
+                    'outbound_shares' => (int) $link->outbound_shares,
+                    'visits' => (int) $link->visits,
+                    'distinct_browsers' => $browserCounts[(string) $link->id] ?? 0,
+                    'outcomes' => (int) $link->outcomes,
+                    'last_shared_at' => $link->updated_at === null ? null : CarbonImmutable::parse($link->updated_at, 'UTC')->toDateTimeString(),
                 ];
             })
             ->all());
     }
 
     /**
-     * @param  Collection<int, Affiliate>  $affiliates
-     * @param  Collection<string, User>  $users
      * @param  list<string>  $affiliateIds
      * @return list<ShareRecentVisitRow>
      */
     private function recentVisits(
-        Collection $affiliates,
-        Collection $users,
         array $affiliateIds,
         CarbonImmutable $startedAt,
+        CarbonImmutable $now,
         int $limit,
     ): array {
         if ($affiliateIds === []) {
             return [];
         }
 
-        $affiliatesById = $affiliates->keyBy('id');
-
-        return array_values(AffiliateTouchpoint::query()
-            ->withoutOwnerScope()
-            ->whereIn('affiliate_id', $affiliateIds)
+        $visits = $this->scopedFacts((new AffiliateTouchpoint)->getTable(), $affiliateIds)
             ->where('touchpoint_type', 'visit')
-            ->where('touched_at', '>=', $startedAt)
-            ->latest('touched_at')
+            ->whereBetween('touched_at', [$startedAt, $now])
+            ->select('affiliate_id', 'subject_type', 'channel', 'touched_at')
+            ->selectRaw("metadata->>'visit_kind' AS visit_kind")
+            ->orderByDesc('touched_at')
+            ->orderBy('id')
             ->limit($limit)
-            ->get()
-            ->map(function (AffiliateTouchpoint $visit) use ($affiliatesById, $users): array {
-                $affiliate = $affiliatesById->get($visit->affiliate_id);
-                $user = $affiliate instanceof Affiliate ? $users->get($this->userIdForAffiliate($affiliate)) : null;
+            ->get();
 
-                $metadata = $visit->metadata;
-                $visitKind = is_array($metadata) ? ($metadata['visit_kind'] ?? null) : null;
+        $ids = array_values($visits->pluck('affiliate_id')->map(static fn (mixed $id): string => (string) $id)->unique()->all());
+        $affiliates = $this->profilesForIds($ids);
 
-                return [
-                    'subject' => str((string) ($visit->subject_type ?? 'page'))->headline()->toString(),
-                    'provider' => $this->providerLabel((string) ($visit->channel ?? 'direct')),
-                    'visit_kind' => str(is_string($visitKind) && $visitKind !== '' ? $visitKind : 'visit')->replace('_', ' ')->headline()->toString(),
-                    'channel' => is_string($visit->channel) && $visit->channel !== '' ? $visit->channel : null,
-                    'sharer_name' => $user instanceof User ? $user->name : $affiliate?->name,
-                    'occurred_at' => $visit->touched_at?->toDateTimeString(),
-                ];
-            })
-            ->all());
+        return array_values($visits->map(function (stdClass $visit) use ($affiliates): array {
+            $affiliate = $affiliates->get($visit->affiliate_id);
+
+            return [
+                'subject' => str((string) ($visit->subject_type ?? 'page'))->headline()->toString(),
+                'provider' => $this->providerLabel((string) ($visit->channel ?? 'direct')),
+                'visit_kind' => str(is_string($visit->visit_kind) && $visit->visit_kind !== '' ? $visit->visit_kind : 'visit')->replace('_', ' ')->headline()->toString(),
+                'channel' => is_string($visit->channel) && $visit->channel !== '' ? $visit->channel : null,
+                'sharer_name' => $affiliate['name'] ?? null,
+                'occurred_at' => $visit->touched_at === null ? null : CarbonImmutable::parse($visit->touched_at, 'UTC')->toDateTimeString(),
+            ];
+        })->all());
     }
 
     /**
-     * @param  Collection<int, Affiliate>  $affiliates
-     * @param  Collection<string, User>  $users
      * @param  list<string>  $affiliateIds
      * @return list<ShareRecentOutcomeRow>
      */
     private function recentOutcomes(
-        Collection $affiliates,
-        Collection $users,
         array $affiliateIds,
         CarbonImmutable $startedAt,
+        CarbonImmutable $now,
         int $limit,
     ): array {
         if ($affiliateIds === []) {
             return [];
         }
 
-        $affiliatesById = $affiliates->keyBy('id');
-
-        return array_values(AffiliateConversion::query()
-            ->withoutOwnerScope()
-            ->whereIn('affiliate_id', $affiliateIds)
+        $outcomes = $this->scopedFacts((new AffiliateConversion)->getTable(), $affiliateIds)
             ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-            ->where('occurred_at', '>=', $startedAt)
-            ->latest('occurred_at')
+            ->whereBetween('occurred_at', [$startedAt, $now])
+            ->select('affiliate_id', 'conversion_type', 'subject_type', 'subject_title_snapshot', 'occurred_at')
+            ->orderByDesc('occurred_at')
+            ->orderBy('id')
             ->limit($limit)
-            ->get()
-            ->map(function (AffiliateConversion $conversion) use ($affiliatesById, $users): array {
-                $affiliate = $affiliatesById->get($conversion->affiliate_id);
-                $user = $affiliate instanceof Affiliate ? $users->get($this->userIdForAffiliate($affiliate)) : null;
+            ->get();
 
-                return [
-                    'conversion_type' => str((string) $conversion->conversion_type)->replace('_', ' ')->headline()->toString(),
-                    'subject_type' => str((string) ($conversion->subject_type ?? 'page'))->headline()->toString(),
-                    'title_snapshot' => (string) ($conversion->subject_title_snapshot ?: config('app.name')),
-                    'sharer_name' => $user instanceof User ? $user->name : $affiliate?->name,
-                    'occurred_at' => $conversion->occurred_at?->toDateTimeString(),
-                ];
-            })
-            ->all());
+        $ids = array_values($outcomes->pluck('affiliate_id')->map(static fn (mixed $id): string => (string) $id)->unique()->all());
+        $affiliates = $this->profilesForIds($ids);
+
+        return array_values($outcomes->map(function (stdClass $conversion) use ($affiliates): array {
+            $affiliate = $affiliates->get($conversion->affiliate_id);
+
+            return [
+                'conversion_type' => str((string) $conversion->conversion_type)->replace('_', ' ')->headline()->toString(),
+                'subject_type' => str((string) ($conversion->subject_type ?? 'page'))->headline()->toString(),
+                'title_snapshot' => (string) ($conversion->subject_title_snapshot ?: config('app.name')),
+                'sharer_name' => $affiliate['name'] ?? null,
+                'occurred_at' => $conversion->occurred_at === null ? null : CarbonImmutable::parse($conversion->occurred_at, 'UTC')->toDateTimeString(),
+            ];
+        })->all());
     }
 
-    /**
-     * Frozen browser-key union over landing attributions and visit
-     * touchpoints — the same browser definition as ShareMetricReader.
-     * Either an affiliate scope or a single link scope applies.
-     *
-     * @param  list<string>  $affiliateIds
-     */
-    private function distinctBrowsers(
-        string $touchpointTable,
-        string $attributionTable,
-        array $affiliateIds,
-        CarbonImmutable $startedAt,
-        CarbonImmutable $now,
-        ?string $channel,
-        ?string $linkId,
-    ): int {
-        $landingKeys = DB::table($attributionTable)
-            ->select('visitor_key')
-            ->where('attribution_type', 'landing')
-            ->where('first_seen_at', '>=', $startedAt)
-            ->where('first_seen_at', '<=', $now)
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
-
-        $visitKeys = DB::table($touchpointTable)
-            ->select('visitor_key')
-            ->where('touchpoint_type', 'visit')
-            ->where('touched_at', '>=', $startedAt)
-            ->where('touched_at', '<=', $now)
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
-
-        if ($linkId !== null) {
-            $landingKeys->where('affiliate_link_id', $linkId);
-            $visitKeys->where('affiliate_link_id', $linkId);
-        } else {
-            $landingKeys->whereIn('affiliate_id', $affiliateIds);
-            $visitKeys->whereIn('affiliate_id', $affiliateIds);
-        }
-
-        if ($channel !== null) {
-            $landingKeys->where('channel', $channel);
-            $visitKeys->where('channel', $channel);
-        }
-
-        return (int) DB::query()
-            ->fromSub($landingKeys->union($visitKeys), 'browser_union')
-            ->count();
-    }
-
-    /**
-     * @param  list<string>  $affiliateIds
-     * @return array<string, int>
-     */
-    private function conversionTypeCounts(
-        string $conversionTable,
-        array $affiliateIds,
-        string $type,
-        CarbonImmutable $startedAt,
-        CarbonImmutable $now,
-    ): array {
-        if ($affiliateIds === []) {
-            return [];
-        }
-
-        return DB::table($conversionTable)
-            ->selectRaw('affiliate_id, COUNT(*) as total')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->whereIn('status', ShareMetricReader::VALID_STATUSES)
-            ->where('conversion_type', $type)
-            ->where('occurred_at', '>=', $startedAt)
-            ->where('occurred_at', '<=', $now)
-            ->groupBy('affiliate_id')
-            ->pluck('total', 'affiliate_id')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
-    }
-
-    private function userIdForAffiliate(Affiliate $affiliate): ?string
+    /** @param  list<string>  $affiliateIds */
+    private function scopedFacts(string $table, array $affiliateIds, bool $matchOwner = true, ?string $alias = null): Builder
     {
-        $owner = $affiliate->owner;
+        $query = DB::table($alias === null ? $table : "$table as $alias");
 
-        return $owner instanceof User ? (string) $owner->getAuthIdentifier() : null;
+        return OwnerContext::withOwner(null, static fn (): Builder => app(AffiliateFactScopeReader::class)
+            ->restrict($query, $alias ?? $table, $affiliateIds, $matchOwner));
     }
 
     private function providerLabel(string $provider): string

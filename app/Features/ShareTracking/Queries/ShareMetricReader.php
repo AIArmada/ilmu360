@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Queries;
 
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
-use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAffiliateActivityMetrics;
+use AIArmada\Affiliates\Features\Conversions\Queries\ReadAffiliateConversionMetrics;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Api\MarkedShareAffiliateIds;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
 use App\Features\ShareTracking\Services\ShareProfileScope;
@@ -15,7 +14,6 @@ use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -108,76 +106,45 @@ final class ShareMetricReader
         $windowStart = $fromUtc->greaterThan($startedAt) ? $fromUtc : $startedAt;
         $windowEnd = $toUtc;
 
+        $owner = $sharer === null ? null : $this->memberUser($sharer);
         $affiliateIds = $sharer === null
             ? app(MarkedShareAffiliateIds::class)->allMarkedAffiliateIds()
-            : $this->memberAffiliateIds($sharer);
+            : ($owner instanceof User ? ShareProfileScope::affiliateIdsForUser($owner) : []);
 
         if ($affiliateIds === [] || $windowStart->greaterThan($windowEnd)) {
             return $this->blank($definitionVersion, $startedAt, $sharer === null ? 'global' : 'member', $windowStart, $windowEnd, $tz->getName());
         }
 
-        $touchpointTable = (new AffiliateTouchpoint)->getTable();
-        $attributionTable = (new AffiliateAttribution)->getTable();
-        $conversionTable = (new AffiliateConversion)->getTable();
-        $linkTable = (new AffiliateLink)->getTable();
+        $activity = app(ReadAffiliateActivityMetrics::class);
+        $conversions = app(ReadAffiliateConversionMetrics::class);
 
-        $submitted = DB::table($linkTable)
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('created_at', '>=', $windowStart)
-            ->where('created_at', '<=', $windowEnd)
-            ->count();
+        [$submitted, $touchpointCounts, $browsers, $conversionCounts, $dailyCounts, $activityLatest, $conversionLatest] = OwnerContext::withOwner(
+            $owner,
+            static fn (): array => [
+                $activity->countLinks($affiliateIds, $windowStart, $windowEnd),
+                $activity->touchpointCounts($affiliateIds, $windowStart, $windowEnd),
+                $activity->distinctVisitors($affiliateIds, $windowStart, $windowEnd),
+                $conversions->counts($affiliateIds, $windowStart, $windowEnd, array_values($outcomes)),
+                $withDaily ? $activity->touchpointsByDay($affiliateIds, 'outbound_share', $windowStart, $windowEnd, $tz) : [],
+                $activity->latestFactAt($affiliateIds),
+                $conversions->latestFactAt($affiliateIds),
+            ],
+        );
 
-        $recorded = DB::table($touchpointTable)
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('touchpoint_type', 'outbound_share')
-            ->where('touched_at', '>=', $windowStart)
-            ->where('touched_at', '<=', $windowEnd)
-            ->count();
+        $recorded = $touchpointCounts['outbound_share'] ?? 0;
+        $visits = $touchpointCounts['visit'] ?? 0;
+        $statusCounts = [];
+        $byOutcome = [];
 
-        $visits = DB::table($touchpointTable)
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('touchpoint_type', 'visit')
-            ->where('touched_at', '>=', $windowStart)
-            ->where('touched_at', '<=', $windowEnd)
-            ->count();
+        foreach ($conversionCounts as $count) {
+            $statusCounts[$count['status']] = ($statusCounts[$count['status']] ?? 0) + $count['count'];
 
-        $landingKeys = DB::table($attributionTable)
-            ->select('visitor_key')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('attribution_type', 'landing')
-            ->where('first_seen_at', '>=', $windowStart)
-            ->where('first_seen_at', '<=', $windowEnd)
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
-
-        $visitKeys = DB::table($touchpointTable)
-            ->select('visitor_key')
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('touchpoint_type', 'visit')
-            ->where('touched_at', '>=', $windowStart)
-            ->where('touched_at', '<=', $windowEnd)
-            ->whereNotNull('visitor_key')
-            ->where('visitor_key', '!=', '');
-
-        $browsers = (int) DB::query()
-            ->fromSub($landingKeys->union($visitKeys), 'browser_union')
-            ->count();
-
-        $conversionBase = DB::table($conversionTable)
-            ->whereIn('affiliate_id', $affiliateIds)
-            ->where('occurred_at', '>=', $windowStart)
-            ->where('occurred_at', '<=', $windowEnd);
-
-        if ($outcomes !== []) {
-            $conversionBase->whereIn('conversion_type', array_values($outcomes));
+            if (in_array($count['status'], self::VALID_STATUSES, true)) {
+                $byOutcome[$count['type']] = ($byOutcome[$count['type']] ?? 0) + $count['count'];
+            }
         }
 
-        $statusCounts = (clone $conversionBase)
-            ->selectRaw('status, COUNT(*) as total')
-            ->groupBy('status')
-            ->pluck('total', 'status')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
+        ksort($byOutcome);
 
         $valid = 0;
         $reversed = 0;
@@ -196,15 +163,6 @@ final class ShareMetricReader
         $conversionTotal = array_sum($statusCounts);
         $unknown = max(0, $conversionTotal - $valid - $reversed - $rejected);
 
-        $byOutcome = (clone $conversionBase)
-            ->whereIn('status', self::VALID_STATUSES)
-            ->selectRaw('conversion_type, COUNT(*) as total')
-            ->groupBy('conversion_type')
-            ->orderBy('conversion_type')
-            ->pluck('total', 'conversion_type')
-            ->map(static fn (mixed $total): int => (int) $total)
-            ->all();
-
         $verified = (int) ($statusCounts['paid'] ?? 0);
 
         $unattributed = $sharer === null
@@ -216,10 +174,12 @@ final class ShareMetricReader
             : null;
 
         $byDay = $withDaily
-            ? $this->dailyShares($tz, $fromLocal, $toLocal, $touchpointTable, $affiliateIds, $windowStart, $windowEnd)
+            ? $this->dailyShares($tz, $fromLocal, $toLocal, $dailyCounts)
             : [];
 
-        $newest = $this->newestFactAt($touchpointTable, $conversionTable, $attributionTable, $affiliateIds);
+        $newest = $activityLatest === null || ($conversionLatest !== null && $conversionLatest->greaterThan($activityLatest))
+            ? $conversionLatest
+            : $activityLatest;
 
         return [
             'status' => ShareTrackingMeasurement::STATUS_ACTIVE,
@@ -254,94 +214,36 @@ final class ShareMetricReader
         ];
     }
 
-    /**
-     * @return list<string>
-     */
-    private function memberAffiliateIds(User|string $sharer): array
+    private function memberUser(User|string $sharer): ?User
     {
         $user = $sharer instanceof User
             ? $sharer
             : User::query()->whereKey($sharer)->first();
 
-        // Unknown sharer ids resolve to an empty scope, never to another
-        // member's facts and never to the global scope.
-        if (! $user instanceof User || ! $user->exists) {
-            return [];
-        }
-
-        return ShareProfileScope::affiliateIdsForUser($user);
+        return $user instanceof User && $user->exists ? $user : null;
     }
 
     /**
-     * Viewer-local day buckets as indexed per-day range aggregates: exact
-     * on every driver, with no timezone SQL dialect and no row fetching.
-     *
-     * @param  list<string>  $affiliateIds
+     * @param  array<string, int>  $counts
      * @return array<string, int>
      */
     private function dailyShares(
         \DateTimeZone $tz,
         CarbonImmutable $fromLocal,
         CarbonImmutable $toLocal,
-        string $touchpointTable,
-        array $affiliateIds,
-        CarbonImmutable $windowStart,
-        CarbonImmutable $windowEnd,
+        array $counts,
     ): array {
         $cursor = $fromLocal->setTimezone($tz)->startOfDay();
         $lastDay = $toLocal->setTimezone($tz)->startOfDay();
         $byDay = [];
 
         while (! $cursor->greaterThan($lastDay)) {
-            $dayStart = $cursor->setTimezone('UTC');
-            $dayEnd = $cursor->endOfDay()->setTimezone('UTC');
-
-            $from = $dayStart->greaterThan($windowStart) ? $dayStart : $windowStart;
-            $to = $dayEnd->lessThan($windowEnd) ? $dayEnd : $windowEnd;
-
-            $byDay[$cursor->toDateString()] = $from->greaterThan($to) ? 0 : (int) DB::table($touchpointTable)
-                ->whereIn('affiliate_id', $affiliateIds)
-                ->where('touchpoint_type', 'outbound_share')
-                ->where('touched_at', '>=', $from)
-                ->where('touched_at', '<=', $to)
-                ->count();
-
+            $day = $cursor->toDateString();
+            $byDay[$day] = $counts[$day] ?? 0;
             $cursor = $cursor->addDay();
         }
 
         return $byDay;
-    }
-
-    /**
-     * @param  list<string>  $affiliateIds
-     */
-    private function newestFactAt(
-        string $touchpointTable,
-        string $conversionTable,
-        string $attributionTable,
-        array $affiliateIds,
-    ): ?CarbonImmutable {
-        $candidates = [
-            DB::table($touchpointTable)->whereIn('affiliate_id', $affiliateIds)->max('touched_at'),
-            DB::table($conversionTable)->whereIn('affiliate_id', $affiliateIds)->max('occurred_at'),
-            DB::table($attributionTable)->whereIn('affiliate_id', $affiliateIds)->max('first_seen_at'),
-        ];
-
-        $newest = null;
-
-        foreach ($candidates as $candidate) {
-            if ($candidate === null) {
-                continue;
-            }
-
-            $at = CarbonImmutable::parse($candidate, 'UTC');
-
-            if (! $newest instanceof CarbonImmutable || $at->greaterThan($newest)) {
-                $newest = $at;
-            }
-        }
-
-        return $newest;
     }
 
     /**

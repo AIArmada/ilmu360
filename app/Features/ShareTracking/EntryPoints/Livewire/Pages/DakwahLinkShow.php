@@ -27,21 +27,23 @@ class DakwahLinkShow extends Component
 
     private ?ShareTrackingLinkReport $detailReport = null;
 
+    private ?ShareTrackingLinkData $resolvedLink = null;
+
     public function mount(string $link): void
     {
-        abort_unless($this->analytics()->findLinkForUser($this->currentUser(), $link) instanceof ShareTrackingLinkData, 404);
-
         $this->linkId = $link;
+
+        $this->linkData();
     }
 
     #[Computed]
     public function linkData(): ShareTrackingLinkData
     {
-        $resolvedLink = $this->analytics()->findLinkForUser($this->currentUser(), $this->linkId);
+        $this->resolvedLink ??= $this->analytics()->findLinkForUser($this->currentUser(), $this->linkId);
 
-        abort_unless($resolvedLink instanceof ShareTrackingLinkData, 404);
+        abort_unless($this->resolvedLink instanceof ShareTrackingLinkData, 404);
 
-        return $resolvedLink;
+        return $this->resolvedLink;
     }
 
     #[Computed]

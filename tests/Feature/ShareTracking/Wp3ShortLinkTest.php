@@ -196,6 +196,17 @@ it('rejects unknown, branded, and non-share slugs honestly', function (): void {
     $this->get(route('share.short', ['slug' => $commercial->slug]))->assertNotFound();
 });
 
+it('rejects signed managed links on the unsigned public share route', function (): void {
+    $link = wp3slLink($this->sharer, route('events.index'));
+    $tracked = $link->trackedLink()->firstOrFail();
+    $tracked->forceFill(['require_signature' => true])->save();
+
+    $this->get(route('share.short', ['slug' => $tracked->slug]))->assertNotFound();
+
+    expect(LinkClick::query()->count())->toBe(0)
+        ->and(AffiliateAttribution::query()->count())->toBe(0);
+});
+
 it('rejects short links whose affiliate is not marked for share tracking', function (): void {
     $link = wp3slLink($this->sharer, route('events.index'));
     $slug = wp3slShortSlug($link);

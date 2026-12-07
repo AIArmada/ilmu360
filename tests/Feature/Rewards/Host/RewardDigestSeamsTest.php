@@ -74,7 +74,8 @@ it('claims reward_digest_slots with exactly the three gratitude digest writers',
         ],
     ])
         ->and($catalog['owners']['table:reward_digest_slots'] ?? null)->toBe('Rewards')
-        ->and(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'Rewards'))->toHaveCount(1)
+        ->and(array_keys(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'Rewards')))
+        ->toEqualCanonicalizing(['table:reward_digest_slots', ...$manifest['package_owned']])
         ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
         ->and(app()->getLoadedProviders())->toHaveKey(RewardsFeatureServiceProvider::class);
 });

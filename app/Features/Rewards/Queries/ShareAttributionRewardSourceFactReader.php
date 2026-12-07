@@ -59,9 +59,9 @@ use Illuminate\Database\Eloquent\Model;
  * - corrections and conversion status drive validity: a
  *   `ShareOutcomeCorrection` row or a reversed/rejected conversion invalidates
  *   the fact with the correction id as evidence.
- * - fraud is the latest package `AffiliateFraudSignal` for the conversion:
- *   confirmed → confirmed, detected/reviewed → suspect, dismissed/none →
- *   clear. Dismissal here only clears the reading; award approval stays a
+ * - fraud uses matching affiliate and conversion evidence: any confirmed
+ *   signal takes precedence over unresolved signals; dismissed signals do
+ *   not mask other active findings. Dismissal here only clears the reading; award approval stays a
  *   separate human decision in `DismissRewardFraudAction`.
  */
 final class ShareAttributionRewardSourceFactReader implements RewardSourceFactReader
@@ -350,7 +350,11 @@ final class ShareAttributionRewardSourceFactReader implements RewardSourceFactRe
     {
         $signal = AffiliateFraudSignal::query()
             ->where('conversion_id', (string) $conversion->getKey())
+            ->where('affiliate_id', (string) $conversion->affiliate_id)
+            ->whereIn('status', [FraudSignalStatus::Confirmed->value, FraudSignalStatus::Detected->value, FraudSignalStatus::Reviewed->value])
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [FraudSignalStatus::Confirmed->value])
             ->orderByDesc('detected_at')
+            ->orderByDesc('id')
             ->first();
 
         if (! $signal instanceof AffiliateFraudSignal) {

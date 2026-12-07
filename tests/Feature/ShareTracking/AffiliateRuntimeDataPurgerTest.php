@@ -68,7 +68,9 @@ function wp1ShareFactRows(Affiliate $affiliate, string $keyPrefix): array
         'subject_instance' => 'default',
     ]);
 
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'event',
@@ -84,8 +86,10 @@ function wp1ShareFactRows(Affiliate $affiliate, string $keyPrefix): array
         'expires_at' => now()->addDays(30),
     ]);
 
-    $touchpoint = AffiliateTouchpoint::query()->create([
+    $touchpoint = AffiliateTouchpoint::query()->forceCreate([
         'affiliate_attribution_id' => $attribution->id,
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'event',
@@ -98,7 +102,9 @@ function wp1ShareFactRows(Affiliate $affiliate, string $keyPrefix): array
         'touched_at' => now()->subMinutes(30),
     ]);
 
-    $conversion = AffiliateConversion::query()->create([
+    $conversion = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,

@@ -1315,7 +1315,9 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
     $personLink = AffiliateLink::query()->where('destination_url', route('persons.show', $person))->firstOrFail();
     $affiliate = Affiliate::query()->findOrFail($eventLink->affiliate_id);
 
-    $eventAttribution = AffiliateAttribution::query()->create([
+    $eventAttribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'event',
@@ -1331,8 +1333,10 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
         'last_seen_at' => now()->subHour(),
     ]);
 
-    AffiliateTouchpoint::query()->create([
+    AffiliateTouchpoint::query()->forceCreate([
         'affiliate_attribution_id' => $eventAttribution->id,
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'event',
@@ -1347,8 +1351,10 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
         'touched_at' => now()->subMinutes(50),
     ]);
 
-    AffiliateTouchpoint::query()->create([
+    AffiliateTouchpoint::query()->forceCreate([
         'affiliate_attribution_id' => $eventAttribution->id,
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'event',
@@ -1363,7 +1369,9 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
         'touched_at' => now()->subMinutes(45),
     ]);
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $eventAttribution->id,
@@ -1384,7 +1392,9 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
         'occurred_at' => now()->subMinutes(40),
     ]);
 
-    $personAttribution = AffiliateAttribution::query()->create([
+    $personAttribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'person',
@@ -1399,8 +1409,10 @@ test('impact dashboard top subjects use canonical affiliate subject fields', fun
         'last_seen_at' => now()->subMinutes(30),
     ]);
 
-    AffiliateTouchpoint::query()->create([
+    AffiliateTouchpoint::query()->forceCreate([
         'affiliate_attribution_id' => $personAttribution->id,
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'person',
@@ -1569,7 +1581,9 @@ test('provider visitor counts read native channel fields', function () {
 
     $affiliate = Affiliate::query()->findOrFail($link->affiliate_id);
 
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_key' => $link->id,
@@ -1583,8 +1597,10 @@ test('provider visitor counts read native channel fields', function () {
         'last_seen_at' => now()->subMinute(),
     ]);
 
-    AffiliateTouchpoint::query()->create([
+    AffiliateTouchpoint::query()->forceCreate([
         'affiliate_attribution_id' => $attribution->id,
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_link_id' => $link->id,
@@ -1621,7 +1637,9 @@ test('link outcome breakdown returns integer counts ordered by volume', function
 
     $affiliate = Affiliate::query()->findOrFail($link->affiliate_id);
 
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_key' => $link->id,
@@ -1634,7 +1652,9 @@ test('link outcome breakdown returns integer counts ordered by volume', function
         'last_seen_at' => now()->subMinutes(10),
     ]);
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -1649,7 +1669,9 @@ test('link outcome breakdown returns integer counts ordered by volume', function
         'occurred_at' => now()->subMinutes(9),
     ]);
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -1664,7 +1686,9 @@ test('link outcome breakdown returns integer counts ordered by volume', function
         'occurred_at' => now()->subMinutes(8),
     ]);
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -1714,7 +1738,9 @@ test('impact dashboard can sort by check-ins and filter by response type', funct
     $submissionLink = AffiliateLink::query()->where('destination_url', route('submit-event.create'))->firstOrFail();
     $affiliate = Affiliate::query()->findOrFail($checkinLink->affiliate_id);
 
-    $sharedAttribution = AffiliateAttribution::query()->create([
+    $sharedAttribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_key' => $checkinLink->id,
@@ -1728,7 +1754,9 @@ test('impact dashboard can sort by check-ins and filter by response type', funct
         'last_seen_at' => now()->subDay(),
     ]);
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $sharedAttribution->id,
@@ -1743,7 +1771,9 @@ test('impact dashboard can sort by check-ins and filter by response type', funct
         'occurred_at' => now()->subHours(6),
     ]);
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $sharedAttribution->id,
@@ -1758,7 +1788,9 @@ test('impact dashboard can sort by check-ins and filter by response type', funct
         'occurred_at' => now()->subHours(5),
     ]);
 
-    $submissionAttribution = AffiliateAttribution::query()->create([
+    $submissionAttribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_key' => $submissionLink->id,
@@ -1771,7 +1803,9 @@ test('impact dashboard can sort by check-ins and filter by response type', funct
         'last_seen_at' => now()->subHours(4),
     ]);
 
-    AffiliateConversion::query()->create([
+    AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $submissionAttribution->id,
@@ -2009,7 +2043,7 @@ it('rolls back account tracking cleanup when a link deletion is vetoed', functio
     $affiliate = $service->findAffiliateForUser($this->sharer);
     expect($affiliate)->not->toBeNull();
     AffiliateLink::deleting(fn (AffiliateLink $link): bool => false);
-    expect(fn () => $service->deleteUserTracking($this->sharer))->toThrow(RuntimeException::class)
+    expect(fn () => $service->deleteUserTracking($this->sharer))->toThrow(LogicException::class, 'The affiliate link could not be deleted.')
         ->and(AffiliateLink::query()->where('affiliate_id', $affiliate->getKey())->exists())->toBeTrue();
 });
 

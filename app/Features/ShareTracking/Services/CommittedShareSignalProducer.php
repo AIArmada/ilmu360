@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking\Services;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadTouchpoints;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
-use App\Features\ShareTracking\Api\MarkedShareAffiliateIds;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
 use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
+use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -84,9 +85,10 @@ final readonly class CommittedShareSignalProducer
         $signalKey = $grammar->wrap($signals.'.idempotency_key');
         $projectionKey = $grammar->wrap($projections.'.business_key');
 
-        $missing = AffiliateTouchpoint::query()->withoutOwnerScope()->useWritePdo()
-            ->where($touchpoints.'.touchpoint_type', self::TOUCHPOINT_TYPE)
-            ->whereIn($touchpoints.'.affiliate_id', app(MarkedShareAffiliateIds::class)->allMarkedAffiliateIds())
+        $missing = OwnerContext::withOwner(null, static fn () => app(ReadTouchpoints::class)->globalSelected(
+            self::TOUCHPOINT_TYPE,
+            [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()],
+        ))
             ->whereNotExists(function ($query) use ($signals, $signalKey, $touchpointId, $property): void {
                 $query->selectRaw('1')->from($signals)
                     ->where($signals.'.tracked_property_id', $property->getKey())

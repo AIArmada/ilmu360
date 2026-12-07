@@ -7,6 +7,7 @@ namespace App\Features\ShareTracking\Integrations\Auth;
 use AIArmada\Affiliates\Features\Attribution\Api\AttributionLookup;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadAttributions;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
 use AIArmada\CommerceSupport\Support\OwnerContext;
@@ -62,11 +63,11 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
             return null;
         }
 
-        $attribution = AffiliateAttribution::query()->withoutOwnerScope()
-            ->whereKey($selection->id)
-            ->where('affiliate_link_id', $selection->linkId)
-            ->where('attribution_type', 'landing')
-            ->first();
+        $attribution = OwnerContext::withOwner(null, static fn (): ?AffiliateAttribution => app(ReadAttributions::class)->findSelectedLanding(
+            $selection->id,
+            $selection->linkId,
+            [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()],
+        ));
 
         if (! $attribution instanceof AffiliateAttribution
             || $attribution->attribution_type !== 'landing'
@@ -127,12 +128,7 @@ final readonly class AffiliateSignupAttributionSourceResolver implements SignupA
 
         // The private browser cookie identifies a source across account owner scopes.
         // Re-enter its verified owner before the package applies its normal lookup policy.
-        $candidate = AffiliateAttribution::query()->withoutOwnerScope()
-            ->where('cookie_value', $cookie)
-            ->active()
-            ->orderByDesc('last_cookie_seen_at')
-            ->orderByDesc('id')
-            ->first();
+        $candidate = OwnerContext::withOwner(null, static fn (): ?AffiliateAttribution => app(ReadAttributions::class)->findGlobalActiveCookie($cookie));
 
         if (! $candidate instanceof AffiliateAttribution) {
             return null;

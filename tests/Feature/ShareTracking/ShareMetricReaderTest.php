@@ -3,15 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-// R1 proof: ShareMetricReader reads ONLY frozen authorities — committed
-// outbound_share touchpoints, the visitor_key historical union over
-// landing attributions + visit touchpoints, and scoped conversions —
-// with primary+claimed ownership, current/valid vs historical vs
-// unknown vs unattributed categories, viewer-local day buckets, and
-// the canonical reporting start. Every fact below is written by the
-// real production ingestion (payload/track HTTP, landing capture,
-// recordOutcome, real reversal, real guest claim).
-
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Api\GuestShareClaims;
@@ -28,6 +19,7 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -393,7 +385,20 @@ it('agrees with member and admin surfaces on the same definitions', function ():
     );
 
     $service = app(ShareTrackingAnalyticsService::class)->summaryForAccount($this->sharer);
-    $admin = app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin);
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $admin = app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin);
+        $browserQueries = collect(DB::getQueryLog())->filter(
+            static fn (array $query): bool => str_contains($query['query'], 'browser_union'),
+        );
+
+        expect($browserQueries)->toHaveCount(3);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 
     expect($service['outbound_shares'])->toBe($member['totals']['recorded_shares'])
         ->and($service['visits'])->toBe($member['totals']['recorded_visits'])
@@ -404,9 +409,103 @@ it('agrees with member and admin surfaces on the same definitions', function ():
         ->and($admin['summary']['distinct_browsers'])->toBe($global['totals']['distinct_sharing_browsers'])
         ->and($admin['summary']['signups'])->toBe(1)
         ->and($admin['summary']['total_outcomes'])->toBe($global['totals']['accepted_participations'])
-        ->and(collect($admin['provider_breakdown'])->sum('outbound_shares'))->toBe(1);
+        ->and(collect($admin['provider_breakdown'])->sum('outbound_shares'))->toBe(1)
+        ->and($admin['top_sharers'][0]['distinct_browsers'])->toBe(1)
+        ->and($admin['top_links'][0]['distinct_browsers'])->toBe(1);
 });
 
 it('rejects unknown drivers loudly instead of bucketing silently', function (): void {
     expect(ShareCohortAuthority::MATURITY_DAYS)->toBe(30);
+});
+
+it('uses one daily aggregate for a bounded window and preserves empty days', function (): void {
+    $payload = smrPayload($this, $this->sharer, route('events.show', $this->event));
+    Carbon::setTestNow(CarbonImmutable::parse('2026-05-10T16:30:00Z'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow();
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $summary = (new ShareMetricReader)->summarize(
+            'Asia/Kuala_Lumpur',
+            CarbonImmutable::parse('2026-05-01', 'Asia/Kuala_Lumpur'),
+            CarbonImmutable::parse('2026-07-30', 'Asia/Kuala_Lumpur'),
+            $this->sharer,
+        );
+        $dailyQueries = collect(DB::getQueryLog())->filter(
+            static fn (array $query): bool => str_contains($query['query'], 'timezone(')
+                && str_contains($query['query'], 'local_day'),
+        );
+
+        expect($dailyQueries)->toHaveCount(1)
+            ->and($summary['by_day'])->toHaveCount(91)
+            ->and($summary['by_day']['2026-05-11'])->toBe(1)
+            ->and($summary['by_day']['2026-05-10'])->toBe(0)
+            ->and($summary['by_day']['2026-07-30'])->toBe(0)
+            ->and(array_sum($summary['by_day']))->toBe(1);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+});
+
+it('groups local days correctly across a daylight-saving boundary', function (): void {
+    $payload = smrPayload($this, $this->sharer, route('events.show', $this->event));
+
+    Carbon::setTestNow(CarbonImmutable::parse('2026-10-31T23:30:00-04:00'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow(CarbonImmutable::parse('2026-11-01T01:30:00-04:00'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'whatsapp');
+    Carbon::setTestNow(CarbonImmutable::parse('2026-11-01T01:30:00-05:00'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow();
+
+    $summary = (new ShareMetricReader)->summarize(
+        'America/New_York',
+        CarbonImmutable::parse('2026-10-31', 'America/New_York'),
+        CarbonImmutable::parse('2026-11-02', 'America/New_York'),
+        $this->sharer,
+    );
+
+    expect($summary['by_day'])->toBe([
+        '2026-10-31' => 1,
+        '2026-11-01' => 2,
+        '2026-11-02' => 0,
+    ]);
+});
+
+it('excludes mismatched fact owners from member and global measurements', function (): void {
+    $payload = smrPayload($this, $this->sharer, route('events.show', $this->event));
+    Carbon::setTestNow(CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+    smrTrack($this, $this->sharer, (string) $payload['tracking_token'], 'copy_link');
+    Carbon::setTestNow();
+
+    $table = (new AffiliateTouchpoint)->getTable();
+    $original = DB::table($table)->where('touchpoint_type', 'outbound_share')->first();
+    expect($original)->not->toBeNull();
+    $foreign = User::factory()->create();
+    $forged = (array) $original;
+    $forged['id'] = (string) Str::uuid();
+    $forged['owner_type'] = $foreign->getMorphClass();
+    $forged['owner_id'] = $foreign->getKey();
+    DB::table($table)->insert($forged);
+
+    $enabled = config('affiliates.owner.enabled');
+    config(['affiliates.owner.enabled' => false]);
+
+    try {
+        $reader = new ShareMetricReader;
+        $from = CarbonImmutable::parse('2026-05-01');
+        $until = CarbonImmutable::parse('2026-05-31');
+
+        expect($reader->summarize('UTC', $from, $until, $this->sharer)['totals']['recorded_shares'])->toBe(1)
+            ->and($reader->summarize('UTC', $from, $until)['totals']['recorded_shares'])->toBe(1)
+            ->and(app(ShareTrackingAnalyticsService::class)->summaryForAccount($this->sharer)['outbound_shares'])->toBe(1)
+            ->and(app(ShareTrackingAnalyticsService::class)->providerBreakdownForUser($this->sharer)->sum('outbound_shares'))->toBe(1)
+            ->and(collect(app(AdminShareAnalyticsService::class)->dashboard($this->analyticsAdmin)['provider_breakdown'])->sum('outbound_shares'))->toBe(1);
+    } finally {
+        config(['affiliates.owner.enabled' => $enabled]);
+    }
 });

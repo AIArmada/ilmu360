@@ -55,7 +55,7 @@ final readonly class ShareTrackingFinance
 
     public static function isMonetaryConversion(AffiliateConversion $conversion): bool
     {
-        if ($conversion->affiliate_payout_id !== null) {
+        if ($conversion->affiliate_payout_id !== null || $conversion->paid_at !== null) {
             return true;
         }
 
@@ -74,7 +74,7 @@ final readonly class ShareTrackingFinance
      */
     public static function isMonetaryConversionAttributes(array $attributes): bool
     {
-        if (($attributes['affiliate_payout_id'] ?? null) !== null) {
+        if (($attributes['affiliate_payout_id'] ?? null) !== null || ($attributes['paid_at'] ?? null) !== null) {
             return true;
         }
 

@@ -1151,7 +1151,9 @@ it('preserves paid monetary conversions with payout and balance across deletion 
     $link = AffiliateLink::query()->where('affiliate_id', $affiliate->id)->firstOrFail();
     $token = (string) $link->custom_slug;
 
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'event',
@@ -1185,7 +1187,9 @@ it('preserves paid monetary conversions with payout and balance across deletion 
         'payee_id' => $affiliate->id,
     ]);
 
-    $paid = AffiliateConversion::query()->create([
+    $paid = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -1205,7 +1209,9 @@ it('preserves paid monetary conversions with payout and balance across deletion 
         'paid_at' => now()->subDay(),
     ]);
 
-    $held = AffiliateConversion::query()->create([
+    $held = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -1224,7 +1230,9 @@ it('preserves paid monetary conversions with payout and balance across deletion 
     ]);
     $held->forceFill(['held_minor' => 300])->save();
 
-    $noise = AffiliateConversion::query()->create([
+    $noise = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -1277,7 +1285,9 @@ it('preserves paid monetary conversions with payout and balance across deletion 
 
     // Non-financial history created after the first cleanup is still
     // snapshotted on account deletion and restored as history.
-    $noiseAfterCleanup = AffiliateConversion::query()->create([
+    $noiseAfterCleanup = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -1399,7 +1409,9 @@ it('rejects forged child snapshot ids that point at foreign rows', function (): 
 
     $foreignLink = AffiliateLink::query()->where('affiliate_id', $foreignAffiliate->id)->firstOrFail();
 
-    $foreignConversion = AffiliateConversion::query()->create([
+    $foreignConversion = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $foreignAffiliate->owner_type,
+        'owner_id' => $foreignAffiliate->owner_id,
         'affiliate_id' => $foreignAffiliate->id,
         'affiliate_code' => $foreignAffiliate->code,
         'subject_type' => 'event',

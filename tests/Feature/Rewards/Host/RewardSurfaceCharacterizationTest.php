@@ -76,7 +76,7 @@ it('discovers the Rewards feature with the digest-slot claim and registers its p
         (string) file_get_contents(base_path('app/Features/Rewards/feature.json')), true, 512, JSON_THROW_ON_ERROR,
     );
 
-    expect($manifest)->toBe([
+    expect(array_diff_key($manifest, ['package_owned' => true]))->toBe([
         'schema' => 1,
         'name' => 'Rewards',
         'owns' => [
@@ -86,7 +86,7 @@ it('discovers the Rewards feature with the digest-slot claim and registers its p
                 App\Features\Rewards\Actions\GratitudeDigests\CancelRewardDigestAction::class,
             ],
         ],
-    ]);
+    ])->and($manifest['package_owned'])->toHaveCount(33);
 
     $providers = require base_path('bootstrap/providers.php');
 

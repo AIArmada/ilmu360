@@ -9,9 +9,13 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
+use AIArmada\Affiliates\Features\Identity\Api\AffiliateMetadataSelectionReader;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\ShareTracking\Queries\ShareMetricReader;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
+use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -33,8 +37,8 @@ use InvalidArgumentException;
  * - denominator: all signups in the week;
  * - attributed: signups with frozen attributed signup evidence
  *   (attributed signup conversion naming them as actor);
- * - first_shares: attributed-sample members with a first committed
- *   outbound_share touchpoint inside their window;
+ * - first_shares: members with a first committed outbound_share touchpoint
+ *   inside their window, independently of recorded signup attribution;
  * - participations: first-sharers with accepted (qualified/approved/
  *   paid) downstream conversions inside their window;
  * - fraud_excluded: members with CONFIRMED fraud signals on their own
@@ -46,8 +50,7 @@ use InvalidArgumentException;
  * Ownership is primary member facts (frozen sharer_user_id) plus
  * actively claimed guest history, matching ShareProfileScope. Until
  * the operator declares a canonical reporting start, cohorts are
- * withheld as not_configured. Reads are bounded per-day aggregates;
- * no subject-level rows leave.
+ * withheld as not_configured. Reads are bounded PostgreSQL per-day aggregates; no subject-level rows leave.
  */
 final class ShareCohortAuthority
 {
@@ -114,39 +117,27 @@ final class ShareCohortAuthority
         $startString = $startedAt->format('Y-m-d H:i:s');
         $anchorString = $anchor->format('Y-m-d H:i:s');
 
-        $denominators = $this->countsBySignupDay($tables, $anchorString, static function (Builder $query): void {});
-        $attributed = $this->countsBySignupDay($tables, $anchorString, static function (Builder $query) use ($tables, $startString, $asOfString): void {
-            $conversions = $tables['conversions'];
-
-            $query->whereExists(static function (Builder $exists) use ($conversions, $startString, $asOfString): void {
-                $exists->select(DB::raw('1'))
-                    ->from("{$conversions} as c")
-                    ->whereColumn('c.actor_user_id', 'u.id')
-                    ->where('c.conversion_type', 'signup')
-                    ->whereNotNull('c.affiliate_attribution_id')
-                    ->where('c.status', '!=', 'rejected')
-                    ->where('c.occurred_at', '>=', $startString)
-                    ->where('c.occurred_at', '<=', $asOfString);
-            });
+        $denominators = $this->countsBySignupDay($tables, $anchorString, $asOfString, static function (Builder $query): void {});
+        $attributed = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+            $this->whereHasAttributedSignup($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
-        $firstShares = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+        $firstShares = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
             $this->whereHasFirstShare($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
-        $participations = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
-            $this->whereHasFirstShare($query, $tables, $windowEnd, $startString, $asOfString);
+        $participations = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
             $this->whereHasAcceptedParticipation($query, $tables, $windowEnd, $startString, $asOfString);
-            $this->whereHasNoConfirmedFraud($query, $tables);
+            $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString, not: true);
         });
 
-        $fraud = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables): void {
-            $this->whereHasConfirmedFraud($query, $tables);
+        $fraud = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+            $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString);
         });
 
-        $reversed = $this->countsBySignupDay($tables, $anchorString, function (Builder $query) use ($tables): void {
-            $this->whereHasReversedConversion($query, $tables);
-            $this->whereHasNoConfirmedFraud($query, $tables);
+        $reversed = $this->countsBySignupDay($tables, $anchorString, $asOfString, function (Builder $query) use ($tables, $windowEnd, $startString, $asOfString): void {
+            $this->whereHasReversedConversion($query, $tables, $windowEnd, $startString, $asOfString);
+            $this->whereHasConfirmedFraud($query, $tables, $windowEnd, $startString, $asOfString, not: true);
         });
 
         $cohorts = [];
@@ -155,8 +146,6 @@ final class ShareCohortAuthority
         for ($i = 0; $i < $weeks; $i++) {
             $weekStart = $cursor->toDateString();
             $weekEnd = $cursor->addDays(6);
-            // The week matures only once its LAST signup matured: a
-            // signup near the week end is never called mature early.
             $mature = $weekEnd->endOfDay()->addDays(self::MATURITY_DAYS)->lessThanOrEqualTo($asOf);
 
             $denominator = 0;
@@ -214,13 +203,61 @@ final class ShareCohortAuthority
     }
 
     /**
-     * Package claimant IDs are text while users.id is a native UUID.
+     * Claimant identity match that survives strict databases: the package
+     * stores the claimant id as text while users.id is a native uuid, so
+     * PostgreSQL requires an explicit cast.
      */
     private static function whereClaimantMatches(Builder $query, string $alias): void
     {
-        $query->where("{$alias}.claimant_type", self::hostClaimantType())
-            ->whereIn("{$alias}.id", ShareProfileScope::guestClaims()->select((new AffiliateClaim)->getQualifiedKeyName()))
+        $claimIds = OwnerContext::withOwner(null, static fn (): Builder => app(ReadAffiliateIdentitiesByMetadata::class)
+            ->activeGlobalClaimIdsForType(self::hostClaimantType(), ShareTrackingProfile::guestMetadata()));
+
+        $query->whereIn("{$alias}.id", $claimIds)
             ->where("{$alias}.claimant_id", '=', DB::raw('"u"."id"::text'));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $selections
+     */
+    private static function restrictMarkedFact(Builder $query, string $alias, array $selections): void
+    {
+        $ids = OwnerContext::withOwner(null, static fn (): Builder => app(AffiliateMetadataSelectionReader::class)
+            ->globalMatchingIdsQuery($selections, spl_object_id($query->getConnection()), $alias));
+
+        $query->whereIn($alias.'.affiliate_id', $ids);
+    }
+
+    /** @param  literal-string  $factAlias */
+    private static function whereCohortFactOwner(Builder $query, string $factAlias, string $sharerAlias, string $claims): void
+    {
+        $query->where(static function (Builder $owner) use ($factAlias, $sharerAlias, $claims): void {
+            $owner->where(static function (Builder $member) use ($factAlias, $sharerAlias): void {
+                self::restrictMarkedFact($member, $factAlias, [ShareTrackingProfile::memberMetadata()]);
+                $member->whereColumn($sharerAlias.'.sharer_user_id', 'u.id')
+                    ->where($factAlias.'.owner_type', self::hostClaimantType())
+                    ->whereRaw($factAlias.'.owner_id::text = u.id::text');
+            })->orWhere(static function (Builder $guest) use ($factAlias, $claims): void {
+                $guest->whereNull($factAlias.'.owner_type')
+                    ->whereNull($factAlias.'.owner_id')
+                    ->whereExists(static function (Builder $claim) use ($factAlias, $claims): void {
+                        $claim->selectRaw('1')
+                            ->from($claims.' as cohort_claim')
+                            ->whereColumn('cohort_claim.affiliate_id', $factAlias.'.affiliate_id');
+                        self::whereClaimantMatches($claim, 'cohort_claim');
+                    });
+            });
+        });
+    }
+
+    /**
+     * @param  literal-string  $factAlias
+     * @param  literal-string  $attributionAlias
+     */
+    private static function matchAttribution(Builder $query, string $factAlias, string $attributionAlias): void
+    {
+        $query->whereColumn($factAlias.'.affiliate_id', $attributionAlias.'.affiliate_id')
+            ->whereRaw($factAlias.'.owner_type IS NOT DISTINCT FROM '.$attributionAlias.'.owner_type')
+            ->whereRaw($factAlias.'.owner_id IS NOT DISTINCT FROM '.$attributionAlias.'.owner_id');
     }
 
     /**
@@ -228,11 +265,12 @@ final class ShareCohortAuthority
      * @param  callable(Builder): void  $scope
      * @return array<string, int>
      */
-    private function countsBySignupDay(array $tables, string $anchorString, callable $scope): array
+    private function countsBySignupDay(array $tables, string $anchorString, string $asOfString, callable $scope): array
     {
         $query = DB::table("{$tables['users']} as u")
             ->selectRaw('DATE(u.created_at) as signup_day, COUNT(DISTINCT u.id) as total')
-            ->where('u.created_at', '>=', $anchorString);
+            ->where('u.created_at', '>=', $anchorString)
+            ->where('u.created_at', '<=', $asOfString);
 
         $scope($query);
 
@@ -247,41 +285,63 @@ final class ShareCohortAuthority
      * @param  array<string, string>  $tables
      * @param  literal-string  $windowEnd
      */
+    private function whereHasAttributedSignup(Builder $query, array $tables, string $windowEnd, string $startString, string $asOfString): void
+    {
+        $conversions = $tables['conversions'];
+        $attributions = $tables['attributions'];
+
+        $query->whereExists(static function (Builder $exists) use ($conversions, $attributions, $windowEnd, $startString, $asOfString): void {
+            $exists->selectRaw('1')
+                ->from("{$conversions} as c")
+                ->join("{$attributions} as signup_attribution", 'signup_attribution.id', '=', 'c.affiliate_attribution_id')
+                ->whereColumn('c.actor_user_id', 'u.id')
+                ->where('c.conversion_type', 'signup')
+                ->where('c.status', '!=', 'rejected');
+            self::matchAttribution($exists, 'c', 'signup_attribution');
+            self::restrictMarkedFact($exists, 'c', [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()]);
+            self::withinWindow($exists, 'c.occurred_at', $windowEnd, $startString, $asOfString);
+        });
+    }
+
+    /** @param  literal-string  $windowEnd */
+    private static function withinWindow(Builder $query, string $column, string $windowEnd, string $startString, string $asOfString): void
+    {
+        $query->whereColumn($column, '>=', 'u.created_at')
+            ->where($column, '<=', DB::raw($windowEnd))
+            ->where($column, '>=', $startString)
+            ->where($column, '<=', $asOfString);
+    }
+
+    /**
+     * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
+     */
     private function whereHasFirstShare(
         Builder $query,
         array $tables,
         string $windowEnd,
         string $startString,
         string $asOfString,
+        ?string $beforeColumn = null,
     ): void {
         $touchpoints = $tables['touchpoints'];
         $attributions = $tables['attributions'];
         $claims = $tables['claims'];
 
         $query->whereExists(static function (Builder $exists) use (
-            $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
+            $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString, $beforeColumn
         ): void {
             $exists->select(DB::raw('1'))
                 ->from("{$touchpoints} as t")
                 ->join("{$attributions} as a", 'a.id', '=', 't.affiliate_attribution_id')
-                ->where('t.touchpoint_type', 'outbound_share')
-                ->where(static function (Builder $owner) use ($claims): void {
-                    $owner->whereColumn('a.sharer_user_id', 'u.id')
-                        ->orWhereExists(static function (Builder $claim) use ($claims): void {
-                            $claim->select(DB::raw('1'))
-                                ->from("{$claims} as cl")
-                                ->whereColumn('cl.affiliate_id', 't.affiliate_id')
-                                ->where(static function (Builder $claimant): void {
-                                    self::whereClaimantMatches($claimant, 'cl');
-                                })
-                                ->where('cl.status', 'active')
-                                ->whereNull('cl.revoked_at');
-                        });
-                })
-                ->where('t.touched_at', '>=', DB::raw('u.created_at'))
-                ->where('t.touched_at', '<=', DB::raw($windowEnd))
-                ->where('t.touched_at', '>=', $startString)
-                ->where('t.touched_at', '<=', $asOfString);
+                ->where('t.touchpoint_type', 'outbound_share');
+            self::matchAttribution($exists, 't', 'a');
+            self::whereCohortFactOwner($exists, 't', 'a', $claims);
+            self::withinWindow($exists, 't.touched_at', $windowEnd, $startString, $asOfString);
+
+            if ($beforeColumn !== null) {
+                $exists->whereColumn('t.touched_at', '<=', $beforeColumn);
+            }
         });
     }
 
@@ -299,36 +359,23 @@ final class ShareCohortAuthority
         $conversions = $tables['conversions'];
         $claims = $tables['claims'];
 
-        $query->whereExists(static function (Builder $exists) use (
-            $conversions, $claims, $windowEnd, $startString, $asOfString
+        $query->whereExists(function (Builder $exists) use (
+            $tables, $conversions, $claims, $windowEnd, $startString, $asOfString
         ): void {
             $exists->select(DB::raw('1'))
                 ->from("{$conversions} as c2")
-                ->whereIn('c2.status', ShareMetricReader::VALID_STATUSES)
-                ->where(static function (Builder $owner) use ($claims): void {
-                    $owner->whereColumn('c2.sharer_user_id', 'u.id')
-                        ->orWhereExists(static function (Builder $claim) use ($claims): void {
-                            $claim->select(DB::raw('1'))
-                                ->from("{$claims} as cl2")
-                                ->whereColumn('cl2.affiliate_id', 'c2.affiliate_id')
-                                ->where(static function (Builder $claimant): void {
-                                    self::whereClaimantMatches($claimant, 'cl2');
-                                })
-                                ->where('cl2.status', 'active')
-                                ->whereNull('cl2.revoked_at');
-                        });
-                })
-                ->where('c2.occurred_at', '>=', DB::raw('u.created_at'))
-                ->where('c2.occurred_at', '<=', DB::raw($windowEnd))
-                ->where('c2.occurred_at', '>=', $startString)
-                ->where('c2.occurred_at', '<=', $asOfString);
+                ->whereIn('c2.status', ShareMetricReader::VALID_STATUSES);
+            self::whereCohortFactOwner($exists, 'c2', 'c2', $claims);
+            self::withinWindow($exists, 'c2.occurred_at', $windowEnd, $startString, $asOfString);
+            $this->whereHasFirstShare($exists, $tables, $windowEnd, $startString, $asOfString, 'c2.occurred_at');
         });
     }
 
     /**
      * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
      */
-    private function whereHasConfirmedFraud(Builder $query, array $tables): void
+    private function whereHasConfirmedFraud(Builder $query, array $tables, string $windowEnd, string $startString, string $asOfString, bool $not = false): void
     {
         $fraud = $tables['fraud'];
         $conversions = $tables['conversions'];
@@ -337,145 +384,53 @@ final class ShareCohortAuthority
         $claims = $tables['claims'];
 
         $query->whereExists(static function (Builder $exists) use (
-            $fraud, $conversions, $touchpoints, $attributions, $claims
+            $fraud, $conversions, $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
         ): void {
             $exists->select(DB::raw('1'))
                 ->from("{$fraud} as f")
                 ->where('f.status', FraudSignalStatus::Confirmed->value)
                 ->where(static function (Builder $evidence) use (
-                    $conversions, $touchpoints, $attributions, $claims
+                    $conversions, $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
                 ): void {
-                    $evidence->whereExists(static function (Builder $conversion) use ($conversions, $claims): void {
+                    $evidence->whereExists(static function (Builder $conversion) use ($conversions, $claims, $windowEnd, $startString, $asOfString): void {
                         $conversion->select(DB::raw('1'))
                             ->from("{$conversions} as cf")
                             ->whereColumn('cf.id', 'f.conversion_id')
-                            ->where(static function (Builder $owner) use ($claims): void {
-                                $owner->whereColumn('cf.sharer_user_id', 'u.id')
-                                    ->orWhereExists(static function (Builder $claim) use ($claims): void {
-                                        $claim->select(DB::raw('1'))
-                                            ->from("{$claims} as clf")
-                                            ->whereColumn('clf.affiliate_id', 'cf.affiliate_id')
-                                            ->where(static function (Builder $claimant): void {
-                                                self::whereClaimantMatches($claimant, 'clf');
-                                            })
-                                            ->where('clf.status', 'active')
-                                            ->whereNull('clf.revoked_at');
-                                    });
-                            });
+                            ->whereColumn('cf.affiliate_id', 'f.affiliate_id');
+                        self::whereCohortFactOwner($conversion, 'cf', 'cf', $claims);
+                        self::withinWindow($conversion, 'cf.occurred_at', $windowEnd, $startString, $asOfString);
                     })->orWhereExists(static function (Builder $touchpoint) use (
-                        $touchpoints, $attributions, $claims
+                        $touchpoints, $attributions, $claims, $windowEnd, $startString, $asOfString
                     ): void {
                         $touchpoint->select(DB::raw('1'))
                             ->from("{$touchpoints} as tf")
                             ->join("{$attributions} as af", 'af.id', '=', 'tf.affiliate_attribution_id')
                             ->whereColumn('tf.id', 'f.touchpoint_id')
-                            ->where('tf.touchpoint_type', 'outbound_share')
-                            ->where(static function (Builder $owner) use ($claims): void {
-                                $owner->whereColumn('af.sharer_user_id', 'u.id')
-                                    ->orWhereExists(static function (Builder $claim) use ($claims): void {
-                                        $claim->select(DB::raw('1'))
-                                            ->from("{$claims} as clt")
-                                            ->whereColumn('clt.affiliate_id', 'tf.affiliate_id')
-                                            ->where(static function (Builder $claimant): void {
-                                                self::whereClaimantMatches($claimant, 'clt');
-                                            })
-                                            ->where('clt.status', 'active')
-                                            ->whereNull('clt.revoked_at');
-                                    });
-                            });
+                            ->whereColumn('tf.affiliate_id', 'f.affiliate_id')
+                            ->where('tf.touchpoint_type', 'outbound_share');
+                        self::matchAttribution($touchpoint, 'tf', 'af');
+                        self::whereCohortFactOwner($touchpoint, 'tf', 'af', $claims);
+                        self::withinWindow($touchpoint, 'tf.touched_at', $windowEnd, $startString, $asOfString);
                     });
                 });
-        });
+        }, not: $not);
     }
 
     /**
      * @param  array<string, string>  $tables
+     * @param  literal-string  $windowEnd
      */
-    private function whereHasReversedConversion(Builder $query, array $tables): void
+    private function whereHasReversedConversion(Builder $query, array $tables, string $windowEnd, string $startString, string $asOfString): void
     {
         $conversions = $tables['conversions'];
         $claims = $tables['claims'];
 
-        $query->whereExists(static function (Builder $exists) use ($conversions, $claims): void {
+        $query->whereExists(static function (Builder $exists) use ($conversions, $claims, $windowEnd, $startString, $asOfString): void {
             $exists->select(DB::raw('1'))
                 ->from("{$conversions} as cr")
-                ->where('cr.status', 'reversed')
-                ->where(static function (Builder $owner) use ($claims): void {
-                    $owner->whereColumn('cr.sharer_user_id', 'u.id')
-                        ->orWhereExists(static function (Builder $claim) use ($claims): void {
-                            $claim->select(DB::raw('1'))
-                                ->from("{$claims} as clr")
-                                ->whereColumn('clr.affiliate_id', 'cr.affiliate_id')
-                                ->where(static function (Builder $claimant): void {
-                                    self::whereClaimantMatches($claimant, 'clr');
-                                })
-                                ->where('clr.status', 'active')
-                                ->whereNull('clr.revoked_at');
-                        });
-                });
-        });
-    }
-
-    /**
-     * @param  array<string, string>  $tables
-     */
-    private function whereHasNoConfirmedFraud(Builder $query, array $tables): void
-    {
-        $fraud = $tables['fraud'];
-        $conversions = $tables['conversions'];
-        $touchpoints = $tables['touchpoints'];
-        $attributions = $tables['attributions'];
-        $claims = $tables['claims'];
-
-        $query->whereNotExists(static function (Builder $exists) use (
-            $fraud, $conversions, $touchpoints, $attributions, $claims
-        ): void {
-            $exists->select(DB::raw('1'))
-                ->from("{$fraud} as fn")
-                ->where('fn.status', FraudSignalStatus::Confirmed->value)
-                ->where(static function (Builder $evidence) use (
-                    $conversions, $touchpoints, $attributions, $claims
-                ): void {
-                    $evidence->whereExists(static function (Builder $conversion) use ($conversions, $claims): void {
-                        $conversion->select(DB::raw('1'))
-                            ->from("{$conversions} as cfn")
-                            ->whereColumn('cfn.id', 'fn.conversion_id')
-                            ->where(static function (Builder $owner) use ($claims): void {
-                                $owner->whereColumn('cfn.sharer_user_id', 'u.id')
-                                    ->orWhereExists(static function (Builder $claim) use ($claims): void {
-                                        $claim->select(DB::raw('1'))
-                                            ->from("{$claims} as clfn")
-                                            ->whereColumn('clfn.affiliate_id', 'cfn.affiliate_id')
-                                            ->where(static function (Builder $claimant): void {
-                                                self::whereClaimantMatches($claimant, 'clfn');
-                                            })
-                                            ->where('clfn.status', 'active')
-                                            ->whereNull('clfn.revoked_at');
-                                    });
-                            });
-                    })->orWhereExists(static function (Builder $touchpoint) use (
-                        $touchpoints, $attributions, $claims
-                    ): void {
-                        $touchpoint->select(DB::raw('1'))
-                            ->from("{$touchpoints} as tfn")
-                            ->join("{$attributions} as afn", 'afn.id', '=', 'tfn.affiliate_attribution_id')
-                            ->whereColumn('tfn.id', 'fn.touchpoint_id')
-                            ->where('tfn.touchpoint_type', 'outbound_share')
-                            ->where(static function (Builder $owner) use ($claims): void {
-                                $owner->whereColumn('afn.sharer_user_id', 'u.id')
-                                    ->orWhereExists(static function (Builder $claim) use ($claims): void {
-                                        $claim->select(DB::raw('1'))
-                                            ->from("{$claims} as cltn")
-                                            ->whereColumn('cltn.affiliate_id', 'tfn.affiliate_id')
-                                            ->where(static function (Builder $claimant): void {
-                                                self::whereClaimantMatches($claimant, 'cltn');
-                                            })
-                                            ->where('cltn.status', 'active')
-                                            ->whereNull('cltn.revoked_at');
-                                    });
-                            });
-                    });
-                });
+                ->where('cr.status', 'reversed');
+            self::whereCohortFactOwner($exists, 'cr', 'cr', $claims);
+            self::withinWindow($exists, 'cr.occurred_at', $windowEnd, $startString, $asOfString);
         });
     }
 }

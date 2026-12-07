@@ -181,6 +181,12 @@ final class OwnedWriteRule implements Rule
         }
         $resources = array_values(array_unique($resources));
 
+        foreach ($modelClasses as $model) {
+            if ($this->isCanonicalAffiliateOrRewardModel($model)) {
+                return [$this->error("{$model} is owned by Commerce; invoke its canonical writer API.", self::FOREIGN_WRITE)];
+            }
+        }
+
         // The Host layer may persist package-owned models through a pure Shared
         // contract. No app-owned model or feature-owned resource can use this path.
         if ($database && $this->isExternalHostModelWrite($relative, $root, $modelClasses, $resources)) {
@@ -472,6 +478,26 @@ final class OwnedWriteRule implements Rule
         }
 
         return true;
+    }
+
+    private function isCanonicalAffiliateOrRewardModel(string $model): bool
+    {
+        if (! $this->reflectionProvider->hasClass($model)) {
+            return false;
+        }
+
+        $class = $this->reflectionProvider->getClass($model);
+
+        while ($class !== null) {
+            if (str_starts_with($class->getName(), 'AIArmada\\Affiliates\\')
+                || str_starts_with($class->getName(), 'AIArmada\\Rewards\\')) {
+                return true;
+            }
+
+            $class = $class->getParentClass();
+        }
+
+        return false;
     }
 
     private function modelResource(string $model, ?string $feature): ?string

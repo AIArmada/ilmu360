@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Identity\Actions\IssueOwnershipCapability;
 use AIArmada\Affiliates\Features\Identity\Actions\RevokeAffiliateClaim;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
@@ -14,15 +15,19 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Api\GuestShareClaims;
 use App\Features\ShareTracking\Api\ShareGuestClaimResult;
+use App\Features\ShareTracking\EntryPoints\Livewire\Pages\DakwahLinkShow;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Services\Analytics\AffiliatesShareTrackingAnalyticsService;
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     $this->claimant = User::factory()->create([
@@ -439,7 +444,26 @@ it('scopes ownership reads to primary plus actively claimed profiles', function 
     expect($links->contains(fn ($link): bool => (string) $link->id === $guestLinkId))->toBeTrue()
         ->and($analytics->findLinkForUser($this->claimant, $guestLinkId))->not->toBeNull();
 
-    // A revoked claim detaches the history from every read.
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $detail = Livewire::actingAs($this->claimant)
+            ->test(DakwahLinkShow::class, ['link' => $guestLinkId])
+            ->assertStatus(200)
+            ->assertSet('linkId', $guestLinkId);
+
+        $linkTotals = collect(DB::getQueryLog())->filter(
+            static fn (array $query): bool => str_contains($query['query'], 'AS latest_at')
+                && str_contains($query['query'], 'group by "affiliate_link_id"'),
+        );
+
+        expect($linkTotals)->toHaveCount(3);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
     $revocable = AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
     app(RevokeAffiliateClaim::class)->handle($revocable);
 
@@ -448,10 +472,40 @@ it('scopes ownership reads to primary plus actively claimed profiles', function 
         ->and($analytics->linksForUser($this->claimant)->isEmpty())->toBeTrue()
         ->and($analytics->findLinkForUser($this->claimant, $guestLinkId))->toBeNull();
 
+    $detail->call('$refresh')->assertStatus(404);
+
     // The rival never saw the history at all.
     expect($analytics->summaryForUser($this->rival)['outbound_shares'])->toBe(0)
         ->and($analytics->summaryForUser($this->rival)['visits'])->toBe(0);
 });
+
+it('revalidates a guest claim in the link lookup after identity selection', function (string $method): void {
+    $guest = wp3gcGuestShare();
+    $linkId = (string) AffiliateLink::query()->where('custom_slug', $guest['token'])->value('id');
+
+    app(GuestShareClaims::class)->claim((string) $this->claimant->getKey(), $this->claimant->getMorphClass(), $guest['capability'], true);
+
+    $claim = AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
+    $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
+
+    expect($analytics->$method($this->claimant, $linkId))->not->toBeNull();
+
+    $armed = true;
+    $claimTable = $claim->getTable();
+
+    DB::listen(static function (QueryExecuted $event) use (&$armed, $claim, $claimTable): void {
+        if (! $armed || ! str_starts_with($event->sql, 'select "affiliate_id" from "'.$claimTable.'"')) {
+            return;
+        }
+
+        $armed = false;
+        app(RevokeAffiliateClaim::class)->handle($claim);
+    });
+
+    expect($analytics->$method($this->claimant, $linkId))->toBeNull()
+        ->and($armed)->toBeFalse()
+        ->and($claim->fresh()->status)->toBe('revoked');
+})->with(['findLinkForUser', 'trackedUrlForUser']);
 
 it('never auto-claims through signup or login', function (): void {
     $guest = wp3gcGuestShare();
@@ -948,4 +1002,40 @@ it('preserves settlement and the public redirect when a claimant is deleted', fu
 
     // No new credit accrues on the disarmed source.
     expect(AffiliateAttribution::query()->count())->toBe(1);
+});
+
+it('refuses a superseded guest capability even to the successful claimant', function (): void {
+    $guest = wp3gcGuestShare();
+
+    AffiliateOwnershipCapability::query()
+        ->where('affiliate_id', $guest['affiliate_id'])
+        ->update(['expires_at' => now()->subMinute()]);
+
+    $affiliate = Affiliate::query()->whereKey($guest['affiliate_id'])->firstOrFail();
+    $replacement = app(IssueOwnershipCapability::class)->run($affiliate);
+    $claims = app(GuestShareClaims::class);
+    $claimantId = (string) $this->claimant->getKey();
+    $morphType = $this->claimant->getMorphClass();
+
+    expect($claims->claim($claimantId, $morphType, $replacement['plaintext_secret'], true))
+        ->toBe(ShareGuestClaimResult::Claimed)
+        ->and($claims->claim($claimantId, $morphType, $guest['capability'], true)->publicCode())
+        ->toBe('unverified')
+        ->and($claims->claim($claimantId, $morphType, $replacement['plaintext_secret'], true))
+        ->toBe(ShareGuestClaimResult::AlreadyClaimedByYou);
+
+    $service = app(AffiliatesShareTrackingService::class);
+    $expiredRequest = Request::create(route('share.claim.show'), server: [
+        'HTTP_X_CLAIM_CAPABILITY' => $guest['capability'],
+    ]);
+    $validRequest = Request::create(route('share.claim.show'), server: [
+        'HTTP_X_CLAIM_CAPABILITY' => $replacement['plaintext_secret'],
+    ]);
+
+    expect($service->claimPageState($this->claimant, $expiredRequest))
+        ->toBe(['state' => 'unavailable'])
+        ->and($service->claimPageState($this->claimant, $validRequest))
+        ->toBe(['state' => 'claimed_by_you'])
+        ->and(AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->count())
+        ->toBe(1);
 });

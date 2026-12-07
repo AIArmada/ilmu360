@@ -38,7 +38,9 @@ function wp1FinanceLinkAndAttribution(TestCase $testCase): array
 
     $link = AffiliateLink::query()->where('affiliate_id', $affiliate->id)->firstOrFail();
 
-    $attribution = AffiliateAttribution::query()->create([
+    $attribution = AffiliateAttribution::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'subject_type' => 'event',
@@ -78,7 +80,9 @@ it('reads only canonical paid storage values with no class-name alias', function
 it('treats typed paid and reversed states as settled at the model boundary', function (): void {
     [$affiliate, $link, $attribution] = wp1FinanceLinkAndAttribution($this);
 
-    $paid = AffiliateConversion::query()->create([
+    $paid = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -96,7 +100,9 @@ it('treats typed paid and reversed states as settled at the model boundary', fun
         'occurred_at' => now()->subHour(),
     ]);
 
-    $reversed = AffiliateConversion::query()->create([
+    $reversed = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -114,7 +120,9 @@ it('treats typed paid and reversed states as settled at the model boundary', fun
         'occurred_at' => now()->subHour(),
     ]);
 
-    $reversedMoney = AffiliateConversion::query()->create([
+    $reversedMoney = AffiliateConversion::query()->forceCreate([
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -153,6 +161,8 @@ it('preserves paid and monetary reversed conversions while deleting zero-value r
     [$affiliate, $link, $attribution] = wp1FinanceLinkAndAttribution($this);
 
     $base = [
+        'owner_type' => $affiliate->owner_type,
+        'owner_id' => $affiliate->owner_id,
         'affiliate_id' => $affiliate->id,
         'affiliate_code' => $affiliate->code,
         'affiliate_attribution_id' => $attribution->id,
@@ -167,14 +177,14 @@ it('preserves paid and monetary reversed conversions while deleting zero-value r
         'occurred_at' => now()->subHour(),
     ];
 
-    $paid = AffiliateConversion::query()->create([
+    $paid = AffiliateConversion::query()->forceCreate([
         ...$base,
         'subject_key' => 'event:wp1-finance-paid',
         'external_reference' => 'wp1-finance:paid-delete',
         'status' => PaidConversion::class,
     ]);
 
-    $reversedMoney = AffiliateConversion::query()->create([
+    $reversedMoney = AffiliateConversion::query()->forceCreate([
         ...$base,
         'subject_key' => 'event:wp1-finance-reversed-held',
         'external_reference' => 'wp1-finance:reversed-held-delete',
@@ -182,7 +192,7 @@ it('preserves paid and monetary reversed conversions while deleting zero-value r
         'status' => ReversedConversion::class,
     ]);
 
-    $reversedZero = AffiliateConversion::query()->create([
+    $reversedZero = AffiliateConversion::query()->forceCreate([
         ...$base,
         'subject_key' => 'event:wp1-finance-reversed',
         'external_reference' => 'wp1-finance:reversed-delete',
@@ -197,7 +207,7 @@ it('preserves paid and monetary reversed conversions while deleting zero-value r
         'occurred_at' => now(),
     ])->save();
 
-    $noise = AffiliateConversion::query()->create([
+    $noise = AffiliateConversion::query()->forceCreate([
         ...$base,
         'subject_key' => 'event:wp1-finance-noise',
         'external_reference' => 'wp1-finance:noise-delete',

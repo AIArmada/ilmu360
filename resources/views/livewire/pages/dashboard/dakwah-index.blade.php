@@ -317,7 +317,7 @@
                             </article>
                         @empty
                             <div class="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-6 py-12 text-center">
-                                <h3 class="text-lg font-semibold text-slate-900">{{ $this->linkLibrary->isEmpty() ? __('No share links yet') : __('No links match these filters') }}</h3>
+                                <h3 class="text-lg font-semibold text-slate-900">{{ $this->subjectSummaries->isEmpty() ? __('No share links yet') : __('No links match these filters') }}</h3>
                                 <p class="mt-3 text-sm leading-6 text-slate-600">{{ __('Once you start sharing events, institutions, speakers, series, references, or filtered results, your impact will appear here.') }}</p>
                                 <a href="{{ route('events.index') }}" wire:navigate class="mt-5 inline-flex items-center rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700">
                                     {{ __('Browse shareable pages') }}

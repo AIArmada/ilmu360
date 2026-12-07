@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking\EntryPoints\Http;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Attribution\Queries\ReadTrackingLinks;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
+use AIArmada\Affiliates\Features\Identity\Queries\ReadAffiliateIdentitiesByMetadata;
+use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Links\Actions\ResolveLink;
 use AIArmada\Links\Models\Link;
 use App\Features\ShareTracking\Policies\ShareDestinationPolicy;
 use App\Features\ShareTracking\Services\ShareTrackingUrlService;
@@ -44,11 +48,7 @@ final class ShareRedirectController extends Controller
             abort(404);
         }
 
-        $tracked = Link::query()->withoutOwnerScope()
-            ->where('slug', $slug)
-            ->whereNull('slug_prefix')
-            ->where('subject_type', (new AffiliateLink)->getMorphClass())
-            ->first();
+        $tracked = OwnerContext::withOwner(null, static fn (): ?Link => app(ResolveLink::class)->findUnbrandedPublicSubject($slug, (new AffiliateLink)->getMorphClass()));
 
         // Inactive rows resolve too: disabled credit still opens the public
         // destination. Branded rows never resolve under the short entry.
@@ -64,14 +64,12 @@ final class ShareRedirectController extends Controller
             return $this->redirectToPublicDestination($tracked->destination_url, []);
         }
 
-        $shareLink = AffiliateLink::query()
-            ->withoutGlobalScope('affiliate_owner')
-            ->whereKey($tracked->subject_id)
-            ->firstOrFail();
+        $selections = [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()];
+        $shareLink = OwnerContext::withOwner(null, static fn (): ?AffiliateLink => app(ReadTrackingLinks::class)->findByGlobalId((string) $tracked->subject_id, $selections));
 
-        $affiliate = Affiliate::query()->withoutOwnerScope()
-            ->whereKey($shareLink->affiliate_id)
-            ->first();
+        abort_unless($shareLink instanceof AffiliateLink, 404);
+
+        $affiliate = OwnerContext::withOwner(null, static fn (): ?Affiliate => app(ReadAffiliateIdentitiesByMetadata::class)->findGlobalMatching($shareLink->affiliate_id, $selections));
 
         abort_unless(ShareTrackingProfile::isMarked($affiliate), 404);
 

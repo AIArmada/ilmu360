@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Rewards;
 
+use AIArmada\Affiliates\Events\AffiliateConversionFraudConfirmed;
 use AIArmada\Rewards\Contracts\RewardBenefitCatalog;
 use AIArmada\Rewards\Contracts\RewardBenefitCouponFulfillment;
 use AIArmada\Rewards\Contracts\RewardCorrectionKeySource;
@@ -34,6 +35,7 @@ use App\Features\Rewards\Actions\GratitudeDigests\GratitudeDigestAction;
 use App\Features\Rewards\Api\GratitudeDigest;
 use App\Features\Rewards\Api\MemberEnrollment;
 use App\Features\Rewards\Api\PublishedProgramVersions;
+use App\Features\Rewards\EntryPoints\Listeners\QueueConfirmedShareFraudRecheck;
 use App\Features\Rewards\Models\RewardDigestSlot;
 use App\Features\Rewards\Policies\RewardAppealPolicy;
 use App\Features\Rewards\Policies\RewardAwardPolicy;
@@ -57,6 +59,7 @@ use App\Platform\Telemetry\SignalSchemaRegistry;
 use App\Shared\Auth\AccountActor;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -170,6 +173,8 @@ class FeatureServiceProvider extends FeatureModule
         ]);
 
         parent::boot();
+
+        Event::listen(AffiliateConversionFraudConfirmed::class, QueueConfirmedShareFraudRecheck::class);
 
         $this->app->make(SignalSchemaRegistry::class)->register(new RewardsSignalSchemaContributor);
 

@@ -93,15 +93,13 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
         string $presentedCapability,
         string $verifier,
     ): ShareGuestClaimResult {
-        // Fixed lock order inside one transaction: users, then capability,
-        // then guest affiliate, then member affiliate, then claim insert.
         if (! $this->guestClaims->lockClaimant($claimantId)) {
             return ShareGuestClaimResult::ExpiredOrInvalid;
         }
 
         $capability = AffiliateOwnershipCapability::query()
+            ->globalOnly()
             ->where('verifier_hash', $verifier)
-            ->lockForUpdate()
             ->first();
 
         if (! $capability instanceof AffiliateOwnershipCapability) {
@@ -114,16 +112,27 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
             return ShareGuestClaimResult::ExpiredOrInvalid;
         }
 
+        $capability = AffiliateOwnershipCapability::query()
+            ->globalOnly()
+            ->whereKey($capability->getKey())
+            ->where('affiliate_id', $guestAffiliateId)
+            ->where('verifier_hash', $verifier)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $capability instanceof AffiliateOwnershipCapability) {
+            return ShareGuestClaimResult::ExpiredOrInvalid;
+        }
+
         $existingClaim = $this->guestClaims->claimForAffiliate($guestAffiliateId, true);
 
         if ($existingClaim instanceof GuestClaimSnapshot) {
-            // Idempotent same-claimant retry: success without touching any
-            // row or replaying any effect. Every other case refuses
-            // generically: revoked history (including the claimant's own
-            // deleted history) is never stealable or reassignable.
+            $proofClaim = $this->guestClaims->findClaimByVerifier($verifier);
+
             if ($existingClaim->active
                 && $existingClaim->claimantType === $claimantMorphType
-                && $existingClaim->claimantId === $claimantId) {
+                && $existingClaim->claimantId === $claimantId
+                && $proofClaim?->claimId === $existingClaim->claimId) {
                 return ShareGuestClaimResult::AlreadyClaimedByYou;
             }
 
@@ -156,9 +165,10 @@ final readonly class ClaimGuestProfileAction implements GuestShareClaims
                 true,
             );
         } catch (SealedIdentityException) {
-            $winner = $this->guestClaims->claimForAffiliate($guestAffiliateId);
+            $winner = $this->guestClaims->findClaimByVerifier($verifier);
 
             if ($winner instanceof GuestClaimSnapshot
+                && $winner->affiliateId === $guestAffiliateId
                 && $winner->active
                 && $winner->claimantType === $claimantMorphType
                 && $winner->claimantId === $claimantId) {

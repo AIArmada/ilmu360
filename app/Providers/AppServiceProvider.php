@@ -7,7 +7,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\FilamentSignals\Features\Configuration\EntryPoints\Filament\Policies\TrackedPropertyPolicy;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\SlugRedirects\Api\PublicSlugLookup;
-use App\Host\Affiliates\EloquentAffiliateSnapshotPersistence;
 use App\Host\Pango\ShareCards\PangoShareCardRenderer;
 use App\Host\Typesense\TypesenseHealthProbe;
 use App\Models\User;
@@ -49,7 +48,6 @@ use App\Platform\Ui\NavigationBadgeMemo;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Cache\SelectionCatalogCache;
 use App\Shared\Captcha\CaptchaVerifier;
-use App\Shared\Contracts\AffiliateSnapshotPersistence;
 use App\Shared\Contracts\SearchHealthProbe;
 use App\Shared\Language\LanguageCatalog;
 use App\Shared\Location\VisitorCountryResolving;
@@ -116,7 +114,6 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(SearchHealthProbe::class, TypesenseHealthProbe::class);
-        $this->app->bind(AffiliateSnapshotPersistence::class, EloquentAffiliateSnapshotPersistence::class);
         $this->app->singleton(
             ShareCardRenderer::class,
             static fn (): ShareCardRenderer => new PangoShareCardRenderer(public_path('fonts/share-cards')),

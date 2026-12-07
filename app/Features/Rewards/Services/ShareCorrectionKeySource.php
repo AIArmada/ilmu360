@@ -52,48 +52,36 @@ final readonly class ShareCorrectionKeySource implements RewardCorrectionKeySour
             $conversionTable = (new AffiliateConversion)->getTable();
             $fraudTable = (new AffiliateFraudSignal)->getTable();
 
-            $rows = DB::table("{$fraudTable} as f")
-                ->join("{$conversionTable} as c", 'c.id', '=', 'f.conversion_id')
+            $awardTable = (new RewardAward)->getTable();
+            $rows = DB::table("{$awardTable} as a")
+                ->join("{$conversionTable} as c", 'c.idempotency_key', '=', DB::raw("encode(sha256(convert_to(a.source_business_key, 'UTF8')), 'hex')"))
+                ->join("{$fraudTable} as f", static fn ($join) => $join
+                    ->on('f.conversion_id', '=', 'c.id')
+                    ->on('f.affiliate_id', '=', 'c.affiliate_id'))
                 ->where('f.status', FraudSignalStatus::Confirmed->value)
-                ->whereNotNull('c.idempotency_key')
+                ->whereNotNull('a.source_business_key')
+                ->whereNotIn('a.source_business_key', array_keys($tainted))
+                ->whereNotIn('a.status', [
+                    RewardAwardStatus::Reversed->value,
+                    RewardAwardStatus::Rejected->value,
+                    RewardAwardStatus::Corrected->value,
+                ])
+                ->selectRaw('DISTINCT ON (a.source_business_key) a.source_business_key, f.id as fraud_id')
+                ->orderBy('a.source_business_key')
                 ->orderBy('f.detected_at')
                 ->orderBy('f.id')
                 ->limit($remaining)
-                ->get(['f.id as fraud_id', 'c.idempotency_key as idempotency_key']);
-
-            $byDigest = [];
+                ->get();
 
             foreach ($rows as $row) {
-                $byDigest[(string) $row->idempotency_key] = (string) $row->fraud_id;
-            }
-
-            if ($byDigest !== []) {
-                // Only live awards can need sweeping; terminal awards
-                // never match, which also bounds the digest scan.
-                $keys = RewardAward::query()
-                    ->whereNotNull('source_business_key')
-                    ->whereNotIn('status', [
-                        RewardAwardStatus::Reversed->value,
-                        RewardAwardStatus::Rejected->value,
-                        RewardAwardStatus::Corrected->value,
-                    ])
-                    ->distinct()
-                    ->pluck('source_business_key')
-                    ->all();
-
-                foreach ($keys as $key) {
-                    $key = (string) $key;
-
-                    if (isset($byDigest[hash('sha256', $key)]) && ! isset($tainted[$key])) {
-                        $tainted[$key] = [
-                            'reason' => 'confirmed-source-fraud',
-                            'evidence' => [
-                                'fraud_signal_id' => $byDigest[hash('sha256', $key)],
-                                'business_key' => $key,
-                            ],
-                        ];
-                    }
-                }
+                $key = (string) $row->source_business_key;
+                $tainted[$key] = [
+                    'reason' => 'confirmed-source-fraud',
+                    'evidence' => [
+                        'fraud_signal_id' => (string) $row->fraud_id,
+                        'business_key' => $key,
+                    ],
+                ];
             }
         }
 
@@ -200,7 +188,9 @@ final readonly class ShareCorrectionKeySource implements RewardCorrectionKeySour
         $fraudTable = (new AffiliateFraudSignal)->getTable();
 
         $fraudId = DB::table("{$fraudTable} as f")
-            ->join("{$conversionTable} as c", 'c.id', '=', 'f.conversion_id')
+            ->join("{$conversionTable} as c", static fn ($join) => $join
+                ->on('c.id', '=', 'f.conversion_id')
+                ->on('c.affiliate_id', '=', 'f.affiliate_id'))
             ->where('f.status', FraudSignalStatus::Confirmed->value)
             ->where('c.idempotency_key', hash('sha256', $businessKey))
             ->orderBy('f.detected_at')

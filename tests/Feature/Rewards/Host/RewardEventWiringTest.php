@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Events\AffiliateConversionFraudConfirmed;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateAttribution;
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateLink;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudReviewApi;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalReference;
+use AIArmada\Affiliates\Features\Fraud\Api\FraudSignalStatus;
+use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Models\AffiliateClaim;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Rewards\Data\RewardComponent;
 use AIArmada\Rewards\Data\RewardProgramStatus;
 use AIArmada\Rewards\Enums\RewardAwardStatus;
@@ -14,6 +20,7 @@ use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\EvaluateRewardEntitl
 use AIArmada\Rewards\Features\Entitlements\EntryPoints\Jobs\RecheckRewardAwardsJob;
 use AIArmada\Rewards\Features\Entitlements\Models\RewardAward;
 use AIArmada\Rewards\Features\Programs\Actions\TransitionRewardProgramStatusAction;
+use App\Features\Rewards\EntryPoints\Listeners\QueueConfirmedShareFraudRecheck;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Models\ShareOutcomeCorrection;
 use App\Models\User;
@@ -237,4 +244,96 @@ it('awards the claimant for proven guest sharer history', function (): void {
         ->firstOrFail();
 
     expect((string) $award->recipient_id)->toBe((string) $claimant->getKey());
+});
+
+it('dispatches a committed confirmed fraud recheck only for the exact frozen share receipt', function (): void {
+    Queue::fake();
+
+    $actor = User::factory()->create();
+    $claimant = User::factory()->create();
+    [$program] = rewireEnrolledRecognition('rewire-fraud', $claimant);
+    $affiliate = RewardHostFixtures::guestAffiliate();
+    AffiliateClaim::query()->create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'claimant_type' => $claimant->getMorphClass(),
+        'claimant_id' => (string) $claimant->getKey(),
+        'capability_verifier_hash' => hash('sha256', 'rewire-fraud-claim'),
+        'status' => 'active',
+        'claimed_at' => CarbonImmutable::now('UTC'),
+    ]);
+    $key = ShareOutcomeBusinessKey::signup((string) $actor->getKey());
+    $attribution = AffiliateAttribution::query()->create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_code' => $affiliate->code,
+        'cookie_value' => 'rewire-fraud-'.Str::uuid(),
+    ]);
+    $attributionId = (string) $attribution->getKey();
+
+    RewardHostFixtures::receipt($key, 'user:'.$actor->getKey(), [
+        'attribution_id' => $attributionId,
+        'outcome_type' => 'signup',
+    ]);
+    $conversion = RewardHostFixtures::conversion($key, [
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'affiliate_code' => $affiliate->code,
+        'affiliate_attribution_id' => $attributionId,
+        'external_reference' => $key,
+        'actor_user_id' => (string) $actor->getKey(),
+    ]);
+    OwnerContext::withOwner(null, function () use ($key): void {
+        app()->call([new EvaluateRewardEntitlementJob($key, systemEnumeration: true), 'handle']);
+    });
+
+    $award = RewardAward::query()->where('program_id', $program->getKey())->where('source_business_key', $key)->sole();
+    expect($award->status)->toBe(RewardAwardStatus::Approved)
+        ->and((string) $award->recipient_id)->toBe((string) $claimant->getKey());
+
+    $signal = AffiliateFraudSignal::query()->create([
+        'affiliate_id' => (string) $affiliate->getKey(),
+        'conversion_id' => (string) $conversion->getKey(),
+        'rule_code' => 'REWARD-BRIDGE',
+        'risk_points' => 80,
+        'severity' => 'high',
+        'description' => 'Review fixture',
+        'status' => FraudSignalStatus::Detected,
+        'detected_at' => now(),
+    ]);
+
+    $listener = app(QueueConfirmedShareFraudRecheck::class);
+    $listener->handle(new AffiliateConversionFraudConfirmed(
+        new FraudSignalReference((string) $signal->getKey(), (string) $affiliate->getKey(), (string) $conversion->getKey(), null),
+        $affiliate->lifecycleReference(),
+        (string) Str::uuid(),
+        hash('sha256', $key),
+        $key,
+    ));
+
+    Queue::assertNotPushed(RecheckRewardAwardsJob::class);
+
+    app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Dismissed, (string) $actor->getKey());
+    Queue::assertNotPushed(RecheckRewardAwardsJob::class);
+
+    expect(fn () => DB::transaction(function () use ($signal, $actor): void {
+        app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, (string) $actor->getKey());
+
+        throw new RuntimeException('Roll back fraud review.');
+    }))->toThrow(RuntimeException::class, 'Roll back fraud review.')
+        ->and($signal->refresh()->status)->toBe(FraudSignalStatus::Dismissed);
+    Queue::assertNotPushed(RecheckRewardAwardsJob::class);
+
+    app(FraudReviewApi::class)->execute((string) $signal->getKey(), FraudSignalStatus::Confirmed, (string) $actor->getKey());
+
+    Queue::assertPushed(RecheckRewardAwardsJob::class, fn (RecheckRewardAwardsJob $job): bool => $job->businessKey === $key && $job->systemEnumeration);
+
+    OwnerContext::withOwner(null, function () use ($key, $award): void {
+        $recheck = new RecheckRewardAwardsJob($key, systemEnumeration: true);
+        app()->call($recheck->handle(...));
+        expect($award->refresh()->status)->toBe(RewardAwardStatus::Reversed);
+
+        $entries = $award->entries()->count();
+        app()->call($recheck->handle(...));
+        expect($award->entries()->count())->toBe($entries);
+    });
+
+    expect(RewardAward::query()->where('program_id', $program->getKey())->where('source_business_key', $key)->count())->toBe(1);
 });

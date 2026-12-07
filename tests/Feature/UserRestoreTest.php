@@ -46,6 +46,7 @@ use App\Features\Registration\Models\EventCheckin;
 use App\Features\Registration\Models\Registration;
 use App\Features\Reports\Models\Report;
 use App\Features\SavedSearches\Api\SavedSearchCommands;
+use App\Features\ShareTracking\Actions\AccountLifecycle\ManageShareTrackingAccountLifecycleAction;
 use App\Models\User;
 use Database\Factories\SavedSearchFactory;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -300,6 +301,7 @@ it('restores a deleted user together with key relationships and child records', 
         'last_cookie_seen_at' => now(),
         'expires_at' => now()->addDay(),
     ]);
+    $affiliateAttribution->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
 
     $affiliateTouchpoint = AffiliateTouchpoint::query()->create([
         'affiliate_attribution_id' => $affiliateAttribution->id,
@@ -319,6 +321,7 @@ it('restores a deleted user together with key relationships and child records', 
         ],
         'touched_at' => now(),
     ]);
+    $affiliateTouchpoint->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
 
     $affiliateConversion = AffiliateConversion::query()->create([
         'affiliate_id' => $affiliate->id,
@@ -343,6 +346,40 @@ it('restores a deleted user together with key relationships and child records', 
         ],
         'occurred_at' => now(),
     ]);
+    $affiliateConversion->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->save();
+
+    DB::table($affiliate->getTable())->where('id', $affiliate->id)->update(['code' => 'restore-me-renamed']);
+
+    $history = app(ManageShareTrackingAccountLifecycleAction::class);
+    $snapshot = $history->snapshot((string) $user->getKey());
+
+    expect($snapshot['affiliate']['id'])->toBe($affiliate->id)
+        ->and(array_column($snapshot['links'], 'id'))->toBe([$affiliateLink->id])
+        ->and(array_column($snapshot['attributions'], 'id'))->toBe([$affiliateAttribution->id])
+        ->and(array_column($snapshot['touchpoints'], 'id'))->toBe([$affiliateTouchpoint->id])
+        ->and(array_column($snapshot['conversions'], 'id'))->toBe([$affiliateConversion->id]);
+
+    foreach ([$affiliateAttribution, $affiliateTouchpoint, $affiliateConversion] as $record) {
+        DB::table($record->getTable())->where('id', $record->getKey())->update(['owner_id' => $otherUser->id]);
+    }
+
+    $scopeEnabled = config('affiliates.owner.enabled');
+    config(['affiliates.owner.enabled' => false]);
+
+    try {
+        $foreignSnapshot = $history->snapshot((string) $user->getKey());
+
+        expect($foreignSnapshot['attributions'])->toBeEmpty()
+            ->and($foreignSnapshot['touchpoints'])->toBeEmpty()
+            ->and($foreignSnapshot['conversions'])->toBeEmpty()
+            ->and(array_column($foreignSnapshot['links'], 'id'))->toBe([$affiliateLink->id]);
+    } finally {
+        config(['affiliates.owner.enabled' => $scopeEnabled]);
+
+        foreach ([$affiliateAttribution, $affiliateTouchpoint, $affiliateConversion] as $record) {
+            DB::table($record->getTable())->where('id', $record->getKey())->update(['owner_id' => $user->id]);
+        }
+    }
 
     $institutionJoinedAt = now()->subDays(5)->startOfSecond();
     $personJoinedAt = now()->subDays(4)->startOfSecond();
@@ -681,7 +718,7 @@ it('restores a deleted user together with key relationships and child records', 
 
     assertDatabaseHas($affiliate->getTable(), [
         'id' => $affiliate->id,
-        'code' => 'restore-me-affiliate',
+        'code' => 'restore-me-renamed',
         'name' => 'Restore Me Affiliate',
     ]);
 
@@ -693,21 +730,32 @@ it('restores a deleted user together with key relationships and child records', 
     assertDatabaseHas($affiliateAttribution->getTable(), [
         'id' => $affiliateAttribution->id,
         'affiliate_id' => $affiliate->id,
+        'affiliate_code' => 'restore-me-affiliate',
     ]);
 
     assertDatabaseHas($affiliateTouchpoint->getTable(), [
         'id' => $affiliateTouchpoint->id,
         'affiliate_id' => $affiliate->id,
+        'affiliate_code' => 'restore-me-affiliate',
         'affiliate_attribution_id' => $affiliateAttribution->id,
     ]);
 
     assertDatabaseHas($affiliateConversion->getTable(), [
         'id' => $affiliateConversion->id,
         'affiliate_id' => $affiliate->id,
+        'affiliate_code' => 'restore-me-affiliate',
         'affiliate_attribution_id' => $affiliateAttribution->id,
     ]);
 
-    expect(Affiliate::query()->where('code', 'restore-me-commercial')->count())->toBe(1);
+    $history->restore((string) $restoredUser->getKey(), $snapshot);
+    $restoredHistory = $history->snapshot((string) $restoredUser->getKey());
+
+    expect($restoredHistory['affiliate']['id'])->toBe($affiliate->id)
+        ->and(array_column($restoredHistory['links'], 'id'))->toBe([$affiliateLink->id])
+        ->and(array_column($restoredHistory['attributions'], 'id'))->toBe([$affiliateAttribution->id])
+        ->and(array_column($restoredHistory['touchpoints'], 'id'))->toBe([$affiliateTouchpoint->id])
+        ->and(array_column($restoredHistory['conversions'], 'id'))->toBe([$affiliateConversion->id])
+        ->and(Affiliate::query()->where('code', 'restore-me-commercial')->count())->toBe(1);
 
     assertDatabaseHas($commercialLink->getTable(), [
         'id' => $commercialLink->id,
@@ -1472,4 +1520,70 @@ it('rolls back account restoration when a membership has a replacement owner', f
         ->toThrow(RuntimeException::class, 'Membership ownership changed after the account was deleted.')
         ->and(User::query()->whereKey($formerOwnerId)->exists())->toBeFalse()
         ->and($person->members()->wherePivot('role', $ownerRole)->sole()->getKey())->toBe($replacement->getKey());
+});
+
+it('rolls back restored share history and the account on a conflicting attribution capability', function (): void {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+    $createProfile = static function (User $owner, string $code): Affiliate {
+        $affiliate = new Affiliate([
+            'code' => $code,
+            'name' => $code,
+            'status' => Active::class,
+            'commission_type' => CommissionType::Percentage->value,
+            'commission_rate' => 0,
+            'currency' => 'MYR',
+            'metadata' => ['share_tracking_profile' => true, 'profile_kind' => 'member'],
+            'activated_at' => now(),
+        ]);
+        $affiliate->assignOwner($owner);
+        $affiliate->saveOrFail();
+
+        return $affiliate;
+    };
+
+    $profile = $createProfile($user, 'restore-collision-original');
+    $otherProfile = $createProfile($other, 'restore-collision-replacement');
+    $link = AffiliateLink::query()->create([
+        'affiliate_id' => $profile->getKey(),
+        'destination_url' => 'https://ilmu360.test/events/restore-collision',
+        'tracking_url' => 'https://ilmu360.test/r/restore-collision',
+        'custom_slug' => 'restore-collision',
+    ]);
+    $cookie = 'restore-collision-'.Str::uuid();
+    $attribution = AffiliateAttribution::query()->create([
+        'affiliate_id' => $profile->getKey(),
+        'affiliate_code' => $profile->code,
+        'affiliate_link_id' => $link->getKey(),
+        'cookie_value' => $cookie,
+        'expires_at' => now()->addDay(),
+    ]);
+    $attribution->forceFill(['owner_type' => $user->getMorphClass(), 'owner_id' => (string) $user->getKey()])->saveOrFail();
+
+    $user->delete();
+    assertDatabaseMissing($profile->getTable(), ['id' => $profile->getKey()]);
+    assertDatabaseMissing($attribution->getTable(), ['id' => $attribution->getKey()]);
+
+    $replacement = AffiliateAttribution::query()->create([
+        'affiliate_id' => $otherProfile->getKey(),
+        'affiliate_code' => $otherProfile->code,
+        'cookie_value' => $cookie,
+        'expires_at' => now()->addDay(),
+    ]);
+    $replacement->forceFill(['owner_type' => $other->getMorphClass(), 'owner_id' => (string) $other->getKey()])->saveOrFail();
+
+    expect(fn () => User::restoreDeletedUser($user->getKey()))
+        ->toThrow(Illuminate\Database\QueryException::class);
+
+    assertDatabaseMissing('users', ['id' => $user->getKey()]);
+    assertDatabaseMissing($profile->getTable(), ['id' => $profile->getKey()]);
+    assertDatabaseMissing($link->getTable(), ['id' => $link->getKey()]);
+    assertDatabaseMissing($attribution->getTable(), ['id' => $attribution->getKey()]);
+    assertDatabaseHas($replacement->getTable(), [
+        'id' => $replacement->getKey(),
+        'affiliate_id' => $otherProfile->getKey(),
+        'owner_id' => $other->getKey(),
+        'cookie_value' => $cookie,
+    ]);
+    assertDatabaseHas('deleted_models', ['key' => $user->getKey(), 'model' => $user->getMorphClass()]);
 });

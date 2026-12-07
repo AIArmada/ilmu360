@@ -3,6 +3,7 @@
 use AIArmada\Events\Data\EventVisibility;
 use App\Features\Events\Models\Event;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 
 beforeEach(function (): void {
@@ -59,22 +60,49 @@ it('returns authenticated share analytics dashboard and link detail data for mob
 
     $linkId = (string) data_get($dashboard, 'data.links.data.0.id');
 
-    $detail = $this->getJson(route('api.client.share.analytics.links.show', [
-        'link' => $linkId,
-    ]))
-        ->assertOk()
-        ->json();
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $detail = $this->getJson(route('api.client.share.analytics.links.show', [
+            'link' => $linkId,
+        ]))
+            ->assertOk()
+            ->json();
+
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        $dailyQueries = $queries->filter(
+            static fn (string $query): bool => str_contains($query, 'timezone(') && str_contains($query, 'local_day'),
+        );
+        $windowQueries = $queries->filter(
+            static fn (string $query): bool => str_contains($query, '"last_visit_at"') && str_contains($query, '"last_outcome_at"'),
+        );
+
+        expect($dailyQueries)->toHaveCount(1)
+            ->and($windowQueries)->toHaveCount(1);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
 
     expect(data_get($detail, 'data.link.id'))->toBe($linkId)
         ->and(data_get($detail, 'data.summary'))->toBeArray()
         ->and(data_get($detail, 'data.outcome_breakdown'))->toBeArray()
         ->and(data_get($detail, 'data.provider_breakdown'))->toBeArray()
         ->and(collect(data_get($detail, 'data.provider_breakdown', []))->pluck('provider')->all())->toContain('copy_link')
+        ->and(collect(data_get($detail, 'data.provider_breakdown', []))->sum('outbound_shares'))->toBe(1)
+        ->and(collect(data_get($detail, 'data.provider_breakdown', []))->sum('visits'))->toBe(1)
+        ->and(collect(data_get($detail, 'data.provider_breakdown', []))->sum('outcomes'))->toBe(0)
         ->and(data_get($detail, 'data.share_links'))->toBeArray()
         ->and((string) data_get($detail, 'data.share_links.whatsapp'))->toContain('whatsapp')
         ->and(data_get($detail, 'data.daily_performance'))->toBeArray()
+        ->and(collect(data_get($detail, 'data.daily_performance', []))->sum('visits'))->toBe(1)
+        ->and(collect(data_get($detail, 'data.daily_performance', []))->sum('outcomes'))->toBe(0)
         ->and(data_get($detail, 'data.recent_visits'))->toBeArray()
         ->and(data_get($detail, 'data.recent_outcomes'))->toBeArray()
+        ->and(data_get($detail, 'data.activity_window.first_seen_at'))->not->toBeNull()
+        ->and(data_get($detail, 'data.activity_window.last_visit_at'))->not->toBeNull()
+        ->and(data_get($detail, 'data.activity_window.last_outcome_at'))->toBeNull()
         ->and(data_get($detail, 'data.activity_window.latest_activity_at'))->not->toBeNull();
 });
 

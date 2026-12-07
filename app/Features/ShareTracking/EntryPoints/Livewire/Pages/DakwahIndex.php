@@ -20,7 +20,6 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * @property-read Collection<int, ShareTrackingLinkData> $linkLibrary
  * @property-read string $measurementStatus
  */
 #[Layout('layouts.app')]
@@ -211,7 +210,7 @@ class DakwahIndex extends Component
     #[Computed]
     public function subjectSummaries(): Collection
     {
-        return $this->analytics()->subjectSummariesForUser($this->currentUser(), $this->linkLibrary);
+        return $this->analytics()->subjectSummariesForUser($this->currentUser());
     }
 
     /**
@@ -232,7 +231,7 @@ class DakwahIndex extends Component
     #[Computed]
     public function topSubjects(): Collection
     {
-        return $this->analytics()->topSubjectsForUser($this->currentUser(), links: $this->linkLibrary);
+        return $this->analytics()->topSubjectsForUser($this->currentUser());
     }
 
     /**
@@ -241,10 +240,7 @@ class DakwahIndex extends Component
     #[Computed]
     public function topLinks(): Collection
     {
-        return $this->linkLibrary
-            ->sortByDesc('visitsCount')
-            ->take(3)
-            ->values();
+        return $this->analytics()->linksForUser($this->currentUser(), 'visits', limit: 3);
     }
 
     /**
@@ -262,36 +258,17 @@ class DakwahIndex extends Component
     #[Computed]
     public function links(): LengthAwarePaginator
     {
-        $links = $this->subjectType === 'all' && $this->sort === 'recent' && $this->status === 'all' && $this->outcomeType === 'all'
-            ? $this->linkLibrary
-            : $this->analytics()->linksForUser(
-                $this->currentUser(),
-                $this->measurementStatus === 'not_configured' ? 'recent' : $this->sort,
-                $this->subjectType,
-                $this->measurementStatus === 'not_configured' ? 'all' : $this->status,
-                $this->measurementStatus === 'not_configured' ? 'all' : $this->outcomeType,
-            );
-
-        $perPage = 12;
-        $page = Paginator::resolveCurrentPage('links_page');
-
-        return new Paginator(
-            $links->forPage($page, $perPage)->values(),
-            $links->count(),
-            $perPage,
-            $page,
-            [
-                'pageName' => 'links_page',
-                'path' => request()->url(),
-            ],
+        return $this->analytics()->paginateLinksForUser(
+            $this->currentUser(),
+            $this->measurementStatus === 'not_configured' ? 'recent' : $this->sort,
+            $this->subjectType,
+            $this->measurementStatus === 'not_configured' ? 'all' : $this->status,
+            $this->measurementStatus === 'not_configured' ? 'all' : $this->outcomeType,
+            Paginator::resolveCurrentPage('links_page'),
+            12,
+            'links_page',
+            request()->url(),
         );
-    }
-
-    /** @return Collection<int, ShareTrackingLinkData> */
-    #[Computed]
-    public function linkLibrary(): Collection
-    {
-        return $this->analytics()->linksForUser($this->currentUser());
     }
 
     protected function analytics(): ShareTrackingAnalyticsService

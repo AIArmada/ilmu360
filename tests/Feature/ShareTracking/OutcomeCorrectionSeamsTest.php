@@ -96,7 +96,9 @@ it('claims the outcome correction table for its single persistence writer', func
         ])
         ->and($writers)->toBe([DatabaseOutcomeCorrections::class])
         ->and($catalog['writes'][DatabaseOutcomeCorrections::class] ?? null)->toContain('table:share_outcome_corrections')
-        ->and(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'ShareTracking'))->toHaveCount(9);
+        ->and(array_keys(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'ShareTracking')))
+        ->toEqualCanonicalizing([...array_keys($manifest['owns']), ...$manifest['package_owned']])
+        ->and($manifest['owns'])->toHaveCount(9);
 });
 
 it('binds the outcome correction Api and resolves the root model through its morph alias', function (): void {

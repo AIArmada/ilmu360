@@ -149,7 +149,7 @@ it('reports cohorts with fixed maturity, pending unknowns, and fraud separation'
 
     $oldWeekStart = CarbonImmutable::now('UTC')->startOfWeek()->subWeeks(8);
     User::factory()->create(['created_at' => $oldWeekStart]);
-    User::factory()->create(['created_at' => CarbonImmutable::now('UTC')->startOfWeek()->addDay()]);
+    User::factory()->create(['created_at' => CarbonImmutable::now('UTC')]);
 
     $summary = (new ShareCohortAuthority)->summarize(CarbonImmutable::now('UTC'), 30);
 

@@ -13,7 +13,9 @@ use App\Features\ShareTracking\Services\Analytics\ShareTrackingLinkReport;
 use App\Models\User;
 use App\Shared\Auth\AccountActor;
 use Carbon\CarbonInterface;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use stdClass;
 
 final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnalytics
 {
@@ -62,7 +64,6 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
     }
 
     /**
-     * @param  Collection<int, ShareTrackingLinkData>|null  $links
      * @return Collection<int, array{
      *     subject_type: string,
      *     label: string,
@@ -75,27 +76,16 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
      *     total_outcomes: int
      * }>
      */
-    public function subjectSummariesForUser(User $user, ?Collection $links = null): Collection
+    public function subjectSummariesForUser(User $user): Collection
     {
-        return ($links ?? $this->linksForUser($user))
-            ->groupBy(fn (ShareTrackingLinkData $link): string => $link->subjectType)
-            ->map(fn (Collection $links, string $subjectType): array => [
-                'subject_type' => $subjectType,
-                'label' => $this->subjectTypeLabel($subjectType),
-                'links' => $links->count(),
-                'visits' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->visitsCount),
-                'signups' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->signupsCount),
-                'event_registrations' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->eventRegistrationsCount),
-                'event_checkins' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->eventCheckinsCount),
-                'event_submissions' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->eventSubmissionsCount),
-                'total_outcomes' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->outcomesCount),
-            ])
-            ->sortByDesc('visits')
-            ->values();
+        return $this->affiliates->subjectMetricsForUser($user)->map(fn (stdClass $row): array => [
+            'subject_type' => (string) $row->subject_type,
+            'label' => $this->subjectTypeLabel((string) $row->subject_type),
+            ...$this->subjectCounts($row),
+        ]);
     }
 
     /**
-     * @param  Collection<int, ShareTrackingLinkData>|null  $links
      * @return Collection<int, array{
      *     subject_type: string,
      *     subject_key: string,
@@ -110,41 +100,29 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
      *     total_outcomes: int
      * }>
      */
-    public function topSubjectsForUser(User $user, int $limit = 5, ?Collection $links = null): Collection
+    public function topSubjectsForUser(User $user, int $limit = 5): Collection
     {
-        return ($links ?? $this->linksForUser($user))
-            ->groupBy(fn (ShareTrackingLinkData $link): string => $link->subjectKey)
-            ->map(function (Collection $links, string $subjectKey): array {
-                /** @var ShareTrackingLinkData $first */
-                $first = $links->first();
+        return $this->affiliates->subjectMetricsForUser($user, $limit)->map(fn (stdClass $row): array => [
+            'subject_type' => (string) $row->subject_type,
+            'subject_key' => (string) $row->subject_key,
+            'title_snapshot' => (string) $row->title_snapshot,
+            'type_label' => $this->subjectTypeLabel((string) $row->subject_type),
+            ...$this->subjectCounts($row),
+        ]);
+    }
 
-                return [
-                    'subject_type' => $first->subjectType,
-                    'subject_key' => $subjectKey,
-                    'title_snapshot' => $first->titleSnapshot,
-                    'type_label' => $this->subjectTypeLabel($first->subjectType),
-                    'links' => $links->count(),
-                    'visits' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->visitsCount),
-                    'signups' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->signupsCount),
-                    'event_registrations' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->eventRegistrationsCount),
-                    'event_checkins' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->eventCheckinsCount),
-                    'event_submissions' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->eventSubmissionsCount),
-                    'total_outcomes' => (int) $links->sum(fn (ShareTrackingLinkData $link): int => $link->outcomesCount),
-                ];
-            })
-            ->sort(fn (array $left, array $right): int => [
-                $right['total_outcomes'],
-                $right['visits'],
-                $right['event_checkins'],
-                $right['event_registrations'],
-            ] <=> [
-                $left['total_outcomes'],
-                $left['visits'],
-                $left['event_checkins'],
-                $left['event_registrations'],
-            ])
-            ->take($limit)
-            ->values();
+    /** @return array{links: int, visits: int, signups: int, event_registrations: int, event_checkins: int, event_submissions: int, total_outcomes: int} */
+    private function subjectCounts(stdClass $row): array
+    {
+        return [
+            'links' => (int) $row->links,
+            'visits' => (int) $row->visits,
+            'signups' => (int) $row->signups,
+            'event_registrations' => (int) $row->event_registrations,
+            'event_checkins' => (int) $row->event_checkins,
+            'event_submissions' => (int) $row->event_submissions,
+            'total_outcomes' => (int) $row->total_outcomes,
+        ];
     }
 
     /**
@@ -156,8 +134,15 @@ final readonly class ShareTrackingAnalyticsService implements ShareTrackingAnaly
         ?string $subjectType = null,
         string $status = 'all',
         string $outcomeType = 'all',
+        ?int $limit = null,
     ): Collection {
-        return $this->affiliates->linksForUser($user, $sort, $subjectType, $status, $outcomeType);
+        return $this->affiliates->linksForUser($user, $sort, $subjectType, $status, $outcomeType, $limit);
+    }
+
+    /** @return LengthAwarePaginator<int, ShareTrackingLinkData> */
+    public function paginateLinksForUser(User $user, string $sort, ?string $subjectType, string $status, string $outcomeType, int $page, int $perPage, string $pageName, string $path): LengthAwarePaginator
+    {
+        return $this->affiliates->paginateLinksForUser($user, $sort, $subjectType, $status, $outcomeType, $page, $perPage, $pageName, $path);
     }
 
     /**
