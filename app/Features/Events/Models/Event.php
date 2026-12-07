@@ -1732,8 +1732,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         )
             ->using(EventSeriesItemPivot::class)
             ->withPivot('id', 'seriesable_type', 'seriesable_id', 'sort_order')
-            ->wherePivot('seriesable_type', self::class)
-            ->withPivotValue('seriesable_type', self::class)
+            ->withPivotValue('seriesable_type', $this->getMorphClass())
             ->withTimestamps()
             ->orderByPivot('sort_order');
     }
