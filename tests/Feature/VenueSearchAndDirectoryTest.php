@@ -175,3 +175,31 @@ it('applies venue type before fuzzy candidate scoring', function (): void {
     expect($result->total())->toBe(1)
         ->and($result->items()[0]->getKey())->toBe($venue->getKey());
 });
+
+it('paginates unfiltered direct venue search in SQL without loading every matching id', function (): void {
+    foreach (range(1, 15) as $index) {
+        Venue::factory()->create([
+            'name' => sprintf('Dewan Bounded Fixture %02d', $index),
+            'status' => 'verified',
+        ]);
+    }
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $result = app(VenueDirectoryQuery::class)->paginate(
+            search: 'Bounded Fixture',
+            countryId: null,
+            stateId: null,
+            page: 2,
+        );
+        $queries = collect(DB::getQueryLog())->pluck('query');
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($result->total())->toBe(15)
+        ->and($result->count())->toBe(3)
+        ->and($queries->filter(static fn (string $sql): bool => str_contains($sql, 'select "venues"."id" from')))->toBeEmpty();
+});

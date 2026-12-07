@@ -120,32 +120,6 @@ final readonly class VenueDirectoryQuery
         ?array $bounds = null,
         ?string $polygon = null,
     ): LengthAwarePaginator {
-        if (! $this->hasScopedFilters($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $bounds, $polygon)) {
-            $orderedIds = $this->filterSearchIdsToCurrentScope(
-                $this->searchService->publicSearchIds($search),
-                $countryId,
-                $stateId,
-                $areas,
-                $venueType,
-                useDirectoryOrder: true,
-            );
-
-            if ($orderedIds === []) {
-                return $this->emptyPaginator($page, $paginationMeta, $perPage);
-            }
-
-            return $this->orderedIdPaginator(
-                $orderedIds,
-                $countryId,
-                $stateId,
-                $areas,
-                $venueType,
-                $page,
-                $paginationMeta,
-                $perPage,
-            );
-        }
-
         $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
         $query = $this->searchService->applyPublicSearch($query, $search)
             ->orderBy('venues.name')->orderBy('venues.id');
@@ -187,7 +161,6 @@ final readonly class VenueDirectoryQuery
             $stateId,
             $areas,
             $venueType,
-            false,
             $latitude,
             $longitude,
             $radiusKm,
@@ -451,7 +424,6 @@ final readonly class VenueDirectoryQuery
         ?string $stateId,
         array $areas,
         ?string $venueType,
-        bool $useDirectoryOrder = false,
         ?float $latitude = null,
         ?float $longitude = null,
         ?int $radiusKm = null,
@@ -465,18 +437,10 @@ final readonly class VenueDirectoryQuery
         $scopedQuery = $this->scopedVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon)
             ->whereIn('venues.id', $orderedIds);
 
-        if ($useDirectoryOrder) {
-            $scopedQuery->orderBy('venues.name')->orderBy('venues.id');
-        }
-
         $scopedIds = $scopedQuery
             ->pluck('venues.id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all();
-
-        if ($useDirectoryOrder) {
-            return array_values($scopedIds);
-        }
 
         $positions = array_flip($orderedIds);
 

@@ -53,7 +53,9 @@ it('paginates scoped direct institution search without resolving every matching 
         ))->toHaveCount(1);
 });
 
-it('uses cached publicSearchIds when unscoped direct institution search runs', function () {
+it('paginates unscoped direct institution search in PostgreSQL without loading all matching ids', function () {
+    config()->set('discovery.search.driver', 'database');
+
     foreach (range(1, 15) as $index) {
         Institution::factory()->create([
             'name' => sprintf('Masjid Cache %02d', $index),
@@ -89,8 +91,9 @@ it('uses cached publicSearchIds when unscoped direct institution search runs', f
         ->and($firstPage->count())->toBe(12)
         ->and($secondPage->total())->toBe(15)
         ->and($secondPage->count())->toBe(3)
+        ->and(collect($firstPage->items())->pluck('id')->intersect(collect($secondPage->items())->pluck('id')))->toBeEmpty()
         ->and($queries->filter(
-            static fn (string $query): bool => str_contains($query, 'like'),
+            static fn (string $query): bool => str_contains($query, 'select "institutions"."id" from'),
         ))->toBeEmpty();
 });
 

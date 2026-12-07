@@ -9,6 +9,7 @@ use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use Carbon\CarbonImmutable;
+use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,6 +22,7 @@ final readonly class PersonDirectoryQuery
     public function __construct(
         private PersonSearchService $searchService,
         private EventScheduleReads $scheduleReads,
+        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -124,7 +126,7 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly)) {
+        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly) || ! $this->engineResolver->isRemoteEngineAvailable()) {
             $query = $this->searchService->applyPublicSearch(
                 $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
                 $search,

@@ -515,3 +515,8 @@ Run [47935932355](https://github.com/AIArmada/ilmu360/actions/runs/47935932355) 
 ### Latest CI follow-up
 
 Run [47937538445](https://github.com/AIArmada/ilmu360/actions/runs/47937538445) on the preceding head passed PHPStan and Commerce namespace contracts; Rector and Pint reported formatting/style failures. Applied the reported Rector transformations (using a named criteria factory to avoid conflicting new-parentheses formatting) and corrected blank-line/class-member formatting identified by inspection. The remaining Pint outcome is not verified; no checks were suppressed. Full Pest and browser jobs were skipped on that draft run and cannot be counted as passes.
+
+### Implementation update — Wave 1 direct PostgreSQL directory pagination
+
+- Institution, speaker and reference directory direct searches use the existing scoped SQL predicates and stable order when the remote engine is unavailable, including unfiltered local queries. Venue direct search now always uses its canonical database predicate and SQL pagination; removed the superseded unfiltered ID-list branch and its unused directory-order argument. No all-matching-ID fetch on these direct local directory paths. The public ID search APIs remain for actual ID consumers and remote/fuzzy candidate paths; they are not compatibility shims. Existing exact total semantics and numbered pagination retained.
+- Added/updated focused institution and venue query-shape regressions (including a short second page, no duplicate page IDs, and no unbounded ID-only select). Remote candidate freshness, fuzzy SQL ranking, API ID consumers, benchmark evidence and CI are outstanding. No measured latency claim.

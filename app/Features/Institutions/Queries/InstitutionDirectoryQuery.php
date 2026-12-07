@@ -5,6 +5,7 @@ namespace App\Features\Institutions\Queries;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Services\InstitutionSearchService;
+use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -14,6 +15,7 @@ final readonly class InstitutionDirectoryQuery
     public function __construct(
         private InstitutionSearchService $searchService,
         private EventScheduleReads $scheduleReads,
+        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -83,7 +85,7 @@ final readonly class InstitutionDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        if (! $followedOnly && ! $this->hasLocationFilter($locationIds)) {
+        if (! $followedOnly && ! $this->hasLocationFilter($locationIds) && $this->engineResolver->isRemoteEngineAvailable()) {
             $orderedIds = $this->filterSearchIdsToCurrentScope(
                 $this->searchService->publicSearchIds($search),
                 $locationIds,

@@ -9,6 +9,7 @@ use App\Features\Events\Api\EventScheduleReads;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use App\Features\References\Services\ReferenceSearchService;
+use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,6 +22,7 @@ final readonly class ReferenceDirectoryQuery
         private ReferenceSearchService $searchService,
         private ReferenceQueries $referenceQueries,
         private EventScheduleReads $scheduleReads,
+        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -89,9 +91,9 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($followedOnly) {
+        if ($followedOnly || ! $this->engineResolver->isRemoteEngineAvailable()) {
             $query = $this->searchService->applyPublicSearch(
-                $this->baseReferencesQuery(includeParts: true, followedOnly: true, followingReferenceIds: $followingReferenceIds),
+                $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
                 $search,
             )->orderBy('references.title')->orderBy('references.id');
 
