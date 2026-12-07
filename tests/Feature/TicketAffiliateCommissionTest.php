@@ -531,3 +531,20 @@ it('rejects a ticket conversion with inconsistent subject provenance', function 
     'wrong subject key' => ['subject_key', 'wrong-registration-key'],
     'wrong source reference' => ['source_ref', 'wrong-ticket-reference'],
 ]);
+
+it('does not award new ticket commissions after the event has been cancelled', function (): void {
+    $fixture = seedTicketAffiliateCommissionCheckout();
+    $registrationIds = array_map(
+        static fn (Registration $registration): string => (string) $registration->getKey(),
+        $fixture['registrations'],
+    );
+    $event = Event::query()->findOrFail($fixture['registrations'][0]->event_id);
+    $event->forceFill(['status' => EventApproved::class])->save();
+
+    new CancelEvent($event, User::factory()->create())->handle();
+
+    expect($event->fresh()->status->getValue())->toBe('cancelled')
+        ->and($fixture['registrations'][0]->fresh()->status->getValue())->toBe('confirmed')
+        ->and(app(TicketAffiliateCommissions::class)->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds))->toBeEmpty()
+        ->and(AffiliateConversion::query()->where('affiliate_id', $fixture['affiliate']->getKey())->count())->toBe(0);
+});
