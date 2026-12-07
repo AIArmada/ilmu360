@@ -87,7 +87,7 @@
         "spatie/laravel-sluggable": "^6.0.1",
         "tapp/filament-auditing": "^4.1.1",
         "typesense/typesense-php": "^6.1.1",
-        "ysfkaya/filament-phone-input": "^4.2.6"
+        "ysfkaya/filament-phone-input": "^4.2.7"
     },
     "require-dev": {
         "driftingly/rector-laravel": "dev-main#6f77a4649796bfadd76aa31ba4302cec18cc22be",
