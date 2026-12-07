@@ -53,8 +53,11 @@ it('keeps member share readers and account lifecycle free from raw owner scope b
     $files = [
         'Actions/AccountLifecycle/ManageShareTrackingAccountLifecycleAction.php',
         'Actions/GuestClaims/ClaimGuestProfileAction.php',
+        'Actions/GuestProfiles/PruneAbandonedGuestProfilesAction.php',
         'EntryPoints/Http/ShareAnalyticsController.php',
+        'EntryPoints/Http/ShareRedirectController.php',
         'EntryPoints/Livewire/Pages/DakwahLinkShow.php',
+        'Integrations/Auth/AffiliateSignupAttributionSourceResolver.php',
         'Queries/GuestClaimLookup.php',
         'Queries/DatabaseMarkedShareAffiliateIds.php',
         'Queries/ShareMetricReader.php',
@@ -62,6 +65,7 @@ it('keeps member share readers and account lifecycle free from raw owner scope b
         'Services/ShareCohortAuthority.php',
         'Services/Analytics/AffiliatesShareTrackingAnalyticsService.php',
         'Services/AffiliatesShareTrackingService.php',
+        'Services/CommittedShareSignalProducer.php',
         'Services/ShareProfileScope.php',
         'Services/ShareTrackingAnalyticsService.php',
     ];

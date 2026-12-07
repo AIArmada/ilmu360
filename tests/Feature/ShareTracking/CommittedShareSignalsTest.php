@@ -32,6 +32,7 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -374,4 +375,22 @@ it('recovers committed outbound shares whose after-commit dispatch was lost', fu
 
     expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1)
         ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1);
+});
+
+it('excludes forged owner provenance from committed share recovery', function (): void {
+    Queue::fake([ProduceCommittedShareSignalJob::class]);
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+    $other = User::factory()->create();
+    $producer = app(CommittedShareSignalProducer::class);
+    $table = $touchpoint->getTable();
+
+    DB::table($table)->where('id', $touchpoint->getKey())->update(['owner_id' => $other->getKey()]);
+
+    expect($producer->recoverMissing())->toBe(['recovered' => 0, 'failed' => 0])
+        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
+
+    DB::table($table)->where('id', $touchpoint->getKey())->update(['owner_id' => $this->sharer->getKey()]);
+
+    expect($producer->recoverMissing())->toBe(['recovered' => 1, 'failed' => 0])
+        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
 });

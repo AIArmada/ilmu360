@@ -199,6 +199,6 @@ test('bounded page queries remain constant for empty, single and larger member l
     $plan = DB::selectOne('EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) '.$pageQuery['query'], $pageQuery['bindings']);
     $explain = json_decode($plan->{'QUERY PLAN'}, true, flags: JSON_THROW_ON_ERROR);
 
-    expect($explain[0]['Plan']['Actual Rows'])->toBe(5)
+    expect((int) $explain[0]['Plan']['Actual Rows'])->toBe(5)
         ->and($explain[0]['Execution Time'])->toBeGreaterThanOrEqual(0);
 });

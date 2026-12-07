@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\ShareTracking\Actions\GuestProfiles;
 
-use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
+use AIArmada\Affiliates\Features\Conversions\Queries\ReadConversionHistory;
 use AIArmada\Affiliates\Features\Fraud\Models\AffiliateFraudSignal;
 use AIArmada\Affiliates\Features\Identity\Api\AffiliateRemoval;
 use AIArmada\Affiliates\Features\Identity\Models\Affiliate;
@@ -92,12 +92,12 @@ final readonly class PruneAbandonedGuestProfilesAction implements GuestProfilePr
     {
         $affiliateKey = $query->getModel()->getQualifiedKeyName();
         $claims = AffiliateClaim::query();
-        $conversions = AffiliateConversion::query()->withoutOwnerScope();
+        $conversions = app(ReadConversionHistory::class)->globalAffiliateHistoryQuery(spl_object_id($query->getModel()->getConnection()));
         $fraudSignals = AffiliateFraudSignal::query();
 
         return $this->financialObligations->withoutNonConversionFinancialRecords($query)
             ->whereNotExists($claims->selectRaw('1')->whereColumn($claims->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
-            ->whereNotExists($conversions->selectRaw('1')->whereColumn($conversions->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase())
+            ->whereNotExists($conversions->whereColumn('affiliate_id', $affiliateKey))
             ->whereNotExists($fraudSignals->selectRaw('1')->whereColumn($fraudSignals->getModel()->qualifyColumn('affiliate_id'), $affiliateKey)->toBase());
     }
 
