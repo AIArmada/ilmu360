@@ -7,7 +7,7 @@ use App\Features\Discovery\EntryPoints\Http\ManifestController;
 use App\Features\Membership\Api\MembershipApplicationSubjectType;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('api')
+Route::middleware(['api', 'throttle:discovery-catalog'])
     ->prefix('api/v1/catalogs')
     ->name('api.client.catalogs.')
     ->group(function (): void {
@@ -31,7 +31,7 @@ Route::middleware('api')
         Route::get('/prayer-institutions', [CatalogController::class, 'prayerInstitutions'])->name('prayer-institutions');
     });
 
-Route::middleware(['api', 'auth:sanctum'])
+Route::middleware(['api', 'auth:sanctum', 'throttle:discovery-catalog'])
     ->prefix('api/v1/catalogs')
     ->name('api.client.catalogs.')
     ->group(function (): void {

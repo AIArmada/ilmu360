@@ -130,7 +130,7 @@ class CatalogController extends FrontendController
         abort_unless($taxonomyCode instanceof EventTaxonomyCode, 404);
 
         return response()->json([
-            'data' => $this->catalogs->taxonomyTerms($taxonomyCode->value, $request->string('q')->toString()),
+            'data' => $this->catalogs->taxonomyTerms($taxonomyCode->value, $this->searchTerm($request)),
         ]);
     }
 
@@ -141,7 +141,7 @@ class CatalogController extends FrontendController
     public function references(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => $this->catalogs->references($request->string('q')->toString()),
+            'data' => $this->catalogs->references($this->searchTerm($request)),
         ]);
     }
 
@@ -154,7 +154,7 @@ class CatalogController extends FrontendController
         return response()->json([
             'data' => $this->catalogs->submitInstitutions(
                 $this->currentUser($request),
-                $request->string('q')->toString(),
+                $this->searchTerm($request),
             ),
         ]);
     }
@@ -168,7 +168,7 @@ class CatalogController extends FrontendController
         return response()->json([
             'data' => $this->catalogs->submitPersons(
                 $this->currentUser($request),
-                $request->string('q')->toString(),
+                $this->searchTerm($request),
             ),
         ]);
     }
@@ -181,7 +181,7 @@ class CatalogController extends FrontendController
     {
         return response()->json([
             'data' => $this->catalogs->referenceAuthors(
-                $request->string('q')->toString(),
+                $this->searchTerm($request),
             ),
         ]);
     }
@@ -193,7 +193,7 @@ class CatalogController extends FrontendController
     public function venues(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => $this->catalogs->venues($request->string('q')->toString()),
+            'data' => $this->catalogs->venues($this->searchTerm($request)),
         ]);
     }
 
@@ -222,7 +222,7 @@ class CatalogController extends FrontendController
         return response()->json([
             'data' => $this->catalogs->membershipApplicationSubjects(
                 $resolvedSubjectType,
-                $request->string('q')->toString(),
+                $this->searchTerm($request),
             ),
         ]);
     }
@@ -234,7 +234,7 @@ class CatalogController extends FrontendController
     public function prayerInstitutions(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => $this->catalogs->prayerInstitutions($request->string('q')->toString()),
+            'data' => $this->catalogs->prayerInstitutions($this->searchTerm($request)),
         ]);
     }
 
@@ -247,5 +247,12 @@ class CatalogController extends FrontendController
         return response()->json([
             'data' => $this->catalogs->institutionRoleOptions(),
         ]);
+    }
+
+    private function searchTerm(Request $request): string
+    {
+        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
+
+        return trim($request->string('q')->toString());
     }
 }

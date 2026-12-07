@@ -216,3 +216,13 @@ it('lists submittable institutions in the submit institutions catalog', function
         ->toContain((string) $open->getKey())
         ->not->toContain((string) $closed->getKey());
 });
+
+it('rejects oversized and non-scalar catalog search terms', function () {
+    $this->getJson(route('api.client.catalogs.references', ['q' => str_repeat('a', 256)]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('q');
+
+    $this->getJson(route('api.client.catalogs.venues', ['q' => ['a', 'b']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('q');
+});

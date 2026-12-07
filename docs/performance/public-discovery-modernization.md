@@ -339,12 +339,12 @@ Status is tracked by slice below. No benchmark or infrastructure gate is complet
 | W1.4 Counting and pagination | Implemented in part; CI pending | Removed window totals across five paginators; preserved exact totals, inferred from nonempty short pages, counted full/empty deep pages independently. Bounded deep-page/UX decision and measured performance pending. |
 | W1.5 Directory rank | Pending | Existing IDs, pivot/wrap and index benchmarks |
 | W2.1 Public/workspace assets | Pending | Browser matrix, preserved user features, JS/CSS payloads |
-| W2.2 Filter/results/home decomposition | Pending | URL/history/GET and lightweight state |
-| W2.3 Catalog endpoints and request scheduling | Pending | Security, limits, cancellation and accessibility |
+| W2.2 Filter/results/home decomposition | In progress; CI pending | URL/history/GET and lightweight state |
+| W2.3 Catalog endpoints and request scheduling | In progress; CI pending | Security, limits, cancellation and accessibility |
 | W2.4 Fonts/media/stats | Pending | Measured paint, LCP/INP/CLS and cold-cache results |
 | W3.1 Key/admission and scoped caching | In progress; CI pending | Global event cache admission rejects active owner; narrow default occurrence page key is timezone-independent. Broader canonical admission, reuse/cost/memory and isolation verification pending. |
-| W3.2 Revision-safe invalidation and recovery | Pending | Old/new deps, races, failed Redis bump recovery |
-| W3.3 Temporal expiry and stampede protection | Pending | Correct boundaries, controlled concurrency |
+| W3.2 Revision-safe invalidation and recovery | In progress; CI pending | Old/new deps, races, failed Redis bump recovery |
+| W3.3 Temporal expiry and stampede protection | In progress; CI pending | Correct boundaries, controlled concurrency |
 | W3.4 Header, Redis and edge policy | Pending | Per-subsystem failure and auth tests |
 | W4.1 Architecture decision | Pending | Compare viable candidates and record chosen design |
 | W4.2 Projection/index implementation (conditional) | Pending decision | Minimal indexes, sync correctness, write cost |
@@ -433,3 +433,7 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 ### Implementation update — nonblocking and revision-checked cache fill
 
 - Removed the two-second request-path cache lock wait. Discovery fills acquire once or read the authoritative source without publishing a competing fill. Cache read, publication and release failures are handled separately; resolver exceptions are not mistaken for cache errors or retried by the shared cache. Recheck the active generation before publishing and retain the generation-qualified key, so a concurrent invalidation cannot populate the new generation with old data. Regression coverage includes invalidation during fill and unavailable storage. Durable failed-invalidation recovery, fact-specific temporal expiry, and per-entity fan-out still require their planned verification. Removed a remaining homepage filter component reference in the performance suite.
+
+### Implementation update — bounded catalog entry points
+
+- Catalog lookup routes now have a dedicated 120 requests/minute account/IP limit. Text lookup accepts only nullable scalar strings up to 255 characters, trimming the canonical term before dispatch. Empty initial selectors remain supported; existing scoped dispatch and result limits are unchanged. Added malformed/oversized input regressions. Browser cancellation, route-cache and overload evidence remain pending. The limit is an initial configurable-policy decision to validate under measured traffic, not a demonstrated capacity limit.
