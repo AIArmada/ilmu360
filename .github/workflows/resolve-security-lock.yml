@@ -25,6 +25,8 @@ jobs:
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
+          git -C ../commerce switch -C main
+          test "$(git -C ../commerce rev-parse HEAD)" = "$(cat .github/commerce-revision)"
           cp composer.lock "$RUNNER_TEMP/original-composer.lock"
           composer update spomky-labs/cbor-php:3.4.3 spomky-labs/pki-framework:1.6.4 web-auth/webauthn-lib:5.3.18 --with-dependencies --minimal-changes --no-install --no-scripts --no-interaction --no-progress
           composer audit --locked
