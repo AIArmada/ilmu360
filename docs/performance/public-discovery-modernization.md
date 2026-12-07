@@ -1,0 +1,376 @@
+# AIArmada/ilmu360 — Frontend Loading, Query, Search, Filter & Sort Implementation Plan (v2.1)
+
+**Repository:** `AIArmada/ilmu360` (`refactor` @ `db90f269864c2eb9a2fb134d4e4a82ebe065f5ac`)  
+**Companion Packages:** `AIArmada/commerce` (`vendor/aiarmada/*`)  
+**Status:** v2.1 Finalized Implementation Plan (all v2 audit findings `R1`–`R18` resolved)  
+
+---
+
+## 1. Guiding Principles & Non-Negotiable Constraints
+
+1. **Do less work first; cache and project only what benchmarks prove necessary.** Correct SQL/PHP defects and trim public frontend bloat before committing to persistent read projections. PostgreSQL projections in Wave 4 are **genuinely optional**—adopted only if optimized normalized queries fail to meet latency/scale budgets (`R1`).
+2. **PostgreSQL 19 is the authoritative discovery engine.** Typesense is not yet deployed in production and, once deployed, acts strictly as a **capability-based accelerator** (full-text and typo-tolerant workloads) when both healthy and collection-ready—never an unconditional primary for structured/chronological queries.
+3. **Correctness, public visibility, and owner isolation outrank speed.** No projection, Redis cache, or Typesense document may become the final authorization decision. Visibility must be enforced at **both** root-record hydration (`EventScheduleHydrator.php:87–107`) **and** related searchable-field level (`R4`). No `OwnerContext::setForRequest(null)` or `withoutGlobalScope(OwnerScope::class)` in `app/`.
+4. **Hard cutover, zero permanent legacy code.** Follow `ilmu360`'s No Parallel Implementations policy: validate the winning architecture, cut over cleanly, and delete superseded query builders, temporary benchmark harnesses, unused DTOs, jobs, configs, and flags.
+5. **Octane worker safety.** Every cache, resolver, circuit breaker, request-memo store (`DiscoveryCache::resetRequestMemo()`), and PostgreSQL session setting (e.g., `pg_trgm.word_similarity_threshold` via `SET LOCAL` inside a transaction) must isolate strictly to a single request with zero cross-request leakage (`R9`).
+6. **Strict Dune & `AIArmada/commerce` boundaries.** All new projectors and query services must respect `app/Features/*/Api` boundaries. `AIArmada/commerce` PRs contain only generic, owner-scope-verified optimizations justified by package contracts; all `ilmu360`-specific discovery concepts stay in `ilmu360`.
+7. **Existing deployed indexes (do not duplicate):**
+   - `2026_11_23_000001_add_public_directory_performance_indexes.php`: `events (status, visibility, published_at)`, `references (record_kind, status, published_at, title)`, `event_references (referenceable_type, referenceable_id, event_id)`, `persons (speaker_status, status, is_featured, order_column)`.
+   - `2026_11_25_000001_add_discovery_search_performance_indexes.php`: `pg_trgm` GIN on `lower(events.title)`, `lower(persons.searchable_name)`, `lower(references.title)`, `lower(venues.name)`; B-tree on `event_involvements (updated_at)` and `event_time_expressions (event_id, anchor_type)` / `(event_occurrence_id, anchor_type)`.
+
+---
+
+## 2. Verified Bottlenecks & Canonical Semantic Contracts
+
+### 2.1 Confirmed Source-Level Defects & Bottlenecks
+
+| ID | Location | Verified Issue |
+| :--- | :--- | :--- |
+| **B1** | `EventFilterQueryBuilder.php:1098–1184`, `Events/Index.php:342` | Default Malaysia `country_id` triggers a 3-branch `OR` of nested correlated `EXISTS`/`NOT EXISTS` subqueries across `addresses`, `addressables`, `address_area_assignments`, `event_locations`, and `venues`. |
+| **B2** | `PublicScheduleDiscoveryService.php:83–209`, `EventFilterQueryBuilder.php:712–820, 924–933` | Unbounded `collectSearchFacts()` loops in 100-row batches into PHP memory on fallback & nearby queries; fuzzy search streams rows via `->cursor()` and scores in PHP; direct search runs multi-table `ILIKE` + 3 synchronous lookup queries. |
+| **B3 + B14** | `PostgresEventDiscovery.php:116–124`, `PublicScheduleDiscoveryService.php:309–323` | `$sort` (`popular`, `relevance`) is dropped in `PostgresEventDiscovery::paginatePublicScheduleOccurrences()` **and** unimplemented in `PublicScheduleDiscoveryService::sortLeaves()`. |
+| **B4** | `Institution.php:648–655`, `Person.php:721–728` | `publicDirectoryOrder()` sorts by runtime `substr(replace(cast(id as text), '-', ''), $offset, 32)`. Because `HasUuids` generates time-ordered UUIDv7, this is both an unindexable full-table filesort and skewed toward creation time on low offsets. |
+| **B5** | `*DirectoryQuery.php`, `EventScheduleOccurrencePaginator.php:151` | `COUNT(*) OVER ()` prevents PostgreSQL `LIMIT 12` early-exit on indexed browse queries. |
+| **B6** | `EventHomepageAndCollectionQueries.php:727–782, 1393–1583`, `PersonDirectoryQuery.php:401` | Uncached cross-domain card-fact queries (`personDirectoryFacts` runs 2 joins; `referenceDirectoryFacts` aggregates occurrences in PHP loops); `upcoming_only` injects `upcomingSpeakerPersonIds()` as a giant `WHERE IN (...)` bind array. |
+| **B7 + B8** | `InstitutionDirectoryQuery.php:86–118`, `CachedSearchHealthCheck.php:30–38`, `TypesenseHealthProbe.php:14–18` | Auto-default `country=malaysia` bypasses Typesense on `/institusi`; request-path health probe blocks a live request for 1,000 ms every 30s when Typesense is configured but unavailable. |
+| **B9** | `PublicScheduleDiscoveryService.php:220–302` | Default schedule cache covers only page 1 `sort=time` with 1-minute key churn and per-timezone fragmentation. |
+| **B10 + B11** | `layouts/app.blade.php:110, 210`, `Events/Index.php` (2,263 lines), `EventFilters.php`, `persons/⚡index.blade.php:705` | Public layout ships `@filamentStyles`, 7 `@filamentScripts` bundles, and `@livewire('notifications')`; `/majlis` and `/` mount `HasForms` with 25+ `->live()` inputs and duplicated `$filterData`; `persons/⚡index.blade.php:705` renders an unused `<x-filament-actions::modals />`. (`$this->scheduleItems` is `#[Computed]` + memoized at `Index.php:1591–1596`, so dual view reads do not double-query, but moving it strictly inside the results boundary is still required.) |
+| **B12 + B13** | `layouts/app.blade.php:134–153, 337`, `partials/font-links.blade.php`, `components/home/⚡stats.blade.php:12` | Authenticated layout runs 3 synchronous queries per navigation (`MembershipDirectory`, `SocialAccounts`, `NotificationBell`); Google Fonts loads 3 full variable families render-blockingly; `home.stats` runs a `#[Lazy]` roundtrip. |
+
+### 2.2 Mandatory Semantic Contracts (Preserved Across All Waves)
+
+1. **Tiered Engine Parity Contract:**
+   - *Exact parity (mandatory):* Public eligibility (root + related searchable fields), owner isolation, all structured filters, and deterministic sorts.
+   - *Measurable equivalence (verified by corpus):* Full-text and typo-tolerant ranking across PostgreSQL and Typesense.
+2. **Complete Canonical Sort Contract (`R12`):**
+
+| Sort | Exact Contract & Edge-Case Behavior |
+| :--- | :--- |
+| `time` (`upcoming`) | `starts_at ASC NULLS LAST, effective_title ASC, occurrence_id ASC` (or approved `starts_at ASC, occurrence_id ASC`). |
+| `time` (`past`) | `starts_at DESC NULLS LAST, effective_title DESC, occurrence_id DESC`. |
+| `time` (`all`) | Explicitly defined: upcoming occurrences first (`starts_at >= now()` ascending) or unified chronological (`starts_at ASC`) — lock in Wave 0 characterization tests and enforce identically across all paths. |
+| `popular` | Authoritative event `saves_count DESC`, then chronological tie-breaker. **Routed to PostgreSQL** (avoiding async Typesense popularity parity drift unless eventual consistency is explicitly approved for Typesense). |
+| `relevance` | Text match rank `DESC`, then chronological tie-breaker. When search text is empty/whitespace, falls back deterministically to `time`. |
+| `distance` | Consistent **spherical distance `ASC`** (matching PostGIS `<->` KNN with documented meter precision), then chronological tie-breaker. When user coordinates are absent, falls back deterministically to `time`; records without coordinates sort `NULLS LAST` (excluded from bounded radius searches). |
+| `name` | Deterministic ICU/UTF-8 collation `ORDER BY name ASC, id ASC` (directories). |
+
+3. **Timezone & Temporal Semantics:**
+   - `starts_time_from` / `starts_time_until` evaluate in the **viewer's resolved timezone** (`EventScheduleOccurrencePaginator.php:413–414`). Preserve unless product explicitly approves changing to event-local time.
+   - "Upcoming" is derived from `effective_end_at >= now()`, never permanently materialized as a static Boolean.
+4. **Location Precedence, Multi-Location Geo & Role Semantics (`R5`):**
+   - Preserve exact precedence from `EventFilterQueryBuilder.php:1098–1184`: explicit `default_venue_id` suppresses package location and institution fallback; primary package location with venue suppresses institution fallback; institution fallback applies only when neither exists.
+   - Explicitly define multi-location nearby precedence: occurrence-level public physical location overrides event-level primary location; session-level locations qualify only if explicitly enabled by product contract; online-only events are excluded from nearby radius searches; hybrid events qualify via their physical location.
+   - Preserve role-specific area matching (`role:area_id` pairs) and same-address correlation.
+5. **Prayer-Time Override Semantics:**
+   - Preserve occurrence-level `EventTimeExpression` overriding event-level defaults, `timing_mode` (`absolute` vs `prayer_relative`), `anchor_code`, `before`/`after` relation, and display-label matching (`EventScheduleOccurrencePaginator.php:293–404`).
+6. **Field-Level Visibility, Hydration Revalidation & Pagination Continuation (`R3`, `R4`):**
+   - Public eligibility applies to **both** root records and related searchable entities (sessions, speakers/persons, institutions, references). If a related record becomes private while its parent event remains public, immediately invalidate/re-project affected documents so stale index hits cannot match private related text.
+   - When remote search hits contain stale records:
+     - *0 stale hits:* return normally.
+     - *Small stale drop:* bounded refill (max 2 fetches) tracking **consumed candidate offset/cursor** so page `N+1` starts after the last consumed candidate (eliminating page-boundary duplicates).
+     - *Material inconsistency (e.g., > 20% dropped or refill exhausted):* restart the query cleanly on PostgreSQL and alert/degrade Typesense readiness for that surface.
+     - Never present Typesense's raw `found` count as an authoritative exact public count without validation.
+7. **Request Safety & SEO Guardrails:**
+   - Enforce server-side caps on search query length (≤ 255 chars), nearby radius (1–1000 km), page size (≤ 50), and filter array cardinality.
+   - Preserve canonical URLs, crawler-safe pagination links, and `noindex` policy for deep/multi-facet search combinations.
+   - Never log raw personal search terms in application/telemetry logs (log normalized metrics, zero-result flags, and latency buckets instead).
+
+---
+
+## 3. Seven-Wave Implementation Plan
+
+### Wave 0 — Baseline Measurement, PostGIS Verification, Instrumentation & Contracts
+**Status:** Ready to start immediately  
+**Schema Changes:** None.
+
+1. **PG19 PostGIS Provisioning & Compatibility Verification (`R17`):**
+   - Verify PostgreSQL 19-compatible `postgis` extension installation, `ST_DWithin` / spherical `<->` KNN behavior, and `config('addressing.features.spatial.postgis') === true` across **local Herd, CI PG19 shards, staging, production, and backup/restore** environments before Wave 1 depends on PostGIS. Keep PostGIS optional for unrelated `AIArmada/commerce` consumers.
+2. **Repeatable 4-Tier Synthetic Benchmark Suite:**
+   - Document hardware, Postgres memory/pool settings, Octane worker concurrency, and workload mix (read/write ratio).
+   - Seed skewed realistic distributions (recurring weekly events, popular speakers, dense Klang Valley vs rural areas, missing geocodes, large reference families, accumulated historical occurrences):
+     - **Baseline:** 10k events / 50k occurrences / 10k institutions / 5k persons
+     - **Growth:** 50k / 250k / 25k / 25k
+     - **Scale:** 200k / 1M / 50k / 100k
+     - **Stress:** 1M / 5M / 100k / 250k
+   - Capture `EXPLAIN (ANALYZE, BUFFERS)`, selection latency, hydration latency, DB connection pool usage, and PHP memory across **all 5 surfaces** (`/majlis`, `/institusi`, `/penceramah`, `/rujukan`, `/tempat`).
+3. **Three-Tier Search & Discovery Test Suite (`R10`):**
+   - **Characterization tests:** Record current behavior accurately (capturing existing search/sort defects as baseline evidence).
+   - **Semantic contract tests:** Lock intended public visibility, owner isolation, timezone, location precedence, and prayer-time contracts.
+   - **Target-quality tests (multilingual corpus):** Golden recall assertions for Malay topics (`kuliah maghrib`), partial names (`ust azhar`), typos (`magrib`), Arabic (`تفسير`), Jawi (`مجليس علمو`), abbreviations (`masjid seksyen 7`), and book transliterations (`Riyadhus Salihin` / `Riyad al-Salihin`) — allowed to expose baseline failures in Wave 0 and turned green in Wave 1.
+4. **Early Observability & Canonical Writer Inventory (`R18`):**
+   - Instrument discovery selection latency, hydration latency, engine selected, fallback rate, and zero-result rate starting in Wave 0 (privacy-safe: no raw PII search strings).
+   - Enumerate every canonical write path across `ilmu360` and `commerce` packages; verify `DiscoveryCache::resetRequestMemo()` on Octane `RequestTerminated`.
+
+**Exit Gate:** PG19 PostGIS verified across all environments, reproducible 4-tier baseline captured, instrumentation live, and canonical filter/sort contract signed off.
+
+---
+
+### Wave 1 — Correctness, Zero-Probe Fallback & PostgreSQL Query Remediation
+**Schema Changes:** Additive-only if proven by Wave 0 (e.g., `discovery_rank` column/index).
+
+1. **Eliminate Synchronous Request-Path Health Probes Immediately (`R18`):**
+   - Remove all synchronous `TypesenseHealthProbe` network calls from HTTP request paths in `CachedSearchHealthCheck` / `ScoutSearchEngineResolver`.
+   - When `DISCOVERY_SEARCH_DRIVER` is not `typesense` or `TYPESENSE_HOST` is blank, short-circuit to PostgreSQL with zero network/Redis calls. When `typesense` is configured, fail closed to PostgreSQL unless an out-of-band health key explicitly marks it healthy.
+2. **Direct Canonical SQL Sorting & Deletion of Unbounded PHP Loops (`R8`, `R9`):**
+   - Implement canonical SQL sorting (`time`, `popular`, `relevance`, `distance`) directly in `EventScheduleOccurrencePaginator` / SQL discovery path, and **delete** `PublicScheduleDiscoveryService::collectSearchFacts()` and `sortLeaves()` in the same pass (no throwaway PHP sort code).
+   - Move nearby (`lat`/`lng`) discovery into PostgreSQL/PostGIS SQL using consistent spherical distance (`ST_DWithin` + spherical ordering).
+   - Replace PHP `->cursor()` fuzzy scoring (`EventFilterQueryBuilder.php:924–933`) with SQL `pg_trgm` word-similarity (`:query <% lower(column)` ordered by `word_similarity(:query, lower(column)) DESC`), applying **all mandatory public eligibility and structured filters before `LIMIT`** (`R9`). Configure `pg_trgm.word_similarity_threshold` via `SET LOCAL` inside a transaction (or explicit `word_similarity(...) >= :threshold` predicate) so Octane connections never leak session GUC state.
+3. **Optimize Location & Filter Predicates Across All 5 Surfaces (`R7`):**
+   - **`/majlis` (B1):** Optimize the default Malaysia `applyLocationAddressFilter()` predicate (pre-resolving primary venue/institution address eligibility via cleaner single-pass `EXISTS`/join structure while preserving exact 3-branch precedence).
+   - **`/institusi` & `/tempat`:** Simplify nested `whereHas('addresses', fn => whereHas('areaAssignments', ...))` into single-`EXISTS` address-scoped joins preserving same-address correlation.
+   - **`/penceramah` (B6):** Replace `whereIn('persons.id', upcomingSpeakerPersonIds())` (`PersonDirectoryQuery.php:401`) with a correlated SQL `WHERE EXISTS (...)` against public upcoming occurrences.
+   - **`/rujukan` (B6):** Rewrite `referenceDirectoryFacts()` (`EventHomepageAndCollectionQueries.php:1393–1499`) in SQL (`ROW_NUMBER()` + `COUNT(DISTINCT ...)`) and audit reference-family hierarchy queries.
+4. **Remove `COUNT(*) OVER ()` & Define Pagination Strategy (B5):**
+   - Remove `COUNT(*) OVER ()` from all 5 paginators.
+   - Use `LIMIT perPage + 1` (`simplePaginate` / keyset cursor) where exact totals are not required; retain exact counts only where numbered last-page UX is explicitly required, with bounded maximum offset depth.
+5. **Stable Uniform `discovery_rank` + Daily Pivot Wrap-Around (`R11`):**
+   - Replace `Institution::publicDirectoryOrder()` and `Person::publicDirectoryOrder()` UUIDv7 substring sorts with a stable, uniformly distributed `discovery_rank` (populated once on insert, indexed `(discovery_rank, id)`) queried via a daily rotating pivot:
+     - First pass: `WHERE discovery_rank >= :daily_pivot ORDER BY discovery_rank ASC, id ASC LIMIT :per_page`
+     - Wrap-around pass (only when `< per_page` rows remain at the tail): `WHERE discovery_rank < :daily_pivot ORDER BY discovery_rank ASC, id ASC LIMIT :remaining`
+   - Zero daily full-table writes, uniform exposure, and index-backed pagination.
+
+**Exit Gate:** Zero request-path health probes, zero unbounded PHP loops, all 5 surfaces benchmarked and faster on PostgreSQL 19 alone, and Wave 0 target-quality search corpus green.
+
+---
+
+### Wave 2 — Public Frontend Modernization (Runs in Parallel with Wave 1)
+**Status:** Approved to run in parallel with Wave 1  
+**Schema Changes:** None.
+
+1. **Separate Public and Authoring Layouts & Asset Contracts (B10):**
+   - Remove `@filamentStyles(['app'])`, the 7 `@filamentScripts` bundles, and `@livewire('notifications')` from `layouts/app.blade.php`, and remove the unused `<x-filament-actions::modals />` in `persons/⚡index.blade.php:705`.
+   - Introduce a dedicated authoring/dashboard layout (`layouts.workspace`) for Filament-backed routes; set `config/livewire.php` `'inject_assets' => false`.
+   - Verify all bidirectional `wire:navigate` transitions (`public ↔ public`, `public ↔ authoring`, `login/logout`, `back/forward`) in Playwright.
+2. **Decompose `Events/Index.php` (2,263 lines) & Homepage `EventFilters.php` (B11):**
+   - Refactor into 4 clean layers: (1) lightweight Alpine/Flux filter UI, (2) canonical server criteria DTO, (3) discovery application service, (4) isolated Livewire results component/island (keeping the search input outside the results island).
+   - Decouple homepage `EventFilters` from `Events/Index` so `/` mounts only a lightweight Alpine search/quick-filter bar navigating to `/majlis`.
+3. **Hardened Async Catalog Endpoints & Request Scheduling:**
+   - Serve dropdown searches via internal JSON endpoints with public-eligibility enforcement, owner scope, `min_length`, `limit` caps, rate limiting, and client-side `AbortController`/sequence-ID stale-response cancellation.
+   - Enforce per-interaction request budgets (panel open = 0; search typing = 1 debounced; multi-filter apply = batched/single; sort/reset = 1) while preserving shareable URLs, browser history, GET-form baseline, and full ARIA/keyboard/mobile accessibility.
+4. **Script-Aware Fonts, Responsive Media, Selective Prefetch & `home.stats`:**
+   - Self-host subsetted WOFF2 for `Fraunces` and `Figtree` (preserving used weights/italics; preload only critical above-the-fold faces) and load `Noto Naskh Arabic` via CSS `unicode-range` (script-aware, NOT locale-gated).
+   - Optimize hero/card media (`srcset`/`sizes`, WebP/AVIF, explicit dimensions for zero CLS, `fetchpriority="high"` on LCP hero only, `loading="lazy"` below fold).
+   - Apply `wire:navigate.hover` only to top-level nav links (never to directory cards); keep user-specific header controls outside `@persist`.
+   - Benchmark `home.stats` eager cached vs `#[Lazy]` on warm, cold, and Redis-down paths before changing.
+
+**Exit Gate:** Public directory JS `< 150 KiB` compressed, bidirectional `wire:navigate` + accessibility Playwright suite green, and separate INP + search-result-completion latency budgets met.
+
+---
+
+### Wave 3 — Targeted, Time-Aware Cache Architecture
+**Schema Changes:** None.
+
+1. **Canonical Cache Keys & Frequency/Cardinality Admission (`R15`):**
+   - Encode every result-affecting dimension (`schema_version`, `public_scope`, canonicalized filters, normalized search, `sort`, `page`/cursor, `per_page`, temporal validity window, projection/engine generation). Omit `tz` **only** on the proven UTC-invariant unfiltered default schedule cache.
+   - Admit keys based on **reuse frequency, filter cardinality, and query cost** (not bare filter count—do not cache high-cardinality UUID pairs like `institution_id + person_id`). Measure Redis roundtrips and use batched `MGET`/`Cache::many()` where justified.
+2. **Revision-Safe Per-Entity Invalidation (`R13`):**
+   - Replace bare `forget()` with **per-entity revision keys** (`discovery:v:institution:{id}`, `discovery:v:person:{id}`, `discovery:v:reference:{id}`, `discovery:v:venue:{id}`) so an in-flight stale read cannot overwrite a newly bumped revision.
+   - Always bump **both old and new** related entity revisions when an event changes `institution_id`, `venue_id`, `person_ids`, or `reference_ids`.
+3. **Fact-Specific Temporal Validity (`R14`):**
+   - Derive TTLs from already-fetched timestamps without extra queries: upcoming occurrence counts expire at earliest `effective_end_at`; next-event cards expire at next event start/end per contract; `today` filters expire at viewer-local midnight; rotating directory pages expire at the daily pivot boundary.
+   - Pair with atomic cache-fill locks (bounded wait) + TTL jitter + request coalescing; never serve revoked/private content from stale cache.
+4. **Subsystem-Separated Redis Failure Policy (`R16`):**
+   - Discovery result cache: safe bypass to PostgreSQL.
+   - Typesense readiness state: fail closed to PostgreSQL.
+   - Cache-fill locks: bounded non-blocking fallback.
+   - Sessions, queues, and rate limiters: explicit independent failure policies; return controlled `429`/`503` under severe overload rather than collapsing PostgreSQL.
+5. **Header Chrome & Edge Policy:**
+   - Cached `MembershipDirectory::hasAnyMembershipForTypes()` is strictly a UI hint (every protected route/mutation re-runs authoritative policies). Benchmark indexed unread notification count before caching; if cached, invalidate on every delivery, read, unread, delete, and bulk-update writer.
+   - Keep anonymous Livewire HTML **uncached** at Cloudflare; cache only fingerprinted `/build/*` assets, static images, and proven sessionless public catalog JSON.
+
+**Exit Gate:** Zero stale-repopulation races, verified temporal expiry, Redis-outage degradation verified per subsystem, and measured hit/eviction budgets met.
+
+---
+
+### Wave 4 — Benchmark-Driven PostgreSQL 19 Projection Decision Gate (`R1`)
+**Decision Gate:** Benchmark all 3 candidates on Wave 0 **Growth (250k)** and **Scale (1M)** datasets under **concurrent read + write load** across **all 5 surfaces** (`R7`):
+1. **Option A — Optimized normalized queries (Wave 1 result):** If Option A meets all p95 latency and concurrency budgets, **stop here and do NOT add projections**.
+2. **Option B — Hybrid projection (preferred if projections are needed):** `event_discovery_projections` (1 row/public event: search text/`tsvector`, taxonomy/person/reference/language arrays, resolved event location, revision-tracked `saves_count`) joined to `event_occurrence_discovery` (1 row/public occurrence: `occurrence_id`, `event_id`, `starts_at`, `effective_end_at`, `is_featured`, `title_sort`, occurrence location/point override, effective `timing_mode` & canonical `prayer_times`), plus lightweight location/search projections for `/institusi` and `/tempat` only if Wave 0/1 benchmarks show they need it.
+3. **Option C — Fully flat occurrence projection:** Adopt only if it materially beats Option B on read latency while keeping write amplification acceptable.
+
+**Mandatory Requirements (if Option B or C is selected):**
+- **Minimal benchmark-justified index set:** Start with PK, `(event_id)`, canonical chronological sort index, `(country_id, starts_at, occurrence_id)`, `(state_id, starts_at, occurrence_id)`, `(effective_end_at)`, `GIN (search_tsv)`, benchmarked `pg_trgm` GIN/GiST, and `GiST (location_point)`. Account for write cost and uniqueness constraints; omit low-cardinality Boolean/enum B-tree indexes unless proven selective; never use `WHERE effective_end_at >= now()`.
+- **Durable Transactional Outbox (`R2`, `R4`):**
+  - Immediate visibility/deletion/related-field privacy enforcement inside the same transaction via canonical writers.
+  - Async indirect fan-out (venue/institution/person/reference/address/taxonomy edits) persisted to an outbox table with explicit `pending`/`processing`/`failed` status, claimed via `FOR UPDATE SKIP LOCKED` (never `WHERE id > last_processed_id`), with per-entity dirty-generation/revision guards (so older jobs never overwrite newer revisions), idempotent handlers, explicit delete tombstones, and concurrent out-of-order commit tests.
+- **Event-level `saves_count`:** Maintained on actual state transitions with revision awareness and periodic reconciliation.
+- **Migration safety:** Ordinary index creation on brand-new projection tables; non-transactional `CREATE INDEX CONCURRENTLY` with statement/lock timeouts and invalid-index recovery only on existing live tables.
+
+**Exit Gate:** Architecture selected purely by benchmark evidence; if a projection is adopted, concurrent read/write, out-of-order commit, and field-level visibility tests pass.
+---
+
+### Wave 5 — Capability-Based Typesense Production Readiness
+**Schema Changes:** None.
+
+1. **Projection-Agnostic `DiscoveryDocumentProvider` (`R1`):**
+   - Typesense serializers consume a canonical `DiscoveryDocumentProvider` contract that reads from **whichever Wave 4 PostgreSQL architecture won** (normalized, hybrid, or flat). Typesense never forces PostgreSQL denormalization.
+2. **Complete 5-Surface Versioned Collections (`R6`):**
+   - Define explicit typed serializers and versioned collections for **all 5 public surfaces**: `events_v1`, `institutions_v1`, `persons_v1`, `references_v1`, and `venues_v1` (with explicit handling of partial bulk-import failures and scoped search/indexing API keys).
+3. **Out-of-Band Readiness & Circuit Breaker:**
+   - Scheduled probe validates node `/health` **and** per-surface collection readiness (existence, schema version, outbox lag threshold).
+   - Shared Redis closed/open/half-open circuit breaker with explicit total search deadline (verified against Typesense PHP client transport), zero request retries, fail-closed to PostgreSQL on missing/expired state, and separate handling of invalid filters vs transport errors.
+4. **Capability-Based Routing & Pagination Continuation (`R3`):**
+   - PostgreSQL handles chronological browse, location-only, date/prayer-time, `popular`, and user-scoped queries. Typesense accelerates full-text and typo-tolerant searches per surface when ready.
+   - Implement consumed-candidate pagination continuation + PostgreSQL restart on material staleness; activate collections via outbox replay + atomic **Typesense collection alias** swap.
+5. **Capacity & Compounded Failure Testing:**
+   - Size Typesense RAM/disk/replication on Scale-tier documents and load-test **Typesense down + Redis cold + full discovery traffic on PostgreSQL**.
+
+**Exit Gate:** All 5 surfaces pass contract tests with Typesense disabled, degraded, and healthy; compounded outage load test passes.
+
+---
+
+### Wave 6 — Hard Cutover, Observability & Cleanup
+1. If Wave 4 adopted a projection, run validated initialization and parity verification against authoritative source tables before cutover (`R1`).
+2. Cut over cleanly and **delete** all superseded query builders, temporary benchmark code, unused DTOs, jobs, configs, bindings, and feature flags.
+3. Finalize production dashboards & alerts (selection vs hydration latency, engine routing split, fallback rate, zero-result rate, outbox depth, oldest pending change, lag, failed jobs, Redis hit/eviction rate, DB pool saturation) and rehearse release-level rollback.
+
+---
+
+## 4. `AIArmada/commerce` Companion Package Plan
+
+Ship as strictly app-agnostic companion PRs only when justified by package-level queries and benchmarks:
+
+| Package | Candidate Optimization | Mandatory Guardrail |
+| :--- | :--- | :--- |
+| `aiarmada/events` | Composite indexes on `event_occurrences (status, visibility, starts_at, id)` and `event_involvements (involveable_type, involveable_id, role_code, event_id)` | Verify against package global scopes, write overhead, and consumer workloads. |
+| `aiarmada/addressing` | Composite indexes on `addressables`, `address_area_assignments`, `addresses`; evaluate single-`EXISTS` `AddressLocationScope::apply()` | Prove identical primary-address, role, morph-type, owner-boundary, and same-address correlation semantics via regression tests. |
+| `aiarmada/persons`, `aiarmada/references` | Composite indexes on `person_title_assignments (person_id, status)` and `references (status, parent_id, title)` | Verify against existing indexes and owner scopes before adding. |
+| `aiarmada/communications`, `aiarmada/membership` | Owner-scope-verified composite indexes for unread notification counts and membership existence | Match exact canonical package query column order; verify via `EXPLAIN` rather than assuming index-only scans. |
+
+---
+
+## 5. Acceptance Budgets & 24-Point Definition of Done
+
+### 5.1 Measurable Performance Budgets
+
+| Metric | Target |
+| :--- | :--- |
+| PostgreSQL structured selection p95 (Scale tier) | `<= 10 ms` (stretch `<= 5 ms`) |
+| PostgreSQL full-text / trigram search p95 (Scale tier) | `<= 30 ms` |
+| PostgreSQL nearby (PostGIS) selection p95 (Scale tier) | `<= 30 ms` |
+| Interactive discovery query temp-file spills | `0` (interactive queries only; excludes offline rebuilds) |
+| Warm / Cold origin TTFB p95 | `<= 100 ms` / `<= 250 ms` |
+| Request-path Typesense health probes | `0` |
+| Unbounded request-path PHP loops | `0` |
+| Public visibility (root + related field) / cross-owner leaks | `0` |
+| Public discovery JS transfer (compressed) | `< 150 KiB` |
+| Mobile LCP (field / lab stretch) | `<= 2.5 s` field / `<= 1.8 s` lab stretch |
+| Field INP p75 / CLS p75 | `<= 200 ms` / `<= 0.1` |
+| End-to-end search-result completion p95 (distinct from INP) | `<= 250 ms` warm / `<= 400 ms` cold |
+
+### 5.2 24-Point Definition of Done Checklist
+
+- **Architecture:** [ ] Complete canonical filter & sort contract across all 5 surfaces | [ ] Zero duplicate discovery semantics across paths | [ ] Dune & Commerce boundaries enforced | [ ] Zero permanent legacy query code, unused artifacts, or flags
+- **Correctness:** [ ] Root + related-field visibility & owner-isolation tests pass | [ ] Viewer-timezone, prayer-time, spherical geo & location precedence preserved | [ ] Consumed-candidate pagination continuation tested | [ ] Multilingual Malay/Arabic/Jawi target-quality corpus passes
+- **Database:** [ ] PG19 PostGIS verified across all environments | [ ] 4-tier benchmarks & connection-pool concurrency tests completed | [ ] Every index justified by `EXPLAIN (ANALYZE, BUFFERS)` + write cost | [ ] Concurrent read/write load tests pass
+- **Consistency:** [ ] `FOR UPDATE SKIP LOCKED` outbox + revision guards pass out-of-order commit tests (if projection/Typesense active) | [ ] Retried & partial bulk-import failures handled safely | [ ] Revision-safe per-entity cache invalidation (old + new relations) verified | [ ] Fact-specific temporal expiry verified
+- **Frontend:** [ ] Public discovery loads zero admin Filament bundles | [ ] URL state, SEO canonicals, deep links & request limits preserved | [ ] Accessibility & bidirectional `wire:navigate` Playwright tests pass | [ ] JS, LCP, INP, CLS & search-completion budgets met
+- **Operations:** [ ] Typesense-disabled mode fully verified | [ ] Compounded Redis + Typesense failure modes tested | [ ] Privacy-safe observability (selection/hydration/lag/drift) live | [ ] Hard cutover & release rollback rehearsed
+
+
+---
+
+## 6. Final audit amendments (R19–R28) — normative, not optional suggestions
+
+These amendments are part of the approved implementation contract and supersede conflicting language in sections 1–5. The supplied v2.1 plan is preserved above for traceability. All implementation must satisfy the amended requirements; do not interpret the original v2.1 status as completed verification.
+
+| ID | Severity / gate | Mandatory correction |
+| --- | --- | --- |
+| R19 | Critical before Typesense | Durable change propagation is independent of PostgreSQL projection selection. If normalized Option A wins, no read projection is needed, but introducing an asynchronous Typesense index still requires a transactional outbox or proven equivalent. Reuse existing canonical infrastructure if suitable; allow the necessary additive schema change in Wave 5. Do not implement an unused outbox merely for synchronous normalized reads. |
+| R20 | Critical before Typesense | PostgreSQL is the final authority for root eligibility AND every privacy-sensitive searchable dependency. PostgreSQL and Typesense cannot commit atomically. Maintain an authoritative privacy/document revision or equivalent fail-closed eligibility check covering related sessions, people, institutions, references, ownership and other searchable facts. Validate candidate revisions against current PostgreSQL state before returning hits, snippets, facets or counts that could disclose private information. On mismatch, reject safely or restart via PostgreSQL; never rely only on Redis or an async delete. Protect revoked related data even when the parent remains public and Typesense/Redis is unavailable. |
+| R21 | High, outbox gate | SKIP LOCKED only claims work. Implement recoverable leases/claim expiry, attempts, bounded retry/backoff, failed-work handling, completed state/retention, replay and idempotency after partial external success. Test worker crash after claim and after external success, concurrent commits out of sequence, stale job overwrite and deletion/recreation. Serialize/fence publication per document as necessary; a revision check before a remote write alone does not prevent an older in-flight write winning. No sequence high-watermark-only consumer. |
+| R22 | High, pagination gate | Consumed candidate offsets prevent refill overlap for an unchanged result set, not duplicates under concurrent insert/delete/reorder. Bind continuation to normalized criteria, engine, sort and relevant generation/pivot; validate server-side. Use PostgreSQL keyset pagination where appropriate. For mutable relevance results document best-effort behavior; restart cleanly when switching engines or materially stale. Do not promise snapshot consistency unless implemented. Never treat remote found as exact current public total. |
+| R23 | High, Wave 1 | Make spherical geography explicit: ST_DWithin(point, origin, radius_meters, false), geography KNN point <-> origin, and ST_Distance(point, origin, false) for displayed distance where appropriate. Use one distance model, consistent units, deterministic ties and correct coordinate order (longitude, latitude in PostGIS point). Test boundary, invalid/missing coordinates, location precedence, online/hybrid and multiple locations. Do not apply arbitrary top-K before mandatory predicates. |
+| R24 | High, Wave 1 | Stable uniform rank must cover existing IDs without source-data backfill. Prefer benchmarked immutable deterministic hash-derived expression index or generated column, with deterministic id tie-breaker. Prove uniform distribution approximately, not guarantee equal exposure. Hold daily pivot fixed across continuation, including midnight; implement full traversal/wrap without duplicates, gaps or repeated first pages; preserve filters, SEO and bounded deep-page behavior. Avoid daily full-table writes. |
+| R25 | High, cleanup | Retain reusable benchmark harness, synthetic data generator, golden search corpus, baseline reports and regression tests. Delete rejected experiments, obsolete scripts and superseded runtime code only. Expensive growth/scale/stress benchmarks belong in dedicated or manually invoked workflows, not each normal CI run. |
+| R26 | High, routing | Evaluate the ENTIRE validated criteria object and sort against per-surface capabilities/readiness. Text plus an unsupported structured, user-scoped, timezone, relationship, prayer, popularity or other predicate routes to PostgreSQL; never silently drop predicates. Separate exact predicate/eligibility semantics from bounded index freshness and text relevance equivalence. Explicitly document collation/null/ANY/ALL, correlation, geo tolerance and freshness. |
+| R27 | High, cache gate | Redis revision failure must not resurrect old cached generations after recovery. Use durable invalidation events, authoritative revision tracking or a verified generation reset/recovery protocol. Capture revisions before expensive fills and publish under captured generation only; invalidate old and new dependencies. Tests must simulate failure to bump during outage, recovery with existing stale keys, in-flight repopulation and commit/projection/cache ordering. Privacy cannot depend solely on cache invalidation. |
+| R28 | High, release sequencing | Two independently releasable milestones. A: Waves 0–4 plus applicable Wave 6 cleanup, PostgreSQL-only fully functional; no Typesense provisioning dependency or obsolete runtime paths. B: Wave 5 plus remaining Wave 6 activation/cleanup when infrastructure, readiness, privacy and benchmarks pass. Do not block A on B or mark B done while merely disabled/unprovisioned. |
+
+### Additional binding clarifications
+
+- Wave 0 must produce an explicit criteria-to-engine coverage matrix for every surface, URL/DTO field, default, correlation, scope, sort, null handling, units and engine capability. Record current defects separately from intended product semantics. Freeze the reference clock for reproducible time comparisons; keep existing unscheduled occurrence exclusion unless explicitly changed. Resolve all/past/popular/relevance/distance/name tie-breakers, no-search behavior and collation before implementation. Global popularity must not accidentally become user-specific engagement.
+- Benchmark normalized/hybrid/flat alternatives only as needed to demonstrate the simplest viable design. Evaluate correctness, write cost, operational complexity and maintainability alongside latency. The event-level and occurrence-level grain must reflect actual domain semantics, not arbitrary duplication. Explicitly select an architecture in a committed decision record. If Option A wins, mark projection-only tasks not applicable with evidence; do not add idle tables or flags.
+- Keep shared circuit-breaker state durable across workers/requests, while resetting request-local memoization, owner/user/timezone state and session GUCs. Wave 1 may keep Typesense disabled until a real out-of-band readiness producer is available. Wave 5 must bound half-open probe concurrency, configure actual total search deadlines (including DNS/connect/read as supported), use zero synchronous retries, set measured per-surface freshness thresholds and verify collection/alias readiness. Health alone is not sufficient.
+- Catalog endpoints must enforce public eligibility and owner boundaries, bound inputs and responses, rate-limit, avoid exposing private text or credentials, and cache only proven session-independent payloads. Preserve notifications and other legitimate user functionality when removing Filament from public pages; verify asset navigation in both directions, direct load, auth transitions and history. Prioritize the actual LCP image (including card if relevant), preserve used font glyphs/weights, measure initial HTML, CSS, JS and Livewire snapshot sizes separately; explicit dimensions reduce image-caused CLS, not a universal zero-CLS guarantee.
+- TTL jitter must never extend correctness-sensitive expiry. Capture temporal validity at query time; if precise boundaries cannot be obtained cheaply, select documented conservative TTLs or avoid caching. Cache keys include any personalization/scope dimensions needed, or personalized requests bypass shared caches. Current-public validation is mandatory regardless of cache state.
+- Define latency measurement scope (input debounce, network, browser render and server work), realistic devices/network, p50/p95/p99, throughput, dataset skew, read/write concurrency, warm/cold definition, database CPU/I/O/WAL/storage, index maintenance, PHP memory and response payload. Record field web vitals separately from laboratory metrics. Proposed numerical budgets are targets, not claims of existing performance; report misses and evidence, do not weaken gates silently.
+- Release rollback must be rehearsed against the actual deployed schema. Do not introduce compatibility shims, legacy routes/classes/keys, parallel runtime implementations, historical source-data backfill or leftovers. Initializing a chosen rebuildable derived projection from authoritative records is not source-data transformation; verify it before cutover and record the operational procedure. Do not mutate authoritative historical data under this authorization. Use additive, online-safe deployment steps for already-deployed schema and avoid duplicate indexes; follow repository migration policy for unreleased changes. Do not retain permanent fallback to superseded discovery code.
+- Maintain PHP 8.6 / Laravel 13 / PostgreSQL 19 and pinned Commerce compatibility as established by the current repository; verify actual composer locks and installed APIs rather than blindly using audited line numbers or version assumptions. Follow AGENTS.md, applicable Dune skills and repository rules, feature ownership/Api boundaries, canonical domain actions, no-comments policy, PHPStan level 8 and existing architecture/quality gates. Do not add new DB foreign keys or soft-delete behavior as incidental changes. Preserve existing CI shard layout and automatic worker allocation; do not reduce test coverage or bypass checks.
+- Production data or infrastructure changes, deployment, merging and Typesense activation are not implied by planning-PR creation. Execute only authorized operations; record any access/provisioning blocker and its concrete impact. No production synthetic seed or destructive benchmark.
+
+## 7. Execution, evidence and cross-repository coordination
+
+This is the durable implementation handover. No prior chat, external attachment or undocumented decision is required. Before modifying code, read this document and repository instructions, inspect current refactor HEAD and Commerce revision, compare with the audited snapshot, refresh source citations and identify overlapping work. Do not revert unrelated changes. The audited Ilmu360 revision is db90f269864c2eb9a2fb134d4e4a82ebe065f5ac; the Commerce pin observed at PR setup is ea142e10b651f8a470b26e9b44a47d4f514f64de. Recheck both before implementation; neither pin is an instruction to downgrade newer valid work.
+
+Implement cohesive vertical slices in this draft PR, or linked companion PRs only where required by ownership or independently releasable milestones. For each generic Commerce change, identify the exact package-owned query and migration, inspect existing indexes and owner scope, prove semantic parity and read/write benefit, test the package and relevant downstream consumers, link the companion PR and its commit, and update Ilmu360's Commerce pin through its canonical dependency workflow only after confirming compatible revision. No Ilmu360-specific behavior in Commerce. Do not open speculative Commerce PRs before evidence exists.
+
+Record each task status (pending / in progress / implemented / verified / blocked / not applicable), source files, tests and commands, actual results, benchmark environment/artifact links, commit SHA, dependencies and unresolved risks. Update the ledger in the same commits as meaningful progress. Do not mark tasks verified on source inspection alone. Keep an explicit product decision register for pagination UX, sort semantics, session/occurrence location policy, freshness, resource/latency budgets and production PostGIS support. If a necessary decision is unavailable, preserve existing intended behavior and document the blocker rather than inventing behavior or silently relaxing safety.
+
+Validation order per slice: targeted Pest and browser characterization/regression tests; architecture/write ownership and no-comments checks; Pint, PHPStan, Rector as configured; relevant package contracts; full repository CI including existing Pest shards and browser checks; dedicated performance/load and failure tests where relevant. Capture actual check URLs and outcomes. Security/visibility, owner boundaries, parity and canonical writer tests are hard gates; no performance result excuses a correctness regression. Do not merge before all applicable gates, linked dependency revisions and explicit merge authorization are satisfied.
+
+### Mandatory verification matrix
+
+| Area | Minimum verification |
+| --- | --- |
+| All public surfaces and homepage | guest/authenticated, default MY/global, location/area correlation, common/rare/combined filters, no results, first/deep/empty pages, sort ties, timezone/overnight/past/upcoming, public revocation and owner scope |
+| Search quality | direct, prefix, typo, short query, multilingual Malay/Arabic/Jawi, title/name/reference, transliteration, relevance, no search, exact structured filter intersection before pagination |
+| Geo | PostGIS extension across environments, radius boundaries, missing/invalid coordinates, inheritance, online/hybrid, spherical filtering/order/display consistency |
+| Directory rotation | existing and new UUIDv7 records, fixed daily pivot, wrap, sparse filtered subsets, cursor tampering, midnight and concurrent changes |
+| Cache | cold/warm, scope isolation, key normalization, temporal transition, old/new relation invalidation, stale fill races, failed invalidation/recovery, outage, lock contention, high-cardinality admission |
+| Projection if selected | normalized parity, source revisions, transactional revoke/delete, initialization during writes, replay, fan-out and write amplification, rollback, drift monitoring |
+| Outbox/index if used | claims, abandoned leases, retries, out-of-order commits, partial remote success, tombstones, stale worker and field-level privacy, readiness lag, alias import/replay and compound outage |
+| Browser | direct and navigated public/workspace pages, login/logout, back/forward, shareable GET URL, keyboard/screen reader/mobile, request cancellation, loading/empty/error states, notification functionality and asset contracts |
+| Operations | Redis/Typesense disabled/down/cold, PG load and pool saturation, controlled overload, privacy-safe metrics, backup/restore, release rollback, no production synthetic writes |
+
+## 8. Progress ledger — initial state
+
+This PR starts as a planning and handover commit. No implementation, benchmarks, infrastructure provisioning or CI success is asserted.
+
+| Work item | Status | Evidence / exit gate |
+| --- | --- | --- |
+| W0.1 PostGIS environments and backup/restore | Pending | Installation/configuration and spherical query proof |
+| W0.2 Four-tier benchmark harness and baseline | Pending | Reproducible report and retained harness |
+| W0.3 Criteria-to-engine coverage matrix and search corpus | Pending | Characterization, semantic and target-quality tests |
+| W0.4 Writer inventory, Octane and instrumentation | Pending | Canonical writer/scope inventory, request lifecycle and telemetry proof |
+| W1.1 Zero request-path health probes | Pending | No network probe on HTTP; disabled/unknown routes to PG |
+| W1.2 SQL sorting, fuzzy and nearby; delete unbounded PHP | Pending | Full criteria before pagination; sort/geo/search tests |
+| W1.3 All five surface query remediation | Pending | Query plans, location/reference/upcoming semantic tests |
+| W1.4 Counting and pagination | Pending | Product decision, exact/approx count contracts, bounded paging |
+| W1.5 Directory rank | Pending | Existing IDs, pivot/wrap and index benchmarks |
+| W2.1 Public/workspace assets | Pending | Browser matrix, preserved user features, JS/CSS payloads |
+| W2.2 Filter/results/home decomposition | Pending | URL/history/GET and lightweight state |
+| W2.3 Catalog endpoints and request scheduling | Pending | Security, limits, cancellation and accessibility |
+| W2.4 Fonts/media/stats | Pending | Measured paint, LCP/INP/CLS and cold-cache results |
+| W3.1 Key/admission and scoped caching | Pending | Reuse/cost/memory and isolation tests |
+| W3.2 Revision-safe invalidation and recovery | Pending | Old/new deps, races, failed Redis bump recovery |
+| W3.3 Temporal expiry and stampede protection | Pending | Correct boundaries, controlled concurrency |
+| W3.4 Header, Redis and edge policy | Pending | Per-subsystem failure and auth tests |
+| W4.1 Architecture decision | Pending | Compare viable candidates and record chosen design |
+| W4.2 Projection/index implementation (conditional) | Pending decision | Minimal indexes, sync correctness, write cost |
+| W4.3 Durable propagation (if asynchronous consumer exists) | Pending decision | R19–R21, crash/replay, privacy and monitoring |
+| Milestone A cutover and cleanup | Pending | PostgreSQL-only full verification, no obsolete paths |
+| W5.1 Provider and five typed collections | Pending | Projection-agnostic contracts, reference coverage |
+| W5.2 Readiness/circuit breaker | Pending | Per-surface freshness, total deadline, shared state |
+| W5.3 Remote routing, pagination and privacy | Pending | R20/R22/R26, fail closed, no private hits/counts |
+| W5.4 Capacity, indexing and alias activation | Pending | Partial import recovery, compound load/failure tests |
+| Milestone B activation and cleanup | Pending | Typesense infrastructure ready and authorized; all applicable gates |
+| Commerce companion changes | Pending evidence | Only justified generic changes; coordinated PRs/pins |
+| Final verification and merge authorization | Pending | CI, benchmarks, operations, no leftovers; explicit approval |
+
+### Decision register (initial)
+
+| Decision | Initial disposition |
+| --- | --- |
+| PostgreSQL projection architecture | Deferred to W4 benchmark gate; normalized preferred if adequate |
+| Typesense production activation | Not provisioned per supplied plan; independent milestone B |
+| Exact totals and pagination UX | Preserve required behavior until W0 contract determines approved change |
+| PostGIS | Required for Ilmu360 plan, environment compatibility unverified |
+| Directory rank implementation | Candidate deterministic immutable rank/expression; benchmark and verify existing IDs |
+| Search freshness, remote time budget, overload and pagination behavior | Define and measure before activation |
+| Commerce indexes | Candidates only; no implementation until package evidence |
+| Production migration/derived initialization | Only if needed, validate safe deployment and rollback; no source-data backfill |
+
+## 9. Final release gates
+
+Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is independently complete only when its relevant tasks are verified or explicitly not applicable with evidence, all five surfaces work with Typesense disabled, the chosen PostgreSQL architecture is cleanly cut over, benchmarks and CI pass, and reusable performance infrastructure remains maintained. Milestone B is complete only when production readiness, privacy, durable publication, parity, fallback capacity and activation are verified; it cannot be marked complete just because PostgreSQL works. Track each milestone separately in the PR. Stop only for a genuine blocker or explicit approval requirement; otherwise continue through all applicable work. No merge or deployment until authorized.
