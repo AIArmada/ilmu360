@@ -31,12 +31,9 @@ final class ShareMetricRaceHarness
      */
     public static function worker(string $test): array
     {
-        $database = RealDriverFixture::createWorkerDatabase($test);
-        $previous = RealDriverFixture::useWorkerDatabase($database, Wp1RealDriverHarness::WORKER_CONNECTION);
+        [$database, $previous] = Wp2RealDriverHarness::createMigratedWorkerDatabase($test);
 
         try {
-            Wp2RealDriverHarness::migrateWorkerDatabase();
-
             // The worker database seeds the same global tracked property the
             // test bootstrap seeds, so real trusted ingestion resolves.
             Assert::assertTrue(

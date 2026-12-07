@@ -94,10 +94,15 @@ final class RewardFinanceWorkerDb
             'share_rewards_test_rewards_finance_',
         );
         self::guardWorkerDatabaseName($database);
-        RealDriverFixture::createDatabase($database);
+        RealDriverFixture::createDatabaseFromTemplate(
+            $database,
+            'rewards_finance',
+            self::WORKER_CONNECTION,
+            static function (): void {
+                self::migrateWorkerDatabase();
+            },
+        );
         $previous = RealDriverFixture::useWorkerDatabase($database, self::WORKER_CONNECTION);
-
-        self::migrateWorkerDatabase();
 
         return [$database, $previous];
     }

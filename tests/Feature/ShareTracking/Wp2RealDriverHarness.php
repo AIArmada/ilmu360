@@ -32,6 +32,26 @@ final class Wp2RealDriverHarness
         DB::connection(Wp1RealDriverHarness::WORKER_CONNECTION)->statement("SET TIME ZONE 'UTC'");
     }
 
+    /**
+     * @return array{0: string, 1: string}
+     */
+    public static function createMigratedWorkerDatabase(string $test, string $namePrefix = ''): array
+    {
+        $database = RealDriverFixture::createWorkerDatabaseFromTemplate(
+            $test,
+            'wp_full',
+            Wp1RealDriverHarness::WORKER_CONNECTION,
+            static function (): void {
+                Wp1RealDriverHarness::migrateWorkerDatabase();
+            },
+            namePrefix: $namePrefix,
+        );
+        $previous = RealDriverFixture::useWorkerDatabase($database, Wp1RealDriverHarness::WORKER_CONNECTION);
+        DB::connection(Wp1RealDriverHarness::WORKER_CONNECTION)->statement("SET TIME ZONE 'UTC'");
+
+        return [$database, $previous];
+    }
+
     public static function landingRequest(string $url, ?string $cookie = null): Request
     {
         $request = Request::create($url, 'GET');

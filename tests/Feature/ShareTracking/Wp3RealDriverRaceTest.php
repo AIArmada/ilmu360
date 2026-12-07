@@ -44,12 +44,9 @@ use Tests\TestCase;
  */
 function wp3RaceWorker(string $test): array
 {
-    $database = RealDriverFixture::createWorkerDatabase($test, namePrefix: 'wp3_');
-    $previous = RealDriverFixture::useWorkerDatabase($database, Wp1RealDriverHarness::WORKER_CONNECTION);
+    [$database, $previous] = Wp2RealDriverHarness::createMigratedWorkerDatabase($test, namePrefix: 'wp3_');
 
     try {
-        Wp3RealDriverHarness::migrateWorkerDatabase();
-
         // Explicit schema proof: no swallowed migration failure. The
         // affiliates package prefixes its tables (affiliate_affiliates).
         Wp3RealDriverHarness::assertWorkerSchema([
