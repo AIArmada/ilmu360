@@ -22,6 +22,7 @@ use App\Features\ShareTracking\Services\Analytics\AffiliatesShareTrackingAnalyti
 use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -477,6 +478,34 @@ it('scopes ownership reads to primary plus actively claimed profiles', function 
     expect($analytics->summaryForUser($this->rival)['outbound_shares'])->toBe(0)
         ->and($analytics->summaryForUser($this->rival)['visits'])->toBe(0);
 });
+
+it('revalidates a guest claim in the link lookup after identity selection', function (string $method): void {
+    $guest = wp3gcGuestShare();
+    $linkId = (string) AffiliateLink::query()->where('custom_slug', $guest['token'])->value('id');
+
+    app(GuestShareClaims::class)->claim((string) $this->claimant->getKey(), $this->claimant->getMorphClass(), $guest['capability'], true);
+
+    $claim = AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
+    $analytics = app(AffiliatesShareTrackingAnalyticsService::class);
+
+    expect($analytics->{$method}($this->claimant, $linkId))->not->toBeNull();
+
+    $armed = true;
+    $claimTable = $claim->getTable();
+
+    DB::listen(static function (QueryExecuted $event) use (&$armed, $claim, $claimTable): void {
+        if (! $armed || ! str_starts_with($event->sql, 'select "affiliate_id" from "'.$claimTable.'"')) {
+            return;
+        }
+
+        $armed = false;
+        app(RevokeAffiliateClaim::class)->handle($claim);
+    });
+
+    expect($analytics->{$method}($this->claimant, $linkId))->toBeNull()
+        ->and($armed)->toBeFalse()
+        ->and($claim->fresh()->status)->toBe('revoked');
+})->with(['findLinkForUser', 'trackedUrlForUser']);
 
 it('never auto-claims through signup or login', function (): void {
     $guest = wp3gcGuestShare();

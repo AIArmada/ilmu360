@@ -225,13 +225,10 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     {
         $affiliateIds = $this->affiliateIdsForUser($user);
         $model = new AffiliateLink;
-        $links = AffiliateLink::query()
-            ->forAffiliateOwner($user, includeGlobal: true)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $links = $this->authorizedLinks($user, $affiliateIds)
             ->toBase()
             ->select(['id', 'affiliate_id', 'subject_id', 'destination_url'])
             ->selectRaw("COALESCE(NULLIF(subject_type, ''), 'page') AS subject_type, COALESCE(NULLIF(subject_key, ''), 'page:unknown') AS subject_key, COALESCE(NULLIF(subject_title_snapshot, ''), ?) AS title_snapshot", [(string) config('app.name')]);
-        OwnerContext::withOwner($user, static fn () => app(AffiliateFactScopeReader::class)->restrict($links, $model->getTable(), $affiliateIds, matchFactOwner: false));
         $connection = $model->getConnection();
         $query = $connection->query()->fromSub($links, 'l')->select('l.*');
 
@@ -317,9 +314,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return null;
         }
 
-        $link = AffiliateLink::query()
-            ->forAffiliateOwner($user, includeGlobal: true)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $link = $this->authorizedLinks($user, $affiliateIds)
             ->whereKey($linkId)
             ->first();
 
@@ -338,9 +333,7 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             return null;
         }
 
-        $link = AffiliateLink::query()
-            ->forAffiliateOwner($user, includeGlobal: true)
-            ->whereIn('affiliate_id', $affiliateIds)
+        $link = $this->authorizedLinks($user, $affiliateIds)
             ->whereKey($linkId)
             ->first();
 
@@ -703,13 +696,27 @@ final readonly class AffiliatesShareTrackingAnalyticsService
     {
         $affiliateIds = $this->affiliateIdsForUser($user);
 
-        abort_unless(AffiliateLink::query()
-            ->forAffiliateOwner($user, includeGlobal: true)
-            ->whereIn('affiliate_id', $affiliateIds)
+        abort_unless($this->authorizedLinks($user, $affiliateIds)
             ->whereKey($link->id)
             ->exists(), 404);
 
         return $affiliateIds;
+    }
+
+    /**
+     * @param  list<string>  $affiliateIds
+     * @return Builder<AffiliateLink>
+     */
+    private function authorizedLinks(User $user, array $affiliateIds): Builder
+    {
+        $query = AffiliateLink::query()
+            ->forAffiliateOwner($user, includeGlobal: true)
+            ->whereIn('affiliate_id', $affiliateIds);
+
+        OwnerContext::withOwner($user, static fn () => app(AffiliateFactScopeReader::class)
+            ->restrict($query->getQuery(), $query->getModel()->getTable(), $affiliateIds, matchFactOwner: false));
+
+        return $query;
     }
 
     private function reportingStart(): ?CarbonInterface
