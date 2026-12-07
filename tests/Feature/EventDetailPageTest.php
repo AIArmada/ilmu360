@@ -115,6 +115,7 @@ describe('Event Detail Page', function () {
         $event = Event::factory()->create([
             'status' => 'approved',
             'visibility' => 'public',
+            'delivery_mode' => 'in_person',
             'published_at' => now(),
         ]);
 
@@ -127,7 +128,8 @@ describe('Event Detail Page', function () {
 
         $event->unsetRelation('links');
 
-        expect($event->live_url)->toBeNull();
+        expect($event->live_url)->toBeNull()
+            ->and($event->load('links')->live_url)->toBeNull();
 
         $event->update(['live_url' => 'https://example.test/public-stream']);
         $event->refresh();
