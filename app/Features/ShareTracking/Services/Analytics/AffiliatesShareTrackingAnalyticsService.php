@@ -781,15 +781,14 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->selectRaw("COUNT(*) FILTER (WHERE outcome = 'event_submission') AS event_submissions")
             ->groupBy('provider')
             ->orderBy('provider')
-            ->get()
-            ->keyBy('provider');
+            ->get();
 
-        return collect($this->shareTrackingService->supportedProviders())
-            ->merge($rows->keys()->map(static fn (mixed $provider): string => (string) $provider))
-            ->unique()
-            ->filter(fn (string $provider): bool => $rows->has($provider))
-            ->map(function (string $provider) use ($rows): array {
-                $row = $rows[$provider];
+        $priority = array_flip($this->shareTrackingService->supportedProviders());
+
+        return $rows
+            ->sortBy(fn (\stdClass $row): int => $priority[(string) $row->provider] ?? PHP_INT_MAX)
+            ->map(function (\stdClass $row): array {
+                $provider = (string) $row->provider;
 
                 return [
                     'provider' => $provider,

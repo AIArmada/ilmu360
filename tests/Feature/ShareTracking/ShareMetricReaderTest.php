@@ -3,15 +3,6 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-// R1 proof: ShareMetricReader reads ONLY frozen authorities — committed
-// outbound_share touchpoints, the visitor_key historical union over
-// landing attributions + visit touchpoints, and scoped conversions —
-// with primary+claimed ownership, current/valid vs historical vs
-// unknown vs unattributed categories, viewer-local day buckets, and
-// the canonical reporting start. Every fact below is written by the
-// real production ingestion (payload/track HTTP, landing capture,
-// recordOutcome, real reversal, real guest claim).
-
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Api\GuestShareClaims;
@@ -27,8 +18,8 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -408,7 +399,6 @@ it('agrees with member and admin surfaces on the same definitions', function ():
         DB::disableQueryLog();
         DB::flushQueryLog();
     }
-
 
     expect($service['outbound_shares'])->toBe($member['totals']['recorded_shares'])
         ->and($service['visits'])->toBe($member['totals']['recorded_visits'])
