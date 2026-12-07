@@ -16,7 +16,7 @@ final class PublicDirectorySearchCache
      */
     public static function remember(DiscoveryCache $cache, string $versionKey, string $keyPrefix, string $normalizedSearch, Closure $resolve): array
     {
-        if (OwnerContext::resolve() !== null || mb_strlen($normalizedSearch) > 200) {
+        if (OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model || mb_strlen($normalizedSearch) > 200) {
             return $resolve();
         }
 

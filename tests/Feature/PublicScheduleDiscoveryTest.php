@@ -865,14 +865,12 @@ it('records bounded performance metrics without exposing public search terms', f
 
     expect($result->total())->toBe(1);
 
-    Log::shouldHaveReceived('info')->with('Discovery schedule performance', Mockery::on(static function (array $context): bool {
-        return array_keys($context) === ['surface', 'engine', 'selection_ms', 'hydration_ms', 'selected_count', 'hydrated_count', 'zero_results']
+    Log::shouldHaveReceived('info')->with('Discovery schedule performance', Mockery::on(static fn (array $context): bool => array_keys($context) === ['surface', 'engine', 'selection_ms', 'hydration_ms', 'selected_count', 'hydrated_count', 'zero_results']
             && $context['surface'] === 'majlis'
             && $context['engine'] === 'postgresql'
             && $context['selection_ms'] >= 0
             && $context['hydration_ms'] >= 0
             && $context['selected_count'] === 1
             && $context['hydrated_count'] === 1
-            && $context['zero_results'] === false;
-    }))->once();
+            && $context['zero_results'] === false))->once();
 });

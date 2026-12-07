@@ -396,7 +396,6 @@ it('falls back to indexed reference search when typesense fails', function () {
             throw new RuntimeException('Typesense unavailable');
         }
 
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     });
 
     $response = $this->getJson('/api/v1/references?search='.urlencode('tajwid adab'))

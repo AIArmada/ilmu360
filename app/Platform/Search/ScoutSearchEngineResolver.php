@@ -37,7 +37,7 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
 
     public function isRemoteEngineAvailable(): bool
     {
-        if (OwnerContext::resolve() !== null) {
+        if (OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
             return false;
         }
 

@@ -1,19 +1,18 @@
 <?php
 
-use App\Features\Engagement\Api\EngagementSubjectType;
-
+use AIArmada\Addressing\Support\LocationLevelLabels;
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Features\Engagement\Api\EngagementSubjectType;
 use App\Features\Engagement\Api\SubjectFollowCommands;
 use App\Features\Engagement\Api\SubjectFollows;
-use App\Platform\Ui\Forms\AddressFields;
-use App\Features\Institutions\Models\Institution;
-use App\Models\User;
-use AIArmada\Addressing\Support\LocationLevelLabels;
-use App\Shared\Location\VisitorCountryResolving;
-use App\Shared\Auth\IntendedRedirect;
 use App\Features\Engagement\Services\DirectoryFollowSubjectResolver;
-use App\Platform\Location\LocationSlugResolver;
+use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
+use App\Models\User;
+use App\Platform\Location\LocationSlugResolver;
+use App\Platform\Ui\Forms\AddressFields;
+use App\Shared\Auth\IntendedRedirect;
+use App\Shared\Location\VisitorCountryResolving;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -23,10 +22,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new
-#[Layout('layouts.public')]
-#[Title('Institutions - ilmu360°')]
-class extends Component
+new #[Layout('layouts.public')] #[Title('Institutions - ilmu360°')] class extends Component
 {
     use WithPagination;
 

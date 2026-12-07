@@ -490,3 +490,7 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 
 - Cache result admission and health-observation refresh now read the current generation directly from the configured store, even when a request already memoized an older generation. The same version lookup method handles cache hits and metadata; stale request-local generation cannot select an already-revoked cache entry after an external bump. The existing metadata memo remains request-scoped, not the authority for serving cached results.
 - Value and health TTLs start before resolution/probing, not after. Slow work cannot extend the configured freshness lifetime; expired fills and invalidated health observations are not published. A non-positive result TTL bypasses caching. Added focused external-generation, slow-fill and probe-invalidation regressions. Fact-specific expiry across exact totals and durable recovery from failed generation writes remain open; no blanket claim of zero staleness.
+
+### CI corrections after Wave 0/3 implementation
+
+Run [47935932355](https://github.com/AIArmada/ilmu360/actions/runs/47935932355) passed PHPStan and Commerce namespace checks but identified Rector/Pint issues, including outdated test-double signatures. Corrected the affected source and tests without suppressions or compatibility signatures. Reverification is required on the new head.

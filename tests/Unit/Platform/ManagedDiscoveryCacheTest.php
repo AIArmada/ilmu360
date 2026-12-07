@@ -153,7 +153,6 @@ it('uses the configured cache store lock and never publishes a competing fill', 
     $store->forget($versionKey);
 });
 
-
 it('does not publish an in-flight fill after the discovery generation changes', function (): void {
     $cache = app(DiscoveryCache::class);
     $versionKey = 'test:discovery:race:v';

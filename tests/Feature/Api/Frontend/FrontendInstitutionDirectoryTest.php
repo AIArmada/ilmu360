@@ -89,7 +89,6 @@ it('falls back to local person and institution search on the frontend unified se
             throw new RuntimeException('Typesense unavailable');
         }
 
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     });
 
     $this->app->bind(InstitutionSearchService::class, fn (): InstitutionSearchService => new class(app(InstitutionSearchCache::class), app(SearchEngineResolver::class), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends InstitutionSearchService
@@ -99,7 +98,6 @@ it('falls back to local person and institution search on the frontend unified se
             throw new RuntimeException('Typesense unavailable');
         }
 
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     });
 
     $response = $this->getJson('/api/v1/search?search='.urlencode('Nur Hikmah'))
@@ -199,7 +197,6 @@ it('falls back to local person directory search when typesense fails', function 
             throw new RuntimeException('Typesense unavailable');
         }
 
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     });
 
     $this->getJson('/api/v1/persons?search='.urlencode('aisyah'))
@@ -234,7 +231,6 @@ it('falls back to database institution directory search when typesense fails', f
             throw new RuntimeException('Typesense unavailable');
         }
 
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     });
 
     $this->getJson('/api/v1/institutions?search='.urlencode('Masjid Biru'))

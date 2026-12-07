@@ -70,9 +70,9 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             ]),
             latitude: $latitude,
             longitude: $longitude,
-            radiusKm: $radiusKm === null ? null : max(1.0, min(1000.0, $radiusKm)),
+            radiusKm: $radiusKm === null ? null : clamp($radiusKm, 1.0, 1000.0),
             page: max(1, $page ?? Paginator::resolveCurrentPage()),
-            perPage: max(1, min(50, $perPage)),
+            perPage: clamp($perPage, 1, 50),
             requiresDatabaseFiltering: $normalizedText === null
                 || $sort !== 'relevance'
                 || $normalizedFilters !== []

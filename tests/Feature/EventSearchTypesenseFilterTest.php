@@ -8,6 +8,7 @@ use App\Features\Events\Queries\EventDiscoveryFilterSet;
 use App\Features\Events\Queries\TypesenseEventDiscovery;
 use App\Features\References\Api\ReferenceQueries;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Scout\EngineManager;
 use Laravel\Scout\Engines\TypesenseEngine;
 
@@ -369,7 +370,7 @@ test('structured criteria require database filtering even when typesense support
 
 test('discovery criteria sanitize structured filters before either search engine executes', function () {
     $id = (string) Str::uuid();
-    $criteria = (new EventDiscoveryCriteriaFactory)->fromSearch(null, [
+    $criteria = (new EventDiscoveryCriteriaFactory())->fromSearch(null, [
         'moderator_ids' => [$id, $id, ['invalid'], 'invalid'],
         'imam_ids' => ['invalid', $id],
         'khatib_ids' => $id,
@@ -413,8 +414,6 @@ test('canonical event criteria enforce public search and pagination bounds', fun
 
     expect($criteria->perPage)->toBe(50)
         ->and($criteria->page)->toBe(1)
-        ->and($criteria->radiusKm)->toBe(1000.0);
-
-    expect(fn () => $factory->fromSearch(str_repeat('a', 256), [], 12, 'time'))
-        ->toThrow(\Illuminate\Validation\ValidationException::class);
+        ->and($criteria->radiusKm)->toBe(1000.0)
+        ->and(fn () => $factory->fromSearch(str_repeat('a', 256), [], 12, 'time'))->toThrow(ValidationException::class);
 });

@@ -632,7 +632,7 @@ it('passes the public status filter to typesense institution search', function (
 
     $service->applyPublicSearch(Institution::query(), 'Masjid Biru');
 
-    expect($service->capturedOptions)->toBe([]);
+    expect($service->capturedOptions)->toBeEmpty();
 
     $service->bustPublicSearchCache();
     $service->publicSearchIds('Masjid Biru');
