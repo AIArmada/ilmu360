@@ -4,15 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Api;
 
-use Illuminate\Contracts\Database\Query\Expression;
-use Illuminate\Database\Grammar;
-
 /**
  * Immutable owner-registered SQL fragment with its positional bindings.
  *
  * Public immutable correlated SQL expression for the institution directory.
  */
-final readonly class EventDirectorySqlColumn implements Expression
+final readonly class EventDirectorySqlColumn
 {
     /**
      * @param  list<mixed>  $bindings
@@ -21,9 +18,4 @@ final readonly class EventDirectorySqlColumn implements Expression
         public string $sql,
         public array $bindings,
     ) {}
-
-    public function getValue(Grammar $grammar): string
-    {
-        return $this->sql;
-    }
 }

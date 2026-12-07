@@ -364,7 +364,7 @@ final readonly class SpatialAddressQuery
                 ->whereNotNull('nearby_addresses.location')
                 ->whereRaw(SpatialAddressSql::postgisWithin('nearby_addresses'), [$lng, $lat, $radiusKm * 1000.0])
                 ->select('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type')
-                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography)) / 1000.0 as distance_km', [$lng, $lat])
+                ->selectRaw('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false)) / 1000.0 as distance_km', [$lng, $lat])
                 ->groupBy('nearby_addressables.addressable_id', 'nearby_addressables.addressable_type');
 
             $venue = $effectiveVenueSql->getValue($grammar);

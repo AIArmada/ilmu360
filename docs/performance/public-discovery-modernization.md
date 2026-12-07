@@ -325,7 +325,7 @@ Validation order per slice: targeted Pest and browser characterization/regressio
 
 ## 8. Progress ledger
 
-Status is tracked by slice below. No benchmark or infrastructure gate is complete until supported by measured evidence.
+Status is tracked by slice below. No benchmark or infrastructure gate is complete until supported by measured evidence. No redundant or superseded parallel implementations: maintain one authoritative contract per responsibility, while allowing architecturally justified implementations (including PostgreSQL and Typesense). Remove superseded runtime paths when their replacements are complete; resilience fallback between supported engines is not a compatibility layer.
 
 | Work item | Status | Evidence / exit gate |
 | --- | --- | --- |
@@ -401,3 +401,8 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 - User reaffirmed the no-backward-compatibility, no-legacy, no-leftovers, no-backfill requirement. This applies to every slice and any linked Commerce work. The deterministic rank must work for existing IDs without a data update; no insert-only transition. Rebuildable derived search indexes, if eventually justified, are initialized from current authoritative data, never by mutating historical source rows. Do not create a projection merely to retain an older implementation.
 - Audited the current PR diff: old `rememberLastKnownBool`, `upcomingSpeakerPersonIds`, window-total methods and `matching_total` runtime attributes are removed, not aliased. No migration or source-data backfill has been added. The outstanding fuzzy/nearby cutover must remove its superseded runtime path and dependent tests in the same implementation slice; its existing code is still active and W1.2 is not complete.
 - Quality run [2052](https://github.com/AIArmada/ilmu360/actions/runs/47897627156) failed Rector (nullable query builder checks), Pint (extra blank line), PHPStan (untyped SQL predicate) and focused Commerce integration (one overbroad query-shape matcher; 348 passed in that test batch and 314 passed in another). Corrected the typed immutable SQL boundary, nullable checks, formatting and selection query identification. The query test still requires exactly one actual occurrence-page selection and one page hydration, not an allowance for duplicates. No quality suppression, baseline change or test-count relaxation. Reverification pending.
+
+### Implementation update — API boundary and spherical distance
+
+- Quality run [2053](https://github.com/AIArmada/ilmu360/actions/runs/47922516102): Pint, Rector, Commerce namespace and focused integration contracts passed; architecture check failed because the Events API value implemented a Laravel runtime interface. Restored the scalar-only immutable API value and materialize the query Expression at its consuming query boundary. No architecture exemption, suppression or duplicate API.
+- R23: PostGIS radius filters and distance measurements now explicitly use `use_spheroid=false` for both primary-address and event-owner paths, with matching meter/km units. Updated SQL and binding regression assertions. This is not yet the full occurrence-level nearby cutover or indexed KNN proof; existing optional non-PostGIS behavior remains active until the required PG19 extension provisioning gate is established. No data backfill or schema changes.
