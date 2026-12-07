@@ -130,3 +130,9 @@ it('fails closed when the observation store cannot be read', function (): void {
 
     expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
 });
+
+it('does not configure transport retries for discovery search', function (): void {
+    $settings = require config_path('scout.php');
+
+    expect(data_get($settings, 'typesense.client-settings.num_retries'))->toBe(0);
+});

@@ -44,7 +44,7 @@ final readonly class SearchSignal
             'properties' => [
                 'interaction_type' => $hasQuery ? 'search' : 'filter',
                 'surface' => $surface,
-                'query_length' => $hasQuery ? mb_strlen($normalizedQuery) : 0,
+                'query_length' => mb_strlen($normalizedQuery ?? ''),
                 'filter_keys' => array_values(array_map(static fn (string $key): string => $key, array_keys($normalizedFilters))),
                 'result_count' => $resultCount,
                 'zero_results' => $resultCount === null ? null : $resultCount === 0,
