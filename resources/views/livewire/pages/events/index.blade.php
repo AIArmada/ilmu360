@@ -440,7 +440,7 @@
 
     <main class="relative z-10 mx-auto max-w-7xl px-5 pt-10 pb-20 sm:px-6 lg:px-8 lg:pt-12">
         <form wire:submit.prevent class="space-y-5">
-            @include('partials.event-filter-panel', ['showNearbyButton' => true])
+            @include('partials.event-filter-panel')
 
             <section class="min-w-0">
                 @if($hasActiveFilters)

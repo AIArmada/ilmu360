@@ -10,10 +10,7 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
 use AIArmada\References\Enums\ReferenceType;
-use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
-use App\Features\Events\EntryPoints\Livewire\Components\EventFilters;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
@@ -23,7 +20,6 @@ use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Models\Reference;
 use App\Models\User;
-use App\Platform\Location\VisitorCountryResolver;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
@@ -71,87 +67,38 @@ it('shows the register call to action on the homepage only to guests', function 
         ->assertDontSee('Daftar Sekarang');
 });
 
-it('keeps Hari ini all-day and applies both evening prayer filters to Malam Ini', function () {
-    Carbon::setTestNow(Carbon::create(2026, 4, 16, 10, 0, 0, 'UTC'));
-    $todayRange = ['starts_after' => '2026-04-16', 'starts_before' => '2026-04-16', 'time_scope' => 'all'];
-    $tomorrowRange = ['starts_after' => '2026-04-17', 'starts_before' => '2026-04-17', 'time_scope' => 'all'];
-    $filters = Livewire::test(EventFilters::class, [
-        'quickFilterRanges' => [
-            'today' => $todayRange,
-            'malam_ini' => $todayRange,
-            'tomorrow' => $tomorrowRange,
-        ],
-    ]);
-
-    try {
-        $filters->call('applyHomeQuickFilter', 'today')
-            ->assertSet('filterData.date_shortcut', 'today')
-            ->assertSet('filterData.timing_mode', null)
-            ->assertSet('filterData.prayer_time', [])
-            ->assertSet('selectedHomeQuickFilter', 'today');
-        expect($filters->instance()->activeHomeQuickFilters())->toContain('today');
-
-        $filters->call('applyHomeQuickFilter', 'malam_ini')
-            ->assertSet('selectedHomeQuickFilter', 'malam_ini')
-            ->assertSet('filterData.timing_mode', TimingMode::PrayerRelative->value)
-            ->assertSet('filterData.prayer_time', [
-                EventPrayerTime::SelepasMaghrib->value,
-                EventPrayerTime::SelepasIsyak->value,
-            ]);
-        expect($filters->instance()->activeHomeQuickFilters())->toContain('malam_ini');
-
-        $filters->call('applyHomeQuickFilter', 'today')
-            ->assertSet('filterData.date_shortcut', 'today')
-            ->assertSet('filterData.timing_mode', null)
-            ->assertSet('filterData.prayer_time', []);
-        expect($filters->instance()->activeHomeQuickFilters())
-            ->toContain('today')
-            ->not->toContain('malam_ini');
-
-        $filters->call('applyHomeQuickFilter', 'malam_ini')
-            ->call('applyHomeQuickFilter', 'tomorrow')
-            ->assertSet('filterData.date_shortcut', 'tomorrow')
-            ->assertSet('filterData.timing_mode', null)
-            ->assertSet('filterData.prayer_time', []);
-        expect($filters->instance()->activeHomeQuickFilters())->toContain('tomorrow');
-    } finally {
-        Carbon::setTestNow();
-    }
-});
-
-it('connects all seven homepage date intervals to the detailed event filter state', function () {
-    Carbon::setTestNow(Carbon::create(2026, 4, 16, 10, 0, 0, 'UTC'));
-    $quickFilterRanges = [
-        'today' => ['starts_after' => '2026-04-16', 'starts_before' => '2026-04-16', 'time_scope' => 'all'],
-        'tomorrow' => ['starts_after' => '2026-04-17', 'starts_before' => '2026-04-17', 'time_scope' => 'all'],
-        'this_week' => ['starts_after' => '2026-04-13', 'starts_before' => '2026-04-19', 'time_scope' => 'all'],
-        'weekend' => ['starts_after' => '2026-04-18', 'starts_before' => '2026-04-19', 'time_scope' => 'all'],
-        'this_month' => ['starts_after' => '2026-04-01', 'starts_before' => '2026-04-30', 'time_scope' => 'all'],
-        'next_week' => ['starts_after' => '2026-04-20', 'starts_before' => '2026-04-26', 'time_scope' => 'all'],
-        'next_month' => ['starts_after' => '2026-05-01', 'starts_before' => '2026-05-31', 'time_scope' => 'all'],
+it('links every homepage interval to canonical event search parameters with evening prayer filters only for Malam Ini', function (): void {
+    $this->travelTo(Carbon::parse('2026-04-16 10:00:00', 'UTC'));
+    config(['app.default_user_timezone' => 'UTC']);
+    $ranges = Livewire::test('pages.home')->instance()->eventDateLinks();
+    $expected = [
+        'today' => ['2026-04-16', '2026-04-16'],
+        'tomorrow' => ['2026-04-17', '2026-04-17'],
+        'this_week' => ['2026-04-13', '2026-04-19'],
+        'weekend' => ['2026-04-18', '2026-04-19'],
+        'this_month' => ['2026-04-01', '2026-04-30'],
+        'next_week' => ['2026-04-20', '2026-04-26'],
+        'next_month' => ['2026-05-01', '2026-05-31'],
+        'malam_ini' => ['2026-04-16', '2026-04-16'],
     ];
-    $dateShortcuts = [
-        'today' => 'today',
-        'tomorrow' => 'tomorrow',
-        'this_week' => 'this_week',
-        'weekend' => 'this_weekend',
-        'this_month' => 'this_month',
-        'next_week' => 'next_week',
-        'next_month' => 'next_month',
-    ];
-    try {
-        $filters = Livewire::test(EventFilters::class, ['quickFilterRanges' => $quickFilterRanges]);
+    $response = $this->get('/')->assertOk();
 
-        foreach ($quickFilterRanges as $quickFilterKey => $quickFilterRange) {
-            $filters->call('applyHomeQuickFilter', $quickFilterKey)
-                ->assertSet('selectedHomeQuickFilter', $quickFilterKey)
-                ->assertSet('filterData.date_shortcut', $dateShortcuts[$quickFilterKey])
-                ->assertSet('filterData.time_scope', 'all');
-            expect($filters->instance()->activeHomeQuickFilters())->toContain($quickFilterKey);
-        }
-    } finally {
-        Carbon::setTestNow();
+    foreach ($expected as $key => [$start, $end]) {
+        expect($ranges[$key]['starts_after'])->toBe($start)
+            ->and($ranges[$key]['starts_before'])->toBe($end)
+            ->and($ranges[$key]['time_scope'])->toBe('all');
+
+        $response->assertSee(e(route('events.index', [...$ranges[$key], 'filters_panel' => 'closed'])), false);
     }
+
+    expect($ranges['today'])->not->toHaveKey('prayer_time')
+        ->and($ranges['malam_ini']['timing_mode'])->toBe(TimingMode::PrayerRelative->value)
+        ->and($ranges['malam_ini']['prayer_time'])->toBe([
+            EventPrayerTime::SelepasMaghrib->value,
+            EventPrayerTime::SelepasIsyak->value,
+        ]);
+    $response->assertDontSee('components.event-filters', false)
+        ->assertSee('maxlength="255"', false);
 });
 
 it('loads the stats component', function () {
@@ -444,118 +391,11 @@ it('redirects guests to login when saving from featured homepage cards', functio
     ]);
 });
 
-it('applies homepage filter defaults for Malaysian visitors', function () {
-    ensureTestMalaysiaCountry();
-    app(VisitorCountryResolver::class)->forget();
-
-    $filters = Livewire::test(EventFilters::class)
-        ->assertSet('event_format', [])
-        ->assertSet('filterData.event_format', [])
-        ->assertSet('language_codes', ['ms'])
-        ->assertSet('filterData.language_codes', ['ms'])
-        ->assertSet('gender', EventGenderRestriction::All->value)
-        ->assertSet('filterData.gender', EventGenderRestriction::All->value)
-        ->assertSet('age_group', [EventAgeGroup::AllAges->value])
-        ->assertSet('filterData.age_group', [EventAgeGroup::AllAges->value])
-        ->assertSet('children_allowed', true)
-        ->assertSet('filterData.children_allowed', '1')
-        ->assertSet('is_muslim_only', false)
-        ->assertSet('filterData.is_muslim_only', '0')
-        ->assertSet('filtersPanelOpen', false);
-
-    expect($filters->instance()->activeFilterCount())->toBe(0);
-});
-
-it('leaves the language filter unrestricted for visitors outside Malaysia', function () {
-    ensureTestAddressCountry('ID', 'Indonesia', 'IDN', ['Asia/Jakarta'], '62');
-    config()->set('location.default_country_code', 'ID');
-    app(VisitorCountryResolver::class)->forget();
-
-    Livewire::test(EventFilters::class)
-        ->assertSet('language_codes', [])
-        ->assertSet('filterData.language_codes', [])
-        ->assertSet('event_format', [])
-        ->assertSet('gender', EventGenderRestriction::All->value)
-        ->assertSet('age_group', [EventAgeGroup::AllAges->value])
-        ->assertSet('children_allowed', true)
-        ->assertSet('is_muslim_only', false);
-});
-
-it('keeps explicit filter values over homepage defaults', function () {
-    ensureTestMalaysiaCountry();
-    app(VisitorCountryResolver::class)->forget();
-
-    Livewire::withQueryParams([
-        'event_format' => [EventFormat::InPerson->value],
-        'language_codes' => ['en'],
-        'gender' => EventGenderRestriction::MenOnly->value,
-        'age_group' => [EventAgeGroup::Youth->value],
-        'children_allowed' => '0',
-        'is_muslim_only' => '1',
-    ])->test(EventFilters::class)
-        ->assertSet('event_format', [EventFormat::InPerson->value])
-        ->assertSet('filterData.event_format', [EventFormat::InPerson->value])
-        ->assertSet('language_codes', ['en'])
-        ->assertSet('filterData.language_codes', ['en'])
-        ->assertSet('gender', EventGenderRestriction::MenOnly->value)
-        ->assertSet('filterData.gender', EventGenderRestriction::MenOnly->value)
-        ->assertSet('age_group', [EventAgeGroup::Youth->value])
-        ->assertSet('filterData.age_group', [EventAgeGroup::Youth->value])
-        ->assertSet('children_allowed', false)
-        ->assertSet('is_muslim_only', true)
-        ->assertSet('filtersPanelOpen', true);
-});
-
-it('counts only deviations from the homepage defaults as active filters', function () {
-    ensureTestMalaysiaCountry();
-    app(VisitorCountryResolver::class)->forget();
-
-    $filters = Livewire::test(EventFilters::class);
-
-    expect($filters->instance()->activeFilterCount())->toBe(0);
-
-    $filters->set('filterData.gender', EventGenderRestriction::WomenOnly->value);
-
-    expect($filters->instance()->activeFilterCount())->toBe(1);
-
-    $filters->set('filterData.gender', EventGenderRestriction::All->value);
-
-    expect($filters->instance()->activeFilterCount())->toBe(0);
-});
-
-it('resets filters to empty and restores the landed country', function () {
-    $malaysia = ensureTestMalaysiaCountry();
-    $indonesia = ensureTestAddressCountry('ID', 'Indonesia', 'IDN', ['Asia/Jakarta'], '62');
-    app(VisitorCountryResolver::class)->forget();
-
-    $filters = Livewire::withQueryParams(['gender' => EventGenderRestriction::MenOnly->value])
-        ->test(EventFilters::class)
-        ->assertSet('filtersPanelOpen', true)
-        ->assertSet('country_id', $malaysia->id)
-        ->set('filterData.country_id', $indonesia->id)
-        ->set('filterData.event_format', [EventFormat::Online->value])
-        ->set('filterData.children_allowed', '0')
-        ->call('clearAllFilters')
-        ->assertSet('filtersPanelOpen', true)
-        ->assertSet('country_id', $malaysia->id)
-        ->assertSet('filterData.country_id', $malaysia->id)
-        ->assertSet('state_id', null)
-        ->assertSet('filterData.state_id', null)
-        ->assertSet('area_assignments', [])
-        ->assertSet('language_codes', [])
-        ->assertSet('filterData.language_codes', [])
-        ->assertSet('gender', null)
-        ->assertSet('filterData.gender', null)
-        ->assertSet('age_group', [])
-        ->assertSet('filterData.age_group', [])
-        ->assertSet('children_allowed', null)
-        ->assertSet('filterData.children_allowed', null)
-        ->assertSet('is_muslim_only', null)
-        ->assertSet('filterData.is_muslim_only', null)
-        ->assertSet('event_format', [])
-        ->assertSet('filterData.event_format', []);
-
-    expect($filters->instance()->activeFilterCount())->toBe(0);
+it('links advanced homepage filtering to the canonical listing rather than mounting a second filter form', function (): void {
+    $this->get('/')
+        ->assertOk()
+        ->assertSee('/majlis?filters_panel=open', false)
+        ->assertDontSee('components.event-filters', false);
 });
 
 it('shows upcoming occurrence and session cards with their own links, times and locations', function (): void {

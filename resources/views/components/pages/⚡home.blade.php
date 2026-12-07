@@ -1,6 +1,8 @@
 <?php
 
 use App\Features\Events\Api\Enums\EventFormat;
+use App\Features\Events\Api\Enums\TimingMode;
+use App\Features\Prayer\Api\EventPrayerTime;
 
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
@@ -243,7 +245,11 @@ new
 
             return [
                 'today' => $this->dateRangeEventIndexQuery($today, $today),
-                'malam_ini' => $this->dateRangeEventIndexQuery($today, $today),
+                'malam_ini' => [
+                    ...$this->dateRangeEventIndexQuery($today, $today),
+                    'timing_mode' => TimingMode::PrayerRelative->value,
+                    'prayer_time' => [EventPrayerTime::SelepasMaghrib->value, EventPrayerTime::SelepasIsyak->value],
+                ],
                 'tomorrow' => $this->dateRangeEventIndexQuery($today->copy()->addDay(), $today->copy()->addDay()),
                 'this_week' => $this->dateRangeEventIndexQuery($today->copy()->startOfWeek(), $today->copy()->endOfWeek()),
                 'weekend' => $this->dateRangeEventIndexQuery($weekendStart, $weekendEnd),
@@ -293,7 +299,6 @@ new
     class="bg-[#f8f7f1] text-[#102c25]"
     x-data="{
         searchType: 'majlis',
-        activeQuickFilters: [],
         searchTargets: {
             majlis: @js(route('events.index')),
             institusi: @js(route('institutions.index')),
@@ -304,12 +309,31 @@ new
             institusi: @js(__('Cari institusi...')),
             penceramah: @js(__('Cari penceramah...')),
         },
-        selectHomeQuickFilter({ quickFilterKey }) {
-            this.activeQuickFilters = [quickFilterKey];
-            this.$dispatch('home-quick-filter-selected', { quickFilterKey });
+        locating: false,
+        locationNotice: '',
+        locate() {
+            if (this.locating) return;
+            if (!navigator.geolocation) {
+                this.locationNotice = @js(__('Geolocation is not supported by your browser.'));
+                return;
+            }
+            this.locating = true;
+            this.locationNotice = '';
+            navigator.geolocation.getCurrentPosition(position => {
+                const target = new URL(this.searchTargets.majlis);
+                target.searchParams.set('lat', String(position.coords.latitude));
+                target.searchParams.set('lng', String(position.coords.longitude));
+                target.searchParams.set('radius_km', '15');
+                target.searchParams.set('sort', 'distance');
+                target.searchParams.set('filters_panel', 'closed');
+                document.cookie = @js(\App\Platform\Location\PublicGeolocationPermission::COOKIE_NAME) + '=1; path=/; max-age=31536000; SameSite=Lax';
+                window.location.assign(target.href);
+            }, () => {
+                this.locating = false;
+                this.locationNotice = @js(__('Unable to get your location. Please enable location services.'));
+            }, {timeout: 10000});
         },
     }"
-    x-on:home-quick-filter-state-updated.window="activeQuickFilters = $event.detail.activeQuickFilters ?? []"
 >
     {{-- Hero --}}
     <section class="relative isolate min-h-[43rem] overflow-hidden bg-[#09251c] sm:min-h-[48rem] lg:min-h-[43rem]">
@@ -359,10 +383,10 @@ new
                     </div>
                 </fieldset>
 
-                <form x-bind:action="searchTargets[searchType]" method="GET" class="mt-4 max-w-3xl rounded-2xl border border-white/40 bg-white p-1.5 shadow-2xl shadow-black/30 sm:flex sm:items-center" data-signal-submit-event="search.submitted" data-signal-category="search" data-signal-component="home_hero" data-signal-control="hero_search">
+                <form action="{{ route('events.index') }}" x-bind:action="searchTargets[searchType]" method="GET" class="mt-4 max-w-3xl rounded-2xl border border-white/40 bg-white p-1.5 shadow-2xl shadow-black/30 sm:flex sm:items-center" data-signal-submit-event="search.submitted" data-signal-category="search" data-signal-component="home_hero" data-signal-control="hero_search">
                     <label class="flex min-h-12 flex-1 items-center gap-3 rounded-xl px-3 text-sm text-[#667b7a] sm:px-4">
                         <svg class="h-5 w-5 shrink-0 text-[#174f46]" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><circle cx="11" cy="11" r="6.75" stroke-width="1.8"/><path stroke-linecap="round" stroke-width="1.8" d="m16 16 4.5 4.5"/></svg>
-                        <input type="search" name="search" x-bind:placeholder="searchPlaceholders[searchType]" aria-label="{{ __('Carian') }}" class="min-w-0 flex-1 border-0 bg-transparent text-sm text-[#153c35] outline-none placeholder:text-[#8c9a97] focus:ring-0">
+                        <input type="search" name="search" maxlength="255" placeholder="{{ __('Cari majlis...') }}" x-bind:placeholder="searchPlaceholders[searchType]" aria-label="{{ __('Carian') }}" class="min-w-0 flex-1 border-0 bg-transparent text-sm text-[#153c35] outline-none placeholder:text-[#8c9a97] focus:ring-0">
                     </label>
                     <button type="submit" class="mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#087f59] px-7 text-sm font-bold text-white transition hover:bg-[#056747] sm:mt-0 sm:w-auto">{{ __('Cari') }}<span aria-hidden="true">→</span></button>
                 </form>
@@ -373,20 +397,18 @@ new
                     :aria-hidden="searchType === 'majlis' ? null : 'true'"
                 >
                     @foreach($quickFilters as $filter)
-                        <button
-                            type="button"
+                        <a
+                            href="{{ route('events.index', [...$eventDateLinks[$filter['key']], 'filters_panel' => 'closed']) }}"
+                            wire:navigate
                             :tabindex="searchType === 'majlis' ? 0 : -1"
-                            x-on:click="selectHomeQuickFilter({ quickFilterKey: @js($filter['key']) })"
-                            :class="activeQuickFilters.includes(@js($filter['key'])) ? 'border-[#e7bb57] bg-[#e7bb57] text-[#183128]' : 'border-white/25 bg-black/20 text-white/90 hover:border-[#e7bb57] hover:bg-[#e7bb57] hover:text-[#183128]'"
-                            :aria-pressed="activeQuickFilters.includes(@js($filter['key']))"
                             data-signal-event="filter.quick_selected"
                             data-signal-category="filter"
                             data-signal-component="home_hero"
                             data-signal-control="{{ $filter['key'] }}"
-                            class="inline-flex items-center rounded-full border px-3.5 py-2 text-xs font-semibold backdrop-blur-sm transition"
+                            class="inline-flex items-center rounded-full border border-white/25 bg-black/20 px-3.5 py-2 text-xs font-semibold text-white/90 backdrop-blur-sm transition hover:border-[#e7bb57] hover:bg-[#e7bb57] hover:text-[#183128] focus-visible:ring-2 focus-visible:ring-[#e7bb57]"
                         >
                             {{ $filter['label'] }}
-                        </button>
+                        </a>
                     @endforeach
                 </div>
             </div>
@@ -401,9 +423,30 @@ new
     >
         <div class="overflow-hidden">
             <section class="relative z-20 mx-auto max-w-[120rem] px-5 pt-8 sm:px-8 sm:pt-10 lg:px-14 xl:px-16">
-                <livewire:components.event-filters :quick-filter-ranges="$eventDateLinks" :show-nearby-button="true" :show-saved-filter="true"
-                    :going-filter-url="route('events.index', ['going_only' => 1, 'filters_panel' => 'closed'])"
-                    :saved-filter-url="route('events.index', ['saved_only' => 1, 'filters_panel' => 'closed'])" />
+                <div class="flex flex-wrap items-center justify-end gap-3">
+                    <button type="button" x-on:click="locate()" x-bind:disabled="locating"
+                        data-testid="near-me-button" data-signal-event="search.nearby_requested"
+                        data-signal-category="search" data-signal-component="home_filters" data-signal-control="near_me"
+                        class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 text-sm font-bold text-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-700 disabled:opacity-60">
+                        <flux:icon.map-pin class="size-4" />
+                        <span x-text="locating ? @js(__('Locating...')) : @js(__('Dekat saya'))">{{ __('Dekat saya') }}</span>
+                    </button>
+                    @auth
+                        <a href="{{ route('events.index', ['going_only' => 1, 'filters_panel' => 'closed']) }}" wire:navigate data-going-filter
+                            class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:ring-2 focus-visible:ring-emerald-700">
+                            <flux:icon.calendar-days class="size-4" /> {{ __('Akan Hadir') }}
+                        </a>
+                        <a href="{{ route('events.index', ['saved_only' => 1, 'filters_panel' => 'closed']) }}" wire:navigate data-saved-filter
+                            class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 focus-visible:ring-2 focus-visible:ring-amber-700">
+                            <flux:icon.bookmark class="size-4" /> {{ __('Saved') }}
+                        </a>
+                    @endauth
+                    <a href="{{ route('events.index', ['filters_panel' => 'open']) }}" wire:navigate
+                        class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-700">
+                        {{ __('Carian Majlis') }}
+                    </a>
+                </div>
+                <p role="status" x-show="locationNotice" x-text="locationNotice" class="mt-3 text-sm text-amber-800"></p>
             </section>
         </div>
     </div>
