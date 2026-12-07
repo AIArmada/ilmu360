@@ -1257,15 +1257,16 @@ final readonly class AffiliatesShareTrackingService implements ShareTrackingCont
         // never adopted, and code/name/description prefixes are never read.
         $config = OwnerScopeConfigFactory::forModelClass(Affiliate::class);
 
-        return Affiliate::query()
+        $affiliate = Affiliate::query()
             ->where($config->ownerTypeColumn, $user->getMorphClass())
             ->where($config->ownerIdColumn, $user->getKey())
-            ->get()
-            ->first(fn (Affiliate $affiliate): bool => ShareTrackingProfile::isMarkedMemberForOwner(
-                $affiliate,
-                $user->getMorphClass(),
-                (string) $user->getKey(),
-            ));
+            ->whereJsonContains('metadata', ShareTrackingProfile::memberMetadata())
+            ->orderBy('id')
+            ->first();
+
+        return ShareTrackingProfile::isMarkedMemberForOwner($affiliate, $user->getMorphClass(), (string) $user->getKey())
+            ? $affiliate
+            : null;
     }
 
     /**
