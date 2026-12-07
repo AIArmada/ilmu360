@@ -51,6 +51,7 @@ use App\Platform\Media\AuditedMediaObserver;
 use App\Platform\Routing\PublicSlugRegistry;
 use App\Platform\Search\CachedSearchHealthCheck;
 use App\Platform\Search\Commands\RefreshSearchHealthCommand;
+use App\Platform\Search\Commands\VerifyDiscoveryDatabaseCommand;
 use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchEngineResolver;
@@ -153,6 +154,7 @@ final class PlatformServiceProvider extends ServiceProvider
                 BustDiscoveryCacheCommand::class,
                 DiscoveryCacheStatusCommand::class,
                 RefreshSearchHealthCommand::class,
+                VerifyDiscoveryDatabaseCommand::class,
             ]);
             $this->optimizes(optimize: 'platform:cache', clear: 'platform:clear', key: 'platform');
         }

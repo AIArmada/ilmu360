@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 return [
+    'performance_logging' => (bool) env('DISCOVERY_PERFORMANCE_LOGGING', false),
+
     'cache' => [
         'store' => env('DISCOVERY_CACHE_STORE'),
         'enabled' => (bool) env('DISCOVERY_CACHE_ENABLED', true),

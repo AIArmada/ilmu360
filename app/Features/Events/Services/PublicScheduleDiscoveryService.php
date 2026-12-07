@@ -20,6 +20,7 @@ use App\Features\Events\Policies\PublicSchedulePolicy;
 use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Support\PublicScheduleLeaf as PublicScheduleLeafValue;
 use App\Features\Events\Support\VenueAddressResolver;
+use App\Platform\Search\DiscoveryPerformance;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -55,10 +56,21 @@ final readonly class PublicScheduleDiscoveryService
         $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $latitude, $longitude, $radiusKm);
 
         $currentPage = $criteria->page;
+        $selectionStarted = hrtime(true);
         $pageResult = $this->paginateSchedulePageWithOptionalCache($criteria, $currentPage, $criteria->perPage, $criteria->sort);
+        $hydrationStarted = hrtime(true);
+        $items = $this->hydrateSelectedOccurrences($pageResult['rows']);
+
+        DiscoveryPerformance::schedule(
+            ($hydrationStarted - $selectionStarted) / 1_000_000,
+            (hrtime(true) - $hydrationStarted) / 1_000_000,
+            count($pageResult['rows']),
+            $items->count(),
+            $pageResult['total'] === 0,
+        );
 
         return new Paginator(
-            items: $this->hydrateSelectedOccurrences($pageResult['rows']),
+            items: $items,
             total: $pageResult['total'],
             perPage: $criteria->perPage,
             currentPage: $currentPage,

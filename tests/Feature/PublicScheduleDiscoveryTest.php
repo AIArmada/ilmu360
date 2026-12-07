@@ -30,6 +30,7 @@ use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
+use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 
@@ -845,4 +846,33 @@ it('ranks direct title matches before related occurrence matches and chronologic
     expect($ranked['total'])->toBe(2)
         ->and(array_column($ranked['rows'], 'event_id'))->toBe([(string) $later->getKey()])
         ->and(array_column($chronological['rows'], 'event_id'))->toBe([(string) $earlier->getKey()]);
+});
+
+it('records bounded performance metrics without exposing public search terms', function (): void {
+    config()->set('discovery.performance_logging', true);
+
+    Event::factory()->create([
+        'title' => 'Private Search Term Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    Log::spy();
+
+    $result = app(PublicScheduleDiscoveryService::class)->search('Private Search Term Fixture', ['time_scope' => 'all']);
+
+    expect($result->total())->toBe(1);
+
+    Log::shouldHaveReceived('info')->with('Discovery schedule performance', Mockery::on(static function (array $context): bool {
+        return array_keys($context) === ['surface', 'engine', 'selection_ms', 'hydration_ms', 'selected_count', 'hydrated_count', 'zero_results']
+            && $context['surface'] === 'majlis'
+            && $context['engine'] === 'postgresql'
+            && $context['selection_ms'] >= 0
+            && $context['hydration_ms'] >= 0
+            && $context['selected_count'] === 1
+            && $context['hydrated_count'] === 1
+            && $context['zero_results'] === false;
+    }))->once();
 });
