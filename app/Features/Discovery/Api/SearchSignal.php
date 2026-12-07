@@ -44,10 +44,10 @@ final readonly class SearchSignal
             'properties' => [
                 'interaction_type' => $hasQuery ? 'search' : 'filter',
                 'surface' => $surface,
-                'query' => $normalizedQuery,
+                'query_length' => $hasQuery ? mb_strlen($normalizedQuery) : 0,
                 'filter_keys' => array_values(array_map(static fn (string $key): string => $key, array_keys($normalizedFilters))),
-                'filters' => $normalizedFilters,
                 'result_count' => $resultCount,
+                'zero_results' => $resultCount === null ? null : $resultCount === 0,
                 'saved_search_id' => $savedSearchId,
             ],
         ];
