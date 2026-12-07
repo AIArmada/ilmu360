@@ -20,7 +20,9 @@ final readonly class SyncEventProjectionsAction implements EventProjections
 
     public function __construct(private SyncEventScopeContentAction $content) {}
 
-    /** @param array<string, string|null> $writes */
+    /**
+     * @param  array<string, string|null>  $writes
+     */
     public function syncLinks(string $eventId, array $writes): void
     {
         $links = [];
@@ -39,8 +41,8 @@ final readonly class SyncEventProjectionsAction implements EventProjections
     }
 
     /**
-     * @param array<string, mixed> $audienceWrites
-     * @param array<string, mixed> $profileWrites
+     * @param  array<string, mixed>  $audienceWrites
+     * @param  array<string, mixed>  $profileWrites
      */
     public function syncAudiences(string $eventId, array $audienceWrites, array $profileWrites): void
     {

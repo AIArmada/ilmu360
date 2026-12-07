@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Submission;
 
 use AIArmada\Events\Data\EventFormat;
-use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Data\EventTimeExpressionWrite;
+use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
