@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Authoring;
 
+use AIArmada\Events\Features\Catalog\Api\CatalogApi;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
@@ -12,7 +13,6 @@ use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -25,6 +25,7 @@ class SyncEventClassificationsAction
     public function __construct(
         private readonly PackageSyncEventClassificationsAction $synchronizer,
         private readonly EventCategoryCatalog $categoryCatalog,
+        private readonly CatalogApi $catalog,
     ) {}
 
     /**
@@ -39,7 +40,9 @@ class SyncEventClassificationsAction
      */
     public function handle(PackageEvent|EventOccurrence|EventSession $scope, array $validated): int
     {
-        return DB::transaction(function () use ($scope, $validated): int {
+        return $scope->getConnection()->transaction(function () use ($scope, $validated): int {
+            $eventId = $scope instanceof PackageEvent ? (string) $scope->getKey() : (string) $scope->event_id;
+            $this->catalog->lockEvent($eventId);
             $scope = $scope->newQuery()->whereKey($scope->getKey())->lockForUpdate()->firstOrFail();
 
             return $this->syncLocked($scope, $validated);
