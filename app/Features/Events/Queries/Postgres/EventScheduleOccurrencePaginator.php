@@ -170,7 +170,7 @@ final readonly class EventScheduleOccurrencePaginator
 
         if ($sort === 'relevance' && $normalizedQuery !== null) {
             if ($fuzzy) {
-                $occurrenceQuery->orderByRaw('word_similarity(?, lower(ev.title)) desc', [StringSimilarity::normalize($normalizedQuery)]);
+                $occurrenceQuery->orderByRaw('strict_word_similarity(?, lower(ev.title)) desc', [StringSimilarity::normalize($normalizedQuery)]);
             } else {
                 $occurrenceQuery->orderByRaw(
                     "CASE WHEN {$titleExpression} ILIKE ? THEN 0 WHEN ev.title ILIKE ? THEN 1 ELSE 2 END",

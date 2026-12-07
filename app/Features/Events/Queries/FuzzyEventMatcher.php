@@ -16,7 +16,7 @@ final readonly class FuzzyEventMatcher
     public function constrain(EventBuilder $query, string $normalizedSearch): void
     {
         $query->whereRaw(
-            'word_similarity(?, lower(events.title)) >= ?',
+            'strict_word_similarity(?, lower(events.title)) >= ?',
             [$normalizedSearch, $this->fuzzyMatcher->pgTrgmThreshold()],
         );
     }
@@ -24,7 +24,7 @@ final readonly class FuzzyEventMatcher
     public function order(EventBuilder $query, string $normalizedSearch): void
     {
         $query
-            ->orderByRaw('word_similarity(?, lower(events.title)) desc', [$normalizedSearch])
+            ->orderByRaw('strict_word_similarity(?, lower(events.title)) desc', [$normalizedSearch])
             ->orderByRaw('similarity(?, lower(events.title)) desc', [$normalizedSearch])
             ->orderByRaw('length(events.title)')
             ->orderBy('events.title')

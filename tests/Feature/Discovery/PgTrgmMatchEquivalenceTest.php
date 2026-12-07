@@ -36,3 +36,19 @@ it('preserves trigram threshold boundaries and match direction on PostgreSQL', f
         }
     }
 });
+
+it('keeps event typo matches on word boundaries without admitting unrelated title prefixes', function (): void {
+    $connection = DB::connection();
+
+    foreach ([
+        ['tarmizi', 'Kuliah Tauhid', false],
+        ['ahmda', 'Kuliah Ahmad', true],
+        ['melawti', 'Kuliah Maghrib Melawati', true],
+        ['samdax', 'Samadx Alpha 1', true],
+    ] as [$search, $title, $expected]) {
+        $row = $connection->selectOne('select strict_word_similarity(?, lower(cast(? as text))) >= ? as matches', [$search, $title, 0.25]);
+
+        expect($row)->not->toBeNull()
+            ->and($row->matches)->toBe($expected);
+    }
+});
