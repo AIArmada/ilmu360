@@ -26,6 +26,7 @@ use AIArmada\Orders\Models\OrderItem;
 use AIArmada\Orders\States\Processing;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
 use App\Features\Events\Api\TicketAffiliateCommissions;
+use App\Features\Events\Api\TicketAffiliateReversals;
 use App\Features\Events\EntryPoints\Checkout\RecordTicketAffiliateCommissionsStep;
 use App\Features\Events\Models\Event;
 use App\Features\Events\States\EventStatus\Approved as EventApproved;
@@ -504,3 +505,29 @@ it('does not record a commission for a registration cancelled before checkout co
     expect($recorded)->toBe([(string) $second->getKey()])
         ->and(AffiliateConversion::query()->where('affiliate_id', $fixture['affiliate']->getKey())->sole()->subject_id)->toBe((string) $second->getKey());
 });
+
+it('rejects a ticket conversion with inconsistent subject provenance', function (string $field, string $value): void {
+    $fixture = seedTicketAffiliateCommissionCheckout();
+    $registrationIds = array_map(static fn (Registration $registration): string => (string) $registration->getKey(), $fixture['registrations']);
+    expect(app(TicketAffiliateCommissions::class)->recordForCheckout((string) $fixture['session']->getKey(), $registrationIds))->toHaveCount(2);
+
+    $reference = 'ticket:'.$fixture['order']->getKey().':registration:'.$registrationIds[0];
+    $conversion = AffiliateConversion::query()->where('external_reference', $reference)->sole();
+    $original = $conversion->getAttribute($field);
+    $conversion->forceFill([$field => $value])->save();
+
+    $reversals = app(TicketAffiliateReversals::class);
+
+    expect($reversals->reverse($registrationIds[0], 'Invalid conversion provenance'))->toBeNull()
+        ->and($conversion->refresh()->status)->not->toBeInstanceOf(ReversedConversion::class)
+        ->and(AffiliateConversion::query()->where('parent_conversion_id', $conversion->getKey())->count())->toBe(0);
+
+    $conversion->forceFill([$field => $original])->save();
+
+    expect($reversals->reverse($registrationIds[0], 'Verified conversion provenance'))->not->toBeNull()
+        ->and($conversion->refresh()->status)->toBeInstanceOf(ReversedConversion::class);
+})->with([
+    'wrong subject type' => ['subject_type', User::class],
+    'wrong subject key' => ['subject_key', 'wrong-registration-key'],
+    'wrong source reference' => ['source_ref', 'wrong-ticket-reference'],
+]);
