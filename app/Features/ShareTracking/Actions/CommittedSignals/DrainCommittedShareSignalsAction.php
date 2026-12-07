@@ -52,9 +52,9 @@ use Throwable;
  * This action owns ONLY its event name and its cursor row. It never
  * touches share effect receipts (the generic dispatcher's domain).
  */
-final class DrainCommittedShareSignalsAction implements CommittedShareSignals
+final readonly class DrainCommittedShareSignalsAction implements CommittedShareSignals
 {
-    public function __construct(private readonly ResolveCommittedShareProperty $property) {}
+    public function __construct(private ResolveCommittedShareProperty $property) {}
 
     /**
      * @return array{processed: int, projected: int, failed: int}
