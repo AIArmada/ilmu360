@@ -360,14 +360,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
     {
         $limit = $this->engineResolver->resultLimit();
 
-        if ($this->engineResolver->activeDriver() === 'database') {
-            return array_values(Institution::search($search)
-                ->get()
-                ->pluck('id')
-                ->map(static fn (mixed $id): string => (string) $id)
-                ->all());
-        }
-
         $scoutOptions = $this->engineResolver->usesTypesense()
             ? [
                 'query_by' => 'display_name,name,nicknames,search_text',

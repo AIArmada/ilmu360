@@ -43,6 +43,10 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
 
         $driver = $this->activeDriver();
 
+        if ($driver !== strtolower(trim((string) config('scout.driver')))) {
+            return false;
+        }
+
         if ($driver === 'typesense') {
             return $this->healthCheck->isAvailable();
         }

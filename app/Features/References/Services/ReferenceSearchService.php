@@ -495,14 +495,6 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
     {
         $limit = $this->engineResolver->resultLimit();
 
-        if ($this->engineResolver->activeDriver() === 'database') {
-            return array_values(Reference::search($search)
-                ->get()
-                ->pluck('id')
-                ->map(static fn (mixed $id): string => (string) $id)
-                ->all());
-        }
-
         $scoutOptions = $this->engineResolver->usesTypesense()
             ? [
                 'query_by' => 'title,authors,search_text',

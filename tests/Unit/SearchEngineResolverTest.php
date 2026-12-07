@@ -69,3 +69,14 @@ it('reads bounded result limit from discovery search config', function (): void 
     config()->set('discovery.search.result_limit', 10);
     expect($resolver->resultLimit())->toBe(50);
 });
+
+it('fails closed when discovery and the actual Scout transport disagree', function (): void {
+    config()->set('discovery.search.driver', 'typesense');
+    config()->set('scout.driver', 'collection');
+
+    $healthCheck = Mockery::mock(SearchHealthCheck::class);
+    $healthCheck->shouldNotReceive('isAvailable');
+    app()->instance(SearchHealthCheck::class, $healthCheck);
+
+    expect(app(SearchEngineResolver::class)->isRemoteEngineAvailable())->toBeFalse();
+});
