@@ -124,7 +124,7 @@ final readonly class PublicScheduleDiscoveryService
             ];
         } catch (Throwable $exception) {
             Log::warning('Default schedule page cache failed, using uncached results', [
-                'error' => $exception->getMessage(),
+                'exception_type' => $exception::class,
             ]);
 
             return $this->scheduleFacts->paginatePublicScheduleOccurrences(
@@ -173,7 +173,7 @@ final readonly class PublicScheduleDiscoveryService
             );
         } catch (Throwable $exception) {
             Log::warning('Homepage featured occurrences cache failed, using uncached results', [
-                'error' => $exception->getMessage(),
+                'exception_type' => $exception::class,
             ]);
 
             $featuredRows = $this->scheduleFacts->homepageFeaturedOccurrences(9);

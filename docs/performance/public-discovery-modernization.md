@@ -352,7 +352,7 @@ Status is tracked by slice below. No benchmark or infrastructure gate is complet
 | Milestone A cutover and cleanup | Pending | PostgreSQL-only full verification, no obsolete paths |
 | W5.1 Provider and five typed collections | Pending | Projection-agnostic contracts, reference coverage |
 | W5.2 Readiness/circuit breaker | Pending | Per-surface freshness, total deadline, shared state |
-| W5.3 Remote routing, pagination and privacy | Pending | R20/R22/R26, fail closed, no private hits/counts |
+| W5.3 Remote routing, pagination and privacy | In progress; CI pending | R20/R22/R26, fail closed, no private hits/counts |
 | W5.4 Capacity, indexing and alias activation | Pending | Partial import recovery, compound load/failure tests |
 | Milestone B activation and cleanup | Pending | Typesense infrastructure ready and authorized; all applicable gates |
 | Commerce companion changes | Pending evidence | Only justified generic changes; coordinated PRs/pins |
@@ -441,3 +441,7 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 ### Implementation update — retained HTTP benchmark harness
 
 - Added `scripts/benchmark-public-discovery.py` and `docs/performance/public-discovery-benchmark.md`. The read-only runner requires an explicit disposable-environment confirmation and a matching fixture count report for the four approved tiers. It measures five browse and search surfaces, typo/Arabic/Jawi queries, pagination, first-pass and concurrent latency, TTFB, response bytes and failures. It is deliberately not a fixture generator or database/browser benchmark; no performance results are asserted. Wave 4 still requires actual normalized-query evidence before selecting a projection. No unproven schema or source-data backfill is introduced.
+
+### Implementation update — conservative event engine routing
+
+- The canonical criteria now treats all explicit structured filters, coordinate requests, non-relevance sorts and empty search text as authoritative-database queries. Only unconstrained text relevance is a candidate for remote acceleration; active owner context also forces the database before consulting engine availability. Removed the old partial filter denylist and its unused helper; updated the previous routing assumptions in tests and added a matrix covering eligibility. Replaced raw exception messages on event search/cache fallback with exception class only to avoid logging query bindings or search terms. Candidate eligibility is not collection readiness or permission to activate Typesense. W5's field-level revalidation, durable publication, shared circuit breaker, exact count and bounded refill remain release blockers, as do the other four surfaces' capability routing.

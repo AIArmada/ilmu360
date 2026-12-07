@@ -158,7 +158,7 @@ class EventSearchService implements EventSearchReader
             });
         } catch (Throwable $exception) {
             Log::warning('Default event search cache failed, using uncached results', [
-                'error' => $exception->getMessage(),
+                'exception_type' => $exception::class,
             ]);
 
             return $this->selection($this->performSearch($criteria));
@@ -303,7 +303,7 @@ class EventSearchService implements EventSearchReader
      */
     private function dispatchDiscoveryReader(EventDiscoveryCriteria $criteria, Closure $callback, string $failureMessage): mixed
     {
-        if ($criteria->requiresDatabaseFiltering) {
+        if ($criteria->requiresDatabaseFiltering || OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
             return $callback($this->readers->database());
         }
 
@@ -311,7 +311,7 @@ class EventSearchService implements EventSearchReader
             try {
                 return $callback($this->readers->typesense());
             } catch (\Exception $e) {
-                Log::warning($failureMessage, ['error' => $e->getMessage()]);
+                Log::warning($failureMessage, ['exception_type' => $e::class]);
             }
         }
 

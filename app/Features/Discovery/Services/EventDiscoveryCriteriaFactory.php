@@ -68,7 +68,11 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             radiusKm: $radiusKm,
             page: max(1, $page ?? Paginator::resolveCurrentPage()),
             perPage: $perPage,
-            requiresDatabaseFiltering: $this->requiresDatabaseFiltering($normalizedFilters),
+            requiresDatabaseFiltering: $normalizedText === null
+                || $sort !== 'relevance'
+                || $normalizedFilters !== []
+                || $latitude !== null
+                || $longitude !== null,
             filters: $normalizedFilters,
         );
     }
@@ -223,30 +227,4 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
         return $date instanceof CarbonImmutable ? $date : ($date?->toImmutable());
     }
 
-    /**
-     * @param  array<string, mixed>  $filters
-     */
-    private function requiresDatabaseFiltering(array $filters): bool
-    {
-        return $this->arrayValue($filters['prayer_time'] ?? null) !== []
-            || array_key_exists('matching_event_id', $filters)
-            || $this->uuidList($filters['saved_event_ids'] ?? null) !== []
-            || $this->uuidList($filters['going_event_ids'] ?? null) !== []
-            || $this->arrayValue($filters['reference_author_search'] ?? null) !== []
-            || $this->normalizeText($filters['person_in_charge_search'] ?? null) !== null
-            || $this->normalizeText($filters['person_name_search'] ?? null) !== null
-            || $this->normalizeText($filters['starts_time_from'] ?? null) !== null
-            || $this->normalizeText($filters['starts_time_until'] ?? null) !== null
-            || filled($filters['venue_id'] ?? null)
-            || $this->spatialAddressQuery->parseBoundingBox($filters['bbox'] ?? null) !== null
-            || $this->spatialAddressQuery->normalizePolygonWkt($filters['polygon'] ?? null) !== null;
-    }
-
-    /**
-     * @return list<mixed>
-     */
-    private function arrayValue(mixed $value): array
-    {
-        return is_array($value) ? array_values($value) : ($value === null ? [] : [$value]);
-    }
 }
