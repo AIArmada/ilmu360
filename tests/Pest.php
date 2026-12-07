@@ -8,8 +8,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressAreaStateLink;
 use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
-use AIArmada\Addressing\Support\AddressingTableResolver;
-use AIArmada\CommerceSupport\Features\ReferenceData\Models\Timezone;
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Data\EventVisibility;
@@ -63,6 +61,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\Support\Database\SeedsTestBaseline;
+use Tests\Support\Database\TestBaselineSeeder;
 use Tests\Support\Prayer\FailingPrayerCacheStore;
 use Tests\TestCase;
 
@@ -829,46 +828,18 @@ function ensureTestAddressCountry(
     array $timezones = ['UTC'],
     ?string $phoneCode = null,
 ): AddressCountry {
-    $iso2 = strtoupper($iso2);
-
-    /** @var AddressCountry|null $country */
-    $country = AddressCountry::query()->where('iso2', $iso2)->first();
-
-    if (! $country instanceof AddressCountry) {
-        $country = AddressCountry::query()->create([
-            'name' => $name,
-            'iso2' => $iso2,
-            'iso3' => $iso3,
-            'phone_code' => $phoneCode,
-            'region' => 'Asia',
-            'subregion' => 'South-Eastern Asia',
-        ]);
-    }
-
-    foreach ($timezones as $timezoneName) {
-        $timezone = Timezone::query()->firstOrCreate(['name' => $timezoneName]);
-
-        DB::table(AddressingTableResolver::resolve('country_timezone_links'))->insertOrIgnore([
-            'id' => (string) Str::uuid(),
-            'country_id' => $country->getKey(),
-            'timezone_id' => $timezone->getKey(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-    }
-
-    return $country;
+    return TestBaselineSeeder::ensureAddressCountry(
+        iso2: $iso2,
+        name: $name,
+        iso3: $iso3,
+        timezones: $timezones,
+        phoneCode: $phoneCode,
+    );
 }
 
 function ensureTestMalaysiaCountry(): AddressCountry
 {
-    return ensureTestAddressCountry(
-        iso2: 'MY',
-        name: 'Malaysia',
-        iso3: 'MYS',
-        timezones: ['Asia/Kuala_Lumpur'],
-        phoneCode: '60',
-    );
+    return TestBaselineSeeder::ensureMalaysiaCountry();
 }
 
 function testMalaysiaCountryId(): string

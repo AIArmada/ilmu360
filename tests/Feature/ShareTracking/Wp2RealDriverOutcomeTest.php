@@ -80,20 +80,7 @@ function wp2ConversionStatusValue(AffiliateConversion $conversion): string
  */
 function wp2OutcomeWorker(string $test): array
 {
-    $database = RealDriverFixture::createWorkerDatabase($test);
-    $previous = RealDriverFixture::useWorkerDatabase($database, Wp1RealDriverHarness::WORKER_CONNECTION);
-
-    try {
-        Wp2RealDriverHarness::migrateWorkerDatabase();
-
-    } catch (Throwable $exception) {
-        RealDriverFixture::restoreDatabase($previous, Wp1RealDriverHarness::WORKER_CONNECTION);
-        RealDriverFixture::dropDatabase($database);
-
-        throw $exception;
-    }
-
-    return [$database, $previous];
+    return Wp2RealDriverHarness::createMigratedWorkerDatabase($test);
 }
 
 function wp2OutcomeTeardown(string $database, string $previous): void
