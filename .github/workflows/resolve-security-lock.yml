@@ -31,6 +31,7 @@ jobs:
           composer update spomky-labs/cbor-php:3.4.3 spomky-labs/pki-framework:1.6.4 web-auth/webauthn-lib:5.3.18 --with-dependencies --minimal-changes --no-install --no-scripts --no-interaction --no-progress
           composer audit --locked
           python3 - <<'PY'
+          import base64
           import json
           import os
           from pathlib import Path
@@ -43,7 +44,14 @@ jobs:
               after = {p['name']: p for p in new[section]}
               assert before.keys() == after.keys()
               changed = {name for name in before if before[name] != after[name]}
-              assert changed <= allowed, changed
-              for name in sorted(changed):
-                  print('SECURITY_LOCK_ENTRY ' + json.dumps({'section': section, 'package': after[name]}, separators=(',', ':')))
+              assert changed <= allowed | {'aiarmada/commerce-support', 'aiarmada/events'}, changed
+              for name in sorted(changed - allowed):
+                  assert before[name]['dist']['type'] == after[name]['dist']['type'] == 'path'
+                  assert before[name]['version'] == after[name]['version'] == 'dev-main'
+              new[section] = [p if p['name'] in allowed else before[p['name']] for p in new[section]]
+              for name in sorted(changed & allowed):
+                  print('SECURITY_LOCK_ENTRY ' + base64.b64encode(json.dumps({'section': section, 'package': after[name]}, separators=(',', ':')).encode()).decode())
+          Path('composer.lock').write_text(json.dumps(new, indent=4, ensure_ascii=False) + '\n')
           PY
+          composer validate --no-check-publish
+          composer audit --locked
