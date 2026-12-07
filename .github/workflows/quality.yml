@@ -170,7 +170,7 @@ jobs:
             vendor
             !vendor/filament/blueprint
             bootstrap/cache/packages.php
-          key: ${{ runner.os }}-${{ runner.arch }}-php-8.5-vendor-v5-true-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-php-8.6-vendor-v5-true-${{ hashFiles('composer.lock', 'composer.json', '.github/commerce-revision') }}
           lookup-only: true
 
       - name: Restore historical test timings
@@ -831,7 +831,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    name: Pest (PHP 8.5) - Shard ${{ matrix.shard }}/10
+    name: Pest (PHP 8.6) - Shard ${{ matrix.shard }}/10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -910,7 +910,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2]
-    name: Pest real-driver (PHP 8.5) - Shard ${{ matrix.shard }}/2
+    name: Pest real-driver (PHP 8.6) - Shard ${{ matrix.shard }}/2
     steps:
       - name: Checkout
         uses: actions/checkout@v7

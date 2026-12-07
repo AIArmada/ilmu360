@@ -4,7 +4,7 @@ description: Install PHP and restore or warm Composer dependencies
 inputs:
   php-version:
     description: PHP version
-    default: '8.5'
+    default: '8.6'
   extensions:
     description: PHP extensions
     default: 'mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis'
@@ -89,6 +89,12 @@ runs:
         coverage: ${{ inputs.coverage }}
         ini-values: memory_limit=-1
         tools: composer:v2
+
+    - name: Verify PHP runtime and Composer lock
+      shell: bash
+      run: |
+        php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 6 ? 0 : 1);'
+        composer validate --no-check-publish --no-check-all
 
     - name: Verify licensed dependency cache exclusions
       if: inputs.install-dependencies == 'true'
@@ -312,3 +318,8 @@ runs:
       env:
         COMPOSER_AUTH: ${{ inputs.composer-auth }}
       run: composer dump-autoload --no-interaction
+
+    - name: Verify installed platform requirements
+      if: inputs.install-dependencies == 'true' && inputs.download-only != 'true'
+      shell: bash
+      run: composer check-platform-reqs

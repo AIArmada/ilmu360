@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6451d15ba46f658c33cd39b119de7425",
+    "content-hash": "d9cccab1f75ddaf458b0fe88a08e0e18",
     "packages": [
         {
             "name": "aiarmada/addressing",
@@ -16,7 +16,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -86,7 +86,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/contacting": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/browsershot": "^5.5.2",
                 "spatie/laravel-medialibrary": "^11.23.15",
                 "spatie/laravel-pdf": "^2.14.0",
@@ -151,7 +151,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-permission": "^8.5.2"
             },
@@ -211,7 +211,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -276,7 +276,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -356,7 +356,7 @@
             "require": {
                 "aiarmada/chip": "self.version",
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-webhook-client": "^3.7.0"
             },
             "require-dev": {
@@ -431,7 +431,7 @@
                 "aiarmada/shipping": "self.version",
                 "illuminate/contracts": "^13.45.0",
                 "illuminate/support": "^13.45.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-webhook-client": "^3.7.0"
             },
             "require-dev": {
@@ -507,7 +507,7 @@
                 "illuminate/http": "^13.45.0",
                 "illuminate/queue": "^13.45.0",
                 "illuminate/validation": "^13.45.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-webhook-client": "^3.7.0"
             },
             "require-dev": {
@@ -582,7 +582,7 @@
                 "lorisleiva/laravel-actions": "^2.13.0",
                 "nunomaduro/essentials": "^1.2.0",
                 "owen-it/laravel-auditing": "^14.0.7",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-activitylog": "^5.1.6",
                 "spatie/laravel-data": "^4.23.1",
                 "spatie/laravel-health": "^1.42.0",
@@ -658,7 +658,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "suggest": {
@@ -732,7 +732,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "propaganistas/laravel-phone": "^6.1.0",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
@@ -807,7 +807,7 @@
                 "aiarmada/addressing": "self.version",
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/contacting": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "type": "library",
             "extra": {
@@ -870,7 +870,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/browsershot": "^5.5.2",
                 "spatie/laravel-pdf": "^2.14.0"
             },
@@ -933,7 +933,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -1017,7 +1017,7 @@
                 "aiarmada/inventory": "self.version",
                 "aiarmada/seating": "self.version",
                 "aiarmada/ticketing": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-medialibrary": "^11.23.15",
                 "spatie/laravel-model-states": "^2.14.3",
                 "spatie/laravel-package-tools": "^1.93.3"
@@ -1095,7 +1095,7 @@
                 "aiarmada/addressing": "self.version",
                 "aiarmada/commerce-support": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -1154,7 +1154,7 @@
                 "filament/spatie-laravel-media-library-plugin": "^5.12.5",
                 "league/csv": "^9.30.1",
                 "openspout/openspout": "^4.33.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-pdf": "^2.14.0"
             },
             "suggest": {
@@ -1217,7 +1217,7 @@
                 "aiarmada/authz": "self.version",
                 "aiarmada/commerce-support": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-permission": "^8.5.2"
             },
@@ -1277,7 +1277,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "filament/filament": "^5.12.5",
                 "owen-it/laravel-auditing": "^14.0.7",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-settings": "^3.10.3"
             },
@@ -1338,7 +1338,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/communications": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "type": "library",
@@ -1402,7 +1402,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/contacting": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -1461,7 +1461,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/engagement": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -1516,7 +1516,7 @@
                 "aiarmada/events": "self.version",
                 "filament/filament": "^5.12.5",
                 "filament/spatie-laravel-media-library-plugin": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -1574,7 +1574,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/inventory": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "type": "library",
             "extra": {
@@ -1627,7 +1627,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/links": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -1694,7 +1694,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/membership": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -1743,7 +1743,7 @@
                 "aiarmada/membership": "self.version",
                 "aiarmada/organizations": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "type": "library",
@@ -1807,7 +1807,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/persons": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "type": "library",
             "extra": {
@@ -1858,7 +1858,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/referrals": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -1913,7 +1913,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/rewards": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "suggest": {
                 "aiarmada/affiliates": "Enables the fraud-signal resource",
@@ -1974,7 +1974,7 @@
                 "aiarmada/filament-commerce-support": "self.version",
                 "aiarmada/seating": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -2028,7 +2028,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/signals": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "type": "library",
             "extra": {
@@ -2090,7 +2090,7 @@
                 "aiarmada/filament-commerce-support": "self.version",
                 "aiarmada/ticketing": "self.version",
                 "filament/filament": "^5.12.5",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -2142,7 +2142,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "suggest": {
                 "aiarmada/cart": "Required for cart integration features (stock reservation, allocation on checkout)",
@@ -2208,7 +2208,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
                 "matomo/device-detector": "^6.5.2",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -2263,7 +2263,7 @@
                 "aiarmada/authz": "self.version",
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "type": "library",
@@ -2313,7 +2313,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -2367,7 +2367,7 @@
             "require": {
                 "aiarmada/addressing": "self.version",
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/browsershot": "^5.5.2",
                 "spatie/laravel-pdf": "^2.14.0"
             },
@@ -2441,7 +2441,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/membership": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "type": "library",
@@ -2504,7 +2504,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/eloquent-sortable": "^5.0.1",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
@@ -2578,7 +2578,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "suggest": {
                 "aiarmada/promotions": "Optional integration"
@@ -2641,7 +2641,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "suggest": {
                 "aiarmada/inventory": "Optional integration",
@@ -2708,7 +2708,7 @@
                 "aiarmada/commerce-support": "self.version",
                 "illuminate/database": "^13.45.0",
                 "illuminate/support": "^13.45.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-activitylog": "^5.1.6",
                 "spatie/laravel-data": "^4.23.1",
                 "spatie/laravel-package-tools": "^1.93.3"
@@ -2776,7 +2776,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-medialibrary": "^11.23.15",
                 "spatie/laravel-package-tools": "^1.93.3",
                 "spatie/laravel-sluggable": "^6.0.1"
@@ -2835,7 +2835,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "require-dev": {
@@ -2895,7 +2895,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "lorisleiva/laravel-actions": "^2.13.0",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
             "suggest": {
@@ -2956,7 +2956,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "livewire/livewire": "^4.4.11",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-data": "^4.23.1",
                 "spatie/laravel-package-tools": "^1.93.3"
             },
@@ -3028,7 +3028,7 @@
             },
             "require": {
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "suggest": {
                 "aiarmada/addressing": "Validates destination shippability against per-country address profiles",
@@ -3092,7 +3092,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "matomo/device-detector": "^6.5.2",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "suggest": {
                 "aiarmada/growth": "Optional integration"
@@ -3155,7 +3155,7 @@
             "require": {
                 "aiarmada/commerce-support": "self.version",
                 "aiarmada/seating": "self.version",
-                "php": "^8.5",
+                "php": "^8.6",
                 "spatie/laravel-data": "^4.23.1",
                 "spatie/laravel-model-states": "^2.14.3",
                 "spatie/laravel-package-tools": "^1.93.3"
@@ -3233,7 +3233,7 @@
             "require": {
                 "aiarmada/cart": "self.version",
                 "aiarmada/commerce-support": "self.version",
-                "php": "^8.5"
+                "php": "^8.6"
             },
             "require-dev": {
                 "nikic/php-parser": "^5.10.0"
@@ -25458,7 +25458,7 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.5"
+        "php": "^8.6"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
