@@ -523,7 +523,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'extraction-audit')) && github.event.pull_request.head.sha || '' }}
           persist-credentials: false
 
       - name: Verify and tune PostgreSQL 19 RAM-backed storage
