@@ -93,10 +93,9 @@ final readonly class PublicScheduleDiscoveryService
         }
 
         $scopeKey = sprintf(
-            'country:%s:per:%d:tz:%s:min:%s',
+            'country:%s:per:%d:min:%s',
             $criteria->countryId ?? 'global',
             $perPage,
-            UserDateTimeFormatter::resolveTimezone(),
             now()->utc()->format('YmdHi'),
         );
 

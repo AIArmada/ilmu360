@@ -342,7 +342,7 @@ Status is tracked by slice below. No benchmark or infrastructure gate is complet
 | W2.2 Filter/results/home decomposition | Pending | URL/history/GET and lightweight state |
 | W2.3 Catalog endpoints and request scheduling | Pending | Security, limits, cancellation and accessibility |
 | W2.4 Fonts/media/stats | Pending | Measured paint, LCP/INP/CLS and cold-cache results |
-| W3.1 Key/admission and scoped caching | Pending | Reuse/cost/memory and isolation tests |
+| W3.1 Key/admission and scoped caching | In progress; CI pending | Global event cache admission rejects active owner; narrow default occurrence page key is timezone-independent. Broader canonical admission, reuse/cost/memory and isolation verification pending. |
 | W3.2 Revision-safe invalidation and recovery | Pending | Old/new deps, races, failed Redis bump recovery |
 | W3.3 Temporal expiry and stampede protection | Pending | Correct boundaries, controlled concurrency |
 | W3.4 Header, Redis and edge policy | Pending | Per-subsystem failure and auth tests |
@@ -419,3 +419,7 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 
 - Nearby public occurrence discovery now applies effective occurrence/event physical venue precedence, public active occurrence locations, online exclusion, shared owner-distance SQL, temporal/prayer and other filters before SQL pagination. An occurrence with a public physical venue overrides the inherited parent venue; a private or session-only location does not qualify as an override. Distance belongs to the selected occurrence leaf, not its parent; same-parent occurrences may have different distances. Distance filtering and ordering use the same spherical model when PostGIS is active. The existing non-PostGIS SQL branch is still needed until W0 verifies provisioned environments; it is not a second public discovery paginator. The separate event-level API remains a legitimate parent-grain query reusing the same spatial machinery.
 - Deleted `collectSearchFacts`, `sortLeaves`, PHP discovery time/prayer filters, `paginateFacts`, duplicate fact hydration and obsolete parent-distance fact plumbing. Explicit event-ID leaf reads retain their intended scope and reuse the same hydration path. Public schedule browsing no longer requests remote event candidate pages; W5 must implement its approved safe, bounded occurrence-level remote accelerator without resurrecting these paths. Added real nearby occurrence tests for visibility, online exclusion, location precedence, page totals and per-occurrence distance; prior stale mock-based test now asserts neither remote method is called. CI and measured geo plans pending. No schema or source data updates.
+
+### Implementation update — event cache scope admission
+
+- All three global event discovery cache reads/writes share a single admission guard at their persistence boundary. An active owner resolves directly without touching shared cache entries. Added coverage for default event IDs, default occurrence pages and homepage featured occurrences. The narrow default upcoming page has no timezone-dependent filters, so its cache key now omits timezone; UTC minute partitioning remains until temporal-expiry work in W3.3. Updated key assertions directly, with no old-key compatibility or dual read. No changes to the broader owner-scoping contract or historical data.

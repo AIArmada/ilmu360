@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Persistence;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\EventSearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 
 final readonly class EventSearchCacheStore implements EventSearchCache
 {
@@ -21,8 +23,7 @@ final readonly class EventSearchCacheStore implements EventSearchCache
     public function rememberDefaultSearch(string $scopeKey, Closure $resolver): DefaultEventSearchCacheResult
     {
         /** @var array{ids: list<string>, total: int} $payload */
-        $payload = $this->cache->remember(
-            $this->versionKey(),
+        $payload = $this->rememberGlobal(
             "default_events_search:{$scopeKey}",
             (int) config('discovery.cache.ttls.default_schedule', 60),
             $resolver,
@@ -41,8 +42,7 @@ final readonly class EventSearchCacheStore implements EventSearchCache
     public function rememberDefaultSchedulePage(string $scopeKey, Closure $resolver): array
     {
         /** @var array{rows: list<array{event_id: string, occurrence_id: string}>, total: int} $payload */
-        $payload = $this->cache->remember(
-            $this->versionKey(),
+        $payload = $this->rememberGlobal(
             "default_schedule_page:{$scopeKey}",
             (int) config('discovery.cache.ttls.default_schedule', 60),
             $resolver,
@@ -58,8 +58,7 @@ final readonly class EventSearchCacheStore implements EventSearchCache
     public function rememberHomepageFeatured(Closure $resolver): array
     {
         /** @var list<array{event_id: string, occurrence_id: string}> $payload */
-        $payload = $this->cache->remember(
-            $this->versionKey(),
+        $payload = $this->rememberGlobal(
             'homepage_featured_occurrences',
             (int) config('discovery.cache.ttls.homepage_featured', 120),
             $resolver,
@@ -71,6 +70,21 @@ final readonly class EventSearchCacheStore implements EventSearchCache
     public function bust(): void
     {
         $this->cache->bump($this->versionKey());
+    }
+
+    /**
+     * @template TValue
+     *
+     * @param  Closure(): TValue  $resolver
+     * @return TValue
+     */
+    private function rememberGlobal(string $key, int $ttlSeconds, Closure $resolver): mixed
+    {
+        if (OwnerContext::resolve() instanceof Model) {
+            return $resolver();
+        }
+
+        return $this->cache->remember($this->versionKey(), $key, $ttlSeconds, $resolver);
     }
 
     private function versionKey(): string

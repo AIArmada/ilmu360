@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
@@ -12,6 +12,7 @@ use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCards;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Persistence\EventSearchCacheStore;
 use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\PublicScheduleLeaf;
@@ -67,8 +68,7 @@ it('caches default majlis schedule page 1 and busts cleanly on occurrence mutati
     $versionKey = (string) config('discovery.cache.versions.events_schedule');
     $version = app(DiscoveryCache::class)->version($versionKey);
     $cacheKey = sprintf(
-        'default_schedule_page:country:global:per:12:tz:%s:min:%s:%s',
-        UserDateTimeFormatter::resolveTimezone(),
+        'default_schedule_page:country:global:per:12:min:%s:%s',
         now()->utc()->format('YmdHi'),
         $version,
     );
@@ -96,6 +96,24 @@ it('caches default majlis schedule page 1 and busts cleanly on occurrence mutati
 
     expect(collect($refreshed->items())->map(fn (PublicScheduleLeaf $leaf): string => $leaf->title())->all())
         ->toContain('Updated Occurrence Title');
+});
+
+it('does not read or populate global event discovery caches with an active owner', function (): void {
+    $owner = User::factory()->create();
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldNotReceive('remember');
+    $store = new EventSearchCacheStore($cache);
+
+    OwnerContext::withOwner($owner, function () use ($store): void {
+        $rows = [['event_id' => 'event', 'occurrence_id' => 'occurrence']];
+
+        expect($store->rememberDefaultSearch('country:global:per:12', fn (): array => ['ids' => ['event'], 'total' => 1])->ids)
+            ->toBe(['event'])
+            ->and($store->rememberDefaultSchedulePage('country:global:per:12', fn (): array => ['rows' => $rows, 'total' => 1]))
+            ->toBe(['rows' => $rows, 'total' => 1])
+            ->and($store->rememberHomepageFeatured(fn (): array => $rows))
+            ->toBe($rows);
+    });
 });
 
 it('falls back to live schedule query when DiscoveryCache fails on default schedule page', function (): void {
@@ -251,12 +269,10 @@ it('executes zero EventCards::forIds hydration during PublicScheduleDiscoverySer
 
     $service = app(PublicScheduleDiscoveryService::class);
 
-    // Fuzzy path (typo misses direct SQL LIKE, falls back to EventSearchReader::searchIds)
     $fuzzy = $service->search(query: 'Melawti');
     expect(collect($fuzzy->items())->map(fn (PublicScheduleLeaf $leaf): string => $leaf->title())->all())
         ->toContain('Majlis Melawati Perdana');
 
-    // Geo + query path (uses EventSearchReader::searchNearbyIds)
     $geo = $service->search(
         query: 'Melawati',
         latitude: 3.1390,
