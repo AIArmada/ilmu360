@@ -157,9 +157,9 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
         }
 
         return $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable() || $this->engineResolver->activeDriver() === 'database') {
+            if ($this->engineResolver->isRemoteEngineAvailable()) {
                 try {
-                    $options = $this->engineResolver->usesTypesense() || $this->engineResolver->activeDriver() === 'database'
+                    $options = $this->engineResolver->usesTypesense()
                         ? [
                             'filter_by' => 'status:=[verified,pending]',
                             'num_typos' => 0,
@@ -362,21 +362,6 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
     protected function searchIdsWithScout(string $search, array $options = []): array
     {
         $limit = $this->engineResolver->resultLimit();
-
-        if ($this->engineResolver->activeDriver() === 'database') {
-            return array_values(Person::search($search)
-                ->query(static function (Builder $query) use ($options): Builder {
-                    if (($options['filter_by'] ?? null) === 'status:=[verified,pending]') {
-                        $query->whereIn('status', ['verified', 'pending']);
-                    }
-
-                    return $query;
-                })
-                ->get()
-                ->pluck('id')
-                ->map(static fn (mixed $id): string => (string) $id)
-                ->all());
-        }
 
         $scoutOptions = $this->engineResolver->usesTypesense()
             ? [

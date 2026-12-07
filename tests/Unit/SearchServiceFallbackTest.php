@@ -330,7 +330,7 @@ it('keeps exact institution fuzzy matches ahead of lower-scoring fallback candid
     expect($service->publicFuzzySearchIds('Samadx'))->toContain((string) $exactInstitution->id);
 });
 
-it('uses scout database search for persons when the database driver is configured', function () {
+it('uses the local person search index when the database driver is configured', function () {
     config()->set('scout.driver', 'database');
 
     $person = Person::factory()->create([
@@ -665,4 +665,33 @@ it('logs only exception types when remote directory searches fail', function () 
             ['exception_type' => RuntimeException::class],
         )->once();
     }
+});
+
+it('does not send person searches to scout when the discovery database driver overrides typesense', function () {
+    config()->set('scout.driver', 'collection');
+    $person = Person::factory()->create([
+        'name' => 'Local Discovery Override',
+        'status' => 'verified',
+    ]);
+
+    app(PersonSearchService::class)->syncPersonRecord($person);
+    app(PersonSearchService::class)->bustPublicSearchCache();
+
+    config()->set('scout.driver', 'typesense');
+    config()->set('discovery.search.driver', 'database');
+
+    $service = new class(app(PersonWorkflow::class), app(PersonSearchCache::class), app(SearchEngineResolver::class), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends PersonSearchService
+    {
+        public int $scoutCalls = 0;
+
+        protected function searchIdsWithScout(string $search, array $options = []): array
+        {
+            $this->scoutCalls++;
+
+            return [];
+        }
+    };
+
+    expect($service->publicSearchIds('Local Discovery Override'))->toContain((string) $person->getKey())
+        ->and($service->scoutCalls)->toBe(0);
 });
