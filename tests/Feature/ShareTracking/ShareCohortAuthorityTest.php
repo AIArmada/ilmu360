@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 use AIArmada\Affiliates\Features\Conversions\Models\AffiliateConversion;
 // R1 proof: ShareCohortAuthority implements the landing → signup →
 // first COMMITTED outbound share → accepted participation funnel with
@@ -25,6 +26,7 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -315,4 +317,47 @@ it('excludes future signups from the current partial cohort week', function (): 
         ->and($week['denominator'])->toBe(1)
         ->and($week['pending'])->toBe(1)
         ->and($week['first_shares'])->toBeNull();
+});
+
+it('rejects cross-affiliate cohort facts and fraud references', function (): void {
+    $founder = User::factory()->create(['created_at' => CarbonImmutable::parse('2026-04-01T10:00:00Z')]);
+    $member = scoSignup($this, $founder, 'Scoped Cohort', 'scoped-cohort@example.test', CarbonImmutable::parse('2026-05-11T10:00:00Z'));
+    scoFirstShare($this, $member, CarbonImmutable::parse('2026-05-15T10:00:00Z'));
+    $conversion = scoParticipation($this, $member, CarbonImmutable::parse('2026-05-20T10:00:00Z'))['conversion'];
+    $touchpoint = AffiliateTouchpoint::query()->where('affiliate_id', $conversion->affiliate_id)->where('touchpoint_type', 'outbound_share')->firstOrFail();
+    $foreignAffiliateId = AffiliateConversion::query()->where('actor_user_id', $member->getKey())->where('conversion_type', 'signup')->value('affiliate_id');
+    $report = static fn (): array => (new ShareCohortAuthority)->summarize(CarbonImmutable::parse('2026-06-17T00:00:00Z'), 6);
+    $week = static fn (): array => collect($report()['cohorts'])->firstWhere('cohort_week', '2026-05-11');
+
+    expect($week()['first_shares'])->toBe(1)
+        ->and($week()['participations'])->toBe(1)
+        ->and($foreignAffiliateId)->not->toBe($conversion->affiliate_id);
+
+    DB::table($touchpoint->getTable())->where('id', $touchpoint->id)->update(['owner_id' => $founder->getKey()]);
+
+    expect($week()['first_shares'])->toBe(0)
+        ->and($week()['participations'])->toBe(0);
+
+    DB::table($touchpoint->getTable())->where('id', $touchpoint->id)->update(['owner_id' => $member->getKey()]);
+    DB::table($conversion->getTable())->where('id', $conversion->id)->update(['owner_id' => $founder->getKey()]);
+
+    expect($week()['first_shares'])->toBe(1)
+        ->and($week()['participations'])->toBe(0);
+
+    DB::table($conversion->getTable())->where('id', $conversion->id)->update(['owner_id' => $member->getKey()]);
+
+    AffiliateFraudSignal::query()->create([
+        'affiliate_id' => $foreignAffiliateId,
+        'conversion_id' => $conversion->id,
+        'rule_code' => 'SCO_FOREIGN_REFERENCE',
+        'risk_points' => 90,
+        'severity' => FraudSeverity::High,
+        'description' => 'Mismatched affiliate evidence',
+        'status' => FraudSignalStatus::Confirmed,
+        'detected_at' => CarbonImmutable::parse('2026-05-22T10:00:00Z'),
+        'confirmed_at' => CarbonImmutable::parse('2026-05-23T10:00:00Z'),
+    ]);
+
+    expect($week()['fraud_excluded'])->toBe(0)
+        ->and($week()['participations'])->toBe(1);
 });
