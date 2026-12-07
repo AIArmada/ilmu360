@@ -27,8 +27,13 @@ composer check-platform-reqs --no-dev
 echo "==> Validating provisioned Passport keys and application boot"
 php artisan about --only=environment --ansi
 
-echo "==> Ensuring the pinned FrankenPHP binary"
+echo "==> Ensuring the latest stable FrankenPHP binary"
+FRANKENPHP_BEFORE=""
+if [ -f "$REPO_ROOT/frankenphp" ]; then
+    FRANKENPHP_BEFORE=$(sha256sum "$REPO_ROOT/frankenphp")
+fi
 "$REPO_ROOT/scripts/install-frankenphp.sh"
+FRANKENPHP_AFTER=$(sha256sum "$REPO_ROOT/frankenphp")
 
 CADDYFILE="storage/app/frankenphp/Caddyfile"
 CADDYFILE_CHANGED=0
@@ -54,8 +59,8 @@ echo "==> Rebuilding optimized caches (config, routes, events, views, Filament c
 php artisan optimize --ansi
 php artisan filament:optimize --ansi
 
-if [ "$CADDYFILE_CHANGED" = "1" ]; then
-    echo "==> Restarting Octane for the new FrankenPHP config"
+if [ "$CADDYFILE_CHANGED" = "1" ] || [ "$FRANKENPHP_BEFORE" != "$FRANKENPHP_AFTER" ]; then
+    echo "==> Restarting Octane for the updated FrankenPHP binary or config"
     php artisan octane:stop --no-interaction || true
 else
     echo "==> Reloading Octane workers"
