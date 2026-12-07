@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+import argparse
+import concurrent.futures
+import json
+import math
+import platform
+import random
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+TIERS = {
+    "baseline": {"events": 10000, "occurrences": 50000, "institutions": 10000, "persons": 5000},
+    "growth": {"events": 50000, "occurrences": 250000, "institutions": 25000, "persons": 25000},
+    "scale": {"events": 200000, "occurrences": 1000000, "institutions": 50000, "persons": 100000},
+    "stress": {"events": 1000000, "occurrences": 5000000, "institutions": 100000, "persons": 250000},
+}
+SURFACES = ("/majlis", "/institusi", "/penceramah", "/rujukan", "/tempat")
+
+
+def percentile(values, quantile):
+    return round(sorted(values)[max(0, math.ceil(len(values) * quantile) - 1)], 3) if values else None
+
+
+def request(base_url, case, timeout):
+    url = base_url + case["path"]
+    if case["query"]:
+        url += "?" + urllib.parse.urlencode(case["query"], doseq=True)
+    started = time.perf_counter()
+    status = 0
+    size = 0
+    ttfb = None
+    try:
+        req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "Ilmu360DiscoveryBenchmark/1"})
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            status = response.status
+            ttfb = (time.perf_counter() - started) * 1000
+            size = len(response.read())
+    except urllib.error.HTTPError as error:
+        status = error.code
+        error.close()
+    except (OSError, TimeoutError):
+        pass
+    elapsed = (time.perf_counter() - started) * 1000
+    return {"case": case["id"], "status": status, "elapsed_ms": elapsed, "ttfb_ms": ttfb, "wire_body_bytes": size}
+
+
+def summarize(samples):
+    grouped = {}
+    for sample in samples:
+        grouped.setdefault(sample["case"], []).append(sample)
+    result = {}
+    for case, rows in grouped.items():
+        successful = [r for r in rows if 200 <= r["status"] < 300]
+        latencies = [r["elapsed_ms"] for r in successful]
+        result[case] = {
+            "requests": len(rows),
+            "errors": len(rows) - len(successful),
+            "status_counts": {str(s): sum(r["status"] == s for r in rows) for s in sorted({r["status"] for r in rows})},
+            "p50_ms": percentile(latencies, .50),
+            "p95_ms": percentile(latencies, .95),
+            "p99_ms": percentile(latencies, .99),
+            "ttfb_p95_ms": percentile([r["ttfb_ms"] for r in successful if r["ttfb_ms"] is not None], .95),
+            "wire_body_bytes_p95": percentile([r["wire_body_bytes"] for r in successful], .95),
+        }
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Read-only public discovery HTTP benchmark; use only a disposable test environment.")
+    parser.add_argument("--base-url", required=True)
+    parser.add_argument("--tier", choices=TIERS, required=True)
+    parser.add_argument("--fixture-report", required=True, help="JSON with observed dataset counts and server environment metadata")
+    parser.add_argument("--revision", required=True)
+    parser.add_argument("--output", required=True)
+    parser.add_argument("--confirm-disposable-environment", action="store_true", required=True)
+    parser.add_argument("--requests-per-case", type=int, default=100)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--timeout", type=float, default=15)
+    args = parser.parse_args()
+    base_url = args.base_url.rstrip("/")
+    parsed = urllib.parse.urlsplit(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path:
+        parser.error("base URL must be an HTTP(S) origin without credentials, path, query or fragment")
+    if not 1 <= args.workers <= 64 or not 1 <= args.requests_per_case <= 10000 or not 0 < args.timeout <= 120:
+        parser.error("invalid benchmark bounds")
+    with open(args.fixture_report, encoding="utf-8") as source:
+        fixture = json.load(source)
+    if fixture.get("counts") != TIERS[args.tier]:
+        parser.error("fixture report must match the selected tier's actual row counts")
+    if not isinstance(fixture.get("environment"), dict) or not fixture["environment"]:
+        parser.error("fixture report requires environment metadata")
+    cases = [{"id": surface[1:] + "-browse", "path": surface, "query": {}} for surface in SURFACES]
+    for surface, term in zip(SURFACES, ("kuliah maghrib", "masjid seksyen 7", "ust azhar", "Riyadhus Salihin", "masjid")):
+        cases.append({"id": surface[1:] + "-search", "path": surface, "query": {"search": term}})
+    for label, term in (("typo", "magrib"), ("arabic", "تفسير"), ("jawi", "مجليس علمو")):
+        cases.append({"id": "majlis-" + label, "path": "/majlis", "query": {"search": term}})
+    cases.append({"id": "majlis-page-2", "path": "/majlis", "query": {"page": 2}})
+    # The first pass is explicitly not a cold-cache measurement. The harness does not flush caches.
+    first_pass = [request(base_url, case, args.timeout) for case in cases]
+    workload = cases * args.requests_per_case
+    random.Random(360).shuffle(workload)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
+        samples = list(executor.map(lambda case: request(base_url, case, args.timeout), workload))
+    report = {
+        "revision": args.revision,
+        "tier": args.tier,
+        "fixture_report": fixture,
+        "client_platform": platform.platform(),
+        "workers": args.workers,
+        "requests_per_case": args.requests_per_case,
+        "first_pass": summarize(first_pass),
+        "concurrent": summarize(samples),
+        "limitations": ["HTTP read-only latency, not query or hydration timing", "No cache flush or write workload", "Fixture counts supplied by benchmark operator"],
+    }
+    with open(args.output, "w", encoding="utf-8") as target:
+        json.dump(report, target, ensure_ascii=False, indent=2)
+        target.write("\n")
+    return int(any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

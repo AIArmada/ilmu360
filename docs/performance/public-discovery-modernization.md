@@ -330,7 +330,7 @@ Status is tracked by slice below. No benchmark or infrastructure gate is complet
 | Work item | Status | Evidence / exit gate |
 | --- | --- | --- |
 | W0.1 PostGIS environments and backup/restore | In progress; environment verification blocked | Existing extension migration supports PostGIS, but app config and PG19 CI fixture do not prove availability. Local runner has PHP 8.4, no Composer or PG19 runtime; cannot clone GitHub from it. CI and staging/production verification required. |
-| W0.2 Four-tier benchmark harness and baseline | Pending | Reproducible report and retained harness |
+| W0.2 Four-tier benchmark harness and baseline | In progress; HTTP harness committed | Four-tier fixture-count validation and five-surface HTTP measurements; synthetic fixture generation, SQL/hydration telemetry, write workload and actual measurements pending |
 | W0.3 Criteria-to-engine coverage matrix and search corpus | Pending | Characterization, semantic and target-quality tests |
 | W0.4 Writer inventory, Octane and instrumentation | Pending | Canonical writer/scope inventory, request lifecycle and telemetry proof |
 | W1.1 Zero request-path health probes | Implemented; CI pending | Read-only fresh observation; console/scheduled producer; cold/expired/disabled/busted/store-failure tests. Full collection readiness and circuit breaker remain W5. |
@@ -437,3 +437,7 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 ### Implementation update — bounded catalog entry points
 
 - Catalog lookup routes now have a dedicated 120 requests/minute account/IP limit. Text lookup accepts only nullable scalar strings up to 255 characters, trimming the canonical term before dispatch. Empty initial selectors remain supported; existing scoped dispatch and result limits are unchanged. Added malformed/oversized input regressions. Browser cancellation, route-cache and overload evidence remain pending. The limit is an initial configurable-policy decision to validate under measured traffic, not a demonstrated capacity limit.
+
+### Implementation update — retained HTTP benchmark harness
+
+- Added `scripts/benchmark-public-discovery.py` and `docs/performance/public-discovery-benchmark.md`. The read-only runner requires an explicit disposable-environment confirmation and a matching fixture count report for the four approved tiers. It measures five browse and search surfaces, typo/Arabic/Jawi queries, pagination, first-pass and concurrent latency, TTFB, response bytes and failures. It is deliberately not a fixture generator or database/browser benchmark; no performance results are asserted. Wave 4 still requires actual normalized-query evidence before selecting a projection. No unproven schema or source-data backfill is introduced.
