@@ -43,7 +43,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             try {
                 return $this->applyScoutSearch($query, $normalizedSearch);
             } catch (Throwable $exception) {
-                $this->logScoutFallback('Institution Scout search failed, falling back to database search', $exception, $normalizedSearch);
+                $this->logScoutFallback('Institution Scout search failed, falling back to database search', $exception);
             }
         }
 
@@ -63,18 +63,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
         if ($normalizedSearch === null) {
             return $query->whereRaw('1 = 0');
-        }
-
-        if ($this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                $options = $this->engineResolver->usesTypesense()
-                    ? ['filter_by' => 'status:=[verified,pending]']
-                    : [];
-
-                return $this->applyScoutSearch($query, $normalizedSearch, $options);
-            } catch (Throwable $exception) {
-                $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception, $normalizedSearch);
-            }
         }
 
         return $this->applyDatabaseSearch($query, $normalizedSearch);
@@ -160,7 +148,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
                     return $this->searchIdsWithScout($normalizedSearch, $options);
                 } catch (Throwable $exception) {
-                    $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception, $normalizedSearch);
+                    $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception);
                 }
             }
 
@@ -229,7 +217,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
 
                     return $this->searchIdsWithScout($normalizedSearch, $options);
                 } catch (Throwable $exception) {
-                    $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception, $normalizedSearch);
+                    $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception);
                 }
             }
 
@@ -258,7 +246,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      * @param  Builder<Institution>  $query
      * @return list<string>
      */
-    private function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
+    public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
         $model = $query->getModel();
 
@@ -405,11 +393,10 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
         return $this->hitExtractor->extractIds($rawResults);
     }
 
-    protected function logScoutFallback(string $message, Throwable $exception, string $search): void
+    protected function logScoutFallback(string $message, Throwable $exception): void
     {
         Log::warning($message, [
-            'error' => $exception->getMessage(),
-            'search' => $search,
+            'exception_type' => $exception::class,
         ]);
     }
 

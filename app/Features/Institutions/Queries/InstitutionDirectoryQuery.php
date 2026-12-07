@@ -111,10 +111,6 @@ final readonly class InstitutionDirectoryQuery
         $query = $this->searchService->applyPublicSearch($query, $search);
         $query->publicDirectoryOrder();
 
-        // Typesense returns a bounded candidate set (typesenseResultLimit)
-        // before the location/followed scope is applied; the DB/collection
-        // path has no such cap. Fully location-aware Typesense search would
-        // require indexing location fields and adding filter_by constraints.
         return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
     }
 
@@ -163,8 +159,15 @@ final readonly class InstitutionDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
+        $candidateIds = $followedOnly || $this->hasLocationFilter($locationIds)
+            ? $this->searchService->scopedFuzzySearchIds(
+                $this->scopedInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds),
+                $search,
+            )
+            : $this->searchService->publicFuzzySearchIds($search);
+
         $orderedIds = $this->filterSearchIdsToCurrentScope(
-            $this->searchService->publicFuzzySearchIds($search),
+            $candidateIds,
             $locationIds,
             $followedOnly,
             $followingInstitutionIds,

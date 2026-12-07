@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class);
@@ -77,8 +78,6 @@ function makeFailingPersonSearchService(int $limit = 250): PersonSearchService
         {
             throw new RuntimeException('Typesense unavailable');
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 }
 
@@ -90,8 +89,6 @@ function makeFailingInstitutionSearchService(int $limit = 250): InstitutionSearc
         {
             throw new RuntimeException('Typesense unavailable');
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 }
 
@@ -103,8 +100,6 @@ function makeFailingReferenceSearchService(int $limit = 250): ReferenceSearchSer
         {
             throw new RuntimeException('Typesense unavailable');
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 }
 
@@ -600,7 +595,7 @@ it('applies the public institution search strategy to a scoped query', function 
         ->not->toContain((string) $hiddenInstitution->id);
 });
 
-it('falls back to database institution search when public query typesense fails', function () {
+it('uses authoritative database search for a scoped public institution query even when typesense is available', function () {
     $institution = Institution::factory()->create([
         'name' => 'Masjid Biru',
         'status' => 'verified',
@@ -633,14 +628,41 @@ it('passes the public status filter to typesense institution search', function (
 
             return [];
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     };
 
     $service->applyPublicSearch(Institution::query(), 'Masjid Biru');
+
+    expect($service->capturedOptions)->toBe([]);
+
+    $service->bustPublicSearchCache();
+    $service->publicSearchIds('Masjid Biru');
 
     expect($service->capturedOptions)->toMatchArray([
         'num_typos' => 0,
         'filter_by' => 'status:=[verified,pending]',
     ]);
+});
+
+it('logs only exception types when remote directory searches fail', function () {
+    Log::spy();
+
+    $search = 'Confidential search fixture';
+    $person = makeFailingPersonSearchService();
+    $institution = makeFailingInstitutionSearchService();
+    $reference = makeFailingReferenceSearchService();
+
+    $person->bustPublicSearchCache();
+    $institution->bustPublicSearchCache();
+    $reference->bustPublicSearchCache();
+
+    $person->publicSearchIds($search);
+    $institution->publicSearchIds($search);
+    $reference->publicSearchIds($search);
+
+    foreach (['Person', 'Institution', 'Reference'] as $surface) {
+        Log::shouldHaveReceived('warning')->with(
+            Mockery::on(static fn (string $message): bool => str_starts_with($message, $surface.' Scout public search failed')),
+            ['exception_type' => RuntimeException::class],
+        )->once();
+    }
 });

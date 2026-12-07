@@ -56,7 +56,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             try {
                 return $this->applyScoutSearch($query, $normalizedSearch);
             } catch (Throwable $exception) {
-                $this->logScoutFallback('Person Scout search failed, falling back to local search', $exception, $normalizedSearch);
+                $this->logScoutFallback('Person Scout search failed, falling back to local search', $exception);
             }
         }
 
@@ -157,7 +157,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                         return $scoutIds;
                     }
                 } catch (Throwable $exception) {
-                    $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception, $normalizedSearch);
+                    $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception);
                 }
             }
 
@@ -224,7 +224,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
 
                     return $this->searchIdsWithScout($normalizedSearch, $options);
                 } catch (Throwable $exception) {
-                    $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception, $normalizedSearch);
+                    $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
                 }
             }
 
@@ -388,11 +388,10 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
         return $this->hitExtractor->extractIds($rawResults);
     }
 
-    protected function logScoutFallback(string $message, Throwable $exception, string $search): void
+    protected function logScoutFallback(string $message, Throwable $exception): void
     {
         Log::warning($message, [
-            'error' => $exception->getMessage(),
-            'search' => $search,
+            'exception_type' => $exception::class,
         ]);
     }
 

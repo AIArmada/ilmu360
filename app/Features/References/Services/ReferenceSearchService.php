@@ -52,7 +52,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             try {
                 return $this->applyScoutSearch($query, $normalizedSearch);
             } catch (Throwable $exception) {
-                $this->logScoutFallback('Reference Scout search failed, falling back to database search', $exception, $normalizedSearch);
+                $this->logScoutFallback('Reference Scout search failed, falling back to database search', $exception);
             }
         }
 
@@ -113,7 +113,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
                     return $this->searchIdsWithScout($normalizedSearch, $options);
                 } catch (Throwable $exception) {
-                    $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception, $normalizedSearch);
+                    $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception);
                 }
             }
 
@@ -164,7 +164,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
                     return $this->searchIdsWithScout($normalizedSearch, $options);
                 } catch (Throwable $exception) {
-                    $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception, $normalizedSearch);
+                    $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception);
                 }
             }
 
@@ -531,11 +531,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         return $query->whereIn($query->getModel()->qualifyColumn('id'), $ids);
     }
 
-    protected function logScoutFallback(string $message, Throwable $exception, string $search): void
+    protected function logScoutFallback(string $message, Throwable $exception): void
     {
         Log::warning($message, [
-            'error' => $exception->getMessage(),
-            'search' => $search,
+            'exception_type' => $exception::class,
         ]);
     }
 
