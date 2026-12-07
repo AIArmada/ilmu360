@@ -27,9 +27,20 @@ use Tests\Support\RealDriverFixture;
 
 function withMembershipRestoreRaceDatabase(Closure $test): void
 {
-    $database = RealDriverFixture::createWorkerDatabase('membership_restore');
     $firstName = 'membership_restore_first';
     $secondName = 'membership_restore_second';
+    $database = RealDriverFixture::createWorkerDatabaseFromTemplate(
+        'membership_restore',
+        'full_baseline',
+        $firstName,
+        static function () use ($firstName): void {
+            Schema::clearResolvedInstance('db.schema');
+
+            expect(Artisan::call('migrate', ['--database' => $firstName, '--force' => true]))->toBe(0);
+
+            app(TestBaselineSeeder::class)->run();
+        },
+    );
     $previous = RealDriverFixture::useWorkerDatabase($database, $firstName);
 
     try {
@@ -42,10 +53,7 @@ function withMembershipRestoreRaceDatabase(Closure $test): void
         Schema::clearResolvedInstance('db.schema');
 
         expect($first->selectOne('SELECT pg_backend_pid() AS pid')->pid)
-            ->not->toBe($second->selectOne('SELECT pg_backend_pid() AS pid')->pid)
-            ->and(Artisan::call('migrate', ['--database' => $firstName, '--force' => true]))->toBe(0);
-
-        app(TestBaselineSeeder::class)->run();
+            ->not->toBe($second->selectOne('SELECT pg_backend_pid() AS pid')->pid);
 
         $test($firstName, $secondName);
     } finally {
