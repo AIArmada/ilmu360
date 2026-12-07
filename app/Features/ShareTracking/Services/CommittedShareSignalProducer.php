@@ -10,7 +10,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
-use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
+use App\Features\ShareTracking\Integrations\Signals\ResolveCommittedShareProperty;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
 use App\Features\ShareTracking\Support\CommittedShareSignal;
 use App\Features\ShareTracking\Support\ShareTrackingMeasurement;
@@ -18,7 +18,6 @@ use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -40,9 +39,7 @@ use Throwable;
  *
  * Production runs through ProduceCommittedShareSignalJob after commit,
  * so a Signals outage retries the job and can never roll back the
- * already-committed share. A missing tracked property fails loudly
- * (job retries after the operator configures it) — signals are never
- * silently dropped.
+ * already-committed share.
  */
 final readonly class CommittedShareSignalProducer
 {
@@ -54,6 +51,7 @@ final readonly class CommittedShareSignalProducer
 
     public function __construct(
         private SignalIngestion $ingestor,
+        private ResolveCommittedShareProperty $property,
     ) {}
 
     public static function semanticKey(string $touchpointId): string
@@ -69,13 +67,7 @@ final readonly class CommittedShareSignalProducer
     public function recoverMissing(int $limit = 25): array
     {
         $limit = clamp($limit, 1, 100);
-        $property = TrackedProperty::query()->globalOnly()
-            ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
-            ->first();
-
-        if (! $property instanceof TrackedProperty) {
-            throw new RuntimeException('No tracked property is configured for committed-share signals.');
-        }
+        $propertyId = $this->property->id();
 
         $touchpoints = (new AffiliateTouchpoint)->getTable();
         $signals = (new SignalEvent)->getTable();
@@ -89,9 +81,9 @@ final readonly class CommittedShareSignalProducer
             self::TOUCHPOINT_TYPE,
             [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()],
         ))
-            ->whereNotExists(function ($query) use ($signals, $signalKey, $touchpointId, $property): void {
+            ->whereNotExists(function ($query) use ($signals, $signalKey, $touchpointId, $propertyId): void {
                 $query->selectRaw('1')->from($signals)
-                    ->where($signals.'.tracked_property_id', $property->getKey())
+                    ->where($signals.'.tracked_property_id', $propertyId)
                     ->where($signals.'.event_name', self::EVENT_NAME)
                     ->where($signals.'.ingestion_source', SignalEvent::INGESTION_SOURCE_TRUSTED)
                     ->whereRaw("{$signalKey} = ? || CAST({$touchpointId} AS TEXT)", ['committed-share:']);
@@ -135,14 +127,7 @@ final readonly class CommittedShareSignalProducer
             throw new InvalidArgumentException('Committed-share signals cover outbound shares only.');
         }
 
-        $property = TrackedProperty::query()
-            ->globalOnly()
-            ->where('slug', (string) config('signals.integrations.browser.tracked_property.slug', 'ilmu360'))
-            ->first();
-
-        if (! $property instanceof TrackedProperty) {
-            throw new RuntimeException('No tracked property is configured for committed-share signals.');
-        }
+        $propertyId = $this->property->id();
 
         $key = self::semanticKey((string) $row->getKey());
         $touched = CarbonImmutable::parse($row->touched_at)->setTimezone('UTC');
@@ -159,7 +144,7 @@ final readonly class CommittedShareSignalProducer
             $properties['channel'] = $channel;
         }
 
-        return OwnerContext::withOwner(null, fn (): IngestedSignalEvent => $this->ingestor->handle((string) $property->getKey(), [
+        return OwnerContext::withOwner(null, fn (): IngestedSignalEvent => $this->ingestor->handle($propertyId, [
             'event_name' => self::EVENT_NAME,
             'event_category' => self::EVENT_CATEGORY,
             'source_event_id' => $key,

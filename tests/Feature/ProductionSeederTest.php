@@ -15,7 +15,7 @@ use Database\Seeders\SpaceSeeder;
 use Database\Seeders\VenueSpaceTypeSeeder;
 use Illuminate\Support\Arr;
 
-it('delegates default seeding to the production-safe seeder outside local and testing', function (string $environment) {
+it('delegates default seeding to the production-safe seeder outside local, testing and staging', function (string $environment) {
     $originalEnvironment = app()->environment();
     app()['env'] = $environment;
 
@@ -44,7 +44,7 @@ it('delegates default seeding to the production-safe seeder outside local and te
     } finally {
         app()['env'] = $originalEnvironment;
     }
-})->with(['production', 'staging', 'preview']);
+})->with(['production', 'preview']);
 
 it('production seeder only calls deterministic bootstrap seeders', function () {
     $seeder = new class extends ProductionSeeder

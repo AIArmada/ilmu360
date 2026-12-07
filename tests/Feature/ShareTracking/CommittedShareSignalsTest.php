@@ -10,6 +10,7 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 // Signals outage can never roll back the committed source; later
 // recovery applies once.
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
@@ -144,7 +145,8 @@ it('ignores visits and non-share touchpoints', function (): void {
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
 });
 
-it('fails loudly without a tracked property but keeps the committed source', function (): void {
+it('fails loudly without a tracked property when automatic creation is disabled but keeps the committed source', function (): void {
+    config(['signals.integrations.browser.tracked_property.auto_create' => false]);
     TrackedProperty::query()->delete();
 
     $payload = cssPayload($this, $this->sharer, route('events.show', $this->event));
@@ -393,4 +395,64 @@ it('excludes forged owner provenance from committed share recovery', function ()
 
     expect($producer->recoverMissing())->toBe(['recovered' => 1, 'failed' => 0])
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
+});
+
+it('provisions the configured global property on a quiet scheduler run before any browser activity', function (): void {
+    config([
+        'signals.integrations.browser.enabled' => true,
+        'signals.integrations.browser.tracked_property.auto_create' => true,
+        'signals.integrations.browser.tracked_property.slug' => 'scheduler-property',
+    ]);
+
+    $other = OwnerContext::withOwner(null, fn (): TrackedProperty => TrackedProperty::query()->create([
+        'name' => 'Unrelated Global Property',
+        'slug' => 'unrelated-scheduler-property',
+        'type' => 'website',
+        'is_active' => true,
+        'currency' => 'MYR',
+        'timezone' => 'UTC',
+    ]));
+
+    expect(TrackedProperty::query()->globalOnly()->where('slug', 'scheduler-property')->exists())->toBeFalse();
+
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
+
+    $property = TrackedProperty::query()->globalOnly()->where('slug', 'scheduler-property')->sole();
+
+    expect($property->id)->not->toBe($other->id)
+        ->and($property->owner_type)->toBeNull()
+        ->and($property->owner_id)->toBeNull();
+
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
+
+    expect(TrackedProperty::query()->globalOnly()->where('slug', 'scheduler-property')->sole()->id)->toBe($property->id);
+});
+
+it('recovers and projects a committed share without a pre-existing configured property', function (): void {
+    Queue::fake([ProduceCommittedShareSignalJob::class]);
+
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+    $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
+
+    config([
+        'signals.integrations.browser.enabled' => true,
+        'signals.integrations.browser.tracked_property.auto_create' => true,
+        'signals.integrations.browser.tracked_property.slug' => 'recovery-property',
+    ]);
+
+    expect(TrackedProperty::query()->globalOnly()->where('slug', 'recovery-property')->exists())->toBeFalse()
+        ->and(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
+
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
+
+    $property = TrackedProperty::query()->globalOnly()->where('slug', 'recovery-property')->sole();
+    $event = SignalEvent::query()->where('idempotency_key', $key)->sole();
+
+    expect($event->tracked_property_id)->toBe($property->id)
+        ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1);
+
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
+
+    expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1)
+        ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1);
 });
