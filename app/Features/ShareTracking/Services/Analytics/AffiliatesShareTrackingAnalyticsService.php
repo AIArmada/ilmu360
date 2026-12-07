@@ -24,6 +24,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -228,8 +229,9 @@ final readonly class AffiliatesShareTrackingAnalyticsService
             ->forAffiliateOwner($user, includeGlobal: true)
             ->whereIn('affiliate_id', $affiliateIds)
             ->toBase()
-            ->select(['id', 'subject_id', 'destination_url'])
+            ->select(['id', 'affiliate_id', 'subject_id', 'destination_url'])
             ->selectRaw("COALESCE(NULLIF(subject_type, ''), 'page') AS subject_type, COALESCE(NULLIF(subject_key, ''), 'page:unknown') AS subject_key, COALESCE(NULLIF(subject_title_snapshot, ''), ?) AS title_snapshot", [(string) config('app.name')]);
+        OwnerContext::withOwner($user, static fn () => app(AffiliateFactScopeReader::class)->restrict($links, $model->getTable(), $affiliateIds, matchFactOwner: false));
         $connection = $model->getConnection();
         $query = $connection->query()->fromSub($links, 'l')->select('l.*');
 
@@ -238,23 +240,23 @@ final readonly class AffiliatesShareTrackingAnalyticsService
         } else {
             $outbound = $this->outboundSharesQuery($user, $affiliateIds)->toBase()
                 ->whereNotNull('affiliate_link_id')
-                ->select('affiliate_link_id')
+                ->select('affiliate_id', 'affiliate_link_id')
                 ->selectRaw('COUNT(*) AS total, MAX(touched_at) AS latest_at')
-                ->groupBy('affiliate_link_id');
+                ->groupBy('affiliate_id', 'affiliate_link_id');
             $visits = $this->visitTouchpointsQuery($user, $affiliateIds)->toBase()
                 ->whereNotNull('affiliate_link_id')
-                ->select('affiliate_link_id')
+                ->select('affiliate_id', 'affiliate_link_id')
                 ->selectRaw('COUNT(*) AS total, MAX(touched_at) AS latest_at')
-                ->groupBy('affiliate_link_id');
+                ->groupBy('affiliate_id', 'affiliate_link_id');
             $outcomes = $this->conversionsQuery($user, $affiliateIds)->toBase()
                 ->whereNotNull('affiliate_link_id')
-                ->select('affiliate_link_id')
+                ->select('affiliate_id', 'affiliate_link_id')
                 ->selectRaw("COUNT(*) AS total, COUNT(*) FILTER (WHERE conversion_type = 'signup') AS signups, COUNT(*) FILTER (WHERE conversion_type = 'event_registration') AS registrations, COUNT(*) FILTER (WHERE conversion_type = 'event_checkin') AS checkins, COUNT(*) FILTER (WHERE conversion_type = 'event_submission') AS submissions, COUNT(*) FILTER (WHERE conversion_type = ?) AS matching, MAX(occurred_at) AS latest_at", [$outcomeType])
-                ->groupBy('affiliate_link_id');
+                ->groupBy('affiliate_id', 'affiliate_link_id');
 
-            $query->leftJoinSub($outbound, 's', 's.affiliate_link_id', '=', 'l.id')
-                ->leftJoinSub($visits, 'v', 'v.affiliate_link_id', '=', 'l.id')
-                ->leftJoinSub($outcomes, 'c', 'c.affiliate_link_id', '=', 'l.id')
+            $query->leftJoinSub($outbound, 's', static fn (JoinClause $join) => $join->on('s.affiliate_link_id', '=', 'l.id')->on('s.affiliate_id', '=', 'l.affiliate_id'))
+                ->leftJoinSub($visits, 'v', static fn (JoinClause $join) => $join->on('v.affiliate_link_id', '=', 'l.id')->on('v.affiliate_id', '=', 'l.affiliate_id'))
+                ->leftJoinSub($outcomes, 'c', static fn (JoinClause $join) => $join->on('c.affiliate_link_id', '=', 'l.id')->on('c.affiliate_id', '=', 'l.affiliate_id'))
                 ->selectRaw('COALESCE(s.total, 0) AS outbound_shares, COALESCE(v.total, 0) AS visits_count, COALESCE(c.total, 0) AS outcomes_count, COALESCE(c.signups, 0) AS signups_count, COALESCE(c.registrations, 0) AS registrations_count, COALESCE(c.checkins, 0) AS checkins_count, COALESCE(c.submissions, 0) AS submissions_count, COALESCE(c.matching, 0) AS matching_outcomes, s.latest_at AS last_shared_at, v.latest_at AS latest_visit_at, c.latest_at AS latest_outcome_at, GREATEST(s.latest_at, v.latest_at, c.latest_at) AS latest_activity_at');
         }
 
