@@ -9,10 +9,11 @@ use Closure;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\LockProvider;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Request-scoped, read-first versioned discovery cache backed by a configurable store.
@@ -80,32 +81,60 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             return $resolver();
         }
 
-        $version = $this->version($versionKey);
-        $store = $this->store();
-
-        $cacheKey = "{$key}:{$version}";
-        $cached = $store->get($cacheKey);
-
-        if ($cached !== null) {
-            return $cached;
-        }
-
-        if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
-            return $store->remember($cacheKey, $ttlSeconds, $resolver);
-        }
-
-        $lock = $store->getStore()->lock($cacheKey.':fill', 60);
-
         try {
-            $lock->block(2);
-        } catch (LockTimeoutException) {
+            $version = $this->version($versionKey);
+            $store = $this->store();
+            $cacheKey = "{$key}:{$version}";
+            $cached = $store->get($cacheKey);
+
+            if ($cached !== null) {
+                return $cached;
+            }
+
+            $lock = $store instanceof CacheRepository && $store->getStore() instanceof LockProvider
+                ? $store->getStore()->lock($cacheKey.':fill', 60)
+                : null;
+            $acquired = $lock !== null && $lock->get();
+        } catch (Throwable $exception) {
+            Log::warning('Discovery cache unavailable', ['exception_type' => $exception::class]);
+
+            return $resolver();
+        }
+
+        if (! $acquired || $lock === null) {
             return $resolver();
         }
 
         try {
-            return $store->remember($cacheKey, $ttlSeconds, $resolver);
+            try {
+                $cached = $store->get($cacheKey);
+            } catch (Throwable $exception) {
+                Log::warning('Discovery cache read failed', ['exception_type' => $exception::class]);
+
+                return $resolver();
+            }
+
+            if ($cached !== null) {
+                return $cached;
+            }
+
+            $value = $resolver();
+
+            try {
+                if ($store->get($versionKey) === $version) {
+                    $store->put($cacheKey, $value, max(1, $ttlSeconds));
+                }
+            } catch (Throwable $exception) {
+                Log::warning('Discovery cache publication failed', ['exception_type' => $exception::class]);
+            }
+
+            return $value;
         } finally {
-            $lock->release();
+            try {
+                $lock->release();
+            } catch (Throwable $exception) {
+                Log::warning('Discovery cache lock release failed', ['exception_type' => $exception::class]);
+            }
         }
     }
 

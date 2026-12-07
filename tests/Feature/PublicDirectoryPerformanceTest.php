@@ -12,7 +12,6 @@ use AIArmada\Persons\Features\Titles\Models\Title;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
-use App\Features\Events\EntryPoints\Livewire\Components\EventFilters;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -256,11 +255,7 @@ it('keeps the event filter form unmounted while the panel is closed and mounts i
         ->assertSet('filterFormMounted', false)
         ->assertDontSee('Cari atau pilih penceramah...');
 
-    Livewire::test(EventFilters::class)
-        ->assertSet('filterFormMounted', false)
-        ->assertDontSee('Cari atau pilih penceramah...');
-
-    $this->get('/')->assertOk()->assertSee('data-testid="near-me-button"', false);
+    $this->get('/')->assertOk()->assertSee('data-testid="near-me-button"', false)->assertDontSee('components.event-filters', false);
 
     Livewire::test(Index::class)
         ->call('mountFilterForm')

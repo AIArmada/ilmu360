@@ -152,3 +152,36 @@ it('uses the configured cache store lock and never publishes a competing fill', 
     $store->forget($cacheKey);
     $store->forget($versionKey);
 });
+
+
+it('does not publish an in-flight fill after the discovery generation changes', function (): void {
+    $cache = app(DiscoveryCache::class);
+    $versionKey = 'test:discovery:race:v';
+    $key = 'test:discovery:race:k';
+    $old = $cache->version($versionKey);
+
+    $value = $cache->remember($versionKey, $key, 60, function () use ($cache, $versionKey): string {
+        $cache->bump($versionKey);
+
+        return 'old';
+    });
+
+    expect($value)->toBe('old')
+        ->and(Cache::has("{$key}:{$old}"))->toBeFalse()
+        ->and($cache->remember($versionKey, $key, 60, static fn (): string => 'current'))->toBe('current');
+});
+
+it('bypasses unavailable discovery cache storage without retrying its resolver', function (): void {
+    $store = Mockery::mock(RepositoryContract::class);
+    $store->shouldReceive('get')->once()->andThrow(new RuntimeException('unavailable'));
+    Cache::shouldReceive('store')->once()->andReturn($store);
+    $calls = 0;
+
+    $value = app(DiscoveryCache::class)->remember('test:failure:v', 'test:failure:k', 60, function () use (&$calls): string {
+        $calls++;
+
+        return 'database';
+    });
+
+    expect($value)->toBe('database')->and($calls)->toBe(1);
+});
