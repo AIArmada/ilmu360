@@ -55,6 +55,18 @@ it('reads a fresh observation published by the console command', function (): vo
         ->and(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
 });
 
+it('refreshes a still-valid observation instead of waiting for it to expire', function (): void {
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->twice()->andReturn(true, false);
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    $health = app(CachedSearchHealthCheck::class);
+    expect($health->refresh())->toBeTrue()
+        ->and($health->isAvailable())->toBeTrue()
+        ->and($health->refresh())->toBeFalse()
+        ->and($health->isAvailable())->toBeFalse();
+});
+
 it('fails closed for missing host or disabled discovery cache', function (): void {
     $probe = Mockery::mock(SearchHealthProbe::class);
     $probe->shouldNotReceive('isHealthy');

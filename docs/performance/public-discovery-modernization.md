@@ -379,3 +379,5 @@ Apply the 24-point checklist in section 5.2 plus R19–R28. Milestone A is indep
 
 - Replaced request-path health computation with a read-only fresh observation and fail-closed behavior. Only the registered `discovery:refresh-search-health` console command/scheduler can probe. Cache bust invalidates the observed generation. No new probe runs on cold HTTP reads; expired observations are not used by readers. Node health is not collection readiness; full per-surface safety remains Wave 5, and production Typesense must remain disabled until that gate.
 - Regression coverage updated in `tests/Unit/SearchHealthCheckTest.php` and `tests/Feature/DiscoveryCacheRefactoringTest.php`. Local PHP 8.4 lacks project dependencies and network access to GitHub, so runtime test execution is not claimed. CI evidence must be captured before verification.
+
+- Follow-up within W1.1: the scheduler now actively refreshes observations before expiry rather than waiting for the cached value to expire. Removed stale last-known fallback from the observation writer; added warm-to-unhealthy regression coverage. No runtime proof yet.

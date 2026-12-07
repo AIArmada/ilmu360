@@ -110,19 +110,14 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     }
 
     /** @param Closure(): bool $resolver */
-    public function rememberLastKnownBool(string $versionKey, string $key, int $ttl, Closure $resolver): bool
+    public function refreshBoolObservation(string $versionKey, string $key, int $ttl, Closure $resolver): bool
     {
         if (! (bool) config('discovery.cache.enabled', true)) {
-            return $resolver();
+            return false;
         }
 
         $store = $this->store();
         $key .= ':'.$this->version($versionKey);
-        $cached = $store->get($key);
-
-        if (is_bool($cached)) {
-            return $cached;
-        }
 
         if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
             return false;
@@ -131,18 +126,11 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         $lock = $store->getStore()->lock($key.':probe', 15);
 
         if (! $lock->get()) {
-            return $store->get($key.':last') === true;
+            return false;
         }
 
         try {
-            $cached = $store->get($key);
-
-            if (is_bool($cached)) {
-                return $cached;
-            }
-
             $healthy = $resolver();
-            $store->put($key.':last', $healthy, $ttl * 2);
             $store->put($key, $healthy, $ttl);
 
             return $healthy;

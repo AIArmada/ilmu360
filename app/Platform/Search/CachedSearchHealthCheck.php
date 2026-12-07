@@ -47,10 +47,10 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
         }
 
         try {
-            return $this->cache->rememberLastKnownBool(
+            return $this->cache->refreshBoolObservation(
                 self::VERSION_KEY,
                 self::CACHE_KEY,
-                max(1, (int) config('discovery.cache.ttls.health_check', 90)),
+                max(1, (int) config('discovery.cache.ttls.health_check', 45)),
                 fn (): bool => $this->probeHealth(),
             );
         } catch (Throwable) {

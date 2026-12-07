@@ -26,7 +26,7 @@ interface DiscoveryCache
     public function rememberInt(string $versionKey, string $key, int $ttlSeconds, Closure $resolver): int;
 
     /** @param Closure(): bool $resolver */
-    public function rememberLastKnownBool(string $versionKey, string $key, int $ttl, Closure $resolver): bool;
+    public function refreshBoolObservation(string $versionKey, string $key, int $ttl, Closure $resolver): bool;
 
     public function forget(string $key): void;
 
