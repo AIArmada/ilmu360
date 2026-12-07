@@ -96,6 +96,7 @@ final readonly class MembershipAccountStateAction
             }
 
             $lockedRows = [];
+
             foreach (self::MEMBER_TABLES as $table => $subjectKey) {
                 $lockedRows[$table] = $this->lockMembershipSubjects($subjectKey, $accountId, $snapshot[$table] ?? []);
             }
@@ -174,6 +175,7 @@ final readonly class MembershipAccountStateAction
         }
 
         ksort($rows, SORT_STRING);
+
         foreach (array_chunk(array_keys($rows), 100) as $ids) {
             $subjects = $subjectClass::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
             if ($subjects->count() !== count($ids)) {
