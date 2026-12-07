@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\References\Persistence;
 
 use App\Features\References\Api\ReferenceSearchCache;
+use App\Platform\Cache\PublicDirectorySearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 
@@ -23,7 +24,7 @@ final readonly class ReferenceSearchCacheStore implements ReferenceSearchCache
      */
     public function rememberPublicSearchIds(string $normalizedSearch, Closure $resolve): array
     {
-        return $this->remember('reference_search_public', $normalizedSearch, $resolve);
+        return PublicDirectorySearchCache::remember($this->cache, $this->versionKey(), 'reference_search_public', $normalizedSearch, $resolve);
     }
 
     /**
@@ -32,31 +33,12 @@ final readonly class ReferenceSearchCacheStore implements ReferenceSearchCache
      */
     public function rememberPublicFuzzySearchIds(string $normalizedSearch, Closure $resolve): array
     {
-        return $this->remember('reference_search_public_fuzzy', $normalizedSearch, $resolve);
+        return PublicDirectorySearchCache::remember($this->cache, $this->versionKey(), 'reference_search_public_fuzzy', $normalizedSearch, $resolve);
     }
 
     public function bumpPublicSearchVersion(): void
     {
         $this->cache->bump($this->versionKey());
-    }
-
-    /**
-     * @param  Closure(): list<string>  $resolve
-     * @return list<string>
-     */
-    private function remember(string $keyPrefix, string $normalizedSearch, Closure $resolve): array
-    {
-        $boundedSearch = mb_substr($normalizedSearch, 0, 200);
-
-        /** @var list<string> $ids */
-        $ids = $this->cache->remember(
-            $this->versionKey(),
-            sprintf('%s:%s', $keyPrefix, md5($boundedSearch)),
-            (int) config('discovery.cache.ttls.search_public', 300),
-            $resolve,
-        );
-
-        return $ids;
     }
 
     private function versionKey(): string

@@ -16,20 +16,25 @@ use App\Features\Events\Persistence\EventSearchCacheStore;
 use App\Features\Events\Queries\PostgresEventDiscovery;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\PublicScheduleLeaf;
+use App\Features\Institutions\Persistence\InstitutionSearchCacheStore;
 use App\Features\Persons\Api\PersonSearchCache;
 use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
+use App\Features\Persons\Persistence\PersonSearchCacheStore;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Features\Places\Models\Venue;
+use App\Features\Places\Persistence\VenueSearchCacheStore;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
+use App\Features\References\Persistence\ReferenceSearchCacheStore;
 use App\Features\SavedSearches\Api\SavedSearchSnapshot;
 use App\Features\SavedSearches\Services\EventSavedSearchExecutor;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
+use App\Platform\Search\ScoutSearchEngineResolver;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
@@ -438,4 +443,48 @@ it('normalizes area assignments and scalar filters consistently in discovery cri
         ->and($criteria->relationFilters['area_assignments'])->toBe($criteria->areaAssignments)
         ->and($criteria->filters['person_ids'])->toBe([$id])
         ->and(array_intersect(['person_name_search', 'person_in_charge_search', 'starts_time_from'], array_keys($criteria->filters)))->toBeEmpty();
+});
+
+it('bypasses shared directory search caches for active owners and long queries', function (): void {
+    $owner = User::factory()->create();
+    $cache = Mockery::mock(DiscoveryCache::class);
+    $cache->shouldNotReceive('remember');
+
+    $stores = [
+        new InstitutionSearchCacheStore($cache),
+        new PersonSearchCacheStore($cache),
+        new ReferenceSearchCacheStore($cache),
+        new VenueSearchCacheStore($cache),
+    ];
+
+    OwnerContext::withOwner($owner, function () use ($stores): void {
+        foreach ($stores as $store) {
+            expect($store->rememberPublicSearchIds('same query', fn (): array => ['owner-direct']))->toBe(['owner-direct'])
+                ->and($store->rememberPublicFuzzySearchIds('same query', fn (): array => ['owner-fuzzy']))->toBe(['owner-fuzzy']);
+        }
+    });
+
+    $prefix = str_repeat('a', 200);
+
+    foreach ($stores as $store) {
+        expect($store->rememberPublicSearchIds($prefix.'x', fn (): array => ['first']))->toBe(['first'])
+            ->and($store->rememberPublicSearchIds($prefix.'y', fn (): array => ['second']))->toBe(['second'])
+            ->and($store->rememberPublicFuzzySearchIds($prefix.'x', fn (): array => ['third']))->toBe(['third'])
+            ->and($store->rememberPublicFuzzySearchIds($prefix.'y', fn (): array => ['fourth']))->toBe(['fourth']);
+    }
+});
+
+it('does not consult remote search health for an active owner', function (): void {
+    $owner = User::factory()->create();
+    $health = Mockery::mock(SearchHealthCheck::class);
+    $health->shouldNotReceive('isAvailable');
+    $resolver = new ScoutSearchEngineResolver($health);
+
+    OwnerContext::withOwner($owner, function () use ($resolver): void {
+        foreach (['typesense', 'meilisearch', 'algolia'] as $driver) {
+            config()->set('discovery.search.driver', $driver);
+
+            expect($resolver->isRemoteEngineAvailable())->toBeFalse();
+        }
+    });
 });

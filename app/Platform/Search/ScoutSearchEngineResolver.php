@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Search;
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
 
@@ -36,6 +37,10 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
 
     public function isRemoteEngineAvailable(): bool
     {
+        if (OwnerContext::resolve() !== null) {
+            return false;
+        }
+
         $driver = $this->activeDriver();
 
         if ($driver === 'typesense') {

@@ -216,3 +216,27 @@ it('returns an empty page with the correct total beyond the last fuzzy search pa
     expect($paginator->total())->toBe(1)
         ->and($paginator->items())->toBeEmpty();
 });
+
+it('applies the followed institution scope before fuzzy candidate selection', function () {
+    $followed = Institution::factory()->create([
+        'name' => 'Masjid Al Hidayah',
+        'status' => 'verified',
+    ]);
+
+    Institution::factory()->create([
+        'name' => 'Masjid Hidayah',
+        'status' => 'verified',
+    ]);
+
+    $paginator = app(InstitutionDirectoryQuery::class)->paginate(
+        search: 'Hidayh',
+        locationIds: [],
+        followedOnly: true,
+        followingInstitutionIds: [(string) $followed->getKey()],
+        page: 1,
+        paginationMeta: institutionDirectoryPaginationMeta(),
+    );
+
+    expect($paginator->total())->toBe(1)
+        ->and($paginator->items()[0]->getKey())->toBe($followed->getKey());
+});
