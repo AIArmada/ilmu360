@@ -15,6 +15,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Api\GuestShareClaims;
 use App\Features\ShareTracking\Api\ShareGuestClaimResult;
+use App\Features\ShareTracking\EntryPoints\Livewire\Pages\DakwahLinkShow;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Features\ShareTracking\Services\Analytics\AffiliatesShareTrackingAnalyticsService;
@@ -22,8 +23,10 @@ use App\Features\ShareTracking\Support\ShareTrackingProfile;
 use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 
 beforeEach(function (): void {
     $this->claimant = User::factory()->create([
@@ -440,7 +443,26 @@ it('scopes ownership reads to primary plus actively claimed profiles', function 
     expect($links->contains(fn ($link): bool => (string) $link->id === $guestLinkId))->toBeTrue()
         ->and($analytics->findLinkForUser($this->claimant, $guestLinkId))->not->toBeNull();
 
-    // A revoked claim detaches the history from every read.
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+
+    try {
+        $detail = Livewire::actingAs($this->claimant)
+            ->test(DakwahLinkShow::class, ['link' => $guestLinkId])
+            ->assertStatus(200)
+            ->assertSet('linkId', $guestLinkId);
+
+        $linkTotals = collect(DB::getQueryLog())->filter(
+            static fn (array $query): bool => str_contains($query['query'], 'AS latest_at')
+                && str_contains($query['query'], 'group by "affiliate_link_id"'),
+        );
+
+        expect($linkTotals)->toHaveCount(3);
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
     $revocable = AffiliateClaim::query()->where('affiliate_id', $guest['affiliate_id'])->firstOrFail();
     app(RevokeAffiliateClaim::class)->handle($revocable);
 
@@ -448,6 +470,8 @@ it('scopes ownership reads to primary plus actively claimed profiles', function 
         ->and($analytics->summaryForUser($this->claimant)['visits'])->toBe(0)
         ->and($analytics->linksForUser($this->claimant)->isEmpty())->toBeTrue()
         ->and($analytics->findLinkForUser($this->claimant, $guestLinkId))->toBeNull();
+
+    $detail->call('$refresh')->assertStatus(404);
 
     // The rival never saw the history at all.
     expect($analytics->summaryForUser($this->rival)['outbound_shares'])->toBe(0)
