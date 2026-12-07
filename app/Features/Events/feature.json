@@ -10,7 +10,6 @@
             "App\\Features\\Events\\Actions\\Authoring\\PersistEventAuthoringAction",
             "App\\Features\\Events\\Actions\\Authoring\\GenerateEventSlugAction",
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-            "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
             "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
             "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction",
             "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
@@ -22,80 +21,24 @@
             "App\\Features\\Events\\Actions\\Account\\RestoreEventAccountOwnershipAction",
             "App\\Features\\Events\\Persistence\\EventStatusWriter"
         ],
-        "table:event_series_items": [
-            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction"
-        ],
-        "table:event_series": [
-            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction",
-            "App\\Features\\Events\\Actions\\Series\\SaveSeriesAction"
-        ],
-        "table:event_series_rules": [
-            "App\\Features\\Events\\Actions\\Series\\DeleteSeriesAction"
-        ],
-        "table:event_taxonomies": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-            "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction"
-        ],
-        "table:event_terms": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
-            "App\\Features\\Events\\Actions\\Authoring\\EnsureEventTaxonomyTermAction",
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventTermDomainMappingAction"
-        ],
         "table:event_classifications": [
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventClassificationsAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
         ],
         "table:event_involvements": [
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventKeyPeopleAction",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-        ],
-        "table:event_references": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventAssociationsAction",
-            "App\\Features\\Events\\Actions\\Submission\\SubmissionRelationSync",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
-        ],
-        "table:event_locations": [
-            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
-            "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
-        ],
-        "table:event_time_expressions": [
-            "App\\Features\\Events\\Actions\\Scheduling\\SyncEventScheduleAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
             "App\\Features\\Events\\Actions\\Authoring\\ApplyEventContributionAction"
         ],
         "table:event_access_policies": [
             "App\\Features\\Events\\Actions\\Authoring\\CreateInitialEventAccessPolicyAction",
             "App\\Features\\Events\\Actions\\Authoring\\SyncEventResourceRelationsAction",
-            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction",
-            "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction"
+            "App\\Features\\Events\\Actions\\Submission\\CompleteEventSubmissionWritesAction"
         ],
         "table:event_occurrences": [
             "App\\Features\\Events\\Actions\\Authoring\\ApplyChangeAnnouncementMutationsAction",
             "App\\Features\\Events\\Actions\\Submission\\ReviewOccurrenceSubmissionAction"
         ],
-        "table:event_links": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
-        ],
-        "table:event_audiences": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
-        ],
-        "table:event_audience_profiles": [
-            "App\\Features\\Events\\Actions\\Authoring\\SyncEventProjectionsAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistOccurrenceSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction"
-        ],
         "table:event_submissions": [
-            "App\\Features\\Events\\Actions\\Schedule\\SubmitScheduleOccurrenceForReviewAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistNewEventSubmissionAction",
-            "App\\Features\\Events\\Actions\\Submission\\PersistSessionSubmissionAction",
             "App\\Features\\Events\\Actions\\Submission\\ClaimGuestSubmissionsAction",
             "App\\Features\\Events\\Actions\\Delete\\CleanupEventAction",
             "App\\Features\\Events\\Actions\\Account\\DetachEventAccountOwnershipAction",
@@ -158,6 +101,17 @@
         "table:seat_maps",
         "table:seat_sections",
         "table:seats",
-        "table:ticket_ticket_type_seating_options"
+        "table:ticket_ticket_type_seating_options",
+        "table:event_taxonomies",
+        "table:event_time_expressions",
+        "table:event_links",
+        "table:event_audiences",
+        "table:event_audience_profiles",
+        "table:event_locations",
+        "table:event_references",
+        "table:event_terms",
+        "table:event_series",
+        "table:event_series_items",
+        "table:event_series_rules"
     ]
 }

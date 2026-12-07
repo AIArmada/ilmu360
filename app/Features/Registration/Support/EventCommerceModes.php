@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Registration\Support;
 
 use AIArmada\Events\Data\RegistrationMode;
+use AIArmada\Events\Platform\EventCommercePolicy;
 use AIArmada\Ticketing\Data\PricingMode;
 
 /**
@@ -65,8 +66,6 @@ final class EventCommerceModes
 
     public static function defaultPricingMode(): PricingMode
     {
-        $value = (string) config('events.features.commerce.default_pricing_mode', PricingMode::Free->value);
-
-        return PricingMode::tryFrom($value) ?? PricingMode::Free;
+        return EventCommercePolicy::defaultPricingMode();
     }
 }

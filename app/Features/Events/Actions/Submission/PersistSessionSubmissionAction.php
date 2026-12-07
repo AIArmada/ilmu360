@@ -5,14 +5,18 @@ declare(strict_types=1);
 namespace App\Features\Events\Actions\Submission;
 
 use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Data\EventTimeExpressionWrite;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventScopeContentAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventTimeExpressionAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
+use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 use AIArmada\Events\Features\Governance\Models\EventSubmission as PackageEventSubmission;
-use AIArmada\Events\Features\Venues\Models\EventLocation;
-use AIArmada\Events\Features\Venues\Models\VenueSpaceType;
+use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction;
+use AIArmada\Events\Features\Venues\Api\EventLocationSelection;
 use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\EventAuthoring;
@@ -31,6 +35,10 @@ final readonly class PersistSessionSubmissionAction
         private EventAuthoring $authoring,
         private SyncEventLanguagesAction $syncLanguages,
         private SubmissionRelationSync $relationSync,
+        private SyncEventTimeExpressionAction $timeExpressions,
+        private SyncEventScopeContentAction $content,
+        private SyncEventLocationsAction $locations,
+        private CreateScopedEventSubmissionAction $submissions,
     ) {}
 
     /**
@@ -53,7 +61,6 @@ final readonly class PersistSessionSubmissionAction
         }
 
         $occurrence = $this->resolveTargetOccurrence($event, $submission->occurrenceId, $submission->validationKeyPrefix);
-        $occurrenceId = (string) $occurrence->getKey();
 
         // The package uniquifies the slug within the event scope.
         $sessionDescription = $state['description'] ?? null;
@@ -103,20 +110,7 @@ final readonly class PersistSessionSubmissionAction
             $submissionData['notes'] = $state['notes'];
         }
 
-        $eventSubmission = EventModel::query('event_submission')->create([
-            'event_id' => $event->getKey(),
-            'event_occurrence_id' => $occurrenceId,
-            'event_session_id' => $session->getKey(),
-            'status' => 'pending',
-            'submitted_at' => now(),
-            'submission_data' => $submissionData,
-            'submitter_type' => $submission->submitter->getMorphClass(),
-            'submitter_id' => $submission->submitter->getKey(),
-        ]);
-
-        if (! $eventSubmission instanceof PackageEventSubmission) {
-            throw new \RuntimeException('Expected the event submission model to extend the events package model.');
-        }
+        $eventSubmission = $this->submissions->handle($session, $submission->submitter, $submissionData);
 
         return ['event' => $event, 'session' => $session, 'submission' => $eventSubmission];
     }
@@ -124,37 +118,37 @@ final readonly class PersistSessionSubmissionAction
     private function persistSessionDetails(EventSession $session, ValidatedEventSubmission $submission): void
     {
         $state = $submission->state;
-        $scope = ['event_id' => $session->event_id, 'event_occurrence_id' => $session->event_occurrence_id];
+
+        $links = [];
 
         foreach (['event_url' => 'external', 'live_url' => 'streaming', 'recording_url' => 'recording'] as $field => $type) {
-            if (filled($state[$field] ?? null)) {
-                $session->links()->create($scope + ['link_type' => $type, 'url' => $state[$field], 'visibility' => 'public']);
-            }
+            $value = $state[$field] ?? null;
+            $links[$type] = filled($value) ? (string) $value : null;
         }
 
-        $session->audiences()->create($scope + ['audience_type' => 'gender', 'value' => $state['gender'] ?? EventGenderRestriction::All->value]);
-
-        foreach ($state['age_group'] ?? [EventAgeGroup::AllAges->value] as $order => $ageGroup) {
-            $session->audiences()->create($scope + ['audience_type' => 'age_group', 'value' => $ageGroup, 'sort_order' => $order]);
-        }
-
-        if ($state['is_muslim_only'] ?? false) {
-            $session->audiences()->create($scope + ['audience_type' => 'religion', 'value' => 'muslim_only']);
-        }
-
-        $session->audienceProfiles()->create($scope + ['is_child_friendly' => $state['children_allowed'] ?? true]);
+        $this->content->handle(
+            $session,
+            links: $links,
+            audiences: [
+                'gender' => [(string) ($state['gender'] ?? EventGenderRestriction::All->value)],
+                'age_group' => array_values(array_unique(array_map(strval(...), $state['age_group'] ?? [EventAgeGroup::AllAges->value]))),
+                'religion' => ($state['is_muslim_only'] ?? false) ? ['muslim_only'] : [],
+            ],
+            writeChildFriendly: true,
+            childFriendly: (bool) ($state['children_allowed'] ?? true),
+        );
 
         if ($submission->prayerTime instanceof EventPrayerTime && ! $submission->prayerTime->isCustomTime()) {
             $offset = $submission->prayerOffset ?? 5;
-            $session->timeExpressions()->create($scope + [
-                'time_mode' => 'prayer_relative',
-                'anchor_type' => 'prayer',
-                'anchor_code' => $submission->prayerReference,
-                'relation' => $offset < 0 ? 'before' : 'after',
-                'offset_minutes' => abs($offset),
-                'display_label' => $submission->prayerDisplayText,
-                'resolver_class' => (string) config('events.time_expressions.resolver'),
-                'metadata' => [
+            $this->timeExpressions->handle($session, 'prayer', new EventTimeExpressionWrite(
+                timeMode: 'prayer_relative',
+                anchorCode: $submission->prayerReference,
+                relation: $offset < 0 ? 'before' : 'after',
+                offsetMinutes: abs($offset),
+                displayLabel: $submission->prayerDisplayText,
+                resolverClass: (string) config('events.time_expressions.resolver'),
+                resolvedStartsAt: $submission->startsAt,
+                metadata: [
                     'prayer' => array_filter([
                         'source' => $submission->prayerSource ?? HardcodedPrayerFallback::SOURCE,
                         'fetched_at' => $submission->prayerFetchedAt ?? now()->toIso8601String(),
@@ -167,37 +161,25 @@ final readonly class PersistSessionSubmissionAction
                         'institution_id' => $submission->targetInstitutionId,
                     ], static fn (mixed $value): bool => $value !== null),
                 ],
-                'resolved_starts_at' => $submission->startsAt,
-                'resolved_at' => now(),
-            ]);
+            ));
         }
 
         if (($state['event_format'] ?? EventFormat::InPerson->value) === EventFormat::Online->value) {
             return;
         }
 
-        $institution = $submission->targetInstitutionId === null ? null : EventModel::query('institution')->find($submission->targetInstitutionId);
-        $spaceIds = $state['space_ids'] ?? [];
-        $spaces = EventModel::query('space')->whereKey($spaceIds)->get(['id', 'name', 'space_type'])->keyBy('id');
-        $spaceTypeIds = VenueSpaceType::query()->whereIn('code', $spaces->pluck('space_type')->filter()->unique())->pluck('id', 'code');
-        $locationIds = $spaceIds === [] ? [null] : $spaceIds;
+        $institution = $submission->targetInstitutionId === null
+            ? null
+            : EventModel::query('institution')->findOrFail($submission->targetInstitutionId);
+        $spaceIds = is_array($state['space_ids'] ?? null)
+            ? array_values(array_unique(array_filter($state['space_ids'], is_string(...))))
+            : [];
+        $selections = array_map(
+            static fn (?string $spaceId): EventLocationSelection => new EventLocationSelection($submission->targetVenueId, $spaceId),
+            $spaceIds === [] ? [null] : $spaceIds,
+        );
 
-        foreach ($locationIds as $order => $spaceId) {
-            $space = $spaces->get($spaceId);
-            EventLocation::query()->create($scope + [
-                'event_session_id' => $session->getKey(),
-                'location_role' => $order === 0 ? 'primary' : 'additional',
-                'locationable_type' => $institution?->getMorphClass(),
-                'locationable_id' => $institution?->getKey(),
-                'venue_id' => $submission->targetVenueId,
-                'venue_space_id' => $spaceId,
-                'venue_space_type_id' => $space === null ? null : $spaceTypeIds->get($space->space_type),
-                'space_name_snapshot' => $space?->name,
-                'visibility' => 'public',
-                'status' => 'active',
-                'sort_order' => $order,
-            ]);
-        }
+        $this->locations->syncScope($session, $selections, $institution);
     }
 
     /**

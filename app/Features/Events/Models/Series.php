@@ -143,8 +143,7 @@ class Series extends PackageEventSeries implements AuditableContract, Followable
         )
             ->using(EventSeriesItemPivot::class)
             ->withPivot('id', 'seriesable_type', 'seriesable_id', 'sort_order')
-            ->wherePivot('seriesable_type', Event::class)
-            ->withPivotValue('seriesable_type', Event::class)
+            ->withPivotValue('seriesable_type', (new Event)->getMorphClass())
             ->withTimestamps()
             ->orderByPivot('sort_order');
     }

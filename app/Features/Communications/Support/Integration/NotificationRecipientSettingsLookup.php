@@ -5,24 +5,24 @@ declare(strict_types=1);
 namespace App\Features\Communications\Support\Integration;
 
 use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationDestination;
-use AIArmada\Communications\Features\RecipientRouting\Models\CommunicationPreference;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
-/** Internal package-backed lookups for Communications delivery resolvers. */
 final readonly class NotificationRecipientSettingsLookup
 {
-    public function basePreferenceForRecipient(?string $recipientType, ?string $recipientId): ?CommunicationPreference
+    public function resolveRecipient(?string $recipientType, ?string $recipientId): ?Model
     {
         if ($recipientType === null || $recipientId === null) {
             return null;
         }
 
-        return CommunicationPreference::query()
-            ->where('recipient_type', $recipientType)
-            ->where('recipient_id', $recipientId)
-            ->whereNull('channel')
-            ->whereNull('category')
-            ->whereNull('scope_type')
-            ->first();
+        $modelClass = Relation::getMorphedModel($recipientType) ?? $recipientType;
+
+        if (! is_a($modelClass, Model::class, true)) {
+            return null;
+        }
+
+        return $modelClass::query()->find($recipientId);
     }
 
     public function hasActiveDestinationForRecipient(
@@ -34,7 +34,7 @@ final readonly class NotificationRecipientSettingsLookup
             return false;
         }
 
-        return CommunicationDestination::query()
+        return CommunicationDestination::forOwner()
             ->where('recipient_type', $recipientType)
             ->where('recipient_id', $recipientId)
             ->where('channel', $channel)

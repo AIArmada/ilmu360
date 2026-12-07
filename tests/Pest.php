@@ -236,6 +236,7 @@ pest()->extend(TestCase::class)
 */
 
 pest()->group('real-driver')->in(
+    'Feature/Events/TicketAffiliateCommissionPostgresRaceTest.php',
     'Feature/Identity/MembershipRestorationPostgresRaceTest.php',
     'Feature/ShareTracking/CommittedShareSignalLateArrivalRaceTest.php',
     'Feature/ShareTracking/CommittedShareSignalRaceTest.php',

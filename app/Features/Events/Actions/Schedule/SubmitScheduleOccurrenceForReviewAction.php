@@ -6,8 +6,8 @@ namespace App\Features\Events\Actions\Schedule;
 
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Governance\Actions\CreateScopedEventSubmissionAction;
 use App\Features\Events\Models\Event;
-use App\Features\Events\Support\EventModel;
 use App\Models\User;
 use BackedEnum;
 use Illuminate\Support\Arr;
@@ -17,7 +17,10 @@ use Illuminate\Support\Str;
 
 final readonly class SubmitScheduleOccurrenceForReviewAction
 {
-    public function __construct(private SaveOccurrenceAction $saveOccurrence) {}
+    public function __construct(
+        private SaveOccurrenceAction $saveOccurrence,
+        private CreateScopedEventSubmissionAction $submissions,
+    ) {}
 
     /**
      * @param  array{title: string, starts_at: string, ends_at: string|null, timezone: string, capacity: int|null}  $attributes
@@ -40,7 +43,7 @@ final readonly class SubmitScheduleOccurrenceForReviewAction
                 'metadata' => ['public_submission' => ['requested_visibility' => $visibility]],
             ]);
 
-            $this->record($event, $occurrence, $actor, $note);
+            $this->record($occurrence, $actor, $note);
 
             return $occurrence;
         });
@@ -75,7 +78,7 @@ final readonly class SubmitScheduleOccurrenceForReviewAction
 
             $target = $isSession ? $session : $occurrence;
 
-            $this->record($event, $occurrence, $actor, $note, [
+            $this->record($occurrence, $actor, $note, [
                 'kind' => $isSession ? 'session' : 'occurrence',
                 'session_id' => $sessionId,
                 'values' => Arr::only($attributes, $keys),
@@ -85,7 +88,7 @@ final readonly class SubmitScheduleOccurrenceForReviewAction
     }
 
     /** @param array<string, mixed>|null $change */
-    private function record(Event $event, EventOccurrence $occurrence, User $actor, ?string $note, ?array $change = null): void
+    private function record(EventOccurrence $occurrence, User $actor, ?string $note, ?array $change = null): void
     {
         $data = [
             'submitter_name' => $actor->name,
@@ -97,14 +100,6 @@ final readonly class SubmitScheduleOccurrenceForReviewAction
             $data['schedule_change'] = $change;
         }
 
-        EventModel::query('event_submission')->create([
-            'event_id' => $event->getKey(),
-            'event_occurrence_id' => $occurrence->getKey(),
-            'status' => 'pending',
-            'submitted_at' => now(),
-            'submission_data' => $data,
-            'submitter_type' => $actor->getMorphClass(),
-            'submitter_id' => $actor->getKey(),
-        ]);
+        $this->submissions->handle($occurrence, $actor, $data);
     }
 }

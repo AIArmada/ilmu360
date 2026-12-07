@@ -627,25 +627,27 @@ function wp2PrepareRaceCase(TestCase $testCase): void
         $originalSnapshot = CheckoutSession::query()->whereKey($sessionId)->firstOrFail()->payment_data;
 
         $retryRequest = Request::create((string) config('app.url'), 'GET');
-        $retryRequest->cookies->set((string) config('share-tracking.cookie.name', 'i360_share'), (string) $cookie);
-
         $retryPrepared = OwnerContext::withOwner(null, fn (): array => app(AdmissionCheckout::class)->prepare(
             eventId: (string) $event->getKey(),
             ticketTypeId: (string) $ticket->getKey(),
             quantity: 1,
-            participants: [[
-                'name' => 'Different Context',
-                'email' => 'different@example.test',
-                'is_primary' => true,
-                'is_purchaser' => true,
-                'participant_type' => $buyer->getMorphClass(),
-                'participant_id' => (string) $buyer->getKey(),
-            ]],
+            participants: $participants,
             buyerId: (string) $buyer->getKey(),
             agreement: ['version' => 'event-participation-v1'],
             idempotencyKey: 'wp2-prepare-race',
             request: $retryRequest,
         ));
+
+        expect(fn () => OwnerContext::withOwner(null, fn (): array => app(AdmissionCheckout::class)->prepare(
+            eventId: (string) $event->getKey(),
+            ticketTypeId: (string) $ticket->getKey(),
+            quantity: 1,
+            participants: [array_replace($participants[0], ['name' => 'Different Context', 'email' => 'different@example.test'])],
+            buyerId: (string) $buyer->getKey(),
+            agreement: ['version' => 'event-participation-v1'],
+            idempotencyKey: 'wp2-prepare-race',
+            request: $retryRequest,
+        )))->toThrow(InvalidArgumentException::class, 'different event, ticket or checkout request');
 
         $retry = CheckoutSession::query()->findOrFail($retryPrepared['session_id']);
 

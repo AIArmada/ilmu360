@@ -6,13 +6,13 @@ namespace App\Features\Registration\Actions;
 
 use AIArmada\Events\Contracts\EventCheckInService;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
+use AIArmada\Events\Platform\EventWriteGuard;
 use App\Features\Registration\Api\AttendanceCommands;
 use App\Features\Registration\Api\AttendanceState;
 use App\Features\Registration\Api\CheckInNotifier;
 use App\Features\Registration\Models\Registration;
 use App\Features\ShareTracking\Api\ParticipationAttribution;
 use App\Platform\Models\MorphModelResolver;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsAction;
@@ -57,15 +57,16 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
 
         $eventClass = MorphModelResolver::resolve('event');
         $userClass = MorphModelResolver::resolve('user');
-        $checkinClass = MorphModelResolver::resolve('checkin');
 
         /** @var PackageEvent $event */
         $event = $eventClass::query()->findOrFail($eventId);
 
         $user = $userClass::query()->findOrFail($userId);
 
+        $connection = $event->getConnection();
         /** @var array{status: 'created'|'duplicate', checkin_id: string} $resultData */
-        $resultData = DB::transaction(function () use ($event, $user, $registrationId, $method, $request, $checkinClass): array {
+        $resultData = $connection->transaction(function () use ($event, $user, $registrationId, $method, $request): array {
+            EventWriteGuard::findOrFail($event, lockForUpdate: true);
             $state = $this->attendanceState->forUser((string) $event->getKey(), (string) $user->getKey());
 
             if (! $state['available']) {
@@ -98,30 +99,28 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
                 'check_in_source' => $method,
             ]);
 
-            $checkin = $checkinClass::query()->findOrFail($result->attendance->id);
-
             /** @var array{status: 'created'|'duplicate', checkin_id: string} $data */
             $data = [
                 'status' => $result->created ? 'created' : 'duplicate',
-                'checkin_id' => (string) $checkin->getKey(),
+                'checkin_id' => $result->attendance->id,
             ];
 
             if ($data['status'] !== 'created') {
                 return $data;
             }
 
-            $linkedRegistrationId = $checkin->getAttribute('event_registration_id');
+            $linkedRegistrationId = $result->attendance->registrationId;
 
             if (is_string($linkedRegistrationId) && $linkedRegistrationId !== '') {
                 $this->attribution->recordInheritedCheckIn(
-                    checkinId: (string) $checkin->getKey(),
+                    checkinId: $result->attendance->id,
                     eventId: (string) $event->getKey(),
                     actorId: (string) $user->getKey(),
                     registrationId: $linkedRegistrationId,
                 );
             } else {
                 $this->attribution->recordCheckIn(
-                    checkinId: (string) $checkin->getKey(),
+                    checkinId: $result->attendance->id,
                     eventId: (string) $event->getKey(),
                     actorId: (string) $user->getKey(),
                     request: $request,
@@ -132,7 +131,7 @@ final readonly class RecordSelfCheckInAction implements AttendanceCommands
         });
 
         if ($resultData['status'] === 'created') {
-            DB::afterCommit(fn () => $this->notifier->notifyConfirmed($resultData['checkin_id']));
+            $connection->afterCommit(fn () => $this->notifier->notifyConfirmed($resultData['checkin_id']));
         }
 
         return $resultData;

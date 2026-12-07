@@ -604,7 +604,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     {
         $this->loadMissing('links');
 
-        return $this->links->firstWhere('link_type', $linkType)?->url;
+        return $this->links->first(static fn (EventLink $link): bool => $link->visibility === 'public' && $link->link_type === $linkType)?->url;
     }
 
     /**
@@ -1470,12 +1470,8 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $explicitEndInstant = $primaryOccurrence instanceof EventOccurrence
             ? $primaryOccurrence->ends_at
             : $this->ends_at;
-        $hasEventUrl = $this->links->contains(static fn (EventLink $link): bool => ($link->link_type instanceof BackedEnum ? $link->link_type->value : (string) $link->link_type) === 'external'
-            && is_string($link->url)
-            && $link->url !== '');
-        $hasLiveUrl = $this->links->contains(static fn (EventLink $link): bool => ($link->link_type instanceof BackedEnum ? $link->link_type->value : (string) $link->link_type) === 'streaming'
-            && is_string($link->url)
-            && $link->url !== '');
+        $hasEventUrl = filled($this->getLinkUrl('external'));
+        $hasLiveUrl = filled($this->getLinkUrl('streaming'));
 
         $array = [
             'id' => $this->id,
@@ -1736,8 +1732,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         )
             ->using(EventSeriesItemPivot::class)
             ->withPivot('id', 'seriesable_type', 'seriesable_id', 'sort_order')
-            ->wherePivot('seriesable_type', self::class)
-            ->withPivotValue('seriesable_type', self::class)
+            ->withPivotValue('seriesable_type', $this->getMorphClass())
             ->withTimestamps()
             ->orderByPivot('sort_order');
     }
