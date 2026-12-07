@@ -45,13 +45,18 @@ it('records one pending conversion per paid registration from the frozen commerc
         ->where('affiliate_id', $fixture['affiliate']->getKey())
         ->get();
 
-    expect($result->isSuccessful())->toBeTrue()
+    expect($fixture['order']->owner_type)->toBeNull()
+        ->and($fixture['order']->owner_id)->toBeNull()
+        ->and($fixture['affiliate']->owner_id)->not->toBeNull()
+        ->and($result->isSuccessful())->toBeTrue()
         ->and($resultOnRetry->isSuccessful())->toBeTrue()
         ->and(AffiliateConversion::query()->count())->toBe(2)
         ->and($conversions)->toHaveCount(2);
 
     foreach ($conversions as $conversion) {
-        expect($conversion->status)->toBeInstanceOf(AIArmada\Affiliates\Features\Conversions\States\PendingConversion::class)
+        expect($conversion->owner_type)->toBe($fixture['affiliate']->owner_type)
+            ->and($conversion->owner_id)->toBe($fixture['affiliate']->owner_id)
+            ->and($conversion->status)->toBeInstanceOf(AIArmada\Affiliates\Features\Conversions\States\PendingConversion::class)
             ->and($conversion->subtotal_minor)->toBeIn([4500, 4501])
             ->and($conversion->value_minor)->toBe($conversion->subtotal_minor)
             ->and($conversion->commission_minor)->toBe((int) round($conversion->subtotal_minor * 0.1))
