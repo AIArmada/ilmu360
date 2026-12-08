@@ -106,12 +106,14 @@ it('requires public involvement and eligible linked profiles before matching eve
     $publicFreeText = Event::factory()->create([...$attributes, 'title' => 'Public guest lecture']);
     $privateInvolvement = Event::factory()->create([...$attributes, 'title' => 'Private involvement lecture']);
     $rejectedLinked = Event::factory()->create([...$attributes, 'title' => 'Rejected profile lecture']);
+    $unspecifiedInvolvement = Event::factory()->create([...$attributes, 'title' => 'Unspecified involvement lecture']);
 
     foreach ([
         [$publicLinked, $publicPerson, 'public'],
         [$publicFreeText, null, 'public'],
         [$privateInvolvement, $publicPerson, 'private'],
         [$rejectedLinked, $rejectedPerson, 'public'],
+        [$unspecifiedInvolvement, $publicPerson, null],
     ] as [$event, $person, $visibility]) {
         $event->keyPeople()->create([
             'role_code' => EventKeyPersonRole::PersonInCharge->value,

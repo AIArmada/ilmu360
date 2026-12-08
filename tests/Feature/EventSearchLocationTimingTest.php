@@ -68,7 +68,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(2),
         ]);
-        $includedEvent->persons()->attach($includedPerson->id);
+        $includedEvent->persons()->attach($includedPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $excludedEvent = createVisibleEventForSearch([
             'title' => 'Person Excluded Event',
@@ -77,7 +77,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(2),
         ]);
-        $excludedEvent->persons()->attach($excludedPerson->id);
+        $excludedEvent->persons()->attach($excludedPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $query = http_build_query([
             'person_ids' => [$includedPerson->id],
