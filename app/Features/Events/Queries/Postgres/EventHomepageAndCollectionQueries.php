@@ -1480,41 +1480,17 @@ final readonly class EventHomepageAndCollectionQueries
             return [];
         }
 
-        $eventsTable = (new Event)->getTable();
-        $eventInvolvementsTable = (new EventKeyPerson)->getTable();
-        $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
-        $personMorphType = $this->personLookup->personMorphType();
-        $now = now();
+        $upcoming = $this->publicUpcomingPersonOccurrences(now());
 
-        $counts = DB::table("{$eventInvolvementsTable} as event_involvements")
-            ->join("{$eventsTable} as events", 'events.id', '=', 'event_involvements.event_id')
-            ->join("{$occurrencesTable} as occurrences", 'occurrences.event_id', '=', 'events.id')
-            ->where('event_involvements.involveable_type', $personMorphType)
+        $counts = (clone $upcoming)
             ->whereIn('event_involvements.involveable_id', $personIds)
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereNotNull('events.published_at')
-            ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
-            ->whereIn('occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
-            ->whereNotNull('occurrences.starts_at')
-            ->where('occurrences.starts_at', '>=', $now)
             ->selectRaw('event_involvements.involveable_id, count(distinct occurrences.id) as events_count')
             ->groupBy('event_involvements.involveable_id')
             ->pluck('events_count', 'event_involvements.involveable_id');
 
-        $rankedNextEvents = DB::table("{$eventInvolvementsTable} as event_involvements")
-            ->join("{$eventsTable} as events", 'events.id', '=', 'event_involvements.event_id')
-            ->join("{$occurrencesTable} as occurrences", 'occurrences.event_id', '=', 'events.id')
-            ->where('event_involvements.involveable_type', $personMorphType)
+        $rankedNextEvents = (clone $upcoming)
             ->whereIn('event_involvements.involveable_id', $personIds)
             ->where('event_involvements.role_code', EventKeyPersonRole::Speaker->value)
-            ->whereNotNull('occurrences.starts_at')
-            ->where('occurrences.starts_at', '>=', $now)
-            ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
-            ->whereIn('occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereNotNull('events.published_at')
             ->select([
                 'event_involvements.involveable_id as person_id',
                 'events.slug as event_slug',
@@ -1549,22 +1525,8 @@ final readonly class EventHomepageAndCollectionQueries
 
     public function upcomingSpeakerPredicate(): EventDirectorySqlColumn
     {
-        $eventsTable = (new Event)->getTable();
-        $eventInvolvementsTable = (new EventKeyPerson)->getTable();
-        $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
-
-        $query = DB::table("{$eventInvolvementsTable} as event_involvements")
-            ->join("{$eventsTable} as events", 'events.id', '=', 'event_involvements.event_id')
-            ->join("{$occurrencesTable} as occurrences", 'occurrences.event_id', '=', 'events.id')
-            ->where('event_involvements.involveable_type', $this->personLookup->personMorphType())
+        $query = $this->publicUpcomingPersonOccurrences(now())
             ->where('event_involvements.role_code', EventKeyPersonRole::Speaker->value)
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereNotNull('events.published_at')
-            ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
-            ->whereIn('occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
-            ->whereNotNull('occurrences.starts_at')
-            ->where('occurrences.starts_at', '>=', now())
             ->whereColumn('event_involvements.involveable_id', 'persons.id')
             ->selectRaw('1');
 
@@ -1572,6 +1534,44 @@ final readonly class EventHomepageAndCollectionQueries
             sql: 'exists ('.$query->toSql().')',
             bindings: $query->getBindings(),
         );
+    }
+
+    private function publicUpcomingPersonOccurrences(CarbonInterface $now): QueryBuilder
+    {
+        $events = PublicEventQuery::constrain(Event::query(), requireOccurrence: false)
+            ->select(['events.id', 'events.slug', 'events.title'])
+            ->toBase();
+        $involvements = (new EventKeyPerson)->getTable();
+        $occurrences = (new EventOccurrence)->getTable();
+        $sessions = (string) config('events.database.tables.event_sessions', 'event_sessions');
+
+        return DB::table("{$involvements} as event_involvements")
+            ->joinSub($events, 'events', 'events.id', '=', 'event_involvements.event_id')
+            ->join("{$occurrences} as occurrences", 'occurrences.event_id', '=', 'events.id')
+            ->where('event_involvements.involveable_type', $this->personLookup->personMorphType())
+            ->where('event_involvements.visibility', 'public')
+            ->where('event_involvements.role_code', '!=', 'organizer')
+            ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
+            ->whereIn('occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
+            ->whereNotNull('occurrences.starts_at')
+            ->where('occurrences.starts_at', '>=', $now)
+            ->where(function (QueryBuilder $scope): void {
+                $scope
+                    ->whereNull('event_involvements.event_occurrence_id')
+                    ->orWhereColumn('event_involvements.event_occurrence_id', 'occurrences.id');
+            })
+            ->where(function (QueryBuilder $scope) use ($sessions): void {
+                $scope->whereNull('event_involvements.event_session_id')
+                    ->orWhereExists(function (QueryBuilder $session) use ($sessions): void {
+                        $session->selectRaw('1')
+                            ->from("{$sessions} as involvement_session")
+                            ->whereColumn('involvement_session.id', 'event_involvements.event_session_id')
+                            ->whereColumn('involvement_session.event_id', 'events.id')
+                            ->whereColumn('involvement_session.event_occurrence_id', 'occurrences.id')
+                            ->whereIn('involvement_session.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
+                            ->whereIn('involvement_session.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES));
+                    });
+            });
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\EntryPoints\Livewire\Pages\SubmitPerson;
 use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\Events\Actions\Authoring\SyncEventKeyPeopleAction;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
@@ -1123,4 +1124,56 @@ it('continues rotated speaker browsing beyond the numbered cap and resets on fil
 
     $component->set('sort', 'name')->assertSet('directory_cursor', null);
     expect($component->instance()->persons->currentPage())->toBe(1);
+});
+
+it('does not disclose private or unrelated occurrence involvements in public speaker facts', function (): void {
+    $public = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $private = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $pastOnly = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subHour(),
+        'starts_at' => now()->subDays(2),
+    ]);
+    $past = $event->occurrences()->firstOrFail();
+    $future = $event->occurrences()->create([
+        'starts_at' => now()->addDays(4),
+        'ends_at' => now()->addDays(4)->addHours(2),
+        'status' => 'scheduled',
+        'visibility' => 'public',
+    ]);
+
+    foreach ([
+        [$public, $future->getKey(), 'public'],
+        [$private, $future->getKey(), 'private'],
+        [$pastOnly, $past->getKey(), 'public'],
+    ] as [$person, $occurrenceId, $visibility]) {
+        \App\Features\Events\Models\EventKeyPerson::query()->create([
+            'event_id' => $event->getKey(),
+            'event_occurrence_id' => $occurrenceId,
+            'involveable_type' => 'person',
+            'involveable_id' => $person->getKey(),
+            'role_code' => 'speaker',
+            'status' => 'active',
+            'visibility' => $visibility,
+        ]);
+    }
+
+    $facts = app(EventScheduleReads::class)->personDirectoryFacts([
+        (string) $public->getKey(),
+        (string) $private->getKey(),
+        (string) $pastOnly->getKey(),
+    ]);
+
+    expect($facts[(string) $public->getKey()]['events_count'])->toBe(1)
+        ->and($facts[(string) $private->getKey()]['events_count'])->toBe(0)
+        ->and($facts[(string) $private->getKey()]['next_event_title'])->toBeNull()
+        ->and($facts[(string) $pastOnly->getKey()]['events_count'])->toBe(0);
+
+    $component = Livewire::test('pages.persons.index')->call('toggleUpcomingOnly');
+    $ids = collect($component->instance()->persons->items())->pluck('id')->all();
+
+    expect($ids)->toContain((string) $public->getKey())
+        ->and($ids)->not->toContain((string) $private->getKey(), (string) $pastOnly->getKey());
 });
