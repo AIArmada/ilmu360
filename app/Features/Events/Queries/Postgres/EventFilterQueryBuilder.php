@@ -9,6 +9,7 @@ use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\CommerceSupport\Support\StringSimilarity;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
@@ -730,59 +731,24 @@ final readonly class EventFilterQueryBuilder
         $institutionIds = $includeInstitutions ? $this->institutionLookup->publicSearchIdsSql($normalizedSearch) : null;
         $referenceIds = $includeReferences ? $this->referenceQueries->publicSearchIdsSql($normalizedSearch) : null;
 
-        $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $personIds, $institutionIds, $referenceIds, $includePersons): void {
-            $nestedQuery->where(function (Builder $titleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                $titleQuery
-                    ->whereLike('title', "%{$normalizedSearch}%")
-                    ->orWhereLike('title', $collapsedWildcardSearch);
+        $matchingOccurrences = EventOccurrence::query()
+            ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+            ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
+            ->where(function (Builder $scheduleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
+                $this->applyTitleSearch($scheduleQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
 
-                foreach ($searchTokens as $token) {
-                    if (mb_strlen($token) < 3) {
-                        continue;
-                    }
+                $scheduleQuery->orWhereHas('sessions', function (Builder $sessionQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
+                    $sessionQuery
+                        ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+                        ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+                    $this->applyTitleSearch($sessionQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
+                });
+            })
+            ->select('event_id');
 
-                    $titleQuery->orWhereLike('title', "%{$token}%");
-                }
-            });
-
-            $nestedQuery->orWhereHas('occurrences', function (Builder $occurrenceQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                $occurrenceQuery
-                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
-                    ->where(function (Builder $scheduleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                        $scheduleQuery->where(function (Builder $titleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                            $titleQuery
-                                ->whereLike('title', "%{$normalizedSearch}%")
-                                ->orWhereLike('title', $collapsedWildcardSearch);
-
-                            foreach ($searchTokens as $token) {
-                                if (mb_strlen($token) < 3) {
-                                    continue;
-                                }
-
-                                $titleQuery->orWhereLike('title', "%{$token}%");
-                            }
-                        })
-                            ->orWhereHas('sessions', function (Builder $sessionQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                                $sessionQuery
-                                    ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                                    ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
-                                    ->where(function (Builder $titleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                                        $titleQuery
-                                            ->whereLike('title', "%{$normalizedSearch}%")
-                                            ->orWhereLike('title', $collapsedWildcardSearch);
-
-                                        foreach ($searchTokens as $token) {
-                                            if (mb_strlen($token) < 3) {
-                                                continue;
-                                            }
-
-                                            $titleQuery->orWhereLike('title', "%{$token}%");
-                                        }
-                                    });
-                            });
-                    });
-            });
+        $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $matchingOccurrences, $personIds, $institutionIds, $referenceIds, $includePersons): void {
+            $this->applyTitleSearch($nestedQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
+            $nestedQuery->orWhereIn('events.id', $matchingOccurrences);
 
             if ($institutionIds instanceof PublicSearchIdsSql) {
                 $nestedQuery->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings, 'or');
@@ -800,6 +766,29 @@ final readonly class EventFilterQueryBuilder
                     $this->publicReferenceConstraint->apply($referenceQuery)
                         ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
                 });
+            }
+        });
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<string>  $tokens
+     */
+    private function applyTitleSearch(Builder $query, string $search, string $wildcard, array $tokens): void
+    {
+        $query->where(function (Builder $titleQuery) use ($search, $wildcard, $tokens): void {
+            $titleQuery
+                ->whereLike('title', "%{$search}%")
+                ->orWhereLike('title', $wildcard);
+
+            foreach ($tokens as $token) {
+                if (mb_strlen($token) < 3) {
+                    continue;
+                }
+
+                $titleQuery->orWhereLike('title', "%{$token}%");
             }
         });
     }

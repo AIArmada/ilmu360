@@ -898,3 +898,53 @@ it('does not let an exact parent match outside the occurrence window suppress el
     expect($result['total'])->toBe(1)
         ->and(array_column($result['rows'], 'event_id'))->toBe([(string) $upcoming->getKey()]);
 });
+
+it('matches public occurrence and session titles without selecting private or draft child text', function (): void {
+    $attributes = [
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(2)->addHours(3),
+        'delivery_mode' => EventFormat::InPerson->value,
+    ];
+    $occurrenceMatch = Event::factory()->create([...$attributes, 'title' => 'Occurrence parent']);
+    $occurrenceMatch->occurrences()->firstOrFail()->update(['title' => 'Nivlarek public date']);
+    $sessionMatch = Event::factory()->create([...$attributes, 'title' => 'Session parent']);
+    $privateSession = Event::factory()->create([...$attributes, 'title' => 'Private session parent']);
+    $draftSession = Event::factory()->create([...$attributes, 'title' => 'Draft session parent']);
+    $privateDate = Event::factory()->create([...$attributes, 'title' => 'Private date parent']);
+
+    app(CreateEventOccurrenceAction::class)->handle($privateDate, [
+        'title' => 'Nivlarek hidden date',
+        'slug' => 'nivlarek-hidden-date',
+        'starts_at' => now()->addDays(3),
+        'ends_at' => now()->addDays(3)->addHours(3),
+        'status' => 'published',
+        'visibility' => 'private',
+    ]);
+
+    foreach ([
+        [$sessionMatch, 'published', 'public'],
+        [$privateSession, 'published', 'private'],
+        [$draftSession, 'draft', 'public'],
+    ] as [$event, $status, $visibility]) {
+        app(CreateEventSessionAction::class)->handle($event->occurrences()->firstOrFail(), [
+            'title' => 'Nivlarek session',
+            'slug' => 'nivlarek-session',
+            'starts_at' => now()->addDays(2)->addHour(),
+            'ends_at' => now()->addDays(2)->addHours(2),
+            'status' => $status,
+            'visibility' => $visibility,
+        ]);
+    }
+
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->paginatePublicScheduleOccurrences('Nivlarek', [], 1, 1, 'time');
+    $second = $reader->paginatePublicScheduleOccurrences('Nivlarek', [], 2, 1, 'time');
+
+    expect($first['total'])->toBe(2)
+        ->and($second['total'])->toBe(2)
+        ->and([...array_column($first['rows'], 'event_id'), ...array_column($second['rows'], 'event_id')])
+        ->toEqualCanonicalizing([(string) $occurrenceMatch->getKey(), (string) $sessionMatch->getKey()]);
+});
