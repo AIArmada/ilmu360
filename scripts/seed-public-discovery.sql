@@ -24,8 +24,8 @@ BEGIN
         OR EXISTS (SELECT 1 FROM venues) THEN
         RAISE EXCEPTION 'Discovery fixture target tables must be empty';
     END IF;
-    IF NOT EXISTS (SELECT 1 FROM address_countries WHERE iso2 = 'MY')
-        OR NOT EXISTS (SELECT 1 FROM address_states s JOIN address_countries c ON c.id = s.country_id WHERE c.iso2 = 'MY' AND s.name = 'Selangor') THEN
+    IF NOT EXISTS (SELECT 1 FROM countries WHERE iso2 = 'MY')
+        OR NOT EXISTS (SELECT 1 FROM states s JOIN countries c ON c.id = s.country_id WHERE c.iso2 = 'MY' AND s.name = 'Selangor') THEN
         RAISE EXCEPTION 'Seed Malaysian geography before loading synthetic discovery fixtures';
     END IF;
 END
@@ -39,10 +39,10 @@ SELECT :'clock'::timestamptz AS anchor, :event_count::integer AS event_count,
 
 CREATE TEMP TABLE fixture_geography ON COMMIT DROP AS
 SELECT c.id AS country_id,
-    (SELECT s.id FROM address_states s WHERE s.country_id = c.id AND s.name = 'Selangor' LIMIT 1) AS urban_state,
-    coalesce((SELECT s.id FROM address_states s WHERE s.country_id = c.id AND s.name = 'Pahang' LIMIT 1),
-        (SELECT s.id FROM address_states s WHERE s.country_id = c.id AND s.name = 'Selangor' LIMIT 1)) AS rural_state
-FROM address_countries c WHERE c.iso2 = 'MY';
+    (SELECT s.id FROM states s WHERE s.country_id = c.id AND s.name = 'Selangor' LIMIT 1) AS urban_state,
+    coalesce((SELECT s.id FROM states s WHERE s.country_id = c.id AND s.name = 'Pahang' LIMIT 1),
+        (SELECT s.id FROM states s WHERE s.country_id = c.id AND s.name = 'Selangor' LIMIT 1)) AS rural_state
+FROM countries c WHERE c.iso2 = 'MY';
 
 CREATE TEMP TABLE fixture_institutions ON COMMIT DROP AS
 SELECT n, uuidv7() AS id, uuidv7() AS address_id

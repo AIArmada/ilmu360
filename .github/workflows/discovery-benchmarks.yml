@@ -50,6 +50,7 @@ jobs:
       CHIP_COLLECT_API_KEY: ci-test-key
       CHIP_COLLECT_BRAND_ID: ci-test-brand
       DB_CONNECTION: pgsql
+      DB_URL: ''
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
       DB_DATABASE: ilmu360_discovery_benchmark
@@ -142,6 +143,8 @@ jobs:
           psql -X -d "$DB_DATABASE" -c 'SELECT pg_database_size(current_database()) AS database_bytes' > "$RUNNER_TEMP/discovery/database-size.txt"
 
       - name: Compare baseline and candidate on the same database
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: bash scripts/compare-public-discovery.sh
 
       - name: Upload comparison evidence

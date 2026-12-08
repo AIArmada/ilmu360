@@ -4,6 +4,7 @@ set -euo pipefail
 root="$GITHUB_WORKSPACE"
 baseline="$(dirname "$root")/ilmu360-baseline"
 output="$RUNNER_TEMP/discovery"
+test "$GITHUB_ACTIONS" = true
 test "$APP_ENV" = testing
 test "$DB_DATABASE" = ilmu360_discovery_benchmark
 test "$PGHOST" = 127.0.0.1
@@ -25,7 +26,7 @@ run_revision() {
     local label="$1" checkout="$2" status=0
     local revision
     revision="$(git -C "$checkout" rev-parse HEAD)"
-    redis-cli -h 127.0.0.1 -n 1 FLUSHDB >/dev/null
+    docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
     (cd "$checkout" && php artisan cache:clear --store=database --no-interaction) || return 1
     (
         cd "$checkout"
