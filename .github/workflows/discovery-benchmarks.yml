@@ -142,6 +142,13 @@ jobs:
           python3 scripts/seed-public-discovery.py --tier "$TIER" --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/discovery/environment.json" --output "$RUNNER_TEMP/discovery/fixture.json" --confirm-disposable-environment
           psql -X -d "$DB_DATABASE" -c 'SELECT pg_database_size(current_database()) AS database_bytes' > "$RUNNER_TEMP/discovery/database-size.txt"
 
+      - name: Verify Redis interruption and stale payload recovery
+        if: matrix.tier == 'baseline'
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+          REDIS_MAX_RETRIES: '0'
+        run: bash scripts/verify-discovery-redis-recovery.sh
+
       - name: Compare baseline and candidate on the same database
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}

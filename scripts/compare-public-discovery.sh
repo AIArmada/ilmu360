@@ -27,7 +27,7 @@ run_revision() {
     local revision
     revision="$(git -C "$checkout" rev-parse HEAD)"
     docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
-    (cd "$checkout" && php artisan cache:clear --store=database --no-interaction) || return 1
+    (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
     (
         cd "$checkout"
         exec setsid env PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=127.0.0.1 --port=8099 --no-reload
