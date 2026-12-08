@@ -516,7 +516,7 @@ final readonly class EventFilterQueryBuilder
                         $matches->whereIn('references.id', $referenceFilter['ids']);
 
                         foreach ($referenceFilter['author_queries'] as $authorQuery) {
-                            $matches->orWhereRaw(new PublicSearchIdPredicate('references.id', $authorQuery), $authorQuery->bindings);
+                            $matches->whereRaw(new PublicSearchIdPredicate('references.id', $authorQuery), $authorQuery->bindings, 'or');
                         }
                     });
             });
@@ -798,8 +798,8 @@ final readonly class EventFilterQueryBuilder
                     });
             });
 
-            if ($institutionIds !== null) {
-                $nestedQuery->orWhereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings);
+            if ($institutionIds instanceof PublicSearchIdsSql) {
+                $nestedQuery->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings, 'or');
             }
 
             if ($includePersons) {
@@ -812,14 +812,14 @@ final readonly class EventFilterQueryBuilder
                                 ->orWhereLike('searchable_name', "%{$normalizedSearch}%")
                             );
 
-                        if ($personIds !== null) {
-                            $inner->orWhereRaw(new PublicSearchIdPredicate('event_involvements.involveable_id', $personIds), $personIds->bindings);
+                        if ($personIds instanceof PublicSearchIdsSql) {
+                            $inner->whereRaw(new PublicSearchIdPredicate('event_involvements.involveable_id', $personIds), $personIds->bindings, 'or');
                         }
                     });
                 });
             }
 
-            if ($referenceIds !== null) {
+            if ($referenceIds instanceof PublicSearchIdsSql) {
                 $nestedQuery->orWhereHas('references', function (Builder $referenceQuery) use ($referenceIds): void {
                     $this->publicReferenceConstraint->apply($referenceQuery)
                         ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
