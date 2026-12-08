@@ -13,6 +13,9 @@ spec.loader.exec_module(benchmark)
 summary_spec = importlib.util.spec_from_file_location("summary", pathlib.Path(__file__).with_name("summarize-discovery-benchmark.py"))
 summary = importlib.util.module_from_spec(summary_spec)
 summary_spec.loader.exec_module(summary)
+profile_spec = importlib.util.spec_from_file_location("profile", pathlib.Path(__file__).with_name("benchmark-discovery-cache-profile.py"))
+profile = importlib.util.module_from_spec(profile_spec)
+profile_spec.loader.exec_module(profile)
 
 
 class BenchmarkTest(unittest.TestCase):
@@ -118,6 +121,27 @@ class ComparisonTest(unittest.TestCase):
         self.assertFalse(result["http_and_mixed_write_evidence_valid"])
         self.assertFalse(result["all_scenarios_faster"])
         self.assertIn("Unmatched fixture_report", result["errors"])
+
+
+class CacheProfileTest(unittest.TestCase):
+    def test_resets_before_every_cold_request_and_immediately_repeats(self):
+        actions = []
+        cases = [{"id": "sample"}]
+
+        def request(case):
+            actions.append(case["id"])
+            return {"case": case["id"], "status": 200, "elapsed_ms": 60, "ttfb_ms": 50, "wire_body_bytes": 100}
+
+        samples = profile.run_profiles(cases, lambda: actions.append("reset"), request,
+                                       profile.time.monotonic() + 10, lambda samples: None, count=2)
+        self.assertEqual(actions, ["reset", "sample", "sample"] * 2)
+        self.assertTrue(profile.compare_profiles(samples, ["sample"], 2)["accepted"])
+
+    def test_rejects_incomplete_and_over_budget_samples(self):
+        sample = {"case": "sample", "status": 200, "elapsed_ms": 251, "ttfb_ms": 251, "wire_body_bytes": 1}
+        result = profile.compare_profiles({"cold": [sample], "warm": []}, ["sample"], 1)
+        self.assertFalse(result["accepted"])
+        self.assertEqual(len(result["errors"]), 2)
 
 
 if __name__ == "__main__":

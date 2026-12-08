@@ -92,6 +92,16 @@ def summarize(samples):
     return result
 
 
+def discovery_cases():
+    cases = [{"id": surface[1:] + "-browse", "path": surface, "query": {}} for surface in SURFACES]
+    for surface, term in zip(SURFACES, ("kuliah maghrib", "masjid seksyen 7", "ust azhar", "Riyadhus Salihin", "masjid")):
+        cases.append({"id": surface[1:] + "-search", "path": surface, "query": {"search": term}})
+    for label, term in (("typo", "magrib"), ("arabic", "تفسير"), ("jawi", "مجليس علمو")):
+        cases.append({"id": "majlis-" + label, "path": "/majlis", "query": {"search": term}})
+    cases.append({"id": "majlis-page-2", "path": "/majlis", "query": {"page": 2}})
+    return cases
+
+
 def main():
     parser = argparse.ArgumentParser(description="Read-only public discovery HTTP benchmark; use only a disposable test environment.")
     parser.add_argument("--base-url", required=True)
@@ -118,12 +128,7 @@ def main():
         parser.error("fixture report must match the selected tier's actual row counts")
     if not isinstance(fixture.get("environment"), dict) or not fixture["environment"]:
         parser.error("fixture report requires environment metadata")
-    cases = [{"id": surface[1:] + "-browse", "path": surface, "query": {}} for surface in SURFACES]
-    for surface, term in zip(SURFACES, ("kuliah maghrib", "masjid seksyen 7", "ust azhar", "Riyadhus Salihin", "masjid")):
-        cases.append({"id": surface[1:] + "-search", "path": surface, "query": {"search": term}})
-    for label, term in (("typo", "magrib"), ("arabic", "تفسير"), ("jawi", "مجليس علمو")):
-        cases.append({"id": "majlis-" + label, "path": "/majlis", "query": {"search": term}})
-    cases.append({"id": "majlis-page-2", "path": "/majlis", "query": {"page": 2}})
+    cases = discovery_cases()
     if args.writer_checkout and (parsed.hostname != "127.0.0.1" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("DB_DATABASE") != "ilmu360_discovery_benchmark"):
         parser.error("mixed writes require the dedicated loopback CI fixture")
     first_pass = []

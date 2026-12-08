@@ -12,7 +12,7 @@ permissions:
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'verify-octane-navigation') && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -79,6 +79,7 @@ jobs:
       BASELINE_ORIGINAL_COMMERCE_REVISION: ea142e10b651f8a470b26e9b44a47d4f514f64de
       COMPARISON_COMMERCE_REVISION: 649c68c73344137476082bdac777663ae73e70e3
       TIER: ${{ matrix.tier }}
+      DISCOVERY_PROFILE_ONLY: ${{ github.event.label.name == 'verify-discovery-latency' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -240,7 +241,7 @@ jobs:
           REDIS_MAX_RETRIES: '0'
         run: bash scripts/verify-discovery-redis-recovery.sh
 
-      - name: Compare baseline and candidate on the same database
+      - name: Compare baseline and candidate or measure isolated candidate latency
         if: github.event.label.name != 'verify-octane-navigation'
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
@@ -253,11 +254,11 @@ jobs:
           test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
 
       - name: Publish compact comparison diagnostics
-        if: ${{ always() && github.event.label.name != 'verify-octane-navigation' }}
+        if: ${{ always() && github.event.label.name != 'verify-octane-navigation' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: python3 scripts/summarize-discovery-benchmark.py "$RUNNER_TEMP/discovery"
 
       - name: Measure candidate rank expression indexes in a rolled-back transaction
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           test "$GITHUB_ACTIONS" = true
           test "$DB_HOST" = 127.0.0.1
@@ -266,7 +267,7 @@ jobs:
           timeout --kill-after=10s 12m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-rank.sql > "$RUNNER_TEMP/discovery/rank-index-experiment.txt" 2>&1
 
       - name: Verify synthetic PostgreSQL backup and restore
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'baseline' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'baseline' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         timeout-minutes: 10
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
@@ -283,7 +284,7 @@ jobs:
           retention-days: 90
 
       - name: Require all mixed HTTP scenarios to improve
-        if: ${{ !cancelled() && steps.fixture.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           python3 - "$RUNNER_TEMP/discovery/latency-comparison.json" <<'PY'
           import json, pathlib, sys

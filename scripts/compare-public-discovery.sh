@@ -84,6 +84,14 @@ run_revision() {
     fi
     sample_connections "$output/$label-connections.csv" &
     sampler=$!
+    if [[ "${DISCOVERY_PROFILE_ONLY:-false}" == true ]]; then
+        timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-discovery-cache-profile.py" --checkout "$checkout" --redis-container "$REDIS_CONTAINER" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --output "$output/$label-cache-profile.json" --confirm-disposable-environment || status=$?
+        if ! kill -0 "$sampler" 2>/dev/null; then
+            status=1
+        fi
+        cleanup
+        return "$status"
+    fi
     timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
     if ! kill -0 "$sampler" 2>/dev/null; then
         printf '%s connection sampler failed\n' "$label" >&2
@@ -106,6 +114,11 @@ run_revision() {
     done
     return "$status"
 }
+
+if [[ "${DISCOVERY_PROFILE_ONLY:-false}" == true ]]; then
+    run_revision candidate "$root"
+    exit $?
+fi
 
 baseline_status=0
 candidate_status=0
