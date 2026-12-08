@@ -173,6 +173,13 @@ jobs:
           test "$DB_DATABASE" = ilmu360_discovery_benchmark
           timeout --kill-after=10s 12m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-rank.sql > "$RUNNER_TEMP/discovery/rank-index-experiment.txt" 2>&1
 
+      - name: Verify synthetic PostgreSQL backup and restore
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'baseline' }}
+        timeout-minutes: 10
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash scripts/verify-discovery-backup-restore.sh 2>&1 | tee "$RUNNER_TEMP/discovery/backup-restore.log"
+
       - name: Upload comparison evidence
         if: always()
         uses: actions/upload-artifact@v7
