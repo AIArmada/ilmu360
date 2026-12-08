@@ -9,6 +9,7 @@ use App\Features\Events\Api\EventScheduleReads;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use App\Features\References\Services\ReferenceSearchService;
+use App\Platform\Search\DirectoryPageQuery;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -240,15 +241,7 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        $items = (clone $query)
-            ->forPage($page, $perPage)
-            ->get();
-
-        $total = $items->count() < $perPage && ($page === 1 || $items->isNotEmpty())
-            ? ($page - 1) * $perPage + $items->count()
-            : (clone $query)->reorder()->count();
-
-        return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);
+        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'rujukan');
     }
 
     /**

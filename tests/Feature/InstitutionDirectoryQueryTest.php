@@ -3,6 +3,7 @@
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 function institutionDirectoryPaginationMeta(): array
 {
@@ -242,4 +243,34 @@ it('applies the followed institution scope before fuzzy candidate selection', fu
 
     expect($paginator->total())->toBe(1)
         ->and($paginator->items()[0]->getKey())->toBe($followed->getKey());
+});
+
+it('records bounded directory page costs without logging the search text', function (): void {
+    config()->set('discovery.performance_logging', true);
+    config()->set('discovery.search.driver', 'database');
+    Log::spy();
+
+    $name = 'Private Search Telemetry Fixture';
+    Institution::factory()->create(['name' => $name, 'status' => 'verified']);
+
+    app(InstitutionDirectoryQuery::class)->paginate(
+        search: $name,
+        locationIds: [],
+        followedOnly: false,
+        followingInstitutionIds: [],
+        page: 1,
+        paginationMeta: institutionDirectoryPaginationMeta(),
+    );
+
+    Log::shouldHaveReceived('info')->with('Discovery directory page performance', Mockery::on(
+        static fn (array $context): bool => $context['surface'] === 'institusi'
+            && $context['engine'] === 'postgresql'
+            && $context['page_query_ms'] >= 0
+            && $context['count_ms'] >= 0
+            && $context['hydrated_count'] === 1
+            && $context['total'] === 1
+            && $context['count_executed'] === false
+            && $context['zero_results'] === false
+            && ! str_contains(json_encode($context, JSON_THROW_ON_ERROR), 'Private Search Telemetry Fixture'),
+    ))->once();
 });

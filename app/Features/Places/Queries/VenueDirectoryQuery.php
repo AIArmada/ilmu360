@@ -8,6 +8,7 @@ use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Services\VenueSearchService;
 use App\Platform\Location\SpatialAddressQuery;
+use App\Platform\Search\DirectoryPageQuery;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -400,15 +401,7 @@ final readonly class VenueDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        $venues = (clone $query)
-            ->forPage($page, $perPage)
-            ->get();
-
-        $total = $venues->count() < $perPage && ($page === 1 || $venues->isNotEmpty())
-            ? ($page - 1) * $perPage + $venues->count()
-            : (clone $query)->reorder()->count();
-
-        return new LengthAwarePaginator($venues, $total, $perPage, $page, $paginationMeta)
+        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'tempat')
             ->appends($paginationMeta['query']);
     }
 

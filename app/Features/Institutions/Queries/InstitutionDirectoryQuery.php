@@ -5,6 +5,7 @@ namespace App\Features\Institutions\Queries;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Services\InstitutionSearchService;
+use App\Platform\Search\DirectoryPageQuery;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -135,15 +136,7 @@ final readonly class InstitutionDirectoryQuery
      */
     private function paginateQuery(Builder $query, int $page, array $paginationMeta, int $perPage): LengthAwarePaginator
     {
-        $institutions = (clone $query)
-            ->forPage($page, $perPage)
-            ->get();
-
-        $total = $institutions->count() < $perPage && ($page === 1 || $institutions->isNotEmpty())
-            ? ($page - 1) * $perPage + $institutions->count()
-            : (clone $query)->reorder()->count();
-
-        return new LengthAwarePaginator($institutions, $total, $perPage, $page, $paginationMeta);
+        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'institusi');
     }
 
     /**

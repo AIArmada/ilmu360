@@ -8,6 +8,7 @@ use AIArmada\Persons\Enums\AssignmentStatus;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
+use App\Platform\Search\DirectoryPageQuery;
 use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -451,21 +452,7 @@ final readonly class PersonDirectoryQuery
         int $perPage,
         bool $appendQuery = true,
     ): LengthAwarePaginator {
-        $persons = (clone $query)
-            ->forPage($page, $perPage)
-            ->get();
-
-        $total = $persons->count() < $perPage && ($page === 1 || $persons->isNotEmpty())
-            ? ($page - 1) * $perPage + $persons->count()
-            : (clone $query)->reorder()->count();
-
-        $paginator = new LengthAwarePaginator(
-            $persons,
-            $total,
-            $perPage,
-            $page,
-            $paginationMeta,
-        );
+        $paginator = DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'penceramah');
 
         return $appendQuery ? $paginator->appends($paginationMeta['query']) : $paginator;
     }
