@@ -134,15 +134,22 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($followedOnly) {
+        if ($followedOnly || ! $this->engineResolver->isRemoteEngineAvailable()) {
             $normalizedSearch = $this->searchService->normalizedSearch($search);
-            $candidateIds = $normalizedSearch === null ? [] : $this->searchService->scopedFuzzySearchIds(
-                $this->applyFollowedOnlyFilter(Reference::query()->active(), true, $followingReferenceIds),
+
+            if ($normalizedSearch === null) {
+                return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            }
+
+            $query = $this->searchService->applyPublicFuzzySearch(
+                $this->baseReferencesQuery(includeParts: true, followedOnly: $followedOnly, followingReferenceIds: $followingReferenceIds),
                 $normalizedSearch,
             );
-        } else {
-            $candidateIds = $this->searchService->publicFuzzySearchIds($search);
+
+            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
         }
+
+        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
 
         $orderedIds = $this->filterSearchIdsToCurrentScope(
             $candidateIds,
