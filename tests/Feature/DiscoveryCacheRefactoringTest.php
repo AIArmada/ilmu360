@@ -18,6 +18,7 @@ use App\Features\Institutions\Api\InstitutionListingCacheVersion;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Actions\ChangePersonStatusAction;
+use App\Features\Persons\Actions\SyncPersonNamesAction;
 use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Models\Person;
@@ -491,4 +492,53 @@ it('invalidates public schedule generations inside package involvement and sched
     }
 
     expect(array_map($cache->version(...), $keys))->toBe($initial);
+});
+
+it('updates local person search terms and discovery generations with canonical alias and status writers', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $person = Person::factory()->create(['name' => 'Directory Person', 'status' => 'verified']);
+    $keys = [
+        (string) config('discovery.cache.versions.persons_search'),
+        (string) config('discovery.cache.versions.persons_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+    $hasAlias = fn (): bool => DB::table('person_search_terms')
+        ->where('person_id', $person->getKey())->where('term', 'quthub')->exists();
+
+    DB::beginTransaction();
+
+    try {
+        $writer = app(SyncPersonNamesAction::class);
+        $writer->handle($person, [['full_name' => 'Quthub Alias']]);
+        $added = array_map($cache->version(...), $keys);
+
+        expect($hasAlias())->toBeTrue();
+
+        foreach ($keys as $index => $key) {
+            expect($added[$index])->not->toBe($initial[$index]);
+        }
+
+        $writer->handle($person, []);
+        $cleared = array_map($cache->version(...), $keys);
+
+        expect($hasAlias())->toBeFalse();
+
+        foreach ($keys as $index => $key) {
+            expect($cleared[$index])->not->toBe($added[$index]);
+        }
+
+        app(ChangePersonStatusAction::class)->handle((string) $person->getKey(), 'rejected');
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($cleared[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($hasAlias())->toBeFalse()
+        ->and(array_map($cache->version(...), $keys))->toBe($initial);
 });

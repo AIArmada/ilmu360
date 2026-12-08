@@ -6,10 +6,8 @@ namespace App\Features\Persons\Observers;
 
 use App\Features\Persons\Actions\Projection\SyncPersonDirectoryEffectsAction;
 use App\Features\Persons\Models\Person;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-/** Eloquent lifecycle adapter; projection and cross-owner effects live in the Action. */
-final readonly class PersonObserver implements ShouldHandleEventsAfterCommit
+final readonly class PersonObserver
 {
     public function __construct(private SyncPersonDirectoryEffectsAction $effects) {}
 
