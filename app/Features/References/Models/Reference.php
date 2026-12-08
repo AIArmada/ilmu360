@@ -255,41 +255,34 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         );
         $table = $query->getModel()->getTable();
 
-        $query->orWhereExists(function (QueryBuilder $exists) use ($pattern, $contributorsTable, $table, $publicOnly): void {
-            $exists->selectRaw('1')
-                ->from($contributorsTable.' as reference_author_link')
-                ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
-                ->leftJoin(
-                    $table.' as reference_author_parent',
-                    'reference_author_parent.id',
-                    '=',
-                    $table.'.parent_id',
-                )
-                ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
-                ->where('reference_author_link.contributor_type', app(PersonLookup::class)->personMorphType())
-                ->where(function (QueryBuilder $owner) use ($table, $publicOnly): void {
-                    $owner->whereColumn('reference_author_link.reference_id', $table.'.id')
-                        ->orWhereColumn('reference_author_link.reference_id', $table.'.parent_id')
-                        ->orWhere(function (QueryBuilder $ancestor) use ($publicOnly): void {
-                            $ancestor->whereColumn('reference_author_link.reference_id', 'reference_author_parent.parent_id');
+        $matchedOwners = $query->getModel()->getConnection()->table($contributorsTable.' as reference_author_link')
+            ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
+            ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
+            ->where('reference_author_link.contributor_type', app(PersonLookup::class)->personMorphType())
+            ->where(function (QueryBuilder $name) use ($pattern): void {
+                $name->whereLike('reference_author_person.name', $pattern)
+                    ->orWhereLike('reference_author_person.middle_name', $pattern)
+                    ->orWhereLike('reference_author_person.family_name', $pattern);
+            })
+            ->select('reference_author_link.reference_id');
 
-                            if ($publicOnly) {
-                                $ancestor->whereIn('reference_author_parent.id', self::query()->active()->select('references.id'));
-                            }
-                        });
-                })
-                ->where(function (QueryBuilder $name) use ($pattern): void {
-                    $name->whereLike('reference_author_person.name', $pattern)
-                        ->orWhereLike('reference_author_person.middle_name', $pattern)
-                        ->orWhereLike('reference_author_person.family_name', $pattern);
-                });
+        if ($publicOnly) {
+            $authors = app(PersonLookup::class)->publicAuthorIdsSql();
+            $matchedOwners->whereRaw(new PublicAuthorIdsPredicate($authors), $authors->bindings)
+                ->whereIn('reference_author_link.reference_id', self::query()->active()->select('references.id'));
+        }
 
-            if ($publicOnly) {
-                $authors = app(PersonLookup::class)->publicAuthorIdsSql();
-                $exists->whereRaw(new PublicAuthorIdsPredicate($authors), $authors->bindings)
-                    ->whereIn('reference_author_link.reference_id', self::query()->active()->select('references.id'));
-            }
-        });
+        $intermediate = self::query()
+            ->select('references.id')
+            ->whereIn('references.parent_id', clone $matchedOwners);
+
+        if ($publicOnly) {
+            $intermediate->active();
+        }
+
+        $query->orWhereIn($table.'.id', clone $matchedOwners)
+            ->orWhereIn($table.'.parent_id', $matchedOwners)
+            ->orWhereIn($table.'.parent_id', $intermediate);
     }
 
     /**
