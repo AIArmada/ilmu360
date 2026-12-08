@@ -116,6 +116,7 @@ final class ReferenceDirectoryController extends FrontendController
         $paginator = $search === null
             ? $baseQuery
                 ->orderBy('references.title')
+                ->orderBy('references.id')
                 ->paginate($perPage)
             : $this->referenceDirectorySearchPaginator($request, $search, $perPage, $baseQuery);
 
@@ -270,10 +271,9 @@ final class ReferenceDirectoryController extends FrontendController
             search: $search,
             perPage: $perPage,
             base: $base,
-            directBase: clone $base,
+            directBase: (clone $base)->orderBy('references.title')->orderBy('references.id'),
             adapter: $this->referenceSearch,
-            idColumn: 'references.id',
-            preserveDirectEngineOrder: true,
+            surface: 'rujukan',
         );
     }
 

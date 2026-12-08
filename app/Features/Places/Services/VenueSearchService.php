@@ -8,10 +8,9 @@ use App\Features\Places\Api\VenueSearch;
 use App\Features\Places\Api\VenueSearchCache;
 use App\Features\Places\Models\Venue;
 use App\Platform\Search\DatabaseFuzzyMatcher;
-use App\Shared\Discovery\PublicDiscoveryAdapter;
 use Illuminate\Database\Eloquent\Builder;
 
-class VenueSearchService implements PublicDiscoveryAdapter, VenueSearch
+class VenueSearchService implements VenueSearch
 {
     public function __construct(
         private readonly VenueSearchCache $cache,

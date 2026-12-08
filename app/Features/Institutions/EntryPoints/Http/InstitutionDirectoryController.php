@@ -407,7 +407,7 @@ final class InstitutionDirectoryController extends FrontendController
             base: $base,
             directBase: (clone $base)->publicDirectoryOrder(),
             adapter: $this->institutionSearch,
-            idColumn: 'institutions.id',
+            surface: 'institusi',
         );
     }
 

@@ -10,12 +10,11 @@ use App\Features\Institutions\Models\Institution;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
-use App\Shared\Discovery\PublicDiscoveryAdapter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class InstitutionSearchService implements \App\Features\Institutions\Api\InstitutionSearch, PublicDiscoveryAdapter
+class InstitutionSearchService implements \App\Features\Institutions\Api\InstitutionSearch
 {
     public function __construct(
         private readonly InstitutionSearchCache $cache,

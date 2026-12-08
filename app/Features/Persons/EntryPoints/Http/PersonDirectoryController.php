@@ -274,7 +274,7 @@ final class PersonDirectoryController extends FrontendController
             base: $base,
             directBase: $sort === 'upcoming' ? clone $base : (clone $base)->publicDirectoryOrder(),
             adapter: $this->personSearch,
-            idColumn: 'persons.id',
+            surface: 'penceramah',
         );
     }
 

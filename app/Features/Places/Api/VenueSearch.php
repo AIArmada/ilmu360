@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Features\Places\Api;
 
+use App\Features\Places\Models\Venue;
 use App\Shared\Discovery\PublicDiscoveryAdapter;
 
 /**
  * Public venue search boundary consumed by aggregate discovery.
+ *
+ * @extends PublicDiscoveryAdapter<Venue>
  */
 interface VenueSearch extends PublicDiscoveryAdapter
 {
