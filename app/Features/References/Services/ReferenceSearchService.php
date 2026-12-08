@@ -73,7 +73,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return $query->whereRaw('1 = 0');
         }
 
-        return $this->applyDatabaseSearch($query, $normalizedSearch);
+        return $this->applyDatabaseSearch($query, $normalizedSearch, publicOnly: true);
     }
 
     /**
@@ -193,7 +193,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         return array_values(Reference::query()
             ->active()
             ->select('references.id')
-            ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
+            ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch, publicOnly: true))
             ->orderBy('references.title')
             ->pluck('references.id')
             ->map(static fn (mixed $id): string => (string) $id)
@@ -271,7 +271,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      * @param  Builder<Reference>  $query
      * @return Builder<Reference>
      */
-    private function applyDatabaseSearch(Builder $query, string $normalizedSearch): Builder
+    private function applyDatabaseSearch(Builder $query, string $normalizedSearch, bool $publicOnly = false): Builder
     {
         $collapsedWildcardSearch = '%'.str_replace(' ', '%', $normalizedSearch).'%';
         $searchTokens = array_values(array_filter(
@@ -279,11 +279,11 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             static fn (string $token): bool => $token !== '' && (mb_strlen($token) >= 2 || ctype_digit($token))
         ));
 
-        return $query->where(function (Builder $innerQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
+        return $query->where(function (Builder $innerQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $publicOnly): void {
             $innerQuery
                 ->whereLike('references.title', "%{$normalizedSearch}%")
                 ->orWhereLike('references.title', $collapsedWildcardSearch)
-                ->orWhereAuthorNameLike("%{$normalizedSearch}%")
+                ->orWhereAuthorNameLike("%{$normalizedSearch}%", $publicOnly)
                 ->orWhereLike('references.publisher', "%{$normalizedSearch}%")
                 ->orWhereLike('references.description', "%{$normalizedSearch}%")
                 ->orWhereLike('references.edition_label', "%{$normalizedSearch}%")
@@ -301,12 +301,12 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 return;
             }
 
-            $innerQuery->orWhere(function (Builder $tokenQuery) use ($searchTokens): void {
+            $innerQuery->orWhere(function (Builder $tokenQuery) use ($searchTokens, $publicOnly): void {
                 foreach ($searchTokens as $token) {
-                    $tokenQuery->where(function (Builder $singleTokenQuery) use ($token): void {
+                    $tokenQuery->where(function (Builder $singleTokenQuery) use ($token, $publicOnly): void {
                         $singleTokenQuery
                             ->whereLike('references.title', "%{$token}%")
-                            ->orWhereAuthorNameLike("%{$token}%")
+                            ->orWhereAuthorNameLike("%{$token}%", $publicOnly)
                             ->orWhereLike('references.publisher', "%{$token}%")
                             ->orWhereLike('references.description', "%{$token}%")
                             ->orWhereLike('references.edition_label', "%{$token}%")

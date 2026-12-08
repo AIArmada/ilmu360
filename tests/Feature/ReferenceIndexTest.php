@@ -391,3 +391,27 @@ it('keeps the followed reference scope during typo tolerant search', function ()
         ->assertSee('Bulugh al-Maram')
         ->assertDontSee('Bulugh al-Maram Other Edition');
 });
+
+
+it('does not match public references through a nonpublic author in direct or fuzzy search', function (): void {
+    $author = Person::factory()->create(['name' => 'Zamharir Quthub', 'status' => 'verified']);
+
+    app(ReferenceWorkflow::class)->saveFromAdmin([
+        'title' => 'Risalah Mengenal Adab',
+        'type' => 'book',
+        'record_kind' => 'work',
+        'author_ids' => [(string) $author->getKey()],
+        'status' => 'verified',
+    ]);
+
+    $service = app(ReferenceSearchService::class);
+    $query = Reference::query()->active();
+
+    expect($service->applyPublicSearch(clone $query, 'zamharir')->count())->toBe(1)
+        ->and($service->applyPublicFuzzySearch(clone $query, 'zamharr')->count())->toBe(1);
+
+    $author->update(['status' => 'rejected']);
+
+    expect($service->applyPublicSearch(clone $query, 'zamharir')->count())->toBe(0)
+        ->and($service->applyPublicFuzzySearch(clone $query, 'zamharr')->count())->toBe(0);
+});
