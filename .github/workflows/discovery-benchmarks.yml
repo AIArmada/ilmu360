@@ -12,7 +12,7 @@ permissions:
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'benchmark-discovery' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'benchmark-discovery-octane') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -125,6 +125,35 @@ jobs:
           mkdir -p "$RUNNER_TEMP/discovery"
           python3 scripts/inventory-discovery-writers.py --application "$GITHUB_WORKSPACE" --commerce "$(dirname "$GITHUB_WORKSPACE")/commerce" --output "$RUNNER_TEMP/discovery/writer-inventory.json"
 
+      - name: Apply exact companion navigation fix to both disposable comparison checkouts
+        if: github.event_name == 'pull_request' && github.event.label.name == 'benchmark-discovery-octane'
+        env:
+          TRIAL_COMMERCE_REVISION: e8b9857110ba48c70a298f47a3370aa5c8f6220f
+          ORIGINAL_PROVIDER_BLOB: 55fdedfcb7793f22dc0ebf521fdbd22879bba338
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$APP_ENV" = testing
+          test "$DB_HOST" = 127.0.0.1
+          test "$DB_DATABASE" = ilmu360_discovery_benchmark
+          commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          provider=packages/filament-commerce-support/src/FilamentCommerceSupportServiceProvider.php
+          pinned=$(cat .github/commerce-revision)
+          test "$(git -C "$commerce" rev-parse HEAD)" = "$pinned"
+          test -z "$(git -C "$commerce" status --porcelain --untracked-files=no)"
+          test "$(git -C "$commerce" rev-parse "HEAD:$provider")" = "$ORIGINAL_PROVIDER_BLOB"
+          git -C "$commerce" fetch --depth 1 origin "$TRIAL_COMMERCE_REVISION"
+          test "$(git -C "$commerce" rev-parse FETCH_HEAD)" = "$TRIAL_COMMERCE_REVISION"
+          git -C "$commerce" restore --source "$TRIAL_COMMERCE_REVISION" --worktree -- "$provider"
+          test "$(git -C "$commerce" diff --name-only)" = "$provider"
+          git -C "$commerce" diff --exit-code "$TRIAL_COMMERCE_REVISION" -- "$provider"
+          for checkout in "$GITHUB_WORKSPACE" "$baseline"; do
+            test "$(realpath "$checkout/vendor/aiarmada/filament-commerce-support/src/FilamentCommerceSupportServiceProvider.php")" = "$(realpath "$commerce/$provider")"
+          done
+          mkdir -p "$RUNNER_TEMP/discovery"
+          git -C "$commerce" diff -- "$provider" > "$RUNNER_TEMP/discovery/commerce-source-trial.patch"
+          printf '{"mode":"unmerged_companion_trial","pinned_revision":"%s","companion_revision":"%s","provider_blob":"%s"}\n' "$pinned" "$TRIAL_COMMERCE_REVISION" "$(git -C "$commerce" hash-object "$provider")" > "$RUNNER_TEMP/discovery/commerce-source-trial.json"
+
       - name: Migrate and seed only foundational data
         run: |
           php artisan migrate --force --no-interaction
@@ -134,6 +163,7 @@ jobs:
           php artisan discovery:verify-database --no-interaction
 
       - name: Capture Octane worker lifecycle diagnostics
+        id: worker_diagnostic
         if: matrix.tier == 'baseline'
         run: |
           mkdir -p "$RUNNER_TEMP/discovery"
@@ -145,6 +175,7 @@ jobs:
             fi
             status=0
             timeout 180 php scripts/diagnose-discovery-octane.php "$checkout" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log" 2>&1 || status=$?
+            printf '%s\n' "$status" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.status"
             printf '%s diagnostic exit status: %s\n' "$label" "$status"
             tail -n 100 "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log"
           done
@@ -193,6 +224,12 @@ jobs:
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: bash scripts/compare-public-discovery.sh
+
+      - name: Require successful independent worker lifecycle
+        if: ${{ !cancelled() && matrix.tier == 'baseline' && steps.worker_diagnostic.outcome == 'success' }}
+        run: |
+          test "$(cat "$RUNNER_TEMP/discovery/baseline-octane-diagnostic.status")" = 0
+          test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
 
       - name: Publish compact comparison diagnostics
         if: always()

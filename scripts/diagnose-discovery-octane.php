@@ -12,6 +12,7 @@ use Laravel\Octane\Events\WorkerErrorOccurred;
 use Laravel\Octane\OctaneResponse;
 use Laravel\Octane\RequestContext;
 use Laravel\Octane\Worker;
+use Symfony\Component\HttpFoundation\Response;
 
 if (getenv('GITHUB_ACTIONS') !== 'true'
     || getenv('APP_ENV') !== 'testing'
@@ -68,7 +69,15 @@ try {
     $worker->boot();
     $booted = true;
     $app = $worker->application();
-    $app->make('events')->listen(WorkerErrorOccurred::class, static fn (WorkerErrorOccurred $event) => $recordException($event->exception));
+    $app->make('events')->listen(WorkerErrorOccurred::class, static function (WorkerErrorOccurred $event) use ($recordException, &$failed): void {
+        $failed = true;
+        $recordException($event->exception);
+    });
+    $worker->onRequestHandled(static function (Request $request, Response $response, Application $sandbox): void {
+        if (! $sandbox->bound('config') || $sandbox->make('db')->connection()->selectOne('select 1 as probe') === null) {
+            throw new RuntimeException('Octane sandbox configuration or database connection unavailable.');
+        }
+    });
     $handler = $app->make(ExceptionHandler::class);
 
     if ($handler instanceof Handler) {
@@ -89,7 +98,7 @@ try {
             break;
         }
 
-        if ($client->status !== 200 || ! $app->bound('config')) {
+        if ($failed || $client->status !== 200 || ! $app->bound('config')) {
             $failed = true;
 
             break;
