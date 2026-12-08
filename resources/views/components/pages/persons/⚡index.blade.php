@@ -364,7 +364,7 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
             @php
                 $persons = $this->persons;
                 $search = $this->search;
-                $personLoadingTarget = 'search,sort,title_id,language_id,state_id,upcoming_only,followed_only,toggleUpcomingOnly,toggleFollowedOnly,clearSearch,clearFilters,gotoPage,setPage,nextPage,previousPage';
+                $personLoadingTarget = 'search,sort,title_id,language_id,state_id,upcoming_only,followed_only,toggleUpcomingOnly,toggleFollowedOnly,clearSearch,clearFilters,gotoPage,setPage,nextPage,previousPage,continueDirectory,restartDirectory';
                 $submitPersonUrl = route('contributions.submit-person');
                 $personTotal = $persons->total();
                 $activeFilterCount = collect([$this->title_id, $this->language_id, $this->state_id])

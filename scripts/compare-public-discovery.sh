@@ -14,8 +14,11 @@ test -f "$output/fixture.json"
 test -x "$root/frankenphp"
 test -x "$baseline/frankenphp"
 cmp "$root/frankenphp" "$baseline/frankenphp"
-sed '/^{\$CADDY_SERVER_SERVER_NAME:/a\    bind 127.0.0.1' "$root/scripts/frankenphp/Caddyfile" > "$output/benchmark.Caddyfile"
+sed -e '/^{\$CADDY_SERVER_SERVER_NAME:/a\    bind 127.0.0.1' \
+    -e 's/^    php_server$/    php_server {\n        index frankenphp-worker.php\n        try_files {path} frankenphp-worker.php\n        resolve_root_symlink\n    }/' \
+    "$root/scripts/frankenphp/Caddyfile" > "$output/benchmark.Caddyfile"
 grep -q "^    bind 127.0.0.1$" "$output/benchmark.Caddyfile"
+grep -q "^        index frankenphp-worker.php$" "$output/benchmark.Caddyfile"
 
 server=""
 sampler=""
