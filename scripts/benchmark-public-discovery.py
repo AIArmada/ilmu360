@@ -7,6 +7,9 @@ import math
 import os
 import platform
 import random
+import subprocess
+import sys
+from pathlib import Path
 import time
 import urllib.error
 import urllib.parse
@@ -48,6 +51,26 @@ def request(base_url, case, timeout):
     return {"case": case["id"], "status": status, "elapsed_ms": elapsed, "ttfb_ms": ttfb, "wire_body_bytes": size}
 
 
+def write_pair(checkout):
+    started = time.perf_counter()
+    try:
+        process = subprocess.run(
+            ["php", str(Path(__file__).with_name("benchmark-discovery-write.php")), checkout],
+            capture_output=True, text=True, timeout=60, check=False,
+        )
+        if process.returncode != 0:
+            print(process.stderr[-4000:], file=sys.stderr)
+            raise ValueError("canonical write subprocess failed")
+        result = json.loads(process.stdout)
+        if result.get("committed_writes") != 2:
+            raise ValueError("missing committed transitions")
+        return {"committed_writes": 2, "elapsed_ms": (time.perf_counter() - started) * 1000,
+                "action_ms": result["action_ms"], "success": True}
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as error:
+        return {"committed_writes": 0, "elapsed_ms": (time.perf_counter() - started) * 1000,
+                "error": str(error), "success": False}
+
+
 def summarize(samples):
     grouped = {}
     for sample in samples:
@@ -75,6 +98,7 @@ def main():
     parser.add_argument("--tier", choices=TIERS, required=True)
     parser.add_argument("--fixture-report", required=True, help="JSON with observed dataset counts and server environment metadata")
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--writer-checkout", help="Disposable checkout for concurrent canonical person-status transitions")
     parser.add_argument("--output", required=True)
     parser.add_argument("--confirm-disposable-environment", action="store_true", required=True)
     parser.add_argument("--requests-per-case", type=int, default=100)
@@ -100,8 +124,12 @@ def main():
     for label, term in (("typo", "magrib"), ("arabic", "تفسير"), ("jawi", "مجليس علمو")):
         cases.append({"id": "majlis-" + label, "path": "/majlis", "query": {"search": term}})
     cases.append({"id": "majlis-page-2", "path": "/majlis", "query": {"page": 2}})
+    if args.writer_checkout and (parsed.hostname != "127.0.0.1" or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("DB_DATABASE") != "ilmu360_discovery_benchmark"):
+        parser.error("mixed writes require the dedicated loopback CI fixture")
     first_pass = []
     samples = []
+    write_samples = []
+    expected_write_batches = args.requests_per_case // 3 if args.writer_checkout else 0
     deadline = time.monotonic() + args.duration_limit
     expected = len(cases) * args.requests_per_case
 
@@ -114,13 +142,16 @@ def main():
             "workers": args.workers,
             "requests_per_case": args.requests_per_case,
             "duration_limit_seconds": args.duration_limit,
-            "complete": len(first_pass) == len(cases) and len(samples) == expected,
+            "complete": len(first_pass) == len(cases) and len(samples) == expected and len(write_samples) == expected_write_batches,
+            "mixed_workload": {"expected_write_batches": expected_write_batches, "completed_write_batches": len(write_samples),
+                "successful_write_batches": sum(row["success"] for row in write_samples),
+                "committed_writes_in_successful_batches": sum(row["committed_writes"] for row in write_samples), "batches": write_samples},
             "expected_concurrent_requests": expected,
             "completed_concurrent_requests": len(samples),
             "missing_concurrent_requests": expected - len(samples),
             "first_pass": summarize(first_pass),
             "concurrent": summarize(samples),
-            "limitations": ["HTTP read-only latency, not query or hydration timing", "First pass is not guaranteed cold", "No cache flush or write workload", "Fixture counts supplied by benchmark operator"],
+            "limitations": ["HTTP GET latency, not query or hydration timing", "First pass is not guaranteed cold", "Mixed writes cover one canonical status writer, not all domain write patterns" if args.writer_checkout else "No write workload", "Fixture counts supplied by benchmark operator"],
         }
         temporary = args.output + ".tmp"
         with open(temporary, "w", encoding="utf-8") as target:
@@ -137,20 +168,26 @@ def main():
         checkpoint()
 
     rng = random.Random(360)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
-        for _ in range(args.requests_per_case):
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor, concurrent.futures.ThreadPoolExecutor(max_workers=1) as writer:
+        for round_index in range(args.requests_per_case):
             if time.monotonic() >= deadline or len(first_pass) != len(cases):
                 break
             workload = cases.copy()
             rng.shuffle(workload)
+            write = writer.submit(write_pair, args.writer_checkout) if args.writer_checkout and (round_index + 1) % 3 == 0 else None
             for offset in range(0, len(workload), args.workers):
                 if time.monotonic() >= deadline:
                     break
                 batch = workload[offset:offset + args.workers]
                 samples.extend(executor.map(lambda case: request(base_url, case, args.timeout), batch))
                 checkpoint()
+            if write is not None:
+                write_samples.append(write.result())
+                checkpoint()
+                if not write_samples[-1]["success"]:
+                    break
     report = checkpoint()
-    return int(not report["complete"] or any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
+    return int(not report["complete"] or any(not row["success"] for row in write_samples) or any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
 
 
 if __name__ == "__main__":

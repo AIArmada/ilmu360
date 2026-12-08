@@ -69,6 +69,7 @@ jobs:
       DISCOVERY_SEARCH_DRIVER: database
       SCOUT_DRIVER: database
       DISCOVERY_PERFORMANCE_LOGGING: 'true'
+      OCTANE_SERVER: frankenphp
       QUEUE_CONNECTION: sync
       SESSION_DRIVER: array
       LOG_CHANNEL: stderr
@@ -114,6 +115,9 @@ jobs:
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
           git worktree add --detach "$baseline" "$BASELINE_REVISION"
           cp -a vendor "$baseline/vendor"
+          sh scripts/install-frankenphp.sh
+          cp frankenphp "$baseline/frankenphp"
+          cmp frankenphp "$baseline/frankenphp"
           (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
           npm ci
           npm run build
@@ -140,9 +144,11 @@ jobs:
                   "disk": subprocess.check_output(["df", "-h"], text=True),
                   "platform": platform.platform(),
                   "php": subprocess.check_output(["php", "-v"], text=True),
-                  "app_server": "PHP CLI development server, four workers; not Octane",
+                  "app_server": "Laravel Octane / FrankenPHP; four benchmark workers; recycle at 500 requests",
+                  "frankenphp": subprocess.check_output(["./frankenphp", "version"], text=True),
+                  "frankenphp_sha256": subprocess.check_output(["sha256sum", "frankenphp"], text=True).split()[0],
                   "cache": "isolated Redis payloads; baseline uses existing generation behavior; candidate PostgreSQL generations",
-                  "workload": "read-only HTTP GET, four client workers, no write load, initial pass not guaranteed cold"
+                  "workload": "14 HTTP scenarios per round, four client workers, one concurrent two-transition canonical person-status batch every third round; first pass read-only and not guaranteed cold"
               }, output, indent=2)
           PY
           python3 scripts/seed-public-discovery.py --tier "$TIER" --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/discovery/environment.json" --output "$RUNNER_TEMP/discovery/fixture.json" --confirm-disposable-environment

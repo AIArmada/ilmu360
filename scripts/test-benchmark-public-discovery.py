@@ -23,7 +23,7 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(result["status"], 0)
         self.assertEqual(benchmark.summarize([result])["test"]["errors"], 1)
 
-    def run_trial(self, expired=False, response_status=200):
+    def run_trial(self, expired=False, response_status=200, mixed=False, write_success=True):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             fixture = root / "fixture.json"
@@ -33,11 +33,17 @@ class BenchmarkTest(unittest.TestCase):
                          "--fixture-report", str(fixture), "--revision", "test", "--output", str(output),
                          "--confirm-disposable-environment", "--requests-per-case", "2", "--duration-limit", "1"]
 
+            if mixed:
+                arguments.extend(["--writer-checkout", str(root)])
+                arguments[arguments.index("--requests-per-case") + 1] = "3"
+
             def sample(base_url, case, timeout):
                 return {"case": case["id"], "status": response_status, "elapsed_ms": 1,
                         "ttfb_ms": 1, "wire_body_bytes": 1}
 
-            with patch.object(sys, "argv", arguments), patch.object(benchmark, "request", side_effect=sample):
+            with patch.object(sys, "argv", arguments), patch.object(benchmark, "request", side_effect=sample), \
+                    patch.dict(benchmark.os.environ, {"GITHUB_ACTIONS": "true", "DB_DATABASE": "ilmu360_discovery_benchmark"}), \
+                    patch.object(benchmark, "write_pair", return_value={"success": write_success, "committed_writes": 2 if write_success else 0}):
                 with patch.object(benchmark.time, "monotonic", side_effect=[0, 2, 2] if expired else None, return_value=0):
                     status = benchmark.main()
             self.assertFalse(pathlib.Path(str(output) + ".tmp").exists())
@@ -64,6 +70,16 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertTrue(report["complete"])
         self.assertTrue(all(row["errors"] == 2 for row in report["concurrent"].values()))
+
+
+    def test_mixed_trial_requires_and_records_successful_write_batch(self):
+        status, report = self.run_trial(mixed=True)
+        self.assertEqual(status, 0)
+        self.assertEqual(report["expected_concurrent_requests"], 42)
+        self.assertEqual(report["mixed_workload"]["committed_writes_in_successful_batches"], 2)
+        status, report = self.run_trial(mixed=True, write_success=False)
+        self.assertEqual(status, 1)
+        self.assertEqual(report["mixed_workload"]["successful_write_batches"], 0)
 
 
 if __name__ == "__main__":
