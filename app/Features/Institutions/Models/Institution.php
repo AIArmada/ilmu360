@@ -647,7 +647,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
     #[Scope]
     protected function publicDirectoryOrder(Builder $query): void
     {
-        DirectoryRotation::apply($query, DirectoryRotation::sessionSeed(self::PUBLIC_DIRECTORY_SESSION_KEY));
+        DirectoryRotation::apply($query, 'institutions.id', DirectoryRotation::sessionSeed(self::PUBLIC_DIRECTORY_SESSION_KEY));
     }
 
     /**

@@ -18,13 +18,13 @@ final class DirectoryRotation
 
     /**
      * @template TModel of Model
-     * @param Builder<TModel> $query
+     *
+     * @param  Builder<TModel>  $query
+     * @param  literal-string  $key
      */
-    public static function apply(Builder $query, ?string $seed = null): void
+    public static function apply(Builder $query, string $key, ?string $seed = null): void
     {
-        $key = $query->getModel()->getQualifiedKeyName();
-        $column = $query->getQuery()->getGrammar()->wrap($key);
-        $rank = "md5(cast({$column} as text)) collate \"C\"";
+        $rank = "md5(cast({$key} as text)) collate \"C\"";
 
         $query->orderByRaw("({$rank} < ?) asc", [self::pivot($seed)])
             ->orderByRaw("{$rank} asc")

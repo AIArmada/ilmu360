@@ -720,7 +720,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     #[Scope]
     protected function publicDirectoryOrder(Builder $query, ?string $sessionSeed = null): void
     {
-        DirectoryRotation::apply($query, $sessionSeed ?? DirectoryRotation::sessionSeed(self::PUBLIC_DIRECTORY_SESSION_KEY));
+        DirectoryRotation::apply($query, 'persons.id', $sessionSeed ?? DirectoryRotation::sessionSeed(self::PUBLIC_DIRECTORY_SESSION_KEY));
     }
 
     /**
