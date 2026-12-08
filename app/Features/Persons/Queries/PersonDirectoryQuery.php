@@ -9,6 +9,7 @@ use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Platform\Search\DirectoryPageQuery;
+use App\Platform\Search\DirectoryRotation;
 use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -52,6 +53,14 @@ final readonly class PersonDirectoryQuery
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
 
         if ($normalizedSearch === null) {
+            if ($sort !== 'name') {
+                $query = $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds);
+
+                return $this->attachUpcomingEventCountsToPaginator(
+                    DirectoryRotation::paginate($query, 'persons.id', DirectoryRotation::sessionSeed(Person::PUBLIC_DIRECTORY_SESSION_KEY), $page, $perPage, $paginationMeta, 'penceramah')->appends($paginationMeta['query']),
+                );
+            }
+
             return $this->attachUpcomingEventCountsToPaginator(
                 $this->paginateQuery(
                     $this->applySort(

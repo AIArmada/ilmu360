@@ -6,6 +6,7 @@ use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Platform\Search\DirectoryPageQuery;
+use App\Platform\Search\DirectoryRotation;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -39,9 +40,7 @@ final readonly class InstitutionDirectoryQuery
 
         if ($normalizedSearch === null) {
             $query = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
-            $query->publicDirectoryOrder();
-
-            $paginator = $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+            $paginator = $this->paginateRotated($query, $page, $paginationMeta, $perPage);
         } else {
             $directMatches = $this->paginateDirectSearch(
                 $normalizedSearch,
@@ -112,9 +111,7 @@ final readonly class InstitutionDirectoryQuery
 
         $query = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
         $query = $this->searchService->applyPublicSearch($query, $search);
-        $query->publicDirectoryOrder();
-
-        return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        return $this->paginateRotated($query, $page, $paginationMeta, $perPage);
     }
 
     /**
@@ -127,6 +124,16 @@ final readonly class InstitutionDirectoryQuery
             || ($locationIds['city_id'] ?? null) !== null
             || ($locationIds['locality_id'] ?? null) !== null
             || array_filter($locationIds['area_ids'] ?? []) !== [];
+    }
+
+    /**
+     * @param  Builder<Institution>  $query
+     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
+     * @return LengthAwarePaginator<int, Institution>
+     */
+    private function paginateRotated(Builder $query, int $page, array $paginationMeta, int $perPage): LengthAwarePaginator
+    {
+        return DirectoryRotation::paginate($query, 'institutions.id', DirectoryRotation::sessionSeed(Institution::PUBLIC_DIRECTORY_SESSION_KEY), $page, $perPage, $paginationMeta, 'institusi');
     }
 
     /**
