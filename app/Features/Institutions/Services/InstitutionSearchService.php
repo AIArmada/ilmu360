@@ -232,11 +232,10 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        return $this->applyPublicFuzzySearch((clone $query)->select('institutions.id'), $normalizedSearch)
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('institutions.id'), $normalizedSearch)
             ->pluck('institutions.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

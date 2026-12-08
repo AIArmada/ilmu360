@@ -105,11 +105,10 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
      */
     public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        return $this->applyPublicFuzzySearch((clone $query)->select('venues.id'), $normalizedSearch)
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('venues.id'), $normalizedSearch)
             ->pluck('venues.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

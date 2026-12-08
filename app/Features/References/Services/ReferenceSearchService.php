@@ -215,11 +215,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        return $this->applyPublicFuzzySearch((clone $query)->select('references.id'), $normalizedSearch)
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('references.id'), $normalizedSearch)
             ->pluck('references.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

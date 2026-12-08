@@ -253,11 +253,10 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
      */
     public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        return $this->applyPublicFuzzySearch((clone $query)->select('persons.id'), $normalizedSearch)
+        return array_values($this->applyPublicFuzzySearch((clone $query)->select('persons.id'), $normalizedSearch)
             ->pluck('persons.id')
             ->map(static fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**

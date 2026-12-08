@@ -261,7 +261,7 @@ final readonly class InstitutionDirectoryQuery
         $localityId = $locationIds['locality_id'] ?? null;
         $areaIds = $locationIds['area_ids'] ?? [];
 
-        if ($countryId === null && $stateId === null && $cityId === null && $localityId === null && !  array_filter($areaIds)) {
+        if ($countryId === null && $stateId === null && $cityId === null && $localityId === null && ! array_filter($areaIds)) {
             return $query;
         }
 
