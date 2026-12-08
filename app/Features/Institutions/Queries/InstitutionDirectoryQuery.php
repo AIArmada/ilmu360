@@ -8,6 +8,7 @@ use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Platform\Location\DirectoryAddressAreaPredicate;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\DiscoveryPageBounds;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -36,7 +37,7 @@ final readonly class InstitutionDirectoryQuery
         array $paginationMeta,
         int $perPage = 12,
     ): LengthAwarePaginator {
-        $page = max(1, $page);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $normalizedSearch = $this->searchService->normalizedSearch($search ?? '');
 
         if ($normalizedSearch === null) {

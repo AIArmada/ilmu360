@@ -10,6 +10,7 @@ use App\Features\Places\Services\VenueSearchService;
 use App\Platform\Location\DirectoryAddressAreaPredicate;
 use App\Platform\Location\SpatialAddressQuery;
 use App\Platform\Search\DirectoryPageQuery;
+use App\Platform\Search\DiscoveryPageBounds;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -43,7 +44,7 @@ final readonly class VenueDirectoryQuery
         array|string|null $bounds = null,
         ?string $polygon = null,
     ): LengthAwarePaginator {
-        $page = max(1, $page);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $normalizedSearch = $this->searchService->normalizedSearch($search ?? '');
         $parsedBounds = $this->spatialAddressQuery->parseBoundingBox($bounds);
         $normalizedPolygon = $this->spatialAddressQuery->normalizePolygonWkt($polygon);

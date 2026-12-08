@@ -19,6 +19,7 @@ use App\Features\Events\Policies\PublicSchedulePolicy;
 use App\Features\Events\Queries\PrimaryOccurrenceSql;
 use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\Prayer\Api\PrayerOffset;
+use App\Platform\Search\DiscoveryPageBounds;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -184,8 +185,8 @@ final readonly class EventScheduleOccurrencePaginator
             ->orderByRaw("{$titleExpression} {$direction}")
             ->orderBy('occ.id', $direction);
 
-        $page = max(1, $page);
         $perPage = max(1, $perPage);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
 
         $trackBoundary = $page === 1 && $timeScope === 'upcoming' && $normalizedQuery === null && $sort === 'time' && $latitude === null && $longitude === null;
         $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';

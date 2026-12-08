@@ -47,6 +47,10 @@ return [
         ],
     ],
 
+    'pagination' => [
+        'max_offset' => 10000,
+    ],
+
     'search' => [
         'driver' => env('DISCOVERY_SEARCH_DRIVER'),
         'result_limit' => 250,

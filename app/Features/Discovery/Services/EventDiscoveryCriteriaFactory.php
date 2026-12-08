@@ -11,6 +11,7 @@ use App\Features\Events\Api\Enums\EventAgeGroup;
 use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Platform\Location\SpatialAddressQuery;
+use App\Platform\Search\DiscoveryPageBounds;
 use Carbon\CarbonImmutable;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Str;
@@ -45,6 +46,8 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             }
         }
 
+        $perPage = clamp($perPage, 1, 50);
+        $page = DiscoveryPageBounds::validate($page ?? Paginator::resolveCurrentPage(), $perPage);
         $normalizedFilters = $this->normalizeFilters($filters);
         $normalizedText = $this->normalizeText($text);
         $startsAfter = $this->parseDate($normalizedFilters['starts_after'] ?? null, false);
@@ -77,8 +80,8 @@ final readonly class EventDiscoveryCriteriaFactory implements \App\Features\Disc
             latitude: $latitude,
             longitude: $longitude,
             radiusKm: $radiusKm === null ? null : clamp($radiusKm, 1.0, 1000.0),
-            page: max(1, $page ?? Paginator::resolveCurrentPage()),
-            perPage: clamp($perPage, 1, 50),
+            page: $page,
+            perPage: $perPage,
             requiresDatabaseFiltering: $normalizedText === null
                 || $sort !== 'relevance'
                 || $normalizedFilters !== []

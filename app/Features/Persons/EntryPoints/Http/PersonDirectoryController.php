@@ -27,6 +27,7 @@ use App\Platform\Api\Search\SearchRequestNormalizer;
 use App\Platform\Http\FrontendController;
 use App\Platform\Models\SlugOrUuidResolver;
 use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\DiscoveryPageBounds;
 use App\Platform\Search\PublicDiscovery;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
@@ -92,6 +93,7 @@ final class PersonDirectoryController extends FrontendController
         $requestedFields = $this->searchRequestNormalizer->requestedFields($request, self::PERSON_LIST_FIELDS, 'person');
         $directorySeed = DirectoryRotation::continuationSeed($request->query('directory_seed'));
         $perPage = ApiPagination::normalizePerPage($request->integer('per_page', 12), default: 12, max: 50);
+        DiscoveryPageBounds::validate($request->integer('page', 1), $perPage);
         $countryId = $this->searchRequestNormalizer->requestedCountryId($request);
         $areaAssignments = is_array($request->query('area_assignments')) ? $request->query('area_assignments') : [];
         $adminArea1Id = $this->searchRequestNormalizer->normalizedUuid($areaAssignments['administrative_district'] ?? null);
@@ -157,6 +159,7 @@ final class PersonDirectoryController extends FrontendController
                     'page' => $persons->currentPage(),
                     'per_page' => $persons->perPage(),
                     'total' => $persons->total(),
+                    'max_page' => DiscoveryPageBounds::accessibleLastPage($persons->lastPage(), $persons->perPage()),
                     'directory_seed' => $directorySeed,
                 ],
                 'following' => [

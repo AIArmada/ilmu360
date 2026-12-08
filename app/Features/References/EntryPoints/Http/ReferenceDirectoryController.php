@@ -21,6 +21,7 @@ use App\Platform\Api\Frontend\SearchPayloadTransformer;
 use App\Platform\Api\Search\SearchRequestNormalizer;
 use App\Platform\Http\FrontendController;
 use App\Platform\Models\SlugOrUuidResolver;
+use App\Platform\Search\DiscoveryPageBounds;
 use App\Platform\Search\PublicDiscovery;
 use App\Shared\Cache\SelectionCatalog;
 use Dedoc\Scramble\Attributes\Endpoint;
@@ -97,6 +98,7 @@ final class ReferenceDirectoryController extends FrontendController
         $search = $this->searchRequestNormalizer->normalizedString($request->query('search'));
         $followingOnly = $request->boolean('following');
         $perPage = ApiPagination::normalizePerPage($request->integer('per_page', 12), default: 12, max: 50);
+        DiscoveryPageBounds::validate($request->integer('page', 1), $perPage);
         $requestedFields = $this->searchRequestNormalizer->requestedFields($request, self::REFERENCE_LIST_FIELDS, 'reference');
         $followingIds = $this->followingIds($user);
         $followingTotal = 0;
@@ -137,6 +139,7 @@ final class ReferenceDirectoryController extends FrontendController
                     'page' => $paginator->currentPage(),
                     'per_page' => $paginator->perPage(),
                     'total' => $paginator->total(),
+                    'max_page' => DiscoveryPageBounds::accessibleLastPage($paginator->lastPage(), $paginator->perPage()),
                 ],
                 'following' => ['total' => $followingTotal],
                 'cache' => $this->referenceListingCacheVersion->current(),

@@ -1,4 +1,6 @@
 @php
+$accessibleLastPage = \App\Platform\Search\DiscoveryPageBounds::accessibleLastPage($paginator->lastPage(), $paginator->perPage());
+
 if (! isset($scrollTo)) {
     $scrollTo = 'body';
 }
@@ -85,6 +87,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
 
                         @if (is_array($element))
                             @foreach ($element as $page => $url)
+                                @continue($page > $accessibleLastPage)
                                 <span wire:key="paginator-{{ $paginator->getPageName() }}-page{{ $page }}">
                                     @if ($page == $paginator->currentPage())
                                         <span aria-current="page">
@@ -108,7 +111,7 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                     @endforeach
 
                     {{-- Next Page Link --}}
-                    @if ($paginator->hasMorePages())
+                    @if ($paginator->currentPage() < $accessibleLastPage)
                         <button
                             type="button"
                             wire:click="nextPage('{{ $paginator->getPageName() }}')"
@@ -142,6 +145,9 @@ $scrollIntoViewJsSnippet = ($scrollTo !== false)
                     <span>{{ __('results') }}</span>
                 </p>
             </div>
+            @if ($accessibleLastPage < $paginator->lastPage())
+                <p class="mt-3 text-center text-xs text-slate-500">{{ __('Refine your search or filters to explore more results.') }}</p>
+            @endif
         </nav>
     @endif
 </div>

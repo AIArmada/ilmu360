@@ -20,6 +20,7 @@ final class DirectoryPageQuery
      */
     public static function paginate(Builder $query, int $page, int $perPage, array $paginationMeta, string $surface): LengthAwarePaginator
     {
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $started = hrtime(true);
         $items = (clone $query)->forPage($page, $perPage)->get();
         $countStarted = hrtime(true);

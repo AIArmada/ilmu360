@@ -32,6 +32,7 @@ use App\Platform\Http\FrontendController;
 use App\Platform\Location\SpatialAddressQuery;
 use App\Platform\Models\SlugOrUuidResolver;
 use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\DiscoveryPageBounds;
 use App\Platform\Search\PublicDiscovery;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
@@ -130,6 +131,7 @@ final class InstitutionDirectoryController extends FrontendController
         $bbox = $this->searchRequestNormalizer->resolvedBoundingBox($request);
         $hasNearbyLocation = $lat !== null && $lng !== null;
         $perPage = ApiPagination::normalizePerPage($request->integer('per_page', 12), default: 12, max: 50);
+        DiscoveryPageBounds::validate($request->integer('page', 1), $perPage);
         $followingOnly = $request->boolean('following');
         $followingIds = $this->followingIds($user);
         $followingTotal = 0;
@@ -216,6 +218,7 @@ final class InstitutionDirectoryController extends FrontendController
                     'page' => $institutions->currentPage(),
                     'per_page' => $institutions->perPage(),
                     'total' => $institutions->total(),
+                    'max_page' => DiscoveryPageBounds::accessibleLastPage($institutions->lastPage(), $institutions->perPage()),
                     'directory_seed' => $directorySeed,
                 ],
                 'following' => [

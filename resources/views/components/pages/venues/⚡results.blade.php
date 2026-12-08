@@ -272,7 +272,7 @@ new
             </div>
 
             <div class="mt-16">
-                {{ $venues->links() }}
+                {{ $venues->links('vendor.livewire.directory-pagination', data: ['scrollTo' => false]) }}
             </div>
 
             <div class="mt-6 rounded-2xl border border-slate-200 bg-slate-50/80 px-4 py-4 text-center shadow-sm">

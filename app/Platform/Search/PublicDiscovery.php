@@ -32,7 +32,7 @@ final class PublicDiscovery
         ?string $rotationSeed = null,
         bool $upcomingFirst = false,
     ): LengthAwarePaginator {
-        $page = max(1, $request->integer('page', 1));
+        $page = DiscoveryPageBounds::validate($request->integer('page', 1), $perPage);
         $meta = ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()];
         $normalizedSearch = $adapter->normalizedSearch($search);
 

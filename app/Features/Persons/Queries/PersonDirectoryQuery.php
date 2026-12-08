@@ -10,6 +10,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\DiscoveryPageBounds;
 use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,7 +49,7 @@ final readonly class PersonDirectoryQuery
         string $requestUrl = '',
         int $perPage = 12,
     ): LengthAwarePaginator {
-        $page = max(1, $page);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $trimmedSearch = is_string($search) ? trim($search) : '';
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
 

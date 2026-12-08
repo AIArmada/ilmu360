@@ -10,6 +10,7 @@ use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Platform\Search\DirectoryPageQuery;
+use App\Platform\Search\DiscoveryPageBounds;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -39,7 +40,7 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage = 12,
     ): LengthAwarePaginator {
-        $page = max(1, $page);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $trimmedSearch = is_string($search) ? trim($search) : '';
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
 

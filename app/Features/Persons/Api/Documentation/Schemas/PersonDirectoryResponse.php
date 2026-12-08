@@ -9,14 +9,14 @@ use Dedoc\Scramble\Attributes\SchemaName;
 /**
  * @phpstan-import-type PersonListItemArray from PersonListItem
  *
- * @phpstan-type PersonDirectoryResponseArray array{data: list<PersonListItemArray>, meta: array{pagination: array{page: int, per_page: int, total: int, directory_seed: string}, following: array{total: int}, cache: array{version: string}, request_id: string}}
+ * @phpstan-type PersonDirectoryResponseArray array{data: list<PersonListItemArray>, meta: array{pagination: array{page: int, per_page: int, total: int, max_page: int, directory_seed: string}, following: array{total: int}, cache: array{version: string}, request_id: string}}
  */
 #[SchemaName('PersonDirectoryResponse')]
 final readonly class PersonDirectoryResponse
 {
     /**
      * @param  list<PersonListItem>  $data
-     * @param  array{pagination: array{page: int, per_page: int, total: int, directory_seed: string}, following: array{total: int}, cache: array{version: string}, request_id: string}  $meta
+     * @param  array{pagination: array{page: int, per_page: int, total: int, max_page: int, directory_seed: string}, following: array{total: int}, cache: array{version: string}, request_id: string}  $meta
      */
     public function __construct(
         public array $data,
