@@ -283,10 +283,10 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         }
 
         $intermediate = $intermediate->toBase();
-        $query->orWhereRaw(new ReferenceAuthorMatchPredicate($table, $matchedOwners, $intermediate), [
+        $query->whereRaw(new ReferenceAuthorMatchPredicate($table, $matchedOwners, $intermediate), [
             ...$matchedOwners->getBindings(),
             ...$intermediate->getBindings(),
-        ]);
+        ], 'or');
     }
 
     /**

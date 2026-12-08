@@ -283,7 +283,7 @@ it('matches tokens across distinct institution aliases without correlated nickna
         ['full_name' => 'Zalnuvik'],
     ]);
     $query = Institution::query()->whereKey($institution->getKey());
-    $search = app(\App\Features\Institutions\Services\InstitutionSearchService::class)->applyPublicSearch($query, 'Quthub Zalnuvik');
+    $search = app(App\Features\Institutions\Services\InstitutionSearchService::class)->applyPublicSearch($query, 'Quthub Zalnuvik');
 
     expect($search->pluck('institutions.id')->all())->toBe([$institution->getKey()])
         ->and($search->toSql())->toContain('"institutions"."id" in (select "institution_id" from "institution_names"')

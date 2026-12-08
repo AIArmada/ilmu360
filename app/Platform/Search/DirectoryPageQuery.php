@@ -30,6 +30,7 @@ final class DirectoryPageQuery
 
     /**
      * @template TModel of Model
+     *
      * @param  Builder<TModel>  $query
      * @param  Collection<int, TModel>  $items
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta

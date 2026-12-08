@@ -6,14 +6,14 @@ use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\Postgres\EventFilterQueryBuilder;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
 use App\Platform\Language\Models\Language;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 require_once __DIR__.'/../Support/EventSearchFixtures.php';

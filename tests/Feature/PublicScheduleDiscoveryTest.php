@@ -951,7 +951,6 @@ it('matches public occurrence and session titles without selecting private or dr
         ->toEqualCanonicalizing([(string) $occurrenceMatch->getKey(), (string) $sessionMatch->getKey()]);
 });
 
-
 it('paginates overlapping parent occurrence and session matches without sorting duplicate parents', function (): void {
     $event = Event::factory()->create([
         'title' => 'Overlap Candidate',

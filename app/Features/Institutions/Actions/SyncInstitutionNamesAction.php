@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 final readonly class SyncInstitutionNamesAction
 {
     public function __construct(private InvalidateInstitutionNameDiscoveryAction $effects) {}
+
     /**
      * @param  array<array-key, mixed>  $names
      */

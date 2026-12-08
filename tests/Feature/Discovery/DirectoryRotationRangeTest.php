@@ -130,5 +130,5 @@ it('keeps exact numbered page totals and ordering when either rank range is empt
     }
 
     $empty = DirectoryRotation::paginate((clone $query)->whereRaw('false'), 'institutions.id', 'fixed-seed', 2, 3, $meta, 'institusi');
-    expect($empty->total())->toBe(0)->and($empty->getCollection()->all())->toBe([]);
+    expect($empty->total())->toBe(0)->and($empty->getCollection()->all())->toBeEmpty();
 });
