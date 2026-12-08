@@ -8,7 +8,7 @@ use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Models\Reference;
 use AIArmada\References\Models\ReferenceContributor;
-use App\Features\References\Actions\Projection\InvalidateReferenceContributorDiscoveryAction;
+use App\Features\References\Actions\Projection\ReindexReferenceContributorEffectsAction;
 use App\Features\References\Support\ReferencePayload;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
@@ -23,7 +23,8 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class SyncReferenceContributorsAction
 {
-    public function __construct(private InvalidateReferenceContributorDiscoveryAction $effects) {}
+    public function __construct(private ReindexReferenceContributorEffectsAction $effects) {}
+
     /**
      * @param  mixed  $authorIds  List of person UUIDs; explicit null clears the set.
      */
@@ -86,11 +87,7 @@ final readonly class SyncReferenceContributorsAction
                 return;
             }
 
-            $this->effects->handle();
-            $referenceId = (string) $canonical->getKey();
-            $reference->getConnection()->afterCommit(static function () use ($referenceId): void {
-                app(SyncReferenceSearchIndexAction::class)->reindexFamily($referenceId);
-            });
+            $this->effects->handle($reference->getConnection(), (string) $canonical->getKey());
         });
 
         $reference->unsetRelation('authorLinks');

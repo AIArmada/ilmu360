@@ -18,7 +18,6 @@ use App\Features\Persons\Actions\ChangePersonStatusAction;
 use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Models\Person;
-use App\Features\References\Actions\Projection\SyncReferenceDirectoryEffectsAction;
 use App\Features\References\Api\ReferenceListingCacheVersion;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
@@ -92,8 +91,6 @@ it('emits meta.cache.version on ReferenceDirectoryController and bumps it on ref
 
     $reference->title = 'Updated Reference '.Str::random(6);
     $reference->save();
-
-    app(SyncReferenceDirectoryEffectsAction::class)->saved($reference);
 
     $second = $this->getJson(route('api.client.references.index'))->assertOk();
     $versionAfter = $second->json('meta.cache.version');
@@ -382,4 +379,42 @@ it('invalidates discovery generations atomically when the canonical bulk contrib
     }
 
     expect(array_map($cache->version(...), $keys))->toBe($initial);
+});
+
+it('invalidates reference status and deletion within the database transaction rather than after commit', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $reference = Reference::factory()->create(['status' => 'verified']);
+    $id = (string) $reference->getKey();
+    $keys = [
+        (string) config('discovery.cache.versions.references_search'),
+        (string) config('discovery.cache.versions.references_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $reference->update(['status' => 'rejected']);
+        $revoked = array_map($cache->version(...), $keys);
+
+        foreach ($keys as $index => $key) {
+            expect($revoked[$index])->not->toBe($initial[$index]);
+        }
+
+        $reference->delete();
+
+        expect(Reference::query()->whereKey($id)->exists())->toBeFalse();
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($revoked[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial)
+        ->and(Reference::query()->active()->whereKey($id)->exists())->toBeTrue();
 });

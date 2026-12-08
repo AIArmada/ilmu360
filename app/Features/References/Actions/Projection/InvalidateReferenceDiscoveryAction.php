@@ -8,7 +8,7 @@ use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\References\Api\ReferenceListingCacheVersion;
 use App\Features\References\Api\ReferenceSearchCache;
 
-final readonly class InvalidateReferenceContributorDiscoveryAction
+final readonly class InvalidateReferenceDiscoveryAction
 {
     public function __construct(
         private ReferenceSearchCache $searchCache,
