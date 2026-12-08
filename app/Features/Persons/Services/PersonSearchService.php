@@ -14,7 +14,6 @@ use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -240,15 +239,10 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             }
         }
 
-        return $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            $rows = Person::query()
-                ->whereIn('status', ['verified', 'pending'])
-                ->select(['id', 'name', 'middle_name', 'family_name', 'searchable_name'])
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-                ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
-
-            return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-        });
+        return $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
+            Person::query()->whereIn('status', ['verified', 'pending']),
+            $normalizedSearch,
+        ));
     }
 
     /**
@@ -257,81 +251,36 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
      */
     public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        $model = $query->getModel();
-        $keyColumn = $model->qualifyColumn($model->getKeyName());
-
-        $rows = (clone $query)
-            ->reorder()
-            ->select([
-                $keyColumn,
-                $model->qualifyColumn('name'),
-                $model->qualifyColumn('middle_name'),
-                $model->qualifyColumn('family_name'),
-                $model->qualifyColumn('searchable_name'),
-            ])
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-    }
-
-    /**
-     * @param  Builder<Person>  $query
-     * @return list<string>
-     */
-    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
-    {
-        return $this->fuzzyMatcher->rankCandidates(
-            $query,
-            min(200, $this->engineResolver->resultLimit()),
-            0.70,
-            fn (EloquentCollection $rows): iterable => $rows->map(function (Person $person) use ($normalizedSearch): array {
-                $candidate = $this->personCandidateSearchableName($person);
-
-                if ($candidate === '') {
-                    return ['id' => (string) $person->id, 'score' => 0.0];
-                }
-
-                return [
-                    'id' => (string) $person->id,
-                    'score' => $this->fuzzyMatcher->bestScore(
-                        $normalizedSearch,
-                        [$candidate],
-                        enforceShortQuerySubstringOnTokens: true,
-                    ),
-                ];
-            }),
-        );
+        return $this->applyPublicFuzzySearch((clone $query)->select('persons.id'), $normalizedSearch)
+            ->pluck('persons.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
     }
 
     /**
      * @param  Builder<Person>  $query
      * @return Builder<Person>
      */
-    private function applyFuzzyCandidateFilter(Builder $query, string $normalizedSearch): Builder
+    public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
-        return $this->fuzzyMatcher->applyColumnsFilter(
-            $query,
-            ['persons.searchable_name', 'persons.name', 'persons.family_name'],
-            $normalizedSearch,
-        );
-    }
+        $query->reorder();
 
-    /**
-     * @param  Builder<Person>  $query
-     * @return Builder<Person>
-     */
-    private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
-    {
-        $primaryColumn = 'persons.searchable_name';
+        if (mb_strlen($normalizedSearch) <= 3) {
+            $query->whereLike('persons.searchable_name', "%{$normalizedSearch}%");
+        }
 
         return $query
-            ->orderByRaw(
-                "case when lower(coalesce({$primaryColumn}, '')) = ? then 0 when lower(coalesce({$primaryColumn}, '')) like ? then 1 else 2 end",
-                [$normalizedSearch, $normalizedSearch.'%']
+            ->whereRaw(
+                'greatest(strict_word_similarity(?, lower(persons.searchable_name)), strict_word_similarity(?, lower(persons.name)), strict_word_similarity(?, lower(persons.family_name))) >= ?',
+                [$normalizedSearch, $normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->pgTrgmThreshold()],
             )
-            ->orderByRaw("length(coalesce({$primaryColumn}, ''))")
-            ->orderBy($primaryColumn)
+            ->orderByRaw(
+                'greatest(strict_word_similarity(?, lower(persons.searchable_name)), strict_word_similarity(?, lower(persons.name)), strict_word_similarity(?, lower(persons.family_name))) desc',
+                [$normalizedSearch, $normalizedSearch, $normalizedSearch],
+            )
+            ->orderByRaw('case when lower(persons.searchable_name) = ? then 0 else 1 end', [$normalizedSearch])
+            ->orderByRaw("length(coalesce(persons.searchable_name, ''))")
+            ->orderBy('persons.searchable_name')
             ->orderBy('persons.id');
     }
 
@@ -464,18 +413,5 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                     });
             }
         });
-    }
-
-    private function personCandidateSearchableName(Person $person): string
-    {
-        $candidate = $person->searchable_name;
-
-        if (is_string($candidate) && $candidate !== '') {
-            return $candidate;
-        }
-
-        return $this->buildSearchableName(
-            $person->formatted_name,
-        );
     }
 }
