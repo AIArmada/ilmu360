@@ -7,7 +7,6 @@ use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
-use App\Features\Events\Actions\Discovery\RefreshOccurrenceDiscoveryAction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCards;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
@@ -93,12 +92,10 @@ it('caches default majlis schedule page 1 and busts cleanly on occurrence mutati
         'ends_at' => now()->addDay()->addHour(),
     ]);
     $occurrence = $secondEvent->occurrences()->firstOrFail();
+    $beforeMutation = app(DiscoveryCache::class)->version($versionKey);
     $occurrence->update(['title' => 'Updated Occurrence Title']);
 
-    // afterCommit observer does not fire inside RefreshDatabase transaction; invoke action directly
-    app(RefreshOccurrenceDiscoveryAction::class)->afterSaved((string) $event->getKey());
-
-    expect(app(DiscoveryCache::class)->version($versionKey))->not->toBe($version);
+    expect(app(DiscoveryCache::class)->version($versionKey))->not->toBe($beforeMutation);
 
     $refreshed = $service->search(null, [], 12, 'time');
 
@@ -176,8 +173,10 @@ it('caches homepageSelection featured occurrences and busts on occurrence mutati
         'ends_at' => now()->addDay()->addHour(),
     ]);
     $secondOccurrence = $second->occurrences()->firstOrFail();
+    $beforeMutation = app(DiscoveryCache::class)->version($versionKey);
     $secondOccurrence->update(['is_featured' => true]);
-    app(RefreshOccurrenceDiscoveryAction::class)->afterSaved((string) $second->getKey());
+
+    expect(app(DiscoveryCache::class)->version($versionKey))->not->toBe($beforeMutation);
 
     $afterBust = $service->homepageSelection(null);
 

@@ -692,7 +692,7 @@ it('returns random inspiration payloads with category and media metadata for mob
 
 it('does not serialize nonpublic authors or inherited authors through revoked ancestors in the reference directory', function (): void {
     $author = Person::factory()->create(['name' => 'Restricted Reference Author', 'status' => 'verified']);
-    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Visibility API Work']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Visibility API Work', 'type' => 'book']);
     $edition = Reference::factory()->edition()->create(['title' => 'Visibility API Edition', 'parent_id' => $work->getKey()]);
     $part = Reference::factory()->part('volume')->create(['title' => 'Visibility API Part', 'parent_id' => $edition->getKey()]);
 

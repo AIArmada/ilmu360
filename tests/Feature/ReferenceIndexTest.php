@@ -433,7 +433,7 @@ it('matches inherited author names through public works editions and parts witho
 
 it('never renders a revoked author or authorship inherited through a nonpublic reference', function (): void {
     $author = Person::factory()->create(['name' => 'Private Author Quthub', 'status' => 'verified']);
-    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Reference Visibility Work']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Reference Visibility Work', 'type' => 'book']);
     $edition = Reference::factory()->edition()->create(['title' => 'Reference Visibility Edition', 'parent_id' => $work->getKey()]);
     $part = Reference::factory()->part('volume')->create(['title' => 'Reference Visibility Part', 'parent_id' => $edition->getKey()]);
 
@@ -475,7 +475,7 @@ it('preserves repeated-token reference matches without repeating identical SQL p
 
 it('evaluates each author-name candidate set once per distinct search pattern', function (): void {
     $author = Person::factory()->create(['name' => 'Quthub CandidateSet', 'status' => 'verified']);
-    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Candidate Work']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Candidate Work', 'type' => 'book']);
     $edition = Reference::factory()->edition()->create(['title' => 'Candidate Edition', 'parent_id' => $work->getKey()]);
     $part = Reference::factory()->part('volume')->create(['title' => 'Candidate Part', 'parent_id' => $edition->getKey()]);
     $query = app(ReferenceSearchService::class)->applyPublicSearch(Reference::query()->active(), 'candidateset');

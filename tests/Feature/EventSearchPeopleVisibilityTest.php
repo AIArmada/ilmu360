@@ -51,6 +51,7 @@ describe('Event Search Filters', function () {
             'involveable_id' => $linkedPic->id,
             'sort_order' => 1,
             'visibility' => 'public',
+            'status' => 'active',
         ]);
 
         $freeTextPicEvent = createVisibleEventForSearch([
@@ -65,6 +66,7 @@ describe('Event Search Filters', function () {
             'display_name' => 'Encik Free Text Penyelaras',
             'sort_order' => 1,
             'visibility' => 'public',
+            'status' => 'active',
         ]);
 
         $otherEvent = createVisibleEventForSearch([
@@ -79,6 +81,7 @@ describe('Event Search Filters', function () {
             'display_name' => 'Encik Free Text Penyelaras',
             'sort_order' => 1,
             'visibility' => 'public',
+            'status' => 'active',
         ]);
 
         $linkedProfileQuery = http_build_query(['person_in_charge_ids' => [$linkedPic->id]]);

@@ -72,7 +72,7 @@ final class DirectoryRotation
         $pivot = self::pivot($seed);
         $rank = "md5(cast({$key} as text)) collate \"C\"";
         $offset = ($page - 1) * $perPage;
-        $range = (clone $query)->reorder()->orderByRaw("{$rank} asc")->orderBy($key);
+        $range = (clone $query)->withoutEagerLoads()->reorder()->orderByRaw("{$rank} asc")->orderBy($key);
         $upper = (clone $range)->whereRaw("{$rank} >= ?", [$pivot]);
         $items = (clone $upper)->offset($offset)->limit($perPage)->get();
 
@@ -86,6 +86,8 @@ final class DirectoryRotation
                 ->limit($perPage - $items->count())
                 ->get());
         }
+
+        $items->load($query->getEagerLoads());
 
         return DirectoryPageQuery::complete($query, $items, $page, $perPage, $paginationMeta, $surface, $started);
     }
@@ -146,7 +148,7 @@ final class DirectoryRotation
             $lastRank = md5($lastId);
             $rank = "md5(cast({$key} as text)) collate \"C\"";
             $started = hrtime(true);
-            $range = (clone $query)->reorder()->orderByRaw("{$rank} asc")->orderBy($key);
+            $range = (clone $query)->withoutEagerLoads()->reorder()->orderByRaw("{$rank} asc")->orderBy($key);
             $items = (clone $range)
                 ->whereRaw("{$rank} ".($lastRank < $pivot ? '<' : '>=').' ?', [$pivot])
                 ->whereRaw("({$rank}, {$key}) > (?, ?::uuid)", [$lastRank, $lastId])
@@ -162,6 +164,7 @@ final class DirectoryRotation
 
             $hasMore = $items->count() > $perPage;
             $items = $items->take($perPage)->values();
+            $items->load($query->getEagerLoads());
             $countStarted = hrtime(true);
             $total = (clone $query)->reorder()->count();
 
