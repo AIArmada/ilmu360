@@ -26,7 +26,7 @@ Canonical event filter groups (see `EventDiscoveryCriteriaFactory` and the actua
 | Relevance | Direct occurrence/parent title match precedence; fuzzy parent-title similarity, then deterministic chronological ties. |
 | Distance | Spherical distance within validated coordinates and radius; deterministic ordering. |
 | Geography | Event location precedence: default venue, selected primary location venue, then institution. Every requested role/area pair must match the same address, and event assignments must be primary. Web institution/venue predicates retain their existing nonprimary-assignment semantics; API package semantics are separately characterized. |
-| Directory rotation | One bounded page query with deterministic ring sort and stable seed, exact totals; indexed range execution is a disposable benchmark hypothesis, not yet an accepted production optimization. |
+| Directory rotation | One bounded page query with deterministic ring sort and stable seed, exact totals. Offset admission is 10000 by default; larger numbered requests return 422 and accessible last page is reported. Indexed range execution is a measured component experiment, not yet an accepted production optimization. Full cursor traversal beyond the offset budget remains outstanding. |
 
 Verify every public/owner eligibility combination, time and prayer boundary, spatial precedence, multi-area combination, rank tie, and deep-page limit before treating this as an accepted contract.
 

@@ -414,3 +414,19 @@ it('does not match public references through a nonpublic author in direct or fuz
     expect($service->applyPublicSearch(clone $query, 'zamharir')->count())->toBe(0)
         ->and($service->applyPublicFuzzySearch(clone $query, 'zamharr')->count())->toBe(0);
 });
+
+it('matches inherited author names through public works editions and parts without duplicate rows', function (): void {
+    $author = Person::factory()->create(['name' => 'Quthb Zamharir Unique', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Original Text', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Edited Text', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Text Volume', 'parent_id' => $edition->getKey()]);
+    $service = app(ReferenceSearchService::class);
+
+    $matchedIds = $service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all();
+
+    expect($matchedIds)->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()]);
+
+    $edition->update(['status' => 'rejected']);
+
+    expect($service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all())->toBe([$work->getKey()]);
+});

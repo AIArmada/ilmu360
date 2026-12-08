@@ -68,6 +68,16 @@ $selects = array_values(array_filter($queries, static fn (array $query): bool =>
     && preg_match('/\b(events|event_occurrences|institutions|persons|references|venues|addresses|event_references|event_key_people)\b/i', $query['query']) === 1));
 usort($selects, static fn (array $a, array $b): int => $b['time'] <=> $a['time']);
 
+$queryShapes = [];
+foreach ($queries as $query) {
+    $shape = $query['query'];
+    $queryShapes[$shape] ??= ['sql' => $shape, 'calls' => 0, 'total_ms' => 0.0, 'max_bindings' => 0];
+    $queryShapes[$shape]['calls']++;
+    $queryShapes[$shape]['total_ms'] += (float) $query['time'];
+    $queryShapes[$shape]['max_bindings'] = max($queryShapes[$shape]['max_bindings'], count($query['bindings']));
+}
+usort($queryShapes, static fn (array $a, array $b): int => $b['calls'] <=> $a['calls'] ?: $b['total_ms'] <=> $a['total_ms']);
+
 $report = [
     'scenario' => $scenario,
     'http_status' => $response->getStatusCode(),
@@ -75,6 +85,8 @@ $report = [
     'query_count' => count($queries),
     'query_time_ms' => array_sum(array_column($queries, 'time')),
     'domain_select_count' => count($selects),
+    'distinct_query_shapes' => count($queryShapes),
+    'query_shapes' => array_slice($queryShapes, 0, 100),
     'peak_php_bytes' => memory_get_peak_usage(true),
     'selection_policy' => 'three slowest distinct domain SELECT statements observed during the actual guest request',
     'plans' => [],
