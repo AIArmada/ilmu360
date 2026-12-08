@@ -211,7 +211,7 @@ it('publishes canonical venue creation through the normal status and discovery l
     $versionKey = (string) config('discovery.cache.versions.venues_search');
     $version = $cache->version($versionKey);
 
-    expect($service->publicSearchIds('Zalnuvik Venue'))->toBe([]);
+    expect($service->publicSearchIds('Zalnuvik Venue'))->toBeEmpty();
 
     $venue = app(SaveVenueAction::class)->handle([
         'name' => 'Zalnuvik Venue',
