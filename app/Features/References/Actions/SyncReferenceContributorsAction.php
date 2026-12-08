@@ -8,6 +8,7 @@ use AIArmada\References\Actions\SyncReferenceContributors;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Models\Reference;
 use AIArmada\References\Models\ReferenceContributor;
+use App\Features\References\Actions\Projection\InvalidateReferenceContributorDiscoveryAction;
 use App\Features\References\Support\ReferencePayload;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class SyncReferenceContributorsAction
 {
+    public function __construct(private InvalidateReferenceContributorDiscoveryAction $effects) {}
     /**
      * @param  mixed  $authorIds  List of person UUIDs; explicit null clears the set.
      */
@@ -61,13 +63,35 @@ final readonly class SyncReferenceContributorsAction
 
         $personClass = MorphModelResolver::resolve('person');
 
-        $canonical = (new Reference)->setConnection($reference->getConnectionName())->newQuery()->whereKey($reference->getKey())->firstOrFail();
-        app(SyncReferenceContributors::class)->handle(
-            $canonical,
-            ReferenceContributorRole::Author,
-            (new $personClass)->getMorphClass(),
-            array_keys($normalized),
-        );
+        $reference->getConnection()->transaction(function () use ($reference, $personClass, $normalized): void {
+            $canonical = (new Reference)->setConnection($reference->getConnectionName())
+                ->newQuery()->whereKey($reference->getKey())->lockForUpdate()->firstOrFail();
+
+            $before = $canonical->contributorsForRole(ReferenceContributorRole::Author)
+                ->orderBy('id')->get(['id', 'contributor_type', 'contributor_id'])
+                ->toArray();
+
+            app(SyncReferenceContributors::class)->handle(
+                $canonical,
+                ReferenceContributorRole::Author,
+                (new $personClass)->getMorphClass(),
+                array_keys($normalized),
+            );
+
+            $after = $canonical->contributorsForRole(ReferenceContributorRole::Author)
+                ->orderBy('id')->get(['id', 'contributor_type', 'contributor_id'])
+                ->toArray();
+
+            if ($before === $after) {
+                return;
+            }
+
+            $this->effects->handle();
+            $referenceId = (string) $canonical->getKey();
+            $reference->getConnection()->afterCommit(static function () use ($referenceId): void {
+                app(SyncReferenceSearchIndexAction::class)->reindexFamily($referenceId);
+            });
+        });
 
         $reference->unsetRelation('authorLinks');
         $reference->unsetRelation('authors');

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Actions;
 
-use App\Features\Institutions\Actions\Projection\SyncInstitutionDirectoryEffectsAction;
+use App\Features\Institutions\Actions\Projection\InvalidateInstitutionNameDiscoveryAction;
 use App\Features\Institutions\Api\Enums\InstitutionNameType;
 use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Models\MorphModelResolver;
@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class SyncInstitutionNamesAction
 {
-    public function __construct(private SyncInstitutionDirectoryEffectsAction $effects) {}
+    public function __construct(private InvalidateInstitutionNameDiscoveryAction $effects) {}
     /**
      * @param  array<array-key, mixed>  $names
      */
@@ -55,7 +55,7 @@ final readonly class SyncInstitutionNamesAction
                 ->delete();
 
             if ($rows === [] && $deleted > 0) {
-                $this->effects->namesChanged();
+                $this->effects->handle();
             }
 
             $primarySelected = false;

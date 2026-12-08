@@ -20,6 +20,7 @@ use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Actions\Projection\SyncReferenceDirectoryEffectsAction;
 use App\Features\References\Api\ReferenceListingCacheVersion;
+use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Features\SlugRedirects\Api\SlugRedirectCommands;
 use App\Platform\Language\Models\Language;
@@ -340,4 +341,45 @@ it('invalidates institution nickname search and listing generations inside canon
     }
 
     expect([$cache->version($searchKey), $cache->version($listingKey), $cache->version($eventsKey)])->toBe($initial);
+});
+
+it('invalidates discovery generations atomically when the canonical bulk contributor writer changes authors', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $reference = Reference::factory()->create(['status' => 'verified']);
+    $author = Person::factory()->create(['status' => 'verified']);
+    $workflow = app(ReferenceWorkflow::class);
+    $keys = [
+        (string) config('discovery.cache.versions.references_search'),
+        (string) config('discovery.cache.versions.references_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $workflow->syncContributors((string) $reference->getKey(), [(string) $author->getKey()]);
+        $added = array_map($cache->version(...), $keys);
+
+        foreach ($added as $index => $version) {
+            expect($version)->not->toBe($initial[$index]);
+        }
+
+        $workflow->syncContributors((string) $reference->getKey(), [(string) $author->getKey()]);
+        expect(array_map($cache->version(...), $keys))->toBe($added);
+
+        $workflow->clearContributors((string) $reference->getKey());
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($added[$index]);
+        }
+
+        expect($reference->fresh()->authorIdsValue())->toBeEmpty();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial);
 });
