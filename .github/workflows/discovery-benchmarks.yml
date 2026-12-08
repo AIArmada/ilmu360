@@ -12,7 +12,7 @@ permissions:
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'benchmark-discovery-octane' || github.event.label.name == 'verify-octane-navigation') && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'verify-octane-navigation') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -76,6 +76,8 @@ jobs:
       MAIL_MAILER: array
       BCRYPT_ROUNDS: '4'
       BASELINE_REVISION: db90f269864c2eb9a2fb134d4e4a82ebe065f5ac
+      BASELINE_ORIGINAL_COMMERCE_REVISION: ea142e10b651f8a470b26e9b44a47d4f514f64de
+      COMPARISON_COMMERCE_REVISION: 649c68c73344137476082bdac777663ae73e70e3
       TIER: ${{ matrix.tier }}
     steps:
       - uses: actions/checkout@v7
@@ -109,50 +111,66 @@ jobs:
           node-version: '26'
           cache: npm
 
-      - name: Prepare comparison checkouts
+      - name: Prepare comparison checkouts with identical merged dependencies
         run: |
-          git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json .github/commerce-revision database/migrations
+          test "$GITHUB_ACTIONS" = true
+          test "$APP_ENV" = testing
+          test "$DB_HOST" = 127.0.0.1
+          test "$DB_DATABASE" = ilmu360_discovery_benchmark
+          git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json database/migrations
+          test "$(git show "$BASELINE_REVISION:.github/commerce-revision")" = "$BASELINE_ORIGINAL_COMMERCE_REVISION"
+          test "$(cat .github/commerce-revision)" = "$COMPARISON_COMMERCE_REVISION"
+          commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
+          test "$(git -C "$commerce" rev-parse HEAD)" = "$COMPARISON_COMMERCE_REVISION"
+          test -z "$(git -C "$commerce" status --porcelain --untracked-files=no)"
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
           git worktree add --detach "$baseline" "$BASELINE_REVISION"
+          cp .github/commerce-revision "$baseline/.github/commerce-revision"
+          test "$(git -C "$baseline" diff --name-only)" = .github/commerce-revision
           cp -a vendor "$baseline/vendor"
           (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
           npm ci
           npm run build
+          mkdir -p "$RUNNER_TEMP/discovery"
+          python3 - "$baseline" "$commerce" "$RUNNER_TEMP/discovery/dependency-provenance.json" <<'PY'
+          import hashlib, json, os, pathlib, subprocess, sys
+          root = pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          baseline, commerce, destination = map(pathlib.Path, sys.argv[1:])
+          lock = json.loads((root / "composer.lock").read_text())
+          paths = {}
+          for package in lock["packages"] + lock.get("packages-dev", []):
+              if package.get("dist", {}).get("type") != "path":
+                  continue
+              name = package["name"]
+              expected = (root / package["dist"]["url"]).resolve(strict=True)
+              if not expected.is_relative_to(commerce.resolve(strict=True)):
+                  raise RuntimeError(f"Unexpected path dependency: {name}")
+              for checkout in (root, baseline):
+                  installed = checkout / "vendor" / name
+                  if not installed.is_symlink() or installed.resolve(strict=True) != expected:
+                      raise RuntimeError(f"Unmatched source for {name} in {checkout}")
+              paths[name] = str(expected.relative_to(commerce))
+          if not paths or "aiarmada/filament-commerce-support" not in paths:
+              raise RuntimeError("Missing required Commerce path dependencies")
+          def revision(path):
+              return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
+          destination.write_text(json.dumps({
+              "baseline_application_revision": revision(baseline),
+              "candidate_application_revision": revision(root),
+              "baseline_original_commerce_revision": os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"],
+              "shared_commerce_revision": revision(commerce),
+              "baseline_adjustment": ".github/commerce-revision only",
+              "composer_lock_sha256": hashlib.sha256((root / "composer.lock").read_bytes()).hexdigest(),
+              "package_lock_sha256": hashlib.sha256((root / "package-lock.json").read_bytes()).hexdigest(),
+              "shared_path_packages": paths,
+          }, indent=2) + "\n")
+          PY
 
       - name: Capture pinned discovery writer ownership and source candidates
         if: matrix.tier == 'baseline'
         run: |
           mkdir -p "$RUNNER_TEMP/discovery"
           python3 scripts/inventory-discovery-writers.py --application "$GITHUB_WORKSPACE" --commerce "$(dirname "$GITHUB_WORKSPACE")/commerce" --output "$RUNNER_TEMP/discovery/writer-inventory.json"
-
-      - name: Apply exact companion navigation fix to both disposable comparison checkouts
-        if: github.event_name == 'pull_request' && (github.event.label.name == 'benchmark-discovery-octane' || github.event.label.name == 'verify-octane-navigation')
-        env:
-          TRIAL_COMMERCE_REVISION: e8b9857110ba48c70a298f47a3370aa5c8f6220f
-          ORIGINAL_PROVIDER_BLOB: 55fdedfcb7793f22dc0ebf521fdbd22879bba338
-        run: |
-          test "$GITHUB_ACTIONS" = true
-          test "$APP_ENV" = testing
-          test "$DB_HOST" = 127.0.0.1
-          test "$DB_DATABASE" = ilmu360_discovery_benchmark
-          commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
-          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
-          provider=packages/filament-commerce-support/src/FilamentCommerceSupportServiceProvider.php
-          pinned=$(cat .github/commerce-revision)
-          test "$(git -C "$commerce" rev-parse HEAD)" = "$pinned"
-          test -z "$(git -C "$commerce" status --porcelain --untracked-files=no)"
-          test "$(git -C "$commerce" rev-parse "HEAD:$provider")" = "$ORIGINAL_PROVIDER_BLOB"
-          git -C "$commerce" fetch --depth 1 origin "$TRIAL_COMMERCE_REVISION"
-          test "$(git -C "$commerce" rev-parse FETCH_HEAD)" = "$TRIAL_COMMERCE_REVISION"
-          git -C "$commerce" restore --source "$TRIAL_COMMERCE_REVISION" --worktree -- "$provider"
-          test "$(git -C "$commerce" diff --name-only)" = "$provider"
-          git -C "$commerce" diff --exit-code "$TRIAL_COMMERCE_REVISION" -- "$provider"
-          for checkout in "$GITHUB_WORKSPACE" "$baseline"; do
-            test "$(realpath "$checkout/vendor/aiarmada/filament-commerce-support/src/FilamentCommerceSupportServiceProvider.php")" = "$(realpath "$commerce/$provider")"
-          done
-          mkdir -p "$RUNNER_TEMP/discovery"
-          git -C "$commerce" diff -- "$provider" > "$RUNNER_TEMP/discovery/commerce-source-trial.patch"
-          printf '{"mode":"unmerged_companion_trial","pinned_revision":"%s","companion_revision":"%s","provider_blob":"%s"}\n' "$pinned" "$TRIAL_COMMERCE_REVISION" "$(git -C "$commerce" hash-object "$provider")" > "$RUNNER_TEMP/discovery/commerce-source-trial.json"
 
       - name: Migrate and seed only foundational data
         run: |
