@@ -715,17 +715,21 @@ describe('Event Search Filters', function () {
             query: 'Samdax',
             filters: [],
             perPage: 20,
-            sort: 'time',
+            sort: 'relevance',
         );
 
         expect(collect($events->items())->pluck('title')->all())
             ->toContain('Samadx')
             ->and($events->total)->toBe(252);
 
-        $hits = app(EventSearchService::class)->searchIds('Samdax', [], 20);
+        $service = app(EventSearchService::class);
+        $hits = $service->searchIds('Samdax', [], 20, 'time');
+        $chronological = $service->search('Samdax', [], 20, 'time');
 
         expect($hits->total)->toBe(252)
-            ->and($hits->eventIds)->toHaveCount(20);
+            ->and($hits->eventIds)->toHaveCount(20)
+            ->and(collect($chronological->items())->pluck('title')->all())->not->toContain('Samadx')
+            ->and($hits->eventIds)->toBe(collect($chronological->items())->pluck('id')->all());
 
         $discovery = app(PostgresEventDiscovery::class);
         $directLastPage = $discovery->paginatePublicScheduleOccurrences('Samadx', ['time_scope' => 'all'], 13, 20, 'time');

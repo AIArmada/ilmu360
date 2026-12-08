@@ -84,7 +84,7 @@ final readonly class EventFilterQueryBuilder
             return EventDiscoveryPageProjector::fromPaginator($directMatches);
         }
 
-        return EventDiscoveryPageProjector::fromPaginator($this->rankedFuzzyQuery($query, $filters)->paginate($perPage, page: $criteria->page));
+        return EventDiscoveryPageProjector::fromPaginator($this->rankedFuzzyQuery($query, $filters, $sort)->paginate($perPage, page: $criteria->page));
     }
 
     public function searchIds(EventDiscoveryCriteria $criteria): EventSearchHitIds
@@ -117,7 +117,7 @@ final readonly class EventFilterQueryBuilder
             return $this->hitIdsFromPaginator($directMatches);
         }
 
-        return $this->hitIdsFromPaginator($this->rankedFuzzyQuery($query, $filters)->paginate($perPage, ['events.id'], 'page', $criteria->page));
+        return $this->hitIdsFromPaginator($this->rankedFuzzyQuery($query, $filters, $sort)->paginate($perPage, ['events.id'], 'page', $criteria->page));
     }
 
     public function nearby(EventDiscoveryCriteria $criteria): EventDiscoveryPage
@@ -869,10 +869,15 @@ final readonly class EventFilterQueryBuilder
     }
 
     /** @param array<string, mixed> $filters */
-    private function rankedFuzzyQuery(string $search, array $filters): EventBuilder
+    private function rankedFuzzyQuery(string $search, array $filters, string $sort): EventBuilder
     {
         $query = $this->buildFuzzyPublicEventQuery($search, $filters);
-        $this->fuzzyMatcher->order($query, StringSimilarity::normalize($search));
+
+        if ($sort === 'relevance') {
+            $this->fuzzyMatcher->order($query, StringSimilarity::normalize($search));
+        }
+
+        $this->applyDatabaseOrdering($query, $sort, null);
 
         return $query;
     }

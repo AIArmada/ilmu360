@@ -25,9 +25,6 @@ final readonly class FuzzyEventMatcher
     {
         $query
             ->orderByRaw('strict_word_similarity(?, lower(events.title)) desc', [$normalizedSearch])
-            ->orderByRaw('similarity(?, lower(events.title)) desc', [$normalizedSearch])
-            ->orderByRaw('length(events.title)')
-            ->orderBy('events.title')
-            ->orderBy('events.id');
+            ->orderByRaw('similarity(?, lower(events.title)) desc', [$normalizedSearch]);
     }
 }
