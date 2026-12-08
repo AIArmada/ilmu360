@@ -178,6 +178,7 @@ jobs:
         timeout-minutes: 10
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
         run: bash scripts/verify-discovery-backup-restore.sh 2>&1 | tee "$RUNNER_TEMP/discovery/backup-restore.log"
 
       - name: Upload comparison evidence
