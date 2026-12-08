@@ -11,6 +11,8 @@ use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\ShareCardWarmScheduler;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
+use App\Features\Persons\Actions\ChangePersonStatusAction;
+use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Actions\Projection\SyncReferenceDirectoryEffectsAction;
@@ -256,6 +258,40 @@ it('invalidates author-dependent reference generations in the writer transaction
 
         expect($cache->version($searchKey))->not->toBe($searchBefore)
             ->and($cache->version($listingKey))->not->toBe($listingBefore);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($searchKey))->toBe($searchBefore)
+        ->and($cache->version($listingKey))->toBe($listingBefore);
+});
+
+it('invalidates reference generations through canonical single and bulk person status writers', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $author = Person::factory()->create(['status' => 'verified']);
+    Reference::factory()->withAuthors([(string) $author->getKey()])->create(['status' => 'verified']);
+    $authorId = (string) $author->getKey();
+    $searchKey = (string) config('discovery.cache.versions.references_search');
+    $listingKey = (string) config('discovery.cache.versions.references_listing');
+    $searchBefore = $cache->version($searchKey);
+    $listingBefore = $cache->version($listingKey);
+
+    DB::beginTransaction();
+
+    try {
+        app(ChangePersonStatusAction::class)->handle($authorId, 'pending');
+        $searchAfter = $cache->version($searchKey);
+        $listingAfter = $cache->version($listingKey);
+
+        expect($searchAfter)->not->toBe($searchBefore)
+            ->and($listingAfter)->not->toBe($listingBefore);
+
+        app(VerifyPendingPersonsAction::class)->handle([$authorId]);
+
+        expect($cache->version($searchKey))->not->toBe($searchAfter)
+            ->and($cache->version($listingKey))->not->toBe($listingAfter);
     } finally {
         DB::rollBack();
     }
