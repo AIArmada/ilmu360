@@ -141,16 +141,18 @@ final readonly class EventScheduleOccurrencePaginator
 
         $parentEventQuery->select('events.id', 'events.title', 'events.default_venue_id', 'events.institution_id', 'events.delivery_mode');
 
-        if ($normalizedQuery !== null) {
-            $parentEventQuery->distinct();
-        }
-
         if ($sort === 'popular') {
             $parentEventQuery->withCount('savedBy');
         }
 
+        $parents = $parentEventQuery->toBase();
+
+        if (! empty($parents->joins)) {
+            $parents->distinct();
+        }
+
         $occurrenceQuery = DB::table("{$occurrencesTable} as occ")
-            ->joinSub($parentEventQuery->toBase(), 'ev', 'ev.id', '=', 'occ.event_id')
+            ->joinSub($parents, 'ev', 'ev.id', '=', 'occ.event_id')
             ->whereIn('occ.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
             ->whereIn('occ.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
             ->whereNotNull('occ.starts_at')

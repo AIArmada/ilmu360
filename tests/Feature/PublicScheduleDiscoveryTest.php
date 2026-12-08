@@ -30,6 +30,7 @@ use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Mockery\MockInterface;
@@ -948,4 +949,57 @@ it('matches public occurrence and session titles without selecting private or dr
         ->and($second['total'])->toBe(2)
         ->and([...array_column($first['rows'], 'event_id'), ...array_column($second['rows'], 'event_id')])
         ->toEqualCanonicalizing([(string) $occurrenceMatch->getKey(), (string) $sessionMatch->getKey()]);
+});
+
+
+it('paginates overlapping parent occurrence and session matches without sorting duplicate parents', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Overlap Candidate',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+
+    $first = $event->occurrences()->firstOrFail();
+    $first->update(['title' => 'Overlap Candidate First']);
+    $second = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'Overlap Candidate Second',
+        'slug' => 'overlap-candidate-second',
+        'starts_at' => now()->addDays(3),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    app(CreateEventSessionAction::class)->handle($second, [
+        'title' => 'Overlap Candidate Session',
+        'slug' => 'overlap-candidate-session',
+        'starts_at' => now()->addDays(3)->addMinutes(15),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    DB::enableQueryLog();
+
+    try {
+        $page = app(EventScheduleReads::class)->paginatePublicScheduleOccurrences(
+            'Overlap Candidate', ['time_scope' => 'all'], 1, 1,
+        );
+        $next = app(EventScheduleReads::class)->paginatePublicScheduleOccurrences(
+            'Overlap Candidate', ['time_scope' => 'all'], 2, 1,
+        );
+        $queries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(fn (string $sql): bool => str_contains($sql, '"occ"."event_id"') || str_contains($sql, '"occ"."id"'))
+            ->implode("\n");
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($page['total'])->toBe(2)
+        ->and($next['total'])->toBe(2)
+        ->and($page['rows'][0]['occurrence_id'])->toBe((string) $first->getKey())
+        ->and($next['rows'][0]['occurrence_id'])->toBe((string) $second->getKey())
+        ->and($queries)->toContain('inner join (select "events"."id"')
+        ->not->toContain('select distinct "events"."id"');
 });

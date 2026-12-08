@@ -22,8 +22,8 @@ final readonly class ReferenceAuthorMatchPredicate implements Expression
             .'with matched_author_owners as materialized ('.$this->owners->toSql().'), '
             .'matched_author_intermediates as ('.$this->intermediates->toSql().') '
             .'select reference_id from matched_author_owners '
-            .'union all select id from references where parent_id in (select reference_id from matched_author_owners) '
-            .'union all select id from references where parent_id in (select id from matched_author_intermediates)'
+            .'union all select id from "references" where parent_id in (select reference_id from matched_author_owners) '
+            .'union all select id from "references" where parent_id in (select id from matched_author_intermediates)'
             .')';
     }
 }
