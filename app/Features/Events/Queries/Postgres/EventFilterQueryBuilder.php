@@ -40,6 +40,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use Throwable;
@@ -763,17 +764,20 @@ final readonly class EventFilterQueryBuilder
             }
 
             if ($includePersons) {
-                $nestedQuery->orWhereHas('keyPeople', function (Builder $keyPeopleQuery) use ($personIds, $normalizedSearch): void {
-                    $this->constrainPublicKeyPeople($keyPeopleQuery);
-                    $this->applyKeyPersonNameSearch($keyPeopleQuery, $normalizedSearch, $personIds);
-                });
+                $people = Relation::noConstraints(static fn () => (new Event)->keyPeople())->getQuery();
+                $this->constrainPublicKeyPeople($people);
+                $this->applyKeyPersonNameSearch($people, $normalizedSearch, $personIds);
+
+                $nestedQuery->orWhereIn('events.id', $people->reorder()->select('event_involvements.event_id'));
             }
 
             if ($referenceIds instanceof PublicSearchIdsSql) {
-                $nestedQuery->orWhereHas('references', function (Builder $referenceQuery) use ($referenceIds): void {
-                    $this->publicReferenceConstraint->apply($referenceQuery)
-                        ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
-                });
+                $relation = Relation::noConstraints(static fn () => (new Event)->references());
+                $references = $relation->getQuery();
+                $this->publicReferenceConstraint->apply($references)
+                    ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
+
+                $nestedQuery->orWhereIn('events.id', $references->reorder()->select($relation->getQualifiedForeignPivotKeyName()));
             }
         });
     }
@@ -787,16 +791,14 @@ final readonly class EventFilterQueryBuilder
     private function applyTitleSearch(Builder $query, string $search, string $wildcard, array $tokens): void
     {
         $query->where(function (Builder $titleQuery) use ($search, $wildcard, $tokens): void {
-            $titleQuery
-                ->whereLike('title', "%{$search}%")
-                ->orWhereLike('title', $wildcard);
+            $patterns = array_unique([
+                "%{$search}%",
+                $wildcard,
+                ...array_map(static fn (string $token): string => "%{$token}%", array_filter($tokens, static fn (string $token): bool => mb_strlen($token) >= 3)),
+            ]);
 
-            foreach ($tokens as $token) {
-                if (mb_strlen($token) < 3) {
-                    continue;
-                }
-
-                $titleQuery->orWhereLike('title', "%{$token}%");
+            foreach ($patterns as $pattern) {
+                $titleQuery->orWhereLike('title', $pattern);
             }
         });
     }

@@ -29,6 +29,7 @@ use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Places\Api\PlaceCatalog;
 use App\Features\Places\Api\SpaceLocation;
+use App\Features\Persons\Models\Person;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
 use App\Platform\Location\SpatialAddressQuery;
@@ -305,4 +306,41 @@ it('uses only public occurrence dates when filtering public discovery and choosi
 
     $targets = app(App\Features\Events\Api\EventSubmissions::class)->searchPublicContributionTargets('Public Scope Regression');
     expect(array_column($targets, 'slug'))->toBe([(string) $event->slug]);
+});
+
+it('matches independent public person and reference candidate sets without correlated event pivots', function (): void {
+    $person = Person::factory()->create(['name' => 'Quthub Unique Relation', 'status' => 'verified']);
+    $reference = Reference::factory()->create(['title' => 'Quthub Unique Relation', 'status' => 'verified']);
+    $attributes = [
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ];
+    $speakerEvent = Event::factory()->create([...$attributes, 'title' => 'First Matching Event']);
+    $bookEvent = Event::factory()->create([...$attributes, 'title' => 'Second Matching Event']);
+    $privateLinkEvent = Event::factory()->create([...$attributes, 'title' => 'Restricted Book Event']);
+
+    $speakerEvent->keyPeople()->create([
+        'involveable_type' => 'person',
+        'involveable_id' => $person->getKey(),
+        'role_code' => 'speaker',
+        'status' => 'active',
+        'visibility' => 'public',
+    ]);
+    $bookEvent->references()->attach($reference);
+    $privateLinkEvent->references()->attach($reference, ['visibility' => 'private']);
+
+    $builder = app(EventFilterQueryBuilder::class);
+    $query = $builder->buildPublicEventQuery('Quthub Unique Relation', ['time_scope' => 'all']);
+
+    expect($query->pluck('events.id')->all())
+        ->toEqualCanonicalizing([$speakerEvent->getKey(), $bookEvent->getKey()])
+        ->and($query->toSql())->toContain('"events"."id" in (select "event_involvements"."event_id"')
+        ->and($query->toSql())->not->toContain('"events"."id" = "event_references"."event_id"');
+
+    $person->update(['status' => 'rejected']);
+    $reference->update(['status' => 'rejected']);
+
+    expect($builder->buildPublicEventQuery('Quthub Unique Relation', ['time_scope' => 'all'])->pluck('events.id')->all())->toBeEmpty();
 });
