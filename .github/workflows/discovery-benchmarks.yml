@@ -12,13 +12,13 @@ permissions:
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'benchmark-discovery-octane') && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'benchmark-discovery-octane' || github.event.label.name == 'verify-octane-navigation') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        tier: [baseline, growth, scale, stress]
+        tier: ${{ fromJSON(github.event.label.name == 'verify-octane-navigation' && '["baseline"]' || '["baseline","growth","scale","stress"]') }}
     services:
       postgres:
         image: postgres:19
@@ -126,7 +126,7 @@ jobs:
           python3 scripts/inventory-discovery-writers.py --application "$GITHUB_WORKSPACE" --commerce "$(dirname "$GITHUB_WORKSPACE")/commerce" --output "$RUNNER_TEMP/discovery/writer-inventory.json"
 
       - name: Apply exact companion navigation fix to both disposable comparison checkouts
-        if: github.event_name == 'pull_request' && github.event.label.name == 'benchmark-discovery-octane'
+        if: github.event_name == 'pull_request' && (github.event.label.name == 'benchmark-discovery-octane' || github.event.label.name == 'verify-octane-navigation')
         env:
           TRIAL_COMMERCE_REVISION: e8b9857110ba48c70a298f47a3370aa5c8f6220f
           ORIGINAL_PROVIDER_BLOB: 55fdedfcb7793f22dc0ebf521fdbd22879bba338
@@ -181,6 +181,7 @@ jobs:
           done
 
       - name: Install identical verified FrankenPHP runtime
+        if: github.event.label.name != 'verify-octane-navigation'
         env:
           FRANKENPHP_RELEASE_API_TOKEN: ${{ github.token }}
         run: |
@@ -190,6 +191,7 @@ jobs:
           cmp frankenphp "$baseline/frankenphp"
 
       - name: Load exact synthetic tier and record hardware
+        if: github.event.label.name != 'verify-octane-navigation'
         id: fixture
         run: |
           mkdir -p "$RUNNER_TEMP/discovery"
@@ -214,13 +216,14 @@ jobs:
           psql -X -d "$DB_DATABASE" -c 'SELECT pg_database_size(current_database()) AS database_bytes' > "$RUNNER_TEMP/discovery/database-size.txt"
 
       - name: Verify Redis interruption and stale payload recovery
-        if: matrix.tier == 'baseline'
+        if: matrix.tier == 'baseline' && github.event.label.name != 'verify-octane-navigation'
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
           REDIS_MAX_RETRIES: '0'
         run: bash scripts/verify-discovery-redis-recovery.sh
 
       - name: Compare baseline and candidate on the same database
+        if: github.event.label.name != 'verify-octane-navigation'
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: bash scripts/compare-public-discovery.sh
@@ -232,7 +235,7 @@ jobs:
           test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
 
       - name: Publish compact comparison diagnostics
-        if: always()
+        if: ${{ always() && github.event.label.name != 'verify-octane-navigation' }}
         run: python3 scripts/summarize-discovery-benchmark.py "$RUNNER_TEMP/discovery"
 
       - name: Measure candidate rank expression indexes in a rolled-back transaction
