@@ -1093,79 +1093,67 @@ final readonly class EventFilterQueryBuilder
         $venueMorphType = $this->placeCatalog->venueMorphType();
         $institutionMorphType = $this->institutionLookup->institutionMorphType();
 
-        $matchesOwnerAddress = static function (Builder $ownerQuery, string $ownerColumn, string $morphType) use ($addressesTable, $addressablesTable, $assignmentsTable, $criteria, $assignments): void {
-            $ownerQuery->whereExists(function ($addressQuery) use ($addressesTable, $addressablesTable, $assignmentsTable, $ownerColumn, $morphType, $criteria, $assignments): void {
-                $addressQuery
+        $connection = $queryBuilder->getModel()->getConnection();
+        $matchingAddresses = $connection->table($addressesTable)
+            ->join($addressablesTable, "{$addressesTable}.id", '=', "{$addressablesTable}.address_id")
+            ->where("{$addressablesTable}.is_primary", true)
+            ->select("{$addressablesTable}.addressable_id");
+
+        foreach ($criteria as $column => $value) {
+            $matchingAddresses->where("{$addressesTable}.{$column}", $value);
+        }
+
+        if ($assignments !== []) {
+            $matchingAddresses->whereExists(function (QueryBuilder $assignmentQuery) use ($assignmentsTable, $addressesTable, $assignments): void {
+                $assignmentQuery
                     ->selectRaw('1')
-                    ->from($addressesTable)
-                    ->join($addressablesTable, "{$addressesTable}.id", '=', "{$addressablesTable}.address_id")
-                    ->whereColumn("{$addressablesTable}.addressable_id", $ownerColumn)
-                    ->where("{$addressablesTable}.addressable_type", $morphType)
-                    ->where("{$addressablesTable}.is_primary", true);
-
-                foreach ($criteria as $column => $value) {
-                    $addressQuery->where("{$addressesTable}.{$column}", $value);
-                }
-
-                if ($assignments !== []) {
-                    $addressQuery->whereExists(function (QueryBuilder $assignmentQuery) use ($assignmentsTable, $addressesTable, $assignments): void {
-                        $assignmentQuery
-                            ->selectRaw('1')
-                            ->from($assignmentsTable)
-                            ->whereColumn("{$assignmentsTable}.address_id", "{$addressesTable}.id")
-                            ->where("{$assignmentsTable}.is_primary", true)
-                            ->where(function (QueryBuilder $matches) use ($assignmentsTable, $assignments): void {
-                                foreach ($assignments as $role => $areaId) {
-                                    $matches->orWhere(static function (QueryBuilder $pair) use ($assignmentsTable, $role, $areaId): void {
-                                        $pair->where("{$assignmentsTable}.role", $role)
-                                            ->where("{$assignmentsTable}.address_area_id", $areaId);
-                                    });
-                                }
+                    ->from($assignmentsTable)
+                    ->whereColumn("{$assignmentsTable}.address_id", "{$addressesTable}.id")
+                    ->where("{$assignmentsTable}.is_primary", true)
+                    ->where(function (QueryBuilder $matches) use ($assignmentsTable, $assignments): void {
+                        foreach ($assignments as $role => $areaId) {
+                            $matches->orWhere(static function (QueryBuilder $pair) use ($assignmentsTable, $role, $areaId): void {
+                                $pair->where("{$assignmentsTable}.role", $role)
+                                    ->where("{$assignmentsTable}.address_area_id", $areaId);
                             });
-
-                        if (count($assignments) > 1) {
-                            $assignmentQuery->groupBy("{$assignmentsTable}.address_id")
-                                ->havingRaw('count(distinct (role, address_area_id)) = ?', [count($assignments)]);
                         }
                     });
+
+                if (count($assignments) > 1) {
+                    $assignmentQuery->groupBy("{$assignmentsTable}.address_id")
+                        ->havingRaw('count(distinct (role, address_area_id)) = ?', [count($assignments)]);
                 }
             });
-        };
+        }
 
-        $matchesEventVenueAddress = static function (Builder $eventQuery) use ($matchesOwnerAddress, $venueTable, $venueMorphType): void {
-            // The primary package venue only places the event when no
-            // default venue wins; a set default marker suppresses this
-            // branch even when the default venue itself does not match.
-            // Only the selected canonical primary row can match: a leading
-            // no-venue row means the event is placed by its institution.
-            $eventQuery
-                ->whereNull('events.default_venue_id')
-                ->whereHas('locations', function (Builder $locationQuery) use ($matchesOwnerAddress, $venueTable, $venueMorphType): void {
-                    PrimaryLocationSql::constrainToSelected($locationQuery->getQuery());
-                    $locationQuery->whereHas('venue', function (Builder $venueQuery) use ($matchesOwnerAddress, $venueTable, $venueMorphType): void {
-                        $matchesOwnerAddress($venueQuery, "{$venueTable}.id", $venueMorphType);
-                    });
-                });
-        };
+        $venueIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $venueMorphType);
+        $institutionIds = (clone $matchingAddresses)->where("{$addressablesTable}.addressable_type", $institutionMorphType);
+        $locations = Relation::noConstraints(static fn () => (new Event)->locations())->getQuery();
+        $locationsTable = $locations->getModel()->getTable();
 
-        $queryBuilder->where(function (Builder $locationQuery) use ($matchesEventVenueAddress, $matchesOwnerAddress, $institutionMorphType, $venueMorphType): void {
+        $selectedWithVenue = $locations
+            ->whereIn("{$locationsTable}.id", $connection->query()
+                ->fromSub(PrimaryLocationSql::selectedRowsQuery(), 'selected_primary')
+                ->select('selected_primary.id'))
+            ->whereNotNull("{$locationsTable}.venue_id")
+            ->whereNotNull("{$locationsTable}.event_id")
+            ->reorder()
+            ->select("{$locationsTable}.event_id");
+
+        $matchingPrimaryEvents = (clone $selectedWithVenue)
+            ->whereHas('venue', static fn (Builder $venueQuery): Builder => $venueQuery->whereIn("{$venueTable}.id", clone $venueIds));
+
+        $queryBuilder->where(function (Builder $locationQuery) use ($venueIds, $institutionIds, $selectedWithVenue, $matchingPrimaryEvents): void {
             $locationQuery
-                ->where(function (Builder $defaultVenueQuery) use ($matchesOwnerAddress, $venueMorphType): void {
-                    $defaultVenueQuery->whereNotNull('events.default_venue_id');
-                    $matchesOwnerAddress($defaultVenueQuery, 'events.default_venue_id', $venueMorphType);
+                ->whereIn('events.default_venue_id', $venueIds)
+                ->orWhere(function (Builder $eventLocationQuery) use ($matchingPrimaryEvents): void {
+                    $eventLocationQuery->whereNull('events.default_venue_id')
+                        ->whereIn('events.id', $matchingPrimaryEvents);
                 })
-                ->orWhere(function (Builder $eventLocationQuery) use ($matchesEventVenueAddress): void {
-                    $matchesEventVenueAddress($eventLocationQuery);
-                })
-                ->orWhere(function (Builder $institutionQuery) use ($matchesOwnerAddress, $institutionMorphType): void {
-                    $institutionQuery
-                        ->whereNotNull('events.institution_id')
-                        ->whereNull('events.default_venue_id')
-                        ->whereDoesntHave('locations', function (Builder $locationQuery): void {
-                            PrimaryLocationSql::constrainToSelected($locationQuery->getQuery());
-                            $locationQuery->whereNotNull('venue_id');
-                        });
-                    $matchesOwnerAddress($institutionQuery, 'events.institution_id', $institutionMorphType);
+                ->orWhere(function (Builder $institutionQuery) use ($institutionIds, $selectedWithVenue): void {
+                    $institutionQuery->whereNull('events.default_venue_id')
+                        ->whereNotIn('events.id', $selectedWithVenue)
+                        ->whereIn('events.institution_id', $institutionIds);
                 });
         });
     }

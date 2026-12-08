@@ -128,6 +128,20 @@ final readonly class PrimaryLocationSql implements Expression
         return " order by {$alias}.sort_order asc, {$alias}.created_at asc, {$alias}.id asc";
     }
 
+    public static function selectedRowsQuery(): QueryBuilder
+    {
+        return (new Event)->getConnection()->table(self::table())
+            ->select(['event_id', 'id', 'venue_id'])
+            ->distinct('event_id')
+            ->whereNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->where('location_role', 'primary')
+            ->orderBy('event_id')
+            ->orderBy('sort_order')
+            ->orderBy('created_at')
+            ->orderBy('id');
+    }
+
     public static function constrainToSelected(QueryBuilder $query): void
     {
         $table = self::table();
