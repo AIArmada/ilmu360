@@ -23,6 +23,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\References\Actions\PrepareReferencePersistenceAction;
 use App\Features\References\Api\ReferencePartTypePresenter;
 use App\Features\References\Queries\PublicAuthorIdsPredicate;
+use App\Features\References\Queries\ReferenceAuthorMatchPredicate;
 use App\Features\References\Support\ReferenceInputValues;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
@@ -275,15 +276,17 @@ class Reference extends PackageReference implements AuditableContract, Followabl
 
         $intermediate = self::query()
             ->select('references.id')
-            ->whereIn('references.parent_id', clone $matchedOwners);
+            ->whereIn('references.parent_id', $query->getModel()->getConnection()->table('matched_author_owners')->select('reference_id'));
 
         if ($publicOnly) {
             $intermediate->active();
         }
 
-        $query->orWhereIn($table.'.id', clone $matchedOwners)
-            ->orWhereIn($table.'.parent_id', $matchedOwners)
-            ->orWhereIn($table.'.parent_id', $intermediate);
+        $intermediate = $intermediate->toBase();
+        $query->orWhereRaw(new ReferenceAuthorMatchPredicate($table, $matchedOwners, $intermediate), [
+            ...$matchedOwners->getBindings(),
+            ...$intermediate->getBindings(),
+        ]);
     }
 
     /**

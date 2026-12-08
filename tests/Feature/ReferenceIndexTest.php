@@ -472,3 +472,18 @@ it('preserves repeated-token reference matches without repeating identical SQL p
 
     expect($query->pluck('references.id')->all())->toBe([$reference->getKey()]);
 });
+
+it('evaluates each author-name candidate set once per distinct search pattern', function (): void {
+    $author = Person::factory()->create(['name' => 'Quthub CandidateSet', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Candidate Work']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Candidate Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Candidate Part', 'parent_id' => $edition->getKey()]);
+    $query = app(ReferenceSearchService::class)->applyPublicSearch(Reference::query()->active(), 'candidateset');
+
+    expect(substr_count($query->toSql(), 'join "persons" as "reference_author_person"'))->toBe(1)
+        ->and($query->pluck('references.id')->all())->toEqualCanonicalizing([$work->getKey(), $edition->getKey(), $part->getKey()]);
+
+    $edition->update(['status' => 'rejected']);
+
+    expect($query->pluck('references.id')->all())->toBe([$work->getKey()]);
+});
