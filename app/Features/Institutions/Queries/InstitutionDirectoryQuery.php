@@ -154,12 +154,16 @@ final readonly class InstitutionDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
-        $candidateIds = $followedOnly || $this->hasLocationFilter($locationIds)
-            ? $this->searchService->scopedFuzzySearchIds(
-                $this->scopedInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds),
+        if ($followedOnly || $this->hasLocationFilter($locationIds) || ! $this->engineResolver->isRemoteEngineAvailable()) {
+            $query = $this->searchService->applyPublicFuzzySearch(
+                $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds),
                 $search,
-            )
-            : $this->searchService->publicFuzzySearchIds($search);
+            );
+
+            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        }
+
+        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
 
         $orderedIds = $this->filterSearchIdsToCurrentScope(
             $candidateIds,
