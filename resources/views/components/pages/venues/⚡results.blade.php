@@ -9,134 +9,133 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new
-    class extends Component
+new class extends Component
+{
+    use WithPagination;
+
+    /**
+     * Mirror of the parent filter state. Plain props on purpose: the parent
+     * owns the URL, this component only consumes filter snapshots via mount
+     * (first paint) and syncFilters (later updates, each its own request so
+     * the filter dropdowns never wait for this list query).
+     */
+    public ?string $search = null;
+
+    public ?string $country_id = null;
+
+    public ?string $state_id = null;
+
+    /**
+     * @var array<string, string>
+     */
+    public array $areas = [];
+
+    /**
+     * @param  array{search?: ?string, country_id?: ?string, state_id?: ?string, areas?: array<string, string>}  $filters
+     */
+    public function mount(array $filters = []): void
     {
-        use WithPagination;
+        $this->applyFilters($filters);
 
-        /**
-         * Mirror of the parent filter state. Plain props on purpose: the parent
-         * owns the URL, this component only consumes filter snapshots via mount
-         * (first paint) and syncFilters (later updates, each its own request so
-         * the filter dropdowns never wait for this list query).
-         */
-        public ?string $search = null;
+        // Preserve ?page= deep links: page state lives here, not in the URL.
+        $page = (int) request('page', 1);
 
-        public ?string $country_id = null;
+        if ($page > 1) {
+            $this->setPage($page);
+        }
+    }
 
-        public ?string $state_id = null;
+    /**
+     * @param  array{search?: ?string, country_id?: ?string, state_id?: ?string, areas?: array<string, string>}  $filters
+     */
+    #[On('venue-filters-updated')]
+    public function syncFilters(array $filters): void
+    {
+        $this->applyFilters($filters);
+        $this->resetPage();
+    }
 
-        /**
-         * @var array<string, string>
-         */
-        public array $areas = [];
+    /**
+     * @param  array{search?: ?string, country_id?: ?string, state_id?: ?string, areas?: array<string, string>}  $filters
+     */
+    private function applyFilters(array $filters): void
+    {
+        // syncFilters is client-reachable: only strings survive, anything
+        // else degrades to null (filter ignored) instead of throwing.
+        $this->search = $this->filterString($filters, 'search');
+        $this->country_id = $this->filterString($filters, 'country_id');
+        $this->state_id = $this->filterString($filters, 'state_id');
+        $this->areas = $this->normalizedAreas(is_array($filters['areas'] ?? null) ? $filters['areas'] : []);
+    }
 
-        /**
-         * @param  array{search?: ?string, country_id?: ?string, state_id?: ?string, areas?: array<string, string>}  $filters
-         */
-        public function mount(array $filters = []): void
-        {
-            $this->applyFilters($filters);
+    private function filterString(array $filters, string $key): ?string
+    {
+        $value = $filters[$key] ?? null;
 
-            // Preserve ?page= deep links: page state lives here, not in the URL.
-            $page = (int) request('page', 1);
+        return is_string($value) ? $value : null;
+    }
 
-            if ($page > 1) {
-                $this->setPage($page);
+    #[Computed]
+    public function venues(): LengthAwarePaginatorContract
+    {
+        return app(VenueDirectoryQuery::class)->paginate(
+            search: $this->search,
+            countryId: $this->normalizedLocationId($this->country_id),
+            stateId: $this->normalizedLocationId($this->state_id),
+            areas: $this->normalizedAreas($this->areas),
+            page: max(1, (int) $this->getPage()),
+            paginationMeta: [
+                'path' => request()->url(),
+                'query' => request()->except('page'),
+            ],
+        );
+    }
+
+    private function normalizedLocationId(?string $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $normalized = trim($value);
+
+        if ($normalized === '' || ! Str::isUuid($normalized)) {
+            return null;
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  array<mixed>  $areas
+     * @return array<string, string>
+     */
+    private function normalizedAreas(array $areas): array
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+
+        if ($countryId === null) {
+            return [];
+        }
+
+        $roles = app(LocationSlugResolver::class)->areaRolesForCountry($countryId);
+        $normalized = [];
+
+        foreach ($areas as $role => $areaId) {
+            if (! is_string($role) || ! in_array($role, $roles, true) || ! is_string($areaId)) {
+                continue;
+            }
+
+            $normalizedAreaId = $this->normalizedLocationId($areaId);
+
+            if ($normalizedAreaId !== null) {
+                $normalized[$role] = $normalizedAreaId;
             }
         }
 
-        /**
-         * @param  array{search?: ?string, country_id?: ?string, state_id?: ?string, areas?: array<string, string>}  $filters
-         */
-        #[On('venue-filters-updated')]
-        public function syncFilters(array $filters): void
-        {
-            $this->applyFilters($filters);
-            $this->resetPage();
-        }
-
-        /**
-         * @param  array{search?: ?string, country_id?: ?string, state_id?: ?string, areas?: array<string, string>}  $filters
-         */
-        private function applyFilters(array $filters): void
-        {
-            // syncFilters is client-reachable: only strings survive, anything
-            // else degrades to null (filter ignored) instead of throwing.
-            $this->search = $this->filterString($filters, 'search');
-            $this->country_id = $this->filterString($filters, 'country_id');
-            $this->state_id = $this->filterString($filters, 'state_id');
-            $this->areas = $this->normalizedAreas(is_array($filters['areas'] ?? null) ? $filters['areas'] : []);
-        }
-
-        private function filterString(array $filters, string $key): ?string
-        {
-            $value = $filters[$key] ?? null;
-
-            return is_string($value) ? $value : null;
-        }
-
-        #[Computed]
-        public function venues(): LengthAwarePaginatorContract
-        {
-            return app(VenueDirectoryQuery::class)->paginate(
-                search: $this->search,
-                countryId: $this->normalizedLocationId($this->country_id),
-                stateId: $this->normalizedLocationId($this->state_id),
-                areas: $this->normalizedAreas($this->areas),
-                page: max(1, (int) $this->getPage()),
-                paginationMeta: [
-                    'path' => request()->url(),
-                    'query' => request()->except('page'),
-                ],
-            );
-        }
-
-        private function normalizedLocationId(?string $value): ?string
-        {
-            if (! is_string($value)) {
-                return null;
-            }
-
-            $normalized = trim($value);
-
-            if ($normalized === '' || ! Str::isUuid($normalized)) {
-                return null;
-            }
-
-            return $normalized;
-        }
-
-        /**
-         * @param  array<mixed>  $areas
-         * @return array<string, string>
-         */
-        private function normalizedAreas(array $areas): array
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-
-            if ($countryId === null) {
-                return [];
-            }
-
-            $roles = app(LocationSlugResolver::class)->areaRolesForCountry($countryId);
-            $normalized = [];
-
-            foreach ($areas as $role => $areaId) {
-                if (! is_string($role) || ! in_array($role, $roles, true) || ! is_string($areaId)) {
-                    continue;
-                }
-
-                $normalizedAreaId = $this->normalizedLocationId($areaId);
-
-                if ($normalizedAreaId !== null) {
-                    $normalized[$role] = $normalizedAreaId;
-                }
-            }
-
-            return $normalized;
-        }
-    };
+        return $normalized;
+    }
+};
 ?>
 
 @php

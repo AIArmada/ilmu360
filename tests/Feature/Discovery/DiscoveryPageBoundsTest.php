@@ -13,11 +13,9 @@ it('rejects an excessive offset before multiplying a hostile page number', funct
 
     expect(DiscoveryPageBounds::validate(0, 12))->toBe(1)
         ->and(DiscoveryPageBounds::validate(2, 12))->toBe(2)
-        ->and(DiscoveryPageBounds::accessibleLastPage(10, 12))->toBe(2);
-
-    expect(fn (): int => DiscoveryPageBounds::validate(PHP_INT_MAX, 12))->toThrow(HttpException::class);
-
-    expect(fn () => app(EventDiscoveryCriteriaBuilder::class)->fromSearch(null, [], 12, 'time', page: 3))->toThrow(HttpException::class);
+        ->and(DiscoveryPageBounds::accessibleLastPage(10, 12))->toBe(2)
+        ->and(fn (): int => DiscoveryPageBounds::validate(PHP_INT_MAX, 12))->toThrow(HttpException::class)
+        ->and(fn () => app(EventDiscoveryCriteriaBuilder::class)->fromSearch(null, [], 12, 'time', page: 3))->toThrow(HttpException::class);
 });
 
 it('preserves the exact directory total while bounding numbered page requests', function (): void {
@@ -30,9 +28,8 @@ it('preserves the exact directory total while bounding numbered page requests', 
 
     expect($page->total())->toBe(25)
         ->and($page->count())->toBe(12)
-        ->and(DiscoveryPageBounds::accessibleLastPage($page->lastPage(), $page->perPage()))->toBe(2);
-
-    expect(fn () => $query->paginate(null, [], false, [], 3, ['path' => '/institusi', 'query' => []]))->toThrow(HttpException::class);
+        ->and(DiscoveryPageBounds::accessibleLastPage($page->lastPage(), $page->perPage()))->toBe(2)
+        ->and(fn () => $query->paginate(null, [], false, [], 3, ['path' => '/institusi', 'query' => []]))->toThrow(HttpException::class);
 });
 
 it('publishes the accessible last page in frontend directory metadata and rejects excessive offsets', function (): void {
