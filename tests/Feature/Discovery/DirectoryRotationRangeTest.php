@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Models\Person;
 use App\Platform\Search\DirectoryRotation;
 use Illuminate\Validation\ValidationException;
 
@@ -70,4 +71,21 @@ it('continues filtered rank traversal beyond the numbered offset limit and rejec
     expect($actual)->toBe($expectedIds)
         ->and(array_unique($actual))->toBe($actual)
         ->and($cursor)->toBeNull();
+});
+
+it('shares the daily rank order across model scopes and explicit continuation seeds', function (): void {
+    $this->travelTo(Carbon\CarbonImmutable::parse('2026-12-08 23:59:00'));
+    Institution::factory()->count(16)->create(['status' => 'verified']);
+    Person::factory()->count(16)->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $seed = DirectoryRotation::continuationSeed(null);
+
+    $institutions = Institution::query()->publicDirectoryOrder()->pluck('id')->all();
+    $persons = Person::query()->publicDirectoryOrder()->pluck('id')->all();
+    $this->travel(2)->minutes();
+
+    expect(Institution::query()->publicDirectoryOrder($seed)->pluck('id')->all())->toBe($institutions)
+        ->and(Person::query()->publicDirectoryOrder($seed)->pluck('id')->all())->toBe($persons)
+        ->and(DirectoryRotation::continuationSeed(null))->not->toBe($seed);
+
+    $this->travelBack();
 });

@@ -72,8 +72,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  */
 class Person extends \AIArmada\Persons\Models\Person implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, MembershipMutationGuard, PublicSearchIndexable, RecordsCustomAuditDifferences, RecordsCustomAuditEvents
 {
-    public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_persons_directory_seed';
-
     #[\Override]
     protected $table = 'persons';
 
@@ -718,9 +716,9 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
      * @param  Builder<Person>  $query
      */
     #[Scope]
-    protected function publicDirectoryOrder(Builder $query, ?string $sessionSeed = null): void
+    protected function publicDirectoryOrder(Builder $query, ?string $directorySeed = null): void
     {
-        DirectoryRotation::apply($query, 'persons.id', $sessionSeed ?? DirectoryRotation::sessionSeed(self::PUBLIC_DIRECTORY_SESSION_KEY));
+        DirectoryRotation::apply($query, 'persons.id', $directorySeed);
     }
 
     /**

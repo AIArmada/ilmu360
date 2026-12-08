@@ -42,13 +42,14 @@ final readonly class InstitutionDirectoryQuery
     ): LengthAwarePaginator {
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $normalizedSearch = $this->searchService->normalizedSearch($search ?? '');
+        $directorySeed = DirectoryRotation::continuationSeed($directorySeed);
 
         DirectoryRotation::requestedCursor($directoryCursor, $normalizedSearch === null, $page !== 1);
 
         if ($normalizedSearch === null) {
             $query = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
             $paginator = DirectoryRotation::paginateWithContinuation(
-                $query, 'institutions.id', DirectoryRotation::continuationSeed($directorySeed), $page,
+                $query, 'institutions.id', $directorySeed, $page,
                 $perPage, $paginationMeta, 'institusi', $directoryCursor, $actorId,
             )['paginator'];
         } else {
@@ -60,6 +61,7 @@ final readonly class InstitutionDirectoryQuery
                 $page,
                 $paginationMeta,
                 $perPage,
+                $directorySeed,
             );
 
             $paginator = $directMatches->total() > 0 || mb_strlen($normalizedSearch) < 3
@@ -94,6 +96,7 @@ final readonly class InstitutionDirectoryQuery
         int $page,
         array $paginationMeta,
         int $perPage,
+        string $directorySeed,
     ): LengthAwarePaginator {
         if (! $followedOnly && ! $this->hasLocationFilter($locationIds) && $this->engineResolver->isRemoteEngineAvailable()) {
             $orderedIds = $this->filterSearchIdsToCurrentScope(
@@ -102,6 +105,7 @@ final readonly class InstitutionDirectoryQuery
                 false,
                 $followingInstitutionIds,
                 useDirectoryOrder: true,
+                directorySeed: $directorySeed,
             );
 
             if ($orderedIds === []) {
@@ -122,7 +126,7 @@ final readonly class InstitutionDirectoryQuery
         $query = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
         $query = $this->searchService->applyPublicSearch($query, $search);
 
-        return $this->paginateRotated($query, $page, $paginationMeta, $perPage);
+        return DirectoryRotation::paginate($query, 'institutions.id', $directorySeed, $page, $perPage, $paginationMeta, 'institusi');
     }
 
     /**
@@ -135,16 +139,6 @@ final readonly class InstitutionDirectoryQuery
             || ($locationIds['city_id'] ?? null) !== null
             || ($locationIds['locality_id'] ?? null) !== null
             || array_filter($locationIds['area_ids'] ?? []) !== [];
-    }
-
-    /**
-     * @param  Builder<Institution>  $query
-     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
-     * @return LengthAwarePaginator<int, Institution>
-     */
-    private function paginateRotated(Builder $query, int $page, array $paginationMeta, int $perPage): LengthAwarePaginator
-    {
-        return DirectoryRotation::paginate($query, 'institutions.id', DirectoryRotation::sessionSeed(Institution::PUBLIC_DIRECTORY_SESSION_KEY), $page, $perPage, $paginationMeta, 'institusi');
     }
 
     /**
@@ -341,6 +335,7 @@ final readonly class InstitutionDirectoryQuery
         bool $followedOnly,
         array $followingInstitutionIds,
         bool $useDirectoryOrder = false,
+        ?string $directorySeed = null,
     ): array {
         if ($orderedIds === []) {
             return [];
@@ -350,7 +345,7 @@ final readonly class InstitutionDirectoryQuery
             ->whereIn('institutions.id', $orderedIds);
 
         if ($useDirectoryOrder) {
-            $scopedQuery->publicDirectoryOrder();
+            $scopedQuery->publicDirectoryOrder($directorySeed);
         }
 
         $scopedIds = $scopedQuery

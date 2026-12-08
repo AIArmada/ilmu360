@@ -187,23 +187,4 @@ final class DirectoryRotation
 
         throw ValidationException::withMessages(['directory_cursor' => 'The directory cursor is invalid or no longer matches these filters.']);
     }
-
-    public static function sessionSeed(string $key): ?string
-    {
-        if (! app()->bound('request') || ! request()->hasSession()) {
-            return null;
-        }
-
-        $session = request()->session();
-        $seed = $session->get($key);
-
-        if (is_string($seed) && $seed !== '') {
-            return $seed;
-        }
-
-        $seed = (string) Str::uuid();
-        $session->put($key, $seed);
-
-        return $seed;
-    }
 }

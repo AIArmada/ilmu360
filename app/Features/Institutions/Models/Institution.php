@@ -61,8 +61,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 #[\Illuminate\Database\Eloquent\Attributes\UseFactory(InstitutionFactory::class)]
 class Institution extends Model implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, PublicSearchIndexable
 {
-    public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_institutions_directory_seed';
-
     /**
      * @use HasFactory<InstitutionFactory>
      * @use HasMembers<User>
@@ -645,9 +643,9 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      * @param  Builder<self>  $query
      */
     #[Scope]
-    protected function publicDirectoryOrder(Builder $query): void
+    protected function publicDirectoryOrder(Builder $query, ?string $directorySeed = null): void
     {
-        DirectoryRotation::apply($query, 'institutions.id', DirectoryRotation::sessionSeed(self::PUBLIC_DIRECTORY_SESSION_KEY));
+        DirectoryRotation::apply($query, 'institutions.id', $directorySeed);
     }
 
     /**
