@@ -515,7 +515,6 @@ describe('Event Search Filters', function () {
         ]);
 
         Livewire::test(Index::class)
-            ->call('openFiltersPanel')
             ->assertDontSee('wire:model.live="filterData.has_event_url"', false)
             ->assertDontSee('wire:model.live="filterData.has_live_url"', false)
             ->assertDontSee('wire:model.live="filterData.has_end_time"', false);

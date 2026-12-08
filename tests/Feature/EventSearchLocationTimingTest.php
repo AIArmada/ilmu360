@@ -502,7 +502,6 @@ describe('Event Search Filters', function () {
             ->assertSet('state_id', null);
 
         Livewire::test(Index::class)
-            ->call('openFiltersPanel')
             ->assertSee('Country');
     });
 
