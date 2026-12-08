@@ -122,6 +122,12 @@ jobs:
           npm ci
           npm run build
 
+      - name: Capture pinned discovery writer ownership and source candidates
+        if: matrix.tier == 'baseline'
+        run: |
+          mkdir -p "$RUNNER_TEMP/discovery"
+          python3 scripts/inventory-discovery-writers.py --application "$GITHUB_WORKSPACE" --commerce "$(dirname "$GITHUB_WORKSPACE")/commerce" --output "$RUNNER_TEMP/discovery/writer-inventory.json"
+
       - name: Migrate and seed only foundational data
         run: |
           php artisan migrate --force --no-interaction
