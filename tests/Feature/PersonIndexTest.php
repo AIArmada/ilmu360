@@ -1149,7 +1149,7 @@ it('does not disclose private or unrelated occurrence involvements in public spe
         [$private, $future->getKey(), 'private'],
         [$pastOnly, $past->getKey(), 'public'],
     ] as [$person, $occurrenceId, $visibility]) {
-        \App\Features\Events\Models\EventKeyPerson::query()->create([
+        App\Features\Events\Models\EventKeyPerson::query()->create([
             'event_id' => $event->getKey(),
             'event_occurrence_id' => $occurrenceId,
             'involveable_type' => 'person',
