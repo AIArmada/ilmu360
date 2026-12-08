@@ -5,6 +5,7 @@ namespace App\Features\Institutions\Queries;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Services\InstitutionSearchService;
+use App\Platform\Location\DirectoryAddressAreaPredicate;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DirectoryRotation;
 use App\Shared\Contracts\SearchEngineResolver;
@@ -276,19 +277,15 @@ final readonly class InstitutionDirectoryQuery
                 $addressQuery->where('city_id', $cityId);
             }
 
-            if ($localityId !== null) {
-                $addressQuery->whereHas('areaAssignments', fn (Builder $assignmentQuery) => $assignmentQuery
-                    ->where('role', 'postal_locality')->where('address_area_id', $localityId));
-            }
+            $pairs = $localityId === null ? [] : [['role' => 'postal_locality', 'id' => $localityId]];
 
             foreach ($areaIds as $role => $areaId) {
-                if ($areaId === null) {
-                    continue;
+                if ($areaId !== null) {
+                    $pairs[] = ['role' => $role, 'id' => $areaId];
                 }
-
-                $addressQuery->whereHas('areaAssignments', fn (Builder $assignmentQuery) => $assignmentQuery
-                    ->where('role', $role)->where('address_area_id', $areaId));
             }
+
+            DirectoryAddressAreaPredicate::apply($addressQuery, $pairs);
         });
     }
 

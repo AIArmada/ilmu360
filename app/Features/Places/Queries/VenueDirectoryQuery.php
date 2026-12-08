@@ -8,6 +8,7 @@ use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Services\VenueSearchService;
 use App\Platform\Location\SpatialAddressQuery;
+use App\Platform\Location\DirectoryAddressAreaPredicate;
 use App\Platform\Search\DirectoryPageQuery;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -323,11 +324,13 @@ final readonly class VenueDirectoryQuery
                 $addressQuery->where('state_id', $stateId);
             }
 
+            $pairs = [];
+
             foreach ($areas as $role => $areaId) {
-                $addressQuery->whereHas('areaAssignments', static fn (Builder $assignmentQuery) => $assignmentQuery
-                    ->where('role', $role)
-                    ->where('address_area_id', $areaId));
+                $pairs[] = ['role' => $role, 'id' => $areaId];
             }
+
+            DirectoryAddressAreaPredicate::apply($addressQuery, $pairs);
         });
     }
 
