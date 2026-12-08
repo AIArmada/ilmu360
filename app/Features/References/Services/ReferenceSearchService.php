@@ -274,17 +274,21 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
      */
     private function applyDatabaseSearch(Builder $query, string $normalizedSearch, bool $publicOnly = false): Builder
     {
+        $literalSearch = '%'.$normalizedSearch.'%';
         $collapsedWildcardSearch = '%'.str_replace(' ', '%', $normalizedSearch).'%';
         $searchTokens = array_values(array_filter(
             explode(' ', $normalizedSearch),
             static fn (string $token): bool => $token !== '' && (mb_strlen($token) >= 2 || ctype_digit($token))
         ));
 
-        return $query->where(function (Builder $innerQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $publicOnly): void {
-            $innerQuery
-                ->whereLike('references.title', "%{$normalizedSearch}%")
-                ->orWhereLike('references.title', $collapsedWildcardSearch)
-                ->orWhereAuthorNameLike("%{$normalizedSearch}%", $publicOnly)
+        return $query->where(function (Builder $innerQuery) use ($normalizedSearch, $literalSearch, $collapsedWildcardSearch, $searchTokens, $publicOnly): void {
+            $innerQuery->whereLike('references.title', $literalSearch);
+
+            if ($collapsedWildcardSearch !== $literalSearch) {
+                $innerQuery->orWhereLike('references.title', $collapsedWildcardSearch);
+            }
+
+            $innerQuery->orWhereAuthorNameLike($literalSearch, $publicOnly)
                 ->orWhereLike('references.publisher', "%{$normalizedSearch}%")
                 ->orWhereLike('references.description', "%{$normalizedSearch}%")
                 ->orWhereLike('references.edition_label', "%{$normalizedSearch}%")
@@ -303,7 +307,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             }
 
             $innerQuery->orWhere(function (Builder $tokenQuery) use ($searchTokens, $publicOnly): void {
-                foreach ($searchTokens as $token) {
+                foreach (array_unique($searchTokens) as $token) {
                     $tokenQuery->where(function (Builder $singleTokenQuery) use ($token, $publicOnly): void {
                         $singleTokenQuery
                             ->whereLike('references.title', "%{$token}%")

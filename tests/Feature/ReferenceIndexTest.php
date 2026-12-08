@@ -448,6 +448,10 @@ it('never renders a revoked author or authorship inherited through a nonpublic r
         ->assertSee('Reference Visibility Work')
         ->assertDontSee('Private Author Quthub');
 
+    get(route('references.show', $work))
+        ->assertSuccessful()
+        ->assertDontSee('Private Author Quthub');
+
     $author->update(['status' => 'verified']);
     $edition->update(['status' => 'rejected']);
 
@@ -455,4 +459,16 @@ it('never renders a revoked author or authorship inherited through a nonpublic r
         ->assertSuccessful()
         ->assertSee('Reference Visibility Part')
         ->assertDontSee('Private Author Quthub');
+
+    get(route('references.show', $part))
+        ->assertSuccessful()
+        ->assertDontSee('Private Author Quthub');
+});
+
+it('preserves repeated-token reference matches without repeating identical SQL predicates', function (): void {
+    $reference = Reference::factory()->create(['title' => 'Quthub Study']);
+    $service = app(ReferenceSearchService::class);
+    $query = $service->applyPublicSearch(Reference::query()->active(), 'quthub quthub');
+
+    expect($query->pluck('references.id')->all())->toBe([$reference->getKey()]);
 });
