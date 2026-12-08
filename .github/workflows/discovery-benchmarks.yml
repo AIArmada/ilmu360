@@ -125,6 +125,7 @@ jobs:
           php artisan discovery:verify-database --no-interaction
 
       - name: Load exact synthetic tier and record hardware
+        id: fixture
         run: |
           mkdir -p "$RUNNER_TEMP/discovery"
           python3 - "$RUNNER_TEMP/discovery/environment.json" <<'PY'
@@ -156,6 +157,19 @@ jobs:
         env:
           REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: bash scripts/compare-public-discovery.sh
+
+      - name: Publish compact comparison diagnostics
+        if: always()
+        run: python3 scripts/summarize-discovery-benchmark.py "$RUNNER_TEMP/discovery"
+
+      - name: Measure candidate rank expression indexes in a rolled-back transaction
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' }}
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$DB_HOST" = 127.0.0.1
+          test "$PGHOST" = 127.0.0.1
+          test "$DB_DATABASE" = ilmu360_discovery_benchmark
+          timeout --kill-after=10s 12m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-rank.sql > "$RUNNER_TEMP/discovery/rank-index-experiment.txt" 2>&1
 
       - name: Upload comparison evidence
         if: always()
