@@ -264,12 +264,6 @@ class Index extends Component
      */
     public array $filterData = [];
 
-    /**
-     * Bumped on every full reset so the filter form subtree is replaced
-     * instead of morphed. Filament selects keep their visible label in
-     * Alpine state, which a morph does not refresh when server-side state
-     * is cleared to empty.
-     */
     public int $filterFormVersion = 0;
 
     /**
@@ -281,11 +275,6 @@ class Index extends Component
      */
     public bool $filtersPanelOpen = false;
 
-    /**
-     * Whether the (heavy) filter form subtree has been mounted. The panel
-     * opens instantly with the Lokasi bar; the Filament form below it is
-     * rendered lazily to keep the first paint of listing pages cheap.
-     */
     public bool $filterFormMounted = false;
 
     /**

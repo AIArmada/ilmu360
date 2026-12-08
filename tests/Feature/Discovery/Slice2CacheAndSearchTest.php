@@ -221,6 +221,7 @@ it('preserves text query alongside geo coordinates across SearchController, Even
 
     $matching = Event::factory()->for($venue)->create([
         'title' => 'Kuliah Tafsir Nearby',
+        'delivery_mode' => EventFormat::InPerson->value,
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
@@ -229,6 +230,7 @@ it('preserves text query alongside geo coordinates across SearchController, Even
 
     $otherNearby = Event::factory()->for($venue)->create([
         'title' => 'Kuliah Fiqh Nearby',
+        'delivery_mode' => EventFormat::InPerson->value,
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
@@ -288,6 +290,7 @@ it('executes zero EventCards::forIds hydration during PublicScheduleDiscoverySer
 
     Event::factory()->for($venue)->create([
         'title' => 'Majlis Melawati Perdana',
+        'delivery_mode' => EventFormat::InPerson->value,
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),

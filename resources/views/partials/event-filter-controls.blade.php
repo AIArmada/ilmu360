@@ -25,9 +25,9 @@
             </label>
         @endforeach
     @endif
-    @include('partials.event-filter-select', ['field' => 'country_id', 'label' => __('Country'), 'options' => $countryOptions])
+    @include('partials.event-filter-select', ['field' => 'country_id', 'label' => __('Country'), 'options' => $countryOptions, 'multiple' => false])
     @if($this->country_id !== null && $stateOptions !== [])
-        @include('partials.event-filter-select', ['field' => 'state_id', 'label' => $this->stateLabel(), 'options' => $stateOptions])
+        @include('partials.event-filter-select', ['field' => 'state_id', 'label' => $this->stateLabel(), 'options' => $stateOptions, 'multiple' => false])
     @endif
     @if($this->country_id !== null || $this->state_id !== null)
         @foreach($this->areaControls() as $role => $label)
