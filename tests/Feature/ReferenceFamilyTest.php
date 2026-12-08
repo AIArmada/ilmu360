@@ -442,3 +442,28 @@ it('bounds large reference family selection queries without losing selected fami
         expect(count($query['bindings']))->toBeLessThan(510);
     }
 });
+
+it('excludes private event-reference links and hidden occurrence-only events from reference directory facts', function (): void {
+    $reference = Reference::factory()->create(['title' => 'Public Reference Facts']);
+    $public = publicReferenceFamilyEvent(['title' => 'Public Reference Event']);
+    $privateLink = publicReferenceFamilyEvent(['title' => 'Private Reference Link Event']);
+    $hiddenOccurrence = publicReferenceFamilyEvent(['title' => 'Hidden Reference Occurrence Event']);
+
+    $reference->events()->attach($public);
+    $reference->events()->attach($privateLink, ['visibility' => 'private']);
+    $reference->events()->attach($hiddenOccurrence);
+    $hiddenOccurrence->occurrences()->update(['visibility' => 'private']);
+
+    $id = (string) $reference->getKey();
+    $families = app(ReferenceQueries::class)->defaultEventReferenceIdsForMany([$id]);
+    $reads = app(EventScheduleReads::class);
+
+    expect($reads->publicEventCountsForReferenceFamilies($families)[$id])->toBe(1)
+        ->and($reads->referenceDirectoryFacts($families)[$id]['upcoming_events_count'])->toBe(1)
+        ->and($reads->referenceDirectoryFacts($families)[$id]['next_event_id'])->toBe((string) $public->getKey());
+
+    $reference->update(['status' => 'rejected']);
+
+    expect($reads->publicEventCountsForReferenceFamilies($families)[$id])->toBe(0)
+        ->and($reads->referenceDirectoryFacts($families)[$id]['upcoming_events_count'])->toBe(0);
+});
