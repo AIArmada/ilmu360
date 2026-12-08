@@ -6,6 +6,7 @@ use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Traits\HasMembers;
+use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
@@ -484,13 +485,47 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      * @param  Builder<self>  $query
      */
     #[Scope]
-    protected function withEffectiveAuthors(Builder $query): void
+    protected function withEffectiveAuthors(Builder $query, bool $publicOnly = false, bool $includeParents = true): void
     {
+        if (! $publicOnly) {
+            $query->with(['authors.titleAssignments.title.category']);
+
+            if ($includeParents) {
+                $query->with([
+                    'parentReference.authors.titleAssignments.title.category',
+                    'parentReference.parentReference.authors.titleAssignments.title.category',
+                ]);
+            }
+
+            return;
+        }
+
+        $ids = app(PersonLookup::class)->publicAuthorIdsSql();
+        $authors = static function (MorphToMany $relation) use ($ids): void {
+            $relation->whereRaw(new PublicAuthorIdsPredicate($ids, 'persons.id'), $ids->bindings);
+        };
+        $titles = static function (MorphMany $relation): void {
+            $relation->where('status', AssignmentStatus::Active->value)->with('title.category');
+        };
+        $parent = static function (BelongsTo $relation): void {
+            self::applyPublicVisibility($relation->getQuery());
+        };
+
         $query->with([
-            'authors.titleAssignments.title.category',
-            'parentReference.authors.titleAssignments.title.category',
-            'parentReference.parentReference.authors.titleAssignments.title.category',
+            'authors' => $authors,
+            'authors.titleAssignments' => $titles,
         ]);
+
+        if ($includeParents) {
+            $query->with([
+                'parentReference' => $parent,
+                'parentReference.authors' => $authors,
+                'parentReference.authors.titleAssignments' => $titles,
+                'parentReference.parentReference' => $parent,
+                'parentReference.parentReference.authors' => $authors,
+                'parentReference.parentReference.authors.titleAssignments' => $titles,
+            ]);
+        }
     }
 
     /**

@@ -160,7 +160,7 @@ final class ReferenceDirectoryController extends FrontendController
 
         $record = Reference::query()
             ->with(['media', 'socialProfiles'])
-            ->withEffectiveAuthors()
+            ->withEffectiveAuthors(publicOnly: true)
             ->tap(fn (Builder $query): Builder => $this->slugOrUuidResolver->apply($query, 'references.slug', $referenceKey))
             ->firstOrFail();
 
@@ -260,7 +260,7 @@ final class ReferenceDirectoryController extends FrontendController
             ->select('references.*')
             ->active()
             ->with('media')
-            ->withEffectiveAuthors();
+            ->withEffectiveAuthors(publicOnly: true);
     }
 
     /**

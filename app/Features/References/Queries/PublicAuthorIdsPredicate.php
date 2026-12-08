@@ -10,10 +10,11 @@ use Illuminate\Database\Grammar;
 
 final readonly class PublicAuthorIdsPredicate implements Expression
 {
-    public function __construct(private PublicAuthorIdsSql $ids) {}
+    /** @param 'reference_author_link.contributor_id'|'persons.id' $column */
+    public function __construct(private PublicAuthorIdsSql $ids, private string $column = 'reference_author_link.contributor_id') {}
 
     public function getValue(Grammar $grammar): string
     {
-        return 'reference_author_link.contributor_id in ('.$this->ids->sql.')';
+        return $this->column.' in ('.$this->ids->sql.')';
     }
 }

@@ -689,3 +689,28 @@ it('returns random inspiration payloads with category and media metadata for mob
         ->and($response->json('data.media.full_url'))->not->toBe('')
         ->and($response->json('meta.locale'))->toBe('ms');
 });
+
+it('does not serialize nonpublic authors or inherited authors through revoked ancestors in the reference directory', function (): void {
+    $author = Person::factory()->create(['name' => 'Restricted Reference Author', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Visibility API Work']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Visibility API Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Visibility API Part', 'parent_id' => $edition->getKey()]);
+
+    $url = '/api/v1/references?search='.urlencode('Visibility API Work');
+    $this->getJson($url)->assertOk()->assertJsonPath('data.0.author_ids.0', (string) $author->getKey());
+
+    $author->update(['status' => 'rejected']);
+
+    $this->getJson($url)->assertOk()->assertJsonPath('data.0.author_ids', [])->assertJsonPath('data.0.authors', []);
+    $this->getJson(route('api.client.references.show', ['referenceKey' => $work->slug]))
+        ->assertOk()
+        ->assertJsonPath('data.reference.authors', []);
+
+    $author->update(['status' => 'verified']);
+    $edition->update(['status' => 'rejected']);
+
+    $this->getJson('/api/v1/references?search='.urlencode('Visibility API Part'))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $part->getKey())
+        ->assertJsonPath('data.0.authors', []);
+});

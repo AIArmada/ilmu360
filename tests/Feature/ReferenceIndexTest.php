@@ -430,3 +430,29 @@ it('matches inherited author names through public works editions and parts witho
 
     expect($service->applyPublicSearch(Reference::query()->active(), 'zamharir')->pluck('references.id')->all())->toBe([$work->getKey()]);
 });
+
+it('never renders a revoked author or authorship inherited through a nonpublic reference', function (): void {
+    $author = Person::factory()->create(['name' => 'Private Author Quthub', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Reference Visibility Work']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Reference Visibility Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Reference Visibility Part', 'parent_id' => $edition->getKey()]);
+
+    get('/rujukan?search='.urlencode('Reference Visibility'))
+        ->assertSuccessful()
+        ->assertSee('Private Author Quthub');
+
+    $author->update(['status' => 'rejected']);
+
+    get('/rujukan?search='.urlencode('Reference Visibility'))
+        ->assertSuccessful()
+        ->assertSee('Reference Visibility Work')
+        ->assertDontSee('Private Author Quthub');
+
+    $author->update(['status' => 'verified']);
+    $edition->update(['status' => 'rejected']);
+
+    get('/rujukan?search='.urlencode('Reference Visibility Part'))
+        ->assertSuccessful()
+        ->assertSee('Reference Visibility Part')
+        ->assertDontSee('Private Author Quthub');
+});

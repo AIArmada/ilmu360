@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Features\References\Queries;
 
-use AIArmada\Persons\Enums\AssignmentStatus;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\References\Api\ReferenceQueries;
 use App\Features\References\Models\Reference;
@@ -267,34 +266,14 @@ final readonly class ReferenceDirectoryQuery
             $followingReferenceIds,
         )
             ->select(['references.id', 'references.owner_type', 'references.owner_id', 'references.title', 'references.slug', 'references.type', 'references.parent_id', 'references.record_kind', 'references.edition_number', 'references.edition_label', 'references.publisher', 'references.year', 'references.isbn', 'references.language', 'references.url', 'references.reference_parts', 'references.metadata', 'references.status', 'references.published_at', 'references.verified_at', 'references.verified_by'])
-            // Cards only read front/back covers, so skip the gallery
-            // collection instead of loading every media row per page.
+            ->withEffectiveAuthors(publicOnly: true, includeParents: $includeParts)
             ->with([
-                'authors.titleAssignments' => static function (MorphMany $relation): void {
-                    $relation
-                        ->where('status', AssignmentStatus::Active->value)
-                        ->with('title.category');
-                },
                 'media' => static function (MorphMany $relation): void {
                     $relation->whereIn('collection_name', ['front_cover', 'back_cover']);
                 },
             ]);
 
-        if ($includeParts) {
-            $query->with([
-                'parentReference.parentReference',
-                'parentReference.authors.titleAssignments' => static function (MorphMany $relation): void {
-                    $relation
-                        ->where('status', AssignmentStatus::Active->value)
-                        ->with('title.category');
-                },
-                'parentReference.parentReference.authors.titleAssignments' => static function (MorphMany $relation): void {
-                    $relation
-                        ->where('status', AssignmentStatus::Active->value)
-                        ->with('title.category');
-                },
-            ]);
-        } else {
+        if (! $includeParts) {
             $query->root();
         }
 
