@@ -201,15 +201,34 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly)) {
+        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly) || ! $this->engineResolver->isRemoteEngineAvailable()) {
             $normalizedSearch = $this->searchService->normalizedSearch($search);
-            $candidateIds = $normalizedSearch === null ? [] : $this->searchService->scopedFuzzySearchIds(
-                $this->scopedPersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
+
+            if ($normalizedSearch === null) {
+                return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            }
+
+            $query = $this->searchService->applyPublicFuzzySearch(
+                $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
                 $normalizedSearch,
             );
-        } else {
-            $candidateIds = $this->searchService->publicFuzzySearchIds($search);
+
+            if ($sort === 'name') {
+                return $this->attachUpcomingEventCountsToPaginator(
+                    $this->paginateQuery(
+                        $this->applySort($query->reorder(), $sort),
+                        $page,
+                        ['path' => $requestUrl !== '' ? $requestUrl : $paginationMeta['path'], 'query' => $requestQuery],
+                        $perPage,
+                        appendQuery: false,
+                    ),
+                );
+            }
+
+            return $this->attachUpcomingEventCountsToPaginator($this->paginateQuery($query, $page, $paginationMeta, $perPage));
         }
+
+        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
 
         return $this->orderedIdPaginator(
             $candidateIds,
