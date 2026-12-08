@@ -744,11 +744,13 @@ final readonly class EventFilterQueryBuilder
                     $this->applyTitleSearch($sessionQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
                 });
             })
-            ->select('event_id');
+            ->select('event_id')
+            ->toBase();
+        $occurrenceIds = new PublicSearchIdsSql($matchingOccurrences->toSql(), $matchingOccurrences->getBindings());
 
-        $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $matchingOccurrences, $personIds, $institutionIds, $referenceIds, $includePersons): void {
+        $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $occurrenceIds, $personIds, $institutionIds, $referenceIds, $includePersons): void {
             $this->applyTitleSearch($nestedQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
-            $nestedQuery->orWhereIn('events.id', $matchingOccurrences);
+            $nestedQuery->whereRaw(new PublicSearchIdPredicate('events.id', $occurrenceIds), $occurrenceIds->bindings, 'or');
 
             if ($institutionIds instanceof PublicSearchIdsSql) {
                 $nestedQuery->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings, 'or');
