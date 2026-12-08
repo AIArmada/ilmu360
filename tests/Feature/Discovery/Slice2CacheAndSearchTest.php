@@ -65,7 +65,11 @@ it('caches default majlis schedule page 1 and busts cleanly on occurrence mutati
     ]);
 
     $service = app(PublicScheduleDiscoveryService::class);
-    $first = $service->search(null, [], 12, 'time');
+    $first = $service->search(null, [
+        'search_include_institutions' => false,
+        'search_include_persons' => false,
+        'search_include_references' => false,
+    ], 12, 'time');
 
     expect(collect($first->items())->map(fn (PublicScheduleLeaf $leaf): string => $leaf->title())->all())
         ->toContain('Cached Default Majlis');

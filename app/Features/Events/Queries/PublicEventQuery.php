@@ -16,19 +16,22 @@ final class PublicEventQuery
      * @param  T  $query
      * @return T
      */
-    public static function constrain(Builder $query): Builder
+    public static function constrain(Builder $query, bool $requireOccurrence = true): Builder
     {
         $table = $query->getModel()->getTable();
 
         $query
             ->whereIn("{$table}.status", Event::PUBLIC_STATUSES)
             ->where("{$table}.visibility", EventVisibility::Public->value)
-            ->whereNotNull("{$table}.published_at")
-            ->whereHas('occurrences', function (Builder $occurrences): void {
+            ->whereNotNull("{$table}.published_at");
+
+        if ($requireOccurrence) {
+            $query->whereHas('occurrences', function (Builder $occurrences): void {
                 $occurrences
                     ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
                     ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
             });
+        }
 
         return $query;
     }

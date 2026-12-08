@@ -172,7 +172,13 @@ final readonly class PublicScheduleDiscoveryService
             return false;
         }
 
-        unset($filters['country_id'], $filters['time_scope']);
+        unset(
+            $filters['country_id'],
+            $filters['time_scope'],
+            $filters['search_include_institutions'],
+            $filters['search_include_persons'],
+            $filters['search_include_references'],
+        );
 
         return $filters === [];
     }

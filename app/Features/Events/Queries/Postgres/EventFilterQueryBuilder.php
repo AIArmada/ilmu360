@@ -193,15 +193,15 @@ final readonly class EventFilterQueryBuilder
      *
      * @param  array<string, mixed>  $filters
      */
-    public function buildPublicEventQuery(?string $query, array $filters): EventBuilder
+    public function buildPublicEventQuery(?string $query, array $filters, bool $requireOccurrence = true): EventBuilder
     {
-        return $this->buildDatabaseQuery($this->normalizeSearchQuery($query), $filters);
+        return $this->buildDatabaseQuery($this->normalizeSearchQuery($query), $filters, $requireOccurrence);
     }
 
     /**
      * @param  array<string, mixed>  $filters
      */
-    public function buildDatabaseQuery(?string $query, array $filters): EventBuilder
+    public function buildDatabaseQuery(?string $query, array $filters, bool $requireOccurrence = true): EventBuilder
     {
         $timeScope = $this->normalizeTimeScope($filters['time_scope'] ?? null);
 
@@ -211,7 +211,7 @@ final readonly class EventFilterQueryBuilder
         $endsAtColumn = PrimaryOccurrenceSql::forColumn('ends_at', $table, publicOnly: true);
         $endInstantColumn = PrimaryOccurrenceSql::forCoalescedEnd($table, publicOnly: true);
 
-        PublicEventQuery::constrain($queryBuilder);
+        PublicEventQuery::constrain($queryBuilder, $requireOccurrence);
 
         if (array_key_exists('matching_event_id', $filters)) {
             $queryBuilder->whereKey($this->uuidFilterValues($filters['matching_event_id']));
@@ -862,9 +862,9 @@ final readonly class EventFilterQueryBuilder
     }
 
     /** @param array<string, mixed> $filters */
-    public function buildFuzzyPublicEventQuery(string $search, array $filters): EventBuilder
+    public function buildFuzzyPublicEventQuery(string $search, array $filters, bool $requireOccurrence = true): EventBuilder
     {
-        $query = $this->buildDatabaseQuery(null, $filters);
+        $query = $this->buildDatabaseQuery(null, $filters, $requireOccurrence);
         $normalizedSearch = StringSimilarity::normalize($search);
 
         if (mb_strlen($normalizedSearch) < 3) {

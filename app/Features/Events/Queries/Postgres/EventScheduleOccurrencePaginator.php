@@ -99,7 +99,7 @@ final readonly class EventScheduleOccurrencePaginator
         $parentFilters['time_scope'] = 'all';
 
         $normalizedQuery = $this->filterQueryBuilder->normalizeSearchQuery($query);
-        $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($normalizedQuery, $parentFilters)->select('events.id');
+        $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($normalizedQuery, $parentFilters, requireOccurrence: false);
         $result = $this->paginateMatchingOccurrences($parentEventQuery, $filters, $page, $perPage, $sort, $normalizedQuery, $latitude, $longitude, $radiusKm);
 
         if ($result['total'] > 0 || $normalizedQuery === null || mb_strlen($normalizedQuery) < 3) {
@@ -107,7 +107,7 @@ final readonly class EventScheduleOccurrencePaginator
         }
 
         return $this->paginateMatchingOccurrences(
-            $this->filterQueryBuilder->buildFuzzyPublicEventQuery($normalizedQuery, $parentFilters)->select('events.id'),
+            $this->filterQueryBuilder->buildFuzzyPublicEventQuery($normalizedQuery, $parentFilters, requireOccurrence: false),
             $filters,
             $page,
             $perPage,
@@ -139,8 +139,18 @@ final readonly class EventScheduleOccurrencePaginator
         $occurrencesTable = (new EventOccurrence)->getTable();
         $timeScope = $this->filterQueryBuilder->normalizeTimeScope($filters['time_scope'] ?? null);
 
+        $parentEventQuery->select('events.id', 'events.title', 'events.default_venue_id', 'events.institution_id', 'events.delivery_mode');
+
+        if ($normalizedQuery !== null) {
+            $parentEventQuery->distinct();
+        }
+
+        if ($sort === 'popular') {
+            $parentEventQuery->withCount('savedBy');
+        }
+
         $occurrenceQuery = DB::table("{$occurrencesTable} as occ")
-            ->join('events as ev', 'ev.id', '=', 'occ.event_id')
+            ->joinSub($parentEventQuery->toBase(), 'ev', 'ev.id', '=', 'occ.event_id')
             ->whereIn('occ.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
             ->whereIn('occ.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
             ->whereNotNull('occ.starts_at')
@@ -155,12 +165,7 @@ final readonly class EventScheduleOccurrencePaginator
         }
 
         if ($sort === 'popular') {
-            $rankedParents = (clone $parentEventQuery)->withCount('savedBy');
-            $occurrenceQuery
-                ->joinSub($rankedParents->toBase(), 'ranked_events', 'ranked_events.id', '=', 'occ.event_id')
-                ->orderByDesc('ranked_events.saved_by_count');
-        } else {
-            $occurrenceQuery->whereIn('occ.event_id', $parentEventQuery->toBase());
+            $occurrenceQuery->orderByDesc('ev.saved_by_count');
         }
 
         $this->applyOccurrenceWindowFilters($occurrenceQuery, $filters, 'occ');
