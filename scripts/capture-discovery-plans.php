@@ -39,6 +39,8 @@ if (! isset($scenarios[$scenario]) || ! chdir($checkout)) {
 require $checkout.'/vendor/autoload.php';
 
 $app = require $checkout.'/bootstrap/app.php';
+$request = Request::create('http://127.0.0.1:8099'.$scenarios[$scenario], 'GET');
+$app->instance('request', $request);
 $kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
 
@@ -55,7 +57,6 @@ if ($identity->name !== 'ilmu360_discovery_benchmark' || intdiv((int) $identity-
 }
 
 $connection->enableQueryLog();
-$request = Request::create('http://127.0.0.1:8099'.$scenarios[$scenario], 'GET');
 $started = hrtime(true);
 $response = $kernel->handle($request);
 $elapsed = (hrtime(true) - $started) / 1_000_000;

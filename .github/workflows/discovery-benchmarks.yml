@@ -45,6 +45,8 @@ jobs:
           --health-retries 30
     env:
       APP_ENV: testing
+      APP_DEBUG: 'false'
+      CLOCKWORK_ENABLE: 'false'
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       APP_URL: http://127.0.0.1:8099
       CHIP_COLLECT_API_KEY: ci-test-key

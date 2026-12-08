@@ -49,7 +49,12 @@ run_revision() {
     for scenario in majlis-browse institusi-browse penceramah-browse rujukan-browse tempat-browse majlis-search institusi-search penceramah-search rujukan-search tempat-search majlis-typo majlis-page-2; do
         docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
         (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
-        timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$output/$label-plans/$scenario.json" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
+        local report="$output/$label-plans/$scenario.json"
+        timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$report" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
+        if ! test -s "$report"; then
+            printf '%s: missing execution-plan report for %s\n' "$label" "$scenario" >&2
+            status=1
+        fi
     done
     return "$status"
 }
