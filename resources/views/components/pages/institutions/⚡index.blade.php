@@ -22,713 +22,716 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new #[Layout('layouts.public')] #[Title('Institutions - ilmu360°')] class extends Component
-{
-    use WithPagination;
-
-    #[Url]
-    public ?string $search = null;
-
-    /**
-     * Location filters as URL slugs (country=malaysia&state=johor). Queries
-     * still filter by IDs via locationIds(); slugs resolve through cached
-     * maps scoped exactly like the dropdowns that offer them.
-     */
-    #[Url]
-    public ?string $country = null;
-
-    #[Url]
-    public ?string $state = null;
-
-    #[Url]
-    public ?string $city = null;
-
-    #[Url]
-    public ?string $locality = null;
-
-    #[Url]
-    public ?bool $followed_only = null;
-
-    /**
-     * Provider-defined area slugs keyed by their assignment roles.
-     *
-     * @var array<string, ?string>
-     */
-    #[Url]
-    public array $areas = [];
-
-    private bool $defaultCountrySlugResolved = false;
-
-    private ?string $resolvedDefaultCountrySlug = null;
-
-    /**
-     * @var array{country_id: ?string, state_id: ?string, city_id: ?string, locality_id: ?string, area_ids: array<string, ?string>}|null
-     */
-    private ?array $memoizedLocationIds = null;
-
-    public function mount(): void
+new
+    #[Layout('layouts.public')]
+    #[Title('Institutions - ilmu360°')]
+    class extends Component
     {
-        $user = auth()->user();
+        use WithPagination;
 
-        if (! $user instanceof User) {
-            $this->followed_only = null;
-        }
+        #[Url]
+        public ?string $search = null;
 
-        if ($this->country === null) {
-            $this->country = $this->defaultCountrySlug();
-        }
+        /**
+         * Location filters as URL slugs (country=malaysia&state=johor). Queries
+         * still filter by IDs via locationIds(); slugs resolve through cached
+         * maps scoped exactly like the dropdowns that offer them.
+         */
+        #[Url]
+        public ?string $country = null;
 
-        $this->normalizeLocationSlugs();
-        $this->autoSelectSingleLocationChildren();
-    }
+        #[Url]
+        public ?string $state = null;
 
-    #[Computed]
-    public function countries(): array
-    {
-        return $this->locationSlugResolver()->countryMaps()['options'];
-    }
+        #[Url]
+        public ?string $city = null;
 
-    #[Computed]
-    public function institutions(): LengthAwarePaginatorContract
-    {
-        return app(InstitutionDirectoryQuery::class)->paginate(
-            search: $this->normalizedSearch(),
-            locationIds: $this->locationIds(),
-            followedOnly: $this->followed_only === true,
-            followingInstitutionIds: $this->followedOnlyIds(),
-            page: max(1, (int) $this->getPage()),
-            paginationMeta: $this->paginationMeta(),
-        );
-    }
+        #[Url]
+        public ?string $locality = null;
 
-    #[Computed]
-    public function states(): array
-    {
-        $countryId = $this->locationIds()['country_id'];
+        #[Url]
+        public ?bool $followed_only = null;
 
-        if ($countryId === null) {
-            return [];
-        }
+        /**
+         * Provider-defined area slugs keyed by their assignment roles.
+         *
+         * @var array<string, ?string>
+         */
+        #[Url]
+        public array $areas = [];
 
-        return $this->locationSlugResolver()->stateMaps($countryId)['options'];
-    }
+        private bool $defaultCountrySlugResolved = false;
 
-    #[Computed]
-    public function districts(): array
-    {
-        $ids = $this->locationIds();
+        private ?string $resolvedDefaultCountrySlug = null;
 
-        return $this->locationSlugResolver()->districtMaps($ids['state_id'], $ids['country_id'])['options'];
-    }
+        /**
+         * @var array{country_id: ?string, state_id: ?string, city_id: ?string, locality_id: ?string, area_ids: array<string, ?string>}|null
+         */
+        private ?array $memoizedLocationIds = null;
 
-    #[Computed]
-    public function cities(): array
-    {
-        // A city is never a valid first step in the cascade. The admin form
-        // only exposes it after a state is selected, and Malaysia does not
-        // expose it at all once its district/local-area profile applies.
-        if (! filled($this->state)) {
-            return [];
-        }
+        public function mount(): void
+        {
+            $user = auth()->user();
 
-        $ids = $this->locationIds();
-
-        if ($this->localities() !== []) {
-            return [];
-        }
-
-        // Follow the admin address form: once a country's profile exposes
-        // district/local-area hierarchy, City is redundant and must not be
-        // offered as a parallel filter. Malaysia uses the role-specific path;
-        // other provider countries resolve through their own area slots.
-        if (
-            AddressFields::shouldShowDistrictField($ids['state_id'], $ids['country_id'])
-            || AddressFields::shouldShowSubdistrictField($ids['state_id'], null, $ids['country_id'])
-            || $this->districts() !== []
-        ) {
-            return [];
-        }
-
-        return $this->locationSlugResolver()->cityMaps($ids['state_id'], $ids['country_id'])['options'];
-    }
-
-    #[Computed]
-    public function localities(): array
-    {
-        if (! filled($this->state)) {
-            return [];
-        }
-
-        $ids = $this->locationIds();
-
-        if (! $this->isLocalityFilterOpen($ids)) {
-            return [];
-        }
-
-        return $this->locationSlugResolver()->localityMaps($ids['state_id'], $ids['country_id'], $ids['area_ids'])['options'];
-    }
-
-    /**
-     * Merged subdivision + locality control, or null when addressing says
-     * to render them separately. Values are prefixed with their kind so a
-     * pick resolves into the role-keyed area map or locality filter.
-     *
-     * @return array{role: string, label: string, value: ?string, subdivisions: array<string, string>, localities: array<string, string>}|null
-     */
-    #[Computed]
-    public function groupedSubdivisionLocality(): ?array
-    {
-        $ids = $this->locationIds();
-
-        if (! $this->locationSlugResolver()->shouldGroupSubdivisionLocality($ids['country_id'], $ids['state_id'])) {
-            return null;
-        }
-
-        $subdivision = null;
-
-        foreach ($this->areaFilters() as $filter) {
-            if ($filter['role'] === 'administrative_subdivision') {
-                $subdivision = $filter;
-            }
-        }
-
-        $localities = $this->localities();
-
-        if ($subdivision === null || $subdivision['options'] === [] || $localities === []) {
-            return null;
-        }
-
-        $subdivisionSlug = $this->areas['administrative_subdivision'] ?? null;
-
-        return [
-            'role' => 'administrative_subdivision',
-            'label' => $subdivision['label'].' / '.$this->localityLabel(),
-            'value' => $subdivisionSlug !== null
-                ? 'area:'.$subdivisionSlug
-                : ($this->locality !== null ? 'locality:'.$this->locality : null),
-            'subdivisions' => $subdivision['options'],
-            'localities' => $localities,
-        ];
-    }
-
-    /**
-     * @return list<array{role: string, label: string, value: ?string, options: array<string, string>}>
-     */
-    #[Computed]
-    public function areaFilters(): array
-    {
-        $ids = $this->locationIds();
-        $countryId = $ids['country_id'];
-
-        if ($countryId === null) {
-            return [];
-        }
-
-        $filters = [];
-        $hasVisibleFilter = false;
-
-        foreach ($this->locationSlugResolver()->areaRolesForCountry($countryId) as $role) {
-            if (! $this->isAreaFilterOpen($role)) {
-                break;
+            if (! $user instanceof User) {
+                $this->followed_only = null;
             }
 
-            $options = $this->areaOptionsForRole($role);
+            if ($this->country === null) {
+                $this->country = $this->defaultCountrySlug();
+            }
 
-            if ($options === []) {
-                if ($hasVisibleFilter) {
+            $this->normalizeLocationSlugs();
+            $this->autoSelectSingleLocationChildren();
+        }
+
+        #[Computed]
+        public function countries(): array
+        {
+            return $this->locationSlugResolver()->countryMaps()['options'];
+        }
+
+        #[Computed]
+        public function institutions(): LengthAwarePaginatorContract
+        {
+            return app(InstitutionDirectoryQuery::class)->paginate(
+                search: $this->normalizedSearch(),
+                locationIds: $this->locationIds(),
+                followedOnly: $this->followed_only === true,
+                followingInstitutionIds: $this->followedOnlyIds(),
+                page: max(1, (int) $this->getPage()),
+                paginationMeta: $this->paginationMeta(),
+            );
+        }
+
+        #[Computed]
+        public function states(): array
+        {
+            $countryId = $this->locationIds()['country_id'];
+
+            if ($countryId === null) {
+                return [];
+            }
+
+            return $this->locationSlugResolver()->stateMaps($countryId)['options'];
+        }
+
+        #[Computed]
+        public function districts(): array
+        {
+            $ids = $this->locationIds();
+
+            return $this->locationSlugResolver()->districtMaps($ids['state_id'], $ids['country_id'])['options'];
+        }
+
+        #[Computed]
+        public function cities(): array
+        {
+            // A city is never a valid first step in the cascade. The admin form
+            // only exposes it after a state is selected, and Malaysia does not
+            // expose it at all once its district/local-area profile applies.
+            if (! filled($this->state)) {
+                return [];
+            }
+
+            $ids = $this->locationIds();
+
+            if ($this->localities() !== []) {
+                return [];
+            }
+
+            // Follow the admin address form: once a country's profile exposes
+            // district/local-area hierarchy, City is redundant and must not be
+            // offered as a parallel filter. Malaysia uses the role-specific path;
+            // other provider countries resolve through their own area slots.
+            if (
+                AddressFields::shouldShowDistrictField($ids['state_id'], $ids['country_id'])
+                || AddressFields::shouldShowSubdistrictField($ids['state_id'], null, $ids['country_id'])
+                || $this->districts() !== []
+            ) {
+                return [];
+            }
+
+            return $this->locationSlugResolver()->cityMaps($ids['state_id'], $ids['country_id'])['options'];
+        }
+
+        #[Computed]
+        public function localities(): array
+        {
+            if (! filled($this->state)) {
+                return [];
+            }
+
+            $ids = $this->locationIds();
+
+            if (! $this->isLocalityFilterOpen($ids)) {
+                return [];
+            }
+
+            return $this->locationSlugResolver()->localityMaps($ids['state_id'], $ids['country_id'], $ids['area_ids'])['options'];
+        }
+
+        /**
+         * Merged subdivision + locality control, or null when addressing says
+         * to render them separately. Values are prefixed with their kind so a
+         * pick resolves into the role-keyed area map or locality filter.
+         *
+         * @return array{role: string, label: string, value: ?string, subdivisions: array<string, string>, localities: array<string, string>}|null
+         */
+        #[Computed]
+        public function groupedSubdivisionLocality(): ?array
+        {
+            $ids = $this->locationIds();
+
+            if (! $this->locationSlugResolver()->shouldGroupSubdivisionLocality($ids['country_id'], $ids['state_id'])) {
+                return null;
+            }
+
+            $subdivision = null;
+
+            foreach ($this->areaFilters() as $filter) {
+                if ($filter['role'] === 'administrative_subdivision') {
+                    $subdivision = $filter;
+                }
+            }
+
+            $localities = $this->localities();
+
+            if ($subdivision === null || $subdivision['options'] === [] || $localities === []) {
+                return null;
+            }
+
+            $subdivisionSlug = $this->areas['administrative_subdivision'] ?? null;
+
+            return [
+                'role' => 'administrative_subdivision',
+                'label' => $subdivision['label'].' / '.$this->localityLabel(),
+                'value' => $subdivisionSlug !== null
+                    ? 'area:'.$subdivisionSlug
+                    : ($this->locality !== null ? 'locality:'.$this->locality : null),
+                'subdivisions' => $subdivision['options'],
+                'localities' => $localities,
+            ];
+        }
+
+        /**
+         * @return list<array{role: string, label: string, value: ?string, options: array<string, string>}>
+         */
+        #[Computed]
+        public function areaFilters(): array
+        {
+            $ids = $this->locationIds();
+            $countryId = $ids['country_id'];
+
+            if ($countryId === null) {
+                return [];
+            }
+
+            $filters = [];
+            $hasVisibleFilter = false;
+
+            foreach ($this->locationSlugResolver()->areaRolesForCountry($countryId) as $role) {
+                if (! $this->isAreaFilterOpen($role)) {
                     break;
                 }
 
-                // Some provider profiles describe a level that is already
-                // represented by the selected state relation. Skip that
-                // non-selectable level and start at the first populated one.
-                continue;
-            }
+                $options = $this->areaOptionsForRole($role);
 
-            $filters[] = [
-                'role' => $role,
-                'label' => LocationLevelLabels::label($countryId, $role, __('Administrative area'), $ids['state_id'], $ids['area_ids']),
-                'value' => $this->areas[$role] ?? null,
-                'options' => $options,
-            ];
-            $hasVisibleFilter = true;
-
-            if (! filled($this->areas[$role] ?? null)) {
-                break;
-            }
-        }
-
-        return $filters;
-    }
-
-    #[Computed]
-    public function subdistricts(): array
-    {
-        $ids = $this->locationIds();
-        $countryId = $ids['country_id'];
-        $role = $this->locationSlugResolver()->subdivisionRoleForCountry($countryId);
-
-        if ($countryId === null || $role === null) {
-            return [];
-        }
-
-        $parentId = $this->locationSlugResolver()->areaParentIdForRole(
-            $countryId,
-            $role,
-            $ids['state_id'],
-            $ids['area_ids'],
-        );
-
-        return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
-    }
-
-    public function stateLabel(): string
-    {
-        return LocationLevelLabels::label($this->locationIds()['country_id'], 'state_id', __('State / Province'));
-    }
-
-    public function districtLabel(): string
-    {
-        $ids = $this->locationIds();
-        $role = $this->locationSlugResolver()->districtRoleForCountry($ids['country_id']);
-
-        return $role === null
-            ? __('District')
-            : LocationLevelLabels::label($ids['country_id'], $role, __('District'), $ids['state_id'], $ids['area_ids']);
-    }
-
-    public function subdistrictLabel(): string
-    {
-        $ids = $this->locationIds();
-        $role = $this->locationSlugResolver()->subdivisionRoleForCountry($ids['country_id']);
-
-        return $role === null
-            ? __('Subdivision')
-            : LocationLevelLabels::label($ids['country_id'], $role, __('Subdivision'), $ids['state_id'], $ids['area_ids']);
-    }
-
-    public function localityLabel(): string
-    {
-        $ids = $this->locationIds();
-
-        return LocationLevelLabels::label($ids['country_id'], 'postal_locality', __('Locality / Precinct / Kampung'), $ids['state_id'], $ids['area_ids']);
-    }
-
-    public function isParentlessAreaProfileSelection(): bool
-    {
-        $ids = $this->locationIds();
-
-        return AddressFields::shouldShowSubdistrictField($ids['state_id'], null, $ids['country_id'])
-            && ! AddressFields::shouldShowDistrictField($ids['state_id'], $ids['country_id']);
-    }
-
-    public function isDistrictFilterDisabled(): bool
-    {
-        if ($this->districts() === []) {
-            return true;
-        }
-
-        // Slot 1 hangs off the state dropdown when the country has a state
-        // level, otherwise directly off the country (stateless profiles like
-        // Singapore, where $state can never be filled).
-        return $this->states() !== []
-            ? ! filled($this->state)
-            : ! filled($this->country);
-    }
-
-    private function autoSelectSingleLocationChildren(): void
-    {
-        if (! filled($this->state)) {
-            return;
-        }
-
-        $grouped = $this->groupedSubdivisionLocality();
-
-        if ($grouped !== null) {
-            if (count($grouped['subdivisions']) + count($grouped['localities']) === 1 && $grouped['value'] === null) {
-                $single = count($grouped['subdivisions']) === 1
-                    ? array_key_first($grouped['subdivisions'])
-                    : array_key_first($grouped['localities']);
-
-                if (is_string($single)) {
-                    if (count($grouped['subdivisions']) === 1) {
-                        $this->areas[$grouped['role']] = $single;
-                    } else {
-                        $this->locality = $single;
+                if ($options === []) {
+                    if ($hasVisibleFilter) {
+                        break;
                     }
+
+                    // Some provider profiles describe a level that is already
+                    // represented by the selected state relation. Skip that
+                    // non-selectable level and start at the first populated one.
+                    continue;
+                }
+
+                $filters[] = [
+                    'role' => $role,
+                    'label' => LocationLevelLabels::label($countryId, $role, __('Administrative area'), $ids['state_id'], $ids['area_ids']),
+                    'value' => $this->areas[$role] ?? null,
+                    'options' => $options,
+                ];
+                $hasVisibleFilter = true;
+
+                if (! filled($this->areas[$role] ?? null)) {
+                    break;
                 }
             }
 
-            return;
+            return $filters;
         }
 
-        $localities = $this->localities();
+        #[Computed]
+        public function subdistricts(): array
+        {
+            $ids = $this->locationIds();
+            $countryId = $ids['country_id'];
+            $role = $this->locationSlugResolver()->subdivisionRoleForCountry($countryId);
 
-        if (count($localities) === 1 && ! filled($this->locality)) {
-            $singleLocality = array_key_first($localities);
-
-            if (is_string($singleLocality)) {
-                $this->locality = $singleLocality;
-                $this->memoizedLocationIds = null;
+            if ($countryId === null || $role === null) {
+                return [];
             }
 
-            return;
-        }
-    }
+            $parentId = $this->locationSlugResolver()->areaParentIdForRole(
+                $countryId,
+                $role,
+                $ids['state_id'],
+                $ids['area_ids'],
+            );
 
-    /**
-     * @return array<string, string>
-     */
-    private function areaOptionsForRole(string $role): array
-    {
-        $ids = $this->locationIds();
-        $countryId = $ids['country_id'];
-
-        if ($countryId === null) {
-            return [];
+            return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
         }
 
-        $parentId = $this->locationSlugResolver()->areaParentIdForRole(
-            $countryId,
-            $role,
-            $ids['state_id'],
-            $ids['area_ids'],
-        );
-
-        return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
-    }
-
-    private function isAreaFilterOpen(string $role): bool
-    {
-        $ids = $this->locationIds();
-        $countryId = $ids['country_id'];
-        $parentRole = $this->locationSlugResolver()->areaEffectiveParentRoleForCountry($countryId, $role, $ids['state_id']);
-
-        return match ($parentRole) {
-            'state' => filled($this->state),
-            null => true,
-            default => filled($this->areas[$parentRole] ?? null),
-        };
-    }
-
-    /**
-     * @param  array{country_id: ?string, state_id: ?string, area_ids: array<string, ?string>}  $ids
-     */
-    private function isLocalityFilterOpen(array $ids): bool
-    {
-        $parentRole = $this->locationSlugResolver()->areaEffectiveParentRoleForCountry(
-            $ids['country_id'] ?? null,
-            'postal_locality',
-            $ids['state_id'] ?? null,
-        );
-
-        return match ($parentRole) {
-            'state' => filled($this->state),
-            null => true,
-            default => filled($this->areas[$parentRole] ?? null),
-        };
-    }
-
-    public function updatedSearch(): void
-    {
-        $this->resetPage();
-    }
-
-    public function updatedCountry(): void
-    {
-        $this->state = null;
-        $this->city = null;
-        $this->locality = null;
-        $this->areas = [];
-        $this->memoizedLocationIds = null;
-        $this->resetPage();
-    }
-
-    public function updatedState(): void
-    {
-        $this->city = null;
-        $this->locality = null;
-        $this->areas = [];
-        $this->memoizedLocationIds = null;
-        $this->autoSelectSingleLocationChildren();
-        $this->resetPage();
-    }
-
-    public function updatedAreas(mixed $value, ?string $key = null): void
-    {
-        if ($key !== null) {
-            $this->resetAreaDescendants($key);
+        public function stateLabel(): string
+        {
+            return LocationLevelLabels::label($this->locationIds()['country_id'], 'state_id', __('State / Province'));
         }
 
-        $this->memoizedLocationIds = null;
-        $this->autoSelectSingleLocationChildren();
-        $this->resetPage();
-    }
+        public function districtLabel(): string
+        {
+            $ids = $this->locationIds();
+            $role = $this->locationSlugResolver()->districtRoleForCountry($ids['country_id']);
 
-    public function updatedCity(): void
-    {
-        $this->memoizedLocationIds = null;
-        $this->resetPage();
-    }
-
-    public function updatedLocality(): void
-    {
-        $this->memoizedLocationIds = null;
-        $this->resetPage();
-    }
-
-    public function selectGroupedSubdivisionLocality(?string $value): void
-    {
-        $role = $this->locationSlugResolver()->subdivisionRoleForCountry($this->locationIds()['country_id']);
-
-        if ($role !== 'administrative_subdivision') {
-            return;
+            return $role === null
+                ? __('District')
+                : LocationLevelLabels::label($ids['country_id'], $role, __('District'), $ids['state_id'], $ids['area_ids']);
         }
 
-        $kind = null;
-        $slug = null;
+        public function subdistrictLabel(): string
+        {
+            $ids = $this->locationIds();
+            $role = $this->locationSlugResolver()->subdivisionRoleForCountry($ids['country_id']);
 
-        if (is_string($value) && $value !== '' && str_contains($value, ':')) {
-            [$kind, $slug] = explode(':', $value, 2);
+            return $role === null
+                ? __('Subdivision')
+                : LocationLevelLabels::label($ids['country_id'], $role, __('Subdivision'), $ids['state_id'], $ids['area_ids']);
         }
 
-        if ($kind === 'locality' && is_string($slug) && $slug !== '') {
-            $this->areas[$role] = null;
-            $this->locality = $slug;
+        public function localityLabel(): string
+        {
+            $ids = $this->locationIds();
+
+            return LocationLevelLabels::label($ids['country_id'], 'postal_locality', __('Locality / Precinct / Kampung'), $ids['state_id'], $ids['area_ids']);
+        }
+
+        public function isParentlessAreaProfileSelection(): bool
+        {
+            $ids = $this->locationIds();
+
+            return AddressFields::shouldShowSubdistrictField($ids['state_id'], null, $ids['country_id'])
+                && ! AddressFields::shouldShowDistrictField($ids['state_id'], $ids['country_id']);
+        }
+
+        public function isDistrictFilterDisabled(): bool
+        {
+            if ($this->districts() === []) {
+                return true;
+            }
+
+            // Slot 1 hangs off the state dropdown when the country has a state
+            // level, otherwise directly off the country (stateless profiles like
+            // Singapore, where $state can never be filled).
+            return $this->states() !== []
+                ? ! filled($this->state)
+                : ! filled($this->country);
+        }
+
+        private function autoSelectSingleLocationChildren(): void
+        {
+            if (! filled($this->state)) {
+                return;
+            }
+
+            $grouped = $this->groupedSubdivisionLocality();
+
+            if ($grouped !== null) {
+                if (count($grouped['subdivisions']) + count($grouped['localities']) === 1 && $grouped['value'] === null) {
+                    $single = count($grouped['subdivisions']) === 1
+                        ? array_key_first($grouped['subdivisions'])
+                        : array_key_first($grouped['localities']);
+
+                    if (is_string($single)) {
+                        if (count($grouped['subdivisions']) === 1) {
+                            $this->areas[$grouped['role']] = $single;
+                        } else {
+                            $this->locality = $single;
+                        }
+                    }
+                }
+
+                return;
+            }
+
+            $localities = $this->localities();
+
+            if (count($localities) === 1 && ! filled($this->locality)) {
+                $singleLocality = array_key_first($localities);
+
+                if (is_string($singleLocality)) {
+                    $this->locality = $singleLocality;
+                    $this->memoizedLocationIds = null;
+                }
+
+                return;
+            }
+        }
+
+        /**
+         * @return array<string, string>
+         */
+        private function areaOptionsForRole(string $role): array
+        {
+            $ids = $this->locationIds();
+            $countryId = $ids['country_id'];
+
+            if ($countryId === null) {
+                return [];
+            }
+
+            $parentId = $this->locationSlugResolver()->areaParentIdForRole(
+                $countryId,
+                $role,
+                $ids['state_id'],
+                $ids['area_ids'],
+            );
+
+            return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
+        }
+
+        private function isAreaFilterOpen(string $role): bool
+        {
+            $ids = $this->locationIds();
+            $countryId = $ids['country_id'];
+            $parentRole = $this->locationSlugResolver()->areaEffectiveParentRoleForCountry($countryId, $role, $ids['state_id']);
+
+            return match ($parentRole) {
+                'state' => filled($this->state),
+                null => true,
+                default => filled($this->areas[$parentRole] ?? null),
+            };
+        }
+
+        /**
+         * @param  array{country_id: ?string, state_id: ?string, area_ids: array<string, ?string>}  $ids
+         */
+        private function isLocalityFilterOpen(array $ids): bool
+        {
+            $parentRole = $this->locationSlugResolver()->areaEffectiveParentRoleForCountry(
+                $ids['country_id'] ?? null,
+                'postal_locality',
+                $ids['state_id'] ?? null,
+            );
+
+            return match ($parentRole) {
+                'state' => filled($this->state),
+                null => true,
+                default => filled($this->areas[$parentRole] ?? null),
+            };
+        }
+
+        public function updatedSearch(): void
+        {
+            $this->resetPage();
+        }
+
+        public function updatedCountry(): void
+        {
+            $this->state = null;
+            $this->city = null;
+            $this->locality = null;
+            $this->areas = [];
             $this->memoizedLocationIds = null;
             $this->resetPage();
-
-            return;
         }
 
-        if ($kind === 'area' && is_string($slug) && $slug !== '') {
-            $this->areas[$role] = $slug;
-            // Single-choice control: a subdivision pick always drops the
-            // locality, even though addressing keeps them independent.
-            $this->locality = null;
-            $this->updatedAreas($slug, $role);
-
-            return;
-        }
-
-        $this->areas[$role] = null;
-        $this->locality = null;
-        $this->memoizedLocationIds = null;
-        $this->resetPage();
-    }
-
-    public function clearSearch(): void
-    {
-        $this->search = null;
-        $this->resetPage();
-    }
-
-    public function toggleFollowedOnly(): void
-    {
-        $this->followed_only = $this->followed_only === true ? null : true;
-        $this->resetPage();
-    }
-
-    #[On('institution-clear-filters')]
-    public function clearFilters(): void
-    {
-        $this->search = null;
-        $this->country = null;
-        $this->state = null;
-        $this->city = null;
-        $this->locality = null;
-        $this->areas = [];
-        $this->followed_only = null;
-        $this->memoizedLocationIds = null;
-        $this->resetPage();
-    }
-
-    /**
-     * @return array{country_id: ?string, state_id: ?string, city_id: ?string, locality_id: ?string, area_ids: array<string, ?string>}
-     */
-    private function locationIds(): array
-    {
-        if ($this->memoizedLocationIds !== null) {
-            return $this->memoizedLocationIds;
-        }
-
-        return $this->memoizedLocationIds = $this->locationSlugResolver()->idsForSlugs([
-            'country' => $this->country,
-            'state' => $this->state,
-            'city' => $this->city,
-            'locality' => $this->locality,
-            'areas' => $this->areas,
-        ]);
-    }
-
-    private function normalizedSearch(): ?string
-    {
-        if (! is_string($this->search)) {
-            return null;
-        }
-
-        $search = trim($this->search);
-
-        return $search === '' ? null : $search;
-    }
-
-    /**
-     * @return array{path: string, query: array<string, mixed>}
-     */
-    private function paginationMeta(): array
-    {
-        return [
-            'path' => request()->url(),
-            'query' => request()->except('page'),
-        ];
-    }
-
-    public function toggleFollow(string $institutionId): void
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            $this->redirect(IntendedRedirect::loginUrl(route('institutions.index', absolute: false)), navigate: true);
-
-            return;
-        }
-
-        $subject = app(DirectoryFollowSubjectResolver::class)->resolve('institution', $institutionId);
-
-        if (! $subject instanceof \App\Shared\Directory\FollowableSubject) {
-            return;
-        }
-
-        if (OwnerContext::withOwner(null, fn (): bool => app(SubjectFollows::class)->followStateFor((string) $user->getKey(), EngagementSubjectType::Institution, $subject->id)->isFollowing)) {
-            app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
-        } else {
-            app(SubjectFollowCommands::class)->follow(
-                    $subject->morphType,
-                    $subject->id,
-                    (string) $user->getKey(),
-                    ['institution_id' => $subject->id],
-                );
-        }
-
-        unset($this->institutions, $this->followingCardIds);
-    }
-
-    /** @return list<string> */
-    private function followedOnlyIds(): array
-    {
-        $user = auth()->user();
-
-        return $this->followed_only === true && $user instanceof User
-            ? OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution))
-            : [];
-    }
-
-    /** @return array<string, bool> */
-    #[Computed]
-    public function followingCardIds(): array
-    {
-        $user = auth()->user();
-
-        if (! $user instanceof User) {
-            return [];
-        }
-
-        $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->institutions->items()));
-        $states = OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Institution, $ids));
-        $following = [];
-
-        foreach ($states as $id => $state) {
-            if ($state->isFollowing) {
-                $following[$id] = true;
-            }
-        }
-
-        return $following;
-    }
-
-    /**
-     * Null out slugs that resolve to nothing so the dropdown selections stay
-     * consistent with the applied scope. Runs on the
-     * initial request only; later updates always carry valid dropdown slugs.
-     */
-    private function normalizeLocationSlugs(): void
-    {
-        $this->country = LocationSlugResolver::cleanSlug($this->country);
-        $this->state = LocationSlugResolver::cleanSlug($this->state);
-        $this->city = LocationSlugResolver::cleanSlug($this->city);
-        $this->locality = LocationSlugResolver::cleanSlug($this->locality);
-        $this->areas = array_filter(
-            array_map(
-                static fn (mixed $value): ?string => LocationSlugResolver::cleanSlug(is_string($value) ? $value : null),
-                $this->areas,
-            ),
-            static fn (?string $value): bool => $value !== null,
-        );
-
-        $ids = $this->locationIds();
-
-        if ($this->country !== null && $ids['country_id'] === null) {
-            $this->country = null;
-        }
-
-        if ($this->state !== null && $ids['state_id'] === null) {
-            $this->state = null;
-        }
-
-        if ($this->city !== null && $ids['city_id'] === null) {
+        public function updatedState(): void
+        {
             $this->city = null;
-        }
-
-        if ($this->locality !== null && $ids['locality_id'] === null) {
             $this->locality = null;
+            $this->areas = [];
+            $this->memoizedLocationIds = null;
+            $this->autoSelectSingleLocationChildren();
+            $this->resetPage();
         }
 
-        foreach (array_keys($this->areas) as $role) {
-            if (($ids['area_ids'][$role] ?? null) === null) {
-                unset($this->areas[$role]);
+        public function updatedAreas(mixed $value, ?string $key = null): void
+        {
+            if ($key !== null) {
+                $this->resetAreaDescendants($key);
             }
+
+            $this->memoizedLocationIds = null;
+            $this->autoSelectSingleLocationChildren();
+            $this->resetPage();
         }
 
-        $this->memoizedLocationIds = null;
-    }
+        public function updatedCity(): void
+        {
+            $this->memoizedLocationIds = null;
+            $this->resetPage();
+        }
 
-    private function resetAreaDescendants(string $role): void
-    {
-        $countryId = $this->locationIds()['country_id'];
+        public function updatedLocality(): void
+        {
+            $this->memoizedLocationIds = null;
+            $this->resetPage();
+        }
 
-        foreach ($this->locationSlugResolver()->areaSuccessorRolesForCountry($countryId, $role) as $successor) {
-            unset($this->areas[$successor]);
+        public function selectGroupedSubdivisionLocality(?string $value): void
+        {
+            $role = $this->locationSlugResolver()->subdivisionRoleForCountry($this->locationIds()['country_id']);
 
-            if ($successor === 'postal_locality') {
+            if ($role !== 'administrative_subdivision') {
+                return;
+            }
+
+            $kind = null;
+            $slug = null;
+
+            if (is_string($value) && $value !== '' && str_contains($value, ':')) {
+                [$kind, $slug] = explode(':', $value, 2);
+            }
+
+            if ($kind === 'locality' && is_string($slug) && $slug !== '') {
+                $this->areas[$role] = null;
+                $this->locality = $slug;
+                $this->memoizedLocationIds = null;
+                $this->resetPage();
+
+                return;
+            }
+
+            if ($kind === 'area' && is_string($slug) && $slug !== '') {
+                $this->areas[$role] = $slug;
+                // Single-choice control: a subdivision pick always drops the
+                // locality, even though addressing keeps them independent.
+                $this->locality = null;
+                $this->updatedAreas($slug, $role);
+
+                return;
+            }
+
+            $this->areas[$role] = null;
+            $this->locality = null;
+            $this->memoizedLocationIds = null;
+            $this->resetPage();
+        }
+
+        public function clearSearch(): void
+        {
+            $this->search = null;
+            $this->resetPage();
+        }
+
+        public function toggleFollowedOnly(): void
+        {
+            $this->followed_only = $this->followed_only === true ? null : true;
+            $this->resetPage();
+        }
+
+        #[On('institution-clear-filters')]
+        public function clearFilters(): void
+        {
+            $this->search = null;
+            $this->country = null;
+            $this->state = null;
+            $this->city = null;
+            $this->locality = null;
+            $this->areas = [];
+            $this->followed_only = null;
+            $this->memoizedLocationIds = null;
+            $this->resetPage();
+        }
+
+        /**
+         * @return array{country_id: ?string, state_id: ?string, city_id: ?string, locality_id: ?string, area_ids: array<string, ?string>}
+         */
+        private function locationIds(): array
+        {
+            if ($this->memoizedLocationIds !== null) {
+                return $this->memoizedLocationIds;
+            }
+
+            return $this->memoizedLocationIds = $this->locationSlugResolver()->idsForSlugs([
+                'country' => $this->country,
+                'state' => $this->state,
+                'city' => $this->city,
+                'locality' => $this->locality,
+                'areas' => $this->areas,
+            ]);
+        }
+
+        private function normalizedSearch(): ?string
+        {
+            if (! is_string($this->search)) {
+                return null;
+            }
+
+            $search = trim($this->search);
+
+            return $search === '' ? null : $search;
+        }
+
+        /**
+         * @return array{path: string, query: array<string, mixed>}
+         */
+        private function paginationMeta(): array
+        {
+            return [
+                'path' => request()->url(),
+                'query' => request()->except('page'),
+            ];
+        }
+
+        public function toggleFollow(string $institutionId): void
+        {
+            $user = auth()->user();
+
+            if (! $user instanceof User) {
+                $this->redirect(IntendedRedirect::loginUrl(route('institutions.index', absolute: false)), navigate: true);
+
+                return;
+            }
+
+            $subject = app(DirectoryFollowSubjectResolver::class)->resolve('institution', $institutionId);
+
+            if (! $subject instanceof \App\Shared\Directory\FollowableSubject) {
+                return;
+            }
+
+            if (OwnerContext::withOwner(null, fn (): bool => app(SubjectFollows::class)->followStateFor((string) $user->getKey(), EngagementSubjectType::Institution, $subject->id)->isFollowing)) {
+                app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
+            } else {
+                app(SubjectFollowCommands::class)->follow(
+                        $subject->morphType,
+                        $subject->id,
+                        (string) $user->getKey(),
+                        ['institution_id' => $subject->id],
+                    );
+            }
+
+            unset($this->institutions, $this->followingCardIds);
+        }
+
+        /** @return list<string> */
+        private function followedOnlyIds(): array
+        {
+            $user = auth()->user();
+
+            return $this->followed_only === true && $user instanceof User
+                ? OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Institution))
+                : [];
+        }
+
+        /** @return array<string, bool> */
+        #[Computed]
+        public function followingCardIds(): array
+        {
+            $user = auth()->user();
+
+            if (! $user instanceof User) {
+                return [];
+            }
+
+            $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->institutions->items()));
+            $states = OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Institution, $ids));
+            $following = [];
+
+            foreach ($states as $id => $state) {
+                if ($state->isFollowing) {
+                    $following[$id] = true;
+                }
+            }
+
+            return $following;
+        }
+
+        /**
+         * Null out slugs that resolve to nothing so the dropdown selections stay
+         * consistent with the applied scope. Runs on the
+         * initial request only; later updates always carry valid dropdown slugs.
+         */
+        private function normalizeLocationSlugs(): void
+        {
+            $this->country = LocationSlugResolver::cleanSlug($this->country);
+            $this->state = LocationSlugResolver::cleanSlug($this->state);
+            $this->city = LocationSlugResolver::cleanSlug($this->city);
+            $this->locality = LocationSlugResolver::cleanSlug($this->locality);
+            $this->areas = array_filter(
+                array_map(
+                    static fn (mixed $value): ?string => LocationSlugResolver::cleanSlug(is_string($value) ? $value : null),
+                    $this->areas,
+                ),
+                static fn (?string $value): bool => $value !== null,
+            );
+
+            $ids = $this->locationIds();
+
+            if ($this->country !== null && $ids['country_id'] === null) {
+                $this->country = null;
+            }
+
+            if ($this->state !== null && $ids['state_id'] === null) {
+                $this->state = null;
+            }
+
+            if ($this->city !== null && $ids['city_id'] === null) {
+                $this->city = null;
+            }
+
+            if ($this->locality !== null && $ids['locality_id'] === null) {
                 $this->locality = null;
             }
-        }
-    }
 
-    private function locationSlugResolver(): LocationSlugResolver
-    {
-        return app(LocationSlugResolver::class);
-    }
+            foreach (array_keys($this->areas) as $role) {
+                if (($ids['area_ids'][$role] ?? null) === null) {
+                    unset($this->areas[$role]);
+                }
+            }
 
-    private function defaultCountrySlug(): ?string
-    {
-        if ($this->defaultCountrySlugResolved) {
-            return $this->resolvedDefaultCountrySlug;
+            $this->memoizedLocationIds = null;
         }
 
-        $this->defaultCountrySlugResolved = true;
+        private function resetAreaDescendants(string $role): void
+        {
+            $countryId = $this->locationIds()['country_id'];
 
-        // Shared with the /majlis directory: the edge geo header (Cloudflare
-        // CF-IPCountry) is the cheapest GeoIP, no mmdb/api needed when behind CF.
-        $countryId = app(VisitorCountryResolving::class)->resolve();
+            foreach ($this->locationSlugResolver()->areaSuccessorRolesForCountry($countryId, $role) as $successor) {
+                unset($this->areas[$successor]);
 
-        if ($countryId === null) {
-            return $this->resolvedDefaultCountrySlug = null;
+                if ($successor === 'postal_locality') {
+                    $this->locality = null;
+                }
+            }
         }
 
-        return $this->resolvedDefaultCountrySlug = $this->locationSlugResolver()->countryMaps()['idToSlug'][$countryId] ?? null;
-    }
-};
+        private function locationSlugResolver(): LocationSlugResolver
+        {
+            return app(LocationSlugResolver::class);
+        }
+
+        private function defaultCountrySlug(): ?string
+        {
+            if ($this->defaultCountrySlugResolved) {
+                return $this->resolvedDefaultCountrySlug;
+            }
+
+            $this->defaultCountrySlugResolved = true;
+
+            // Shared with the /majlis directory: the edge geo header (Cloudflare
+            // CF-IPCountry) is the cheapest GeoIP, no mmdb/api needed when behind CF.
+            $countryId = app(VisitorCountryResolving::class)->resolve();
+
+            if ($countryId === null) {
+                return $this->resolvedDefaultCountrySlug = null;
+            }
+
+            return $this->resolvedDefaultCountrySlug = $this->locationSlugResolver()->countryMaps()['idToSlug'][$countryId] ?? null;
+        }
+    };
 ?>
 
 @section('title', __('Direktori Institusi Islam di Malaysia') . ' - ' . config('app.name'))

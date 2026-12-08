@@ -136,7 +136,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
             $expiresAt = now()->addSeconds($ttlSeconds);
             $value = $resolver();
-            $boundary = $validUntil !== null ? $validUntil($value) : null;
+            $boundary = $validUntil instanceof Closure ? $validUntil($value) : null;
 
             if ($boundary !== null && $boundary < $expiresAt->getTimestamp()) {
                 $expiresAt = $expiresAt->setTimestamp($boundary);
@@ -162,12 +162,13 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     /**
      * @template TValue
-     * @param TValue $value
-     * @param (Closure(TValue): ?int)|null $validUntil
+     *
+     * @param  TValue  $value
+     * @param  (Closure(TValue): ?int)|null  $validUntil
      */
     private function isTemporallyValid(mixed $value, ?Closure $validUntil): bool
     {
-        $boundary = $validUntil !== null ? $validUntil($value) : null;
+        $boundary = $validUntil instanceof Closure ? $validUntil($value) : null;
 
         return $boundary === null || $boundary > now()->getTimestamp();
     }
@@ -239,6 +240,6 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             return false;
         }
 
-        return ! ($store->getStore() instanceof ArrayStore);
+        return ! $store->getStore() instanceof ArrayStore;
     }
 }
