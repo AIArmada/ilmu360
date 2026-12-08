@@ -128,7 +128,13 @@
                         @if($this->filterFormMounted)
                             <div class="mb-5 max-w-xs">
                                 <p class="mb-2 text-xs font-bold text-slate-700">{{ __('Susun') }}</p>
-                                {{ $this->sortForm }}
+                                <select wire:change="setSort($event.target.value)" aria-label="{{ __('Susun') }}"
+                                    data-signal-change-event="filter.sort_changed"
+                                    class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:ring-emerald-500">
+                                    @foreach(['time' => __('Terbaru'), 'relevance' => __('Relevance'), 'popular' => __('Popular'), ...($this->lat !== null && $this->lng !== null ? ['distance' => __('Distance')] : [])] as $value => $label)
+                                        <option value="{{ $value }}" @selected($this->sort === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                             {{ $this->form }}
                         @else

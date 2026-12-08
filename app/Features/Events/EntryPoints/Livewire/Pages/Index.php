@@ -8,7 +8,6 @@ use AIArmada\Addressing\Features\Geography\Models\AddressCountry;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Addressing\Features\Geography\Support\AddressAreaStateBridge;
 use AIArmada\Addressing\Support\LocationLevelLabels;
-use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Engagement\Api\EventEngagement;
@@ -19,6 +18,7 @@ use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
+use App\Features\Events\Support\EventListingFilterState;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
@@ -32,7 +32,6 @@ use App\Platform\Ui\Forms\AddressFields;
 use App\Shared\Auth\IntendedRedirect;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Location\VisitorCountryResolving;
-use Carbon\CarbonInterface;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TimePicker;
@@ -459,26 +458,6 @@ class Index extends Component implements HasForms
         return app(PublicGeolocationPermission::class)->isGranted();
     }
 
-    public function sortForm(Schema $schema): Schema
-    {
-        return $schema
-            ->statePath('filterData')
-            ->schema([
-                Select::make('sort')
-                    ->label(__('Susun'))
-                    ->hiddenLabel()
-                    ->options(fn (): array => [
-                        'time' => __('Terbaru'),
-                        'relevance' => __('Relevance'),
-                        'popular' => __('Popular'),
-                        ...($this->lat !== null && $this->lng !== null ? ['distance' => __('Distance')] : []),
-                    ])
-                    ->extraAttributes(['data-signal-change-event' => 'filter.sort_changed'])
-                    ->native(false)
-                    ->live(),
-            ]);
-    }
-
     public function form(Schema $schema): Schema
     {
         return $schema
@@ -647,8 +626,8 @@ class Index extends Component implements HasForms
                             ->visible(fn (): bool => AddressFields::areaOptionsForRole($this->country_id, 'administrative_division', $this->state_id) !== [])
                             ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
                                 role: 'administrative_division',
-                                countryId: $this->normalizeNullableString($get('country_id')),
-                                stateId: $this->normalizeNullableString($get('state_id')),
+                                countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
+                                stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
                                 search: $search,
                             ))
                             ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
@@ -663,8 +642,8 @@ class Index extends Component implements HasForms
                             ->visible(fn (): bool => AddressFields::areaOptionsForRole($this->country_id, 'postal_locality', $this->state_id) !== [])
                             ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
                                 role: 'postal_locality',
-                                countryId: $this->normalizeNullableString($get('country_id')),
-                                stateId: $this->normalizeNullableString($get('state_id')),
+                                countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
+                                stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
                                 search: $search,
                             ))
                             ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
@@ -678,9 +657,9 @@ class Index extends Component implements HasForms
                             ->placeholder(__('Any Institution'))
                             ->searchable()
                             ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchInstitutionOptions(
-                                countryId: $this->normalizeNullableString($get('country_id')),
-                                stateId: $this->normalizeNullableString($get('state_id')),
-                                areaAssignments: $this->normalizeAreaAssignments($get('area_assignments')),
+                                countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
+                                stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
+                                areaAssignments: EventListingFilterState::normalizeAreaAssignments($get('area_assignments')),
                                 search: $search,
                             ))
                             ->getOptionLabelUsing(fn (?string $value): ?string => $this->institutionOptionLabel($value))
@@ -798,7 +777,7 @@ class Index extends Component implements HasForms
                             ->multiple()
                             ->live()
                             ->afterStateUpdated(function (mixed $state, Set $set): void {
-                                $ageGroups = $this->normalizeStringArray($state);
+                                $ageGroups = EventListingFilterState::normalizeStringArray($state);
 
                                 if (
                                     in_array(EventAgeGroup::Children->value, $ageGroups, true)
@@ -856,7 +835,7 @@ class Index extends Component implements HasForms
             }
         }
 
-        $normalized = $this->normalizedFilterData($this->filterData);
+        $normalized = EventListingFilterState::fromControls($this->filterData);
 
         // A location change re-scopes the institution options. The selected
         // institution survives when it is still inside the new scope and is
@@ -908,7 +887,7 @@ class Index extends Component implements HasForms
     #[On('events-clear-all-filters')]
     public function clearAllFilters(): void
     {
-        $defaults = $this->defaultFilterData();
+        $defaults = EventListingFilterState::defaults();
 
         $this->fillPublicPropertiesFromFilters($defaults);
         $this->filterData = $defaults;
@@ -1190,7 +1169,7 @@ class Index extends Component implements HasForms
      */
     private function slotRoles(): array
     {
-        $countryId = $this->normalizeNullableString($this->country_id);
+        $countryId = EventListingFilterState::normalizeNullableString($this->country_id);
         $resolver = app(LocationSlugResolver::class);
 
         return [
@@ -1201,54 +1180,54 @@ class Index extends Component implements HasForms
 
     public function stateLabel(): string
     {
-        return LocationLevelLabels::label($this->normalizeNullableString($this->country_id), 'state_id', __('State / Province'));
+        return LocationLevelLabels::label(EventListingFilterState::normalizeNullableString($this->country_id), 'state_id', __('State / Province'));
     }
 
     public function districtLabel(): string
     {
-        $countryId = $this->normalizeNullableString($this->country_id);
+        $countryId = EventListingFilterState::normalizeNullableString($this->country_id);
         $role = app(LocationSlugResolver::class)->districtRoleForCountry($countryId);
 
         return $role === null
             ? __('District')
-            : LocationLevelLabels::label($countryId, $role, __('District'), $this->normalizeNullableString($this->state_id));
+            : LocationLevelLabels::label($countryId, $role, __('District'), EventListingFilterState::normalizeNullableString($this->state_id));
     }
 
     public function subdistrictLabel(): string
     {
-        $countryId = $this->normalizeNullableString($this->country_id);
+        $countryId = EventListingFilterState::normalizeNullableString($this->country_id);
         $role = app(LocationSlugResolver::class)->subdivisionRoleForCountry($countryId);
 
         return $role === null
             ? __('Subdivision')
-            : LocationLevelLabels::label($countryId, $role, __('Subdivision'), $this->normalizeNullableString($this->state_id), $this->normalizeAreaAssignments($this->area_assignments));
+            : LocationLevelLabels::label($countryId, $role, __('Subdivision'), EventListingFilterState::normalizeNullableString($this->state_id), EventListingFilterState::normalizeAreaAssignments($this->area_assignments));
     }
 
     public function divisionLabel(): string
     {
         return LocationLevelLabels::label(
-            $this->normalizeNullableString($this->country_id),
+            EventListingFilterState::normalizeNullableString($this->country_id),
             'administrative_division',
             __('Division / Bahagian'),
-            $this->normalizeNullableString($this->state_id),
-            $this->normalizeAreaAssignments($this->area_assignments),
+            EventListingFilterState::normalizeNullableString($this->state_id),
+            EventListingFilterState::normalizeAreaAssignments($this->area_assignments),
         );
     }
 
     public function localityLabel(): string
     {
         return LocationLevelLabels::label(
-            $this->normalizeNullableString($this->country_id),
+            EventListingFilterState::normalizeNullableString($this->country_id),
             'postal_locality',
             __('Locality'),
-            $this->normalizeNullableString($this->state_id),
-            $this->normalizeAreaAssignments($this->area_assignments),
+            EventListingFilterState::normalizeNullableString($this->state_id),
+            EventListingFilterState::normalizeAreaAssignments($this->area_assignments),
         );
     }
 
     public function stateChipLabel(): string
     {
-        $areaId = AddressAreaStateBridge::areaIdForState($this->normalizeNullableString($this->state_id));
+        $areaId = AddressAreaStateBridge::areaIdForState(EventListingFilterState::normalizeNullableString($this->state_id));
 
         if ($areaId !== null && app(SelectionCatalog::class)->rememberAddressValue(
             "area-type:{$areaId}",
@@ -1285,8 +1264,8 @@ class Index extends Component implements HasForms
                 ->visible(fn (): bool => AddressFields::areaOptionsForRole($this->country_id, $slot0, $this->state_id) !== [])
                 ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
                     role: $slot0,
-                    countryId: $this->normalizeNullableString($get('country_id')),
-                    stateId: $this->normalizeNullableString($get('state_id')),
+                    countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
+                    stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
                     search: $search,
                 ))
                 ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
@@ -1303,10 +1282,10 @@ class Index extends Component implements HasForms
                 ->visible(fn (): bool => $this->subdivisionSlotOptions() !== [])
                 ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
                     role: $slot1,
-                    countryId: $this->normalizeNullableString($get('country_id')),
-                    stateId: $this->normalizeNullableString($get('state_id')),
+                    countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
+                    stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
                     search: $search,
-                    districtId: $this->normalizeAreaAssignments($get('area_assignments'))[$slot0 ?? ''] ?? null,
+                    districtId: EventListingFilterState::normalizeAreaAssignments($get('area_assignments'))[$slot0 ?? ''] ?? null,
                 ))
                 ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
                 ->extraAttributes(['data-signal-control' => "area_assignments.{$slot1}"])
@@ -1329,9 +1308,9 @@ class Index extends Component implements HasForms
 
         return $this->searchAreaOptions(
             role: $slot1,
-            countryId: $this->normalizeNullableString($this->country_id),
-            stateId: $this->normalizeNullableString($this->state_id),
-            districtId: $this->normalizeAreaAssignments($this->area_assignments)[$this->slotRoles()[0] ?? ''] ?? null,
+            countryId: EventListingFilterState::normalizeNullableString($this->country_id),
+            stateId: EventListingFilterState::normalizeNullableString($this->state_id),
+            districtId: EventListingFilterState::normalizeAreaAssignments($this->area_assignments)[$this->slotRoles()[0] ?? ''] ?? null,
         );
     }
 
@@ -1784,126 +1763,53 @@ class Index extends Component implements HasForms
     /**
      * @return array<string, mixed>
      */
-    private function defaultFilterData(): array
-    {
-        $prayerTime = $this->normalizePrayerTimeSelections($this->prayer_time);
-
-        if ($this->timing_mode === TimingMode::Absolute->value) {
-            $prayerTime = [];
-        }
-
-        return [
-            'search' => null,
-            'saved_only' => null,
-            'going_only' => null,
-            'country_id' => null,
-            'state_id' => null,
-            'area_assignments' => $this->withAreaAssignmentDefaults([]),
-            'language_codes' => [],
-            'event_category_ids' => [],
-            'gender' => null,
-            'age_group' => [],
-            'children_allowed' => null,
-            'is_muslim_only' => null,
-            'institution_id' => null,
-            'person_ids' => [],
-            'key_person_roles' => [],
-            'person_in_charge_ids' => [],
-            'person_in_charge_search' => null,
-            'person_name_search' => null,
-            'moderator_ids' => [],
-            'imam_ids' => [],
-            'khatib_ids' => [],
-            'bilal_ids' => [],
-            'discipline_tag_ids' => [],
-            'domain_tag_ids' => [],
-            'source_tag_ids' => [],
-            'issue_tag_ids' => [],
-            'reference_ids' => [],
-            'starts_after' => null,
-            'starts_before' => null,
-            'date_shortcut' => 'all',
-            'time_scope' => 'upcoming',
-            'prayer_time' => [],
-            'timing_mode' => null,
-            'starts_time_from' => null,
-            'starts_time_until' => null,
-            'event_format' => [],
-            'has_event_url' => null,
-            'has_live_url' => null,
-            'has_end_time' => null,
-            'lat' => null,
-            'lng' => null,
-            'radius_km' => 15,
-            'sort' => 'time',
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     private function normalizedUrlState(): array
     {
-        $defaults = $this->defaultFilterData();
-
-        $languageCodes = $this->normalizeStringArray($this->language_codes);
-
-        $prayerTime = $this->normalizePrayerTimeSelections($this->prayer_time);
-
-        if ($this->timing_mode === TimingMode::Absolute->value) {
-            $prayerTime = [];
-        }
-
-        $dateShortcut = $this->effectiveDateShortcut($this->date_shortcut, $this->starts_after, $this->starts_before);
-        $dateRange = $this->dateRangeForShortcut($dateShortcut, $this->starts_after, $this->starts_before);
-
-        return [
-            'search' => filled($this->search) ? trim($this->search) : null,
-            'saved_only' => $this->normalizeNullableBoolean($this->saved_only),
-            'going_only' => $this->normalizeNullableBoolean($this->going_only),
-            'country_id' => filled($this->country_id) ? $this->country_id : null,
-            'state_id' => filled($this->state_id) ? $this->state_id : null,
-            'area_assignments' => $this->normalizeAreaAssignments($this->area_assignments),
-            'language_codes' => $languageCodes,
-            'event_category_ids' => $this->normalizeStringArray($this->event_category_ids),
-            'gender' => filled($this->gender) ? $this->gender : null,
-            'age_group' => $this->normalizeStringArray($this->age_group),
-            'children_allowed' => $this->normalizeNullableBoolean($this->children_allowed),
-            'is_muslim_only' => $this->normalizeNullableBoolean($this->is_muslim_only),
-            'institution_id' => filled($this->institution_id) ? $this->institution_id : null,
-            'person_ids' => $this->normalizeStringArray($this->person_ids),
-            'key_person_roles' => $this->normalizeStringArray($this->key_person_roles),
-            'person_in_charge_ids' => $this->normalizeStringArray($this->person_in_charge_ids),
-            'person_in_charge_search' => filled($this->person_in_charge_search) ? trim($this->person_in_charge_search) : null,
-            'person_name_search' => filled($this->person_name_search) ? trim($this->person_name_search) : null,
-            'moderator_ids' => $this->normalizeStringArray($this->moderator_ids),
-            'imam_ids' => $this->normalizeStringArray($this->imam_ids),
-            'khatib_ids' => $this->normalizeStringArray($this->khatib_ids),
-            'bilal_ids' => $this->normalizeStringArray($this->bilal_ids),
-            'discipline_tag_ids' => $this->normalizeStringArray($this->discipline_tag_ids),
-            'domain_tag_ids' => $this->normalizeStringArray($this->domain_tag_ids),
-            'source_tag_ids' => $this->normalizeStringArray($this->source_tag_ids),
-            'issue_tag_ids' => $this->normalizeStringArray($this->issue_tag_ids),
-            'reference_ids' => $this->normalizeStringArray($this->reference_ids),
-            'date_shortcut' => $dateShortcut,
-            'starts_after' => $dateRange['starts_after'],
-            'starts_before' => $dateRange['starts_before'],
-            'time_scope' => in_array($this->time_scope, ['upcoming', 'past', 'all'], true) ? $this->time_scope : $defaults['time_scope'],
-            'prayer_time' => $prayerTime,
-            'timing_mode' => in_array($this->timing_mode, [TimingMode::Absolute->value, TimingMode::PrayerRelative->value], true)
-                ? $this->timing_mode
-                : null,
-            'starts_time_from' => $this->normalizeTimeString($this->starts_time_from),
-            'starts_time_until' => $this->normalizeTimeString($this->starts_time_until),
-            'event_format' => $this->normalizeStringArray($this->event_format),
-            'has_event_url' => $this->normalizeNullableBoolean($this->has_event_url),
-            'has_live_url' => $this->normalizeNullableBoolean($this->has_live_url),
-            'has_end_time' => $this->normalizeNullableBoolean($this->has_end_time),
-            'lat' => filled($this->lat) ? $this->lat : null,
-            'lng' => filled($this->lng) ? $this->lng : null,
-            'radius_km' => clamp($this->radius_km, 1, 1000),
-            'sort' => in_array($this->sort, ['time', 'relevance', 'popular', 'distance'], true) ? $this->sort : $defaults['sort'],
-        ];
+        return EventListingFilterState::fromUrl([
+            'search' => $this->search,
+            'saved_only' => $this->saved_only,
+            'going_only' => $this->going_only,
+            'country_id' => $this->country_id,
+            'state_id' => $this->state_id,
+            'area_assignments' => $this->area_assignments,
+            'language_codes' => $this->language_codes,
+            'event_category_ids' => $this->event_category_ids,
+            'gender' => $this->gender,
+            'age_group' => $this->age_group,
+            'children_allowed' => $this->children_allowed,
+            'is_muslim_only' => $this->is_muslim_only,
+            'institution_id' => $this->institution_id,
+            'person_ids' => $this->person_ids,
+            'key_person_roles' => $this->key_person_roles,
+            'person_in_charge_ids' => $this->person_in_charge_ids,
+            'person_in_charge_search' => $this->person_in_charge_search,
+            'person_name_search' => $this->person_name_search,
+            'moderator_ids' => $this->moderator_ids,
+            'imam_ids' => $this->imam_ids,
+            'khatib_ids' => $this->khatib_ids,
+            'bilal_ids' => $this->bilal_ids,
+            'discipline_tag_ids' => $this->discipline_tag_ids,
+            'domain_tag_ids' => $this->domain_tag_ids,
+            'source_tag_ids' => $this->source_tag_ids,
+            'issue_tag_ids' => $this->issue_tag_ids,
+            'reference_ids' => $this->reference_ids,
+            'starts_after' => $this->starts_after,
+            'starts_before' => $this->starts_before,
+            'date_shortcut' => $this->date_shortcut,
+            'time_scope' => $this->time_scope,
+            'prayer_time' => $this->prayer_time,
+            'timing_mode' => $this->timing_mode,
+            'starts_time_from' => $this->starts_time_from,
+            'starts_time_until' => $this->starts_time_until,
+            'event_format' => $this->event_format,
+            'has_event_url' => $this->has_event_url,
+            'has_live_url' => $this->has_live_url,
+            'has_end_time' => $this->has_end_time,
+            'lat' => $this->lat,
+            'lng' => $this->lng,
+            'radius_km' => $this->radius_km,
+            'sort' => $this->sort,
+        ]);
     }
 
     /**
@@ -1957,250 +1863,6 @@ class Index extends Component implements HasForms
     }
 
     /**
-     * @param  array<string, mixed>  $raw
-     * @return array<string, mixed>
-     */
-    private function normalizedFilterData(array $raw): array
-    {
-        $defaults = $this->defaultFilterData();
-
-        $normalized = array_replace($defaults, $raw);
-
-        $languageCodes = $this->normalizeStringArray($normalized['language_codes'] ?? []);
-
-        $timeScope = (string) ($normalized['time_scope'] ?? $defaults['time_scope']);
-
-        if (! in_array($timeScope, ['upcoming', 'past', 'all'], true)) {
-            $timeScope = (string) $defaults['time_scope'];
-        }
-
-        $sort = (string) ($normalized['sort'] ?? $defaults['sort']);
-
-        if (! in_array($sort, ['time', 'relevance', 'popular', 'distance'], true)) {
-            $sort = (string) $defaults['sort'];
-        }
-
-        $timingMode = (string) ($normalized['timing_mode'] ?? '');
-
-        if (! in_array($timingMode, [TimingMode::Absolute->value, TimingMode::PrayerRelative->value], true)) {
-            $timingMode = '';
-        }
-
-        $startsTimeFrom = $this->normalizeTimeString($normalized['starts_time_from'] ?? null);
-        $startsTimeUntil = $this->normalizeTimeString($normalized['starts_time_until'] ?? null);
-        $prayerTime = $this->normalizePrayerTimeSelections($normalized['prayer_time'] ?? []);
-
-        if ($timingMode !== TimingMode::Absolute->value) {
-            $startsTimeFrom = null;
-            $startsTimeUntil = null;
-        }
-
-        if ($timingMode === TimingMode::Absolute->value) {
-            $prayerTime = [];
-        }
-
-        $dateShortcut = $this->effectiveDateShortcut($normalized['date_shortcut'] ?? null, $normalized['starts_after'] ?? null, $normalized['starts_before'] ?? null);
-        $dateRange = $this->dateRangeForShortcut($dateShortcut, $normalized['starts_after'] ?? null, $normalized['starts_before'] ?? null);
-
-        return [
-            'search' => filled($normalized['search']) ? trim((string) $normalized['search']) : null,
-            'saved_only' => $this->normalizeNullableBoolean($normalized['saved_only'] ?? null),
-            'going_only' => $this->normalizeNullableBoolean($normalized['going_only'] ?? null),
-            'country_id' => filled($normalized['country_id']) ? (string) $normalized['country_id'] : null,
-            'state_id' => filled($normalized['state_id'] ?? null) ? (string) $normalized['state_id'] : null,
-            'area_assignments' => $this->normalizeAreaAssignments($normalized['area_assignments'] ?? []),
-            'language_codes' => $languageCodes,
-            'event_category_ids' => $this->normalizeStringArray($normalized['event_category_ids'] ?? []),
-            'gender' => filled($normalized['gender']) ? (string) $normalized['gender'] : null,
-            'age_group' => $this->normalizeStringArray($normalized['age_group'] ?? []),
-            'children_allowed' => $this->normalizeNullableBoolean($normalized['children_allowed'] ?? null),
-            'is_muslim_only' => $this->normalizeNullableBoolean($normalized['is_muslim_only'] ?? null),
-            'institution_id' => filled($normalized['institution_id']) ? (string) $normalized['institution_id'] : null,
-            'person_ids' => $this->normalizeStringArray($normalized['person_ids'] ?? []),
-            'key_person_roles' => $this->normalizeStringArray($normalized['key_person_roles'] ?? []),
-            'person_in_charge_ids' => $this->normalizeStringArray($normalized['person_in_charge_ids'] ?? []),
-            'person_in_charge_search' => filled($normalized['person_in_charge_search'] ?? null) ? trim((string) $normalized['person_in_charge_search']) : null,
-            'person_name_search' => filled($normalized['person_name_search'] ?? null) ? trim((string) $normalized['person_name_search']) : null,
-            'moderator_ids' => $this->normalizeStringArray($normalized['moderator_ids'] ?? []),
-            'imam_ids' => $this->normalizeStringArray($normalized['imam_ids'] ?? []),
-            'khatib_ids' => $this->normalizeStringArray($normalized['khatib_ids'] ?? []),
-            'bilal_ids' => $this->normalizeStringArray($normalized['bilal_ids'] ?? []),
-            'discipline_tag_ids' => $this->normalizeStringArray($normalized['discipline_tag_ids'] ?? []),
-            'domain_tag_ids' => $this->normalizeStringArray($normalized['domain_tag_ids'] ?? []),
-            'source_tag_ids' => $this->normalizeStringArray($normalized['source_tag_ids'] ?? []),
-            'issue_tag_ids' => $this->normalizeStringArray($normalized['issue_tag_ids'] ?? []),
-            'reference_ids' => $this->normalizeStringArray($normalized['reference_ids'] ?? []),
-            'date_shortcut' => $dateShortcut,
-            'starts_after' => $dateRange['starts_after'],
-            'starts_before' => $dateRange['starts_before'],
-            'time_scope' => $timeScope,
-            'prayer_time' => $prayerTime,
-            'timing_mode' => $timingMode !== '' ? $timingMode : null,
-            'starts_time_from' => $startsTimeFrom,
-            'starts_time_until' => $startsTimeUntil,
-            'event_format' => $this->normalizeStringArray($normalized['event_format'] ?? []),
-            'has_event_url' => $this->normalizeNullableBoolean($normalized['has_event_url'] ?? null),
-            'has_live_url' => $this->normalizeNullableBoolean($normalized['has_live_url'] ?? null),
-            'has_end_time' => $this->normalizeNullableBoolean($normalized['has_end_time'] ?? null),
-            'lat' => filled($normalized['lat']) ? (string) $normalized['lat'] : null,
-            'lng' => filled($normalized['lng']) ? (string) $normalized['lng'] : null,
-            'radius_km' => clamp((int) ($normalized['radius_km'] ?? $defaults['radius_km']), 1, 1000),
-            'sort' => $sort,
-        ];
-    }
-
-    /**
-     * Resolve which date shortcut is active, inferring `custom` when an explicit
-     * range (starts_after / starts_before) is present without a chosen shortcut —
-     * e.g. a shared URL or a saved search that stored the raw dates.
-     */
-    private function effectiveDateShortcut(mixed $shortcut, mixed $rawAfter, mixed $rawBefore): string
-    {
-        $allowed = ['all', 'today', 'tomorrow', 'this_week', 'this_weekend', 'this_month', 'next_week', 'next_month', 'custom'];
-        $value = is_string($shortcut) ? $shortcut : '';
-
-        if (! in_array($value, $allowed, true)) {
-            $value = '';
-        }
-
-        if ($value === '' || $value === 'all') {
-            $value = (filled($rawAfter) || filled($rawBefore)) ? 'custom' : 'all';
-        }
-
-        return $value;
-    }
-
-    /**
-     * Map a date shortcut to the canonical starts_after / starts_before pair.
-     *
-     * `custom` defers to the two date pickers; named shortcuts compute an
-     * inclusive day range (the search layer treats starts_before as end-of-day).
-     *
-     * @return array{starts_after: ?string, starts_before: ?string}
-     */
-    private function dateRangeForShortcut(string $shortcut, ?string $rawAfter, ?string $rawBefore): array
-    {
-        if ($shortcut === 'custom') {
-            return [
-                'starts_after' => filled($rawAfter) ? $rawAfter : null,
-                'starts_before' => filled($rawBefore) ? $rawBefore : null,
-            ];
-        }
-
-        if ($shortcut === 'all' || $shortcut === '') {
-            return ['starts_after' => null, 'starts_before' => null];
-        }
-
-        $today = UserDateTimeFormatter::userNow()->startOfDay();
-        $nextMonthStart = $today->copy()->startOfMonth()->addMonth();
-
-        [$after, $before] = match ($shortcut) {
-            'today' => [$today, $today],
-            'tomorrow' => [$today->copy()->addDay(), $today->copy()->addDay()],
-            'this_week' => [$today->copy()->startOfWeek(), $today->copy()->endOfWeek()],
-            'this_weekend' => $this->weekendDateRange($today),
-            'this_month' => [$today->copy()->startOfMonth(), $today->copy()->endOfMonth()],
-            'next_week' => [$today->copy()->startOfWeek()->addWeek(), $today->copy()->endOfWeek()->addWeek()],
-            'next_month' => [$nextMonthStart, $nextMonthStart->copy()->endOfMonth()],
-            default => [null, null],
-        };
-
-        if ($after === null || $before === null) {
-            return ['starts_after' => null, 'starts_before' => null];
-        }
-
-        return [
-            'starts_after' => $after->toDateString(),
-            'starts_before' => $before->toDateString(),
-        ];
-    }
-
-    /**
-     * @return array{0: CarbonInterface, 1: CarbonInterface}
-     */
-    private function weekendDateRange(CarbonInterface $today): array
-    {
-        // On Sunday the weekend began yesterday: anchor on Saturday so the
-        // range stays Sat + Sun instead of drifting into Monday. Past
-        // Saturday events stay excluded because the discovery layer drops
-        // leaves that already ended for the upcoming time scope.
-        $weekendStart = $today->isSunday()
-            ? $today->copy()->subDay()
-            : ($today->isSaturday() ? $today->copy() : $today->copy()->next(CarbonInterface::SATURDAY));
-
-        // Inclusive Sat + Sun; the search layer extends starts_before to end-of-day.
-        return [$weekendStart, $weekendStart->copy()->addDay()];
-    }
-
-    /**
-     * @return list<string>
-     */
-    protected function normalizeStringArray(mixed $value): array
-    {
-        if ($value === null || $value === '') {
-            return [];
-        }
-
-        $values = is_array($value) ? $value : [$value];
-
-        return array_values(array_filter(array_map(strval(...), $values), static fn (string $item): bool => $item !== ''));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function normalizePrayerTimeSelections(mixed $value): array
-    {
-        $values = is_array($value) ? $value : [$value];
-        $prayerTimes = [];
-
-        foreach ($values as $prayerTime) {
-            if (! is_string($prayerTime)) {
-                continue;
-            }
-
-            $normalizedPrayerTime = mb_strtolower(trim($prayerTime));
-
-            if ($normalizedPrayerTime === '') {
-                continue;
-            }
-
-            $prayerTimeEnum = EventPrayerTime::tryFrom($normalizedPrayerTime);
-            $normalizedValue = $prayerTimeEnum->value ?? trim($prayerTime);
-            $prayerTimes[$normalizedPrayerTime] = $normalizedValue;
-        }
-
-        return array_values(array_unique($prayerTimes));
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function normalizeAreaAssignments(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $assignments = [];
-
-        foreach ($value as $role => $areaId) {
-            if (! is_string($role) || ! is_scalar($areaId)) {
-                continue;
-            }
-
-            $role = trim($role);
-            $areaId = AddressFormState::normalizeLocationId($areaId);
-
-            if ($role !== '' && $areaId !== null) {
-                $assignments[$role] = $areaId;
-            }
-        }
-
-        return $assignments;
-    }
-
-    /**
      * @param  array<string, ?string>  $assignments
      * @return array<string, ?string>
      */
@@ -2209,54 +1871,4 @@ class Index extends Component implements HasForms
         return $assignments + array_fill_keys($this->areaAssignmentRoles(), null);
     }
 
-    protected function normalizeNullableString(mixed $value): ?string
-    {
-        if (! filled($value)) {
-            return null;
-        }
-
-        $normalized = trim((string) $value);
-
-        return $normalized !== '' ? $normalized : null;
-    }
-
-    private function normalizeTimeString(mixed $value): ?string
-    {
-        if (! is_string($value)) {
-            return null;
-        }
-
-        $normalized = trim($value);
-
-        if ($normalized === '') {
-            return null;
-        }
-
-        try {
-            return UserDateTimeFormatter::userNow()->setTimeFromTimeString($normalized)->format('H:i');
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
-    protected function normalizeNullableBoolean(mixed $value): ?bool
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        if (in_array($value, [1, '1', 'true', 'on', 'yes'], true)) {
-            return true;
-        }
-
-        if (in_array($value, [0, '0', 'false', 'off', 'no'], true)) {
-            return false;
-        }
-
-        return null;
-    }
 }

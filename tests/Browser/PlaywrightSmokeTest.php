@@ -29,7 +29,7 @@ test('public navigation loads the workspace filter assets and returns to the lig
         ->click('header a[href="'.route('events.index').'"][wire\\:navigate]:visible')
         ->assertPathIs('/majlis')
         ->click('button[aria-controls="majlis-filter-panel"]')
-        ->assertSee('Cari atau pilih penceramah...')
+        ->assertSee('Susun')
         ->click('header a[href="'.route('home').'"][wire\\:navigate]:visible')
         ->assertPathIs('/')
         ->assertSee('ilmu360');
