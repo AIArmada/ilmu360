@@ -64,42 +64,10 @@ final class DirectoryRotation
         array $paginationMeta,
         string $surface,
     ): LengthAwarePaginator {
-        $started = hrtime(true);
-        $page = max(1, $page);
-        $offset = ($page - 1) * $perPage;
-        $rank = "md5(cast({$key} as text)) collate \"C\"";
-        $pivot = self::pivot($seed);
-        $tail = (clone $query)->reorder()->whereRaw("{$rank} >= ?", [$pivot]);
-        $head = (clone $query)->reorder()->whereRaw("{$rank} < ?", [$pivot]);
-        $tailCount = $offset === 0 ? null : (clone $tail)->count();
-        $items = $query->getModel()->newCollection();
+        $query = (clone $query)->reorder();
+        self::apply($query, $key, $seed);
 
-        if ($tailCount === null || $offset < $tailCount) {
-            $items = $tail->orderByRaw("{$rank} asc")->orderBy($key)->offset($offset)->limit($perPage)->get();
-        }
-
-        if ($items->count() < $perPage) {
-            $tailCount ??= $items->count();
-            $headOffset = max(0, $offset - $tailCount);
-            $remaining = $perPage - $items->count();
-            $wrapped = $head->orderByRaw("{$rank} asc")->orderBy($key)->offset($headOffset)->limit($remaining)->get();
-            $items = $items->concat($wrapped);
-        }
-
-        $countStarted = hrtime(true);
-        $inferredTotal = $items->count() < $perPage && ($page === 1 || $items->isNotEmpty());
-        $total = $inferredTotal ? $offset + $items->count() : (clone $query)->reorder()->count();
-
-        DiscoveryPerformance::directoryPage(
-            $surface,
-            ($countStarted - $started) / 1_000_000,
-            (hrtime(true) - $countStarted) / 1_000_000,
-            $items->count(),
-            $total,
-            ! $inferredTotal || $offset > 0,
-        );
-
-        return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);
+        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, $surface);
     }
 
     public static function sessionSeed(string $key): ?string
