@@ -1,0 +1,70 @@
+import http.client
+import importlib.util
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest.mock import MagicMock, patch
+
+spec = importlib.util.spec_from_file_location("benchmark", pathlib.Path(__file__).with_name("benchmark-public-discovery.py"))
+benchmark = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(benchmark)
+
+
+class BenchmarkTest(unittest.TestCase):
+    def test_incomplete_response_body_is_not_success(self):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.read.side_effect = http.client.IncompleteRead(b"partial", 7)
+        with patch.object(benchmark.urllib.request, "urlopen", return_value=response):
+            result = benchmark.request("http://127.0.0.1", {"id": "test", "path": "/", "query": {}}, 1)
+        self.assertEqual(result["status"], 0)
+        self.assertEqual(benchmark.summarize([result])["test"]["errors"], 1)
+
+    def run_trial(self, expired=False, response_status=200):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            fixture = root / "fixture.json"
+            fixture.write_text(json.dumps({"counts": benchmark.TIERS["baseline"], "environment": {"test": True}}))
+            output = root / "report.json"
+            arguments = ["benchmark", "--base-url", "http://127.0.0.1", "--tier", "baseline",
+                         "--fixture-report", str(fixture), "--revision", "test", "--output", str(output),
+                         "--confirm-disposable-environment", "--requests-per-case", "2", "--duration-limit", "1"]
+
+            def sample(base_url, case, timeout):
+                return {"case": case["id"], "status": response_status, "elapsed_ms": 1,
+                        "ttfb_ms": 1, "wire_body_bytes": 1}
+
+            with patch.object(sys, "argv", arguments), patch.object(benchmark, "request", side_effect=sample):
+                with patch.object(benchmark.time, "monotonic", side_effect=[0, 2, 2] if expired else None, return_value=0):
+                    status = benchmark.main()
+            self.assertFalse(pathlib.Path(str(output) + ".tmp").exists())
+            return status, json.loads(output.read_text())
+
+    def test_complete_trial_retains_requested_samples(self):
+        status, report = self.run_trial()
+        self.assertEqual(status, 0)
+        self.assertTrue(report["complete"])
+        self.assertEqual(report["expected_concurrent_requests"], 28)
+        self.assertEqual(report["missing_concurrent_requests"], 0)
+        self.assertEqual(len(report["concurrent"]), 14)
+        self.assertTrue(all(row["requests"] == 2 for row in report["concurrent"].values()))
+
+    def test_expired_trial_keeps_evidence_and_fails(self):
+        status, report = self.run_trial(expired=True)
+        self.assertEqual(status, 1)
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["completed_concurrent_requests"], 0)
+        self.assertEqual(report["missing_concurrent_requests"], 28)
+
+    def test_complete_trial_with_errors_still_fails(self):
+        status, report = self.run_trial(response_status=503)
+        self.assertEqual(status, 1)
+        self.assertTrue(report["complete"])
+        self.assertTrue(all(row["errors"] == 2 for row in report["concurrent"].values()))
+
+
+if __name__ == "__main__":
+    unittest.main()
