@@ -248,7 +248,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             ->reorder()
             ->whereRaw(
                 'greatest(strict_word_similarity(?, lower(institutions.name)), (select max(strict_word_similarity(?, lower(institution_names.full_name))) from institution_names where institution_names.institution_id = institutions.id)) >= ?',
-                [$normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->pgTrgmThreshold()],
+                [$normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
             )
             ->orderByRaw(
                 'greatest(strict_word_similarity(?, lower(institutions.name)), (select max(strict_word_similarity(?, lower(institution_names.full_name))) from institution_names where institution_names.institution_id = institutions.id)) desc',

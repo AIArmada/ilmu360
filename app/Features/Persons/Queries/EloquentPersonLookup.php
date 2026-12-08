@@ -7,6 +7,7 @@ namespace App\Features\Persons\Queries;
 use App\Features\Persons\Api\PersonDirectoryRecord;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Api\PersonSummary;
+use App\Features\Persons\Api\PublicAuthorIdsSql;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Features\Reports\Api\ReportSubject;
@@ -102,6 +103,13 @@ final readonly class EloquentPersonLookup implements PersonLookup
                 (string) $person->id => (string) $person->formatted_name,
             ])
             ->all();
+    }
+
+    public function publicAuthorIdsSql(): PublicAuthorIdsSql
+    {
+        $query = Person::query()->active()->select('persons.id')->toBase();
+
+        return new PublicAuthorIdsSql($query->toSql(), $query->getBindings());
     }
 
     public function resolveIdentifier(string $identifier): ?string

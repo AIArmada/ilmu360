@@ -17,7 +17,7 @@ final readonly class FuzzyEventMatcher
     {
         $query->whereRaw(
             'strict_word_similarity(?, lower(events.title)) >= ?',
-            [$normalizedSearch, $this->fuzzyMatcher->pgTrgmThreshold()],
+            [$normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
         );
     }
 

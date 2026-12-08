@@ -140,6 +140,13 @@ final class DatabaseFuzzyMatcher
         return '%'.implode('%', $characters).'%';
     }
 
+    public function rankThreshold(string $normalizedSearch): float
+    {
+        return str_contains($normalizedSearch, ' ')
+            ? max(0.5, $this->pgTrgmThreshold())
+            : $this->pgTrgmThreshold();
+    }
+
     public function pgTrgmThreshold(): float
     {
         $configured = config('discovery.search.pg_trgm_threshold', 0.25);

@@ -131,6 +131,8 @@ interface PersonLookup
 
     public function personMorphType(): string;
 
+    public function publicAuthorIdsSql(): PublicAuthorIdsSql;
+
     /** @return array<string, string> */
     public function directoryOptions(string $search = '', int $limit = 50): array;
 

@@ -6,9 +6,9 @@ namespace App\Features\References\Services;
 
 use AIArmada\References\Enums\ReferenceContributorRole;
 use App\Features\Persons\Api\PersonLookup;
-use App\Features\Persons\Models\Person;
 use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Models\Reference;
+use App\Features\References\Queries\PublicAuthorIdsPredicate;
 use App\Features\References\Support\ReferenceScopedSearch;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DirectorySearchAdapter;
@@ -230,7 +230,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
         return $query
             ->reorder()
-            ->where($rank, '>=', $this->fuzzyMatcher->pgTrgmThreshold())
+            ->where($rank, '>=', $this->fuzzyMatcher->rankThreshold($normalizedSearch))
             ->orderByDesc($rank)
             ->orderByRaw('case when lower("references".title) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderBy('references.title')
@@ -246,12 +246,13 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             ->whereIn('reference_author_parent.id', $publicReferences)
             ->select('reference_author_parent.parent_id');
 
+        $publicAuthors = $this->personLookup->publicAuthorIdsSql();
         $authorRank = DB::table($contributorsTable.' as reference_author_link')
             ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
             ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
             ->where('reference_author_link.contributor_type', $this->personLookup->personMorphType())
             ->whereIn('reference_author_link.reference_id', $publicReferences)
-            ->whereIn('reference_author_link.contributor_id', Person::query()->active()->select('persons.id'))
+            ->whereRaw(new PublicAuthorIdsPredicate($publicAuthors), $publicAuthors->bindings)
             ->where(function (QueryBuilder $owner) use ($parent): void {
                 $owner->whereColumn('reference_author_link.reference_id', 'references.id')
                     ->orWhereColumn('reference_author_link.reference_id', 'references.parent_id')

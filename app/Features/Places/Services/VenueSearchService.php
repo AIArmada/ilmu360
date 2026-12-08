@@ -121,7 +121,7 @@ class VenueSearchService implements VenueSearch, DirectorySearchAdapter
             ->reorder()
             ->whereRaw(
                 "greatest(strict_word_similarity(?, lower(venues.name)), strict_word_similarity(?, lower(replace(venues.slug, '-', ' ')))) >= ?",
-                [$normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->pgTrgmThreshold()],
+                [$normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
             )
             ->orderByRaw(
                 "greatest(strict_word_similarity(?, lower(venues.name)), strict_word_similarity(?, lower(replace(venues.slug, '-', ' ')))) desc",

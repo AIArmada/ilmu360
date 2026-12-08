@@ -274,7 +274,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance, Dire
         return $query
             ->whereRaw(
                 'greatest(strict_word_similarity(?, lower(persons.searchable_name)), strict_word_similarity(?, lower(persons.name)), strict_word_similarity(?, lower(persons.family_name))) >= ?',
-                [$normalizedSearch, $normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->pgTrgmThreshold()],
+                [$normalizedSearch, $normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
             )
             ->orderByRaw(
                 'greatest(strict_word_similarity(?, lower(persons.searchable_name)), strict_word_similarity(?, lower(persons.name)), strict_word_similarity(?, lower(persons.family_name))) desc',
