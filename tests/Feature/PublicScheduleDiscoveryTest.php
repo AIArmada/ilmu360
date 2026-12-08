@@ -925,6 +925,7 @@ it('matches public occurrence and session titles without selecting private or dr
     ]);
 
     foreach ([
+        [$occurrenceMatch, 'published', 'public'],
         [$sessionMatch, 'published', 'public'],
         [$privateSession, 'published', 'private'],
         [$draftSession, 'draft', 'public'],

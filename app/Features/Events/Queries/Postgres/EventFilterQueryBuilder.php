@@ -10,6 +10,7 @@ use AIArmada\CommerceSupport\Support\StringSimilarity;
 use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use App\Features\Discovery\Api\Data\EventDiscoveryCriteria;
 use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Events\Api\Data\EventDiscoveryPage;
@@ -731,22 +732,27 @@ final readonly class EventFilterQueryBuilder
         $institutionIds = $includeInstitutions ? $this->institutionLookup->publicSearchIdsSql($normalizedSearch) : null;
         $referenceIds = $includeReferences ? $this->referenceQueries->publicSearchIdsSql($normalizedSearch) : null;
 
-        $matchingOccurrences = EventOccurrence::query()
+        $occurrences = EventOccurrence::query()
             ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-            ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES)
-            ->where(function (Builder $scheduleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                $this->applyTitleSearch($scheduleQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
+            ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+        $this->applyTitleSearch($occurrences, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
 
-                $scheduleQuery->orWhereHas('sessions', function (Builder $sessionQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
-                    $sessionQuery
-                        ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
-                        ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
-                    $this->applyTitleSearch($sessionQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
-                });
-            })
-            ->select('event_id')
-            ->toBase();
-        $occurrenceIds = new PublicSearchIdsSql($matchingOccurrences->toSql(), $matchingOccurrences->getBindings());
+        $occurrenceTable = $occurrences->getModel()->getTable();
+        $sessions = EventSession::query()
+            ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+            ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+        $sessionTable = $sessions->getModel()->getTable();
+        $this->applyTitleSearch($sessions, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
+        $sessions->whereHas('occurrence', function (Builder $occurrence) use ($occurrenceTable, $sessionTable): void {
+            $occurrence
+                ->whereColumn("{$occurrenceTable}.event_id", "{$sessionTable}.event_id")
+                ->whereIn('status', Event::PUBLIC_SCHEDULE_STATUSES)
+                ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
+        });
+
+        $matchingScheduleParents = $occurrences->select('event_id')->toBase()
+            ->unionAll($sessions->select('event_id')->toBase());
+        $occurrenceIds = new PublicSearchIdsSql($matchingScheduleParents->toSql(), $matchingScheduleParents->getBindings());
 
         $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $occurrenceIds, $personIds, $institutionIds, $referenceIds, $includePersons): void {
             $this->applyTitleSearch($nestedQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
