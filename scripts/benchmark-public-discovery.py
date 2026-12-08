@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 import argparse
 import concurrent.futures
+import http.client
 import json
 import math
+import os
 import platform
 import random
 import time
@@ -34,13 +36,13 @@ def request(base_url, case, timeout):
     try:
         req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip", "User-Agent": "Ilmu360DiscoveryBenchmark/1"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
-            status = response.status
             ttfb = (time.perf_counter() - started) * 1000
             size = len(response.read())
+            status = response.status
     except urllib.error.HTTPError as error:
         status = error.code
         error.close()
-    except (OSError, TimeoutError):
+    except (OSError, http.client.HTTPException):
         pass
     elapsed = (time.perf_counter() - started) * 1000
     return {"case": case["id"], "status": status, "elapsed_ms": elapsed, "ttfb_ms": ttfb, "wire_body_bytes": size}
@@ -78,12 +80,13 @@ def main():
     parser.add_argument("--requests-per-case", type=int, default=100)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=15)
+    parser.add_argument("--duration-limit", type=float, default=1500, help="Maximum scheduling duration in seconds, including the first pass; incomplete trials fail")
     args = parser.parse_args()
     base_url = args.base_url.rstrip("/")
     parsed = urllib.parse.urlsplit(base_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path:
         parser.error("base URL must be an HTTP(S) origin without credentials, path, query or fragment")
-    if not 1 <= args.workers <= 64 or not 1 <= args.requests_per_case <= 10000 or not 0 < args.timeout <= 120:
+    if not 1 <= args.workers <= 64 or not 1 <= args.requests_per_case <= 10000 or not 0 < args.timeout <= 120 or not math.isfinite(args.duration_limit) or not 0 < args.duration_limit <= 86400:
         parser.error("invalid benchmark bounds")
     with open(args.fixture_report, encoding="utf-8") as source:
         fixture = json.load(source)
@@ -97,27 +100,57 @@ def main():
     for label, term in (("typo", "magrib"), ("arabic", "تفسير"), ("jawi", "مجليس علمو")):
         cases.append({"id": "majlis-" + label, "path": "/majlis", "query": {"search": term}})
     cases.append({"id": "majlis-page-2", "path": "/majlis", "query": {"page": 2}})
-    # The first pass is explicitly not a cold-cache measurement. The harness does not flush caches.
-    first_pass = [request(base_url, case, args.timeout) for case in cases]
-    workload = cases * args.requests_per_case
-    random.Random(360).shuffle(workload)
+    first_pass = []
+    samples = []
+    deadline = time.monotonic() + args.duration_limit
+    expected = len(cases) * args.requests_per_case
+
+    def checkpoint():
+        report = {
+            "revision": args.revision,
+            "tier": args.tier,
+            "fixture_report": fixture,
+            "client_platform": platform.platform(),
+            "workers": args.workers,
+            "requests_per_case": args.requests_per_case,
+            "duration_limit_seconds": args.duration_limit,
+            "complete": len(first_pass) == len(cases) and len(samples) == expected,
+            "expected_concurrent_requests": expected,
+            "completed_concurrent_requests": len(samples),
+            "missing_concurrent_requests": expected - len(samples),
+            "first_pass": summarize(first_pass),
+            "concurrent": summarize(samples),
+            "limitations": ["HTTP read-only latency, not query or hydration timing", "First pass is not guaranteed cold", "No cache flush or write workload", "Fixture counts supplied by benchmark operator"],
+        }
+        temporary = args.output + ".tmp"
+        with open(temporary, "w", encoding="utf-8") as target:
+            json.dump(report, target, ensure_ascii=False, indent=2)
+            target.write("\n")
+        os.replace(temporary, args.output)
+        return report
+
+    checkpoint()
+    for case in cases:
+        if time.monotonic() >= deadline:
+            break
+        first_pass.append(request(base_url, case, args.timeout))
+        checkpoint()
+
+    rng = random.Random(360)
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as executor:
-        samples = list(executor.map(lambda case: request(base_url, case, args.timeout), workload))
-    report = {
-        "revision": args.revision,
-        "tier": args.tier,
-        "fixture_report": fixture,
-        "client_platform": platform.platform(),
-        "workers": args.workers,
-        "requests_per_case": args.requests_per_case,
-        "first_pass": summarize(first_pass),
-        "concurrent": summarize(samples),
-        "limitations": ["HTTP read-only latency, not query or hydration timing", "No cache flush or write workload", "Fixture counts supplied by benchmark operator"],
-    }
-    with open(args.output, "w", encoding="utf-8") as target:
-        json.dump(report, target, ensure_ascii=False, indent=2)
-        target.write("\n")
-    return int(any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
+        for _ in range(args.requests_per_case):
+            if time.monotonic() >= deadline or len(first_pass) != len(cases):
+                break
+            workload = cases.copy()
+            rng.shuffle(workload)
+            for offset in range(0, len(workload), args.workers):
+                if time.monotonic() >= deadline:
+                    break
+                batch = workload[offset:offset + args.workers]
+                samples.extend(executor.map(lambda case: request(base_url, case, args.timeout), batch))
+                checkpoint()
+    report = checkpoint()
+    return int(not report["complete"] or any(row["errors"] for group in (report["first_pass"], report["concurrent"]) for row in group.values()))
 
 
 if __name__ == "__main__":
