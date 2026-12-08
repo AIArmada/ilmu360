@@ -41,7 +41,8 @@ run_revision() {
         sleep 1
     done
     curl --max-time 5 -fsS "$APP_URL/up" >/dev/null || return 1
-    python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --workers 4 --requests-per-case 100 --timeout 30 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
+    timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
+    printf '%s HTTP exit status: %s\n' "$label" "$status"
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
     mkdir -p "$output/$label-plans"
