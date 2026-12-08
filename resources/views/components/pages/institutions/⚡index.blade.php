@@ -606,11 +606,11 @@ new
                 app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
             } else {
                 app(SubjectFollowCommands::class)->follow(
-                        $subject->morphType,
-                        $subject->id,
-                        (string) $user->getKey(),
-                        ['institution_id' => $subject->id],
-                    );
+                    $subject->morphType,
+                    $subject->id,
+                    (string) $user->getKey(),
+                    ['institution_id' => $subject->id],
+                );
             }
 
             unset($this->institutions, $this->followingCardIds);

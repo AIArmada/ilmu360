@@ -9,9 +9,9 @@ use AIArmada\Events\Features\Search\Models\EventSearchDocument;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
-use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\EventCategoryCatalog;
-use App\Features\Events\Api\EventSearchCache;
+use App\Features\Events\Api\EventDiscoveryReader;
+use App\Features\Events\Api\EventDiscoveryReaders;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\EventCardsQuery;
 use App\Features\Events\Queries\EventCategoryPresenter;
@@ -222,7 +222,9 @@ it('does not expose hidden occurrences in a full public event array', function (
         ->and(json_encode($payload, JSON_THROW_ON_ERROR))->not->toContain((string) $hidden->getKey());
 });
 
-it('does not hydrate private events or hidden schedules from a stale cached default page', function (): void {
+it('does not hydrate private events or hidden schedules from stale discovery hits', function (): void {
+    config()->set('scout.driver', 'database');
+
     $events = Event::factory()->count(3)->create([
         'status' => 'approved',
         'visibility' => 'public',
@@ -230,11 +232,17 @@ it('does not hydrate private events or hidden schedules from a stale cached defa
         'starts_at' => now()->addDay(),
     ]);
     $ids = $events->modelKeys();
+    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch(null, [], 20, 'time');
+    $stale = OwnerContext::withOwner(null, fn () => app(PostgresEventDiscovery::class)->search($criteria));
+    expect(array_column($stale->items, 'id'))->toContain(...$ids);
+
     $events[1]->update(['visibility' => 'private']);
     $events[2]->occurrences()->update(['visibility' => 'private']);
 
-    $this->mock(EventSearchCache::class, function (Mockery\MockInterface $mock) use ($ids): void {
-        $mock->shouldReceive('rememberDefaultSearch')->once()->andReturn(new DefaultEventSearchCacheResult($ids, count($ids)));
+    $reader = Mockery::mock(EventDiscoveryReader::class);
+    $reader->shouldReceive('search')->once()->andReturn($stale);
+    $this->mock(EventDiscoveryReaders::class, function (Mockery\MockInterface $mock) use ($reader): void {
+        $mock->shouldReceive('database')->once()->andReturn($reader);
     });
 
     $page = OwnerContext::withOwner(null, fn () => app(EventSearchService::class)->search());
