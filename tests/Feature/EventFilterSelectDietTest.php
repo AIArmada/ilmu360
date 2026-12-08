@@ -2,28 +2,7 @@
 
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Institutions\Models\Institution;
-use Filament\Forms\Components\Select;
 use Livewire\Livewire;
-
-function dietInstitutionSelectField($component): Select
-{
-    $field = collect($component->instance()->getForm('form')->getFlatFields())
-        ->first(fn (mixed $field): bool => $field instanceof Select && $field->getName() === 'institution_id');
-
-    expect($field)->toBeInstanceOf(Select::class);
-
-    return $field;
-}
-
-function dietAreaSelectField($component, string $name): Select
-{
-    $field = collect($component->instance()->getForm('form')->getFlatFields())
-        ->first(fn (mixed $field): bool => $field instanceof Select && $field->getName() === $name);
-
-    expect($field)->toBeInstanceOf(Select::class);
-
-    return $field;
-}
 
 it('does not preload institution options into the filter HTML', function () {
     $institution = Institution::factory()->create([
@@ -93,45 +72,12 @@ it('drops malformed area assignment filter values', function () {
     $this->get(route('events.index', ['area_assignments' => ['administrative_district' => 'yy']], false))
         ->assertOk();
 
-    $component = Livewire::withQueryParams(['area_assignments' => ['administrative_district' => 'yy']])
-        ->test(Index::class);
-
-    expect($component->get('area_assignments'))->toBe([]);
-});
-
-it('keeps area assignment keys in form state for nested bindings', function () {
-    $expected = [
-        'administrative_division' => null,
-        'postal_locality' => null,
-        'administrative_district' => null,
-        'administrative_subdivision' => null,
-    ];
-
-    $component = Livewire::test(Index::class);
-
-    expect($component->get('filterData.area_assignments'))->toBe($expected);
-
-    $component->set('filterData.country_id', (string) createTestPackageGeography('Negeri Keys '.uniqid())['country']->getKey());
-
-    expect($component->get('filterData.area_assignments'))->toBe($expected);
-});
-
-it('searches institution options asynchronously within the selected scope', function () {
-    $geoA = createTestPackageGeography('Negeri Scope A '.uniqid(), 'District A '.uniqid());
-    $geoB = createTestPackageGeography('Negeri Scope B '.uniqid(), 'District B '.uniqid());
-
-    $match = Institution::factory()->create(['name' => 'Institusi Scope A '.uniqid(), 'status' => 'verified']);
-    syncPrimaryAddressForTest($match, $geoA['address']);
-
-    $other = Institution::factory()->create(['name' => 'Institusi Scope B '.uniqid(), 'status' => 'verified']);
-    syncPrimaryAddressForTest($other, $geoB['address']);
-
-    $component = Livewire::withQueryParams([
+    $results = $this->getJson(route('events.filter-options', [
+        'field' => 'institution_id',
+        'q' => 'Institusi Scope',
         'country_id' => (string) $geoA['country']->getKey(),
         'state_id' => (string) $geoA['state']->getKey(),
-    ])->test(Index::class);
-
-    $results = dietInstitutionSelectField($component)->getSearchResults('Institusi Scope');
+    ]))->assertOk()->json('data');
 
     expect($results)->toHaveKey((string) $match->getKey())
         ->and($results)->not->toHaveKey((string) $other->getKey());
@@ -141,12 +87,12 @@ it('searches district options asynchronously within the selected scope', functio
     $geoA = createTestPackageGeography('Negeri Dist A '.uniqid(), 'Daerah Search A '.uniqid());
     $geoB = createTestPackageGeography('Negeri Dist B '.uniqid(), 'Daerah Search B '.uniqid());
 
-    $component = Livewire::withQueryParams([
+    $results = $this->getJson(route('events.filter-options', [
+        'field' => 'area_assignments.administrative_district',
+        'q' => 'Daerah Search',
         'country_id' => (string) $geoA['country']->getKey(),
         'state_id' => (string) $geoA['state']->getKey(),
-    ])->test(Index::class);
-
-    $results = dietAreaSelectField($component, 'area_assignments.administrative_district')->getSearchResults('Daerah Search');
+    ]))->assertOk()->json('data');
 
     expect($results)->toHaveKey((string) $geoA['district']->getKey())
         ->and($results)->not->toHaveKey((string) $geoB['district']->getKey());
@@ -156,14 +102,23 @@ it('scopes subdivision search to the selected district', function () {
     $geo = createTestPackageGeography('Negeri Sub '.uniqid(), 'Daerah Sub '.uniqid(), 'Mukim Sub A '.uniqid());
     $outside = createTestAddressArea('Mukim Sub B '.uniqid(), 3, parent: $geo['area_tree_root'], country: $geo['country']);
 
-    $component = Livewire::withQueryParams([
+    $results = $this->getJson(route('events.filter-options', [
+        'field' => 'area_assignments.administrative_subdivision',
+        'q' => 'Mukim Sub',
         'country_id' => (string) $geo['country']->getKey(),
         'state_id' => (string) $geo['state']->getKey(),
         'area_assignments' => ['administrative_district' => (string) $geo['district']->getKey()],
-    ])->test(Index::class);
-
-    $results = dietAreaSelectField($component, 'area_assignments.administrative_subdivision')->getSearchResults('Mukim Sub');
+    ]))->assertOk()->json('data');
 
     expect($results)->toHaveKey((string) $geo['subdistrict']->getKey())
         ->and($results)->not->toHaveKey((string) $outside->getKey());
+});
+
+it('rejects malformed lookup scope and does not search short input', function (): void {
+    $this->getJson(route('events.filter-options', ['field' => 'person_ids', 'q' => 'a']))
+        ->assertOk()
+        ->assertJsonCount(0, 'data');
+
+    $this->getJson(route('events.filter-options', ['field' => 'institution_id', 'q' => 'masjid', 'country_id' => 'bad']))
+        ->assertUnprocessable();
 });

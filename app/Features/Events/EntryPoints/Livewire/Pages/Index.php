@@ -13,35 +13,21 @@ use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
 use App\Features\Engagement\Api\EventEngagement;
 use App\Features\Engagement\Api\EventEngagementToggles;
 use App\Features\Events\Api\Enums\EventAgeGroup;
-use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
-use App\Features\Events\Api\EventFormatPresenter;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Events\Support\EventListingFilterState;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Api\InstitutionLookup;
 use App\Features\Persons\Api\PersonLookup;
-use App\Features\Prayer\Api\EventPrayerTime;
 use App\Features\References\Api\ReferenceLookup;
 use App\Models\User;
 use App\Platform\Language\MalaysiaLanguageCatalog;
 use App\Platform\Location\LocationSlugResolver;
 use App\Platform\Location\PublicGeolocationPermission;
-use App\Platform\Ui\Forms\AddressFields;
 use App\Shared\Auth\IntendedRedirect;
 use App\Shared\Cache\SelectionCatalog;
 use App\Shared\Location\VisitorCountryResolving;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TimePicker;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
-use Filament\Schemas\Concerns\RestrictsFileUploadsToSchemaComponents;
-use Filament\Schemas\Schema;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,12 +48,10 @@ use Livewire\WithPagination;
  * @property-read Collection<int, State> $states
  * @property-read array<string, string> $eventCategoryOptions
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 #[Title('Upcoming Events')]
-class Index extends Component implements HasForms
+class Index extends Component
 {
-    use InteractsWithForms;
-    use RestrictsFileUploadsToSchemaComponents;
     use WithPagination;
 
     /**
@@ -458,356 +442,6 @@ class Index extends Component implements HasForms
         return app(PublicGeolocationPermission::class)->isGranted();
     }
 
-    public function form(Schema $schema): Schema
-    {
-        return $schema
-            ->statePath('filterData')
-            ->columns([
-                'default' => 1,
-                'sm' => 2,
-                'lg' => 3,
-            ])
-            ->schema([
-                Section::make(__('Tarikh'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('date_shortcut')
-                            ->label(__('Tarikh'))
-                            ->options([
-                                'all' => __('Semua'),
-                                'today' => __('Hari ini'),
-                                'tomorrow' => __('Esok'),
-                                'this_week' => __('Minggu ini'),
-                                'this_weekend' => __('Hujung minggu'),
-                                'next_week' => __('Minggu depan'),
-                                'this_month' => __('Bulan ini'),
-                                'next_month' => __('Bulan depan'),
-                                'custom' => __('Tentukan tarikh'),
-                            ])
-                            ->default('all')
-                            ->selectablePlaceholder(false)
-                            ->live()
-                            ->afterStateUpdated(function (Set $set, $state): void {
-                                // Any choice other than the custom range clears the
-                                // hidden date pickers so "Semua" is a true no-constraint.
-                                if ($state !== 'custom') {
-                                    $set('starts_after', null);
-                                    $set('starts_before', null);
-                                }
-                            })
-                            ->extraAttributes(['data-signal-control' => 'date_shortcut']),
-
-                        DatePicker::make('starts_after')
-                            ->label(__('Dari'))
-                            ->placeholder(__('Pilih tarikh mula'))
-                            ->native(false)
-                            ->extraAttributes(['data-signal-control' => 'starts_after'])
-                            ->live()
-                            ->visible(fn (Get $get): bool => ($get('date_shortcut') ?? 'all') === 'custom'),
-
-                        DatePicker::make('starts_before')
-                            ->label(__('Hingga'))
-                            ->placeholder(__('Pilih tarikh akhir'))
-                            ->native(false)
-                            ->extraAttributes(['data-signal-control' => 'starts_before'])
-                            ->live()
-                            ->visible(fn (Get $get): bool => ($get('date_shortcut') ?? 'all') === 'custom'),
-                    ]),
-
-                Section::make(__('Format'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('event_format')
-                            ->label(__('Format'))
-                            ->placeholder(__('Semua format'))
-                            ->searchable()
-                            ->preload()
-                            ->multiple()
-                            ->options(EventFormatPresenter::options())
-                            ->extraAttributes(['data-signal-control' => 'event_format'])
-                            ->live(),
-                    ]),
-
-                Section::make(__('Masa'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('time_scope')
-                            ->label(__('Time Scope'))
-                            ->options([
-                                'upcoming' => __('Upcoming'),
-                                'past' => __('Past'),
-                                'all' => __('All Time'),
-                            ])
-                            ->default('upcoming')
-                            ->live(),
-
-                        Select::make('timing_mode')
-                            ->label(__('Timing Mode'))
-                            ->placeholder(__('Any'))
-                            ->options([
-                                TimingMode::Absolute->value => TimingMode::Absolute->label(),
-                                TimingMode::PrayerRelative->value => TimingMode::PrayerRelative->label(),
-                            ])
-                            ->afterStateUpdated(function (mixed $state, Set $set): void {
-                                if ($state !== TimingMode::PrayerRelative->value) {
-                                    $set('prayer_time', []);
-                                }
-
-                                if ($state !== TimingMode::Absolute->value) {
-                                    $set('starts_time_from', null);
-                                    $set('starts_time_until', null);
-                                }
-                            })
-                            ->live(),
-
-                        Select::make('prayer_time')
-                            ->label(__('Prayer Time'))
-                            ->placeholder(__('Any'))
-                            ->multiple()
-                            ->visible(fn (Get $get): bool => $get('timing_mode') === TimingMode::PrayerRelative->value)
-                            ->searchable()
-                            ->options(collect(EventPrayerTime::cases())
-                                ->mapWithKeys(fn (EventPrayerTime $prayerTime): array => [$prayerTime->value => $prayerTime->getLabel()])
-                                ->all()
-                            )
-                            ->live(),
-
-                        TimePicker::make('starts_time_from')
-                            ->label(__('Masa Dari'))
-                            ->helperText(__('Tapis berdasarkan masa mula majlis dari waktu ini.'))
-                            ->placeholder(__('Any'))
-                            ->seconds(false)
-                            ->native(false)
-                            ->visible(fn (Get $get): bool => $get('timing_mode') === TimingMode::Absolute->value)
-                            ->live(),
-
-                        TimePicker::make('starts_time_until')
-                            ->label(__('Masa Hingga'))
-                            ->helperText(__('Tapis berdasarkan masa mula majlis hingga waktu ini.'))
-                            ->placeholder(__('Any'))
-                            ->seconds(false)
-                            ->native(false)
-                            ->visible(fn (Get $get): bool => $get('timing_mode') === TimingMode::Absolute->value)
-                            ->live(),
-                    ]),
-
-                Section::make(__('Lokasi majlis'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('country_id')
-                            ->label(__('Country'))
-                            ->placeholder(__('Any Country'))
-                            ->searchable()
-                            ->preload()
-                            ->options(fn (): array => $this->countries
-                                ->mapWithKeys(fn (AddressCountry $country): array => [(string) $country->getKey() => (string) $country->name])
-                                ->all())
-                            ->extraAttributes(['data-signal-control' => 'country_id'])
-                            ->live(),
-
-                        Select::make('state_id')
-                            ->label($this->stateLabel())
-                            ->placeholder(__('Pilih negeri'))
-                            ->searchable()
-                            ->preload()
-                            ->disabled(fn (): bool => ! filled($this->country_id))
-                            ->visible(fn (): bool => ! filled($this->country_id) || $this->states->isNotEmpty())
-                            ->options(fn (): array => $this->states
-                                ->mapWithKeys(fn (State $state): array => [(string) $state->getKey() => (string) $state->name])
-                                ->all())
-                            ->extraAttributes(['data-signal-control' => 'state_id'])
-                            ->live(),
-
-                        Select::make('area_assignments.administrative_division')
-                            ->label(fn (): string => $this->divisionLabel())
-                            ->placeholder(__('Any Division'))
-                            ->searchable()
-                            ->disabled(fn (): bool => ! filled($this->country_id) && ! filled($this->state_id))
-                            ->visible(fn (): bool => AddressFields::areaOptionsForRole($this->country_id, 'administrative_division', $this->state_id) !== [])
-                            ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
-                                role: 'administrative_division',
-                                countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
-                                stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
-                                search: $search,
-                            ))
-                            ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
-                            ->extraAttributes(['data-signal-control' => 'area_assignments.administrative_division'])
-                            ->live(),
-
-                        Select::make('area_assignments.postal_locality')
-                            ->label(fn (): string => $this->localityLabel())
-                            ->placeholder(__('Any Locality'))
-                            ->searchable()
-                            ->disabled(fn (): bool => ! filled($this->country_id) && ! filled($this->state_id))
-                            ->visible(fn (): bool => AddressFields::areaOptionsForRole($this->country_id, 'postal_locality', $this->state_id) !== [])
-                            ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
-                                role: 'postal_locality',
-                                countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
-                                stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
-                                search: $search,
-                            ))
-                            ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
-                            ->extraAttributes(['data-signal-control' => 'area_assignments.postal_locality'])
-                            ->live(),
-
-                        ...$this->areaSlotSelects(),
-
-                        Select::make('institution_id')
-                            ->label(__('Institution'))
-                            ->placeholder(__('Any Institution'))
-                            ->searchable()
-                            ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchInstitutionOptions(
-                                countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
-                                stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
-                                areaAssignments: EventListingFilterState::normalizeAreaAssignments($get('area_assignments')),
-                                search: $search,
-                            ))
-                            ->getOptionLabelUsing(fn (?string $value): ?string => $this->institutionOptionLabel($value))
-                            ->helperText(__('Pilihan mengikut lokasi yang dipilih.'))
-                            ->live(),
-                    ]),
-
-                Section::make(__('Bahasa'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('language_codes')
-                            ->label(__('Bahasa'))
-                            ->placeholder(__('Pilih bahasa...'))
-                            ->helperText(__('Pilih satu atau lebih bahasa yang digunakan dalam majlis.'))
-                            ->searchable()
-                            ->preload()
-                            ->multiple()
-                            ->options(fn (): array => $this->languageOptions())
-                            ->live(),
-                    ]),
-
-                Section::make(__('Penceramah'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('person_ids')
-                            ->label(__('Penceramah'))
-                            ->placeholder(__('Cari atau pilih penceramah...'))
-                            ->helperText(__('Pilih satu atau lebih penceramah.'))
-                            ->searchable()
-                            ->multiple()
-                            ->getSearchResultsUsing(fn (string $search): array => $this->searchPersonOptions($search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->personOptionLabels(array_values(array_filter($values, is_string(...)))))
-                            ->extraAttributes(['data-signal-control' => 'person_ids'])
-                            ->live(),
-                    ]),
-
-                Section::make(__('Topik & rujukan'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('event_category_ids')
-                            ->label(__('Jenis majlis'))
-                            ->placeholder(__('Semua jenis majlis'))
-                            ->searchable()
-                            ->preload()
-                            ->multiple()
-                            ->options(fn (): array => $this->eventCategoryOptions)
-                            ->extraAttributes(['data-signal-control' => 'event_category_ids'])
-                            ->live(),
-
-                        Select::make('domain_tag_ids')
-                            ->label(__('Topik / bidang'))
-                            ->placeholder(__('Pilih topik…'))
-                            ->searchable()
-                            ->multiple()
-                            ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('domain', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('domain', array_values(array_filter($values, is_string(...)))))
-                            ->live(),
-
-                        Select::make('discipline_tag_ids')
-                            ->label(__('Topik lebih khusus'))
-                            ->placeholder(__('Pilih topik khusus…'))
-                            ->searchable()
-                            ->multiple()
-                            ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('discipline', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('discipline', array_values(array_filter($values, is_string(...)))))
-                            ->live(),
-
-                        Select::make('source_tag_ids')
-                            ->label(__('Sumber Rujukan Utama'))
-                            ->placeholder(__('Pilih sumber...'))
-                            ->searchable()
-                            ->multiple()
-                            ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('source', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('source', array_values(array_filter($values, is_string(...)))))
-                            ->live(),
-
-                        Select::make('issue_tag_ids')
-                            ->label(__('Tema / Isu'))
-                            ->placeholder(__('Pilih atau taip untuk tambah tema...'))
-                            ->searchable()
-                            ->multiple()
-                            ->getSearchResultsUsing(fn (string $search): array => $this->searchTermOptions('issue', $search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->termOptionLabels('issue', array_values(array_filter($values, is_string(...)))))
-                            ->live(),
-
-                        Select::make('reference_ids')
-                            ->label(__('Rujukan Kitab/Buku'))
-                            ->placeholder(__('Cari atau pilih rujukan...'))
-                            ->searchable()
-                            ->multiple()
-                            ->getSearchResultsUsing(fn (string $search): array => $this->searchReferenceOptions($search))
-                            ->getOptionLabelsUsing(fn (array $values): array => $this->referenceOptionLabels(array_values(array_filter($values, is_string(...)))))
-                            ->live(),
-                    ]),
-
-                Section::make(__('Untuk siapa'))
-                    ->extraAttributes(['class' => 'mi-advanced-filter-group'])
-                    ->schema([
-                        Select::make('gender')
-                            ->label(__('Gender'))
-                            ->placeholder(__('Any'))
-                            ->options(collect(EventGenderRestriction::cases())
-                                ->mapWithKeys(fn (EventGenderRestriction $gender): array => [$gender->value => $gender->getLabel()])
-                                ->all()
-                            )
-                            ->live(),
-
-                        Select::make('age_group')
-                            ->label(__('Age Group'))
-                            ->placeholder(__('Any Age Group'))
-                            ->options(collect(EventAgeGroup::cases())
-                                ->mapWithKeys(fn (EventAgeGroup $age): array => [$age->value => $age->getLabel()])
-                                ->all()
-                            )
-                            ->multiple()
-                            ->live()
-                            ->afterStateUpdated(function (mixed $state, Set $set): void {
-                                $ageGroups = EventListingFilterState::normalizeStringArray($state);
-
-                                if (
-                                    in_array(EventAgeGroup::Children->value, $ageGroups, true)
-                                    || in_array(EventAgeGroup::AllAges->value, $ageGroups, true)
-                                ) {
-                                    $set('children_allowed', true);
-                                }
-                            }),
-
-                        Select::make('children_allowed')
-                            ->label(__('Children Allowed'))
-                            ->placeholder(__('Any'))
-                            ->options([
-                                '1' => __('Yes'),
-                                '0' => __('No'),
-                            ])
-                            ->live(),
-
-                        Select::make('is_muslim_only')
-                            ->label(__('Muslim Only'))
-                            ->placeholder(__('Any'))
-                            ->options([
-                                '1' => __('Yes'),
-                                '0' => __('No'),
-                            ])
-                            ->live(),
-                    ]),
-            ]);
-    }
-
     public function updatedFilterData(mixed $value = null, ?string $key = null): void
     {
         $this->filterFormMounted = true;
@@ -833,6 +467,19 @@ class Index extends Component implements HasForms
             if ($slot1 !== null) {
                 $this->filterData['area_assignments'][$slot1] = null;
             }
+        }
+
+        if ($key === 'date_shortcut' && $value !== 'custom') {
+            $this->filterData['starts_after'] = null;
+            $this->filterData['starts_before'] = null;
+        }
+
+        if ($key === 'timing_mode' && $value !== TimingMode::PrayerRelative->value) {
+            $this->filterData['prayer_time'] = [];
+        }
+
+        if ($key === 'age_group' && array_intersect(EventListingFilterState::normalizeStringArray($value), [EventAgeGroup::Children->value, EventAgeGroup::AllAges->value]) !== []) {
+            $this->filterData['children_allowed'] = true;
         }
 
         $normalized = EventListingFilterState::fromControls($this->filterData);
@@ -1129,24 +776,6 @@ class Index extends Component implements HasForms
     }
 
     /**
-     * @param  array<string, string>  $areaAssignments
-     * @return array<string, string>
-     */
-    private function searchInstitutionOptions(
-        ?string $countryId,
-        ?string $stateId,
-        array $areaAssignments,
-        string $search = '',
-    ): array {
-        return app(InstitutionLookup::class)->locationOptions(
-            countryId: $countryId,
-            stateId: $stateId,
-            areaAssignments: $areaAssignments,
-            search: $search,
-        );
-    }
-
-    /**
      * Area roles with filter selects: the fixed division/locality roles plus
      * the country's resolved cascade-slot roles.
      *
@@ -1244,100 +873,25 @@ class Index extends Component implements HasForms
     }
 
     /**
-     * Cascade-slot selects for the selected country. Slots whose role
-     * collides with a fixed field (division) defer to that field.
-     *
-     * @return list<Select>
-     */
-    private function areaSlotSelects(): array
-    {
-        [$slot0, $slot1] = $this->slotRoles();
-
-        $selects = [];
-
-        if ($slot0 !== null && ! in_array($slot0, self::FIXED_AREA_ASSIGNMENT_ROLES, true)) {
-            $selects[] = Select::make("area_assignments.{$slot0}")
-                ->label(fn (): string => $this->districtLabel())
-                ->placeholder(fn (): string => __('All :level', ['level' => $this->districtLabel()]))
-                ->searchable()
-                ->disabled(fn (): bool => ! filled($this->country_id) && ! filled($this->state_id))
-                ->visible(fn (): bool => AddressFields::areaOptionsForRole($this->country_id, $slot0, $this->state_id) !== [])
-                ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
-                    role: $slot0,
-                    countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
-                    stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
-                    search: $search,
-                ))
-                ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
-                ->extraAttributes(['data-signal-control' => "area_assignments.{$slot0}"])
-                ->live();
-        }
-
-        if ($slot1 !== null && ! in_array($slot1, self::FIXED_AREA_ASSIGNMENT_ROLES, true)) {
-            $selects[] = Select::make("area_assignments.{$slot1}")
-                ->label(fn (): string => $this->subdistrictLabel())
-                ->placeholder(fn (): string => __('All :level', ['level' => $this->subdistrictLabel()]))
-                ->searchable()
-                ->disabled(fn (): bool => ! filled($this->country_id) && ! filled($this->state_id))
-                ->visible(fn (): bool => $this->subdivisionSlotOptions() !== [])
-                ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->searchAreaOptions(
-                    role: $slot1,
-                    countryId: EventListingFilterState::normalizeNullableString($get('country_id')),
-                    stateId: EventListingFilterState::normalizeNullableString($get('state_id')),
-                    search: $search,
-                    districtId: EventListingFilterState::normalizeAreaAssignments($get('area_assignments'))[$slot0 ?? ''] ?? null,
-                ))
-                ->getOptionLabelUsing(fn (?string $value): ?string => $this->areaOptionLabel($value))
-                ->extraAttributes(['data-signal-control' => "area_assignments.{$slot1}"])
-                ->live();
-        }
-
-        return $selects;
-    }
-
-    /**
-     * @return array<int|string, string>
-     */
-    private function subdivisionSlotOptions(): array
-    {
-        [, $slot1] = $this->slotRoles();
-
-        if ($slot1 === null) {
-            return [];
-        }
-
-        return $this->searchAreaOptions(
-            role: $slot1,
-            countryId: EventListingFilterState::normalizeNullableString($this->country_id),
-            stateId: EventListingFilterState::normalizeNullableString($this->state_id),
-            districtId: EventListingFilterState::normalizeAreaAssignments($this->area_assignments)[$this->slotRoles()[0] ?? ''] ?? null,
-        );
-    }
-
-    /**
      * @return array<string, string>
      */
-    private function searchAreaOptions(
-        string $role,
-        ?string $countryId,
-        ?string $stateId,
-        string $search = '',
-        ?string $districtId = null,
-    ): array {
-        if (! filled($stateId) && ! filled($countryId)) {
-            return [];
+    public function areaControls(): array
+    {
+        [$slot0, $slot1] = $this->slotRoles();
+        $labels = [
+            'administrative_division' => $this->divisionLabel(),
+            'postal_locality' => $this->localityLabel(),
+        ];
+
+        if ($slot0 !== null && ! array_key_exists($slot0, $labels)) {
+            $labels[$slot0] = $this->districtLabel();
         }
 
-        $slot1 = app(LocationSlugResolver::class)->subdivisionRoleForCountry($countryId);
+        if ($slot1 !== null && ! array_key_exists($slot1, $labels)) {
+            $labels[$slot1] = $this->subdistrictLabel();
+        }
 
-        // The second slot searches under the selected first-slot area,
-        // falling back to the state (or the whole country) so deep areas
-        // stay directly searchable without selecting every parent first.
-        $parentId = $slot1 !== null && $role === $slot1 ? ($districtId ?? $stateId) : $stateId;
-
-        $options = AddressFields::areaOptionsForRole($countryId, $role, $parentId);
-
-        return $this->filterAreaOptions($options, $search);
+        return $labels;
     }
 
     public function areaOptionLabel(?string $value): ?string
@@ -1374,30 +928,6 @@ class Index extends Component implements HasForms
     }
 
     /**
-     * @param  array<int|string, string>  $options
-     * @return array<string, string>
-     */
-    private function filterAreaOptions(array $options, string $search): array
-    {
-        $normalizedSearch = mb_strtolower(trim($search));
-
-        return collect($options)
-            ->when($normalizedSearch !== '', fn (Collection $matches): Collection => $matches
-                ->filter(fn (string $label): bool => str_contains(mb_strtolower($label), $normalizedSearch)))
-            ->take(50)
-            ->mapWithKeys(fn (string $label, int|string $id): array => [(string) $id => $label])
-            ->all();
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function searchPersonOptions(string $search = ''): array
-    {
-        return app(PersonLookup::class)->directoryOptions($search);
-    }
-
-    /**
      * @param  list<string>  $values
      * @return array<string, string>
      */
@@ -1410,22 +940,6 @@ class Index extends Component implements HasForms
         }
 
         return app(PersonLookup::class)->directoryLabels($values);
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function searchTermOptions(string $taxonomyCode, string $search): array
-    {
-        return $this->pluckOptions(
-            EventTerm::query()
-                ->whereIn('event_taxonomy_id', $this->activeTaxonomyIds($taxonomyCode))
-                ->where('is_active', true)
-                ->tap(fn (Builder $query): Builder => $this->applySearchConstraint($query, 'name', $search))
-                ->orderBy('sort_order'),
-            'name',
-            50,
-        );
     }
 
     /**
@@ -1458,14 +972,6 @@ class Index extends Component implements HasForms
             ->where('code', $code)
             ->where('is_active', true)
             ->pluck('id');
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function searchReferenceOptions(string $search): array
-    {
-        return app(ReferenceLookup::class)->searchOptions($search);
     }
 
     /**
@@ -1505,23 +1011,6 @@ class Index extends Component implements HasForms
             ->pluck($labelColumn, 'id')
             ->mapWithKeys(fn (string $label, mixed $id): array => [(string) $id => $label])
             ->all();
-    }
-
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @return Builder<TModel>
-     */
-    private function applySearchConstraint(Builder $query, string $column, string $search): Builder
-    {
-        $normalizedSearch = trim($search);
-
-        if ($normalizedSearch === '') {
-            return $query;
-        }
-
-        return $query->whereLike($column, "%{$normalizedSearch}%");
     }
 
     private function isLocationFilterKey(?string $key): bool

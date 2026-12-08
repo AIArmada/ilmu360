@@ -136,7 +136,7 @@
                                     @endforeach
                                 </select>
                             </div>
-                            {{ $this->form }}
+                            @include('partials.event-filter-controls')
                         @else
                             <div class="flex items-center gap-2 py-4 text-sm font-semibold text-slate-500" role="status">
                                 <svg class="size-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
