@@ -237,3 +237,29 @@ it('keeps event listing revisions in the PostgreSQL transaction and bypasses sha
     expect($cache->version($versionKey))->toBe($initial)
         ->and(Cache::store('array')->get($key.':'.$initial))->toBe('committed');
 });
+
+it('invalidates author-dependent reference generations in the writer transaction and rolls them back', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $author = Person::factory()->create(['status' => 'verified']);
+    Reference::factory()->withAuthors([(string) $author->getKey()])->create(['status' => 'verified']);
+    $searchKey = (string) config('discovery.cache.versions.references_search');
+    $listingKey = (string) config('discovery.cache.versions.references_listing');
+    $searchBefore = $cache->version($searchKey);
+    $listingBefore = $cache->version($listingKey);
+
+    DB::beginTransaction();
+
+    try {
+        $author->update(['status' => 'rejected']);
+
+        expect($cache->version($searchKey))->not->toBe($searchBefore)
+            ->and($cache->version($listingKey))->not->toBe($listingBefore);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($searchKey))->toBe($searchBefore)
+        ->and($cache->version($listingKey))->toBe($listingBefore);
+});
