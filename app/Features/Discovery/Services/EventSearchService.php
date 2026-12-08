@@ -17,17 +17,14 @@ use App\Features\Events\Api\Data\EventDiscoveryPage;
 use App\Features\Events\Api\EventCards;
 use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Api\EventDiscoveryReaders;
-use App\Features\Events\Api\EventSearchCache;
 use App\Shared\Contracts\SearchEngineResolver;
 use Closure;
 use Illuminate\Support\Facades\Log;
-use Throwable;
 
 class EventSearchService implements EventSearchReader
 {
     public function __construct(
         private readonly SearchEngineResolver $engineResolver,
-        private readonly EventSearchCache $eventSearchCache,
         private readonly EventDiscoveryReaders $readers,
         private readonly EventCards $eventCards,
         private readonly EventDiscoveryCriteriaBuilder $criteriaFactory,
@@ -59,10 +56,6 @@ class EventSearchService implements EventSearchReader
         ?int $page = null,
     ): EventSearchSelection {
         $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $lat, $lng, $radiusKm, $page);
-
-        if ($this->usesDefaultSearchCache($criteria)) {
-            return $this->cachedDefaultSearch($criteria);
-        }
 
         if ($lat !== null && $lng !== null) {
             $page = $this->normalizeSearchQuery($criteria->text) === null
@@ -110,80 +103,6 @@ class EventSearchService implements EventSearchReader
             $criteria,
             static fn (EventDiscoveryReader $reader): EventDiscoveryPage => $reader->search($criteria),
             'Typesense search failed, falling back to database',
-        );
-    }
-
-    private function usesDefaultSearchCache(EventDiscoveryCriteria $criteria): bool
-    {
-        if (
-            OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model
-            || $criteria->text !== null
-            || $criteria->latitude !== null
-            || $criteria->longitude !== null
-            || $criteria->perPage < 1
-            || $criteria->sort !== 'time'
-            || $criteria->page !== 1
-        ) {
-            return false;
-        }
-
-        $filters = $criteria->filters;
-        $timeScope = $filters['time_scope'] ?? null;
-
-        if ($timeScope !== null && $timeScope !== 'upcoming') {
-            return false;
-        }
-
-        unset($filters['country_id'], $filters['time_scope']);
-
-        return $filters === [];
-    }
-
-    private function cachedDefaultSearch(EventDiscoveryCriteria $criteria): EventSearchSelection
-    {
-        $scopeKey = sprintf(
-            'country:%s:per:%d',
-            $criteria->countryId ?? 'global',
-            $criteria->perPage,
-        );
-
-        try {
-            $payload = $this->eventSearchCache->rememberDefaultSearch($scopeKey, function () use ($criteria): array {
-                $paginator = $this->performSearch($criteria);
-
-                return [
-                    'ids' => array_map(static fn (EventDiscoveryHit $hit): string => $hit->id, $paginator->items),
-                    'total' => $paginator->total,
-                ];
-            });
-        } catch (Throwable $exception) {
-            Log::warning('Default event search cache failed, using uncached results', [
-                'exception_type' => $exception::class,
-            ]);
-
-            return $this->selection($this->performSearch($criteria));
-        }
-
-        return $this->cachedPage($payload->ids, $payload->total, $criteria->perPage);
-    }
-
-    /**
-     * @param  list<string>  $eventIds
-     */
-    private function cachedPage(array $eventIds, int $total, int $perPage): EventSearchSelection
-    {
-        $lastPage = max(1, (int) ceil($total / max($perPage, 1)));
-
-        return new EventSearchSelection(
-            eventIds: $eventIds,
-            distances: [],
-            total: $total,
-            perPage: $perPage,
-            currentPage: 1,
-            lastPage: $lastPage,
-            from: $eventIds !== [] ? 1 : null,
-            to: $eventIds !== [] ? count($eventIds) : null,
-            hasMorePages: $lastPage > 1,
         );
     }
 

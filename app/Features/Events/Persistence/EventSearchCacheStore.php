@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Features\Events\Persistence;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use App\Features\Events\Api\DefaultEventSearchCacheResult;
 use App\Features\Events\Api\EventSearchCache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
@@ -16,24 +15,6 @@ final readonly class EventSearchCacheStore implements EventSearchCache
     public function __construct(
         private DiscoveryCache $cache,
     ) {}
-
-    /**
-     * @param  Closure(): array{ids: list<string>, total: int}  $resolver
-     */
-    public function rememberDefaultSearch(string $scopeKey, Closure $resolver): DefaultEventSearchCacheResult
-    {
-        /** @var array{ids: list<string>, total: int} $payload */
-        $payload = $this->rememberGlobal(
-            "default_events_search:{$scopeKey}",
-            (int) config('discovery.cache.ttls.default_schedule', 60),
-            $resolver,
-        );
-
-        return new DefaultEventSearchCacheResult(
-            ids: $payload['ids'],
-            total: $payload['total'],
-        );
-    }
 
     /**
      * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int}  $resolver

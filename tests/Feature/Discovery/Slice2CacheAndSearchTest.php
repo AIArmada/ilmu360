@@ -111,9 +111,7 @@ it('does not read or populate global event discovery caches with an active owner
     OwnerContext::withOwner($owner, function () use ($store): void {
         $rows = [['event_id' => 'event', 'occurrence_id' => 'occurrence']];
 
-        expect($store->rememberDefaultSearch('country:global:per:12', fn (): array => ['ids' => ['event'], 'total' => 1])->ids)
-            ->toBe(['event'])
-            ->and($store->rememberDefaultSchedulePage('country:global:per:12', fn (): array => ['rows' => $rows, 'total' => 1, 'valid_until' => null]))
+        expect($store->rememberDefaultSchedulePage('country:global:per:12', fn (): array => ['rows' => $rows, 'total' => 1, 'valid_until' => null]))
             ->toBe(['rows' => $rows, 'total' => 1, 'valid_until' => null])
             ->and($store->rememberHomepageFeatured(fn (): array => ['rows' => $rows, 'valid_until' => null]))
             ->toBe($rows);

@@ -14,6 +14,7 @@ use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Queries\TypesenseEventDiscovery;
+use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
@@ -336,31 +337,20 @@ describe('Event Search Filters', function () {
             ->assertSee('15 minit selepas Isyak');
     });
 
-    it('isolates country-scoped default event search and schedule caches from global keys', function () {
+    it('isolates country-scoped default occurrence schedule cache from global keys', function (): void {
         config()->set('cache.default', 'array');
         app('cache')->setDefaultDriver('array');
         Cache::flush();
 
         $malaysia = ensureMalaysiaCountryForTests();
-
-        Event::factory()->count(3)->create([
-            'status' => 'approved',
-            'visibility' => 'public',
-            'published_at' => now(),
-            'starts_at' => now()->addDay(),
-        ]);
-
-        Livewire::test(Index::class)
-            ->assertSee('Temui majlis ilmu yang');
-
-        app(EventSearchService::class)->search(null, ['country_id' => (string) $malaysia->getKey()], 12, 'time');
+        app(PublicScheduleDiscoveryService::class)->search(null, ['country_id' => (string) $malaysia->getKey()], 12, 'time');
 
         $version = app(DiscoveryCache::class)
             ->version((string) config('discovery.cache.versions.events_schedule'));
 
-        expect(Cache::get("default_events_search:country:global:per:12:{$version}"))
+        expect(Cache::get("default_schedule_page:country:global:per:12:{$version}"))
             ->toBeNull()
-            ->and(Cache::get("default_events_search:country:{$malaysia->getKey()}:per:12:{$version}"))
+            ->and(Cache::get("default_schedule_page:country:{$malaysia->getKey()}:per:12:{$version}"))
             ->toBeArray();
     });
 
@@ -398,27 +388,31 @@ describe('Event Search Filters', function () {
         expect($eventHydrationQueries)->toHaveCount(1);
     });
 
-    it('returns uncached default results when the cache store fails', function () {
+    it('reselects default parent events and exact totals after a temporal boundary without a write', function (): void {
+        $this->freezeTime();
         config()->set('scout.driver', 'database');
+        config()->set('discovery.cache.ttls.default_schedule', 120);
 
         $event = Event::factory()->create([
-            'title' => 'Cache Failure Fallback Event',
+            'title' => 'Soon Ending Parent Event',
             'status' => 'approved',
             'visibility' => 'public',
-            'published_at' => now(),
-            'starts_at' => now()->addDay(),
+            'published_at' => now()->subDay(),
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addSeconds(30),
         ]);
 
-        $cache = Mockery::mock(DiscoveryCache::class);
-        $cache->shouldReceive('remember')
-            ->once()
-            ->andThrow(new RuntimeException('cache unavailable'));
-        app()->instance(DiscoveryCache::class, $cache);
+        $service = app(EventSearchService::class);
+        $first = $service->selectPage(null, [], 12, 'time');
 
-        $results = app(EventSearchService::class)->search(null, [], 12, 'time');
+        expect($first->eventIds)->toContain((string) $event->getKey());
 
-        expect(collect($results->items())->pluck('id')->all())
-            ->toContain($event->id);
+        $this->travel(31)->seconds();
+
+        $second = $service->selectPage(null, [], 12, 'time');
+
+        expect($second->eventIds)->not->toContain((string) $event->getKey())
+            ->and($second->total)->toBe($first->total - 1);
     });
 
     it('returns event cards and immutable Typesense discovery candidates', function () {

@@ -9,11 +9,6 @@ use Closure;
 interface EventSearchCache
 {
     /**
-     * @param  Closure(): array{ids: list<string>, total: int}  $resolver
-     */
-    public function rememberDefaultSearch(string $scopeKey, Closure $resolver): DefaultEventSearchCacheResult;
-
-    /**
      * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int}  $resolver
      * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int}
      */

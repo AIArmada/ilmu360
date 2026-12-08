@@ -41,7 +41,6 @@ function primeMajlisListingCache(): array
 {
     $version = app(DiscoveryCache::class)->version((string) config('discovery.cache.versions.events_schedule'));
     $keys = [
-        "default_events_search:country:global:per:12:{$version}",
         "default_schedule_page:country:global:per:12:{$version}",
         "homepage_featured_occurrences:{$version}",
     ];
