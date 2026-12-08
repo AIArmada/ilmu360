@@ -392,7 +392,6 @@ it('keeps the followed reference scope during typo tolerant search', function ()
         ->assertDontSee('Bulugh al-Maram Other Edition');
 });
 
-
 it('does not match public references through a nonpublic author in direct or fuzzy search', function (): void {
     $author = Person::factory()->create(['name' => 'Zamharir Quthub', 'status' => 'verified']);
 

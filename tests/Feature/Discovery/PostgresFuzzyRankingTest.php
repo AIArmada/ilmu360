@@ -21,7 +21,6 @@ it('keeps event typo matches on word boundaries without admitting unrelated titl
     }
 });
 
-
 it('requires meaningful multiword relevance rather than a shared prefix', function (): void {
     $matcher = app(DatabaseFuzzyMatcher::class);
     $connection = DB::connection();

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /** @implements DirectorySearchAdapter<Person> */
-class PersonSearchService implements PersonSearch, PersonSearchMaintenance, DirectorySearchAdapter
+class PersonSearchService implements DirectorySearchAdapter, PersonSearch, PersonSearchMaintenance
 {
     public function __construct(
         private readonly PersonWorkflow $personWorkflow,
@@ -256,6 +256,7 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance, Dire
         return $this->applyPublicFuzzySearch((clone $query)->select('persons.id'), $normalizedSearch)
             ->pluck('persons.id')
             ->map(static fn (mixed $id): string => (string) $id)
+            ->values()
             ->all();
     }
 

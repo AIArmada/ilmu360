@@ -9,6 +9,7 @@ use App\Features\Persons\Api\PersonLookup;
 use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Models\Reference;
 use App\Features\References\Queries\PublicAuthorIdsPredicate;
+use App\Features\References\Queries\ReferenceRankPredicate;
 use App\Features\References\Support\ReferenceScopedSearch;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DirectorySearchAdapter;
@@ -26,7 +27,7 @@ use Throwable;
  * @implements ReferenceScopedSearch<Reference>
  * @implements DirectorySearchAdapter<Reference>
  */
-class ReferenceSearchService implements \App\Features\References\Api\ReferenceSearch, ReferenceScopedSearch, DirectorySearchAdapter
+class ReferenceSearchService implements \App\Features\References\Api\ReferenceSearch, DirectorySearchAdapter, ReferenceScopedSearch
 {
     private const string PUBLIC_TYPESENSE_FILTER = 'status:=[verified,pending] && published_at:>0';
 
@@ -217,6 +218,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         return $this->applyPublicFuzzySearch((clone $query)->select('references.id'), $normalizedSearch)
             ->pluck('references.id')
             ->map(static fn (mixed $id): string => (string) $id)
+            ->values()
             ->all();
     }
 
@@ -230,7 +232,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
         return $query
             ->reorder()
-            ->where($rank, '>=', $this->fuzzyMatcher->rankThreshold($normalizedSearch))
+            ->whereRaw(new ReferenceRankPredicate($rank), [...$rank->getBindings(), $this->fuzzyMatcher->rankThreshold($normalizedSearch)])
             ->orderByDesc($rank)
             ->orderByRaw('case when lower("references".title) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderBy('references.title')

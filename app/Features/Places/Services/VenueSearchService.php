@@ -12,7 +12,7 @@ use App\Platform\Search\DirectorySearchAdapter;
 use Illuminate\Database\Eloquent\Builder;
 
 /** @implements DirectorySearchAdapter<Venue> */
-class VenueSearchService implements VenueSearch, DirectorySearchAdapter
+class VenueSearchService implements DirectorySearchAdapter, VenueSearch
 {
     public function __construct(
         private readonly VenueSearchCache $cache,
@@ -108,6 +108,7 @@ class VenueSearchService implements VenueSearch, DirectorySearchAdapter
         return $this->applyPublicFuzzySearch((clone $query)->select('venues.id'), $normalizedSearch)
             ->pluck('venues.id')
             ->map(static fn (mixed $id): string => (string) $id)
+            ->values()
             ->all();
     }
 

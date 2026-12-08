@@ -235,6 +235,7 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
         return $this->applyPublicFuzzySearch((clone $query)->select('institutions.id'), $normalizedSearch)
             ->pluck('institutions.id')
             ->map(static fn (mixed $id): string => (string) $id)
+            ->values()
             ->all();
     }
 
