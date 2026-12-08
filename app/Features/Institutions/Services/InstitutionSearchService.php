@@ -7,14 +7,11 @@ namespace App\Features\Institutions\Services;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\InstitutionSearchCache;
 use App\Features\Institutions\Models\Institution;
-use App\Features\Institutions\Models\InstitutionName;
-use App\Features\Institutions\Queries\InstitutionNameOrder;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Discovery\PublicDiscoveryAdapter;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -222,14 +219,10 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     private function publicFuzzySearchIdsFromDatabase(string $normalizedSearch): array
     {
-        $rows = Institution::query()
-            ->whereIn('status', InstitutionStatus::publiclyVisibleValues())
-            ->with('names')
-            ->select(['id', 'name'])
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateFilter($query, $normalizedSearch))
-            ->tap(fn (Builder $query): Builder => $this->applyFuzzyCandidateOrdering($query, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
+        return $this->scopedFuzzySearchIds(
+            Institution::query()->whereIn('status', InstitutionStatus::publiclyVisibleValues()),
+            $normalizedSearch,
+        );
     }
 
     /**
@@ -238,84 +231,29 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     public function scopedFuzzySearchIds(Builder $query, string $normalizedSearch): array
     {
-        $model = $query->getModel();
-
-        $rows = (clone $query)
-            ->reorder()
-            ->select([
-                $model->qualifyColumn($model->getKeyName()),
-                $model->qualifyColumn('name'),
-            ])
-            ->with(['names'])
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateFilter($builder, $normalizedSearch))
-            ->tap(fn (Builder $builder): Builder => $this->applyFuzzyCandidateOrdering($builder, $normalizedSearch));
-
-        return $this->scoreFuzzyCandidates($rows, $normalizedSearch);
-    }
-
-    /**
-     * @param  Builder<Institution>  $query
-     * @return list<string>
-     */
-    private function scoreFuzzyCandidates(Builder $query, string $normalizedSearch): array
-    {
-        $minimumScore = $this->fuzzyMatcher->minimumScore($normalizedSearch);
-        $maximumDistance = $this->fuzzyMatcher->maximumDistance($normalizedSearch);
-
-        return $this->fuzzyMatcher->rankCandidates(
-            $query,
-            min(200, $this->engineResolver->resultLimit()),
-            $minimumScore,
-            fn (EloquentCollection $rows): iterable => $rows->map(function (Institution $institution) use ($normalizedSearch, $maximumDistance): array {
-                $candidates = [
-                    (string) $institution->name,
-                    ...$institution->names->map(static fn (InstitutionName $name): string => (string) $name->full_name)->all(),
-                ];
-
-                return [
-                    'id' => (string) $institution->id,
-                    'score' => $this->fuzzyMatcher->bestScore($normalizedSearch, $candidates, $maximumDistance),
-                ];
-            }),
-        );
+        return $this->applyPublicFuzzySearch((clone $query)->select('institutions.id'), $normalizedSearch)
+            ->pluck('institutions.id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all();
     }
 
     /**
      * @param  Builder<Institution>  $query
      * @return Builder<Institution>
      */
-    private function applyFuzzyCandidateFilter(Builder $query, string $normalizedSearch): Builder
+    public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
-        $threshold = $this->fuzzyMatcher->pgTrgmThreshold();
-
-        return $query->where(function (Builder $candidateQuery) use ($normalizedSearch, $threshold): void {
-            $this->fuzzyMatcher->orWherePgTrgm($candidateQuery, 'institutions.name', $normalizedSearch, $threshold);
-
-            $candidateQuery->orWhereHas('names', function (Builder $nameQuery) use ($normalizedSearch, $threshold): void {
-                $nameQuery->where(function (Builder $innerNameQuery) use ($normalizedSearch, $threshold): void {
-                    $this->fuzzyMatcher->orWherePgTrgm($innerNameQuery, 'full_name', $normalizedSearch, $threshold);
-                });
-            });
-        });
-    }
-
-    /**
-     * @param  Builder<Institution>  $query
-     * @return Builder<Institution>
-     */
-    private function applyFuzzyCandidateOrdering(Builder $query, string $normalizedSearch): Builder
-    {
-        $nameQuery = InstitutionName::query()
-            ->select('full_name')
-            ->whereColumn('institution_id', 'institutions.id')
-            ->where('is_primary', true)
-            ->limit(1);
-
-        $order = new InstitutionNameOrder($nameQuery->toBase());
-        $query->orderBy($order);
-        $query->getQuery()->addBinding($order->bindings($normalizedSearch), 'order');
-
         return $query
+            ->reorder()
+            ->whereRaw(
+                'greatest(strict_word_similarity(?, lower(institutions.name)), (select max(strict_word_similarity(?, lower(institution_names.full_name))) from institution_names where institution_names.institution_id = institutions.id)) >= ?',
+                [$normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->pgTrgmThreshold()],
+            )
+            ->orderByRaw(
+                'greatest(strict_word_similarity(?, lower(institutions.name)), (select max(strict_word_similarity(?, lower(institution_names.full_name))) from institution_names where institution_names.institution_id = institutions.id)) desc',
+                [$normalizedSearch, $normalizedSearch],
+            )
+            ->orderByRaw('case when lower(institutions.name) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderByRaw("length(coalesce(institutions.name, ''))")
             ->orderBy('institutions.name')
             ->orderBy('institutions.id');
