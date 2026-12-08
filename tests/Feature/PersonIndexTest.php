@@ -16,6 +16,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Models\User;
 use App\Platform\Language\Models\Language;
+use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Http\UploadedFile;
@@ -465,7 +466,11 @@ it('resets pagination when filters change and preserves filter query strings', f
         ->assertSee(trans_choice(':count active filter|:count active filters', 1, ['count' => 1]));
 });
 
-it('preserves direct search service relevance order', function () {
+it('preserves direct remote search service relevance order', function () {
+    $engineResolver = Mockery::mock(SearchEngineResolver::class);
+    $engineResolver->shouldReceive('isRemoteEngineAvailable')->andReturnTrue();
+    app()->instance(SearchEngineResolver::class, $engineResolver);
+
     $firstPerson = Person::factory()->create([
         'name' => 'Ranked Search First',
         'status' => 'verified',
@@ -494,7 +499,11 @@ it('preserves direct search service relevance order', function () {
         ]);
 });
 
-it('preserves fuzzy search service relevance order', function () {
+it('preserves fuzzy remote search service relevance order', function () {
+    $engineResolver = Mockery::mock(SearchEngineResolver::class);
+    $engineResolver->shouldReceive('isRemoteEngineAvailable')->andReturnTrue();
+    app()->instance(SearchEngineResolver::class, $engineResolver);
+
     $firstPerson = Person::factory()->create([
         'name' => 'Fuzzy Search First',
         'status' => 'verified',

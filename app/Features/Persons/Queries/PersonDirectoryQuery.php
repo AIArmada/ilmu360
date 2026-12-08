@@ -8,8 +8,8 @@ use AIArmada\Persons\Enums\AssignmentStatus;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
-use Carbon\CarbonImmutable;
 use App\Shared\Contracts\SearchEngineResolver;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -126,7 +126,9 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
-        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly) || !$this->engineResolver->isRemoteEngineAvailable()) {
+        $remoteAvailable = $this->engineResolver->isRemoteEngineAvailable();
+
+        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly) || ! $remoteAvailable) {
             $query = $this->searchService->applyPublicSearch(
                 $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
                 $search,

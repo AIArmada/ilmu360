@@ -336,7 +336,7 @@ it('keeps multi-word search strict to phrase-relevant institutions', function ()
         ->assertDontSee('Pusat Komuniti Besi');
 });
 
-it('paginates direct institution search results without a second count query', function () {
+it('paginates a short direct institution search page without a separate count or window aggregate', function () {
     $institutionName = 'Institution Search '.fake()->unique()->numerify('#####');
     $geo = createTestPackageGeography('Selangor Window', 'Petaling Window', 'Subang Window');
 
@@ -362,10 +362,13 @@ it('paginates direct institution search results without a second count query', f
     ))->toBeEmpty();
 
     $paginatedQueries = $queries->filter(
-        static fn (string $query): bool => str_contains($query, 'count(*) over ()'),
+        static fn (string $query): bool => str_contains($query, 'from "institutions"') && str_contains($query, 'limit 12 offset 0'),
     );
 
     expect($paginatedQueries)->toHaveCount(1)
+        ->and($queries->filter(
+            static fn (string $query): bool => str_contains($query, 'count(*) over ()'),
+        ))->toBeEmpty()
         ->and($queries->filter(
             static fn (string $query): bool => str_contains($query, 'select "institutions"."id" from'),
         ))->toBeEmpty()
@@ -902,7 +905,8 @@ it('shows the nearest upcoming public majlis on state-filtered cards with one ba
 
     $listingSql = (string) $listingQueries->first();
 
-    expect($listingSql)->toContain('count(*) over ()')
+    expect($listingSql)->toContain('limit 12 offset 0')
+        ->and($listingSql)->not->toContain('count(*) over ()')
         ->and($listingSql)->not->toContain('as "next_event_id"')
         ->and($listingSql)->not->toContain('as "next_event_slug"')
         ->and($listingSql)->not->toContain('as "next_event_title"')
