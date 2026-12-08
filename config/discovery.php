@@ -7,6 +7,7 @@ return [
 
     'cache' => [
         'store' => env('DISCOVERY_CACHE_STORE'),
+        'generation_store' => env('DISCOVERY_GENERATION_STORE', 'database'),
         'enabled' => (bool) env('DISCOVERY_CACHE_ENABLED', true),
         'ttls' => [
             'catalog' => 3600,

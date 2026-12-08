@@ -37,7 +37,7 @@ it('uses read-first version lookups with zero writes on warm hits', function ():
     $spyStore->shouldNotReceive('add');
     $spyStore->shouldNotReceive('forever');
 
-    Cache::shouldReceive('store')->once()->andReturn($spyStore);
+    Cache::shouldReceive('store')->once()->with('array')->andReturn($spyStore);
 
     expect($cache->version($key))->toBe($warmVersion);
 });
@@ -85,6 +85,7 @@ it('bypasses caching when DISCOVERY_CACHE_ENABLED is false', function (): void {
 
 it('supports store override, rememberInt, forget, and persistent store memoization reset', function (): void {
     config()->set('discovery.cache.store', 'file');
+    config()->set('discovery.cache.generation_store', 'file');
     $fileStore = Cache::store('file');
     $fileStore->flush();
 
@@ -130,6 +131,7 @@ it('does not memoize versions on ArrayStore so Cache::flush() never leaves stale
 
 it('uses the configured cache store lock and never publishes a competing fill', function (): void {
     config()->set('discovery.cache.store', 'file');
+    config()->set('discovery.cache.generation_store', 'file');
     $store = Cache::store('file');
     $cache = app(DiscoveryCache::class);
     $versionKey = 'test:discovery:lock:'.Str::uuid();
@@ -173,7 +175,8 @@ it('does not publish an in-flight fill after the discovery generation changes', 
 it('bypasses unavailable discovery cache storage without retrying its resolver', function (): void {
     $store = Mockery::mock(RepositoryContract::class);
     $store->shouldReceive('get')->once()->andThrow(new RuntimeException('unavailable'));
-    Cache::shouldReceive('store')->once()->andReturn($store);
+    Cache::shouldReceive('store')->once()->withNoArgs()->andReturn($store);
+    Cache::shouldReceive('store')->once()->with('array')->andReturn($store);
     $calls = 0;
 
     $value = app(DiscoveryCache::class)->remember('test:failure:v', 'test:failure:k', 60, function () use (&$calls): string {
@@ -187,6 +190,7 @@ it('bypasses unavailable discovery cache storage without retrying its resolver',
 
 it('reads the authoritative generation even when the request memo has an older value', function (): void {
     config()->set('discovery.cache.store', 'file');
+    config()->set('discovery.cache.generation_store', 'file');
     $store = Cache::store('file');
     $cache = app(DiscoveryCache::class);
     $versionKey = 'test:discovery:external-bump:'.Str::uuid();
@@ -248,7 +252,7 @@ it('does not claim a generation exists when the store rejects its creation', fun
     $key = 'test:discovery:failed-create';
     $store->shouldReceive('get')->twice()->with($key)->andReturnNull();
     $store->shouldReceive('add')->once()->with($key, Mockery::type('string'))->andReturnFalse();
-    Cache::shouldReceive('store')->once()->andReturn($store);
+    Cache::shouldReceive('store')->once()->with('array')->andReturn($store);
 
     expect(fn (): string => app(DiscoveryCache::class)->version($key))
         ->toThrow(RuntimeException::class, 'Discovery cache generation could not be established.');
@@ -258,8 +262,36 @@ it('does not acknowledge a rejected generation invalidation', function (): void 
     $store = Mockery::mock(RepositoryContract::class);
     $key = 'test:discovery:failed-bump';
     $store->shouldReceive('forever')->once()->with($key, Mockery::type('string'))->andReturnFalse();
-    Cache::shouldReceive('store')->once()->andReturn($store);
+    Cache::shouldReceive('store')->once()->with('array')->andReturn($store);
 
     expect(fn (): string => app(DiscoveryCache::class)->bump($key))
         ->toThrow(RuntimeException::class, 'Discovery cache generation could not be invalidated.');
+});
+
+it('invalidates independently of payload storage availability and never resurrects an old generation', function (): void {
+    config()->set('discovery.cache.store', 'file');
+    $payloads = Cache::store('file');
+    $cache = app(DiscoveryCache::class);
+    $versionKey = 'test:discovery:recovery:v:'.Str::uuid();
+    $key = 'test:discovery:recovery:k:'.Str::uuid();
+    $old = $cache->version($versionKey);
+
+    expect($cache->remember($versionKey, $key, 60, static fn (): string => 'old'))->toBe('old')
+        ->and($payloads->get("{$key}:{$old}"))->toBe('old');
+
+    config()->set('discovery.cache.store', 'unavailable-discovery-store');
+    $current = $cache->bump($versionKey);
+    expect($current)->not->toBe($old)
+        ->and($cache->remember($versionKey, $key, 60, static fn (): string => 'database'))->toBe('database');
+
+    config()->set('discovery.cache.store', 'file');
+
+    try {
+        expect($payloads->get("{$key}:{$old}"))->toBe('old')
+            ->and($cache->remember($versionKey, $key, 60, static fn (): string => 'current'))->toBe('current')
+            ->and($payloads->get("{$key}:{$current}"))->toBe('current');
+    } finally {
+        $payloads->forget("{$key}:{$old}");
+        $payloads->forget("{$key}:{$current}");
+    }
 });

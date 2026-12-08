@@ -31,9 +31,9 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
 
         try {
             $store = $this->store();
-            $version = $store->get(self::VERSION_KEY);
+            $version = $this->cache->existingVersion(self::VERSION_KEY);
 
-            return is_string($version) && $version !== ''
+            return $version !== null
                 && $store->get(self::CACHE_KEY.':'.$version) === true;
         } catch (Throwable) {
             return false;

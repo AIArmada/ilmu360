@@ -26,7 +26,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
     public function version(string $versionKey): string
     {
-        $store = $this->store();
+        $store = $this->generationStore();
         $memoize = $this->shouldMemoize($store);
 
         if ($memoize && isset($this->versionMemo[$versionKey])) {
@@ -34,6 +34,13 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         return $this->readVersion($store, $versionKey, $memoize);
+    }
+
+    public function existingVersion(string $versionKey): ?string
+    {
+        $value = $this->generationStore()->get($versionKey);
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     private function readVersion(Repository $store, string $versionKey, bool $memoize): string
@@ -77,7 +84,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     {
         unset($this->versionMemo[$versionKey]);
 
-        $store = $this->store();
+        $store = $this->generationStore();
         $version = (string) Str::ulid();
 
         if (! $store->forever($versionKey, $version)) {
@@ -99,7 +106,8 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
         try {
             $store = $this->store();
-            $version = $this->readVersion($store, $versionKey, $this->shouldMemoize($store));
+            $generations = $this->generationStore();
+            $version = $this->readVersion($generations, $versionKey, $this->shouldMemoize($generations));
             $cacheKey = "{$key}:{$version}";
             $cached = $store->get($cacheKey);
 
@@ -143,7 +151,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             }
 
             try {
-                if ($expiresAt->isFuture() && $store->get($versionKey) === $version) {
+                if ($expiresAt->isFuture() && $generations->get($versionKey) === $version) {
                     $store->put($cacheKey, $value, $expiresAt);
                 }
             } catch (Throwable $exception) {
@@ -181,7 +189,8 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         $store = $this->store();
-        $version = $this->readVersion($store, $versionKey, $this->shouldMemoize($store));
+        $generations = $this->generationStore();
+        $version = $this->readVersion($generations, $versionKey, $this->shouldMemoize($generations));
         $key .= ':'.$version;
 
         if (! $store instanceof CacheRepository || ! $store->getStore() instanceof LockProvider) {
@@ -198,7 +207,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             $expiresAt = now()->addSeconds($ttl);
             $healthy = $resolver();
 
-            if (! $expiresAt->isFuture() || $store->get($versionKey) !== $version) {
+            if (! $expiresAt->isFuture() || $generations->get($versionKey) !== $version) {
                 return false;
             }
 
@@ -232,6 +241,11 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         return is_string($storeName) && $storeName !== ''
             ? Cache::store($storeName)
             : Cache::store();
+    }
+
+    private function generationStore(): Repository
+    {
+        return Cache::store((string) config('discovery.cache.generation_store', 'database'));
     }
 
     private function shouldMemoize(Repository $store): bool

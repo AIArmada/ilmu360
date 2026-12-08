@@ -10,6 +10,8 @@ interface DiscoveryCache
 {
     public function version(string $versionKey): string;
 
+    public function existingVersion(string $versionKey): ?string;
+
     public function bump(string $versionKey): string;
 
     /**
