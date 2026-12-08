@@ -80,9 +80,10 @@ it('publishes real Redis queue jobs after commit and discards rolled back jobs',
     }
 });
 
-it('invalidates public listing versions only after committed visibility changes', function (): void {
+it('commits public listing generations atomically with visibility changes and rolls them back together', function (): void {
     config()->set('discovery.cache.enabled', true);
     config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.cache.generation_store', 'database');
     $event = Event::factory()->create([
         'status' => 'approved',
         'visibility' => 'public',
@@ -97,7 +98,7 @@ it('invalidates public listing versions only after committed visibility changes'
 
     try {
         $event->update(['visibility' => 'unlisted']);
-        expect($cache->version($versionKey))->toBe($before);
+        expect($cache->version($versionKey))->not->toBe($before);
     } finally {
         DB::rollBack();
     }
@@ -110,7 +111,7 @@ it('invalidates public listing versions only after committed visibility changes'
         $event->update(['visibility' => 'unlisted']);
         $event->update(['title' => 'Updated '.Str::random(10)]);
 
-        expect($cache->version($versionKey))->toBe($before);
+        expect($cache->version($versionKey))->not->toBe($before);
     });
 
     expect($cache->version($versionKey))->not->toBe($before);
