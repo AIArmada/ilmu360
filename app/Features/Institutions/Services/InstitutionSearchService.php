@@ -135,27 +135,23 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return [];
         }
 
-        /** @var list<string> $ids */
-        $ids = $this->cache->rememberPublicSearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'num_typos' => 0,
-                        ]
-                        : [];
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $options = $this->engineResolver->usesTypesense()
+                    ? [
+                        'filter_by' => 'status:=[verified,pending]',
+                        'num_typos' => 0,
+                    ]
+                    : [];
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception);
-                }
+                return $this->searchIdsWithScout($normalizedSearch, $options);
+            } catch (Throwable $exception) {
+                $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception);
             }
+        }
 
-            return $this->publicSearchIdsFromDatabase($normalizedSearch);
-        });
 
-        return $ids;
+        return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
     }
 
     /**
@@ -204,27 +200,23 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return [];
         }
 
-        /** @var list<string> $ids */
-        $ids = $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'prioritize_exact_match' => true,
-                        ]
-                        : [];
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $options = $this->engineResolver->usesTypesense()
+                    ? [
+                        'filter_by' => 'status:=[verified,pending]',
+                        'prioritize_exact_match' => true,
+                    ]
+                    : [];
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception);
-                }
+                return $this->searchIdsWithScout($normalizedSearch, $options);
+            } catch (Throwable $exception) {
+                $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
+        }
 
-            return $this->publicFuzzySearchIdsFromDatabase($normalizedSearch);
-        });
 
-        return $ids;
+        return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
     }
 
     /**

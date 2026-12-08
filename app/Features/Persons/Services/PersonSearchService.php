@@ -156,28 +156,27 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             return [];
         }
 
-        return $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'num_typos' => 0,
-                        ]
-                        : [];
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $options = $this->engineResolver->usesTypesense()
+                    ? [
+                        'filter_by' => 'status:=[verified,pending]',
+                        'num_typos' => 0,
+                    ]
+                    : [];
 
-                    $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
 
-                    if ($scoutIds !== []) {
-                        return $scoutIds;
-                    }
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception);
+                if ($scoutIds !== []) {
+                    return $scoutIds;
                 }
+            } catch (Throwable $exception) {
+                $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception);
             }
+        }
 
-            return $this->publicSearchIdsFromLocalSearch($normalizedSearch);
-        });
+
+        return $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromLocalSearch($normalizedSearch));
     }
 
     /**
@@ -227,22 +226,23 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             return [];
         }
 
-        return $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => 'status:=[verified,pending]',
-                            'prioritize_exact_match' => true,
-                        ]
-                        : [];
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $options = $this->engineResolver->usesTypesense()
+                    ? [
+                        'filter_by' => 'status:=[verified,pending]',
+                        'prioritize_exact_match' => true,
+                    ]
+                    : [];
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
-                }
+                return $this->searchIdsWithScout($normalizedSearch, $options);
+            } catch (Throwable $exception) {
+                $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
             }
+        }
 
+
+        return $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
             $rows = Person::query()
                 ->whereIn('status', ['verified', 'pending'])
                 ->select(['id', 'name', 'middle_name', 'family_name', 'searchable_name'])

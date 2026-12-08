@@ -695,3 +695,28 @@ it('does not send person searches to scout when the discovery database driver ov
     expect($service->publicSearchIds('Local Discovery Override'))->toContain((string) $person->getKey())
         ->and($service->scoutCalls)->toBe(0);
 });
+
+it('never caches remote institution candidate ids or masks them with a local cache hit', function (): void {
+    $search = 'isolated candidate cache';
+    $cache = app(InstitutionSearchCache::class);
+    $cache->bumpPublicSearchVersion();
+    $cache->rememberPublicSearchIds($search, static fn (): array => ['local-direct']);
+    $cache->rememberPublicFuzzySearchIds($search, static fn (): array => ['local-fuzzy']);
+
+    $service = new class($cache, remoteAvailableEngineResolver(), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends InstitutionSearchService
+    {
+        public int $calls = 0;
+
+        protected function searchIdsWithScout(string $search, array $options = []): array
+        {
+            return ['remote-'.(++$this->calls)];
+        }
+    };
+
+    expect($service->publicSearchIds($search))->toBe(['remote-1'])
+        ->and($service->publicSearchIds($search))->toBe(['remote-2'])
+        ->and($service->publicFuzzySearchIds($search))->toBe(['remote-3'])
+        ->and($service->publicFuzzySearchIds($search))->toBe(['remote-4'])
+        ->and($cache->rememberPublicSearchIds($search, static fn (): array => []))->toBe(['local-direct'])
+        ->and($cache->rememberPublicFuzzySearchIds($search, static fn (): array => []))->toBe(['local-fuzzy']);
+});

@@ -116,24 +116,23 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return [];
         }
 
-        return $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
-                            'num_typos' => 0,
-                        ]
-                        : [];
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $options = $this->engineResolver->usesTypesense()
+                    ? [
+                        'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
+                        'num_typos' => 0,
+                    ]
+                    : [];
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception);
-                }
+                return $this->searchIdsWithScout($normalizedSearch, $options);
+            } catch (Throwable $exception) {
+                $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception);
             }
+        }
 
-            return $this->publicSearchIdsFromDatabase($normalizedSearch);
-        });
+
+        return $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
     }
 
     /**
@@ -167,24 +166,23 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return [];
         }
 
-        return $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
-            if ($this->engineResolver->isRemoteEngineAvailable()) {
-                try {
-                    $options = $this->engineResolver->usesTypesense()
-                        ? [
-                            'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
-                            'prioritize_exact_match' => true,
-                        ]
-                        : [];
+        if ($this->engineResolver->isRemoteEngineAvailable()) {
+            try {
+                $options = $this->engineResolver->usesTypesense()
+                    ? [
+                        'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
+                        'prioritize_exact_match' => true,
+                    ]
+                    : [];
 
-                    return $this->searchIdsWithScout($normalizedSearch, $options);
-                } catch (Throwable $exception) {
-                    $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception);
-                }
+                return $this->searchIdsWithScout($normalizedSearch, $options);
+            } catch (Throwable $exception) {
+                $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
+        }
 
-            return $this->publicFuzzySearchIdsFromDatabase($normalizedSearch);
-        });
+
+        return $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
     }
 
     /**
