@@ -18,7 +18,13 @@ sed '/^{\$CADDY_SERVER_SERVER_NAME:/a\    bind 127.0.0.1' "$root/scripts/franken
 grep -q "^    bind 127.0.0.1$" "$output/benchmark-Caddyfile"
 
 server=""
+sampler=""
 cleanup() {
+    if [[ -n "$sampler" ]]; then
+        kill "$sampler" 2>/dev/null || true
+        wait "$sampler" 2>/dev/null || true
+        sampler=""
+    fi
     if [[ -n "$server" ]]; then
         kill -- "-$server" 2>/dev/null || true
         wait "$server" 2>/dev/null || true
@@ -27,10 +33,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
+verify_fixture_author() {
+    test "$(psql -X -At --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -c "select count(*) from persons where slug = 'benchmark-person-1' and status = 'verified'")" = 1
+}
+
+sample_connections() {
+    local destination="$1"
+    printf 'observed_at,connections,active,lock_waits\n' > "$destination"
+    while true; do
+        psql -X -At -F , --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -c "SELECT clock_timestamp(), count(*), count(*) FILTER (WHERE state = 'active'), count(*) FILTER (WHERE wait_event_type = 'Lock') FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()" >> "$destination" || return 1
+        sleep 1
+    done
+}
+
 run_revision() {
     local label="$1" checkout="$2" status=0
     local revision
     revision="$(git -C "$checkout" rev-parse HEAD)"
+    verify_fixture_author || return 1
     docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
     (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
     (
@@ -46,7 +66,14 @@ run_revision() {
         sleep 1
     done
     curl --max-time 5 -fsS "$APP_URL/up" >/dev/null || return 1
+    sample_connections "$output/$label-connections.csv" &
+    sampler=$!
     timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
+    if ! kill -0 "$sampler" 2>/dev/null; then
+        printf '%s connection sampler failed\n' "$label" >&2
+        status=1
+    fi
+    verify_fixture_author || status=1
     printf '%s HTTP exit status: %s\n' "$label" "$status"
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
