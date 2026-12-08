@@ -4,7 +4,7 @@
 @endphp
 <div>
     <label for="{{ $id }}" class="mb-1 block text-xs font-bold text-slate-700">{{ $label }}</label>
-    <select id="{{ $id }}" wire:model.live="filterData.{{ $field }}" data-signal-control="{{ $field }}"
+    <select id="{{ $id }}" @if(in_array($field, ['country_id', 'state_id'], true)) wire:model.live="filterData.{{ $field }}" @else x-model="draft.{{ $field }}" @endif data-signal-control="{{ $field }}"
         @if($multiple) multiple size="4" @endif
         class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:ring-emerald-500">
         @unless($multiple)

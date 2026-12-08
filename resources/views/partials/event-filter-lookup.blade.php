@@ -56,7 +56,12 @@
             if (Object.hasOwn(this.selected, id)) delete next[id];
             else next[id] = label;
             this.selected = next;
-            this.$wire.set(@js('filterData.'.$field), @js($multiple) ? Object.keys(next) : (Object.keys(next)[0] ?? null));
+            const value = @js($multiple) ? Object.keys(next) : (Object.keys(next)[0] ?? null);
+            @if($field === 'institution_id' || str_starts_with($field, 'area_assignments.'))
+                this.$wire.set(@js('filterData.'.$field), value);
+            @else
+                this.draft[@js($field)] = value;
+            @endif
         },
         destroy() {
             ++this.sequence;

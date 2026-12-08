@@ -3,28 +3,31 @@
     $countryOptions = $this->countries->mapWithKeys(fn ($country) => [(string) $country->getKey() => (string) $country->name])->all();
     $stateOptions = $this->states->mapWithKeys(fn ($state) => [(string) $state->getKey() => (string) $state->name])->all();
     $institutionLabel = $this->institutionOptionLabel($this->institution_id);
+    $draft = $this->batchFilterDraft();
+    $draftKey = hash('sha256', json_encode($draft, JSON_THROW_ON_ERROR));
 @endphp
-<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="native-event-filters">
+<div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" data-testid="native-event-filters" wire:key="event-filter-draft-{{ $draftKey }}" x-data="{ draft: @js($draft) }">
     @include('partials.event-filter-select', ['field' => 'date_shortcut', 'label' => __('Tarikh'), 'options' => ['all' => __('Semua'), 'today' => __('Hari ini'), 'tomorrow' => __('Esok'), 'this_week' => __('Minggu ini'), 'this_weekend' => __('Hujung minggu'), 'next_week' => __('Minggu depan'), 'this_month' => __('Bulan ini'), 'next_month' => __('Bulan depan'), 'custom' => __('Tentukan tarikh')]])
-    @if($this->date_shortcut === 'custom')
+    <div class="contents" x-show="draft.date_shortcut === 'custom'" x-cloak>
         @foreach(['starts_after' => __('Dari'), 'starts_before' => __('Hingga')] as $field => $label)
             <label class="block text-xs font-bold text-slate-700">{{ $label }}
-                <input type="date" wire:model.live="filterData.{{ $field }}" class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
+                <input type="date" x-model="draft.{{ $field }}" class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
             </label>
         @endforeach
-    @endif
+    </div>
     @include('partials.event-filter-select', ['field' => 'event_format', 'label' => __('Format'), 'options' => \App\Features\Events\Api\EventFormatPresenter::options(), 'multiple' => true])
     @include('partials.event-filter-select', ['field' => 'time_scope', 'label' => __('Time Scope'), 'options' => ['upcoming' => __('Upcoming'), 'past' => __('Past'), 'all' => __('All Time')]])
     @include('partials.event-filter-select', ['field' => 'timing_mode', 'label' => __('Timing Mode'), 'options' => ['absolute' => \App\Features\Events\Api\Enums\TimingMode::Absolute->label(), 'prayer_relative' => \App\Features\Events\Api\Enums\TimingMode::PrayerRelative->label()]])
-    @if($this->timing_mode === 'prayer_relative')
+    <div class="contents" x-show="draft.timing_mode === 'prayer_relative'" x-cloak>
         @include('partials.event-filter-select', ['field' => 'prayer_time', 'label' => __('Prayer Time'), 'options' => collect(\App\Features\Prayer\Api\EventPrayerTime::cases())->mapWithKeys(fn ($item) => [$item->value => $item->getLabel()])->all(), 'multiple' => true])
-    @elseif($this->timing_mode === 'absolute')
+    </div>
+    <div class="contents" x-show="draft.timing_mode === 'absolute'" x-cloak>
         @foreach(['starts_time_from' => __('Masa Dari'), 'starts_time_until' => __('Masa Hingga')] as $field => $label)
             <label class="block text-xs font-bold text-slate-700">{{ $label }}
                 <input type="time" wire:model.live="filterData.{{ $field }}" class="mt-1 block w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm">
             </label>
         @endforeach
-    @endif
+    </div>
     <h3 class="sm:col-span-2 lg:col-span-3 font-bold text-emerald-950">{{ __('Lokasi majlis') }}</h3>
     @include('partials.event-filter-select', ['field' => 'country_id', 'label' => __('Country'), 'options' => $countryOptions, 'multiple' => false, 'placeholder' => __('Any Country')])
     @if($this->country_id !== null && $stateOptions !== [])
@@ -52,4 +55,11 @@
     @include('partials.event-filter-select', ['field' => 'age_group', 'label' => __('Age Group'), 'options' => collect(\App\Features\Events\Api\Enums\EventAgeGroup::cases())->mapWithKeys(fn ($item) => [$item->value => $item->getLabel()])->all(), 'multiple' => true])
     @include('partials.event-filter-select', ['field' => 'children_allowed', 'label' => __('Children Allowed'), 'options' => ['1' => __('Yes'), '0' => __('No')]])
     @include('partials.event-filter-select', ['field' => 'is_muslim_only', 'label' => __('Muslim Only'), 'options' => ['1' => __('Yes'), '0' => __('No')]])
+    <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
+        <button type="button" data-testid="apply-event-filters" x-on:click="$wire.applyFilterDraft(JSON.parse(JSON.stringify(draft)))"
+            wire:loading.attr="disabled" wire:target="applyFilterDraft"
+            class="rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-900 disabled:opacity-60">
+            {{ __('Apply filters') }}
+        </button>
+    </div>
 </div>

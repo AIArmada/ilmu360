@@ -480,7 +480,7 @@ describe('Event Search Filters', function () {
     it('uses native multi-select language controls with the canonical language labels', function (): void {
         Livewire::test(Index::class)
             ->assertSee('id="event-filter-language_codes"', false)
-            ->assertSee('wire:model.live="filterData.language_codes"', false)
+            ->assertSee('x-model="draft.language_codes"', false)
             ->assertSee('multiple size="4"', false)
             ->assertSee('Bahasa Melayu (BM)')
             ->set('filterData.language_codes', ['ms'])
@@ -522,8 +522,8 @@ describe('Event Search Filters', function () {
             $component->assertSee('id="event-filter-'.$name.'"', false);
         }
 
-        $component->assertSee('wire:model.live="filterData.starts_after"', false)
-            ->assertSee('wire:model.live="filterData.starts_before"', false)
+        $component->assertSee('x-model="draft.starts_after"', false)
+            ->assertSee('x-model="draft.starts_before"', false)
             ->assertDontSee('wire:model.live="filterData.search_include_institutions"', false)
             ->assertDontSee('wire:model.live="filterData.search_include_persons"', false)
             ->assertDontSee('wire:model.live="filterData.search_include_references"', false);
@@ -782,4 +782,18 @@ describe('Event Search Filters', function () {
             ->assertSee('Surau Taman Melawati')
             ->assertSee('Taman Melawati, Selangor');
     });
+});
+
+it('applies a bounded independent facet draft in one server action without overwriting the search', function (): void {
+    Livewire::test(Index::class)
+        ->set('filterData.search', 'Tafsir')
+        ->call('applyFilterDraft', [
+            'search' => 'ignored',
+            'language_codes' => ['ms'],
+            'gender' => 'men_only',
+            'time_scope' => 'past',
+        ])
+        ->assertSet('search', 'Tafsir')
+        ->assertSet('language_codes', ['ms'])
+        ->assertSet('time_scope', 'past');
 });

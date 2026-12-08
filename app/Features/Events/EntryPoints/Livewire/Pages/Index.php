@@ -65,6 +65,14 @@ class Index extends Component
         'postal_locality',
     ];
 
+    private const array BATCH_FILTER_FIELDS = [
+        'date_shortcut', 'starts_after', 'starts_before', 'event_format', 'time_scope',
+        'timing_mode', 'prayer_time', 'starts_time_from', 'starts_time_until',
+        'language_codes', 'person_ids', 'event_category_ids', 'domain_tag_ids',
+        'discipline_tag_ids', 'source_tag_ids', 'issue_tag_ids', 'reference_ids',
+        'gender', 'age_group', 'children_allowed', 'is_muslim_only',
+    ];
+
     #[Url]
     public ?string $search = null;
 
@@ -410,9 +418,61 @@ class Index extends Component
         return app(PublicGeolocationPermission::class)->isGranted();
     }
 
+    /** @return array<string, mixed> */
+    public function batchFilterDraft(): array
+    {
+        $draft = array_intersect_key($this->filterData, array_flip(self::BATCH_FILTER_FIELDS));
+
+        foreach (['children_allowed', 'is_muslim_only'] as $field) {
+            $value = $draft[$field] ?? null;
+            $draft[$field] = $value === null ? '' : ($value ? '1' : '0');
+        }
+
+        return $draft;
+    }
+
+    /** @param array<string, mixed> $draft */
+    public function applyFilterDraft(array $draft): void
+    {
+        $fields = array_intersect_key($draft, array_flip(self::BATCH_FILTER_FIELDS));
+        $rules = [];
+
+        foreach (self::BATCH_FILTER_FIELDS as $field) {
+            if (is_array(EventListingFilterState::defaults()[$field])) {
+                $rules[$field] = ['sometimes', 'array', 'max:50'];
+                $rules[$field.'.*'] = ['string', 'max:100'];
+            } else {
+                $rules[$field] = ['sometimes', 'nullable', 'string', 'max:100'];
+            }
+        }
+
+        $fields = validator($fields, $rules)->validate();
+        $this->filterData = array_replace($this->filterData, $fields);
+
+        if (($this->filterData['date_shortcut'] ?? null) !== 'custom') {
+            $this->filterData['starts_after'] = null;
+            $this->filterData['starts_before'] = null;
+        }
+
+        if (($this->filterData['timing_mode'] ?? null) !== TimingMode::PrayerRelative->value) {
+            $this->filterData['prayer_time'] = [];
+        }
+
+        if (($this->filterData['timing_mode'] ?? null) !== TimingMode::Absolute->value) {
+            $this->filterData['starts_time_from'] = null;
+            $this->filterData['starts_time_until'] = null;
+        }
+
+        if (array_intersect(EventListingFilterState::normalizeStringArray($this->filterData['age_group'] ?? []), [EventAgeGroup::Children->value, EventAgeGroup::AllAges->value]) !== []) {
+            $this->filterData['children_allowed'] = true;
+        }
+
+        $this->updatedFilterData();
+        $this->filterFormVersion++;
+    }
+
     public function updatedFilterData(mixed $value = null, ?string $key = null): void
     {
-
         [$slot0, $slot1] = $this->slotRoles();
 
         if ($key === 'country_id') {
