@@ -19,6 +19,7 @@ use App\Platform\Admin\AdminResourceUrl;
 use App\Platform\Models\SlugOrUuidResolver;
 use App\Shared\Directory\DirectoryOption;
 use App\Shared\Directory\FollowableSubject;
+use App\Shared\Discovery\PublicSearchIdsSql;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -607,9 +608,11 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
         );
     }
 
-    public function publicSearchIds(string $search): array
+    public function publicSearchIdsSql(string $search): PublicSearchIdsSql
     {
-        return $this->search()->publicSearchIds($search);
+        $query = $this->search()->applyPublicSearch(Institution::query()->whereIn('status', InstitutionStatus::publiclyVisibleValues())->select('institutions.id'), $search)->toBase();
+
+        return new PublicSearchIdsSql($query->toSql(), $query->getBindings());
     }
 
     public function institutionMorphType(): string

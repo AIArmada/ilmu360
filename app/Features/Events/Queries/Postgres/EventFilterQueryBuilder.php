@@ -32,6 +32,8 @@ use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Api\ReferenceQueries;
 use App\Platform\Location\SpatialAddressQuery;
+use App\Platform\Search\PublicSearchIdPredicate;
+use App\Shared\Discovery\PublicSearchIdsSql;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -507,12 +509,18 @@ final readonly class EventFilterQueryBuilder
 
         $referenceFilter = $this->resolvedReferenceFilter($filters);
 
-        if ($referenceFilter['ids'] !== []) {
+        if ($referenceFilter['ids'] !== [] || $referenceFilter['author_queries'] !== []) {
             $queryBuilder->whereHas('references', function (Builder $referenceQuery) use ($referenceFilter): void {
                 $this->publicReferenceConstraint->apply($referenceQuery)
-                    ->whereIn('references.id', $referenceFilter['ids']);
+                    ->where(function (Builder $matches) use ($referenceFilter): void {
+                        $matches->whereIn('references.id', $referenceFilter['ids']);
+
+                        foreach ($referenceFilter['author_queries'] as $authorQuery) {
+                            $matches->orWhereRaw(new PublicSearchIdPredicate('references.id', $authorQuery), $authorQuery->bindings);
+                        }
+                    });
             });
-        } elseif ($referenceFilter['has_author_filter'] || $referenceFilter['has_id_filter']) {
+        } elseif ($referenceFilter['has_id_filter']) {
             $queryBuilder->whereRaw('1 = 0');
         }
 
@@ -732,9 +740,9 @@ final readonly class EventFilterQueryBuilder
             static fn (string $token): bool => $token !== ''
         ));
 
-        $personIds = $includePersons ? $this->personLookup->publicSearchIds($normalizedSearch) : [];
-        $institutionIds = $includeInstitutions ? $this->institutionLookup->publicSearchIds($normalizedSearch) : [];
-        $referenceIds = $includeReferences ? $this->referenceQueries->publicSearchIds($normalizedSearch) : [];
+        $personIds = $includePersons ? $this->personLookup->publicSearchIdsSql($normalizedSearch) : null;
+        $institutionIds = $includeInstitutions ? $this->institutionLookup->publicSearchIdsSql($normalizedSearch) : null;
+        $referenceIds = $includeReferences ? $this->referenceQueries->publicSearchIdsSql($normalizedSearch) : null;
 
         $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $personIds, $institutionIds, $referenceIds, $includePersons): void {
             $nestedQuery->where(function (Builder $titleQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens): void {
@@ -790,8 +798,8 @@ final readonly class EventFilterQueryBuilder
                     });
             });
 
-            if ($institutionIds !== []) {
-                $nestedQuery->orWhereIn('events.institution_id', $institutionIds);
+            if ($institutionIds !== null) {
+                $nestedQuery->orWhereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings);
             }
 
             if ($includePersons) {
@@ -804,17 +812,17 @@ final readonly class EventFilterQueryBuilder
                                 ->orWhereLike('searchable_name', "%{$normalizedSearch}%")
                             );
 
-                        if ($personIds !== []) {
-                            $inner->orWhereIn('event_involvements.involveable_id', $personIds);
+                        if ($personIds !== null) {
+                            $inner->orWhereRaw(new PublicSearchIdPredicate('event_involvements.involveable_id', $personIds), $personIds->bindings);
                         }
                     });
                 });
             }
 
-            if ($referenceIds !== []) {
+            if ($referenceIds !== null) {
                 $nestedQuery->orWhereHas('references', function (Builder $referenceQuery) use ($referenceIds): void {
                     $this->publicReferenceConstraint->apply($referenceQuery)
-                        ->whereIn('references.id', $referenceIds);
+                        ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
                 });
             }
         });
@@ -1192,7 +1200,7 @@ final readonly class EventFilterQueryBuilder
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{ids: list<string>, has_author_filter: bool, has_id_filter: bool}
+     * @return array{ids: list<string>, author_queries: list<PublicSearchIdsSql>, has_id_filter: bool}
      */
     private function resolvedReferenceFilter(array $filters): array
     {
@@ -1201,7 +1209,7 @@ final readonly class EventFilterQueryBuilder
         $referenceIds = $referenceIdValues !== []
             ? $this->referenceQueries->expandReferenceIdsForFiltering($referenceIdValues)
             : [];
-        $hasAuthorFilter = false;
+        $authorQueries = [];
 
         foreach ($this->normalizeArrayFilter($filters['reference_author_search'] ?? null) as $authorSearch) {
             if (! is_string($authorSearch) && ! is_numeric($authorSearch)) {
@@ -1214,16 +1222,12 @@ final readonly class EventFilterQueryBuilder
                 continue;
             }
 
-            $hasAuthorFilter = true;
-            $referenceIds = array_values(array_unique([
-                ...$referenceIds,
-                ...$this->referenceQueries->publicSearchIds($authorSearch),
-            ]));
+            $authorQueries[] = $this->referenceQueries->publicSearchIdsSql($authorSearch);
         }
 
         return [
             'ids' => $referenceIds,
-            'has_author_filter' => $hasAuthorFilter,
+            'author_queries' => $authorQueries,
             'has_id_filter' => $hasIdFilter,
         ];
     }
