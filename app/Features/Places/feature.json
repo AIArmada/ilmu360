@@ -9,7 +9,6 @@
     ],
     "table:venues": [
       "App\\Features\\Places\\Actions\\Venues\\ChangeVenueStatusAction",
-      "App\\Features\\Places\\Actions\\Venues\\CreateVenueAction",
       "App\\Features\\Places\\Actions\\Venues\\DeleteVenueAction",
       "App\\Features\\Places\\Actions\\Venues\\GenerateVenueSlugAction",
       "App\\Features\\Places\\Actions\\Venues\\DetachVenueVerifierAction",

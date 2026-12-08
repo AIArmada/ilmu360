@@ -51,8 +51,8 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
         }
 
         return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => array_values(Venue::query()
-            ->active()
-            ->where('status', 'verified')
+            ->publiclyVisible()
+            ->where('venues.status', 'verified')
             ->select('venues.id')
             ->tap(fn (Builder $query): Builder => $this->applyDatabaseSearch($query, $normalizedSearch))
             ->orderBy('venues.name')
@@ -94,7 +94,7 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
         }
 
         return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
-            Venue::query()->active()->where('status', 'verified'),
+            Venue::query()->publiclyVisible()->where('venues.status', 'verified'),
             $normalizedSearch,
         ));
     }

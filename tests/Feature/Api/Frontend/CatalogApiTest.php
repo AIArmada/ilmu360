@@ -116,12 +116,26 @@ it('returns public venue catalog options for active visible venues', function ()
         'status' => 'inactive',
     ]);
 
-    $response = $this->getJson(route('api.client.catalogs.venues'))
-        ->assertOk();
+    Venue::factory()->create([
+        'name' => 'Catalog API Private Verified Venue',
+        'status' => 'verified',
+        'visibility' => 'private',
+    ]);
 
-    expect(collect($response->json('data'))->pluck('label')->all())
-        ->toContain('Catalog API Visible Venue', 'Catalog API Pending Venue')
-        ->not->toContain('Catalog API Rejected Venue', 'Catalog API Inactive Venue');
+    Venue::factory()->create([
+        'name' => 'Catalog API Private Pending Venue',
+        'status' => 'pending',
+        'visibility' => 'private',
+    ]);
+
+    foreach ([[], ['q' => 'Catalog API']] as $criteria) {
+        $response = $this->getJson(route('api.client.catalogs.venues', $criteria))
+            ->assertOk();
+
+        expect(collect($response->json('data'))->pluck('label')->all())
+            ->toContain('Catalog API Visible Venue', 'Catalog API Pending Venue')
+            ->not->toContain('Catalog API Rejected Venue', 'Catalog API Inactive Venue', 'Catalog API Private Verified Venue', 'Catalog API Private Pending Venue');
+    }
 });
 
 it('lists membership claim subjects from the public catalog endpoint', function () {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Features\Places\Actions\Venues\CreateVenueAction;
 use App\Features\Places\Actions\Venues\SaveVenueAction;
 use App\Features\Places\Api\Enums\VenueType;
 use App\Features\Places\Models\Venue;
@@ -224,4 +225,65 @@ it('publishes canonical venue creation through the normal status and discovery l
         ->and($venue->last_state_change_at)->not->toBeNull()
         ->and($cache->version($versionKey))->not->toBe($version)
         ->and($service->publicSearchIds('Zalnuvik Venue'))->toContain((string) $venue->getKey());
+});
+
+it('excludes private venues from browse, direct and fuzzy search even after a public search was cached', function (): void {
+    $public = Venue::factory()->create([
+        'name' => 'Zalnuvik Visibility Public',
+        'venue_type' => VenueType::Dewan,
+        'status' => 'verified',
+        'visibility' => 'public',
+    ]);
+    $private = Venue::factory()->create([
+        'name' => 'Zalnuvik Visibility Private',
+        'venue_type' => VenueType::Dewan,
+        'status' => 'verified',
+        'visibility' => 'private',
+    ]);
+
+    $directory = app(VenueDirectoryQuery::class);
+    $search = app(VenueSearchService::class);
+    $publicId = (string) $public->getKey();
+    $privateId = (string) $private->getKey();
+
+    $browse = $directory->paginate(search: null, countryId: null, stateId: null, venueType: VenueType::Dewan->value, perPage: 50);
+    $direct = $directory->paginate(search: 'Zalnuvik Visibility', countryId: null, stateId: null);
+    $fuzzy = $directory->paginate(search: 'Zalnuvk Visibility', countryId: null, stateId: null);
+
+    expect(collect($browse->items())->pluck('id')->all())->toContain($publicId)->not->toContain($privateId)
+        ->and($direct->total())->toBe(1)
+        ->and(collect($direct->items())->pluck('id')->all())->toBe([$publicId])
+        ->and($fuzzy->total())->toBe(1)
+        ->and(collect($fuzzy->items())->pluck('id')->all())->toBe([$publicId])
+        ->and($search->publicSearchIds('Zalnuvik Visibility'))->toBe([$publicId])
+        ->and($search->publicFuzzySearchIds('Zalnuvik Visibility'))->toBe([$publicId]);
+
+    app(SaveVenueAction::class)->handle(['visibility' => 'private'], $public);
+
+    expect($search->publicSearchIds('Zalnuvik Visibility'))->toBeEmpty()
+        ->and($search->publicFuzzySearchIds('Zalnuvik Visibility'))->toBeEmpty()
+        ->and($directory->paginate(search: 'Zalnuvik Visibility', countryId: null, stateId: null)->total())->toBe(0);
+});
+
+it('uses the canonical status and discovery lifecycle for pending quick-add venues', function (): void {
+    $cache = app(DiscoveryCache::class);
+    $versionKey = (string) config('discovery.cache.versions.venues_search');
+    $version = $cache->version($versionKey);
+
+    $venue = app(CreateVenueAction::class)->handle([
+        'name' => 'Zalnuvik Quick Add Venue',
+        'type' => VenueType::Dewan->value,
+        'address' => [],
+    ]);
+
+    expect($venue->status)->toBe('pending')
+        ->and($venue->visibility)->toBe('public')
+        ->and($venue->last_state_change_at)->not->toBeNull()
+        ->and($venue->verified_at)->toBeNull()
+        ->and($cache->version($versionKey))->not->toBe($version)
+        ->and(app(VenueSearchService::class)->publicSearchIds('Zalnuvik Quick Add Venue'))->toBeEmpty();
+
+    $this->getJson(route('api.client.catalogs.venues', ['q' => 'Zalnuvik Quick Add Venue']))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $venue->getKey());
 });

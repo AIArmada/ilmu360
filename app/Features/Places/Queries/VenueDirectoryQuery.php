@@ -210,8 +210,8 @@ final readonly class VenueDirectoryQuery
         bool $withDistanceProjection = false,
     ): Builder {
         $query = Venue::query()
-            ->active()
-            ->where('status', 'verified');
+            ->publiclyVisible()
+            ->where('venues.status', 'verified');
 
         if ($venueType !== null && $venueType !== '') {
             $query->where('venue_type', $venueType);
