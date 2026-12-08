@@ -1124,6 +1124,7 @@ jobs:
           verify/cli/verify-app doctor
           verify/cli/verify-app http GET /up
           verify/cli/verify-app http GET /majlis
+          node scripts/measure-public-assets.mjs "$VERIFY_APP_URL" "$VERIFY_ARTIFACT_DIR/public-assets.json"
 
       - name: Audit locked frontend dependencies
         run: npm audit

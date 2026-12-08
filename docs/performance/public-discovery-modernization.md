@@ -593,3 +593,7 @@ Run [47937538445](https://github.com/AIArmada/ilmu360/actions/runs/47937538445) 
 ### Wave 2/3 — full-suite regression correction
 
 - [Run 47977753244](https://github.com/AIArmada/ilmu360/actions/runs/47977753244) passed PHPStan, Rector, PostgreSQL/PostGIS seeding, Chromium, Commerce contracts, both real-driver shards and nine standard Pest shards. The remaining shard referenced the deleted parent-cache DTO in a stale-hit hydration test; replaced that mock with a captured authoritative reader page before public revocation, preserving the stale-hit revalidation assertion. Applied the exact remaining institution follow-call indentation reported by verbose Pint. New-head verification required.
+
+### Wave 2 — browser payload evidence harness
+
+- Added a reusable real Chromium public asset measurement script to the existing full-suite runtime verification job. All five directory pages and the homepage are visited in fresh guest contexts with a loopback-only test server; same-origin script/style bytes, gzip equivalents, HTML, inline payloads and Livewire snapshots are recorded separately. Third-party origins/non-GET requests are excluded and enumerated, asset response failures fail the measurement, and results are uploaded in the existing runtime-verification artifact. No benchmark-budget pass is asserted: interaction-time imports, external font/network cost, authenticated navigation and Web Vitals remain independent gates. No test shard or production asset behavior changed.
