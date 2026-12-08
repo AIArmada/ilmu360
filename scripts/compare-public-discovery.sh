@@ -14,8 +14,8 @@ test -f "$output/fixture.json"
 test -x "$root/frankenphp"
 test -x "$baseline/frankenphp"
 cmp "$root/frankenphp" "$baseline/frankenphp"
-sed '/^{\$CADDY_SERVER_SERVER_NAME:/a\    bind 127.0.0.1' "$root/scripts/frankenphp/Caddyfile" > "$output/benchmark-Caddyfile"
-grep -q "^    bind 127.0.0.1$" "$output/benchmark-Caddyfile"
+sed '/^{\$CADDY_SERVER_SERVER_NAME:/a\    bind 127.0.0.1' "$root/scripts/frankenphp/Caddyfile" > "$output/benchmark.Caddyfile"
+grep -q "^    bind 127.0.0.1$" "$output/benchmark.Caddyfile"
 
 server=""
 sampler=""
@@ -55,17 +55,30 @@ run_revision() {
     (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
     (
         cd "$checkout"
-        exec setsid php artisan octane:frankenphp --host=127.0.0.1 --port=8099 --admin-port=8100 --workers=4 --max-requests=500 --caddyfile="$output/benchmark-Caddyfile" --no-interaction
+        if [[ ! -f public/frankenphp-worker.php ]]; then
+            cp vendor/laravel/octane/src/Commands/stubs/frankenphp-worker.php public/frankenphp-worker.php
+        fi
+        export APP_BASE_PATH="$checkout" APP_PUBLIC_PATH="$checkout/public"
+        export LARAVEL_OCTANE=1 MAX_REQUESTS=500 REQUEST_MAX_EXECUTION_TIME=30
+        export CADDY_SERVER_ADMIN_HOST=127.0.0.1 CADDY_SERVER_ADMIN_PORT=8100
+        export CADDY_SERVER_SERVER_NAME=http://127.0.0.1:8099 CADDY_SERVER_WORKER_DIRECTIVE='num 4'
+        exec setsid ./frankenphp run --config "$output/benchmark.Caddyfile" --adapter caddyfile
     ) > "$output/$label-server.log" 2>&1 &
     server=$!
     for _ in $(seq 1 60); do
         if curl --max-time 2 -fsS "$APP_URL/up" >/dev/null; then
             break
         fi
-        kill -0 "$server" || return 1
+        if ! kill -0 "$server" 2>/dev/null; then
+            tail -n 40 "$output/$label-server.log" >&2
+            return 1
+        fi
         sleep 1
     done
-    curl --max-time 5 -fsS "$APP_URL/up" >/dev/null || return 1
+    if ! curl --max-time 5 -fsS "$APP_URL/up" >/dev/null; then
+        tail -n 40 "$output/$label-server.log" >&2
+        return 1
+    fi
     sample_connections "$output/$label-connections.csv" &
     sampler=$!
     timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?

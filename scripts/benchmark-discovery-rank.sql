@@ -107,7 +107,7 @@ ROLLBACK TO SAVEPOINT rank_write_indexed;
 RELEASE SAVEPOINT rank_write_indexed;
 
 \echo Verify filtered keyset traversal over both indexed rank ranges
-DO $
+DO $rank_traversal$
 DECLARE
     domain record;
     pivot text := md5('discovery-rank-experiment');
@@ -165,6 +165,6 @@ BEGIN
         RAISE NOTICE '%: exact filtered traversal of % records', domain.table_name, cardinality(actual);
     END LOOP;
 END
-$;
+$rank_traversal$;
 
 ROLLBACK;
