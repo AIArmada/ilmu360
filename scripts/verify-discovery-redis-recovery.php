@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Shared\Cache\DiscoveryCache;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/../vendor/autoload.php';
 
@@ -27,6 +28,22 @@ switch ($mode) {
 
         if ($cache->remember($versionKey, $key, 600, static fn (): string => 'stale') !== 'stale' || Cache::store('redis')->get($key.':'.$old) !== 'stale') {
             throw new RuntimeException('Redis payload was not populated.');
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $changed = $cache->bump($versionKey);
+
+            if ($changed === $old || $cache->remember($versionKey, $key, 600, static fn (): string => 'uncommitted') !== 'uncommitted' || Cache::store('redis')->has($key.':'.$changed)) {
+                throw new RuntimeException('Uncommitted generation was not isolated.');
+            }
+        } finally {
+            DB::rollBack();
+        }
+
+        if ($cache->version($versionKey) !== $old || $cache->remember($versionKey, $key, 600, static fn (): string => 'unexpected-miss') !== 'stale') {
+            throw new RuntimeException('Rolled-back generation escaped the transaction.');
         }
 
         file_put_contents($state, $old);

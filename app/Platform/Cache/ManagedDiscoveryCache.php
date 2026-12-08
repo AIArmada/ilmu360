@@ -7,6 +7,7 @@ namespace App\Platform\Cache;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\DatabaseStore;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository;
@@ -105,8 +106,20 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
 
         try {
-            $store = $this->store();
             $generations = $this->generationStore();
+            $transactional = $this->generationTransactionOpen($generations);
+        } catch (Throwable $exception) {
+            Log::warning('Discovery generation unavailable', ['exception_type' => $exception::class]);
+
+            return $resolver();
+        }
+
+        if ($transactional) {
+            return $resolver();
+        }
+
+        try {
+            $store = $this->store();
             $version = $this->readVersion($generations, $versionKey, $this->shouldMemoize($generations));
             $cacheKey = "{$key}:{$version}";
             $cached = $store->get($cacheKey);
@@ -188,8 +201,13 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             return false;
         }
 
-        $store = $this->store();
         $generations = $this->generationStore();
+
+        if ($this->generationTransactionOpen($generations)) {
+            return false;
+        }
+
+        $store = $this->store();
         $version = $this->readVersion($generations, $versionKey, $this->shouldMemoize($generations));
         $key .= ':'.$version;
 
@@ -248,12 +266,25 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         return Cache::store((string) config('discovery.cache.generation_store', 'database'));
     }
 
+    private function generationTransactionOpen(Repository $repository): bool
+    {
+        if (! $repository instanceof CacheRepository) {
+            return false;
+        }
+
+        $store = $repository->getStore();
+
+        return $store instanceof DatabaseStore && $store->getConnection()->transactionLevel() > 0;
+    }
+
     private function shouldMemoize(Repository $store): bool
     {
         if (! $store instanceof CacheRepository) {
             return false;
         }
 
-        return ! $store->getStore() instanceof ArrayStore;
+        $backend = $store->getStore();
+
+        return ! $backend instanceof ArrayStore && ! $backend instanceof DatabaseStore;
     }
 }

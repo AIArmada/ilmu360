@@ -108,12 +108,10 @@ final readonly class ApplyEventLifecycleEffectsAction
             return;
         }
 
-        $event->getConnection()->afterCommit(function (): void {
-            $this->publicListingsCache->bustHomepageStats();
-            $this->publicListingsCache->bustMajlisListing();
-            $this->institutionCacheVersion->bump();
-            $this->personCacheVersion->bump();
-        });
+        $this->publicListingsCache->bustHomepageStats();
+        $this->publicListingsCache->bustMajlisListing();
+        $this->institutionCacheVersion->bump();
+        $this->personCacheVersion->bump();
     }
 
     private function affectsPublicListings(Event $event): bool

@@ -22,6 +22,7 @@ use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -204,4 +205,35 @@ it('skips public listing and homepage stats invalidation when updating a non-pub
 
     $publicEvent->update(['description' => 'Public description update']);
     $publicAction->scheduleListingInvalidation($publicEvent, includePrevious: true);
+});
+
+it('keeps event listing revisions in the PostgreSQL transaction and bypasses shared cache fills', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $versionKey = (string) config('discovery.cache.versions.events_schedule');
+    $key = 'test:discovery:transaction:'.Str::uuid();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => EventVisibility::Public,
+        'published_at' => now(),
+    ]);
+    $initial = $cache->version($versionKey);
+    Cache::store('array')->put($key.':'.$initial, 'committed', 60);
+
+    DB::beginTransaction();
+
+    try {
+        $event->update(['title' => 'Uncommitted event title']);
+        $changed = $cache->version($versionKey);
+
+        expect($changed)->not->toBe($initial)
+            ->and($cache->remember($versionKey, $key, 60, static fn (): string => 'uncommitted'))->toBe('uncommitted')
+            ->and(Cache::store('array')->has($key.':'.$changed))->toBeFalse();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($versionKey))->toBe($initial)
+        ->and(Cache::store('array')->get($key.':'.$initial))->toBe('committed');
 });
