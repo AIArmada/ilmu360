@@ -131,7 +131,6 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             }
         }
 
-
         return $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
     }
 
@@ -180,7 +179,6 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
         }
-
 
         return $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
     }

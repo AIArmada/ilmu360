@@ -544,3 +544,8 @@ Run [47937538445](https://github.com/AIArmada/ilmu360/actions/runs/47937538445) 
 ### Wave 3/5 — isolate database cache from remote candidates
 
 - Institution, person and reference direct/fuzzy readers now consult remote availability before entering the existing ID cache. Remote candidates are never published in that cache and a cached PostgreSQL fallback cannot suppress an available remote search. If the remote call fails, the local cache wraps only the authoritative local reader. Regression proves both directions for institution direct/fuzzy. Removed the mixed-engine cache-fill closures; no secondary cache or compatibility layer. Remote readiness, authoritative field-level revalidation and durable invalidation remain open. Repeated remote requests are deliberate until readiness-aware caching can be justified.
+
+### Wave 1 — apply occurrence criteria before fuzzy fallback
+
+- The occurrence paginator now decides whether to use fuzzy fallback from the authoritative filtered occurrence total, not from an additional existence probe on parent events that intentionally excludes occurrence-time constraints. An exact title on an expired occurrence can no longer suppress a valid upcoming typo-tolerant result. Added a regression using the established Melawti/Melawati corpus. Existing direct-result preference and out-of-range-page behavior are preserved. Removed the unnecessary parent existence query.
+- Cleaned spacing in the database-cache isolation slice and preserved short-circuit remote admission for explicitly scoped person search. All changes require new-head CI verification.

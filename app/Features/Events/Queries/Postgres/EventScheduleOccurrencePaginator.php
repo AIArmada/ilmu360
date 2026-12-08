@@ -101,7 +101,7 @@ final readonly class EventScheduleOccurrencePaginator
         $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($normalizedQuery, $parentFilters)->select('events.id');
         $result = $this->paginateMatchingOccurrences($parentEventQuery, $filters, $page, $perPage, $sort, $normalizedQuery, $latitude, $longitude, $radiusKm);
 
-        if ($result['total'] > 0 || $normalizedQuery === null || mb_strlen($normalizedQuery) < 3 || (clone $parentEventQuery)->exists()) {
+        if ($result['total'] > 0 || $normalizedQuery === null || mb_strlen($normalizedQuery) < 3) {
             return $result;
         }
 

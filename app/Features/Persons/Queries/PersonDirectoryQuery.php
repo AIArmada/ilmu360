@@ -126,9 +126,9 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
-        $remoteAvailable = $this->engineResolver->isRemoteEngineAvailable();
+        $requiresLocalSearch = $this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly);
 
-        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly) || ! $remoteAvailable) {
+        if ($requiresLocalSearch || ! $this->engineResolver->isRemoteEngineAvailable()) {
             $query = $this->searchService->applyPublicSearch(
                 $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
                 $search,

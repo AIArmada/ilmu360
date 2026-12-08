@@ -874,3 +874,27 @@ it('records bounded performance metrics without exposing public search terms', f
             && $context['hydrated_count'] === 1
             && $context['zero_results'] === false))->once();
 });
+
+it('does not let an exact parent match outside the occurrence window suppress eligible fuzzy matches', function (): void {
+    Event::factory()->create([
+        'title' => 'Melawti',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDays(3),
+        'starts_at' => now()->subDays(2),
+        'ends_at' => now()->subDay(),
+    ]);
+
+    $upcoming = Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $result = app(EventScheduleReads::class)->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 1, 12);
+
+    expect($result['total'])->toBe(1)
+        ->and(array_column($result['rows'], 'event_id'))->toBe([(string) $upcoming->getKey()]);
+});

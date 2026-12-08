@@ -175,7 +175,6 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
             }
         }
 
-
         return $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromLocalSearch($normalizedSearch));
     }
 
@@ -240,7 +239,6 @@ class PersonSearchService implements PersonSearch, PersonSearchMaintenance
                 $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
             }
         }
-
 
         return $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, function () use ($normalizedSearch): array {
             $rows = Person::query()

@@ -150,7 +150,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             }
         }
 
-
         return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
     }
 
@@ -214,7 +213,6 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
                 $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
         }
-
 
         return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
     }
