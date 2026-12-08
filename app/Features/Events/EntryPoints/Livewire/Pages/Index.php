@@ -266,16 +266,7 @@ class Index extends Component
 
     public int $filterFormVersion = 0;
 
-    /**
-     * Whether the collapsible filter panel is open. Initialized once from
-     * the active-filter state, then entangled with Alpine: panel visibility
-     * must never be derived per-render, or every server update whose count
-     * crosses zero re-initializes Alpine and snaps the panel shut (or pops
-     * it open while typing the first search character).
-     */
     public bool $filtersPanelOpen = false;
-
-    public bool $filterFormMounted = false;
 
     /**
      * Landing preference for the filter panel. Links that already carry a
@@ -320,7 +311,6 @@ class Index extends Component
         $this->filterData['area_assignments'] = $this->withAreaAssignmentDefaults($normalized['area_assignments']);
         $this->filtersPanelOpen = $this->filters_panel === 'open'
             || ($this->filters_panel !== 'closed' && $this->hasActiveFilters());
-        $this->filterFormMounted = $this->filtersPanelOpen;
     }
 
     /**
@@ -415,17 +405,6 @@ class Index extends Component
         return $this->activeFilterCount() > 0;
     }
 
-    public function mountFilterForm(): void
-    {
-        $this->filterFormMounted = true;
-    }
-
-    public function openFiltersPanel(): void
-    {
-        $this->filtersPanelOpen = true;
-        $this->filterFormMounted = true;
-    }
-
     public function showsGeolocationControls(): bool
     {
         return app(PublicGeolocationPermission::class)->isGranted();
@@ -433,7 +412,6 @@ class Index extends Component
 
     public function updatedFilterData(mixed $value = null, ?string $key = null): void
     {
-        $this->filterFormMounted = true;
 
         [$slot0, $slot1] = $this->slotRoles();
 
@@ -545,7 +523,6 @@ class Index extends Component
         $this->filterData = $normalized;
         $this->filterData['area_assignments'] = $this->withAreaAssignmentDefaults($normalized['area_assignments']);
         $this->filterFormVersion++;
-        $this->filterFormMounted = true;
 
         $this->resetPage();
     }

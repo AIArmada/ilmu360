@@ -249,31 +249,22 @@ it('serves public directory pages without lazy-loading violations and within bou
         ->and($guest['/majlis']['queries']->filter(static fn (string $query): bool => str_contains($query, '0 = 1')))->toBeEmpty();
 });
 
-it('keeps the event filter form unmounted while the panel is closed and mounts it on demand', function (): void {
+it('renders bounded filter controls without a server round trip to open the panel', function (): void {
     Livewire::test(Index::class)
         ->assertSet('filtersPanelOpen', false)
-        ->assertSet('filterFormMounted', false)
-        ->assertDontSee('Cari atau pilih penceramah...');
+        ->assertSee('Cari atau pilih penceramah...')
+        ->assertSee('filtersOpen = !filtersOpen', false)
+        ->assertDontSee('mountFilterForm', false);
 
     $this->get('/')->assertOk()->assertSee('data-testid="near-me-button"', false)->assertDontSee('components.event-filters', false);
 
-    Livewire::test(Index::class)
-        ->call('mountFilterForm')
-        ->assertSet('filterFormMounted', true)
-        ->assertSee('Cari atau pilih penceramah...');
-
-    Livewire::test(Index::class)
-        ->call('openFiltersPanel')
-        ->assertSet('filtersPanelOpen', true)
-        ->assertSet('filterFormMounted', true)
-        ->assertSee('Cari atau pilih penceramah...');
-
-    Livewire::test(Index::class, ['filters_panel' => 'open'])
-        ->assertSet('filterFormMounted', true);
+    Livewire::withQueryParams(['filters_panel' => 'open'])
+        ->test(Index::class)
+        ->assertSet('filtersPanelOpen', true);
 
     Livewire::withQueryParams(['gender' => EventGenderRestriction::MenOnly->value])
         ->test(Index::class)
-        ->assertSet('filterFormMounted', true);
+        ->assertSet('filtersPanelOpen', true);
 });
 
 it('pushes majlis occurrence pagination into SQL with independent totals and page-scoped hydration', function (): void {

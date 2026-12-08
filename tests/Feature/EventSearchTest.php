@@ -479,7 +479,6 @@ describe('Event Search Filters', function () {
 
     it('uses native multi-select language controls with the canonical language labels', function (): void {
         Livewire::test(Index::class)
-            ->call('openFiltersPanel')
             ->assertSee('id="event-filter-language_codes"', false)
             ->assertSee('wire:model.live="filterData.language_codes"', false)
             ->assertSee('multiple size="4"', false)
@@ -497,7 +496,6 @@ describe('Event Search Filters', function () {
             ->assertJsonStructure(['data' => [(string) $speaker->getKey(), (string) $other->getKey()]]);
 
         Livewire::test(Index::class)
-            ->call('openFiltersPanel')
             ->assertSee('id="event-filter-person_ids"', false)
             ->set('filterData.person_ids', [(string) $speaker->getKey(), (string) $other->getKey()])
             ->assertSet('person_ids', [(string) $speaker->getKey(), (string) $other->getKey()]);
@@ -510,7 +508,6 @@ describe('Event Search Filters', function () {
             'country_id' => (string) $geo['country']->getKey(),
             'state_id' => (string) $geo['state']->getKey(),
         ])->test(Index::class)
-            ->call('openFiltersPanel')
             ->set('filterData.date_shortcut', 'custom');
 
         foreach ([
@@ -616,7 +613,6 @@ describe('Event Search Filters', function () {
 
     it('renders secondary filters directly in the events index sidebar', function () {
         Livewire::test(Index::class)
-            ->call('openFiltersPanel')
             // The section key is Malay "Penceramah", translated for the English locale.
             ->assertSee('Speaker')
             ->assertSee('Cari atau pilih penceramah...')
@@ -628,7 +624,6 @@ describe('Event Search Filters', function () {
         app(EventTopicSeeder::class)->run();
 
         Livewire::test(Index::class)
-            ->call('openFiltersPanel')
             ->assertSee('id="event-filter-domain_tag_ids"', false)
             ->assertSee('Topic / field')
             ->assertSee('options: {}', false);
