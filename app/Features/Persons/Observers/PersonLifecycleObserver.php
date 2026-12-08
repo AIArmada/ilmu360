@@ -28,6 +28,7 @@ final readonly class PersonLifecycleObserver
     {
         $this->prepareSave->handle($person);
     }
+
     public function updated(Person $person): void
     {
         if ($person->wasChanged(['name', 'middle_name', 'family_name', 'slug', 'status'])) {
