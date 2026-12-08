@@ -44,6 +44,12 @@ run_revision() {
     python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --workers 4 --requests-per-case 100 --timeout 30 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
+    mkdir -p "$output/$label-plans"
+    for scenario in majlis-browse institusi-browse penceramah-browse rujukan-browse tempat-browse majlis-search institusi-search penceramah-search rujukan-search tempat-search majlis-typo majlis-page-2; do
+        docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
+        (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
+        timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$output/$label-plans/$scenario.json" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
+    done
     return "$status"
 }
 
