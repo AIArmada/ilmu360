@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$GITHUB_WORKSPACE"
+baseline="$(dirname "$root")/ilmu360-baseline"
+output="$RUNNER_TEMP/discovery"
+test "$APP_ENV" = testing
+test "$DB_DATABASE" = ilmu360_discovery_benchmark
+test "$PGHOST" = 127.0.0.1
+test "$DB_HOST" = 127.0.0.1
+test "$APP_URL" = http://127.0.0.1:8099
+test -f "$output/fixture.json"
+
+server=""
+cleanup() {
+    if [[ -n "$server" ]]; then
+        kill -- "-$server" 2>/dev/null || true
+        wait "$server" 2>/dev/null || true
+        server=""
+    fi
+}
+trap cleanup EXIT
+
+run_revision() {
+    local label="$1" checkout="$2" status=0
+    local revision
+    revision="$(git -C "$checkout" rev-parse HEAD)"
+    redis-cli -h 127.0.0.1 -n 1 FLUSHDB >/dev/null
+    (cd "$checkout" && php artisan cache:clear --store=database --no-interaction) || return 1
+    (
+        cd "$checkout"
+        exec setsid env PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=127.0.0.1 --port=8099 --no-reload
+    ) > "$output/$label-server.log" 2>&1 &
+    server=$!
+    for _ in $(seq 1 60); do
+        if curl --max-time 2 -fsS "$APP_URL/up" >/dev/null; then
+            break
+        fi
+        kill -0 "$server" || return 1
+        sleep 1
+    done
+    curl --max-time 5 -fsS "$APP_URL/up" >/dev/null || return 1
+    python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --workers 4 --requests-per-case 100 --timeout 30 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
+    psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
+    cleanup
+    return "$status"
+}
+
+baseline_status=0
+candidate_status=0
+run_revision baseline "$baseline" || baseline_status=$?
+cleanup
+run_revision candidate "$root" || candidate_status=$?
+cleanup
+printf '{"baseline_exit":%d,"candidate_exit":%d}\n' "$baseline_status" "$candidate_status" > "$output/result.json"
+test "$baseline_status" -eq 0 && test "$candidate_status" -eq 0

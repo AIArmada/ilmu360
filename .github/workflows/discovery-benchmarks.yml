@@ -1,0 +1,154 @@
+name: Discovery benchmarks
+
+on:
+  pull_request:
+    branches: [main, refactor, develop]
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Discovery comparison (${{ matrix.tier }})
+    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'benchmark-discovery' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [baseline, growth, scale, stress]
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ilmu360_discovery_benchmark
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d ilmu360_discovery_benchmark"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_URL: http://127.0.0.1:8099
+      CHIP_COLLECT_API_KEY: ci-test-key
+      CHIP_COLLECT_BRAND_ID: ci-test-brand
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: ilmu360_discovery_benchmark
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
+      CACHE_STORE: array
+      DISCOVERY_CACHE_STORE: redis
+      DISCOVERY_GENERATION_STORE: database
+      DISCOVERY_SEARCH_DRIVER: database
+      SCOUT_DRIVER: database
+      DISCOVERY_PERFORMANCE_LOGGING: 'true'
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: '4'
+      BASELINE_REVISION: db90f269864c2eb9a2fb134d4e4a82ebe065f5ac
+      TIER: ${{ matrix.tier }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install PostGIS and local clients
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec --user root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+          if ! command -v psql >/dev/null || ! command -v redis-cli >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends postgresql-client redis-tools
+          fi
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Prepare comparison checkouts
+        run: |
+          git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json .github/commerce-revision database/migrations
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          git worktree add --detach "$baseline" "$BASELINE_REVISION"
+          cp -a vendor "$baseline/vendor"
+          (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
+          npm ci
+          npm run build
+
+      - name: Migrate and seed only foundational data
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --class='AIArmada\Addressing\Database\Seeders\AddressingSeeder' --force --no-interaction
+          php artisan db:seed --class='Database\Seeders\AIArmada\FoundationSeeder' --force --no-interaction
+          php artisan db:seed --class='Database\Seeders\LanguageSeeder' --force --no-interaction
+          php artisan discovery:verify-database --no-interaction
+
+      - name: Load exact synthetic tier and record hardware
+        run: |
+          mkdir -p "$RUNNER_TEMP/discovery"
+          python3 - "$RUNNER_TEMP/discovery/environment.json" <<'PY'
+          import json, os, platform, subprocess, sys
+          with open(sys.argv[1], "w") as output:
+              json.dump({
+                  "cpu_count": os.cpu_count(),
+                  "cpu": subprocess.check_output(["lscpu"], text=True),
+                  "memory": subprocess.check_output(["free", "-b"], text=True),
+                  "disk": subprocess.check_output(["df", "-h"], text=True),
+                  "platform": platform.platform(),
+                  "php": subprocess.check_output(["php", "-v"], text=True),
+                  "app_server": "PHP CLI development server, four workers; not Octane",
+                  "cache": "isolated Redis payloads; baseline uses existing generation behavior; candidate PostgreSQL generations",
+                  "workload": "read-only HTTP GET, four client workers, no write load, initial pass not guaranteed cold"
+              }, output, indent=2)
+          PY
+          python3 scripts/seed-public-discovery.py --tier "$TIER" --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/discovery/environment.json" --output "$RUNNER_TEMP/discovery/fixture.json" --confirm-disposable-environment
+          psql -X -d "$DB_DATABASE" -c 'SELECT pg_database_size(current_database()) AS database_bytes' > "$RUNNER_TEMP/discovery/database-size.txt"
+
+      - name: Compare baseline and candidate on the same database
+        run: bash scripts/compare-public-discovery.sh
+
+      - name: Upload comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: discovery-comparison-${{ matrix.tier }}
+          path: ${{ runner.temp }}/discovery/
+          if-no-files-found: warn
+          retention-days: 90
