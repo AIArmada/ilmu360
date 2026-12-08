@@ -26,15 +26,6 @@ new #[Layout('layouts.public')] #[Title('Institutions - ilmu360°')] class exten
 {
     use WithPagination;
 
-    private bool $defaultCountrySlugResolved = false;
-
-    private ?string $resolvedDefaultCountrySlug = null;
-
-    /**
-     * @var array{country_id: ?string, state_id: ?string, city_id: ?string, locality_id: ?string, area_ids: array<string, ?string>}|null
-     */
-    private ?array $memoizedLocationIds = null;
-
     #[Url]
     public ?string $search = null;
 
@@ -65,6 +56,15 @@ new #[Layout('layouts.public')] #[Title('Institutions - ilmu360°')] class exten
      */
     #[Url]
     public array $areas = [];
+
+    private bool $defaultCountrySlugResolved = false;
+
+    private ?string $resolvedDefaultCountrySlug = null;
+
+    /**
+     * @var array{country_id: ?string, state_id: ?string, city_id: ?string, locality_id: ?string, area_ids: array<string, ?string>}|null
+     */
+    private ?array $memoizedLocationIds = null;
 
     public function mount(): void
     {

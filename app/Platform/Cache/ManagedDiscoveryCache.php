@@ -160,7 +160,11 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         }
     }
 
-    /** @param (Closure(mixed): ?int)|null $validUntil */
+    /**
+     * @template TValue
+     * @param TValue $value
+     * @param (Closure(TValue): ?int)|null $validUntil
+     */
     private function isTemporallyValid(mixed $value, ?Closure $validUntil): bool
     {
         $boundary = $validUntil !== null ? $validUntil($value) : null;

@@ -104,7 +104,6 @@ it('rejects an over-budget Typesense candidate set before requesting more pages'
                 'hits' => [['document' => ['id' => 'a']], ['document' => ['id' => 'b']]],
             ];
         });
-    })->toThrow(RuntimeException::class, 'Typesense candidate page budget exceeded.');
-
-    expect($calls)->toBe(1);
+    })->toThrow(RuntimeException::class, 'Typesense candidate page budget exceeded.')
+        ->and($calls)->toBe(1);
 });
