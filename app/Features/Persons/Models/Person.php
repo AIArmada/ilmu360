@@ -28,6 +28,7 @@ use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
+use App\Platform\Search\DirectoryRotation;
 use App\Shared\Auditing\RecordsCustomAuditDifferences;
 use App\Shared\Auditing\RecordsCustomAuditEvents;
 use App\Shared\Cache\DiscoveryCache;
@@ -35,7 +36,6 @@ use App\Shared\Contracts\HasAddressRelatedEvents;
 use App\Shared\Contracts\PublicSearchIndexable;
 use BackedEnum;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterface;
 use Database\Factories\PersonFactory;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -720,59 +720,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
     #[Scope]
     protected function publicDirectoryOrder(Builder $query, ?string $sessionSeed = null): void
     {
-        $offset = self::publicDirectoryOrderOffset($sessionSeed ?? self::publicDirectorySessionSeed());
-        $idExpression = "replace(cast(persons.id as text), '-', '')";
-
-        $query->orderByRaw("substr({$idExpression}, ?, 32)", [$offset])
-            ->orderByRaw($idExpression.' asc');
-    }
-
-    public static function publicDirectoryOrderOffset(?string $sessionSeed = null, ?CarbonInterface $at = null): int
-    {
-        if (is_string($sessionSeed) && $sessionSeed !== '') {
-            return (abs(crc32($sessionSeed)) % 24) + 1;
-        }
-
-        return (((int) ($at ?? now())->format('z')) % 24) + 1;
-    }
-
-    /**
-     * @return array{primary: string, secondary: string}
-     */
-    public static function publicDirectorySortParts(string $personId, ?string $sessionSeed = null, ?CarbonInterface $at = null): array
-    {
-        $normalizedId = str_replace('-', '', $personId);
-        $offset = self::publicDirectoryOrderOffset($sessionSeed, $at);
-
-        return [
-            'primary' => substr($normalizedId, $offset - 1),
-            'secondary' => $normalizedId,
-        ];
-    }
-
-    public static function publicDirectorySessionSeed(): ?string
-    {
-        if (! app()->bound('request')) {
-            return null;
-        }
-
-        $request = request();
-
-        if (! $request->hasSession()) {
-            return null;
-        }
-
-        $session = $request->session();
-        $seed = $session->get(self::PUBLIC_DIRECTORY_SESSION_KEY);
-
-        if (is_string($seed) && $seed !== '') {
-            return $seed;
-        }
-
-        $seed = (string) Str::uuid();
-        $session->put(self::PUBLIC_DIRECTORY_SESSION_KEY, $seed);
-
-        return $seed;
+        DirectoryRotation::apply($query, $sessionSeed ?? DirectoryRotation::sessionSeed(self::PUBLIC_DIRECTORY_SESSION_KEY));
     }
 
     /**

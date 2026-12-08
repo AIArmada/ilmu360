@@ -18,6 +18,7 @@ use App\Features\References\Models\Reference;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Models\User;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
@@ -598,17 +599,14 @@ it('uses the same stable public directory ordering in the frontend person api', 
 
     $expectedOrder = [$firstPerson->id, $secondPerson->id];
 
-    usort($expectedOrder, static function (string $left, string $right): int {
-        $leftParts = Person::publicDirectorySortParts($left);
-        $rightParts = Person::publicDirectorySortParts($right);
+    $pivot = DirectoryRotation::pivot();
+    usort($expectedOrder, static function (string $left, string $right) use ($pivot): int {
+        $leftRank = md5($left);
+        $rightRank = md5($right);
 
-        $primaryComparison = $leftParts['primary'] <=> $rightParts['primary'];
-
-        if ($primaryComparison !== 0) {
-            return $primaryComparison;
-        }
-
-        return $leftParts['secondary'] <=> $rightParts['secondary'];
+        return ((strcmp($leftRank, $pivot) < 0) <=> (strcmp($rightRank, $pivot) < 0))
+            ?: strcmp($leftRank, $rightRank)
+            ?: strcmp($left, $right);
     });
 
     expect(collect($response->json('data'))
@@ -619,39 +617,13 @@ it('uses the same stable public directory ordering in the frontend person api', 
 });
 
 it('uses an explicit mobile directory seed for person ordering', function () {
-    $seedPairs = collect(['mobile-seed-a', 'mobile-seed-b', 'mobile-seed-c', 'mobile-seed-d'])
-        ->crossJoin(['mobile-seed-a', 'mobile-seed-b', 'mobile-seed-c', 'mobile-seed-d'])
-        ->first(fn (array $pair): bool => $pair[0] !== $pair[1]
-            && Person::publicDirectoryOrderOffset($pair[0]) !== Person::publicDirectoryOrderOffset($pair[1]));
-
-    expect($seedPairs)->not->toBeNull();
-
-    [$firstSeed, $secondSeed] = $seedPairs;
-
-    $firstOffset = Person::publicDirectoryOrderOffset($firstSeed);
-    $secondOffset = Person::publicDirectoryOrderOffset($secondSeed);
-
-    $personId = static function (string $firstChar, string $secondChar) use ($firstOffset, $secondOffset): string {
-        $characters = array_fill(0, 32, '0');
-        $characters[$firstOffset - 1] = $firstChar;
-        $characters[$secondOffset - 1] = $secondChar;
-        $normalized = implode('', $characters);
-
-        return sprintf(
-            '%s-%s-%s-%s-%s',
-            substr($normalized, 0, 8),
-            substr($normalized, 8, 4),
-            substr($normalized, 12, 4),
-            substr($normalized, 16, 4),
-            substr($normalized, 20, 12),
-        );
-    };
-
+    $firstSeed = 'mobile-seed-a';
+    $secondSeed = 'mobile-seed-b';
     $persons = collect([
-        ['id' => $personId('f', '0'), 'name' => 'Person Seed A'],
-        ['id' => $personId('0', 'f'), 'name' => 'Person Seed B'],
-        ['id' => $personId('8', '1'), 'name' => 'Person Seed C'],
-        ['id' => $personId('1', '8'), 'name' => 'Person Seed D'],
+        ['id' => '019a0000-0000-7000-8000-000000000001', 'name' => 'Person Seed A'],
+        ['id' => '019a0000-0000-7000-8000-000000000002', 'name' => 'Person Seed B'],
+        ['id' => '019a0000-0000-7000-8000-000000000003', 'name' => 'Person Seed C'],
+        ['id' => '019a0000-0000-7000-8000-000000000004', 'name' => 'Person Seed D'],
     ])->map(fn (array $attributes) => Person::factory()->create([
         ...$attributes,
         'status' => 'verified',
@@ -668,34 +640,8 @@ it('uses an explicit mobile directory seed for person ordering', function () {
     ]))->assertOk();
 
     $personIds = $persons->pluck('id')->all();
-    $expectedFirstOrder = $personIds;
-    $expectedSecondOrder = $personIds;
-
-    usort($expectedFirstOrder, static function (string $left, string $right) use ($firstSeed): int {
-        $leftParts = Person::publicDirectorySortParts($left, $firstSeed);
-        $rightParts = Person::publicDirectorySortParts($right, $firstSeed);
-
-        $primaryComparison = $leftParts['primary'] <=> $rightParts['primary'];
-
-        if ($primaryComparison !== 0) {
-            return $primaryComparison;
-        }
-
-        return $leftParts['secondary'] <=> $rightParts['secondary'];
-    });
-
-    usort($expectedSecondOrder, static function (string $left, string $right) use ($secondSeed): int {
-        $leftParts = Person::publicDirectorySortParts($left, $secondSeed);
-        $rightParts = Person::publicDirectorySortParts($right, $secondSeed);
-
-        $primaryComparison = $leftParts['primary'] <=> $rightParts['primary'];
-
-        if ($primaryComparison !== 0) {
-            return $primaryComparison;
-        }
-
-        return $leftParts['secondary'] <=> $rightParts['secondary'];
-    });
+    $expectedFirstOrder = [$personIds[1], $personIds[3], $personIds[0], $personIds[2]];
+    $expectedSecondOrder = [$personIds[3], $personIds[0], $personIds[2], $personIds[1]];
 
     expect(collect($firstResponse->json('data'))->pluck('id')->intersect($personIds)->values()->all())
         ->toBe($expectedFirstOrder)

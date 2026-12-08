@@ -289,31 +289,17 @@ it('redirects guests to login when trying to follow from a directory card', func
 });
 
 it('uses a stable random person order instead of alphabetical sorting', function () {
-    $directoryOffset = Person::publicDirectoryOrderOffset();
-    $personId = static function (string $sortCharacter, string $tailCharacter) use ($directoryOffset): string {
-        $characters = array_fill(0, 32, '0');
-        $characters[$directoryOffset - 1] = $sortCharacter;
-        $characters[31] = $tailCharacter;
-        $normalized = implode('', $characters);
-
-        return sprintf(
-            '%s-%s-%s-%s-%s',
-            substr($normalized, 0, 8),
-            substr($normalized, 8, 4),
-            substr($normalized, 12, 4),
-            substr($normalized, 16, 4),
-            substr($normalized, 20, 12),
-        );
-    };
+    $this->travelTo('2026-12-08 10:00:00');
+    session([Person::PUBLIC_DIRECTORY_SESSION_KEY => 'mobile-seed-a']);
 
     $firstAlphabetical = Person::factory()->create([
-        'id' => $personId('f', '1'),
+        'id' => '019a0000-0000-7000-8000-000000000001',
         'name' => 'Adam Penceramah Rawak',
         'status' => 'verified',
     ]);
 
     $secondAlphabetical = Person::factory()->create([
-        'id' => $personId('0', '2'),
+        'id' => '019a0000-0000-7000-8000-000000000002',
         'name' => 'Zaid Penceramah Rawak',
         'status' => 'verified',
     ]);
