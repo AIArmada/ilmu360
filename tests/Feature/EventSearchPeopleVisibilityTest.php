@@ -514,11 +514,11 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDay(),
         ]);
 
-        $fieldNames = collect(Livewire::test(Index::class)->instance()->getForm('form')->getFlatFields())
-            ->map(fn (mixed $field): string => $field->getName())
-            ->all();
-
-        expect($fieldNames)->not->toContain('has_event_url', 'has_live_url', 'has_end_time');
+        Livewire::test(Index::class)
+            ->call('openFiltersPanel')
+            ->assertDontSee('wire:model.live="filterData.has_event_url"', false)
+            ->assertDontSee('wire:model.live="filterData.has_live_url"', false)
+            ->assertDontSee('wire:model.live="filterData.has_end_time"', false);
 
         $this->get(eventsIndexUrl('has_live_url=1'))
             ->assertOk()

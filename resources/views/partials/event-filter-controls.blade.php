@@ -25,7 +25,8 @@
             </label>
         @endforeach
     @endif
-    @include('partials.event-filter-select', ['field' => 'country_id', 'label' => __('Country'), 'options' => $countryOptions, 'multiple' => false])
+    <h3 class="sm:col-span-2 lg:col-span-3 font-bold text-emerald-950">{{ __('Lokasi majlis') }}</h3>
+    @include('partials.event-filter-select', ['field' => 'country_id', 'label' => __('Country'), 'options' => $countryOptions, 'multiple' => false, 'placeholder' => __('Any Country')])
     @if($this->country_id !== null && $stateOptions !== [])
         @include('partials.event-filter-select', ['field' => 'state_id', 'label' => $this->stateLabel(), 'options' => $stateOptions, 'multiple' => false])
     @endif
@@ -39,9 +40,10 @@
         @endforeach
     @endif
     @include('partials.event-filter-lookup', ['field' => 'institution_id', 'label' => __('Institution'), 'placeholder' => __('Any Institution'), 'scope' => $scope, 'selected' => $this->institution_id && $institutionLabel ? [$this->institution_id => $institutionLabel] : []])
-    @include('partials.event-filter-select', ['field' => 'language_codes', 'label' => __('Bahasa'), 'options' => $this->languageOptions(), 'multiple' => true])
-    @include('partials.event-filter-lookup', ['field' => 'person_ids', 'label' => __('Penceramah'), 'placeholder' => __('Cari atau pilih penceramah...'), 'selected' => $this->personOptionLabels($this->person_ids), 'multiple' => true])
+    @include('partials.event-filter-select', ['field' => 'language_codes', 'label' => __('Bahasa'), 'options' => $this->languageOptions(), 'multiple' => true, 'help' => __('Pilih satu atau lebih bahasa yang digunakan dalam majlis.')])
+    @include('partials.event-filter-lookup', ['field' => 'person_ids', 'label' => __('Penceramah'), 'placeholder' => __('Cari atau pilih penceramah...'), 'help' => __('Pilih satu atau lebih penceramah.'), 'selected' => $this->personOptionLabels($this->person_ids), 'multiple' => true])
     @include('partials.event-filter-select', ['field' => 'event_category_ids', 'label' => __('Jenis majlis'), 'options' => $this->eventCategoryOptions, 'multiple' => true])
+    <h3 class="sm:col-span-2 lg:col-span-3 font-bold text-emerald-950">{{ __('Topik & rujukan') }}</h3>
     @foreach(['domain_tag_ids' => ['domain', __('Topik / bidang')], 'discipline_tag_ids' => ['discipline', __('Topik lebih khusus')], 'source_tag_ids' => ['source', __('Sumber Rujukan Utama')], 'issue_tag_ids' => ['issue', __('Tema / Isu')]] as $field => [$code, $label])
         @include('partials.event-filter-lookup', ['field' => $field, 'label' => $label, 'placeholder' => __('Search'), 'selected' => $this->termOptionLabels($code, $this->{$field}), 'multiple' => true])
     @endforeach

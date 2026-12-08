@@ -72,6 +72,39 @@ it('drops malformed area assignment filter values', function () {
     $this->get(route('events.index', ['area_assignments' => ['administrative_district' => 'yy']], false))
         ->assertOk();
 
+    $component = Livewire::withQueryParams(['area_assignments' => ['administrative_district' => 'yy']])
+        ->test(Index::class);
+
+    expect($component->get('area_assignments'))->toBe([]);
+});
+
+it('keeps area assignment keys in form state for nested bindings', function () {
+    $expected = [
+        'administrative_division' => null,
+        'postal_locality' => null,
+        'administrative_district' => null,
+        'administrative_subdivision' => null,
+    ];
+
+    $component = Livewire::test(Index::class);
+
+    expect($component->get('filterData.area_assignments'))->toBe($expected);
+
+    $component->set('filterData.country_id', (string) createTestPackageGeography('Negeri Keys '.uniqid())['country']->getKey());
+
+    expect($component->get('filterData.area_assignments'))->toBe($expected);
+});
+
+it('searches institution options asynchronously within the selected scope', function () {
+    $geoA = createTestPackageGeography('Negeri Scope A '.uniqid(), 'District A '.uniqid());
+    $geoB = createTestPackageGeography('Negeri Scope B '.uniqid(), 'District B '.uniqid());
+
+    $match = Institution::factory()->create(['name' => 'Institusi Scope A '.uniqid(), 'status' => 'verified']);
+    syncPrimaryAddressForTest($match, $geoA['address']);
+
+    $other = Institution::factory()->create(['name' => 'Institusi Scope B '.uniqid(), 'status' => 'verified']);
+    syncPrimaryAddressForTest($other, $geoB['address']);
+
     $results = $this->getJson(route('events.filter-options', [
         'field' => 'institution_id',
         'q' => 'Institusi Scope',

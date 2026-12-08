@@ -77,6 +77,7 @@
     <input id="{{ $id }}" type="search" autocomplete="off" maxlength="100" placeholder="{{ $placeholder }}"
         @input="search($event.target.value)" aria-controls="{{ $id }}-options"
         class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:ring-emerald-500">
+    @if(isset($help))<p class="mt-1 text-xs text-slate-600">{{ $help }}</p>@endif
     <div role="status" aria-live="polite" class="text-xs text-slate-600">
         <span x-show="loading" x-cloak>{{ __('Loading...') }}</span>
         <span x-show="failed" x-cloak>{{ __('Unable to load options. Try again.') }}</span>

@@ -26,8 +26,6 @@ use App\Shared\Cache\DiscoveryCache;
 use Database\Seeders\AIArmada\EventTopicSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -56,10 +54,10 @@ describe('Event Search Filters', function () {
         $response->assertOk()
             ->assertSee('Temui majlis ilmu yang')
             ->assertSee('Speaker')
-            ->assertSee('/js/filament/schemas/schemas.js', false)
-            ->assertSee('/js/filament/support/support.js', false)
-            ->assertSee('/js/filament/notifications/notifications.js', false)
-            ->assertSee('/js/filament/actions/actions.js', false)
+            ->assertDontSee('/js/filament/schemas/schemas.js', false)
+            ->assertDontSee('/js/filament/support/support.js', false)
+            ->assertDontSee('/js/filament/notifications/notifications.js', false)
+            ->assertDontSee('/js/filament/actions/actions.js', false)
             ->assertDontSee('/js/filament/tables/tables.js', false);
     });
 
@@ -479,62 +477,61 @@ describe('Event Search Filters', function () {
         }
     });
 
-    it('uses a searchable Filament multi-select for languages', function (): void {
-        $component = Livewire::test(Index::class);
-        $field = collect($component->instance()->getForm('form')->getFlatFields())
-            ->first(fn (mixed $field): bool => $field instanceof Select && $field->getName() === 'language_codes');
-
-        expect($field)->toBeInstanceOf(Select::class)
-            ->and($field->isMultiple())->toBeTrue()
-            ->and($field->isSearchable())->toBeTrue()
-            ->and($field->isPreloaded())->toBeTrue()
-            ->and($field->getOptions())->toHaveKey('ms', 'Bahasa Melayu (BM)');
+    it('uses native multi-select language controls with the canonical language labels', function (): void {
+        Livewire::test(Index::class)
+            ->call('openFiltersPanel')
+            ->assertSee('id="event-filter-language_codes"', false)
+            ->assertSee('wire:model.live="filterData.language_codes"', false)
+            ->assertSee('multiple size="4"', false)
+            ->assertSee('Bahasa Melayu (BM)')
+            ->set('filterData.language_codes', ['ms'])
+            ->assertSet('language_codes', ['ms']);
     });
 
-    it('uses a searchable Filament multi-select for speakers', function (): void {
-        $component = Livewire::test(Index::class);
-        $field = collect($component->instance()->getForm('form')->getFlatFields())
-            ->first(fn (mixed $field): bool => $field instanceof Select && $field->getName() === 'person_ids');
+    it('uses a bounded public speaker lookup and accepts multiple selections', function (): void {
+        $speaker = Person::factory()->create(['name' => 'Native Speaker Lookup', 'status' => 'verified']);
+        $other = Person::factory()->create(['name' => 'Native Speaker Two', 'status' => 'verified']);
 
-        expect($field)->toBeInstanceOf(Select::class)
-            ->and($field->isMultiple())->toBeTrue()
-            ->and($field->isSearchable())->toBeTrue();
+        $this->getJson(route('events.filter-options', ['field' => 'person_ids', 'q' => 'Native Speaker']))
+            ->assertOk()
+            ->assertJsonStructure(['data' => [(string) $speaker->getKey(), (string) $other->getKey()]]);
+
+        Livewire::test(Index::class)
+            ->call('openFiltersPanel')
+            ->assertSee('id="event-filter-person_ids"', false)
+            ->set('filterData.person_ids', [(string) $speaker->getKey(), (string) $other->getKey()])
+            ->assertSet('person_ids', [(string) $speaker->getKey(), (string) $other->getKey()]);
     });
 
-    it('uses Filament for the complete sidebar filter field set', function (): void {
-        $component = Livewire::test(Index::class);
-        $fields = collect($component->instance()->getForm('form')->getFlatFields(withHidden: true))
-            ->keyBy(fn (mixed $field): string => $field->getName());
+    it('renders the native sidebar field set without internal search scopes', function (): void {
+        $geo = createTestPackageGeography('Native Selangor', 'Native Petaling', 'Native Subdistrict');
+
+        $component = Livewire::withQueryParams([
+            'country_id' => (string) $geo['country']->getKey(),
+            'state_id' => (string) $geo['state']->getKey(),
+        ])->test(Index::class)
+            ->call('openFiltersPanel')
+            ->set('filterData.date_shortcut', 'custom');
 
         foreach ([
             'country_id',
             'state_id',
-            'area_assignments.administrative_division',
-            'area_assignments.postal_locality',
-            'area_assignments.administrative_district',
-            'area_assignments.administrative_subdivision',
+            'area_assignments-administrative_district',
+            'area_assignments-administrative_subdivision',
             'event_category_ids',
             'event_format',
             'person_ids',
-            'starts_after',
-            'starts_before',
         ] as $name) {
-            expect($fields)->toHaveKey($name);
+            $component->assertSee('id="event-filter-'.$name.'"', false);
         }
 
-        foreach ([
-            'search_include_institutions',
-            'search_include_persons',
-            'search_include_references',
-        ] as $internalScope) {
-            expect($fields)->not->toHaveKey($internalScope);
-        }
+        $component->assertSee('wire:model.live="filterData.starts_after"', false)
+            ->assertSee('wire:model.live="filterData.starts_before"', false)
+            ->assertDontSee('wire:model.live="filterData.search_include_institutions"', false)
+            ->assertDontSee('wire:model.live="filterData.search_include_persons"', false)
+            ->assertDontSee('wire:model.live="filterData.search_include_references"', false);
 
-        expect($fields['event_category_ids'])->toBeInstanceOf(Select::class)
-            ->and($fields['event_format'])->toBeInstanceOf(Select::class)
-            ->and($fields['person_ids'])->toBeInstanceOf(Select::class)
-            ->and($fields['starts_after'])->toBeInstanceOf(DatePicker::class)
-            ->and($fields['starts_before'])->toBeInstanceOf(DatePicker::class);
+        expect($component->instance()->areaControls())->toHaveKeys(['administrative_division', 'postal_locality', 'administrative_district', 'administrative_subdivision']);
     });
 
     it('updates the native sort selector through the validated listing action', function (): void {
@@ -630,14 +627,15 @@ describe('Event Search Filters', function () {
     it('loads broad topics lazily in the events index filter', function (): void {
         app(EventTopicSeeder::class)->run();
 
-        $component = Livewire::test(Index::class);
-        $field = collect($component->instance()->getForm('form')->getFlatFields())
-            ->first(fn (mixed $field): bool => $field instanceof Select && $field->getName() === 'domain_tag_ids');
+        Livewire::test(Index::class)
+            ->call('openFiltersPanel')
+            ->assertSee('id="event-filter-domain_tag_ids"', false)
+            ->assertSee('Topic / field')
+            ->assertSee('options: {}', false);
 
-        expect($field)->toBeInstanceOf(Select::class)
-            ->and($field->getLabel())->toBe('Topic / field')
-            ->and($field->isPreloaded())->toBeFalse()
-            ->and($field->getOptions())->toBeEmpty();
+        $this->getJson(route('events.filter-options', ['field' => 'domain_tag_ids', 'q' => '']))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     });
 
     it('does not preload unrelated filter option labels into the initial events index response', function () {

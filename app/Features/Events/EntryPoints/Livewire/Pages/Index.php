@@ -463,8 +463,15 @@ class Index extends Component
             $this->filterData['starts_before'] = null;
         }
 
-        if ($key === 'timing_mode' && $value !== TimingMode::PrayerRelative->value) {
-            $this->filterData['prayer_time'] = [];
+        if ($key === 'timing_mode') {
+            if ($value !== TimingMode::PrayerRelative->value) {
+                $this->filterData['prayer_time'] = [];
+            }
+
+            if ($value !== TimingMode::Absolute->value) {
+                $this->filterData['starts_time_from'] = null;
+                $this->filterData['starts_time_until'] = null;
+            }
         }
 
         if ($key === 'age_group' && array_intersect(EventListingFilterState::normalizeStringArray($value), [EventAgeGroup::Children->value, EventAgeGroup::AllAges->value]) !== []) {
