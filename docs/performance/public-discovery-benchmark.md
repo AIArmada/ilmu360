@@ -26,3 +26,16 @@ For isolated schedule benchmark trials, set `DISCOVERY_PERFORMANCE_LOGGING=true`
 The full-suite `Verify DatabaseSeeder` CI job now installs the PostgreSQL 19 PostGIS package in its disposable service container, enables the application's spatial configuration, seeds the isolated database, and executes `discovery:verify-database`. Installation or contract failure fails the job. This is one CI environment check, not evidence for all shards, local Herd, staging, production or backup/restore. The package availability and successful execution must be confirmed by CI.
 
 `DISCOVERY_PERFORMANCE_LOGGING=true` additionally emits `Discovery directory page performance` for direct SQL pages on `/institusi`, `/penceramah`, `/rujukan`, and `/tempat`. `page_query_ms` includes page selection and Eloquent eager hydration together; `count_ms` measures total calculation, and `count_executed` distinguishes an independent count from short-page inference. No additional SQL is issued for the metric. Candidate-path and card-fact timings are not included in this event; use the HTTP runner for total request cost.
+
+## Synthetic fixture generation
+
+Create a dedicated PostgreSQL 19 database named `ilmu360_discovery_benchmark` on an isolated local service with PostGIS enabled. Run application migrations and only the foundational Malaysian geography/role/catalog seeders; the six domain tables must be empty. Do not use the demo DatabaseSeeder or a copy of production data. Set the actual local PostgreSQL connection environment (PGHOST, PGPORT, PGUSER, PGPASSWORD). The generator rejects non-loopback hosts, fixes the database name, checks the major version/extensions/empty domain tables within a transaction, and never truncates or updates existing rows. It is a test-data-only SQL loader, not a production writer, migration or backfill.
+
+```sh
+python3 scripts/seed-public-discovery.py \\
+  --tier baseline --clock 2026-12-08T00:00:00Z \\
+  --environment /tmp/discovery-environment.json \\
+  --output /tmp/discovery-fixture.json --confirm-disposable-environment
+```
+
+Use a reference clock appropriate to the actual trial; freeze/hold the measurement clock for the baseline/candidate comparison. The loader creates the exact four tier counts, five weekly occurrences per event, synthetic Malay/Arabic/Jawi search terms, skewed institutions and speakers, dense and sparse addresses, missing geocodes, non-public roots/relations, featured occurrences, reference work/edition families, and event/venue links. The previously unspecified venue/reference targets are one-half the institution target and one-quarter the person target respectively. It records observed counts and PostgreSQL settings rather than claiming requested counts. Reuse one resulting database snapshot for baseline and candidate: UUIDv7 IDs are not reproducible across independent seeds. The script does not verify all domain relationships, browser/search correctness, or write-load behavior; those are separate gates. No execution evidence exists yet.
