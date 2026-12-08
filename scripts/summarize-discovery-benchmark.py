@@ -1,7 +1,75 @@
 #!/usr/bin/env python3
 import json
+import math
 import pathlib
 import sys
+
+
+EXPECTED_SCENARIOS = {
+    "majlis-browse", "institusi-browse", "penceramah-browse", "rujukan-browse", "tempat-browse",
+    "majlis-search", "institusi-search", "penceramah-search", "rujukan-search", "tempat-search",
+    "majlis-typo", "majlis-arabic", "majlis-jawi", "majlis-page-2",
+}
+
+
+def compare_reports(baseline, candidate):
+    errors = []
+    rows = {}
+    for field in ("tier", "fixture_report", "workers", "requests_per_case"):
+        if field not in baseline or baseline.get(field) != candidate.get(field):
+            errors.append(f"Unmatched {field}")
+    for label, report in (("baseline", baseline), ("candidate", candidate)):
+        if report.get("complete") is not True:
+            errors.append(f"{label}: incomplete trial")
+        requests = report.get("requests_per_case")
+        if type(requests) is not int or requests < 1:
+            errors.append(f"{label}: invalid request count")
+            continue
+        if report.get("completed_concurrent_requests") != requests * len(EXPECTED_SCENARIOS):
+            errors.append(f"{label}: incorrect total request count")
+        workload = report.get("mixed_workload", {})
+        expected_writes = requests // 3
+        if expected_writes < 1 or any(workload.get(key) != expected_writes for key in (
+            "expected_write_batches", "completed_write_batches", "successful_write_batches"
+        )) or workload.get("committed_writes_in_successful_batches") != 2 * expected_writes:
+            errors.append(f"{label}: incomplete mixed write workload")
+        for group, expected in (("first_pass", 1), ("concurrent", requests)):
+            samples = report.get(group, {})
+            if set(samples) != EXPECTED_SCENARIOS:
+                errors.append(f"{label}: {group} scenario coverage mismatch")
+            for name, row in samples.items():
+                if row.get("errors") != 0 or row.get("requests") != expected or row.get("status_counts") != {"200": expected}:
+                    errors.append(f"{label}: {group}/{name} invalid HTTP evidence")
+    for name in sorted(EXPECTED_SCENARIOS):
+        before = baseline.get("concurrent", {}).get(name, {})
+        after = candidate.get("concurrent", {}).get(name, {})
+        row = {}
+        for metric in ("p95_ms", "ttfb_p95_ms"):
+            old, new = before.get(metric), after.get(metric)
+            if any(type(value) not in (int, float) or not math.isfinite(value) or value < 0 for value in (old, new)):
+                errors.append(f"{name}: invalid {metric}")
+                continue
+            row[metric] = {"baseline": old, "candidate": new, "delta_ms": round(new - old, 3)}
+        if "p95_ms" in row:
+            row["faster"] = row["p95_ms"]["candidate"] < row["p95_ms"]["baseline"]
+        rows[name] = row
+    regressions = [name for name, row in rows.items() if row.get("faster") is not True]
+    return {
+        "tier": candidate.get("tier"),
+        "baseline_revision": baseline.get("revision"),
+        "candidate_revision": candidate.get("revision"),
+        "http_and_mixed_write_evidence_valid": not errors,
+        "all_scenarios_faster": not errors and not regressions,
+        "errors": errors,
+        "not_faster": regressions,
+        "scenarios": rows,
+        "limitations": [
+            "Strict per-scenario concurrent HTTP p95 comparison, not full Wave 1 acceptance.",
+            "First pass is not a cold distribution; concurrent samples include cache invalidations.",
+            "Warm/cold TTFB budgets and SQL selection p95 require separately controlled measurements.",
+            "Four-tier results, semantic parity and all other release gates remain independently required."
+        ],
+    }
 
 
 def main():
@@ -29,6 +97,18 @@ def main():
                   f"elapsed_ms={plan['elapsed_ms']:.3f} query_ms={plan['query_time_ms']:.3f} "
                   f"queries={plan['query_count']} peak_php_bytes={plan['peak_php_bytes']} "
                   f"plan_errors={sum('error' in entry for entry in plan['plans'])}", flush=True)
+    baseline_path = root / "baseline-http.json"
+    candidate_path = root / "candidate-http.json"
+    if baseline_path.is_file() and candidate_path.is_file():
+        result = compare_reports(
+            json.loads(baseline_path.read_text(encoding="utf-8")),
+            json.loads(candidate_path.read_text(encoding="utf-8")),
+        )
+    else:
+        result = {"http_and_mixed_write_evidence_valid": False, "all_scenarios_faster": False,
+                  "errors": ["Missing baseline or candidate HTTP evidence"]}
+    (root / "latency-comparison.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print("Mixed HTTP p95 comparison: " + json.dumps(result, sort_keys=True), flush=True)
     return 0
 
 

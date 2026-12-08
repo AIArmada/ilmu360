@@ -281,3 +281,14 @@ jobs:
           path: ${{ runner.temp }}/discovery/
           if-no-files-found: warn
           retention-days: 90
+
+      - name: Require all mixed HTTP scenarios to improve
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' }}
+        run: |
+          python3 - "$RUNNER_TEMP/discovery/latency-comparison.json" <<'PY'
+          import json, pathlib, sys
+          result = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          if not result["http_and_mixed_write_evidence_valid"] or not result["all_scenarios_faster"]:
+              print(json.dumps({"errors": result.get("errors"), "not_faster": result.get("not_faster")}, indent=2))
+              raise SystemExit("Mixed HTTP comparison did not satisfy the strict relative performance gate")
+          PY

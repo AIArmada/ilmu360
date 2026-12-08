@@ -10,6 +10,9 @@ from unittest.mock import MagicMock, patch
 spec = importlib.util.spec_from_file_location("benchmark", pathlib.Path(__file__).with_name("benchmark-public-discovery.py"))
 benchmark = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(benchmark)
+summary_spec = importlib.util.spec_from_file_location("summary", pathlib.Path(__file__).with_name("summarize-discovery-benchmark.py"))
+summary = importlib.util.module_from_spec(summary_spec)
+summary_spec.loader.exec_module(summary)
 
 
 class BenchmarkTest(unittest.TestCase):
@@ -80,6 +83,41 @@ class BenchmarkTest(unittest.TestCase):
         status, report = self.run_trial(mixed=True, write_success=False)
         self.assertEqual(status, 1)
         self.assertEqual(report["mixed_workload"]["successful_write_batches"], 0)
+
+
+class ComparisonTest(unittest.TestCase):
+    def report(self, latency):
+        case = {"requests": 3, "errors": 0, "status_counts": {"200": 3},
+                "p95_ms": latency, "ttfb_p95_ms": latency}
+        return {
+            "revision": str(latency), "tier": "baseline", "fixture_report": {"counts": {}},
+            "workers": 4, "requests_per_case": 3, "complete": True,
+            "completed_concurrent_requests": 42,
+            "mixed_workload": {"expected_write_batches": 1, "completed_write_batches": 1,
+                               "successful_write_batches": 1, "committed_writes_in_successful_batches": 2},
+            "concurrent": {name: dict(case) for name in summary.EXPECTED_SCENARIOS},
+            "first_pass": {name: dict(case, requests=1, status_counts={"200": 1}) for name in summary.EXPECTED_SCENARIOS},
+        }
+
+    def test_all_scenarios_must_improve(self):
+        baseline, candidate = self.report(100), self.report(90)
+        result = summary.compare_reports(baseline, candidate)
+        self.assertTrue(result["all_scenarios_faster"])
+        candidate["concurrent"]["rujukan-search"]["p95_ms"] = 101
+        result = summary.compare_reports(baseline, candidate)
+        self.assertTrue(result["http_and_mixed_write_evidence_valid"])
+        self.assertFalse(result["all_scenarios_faster"])
+        self.assertEqual(result["not_faster"], ["rujukan-search"])
+
+    def test_missing_errors_and_mismatched_fixture_fail(self):
+        baseline, candidate = self.report(100), self.report(90)
+        candidate["concurrent"].pop("majlis-jawi")
+        candidate["mixed_workload"]["successful_write_batches"] = 0
+        candidate["fixture_report"] = {}
+        result = summary.compare_reports(baseline, candidate)
+        self.assertFalse(result["http_and_mixed_write_evidence_valid"])
+        self.assertFalse(result["all_scenarios_faster"])
+        self.assertIn("Unmatched fixture_report", result["errors"])
 
 
 if __name__ == "__main__":
