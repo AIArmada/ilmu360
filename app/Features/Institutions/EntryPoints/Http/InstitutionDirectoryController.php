@@ -31,6 +31,7 @@ use App\Platform\Api\Search\SearchRequestNormalizer;
 use App\Platform\Http\FrontendController;
 use App\Platform\Location\SpatialAddressQuery;
 use App\Platform\Models\SlugOrUuidResolver;
+use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\PublicDiscovery;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
@@ -41,6 +42,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Validation\ValidationException;
 
 final class InstitutionDirectoryController extends FrontendController
@@ -99,6 +101,7 @@ final class InstitutionDirectoryController extends FrontendController
     #[QueryParameter('area_assignments[administrative_district]', 'Optional district UUID filter. Use the area_assignments[administrative_district] syntax.', required: false, type: 'string', infer: false, example: '019d0000-0000-7000-8000-000000000001')]
     #[QueryParameter('area_assignments[administrative_subdivision]', 'Optional subdistrict UUID filter. Use the area_assignments[administrative_subdivision] syntax.', required: false, type: 'string', infer: false, example: '019d0000-0000-7000-8000-000000000002')]
     #[QueryParameter('following', 'When authenticated, restrict results to institutions followed by the current user.', required: false, type: 'boolean', infer: false, example: false)]
+    #[QueryParameter('directory_seed', 'Reuse the returned directory seed to preserve rotation across page requests.', required: false, type: 'string', infer: false)]
     #[QueryParameter('page', 'Pagination page number.', required: false, type: 'integer', infer: false, default: 1, example: 1)]
     #[QueryParameter('per_page', 'Pagination page size. Values are clamped to the server-supported maximum.', required: false, type: 'integer', infer: false, default: 12, example: 12)]
     #[Response(
@@ -111,6 +114,7 @@ final class InstitutionDirectoryController extends FrontendController
         $user = $this->currentUser($request);
         $search = $this->searchRequestNormalizer->normalizedString($request->query('search'));
         $requestedFields = $this->searchRequestNormalizer->requestedFields($request, self::INSTITUTION_LIST_FIELDS, 'institution');
+        $directorySeed = DirectoryRotation::continuationSeed($request->query('directory_seed'));
         $normalizedType = $this->searchRequestNormalizer->normalizedString($request->query('type'));
         $institutionType = $normalizedType !== null ? InstitutionType::tryFrom($normalizedType) : null;
         $countryId = $this->searchRequestNormalizer->requestedCountryId($request);
@@ -177,9 +181,9 @@ final class InstitutionDirectoryController extends FrontendController
         }
 
         $institutions = $search === null
-            ? $baseQuery
-                ->when(! $hasNearbyLocation, fn (Builder $query) => $query->publicDirectoryOrder())
-                ->paginate($perPage)
+            ? ($hasNearbyLocation
+                ? $baseQuery->paginate($perPage)
+                : DirectoryRotation::paginate($baseQuery, 'institutions.id', $directorySeed, max(1, $request->integer('page', 1)), $perPage, ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()], 'institusi'))
             : $this->institutionDirectorySearchPaginator($request, $search, $perPage, $baseQuery);
 
         if ($followingOnly) {
@@ -212,6 +216,7 @@ final class InstitutionDirectoryController extends FrontendController
                     'page' => $institutions->currentPage(),
                     'per_page' => $institutions->perPage(),
                     'total' => $institutions->total(),
+                    'directory_seed' => $directorySeed,
                 ],
                 'following' => [
                     'total' => $followingTotal,
@@ -405,9 +410,10 @@ final class InstitutionDirectoryController extends FrontendController
             search: $search,
             perPage: $perPage,
             base: $base,
-            directBase: (clone $base)->publicDirectoryOrder(),
+            directBase: clone $base,
             adapter: $this->institutionSearch,
             surface: 'institusi',
+            rotationSeed: DirectoryRotation::continuationSeed($request->query('directory_seed')),
         );
     }
 

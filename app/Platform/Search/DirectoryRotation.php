@@ -9,9 +9,23 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class DirectoryRotation
 {
+    public static function continuationSeed(mixed $seed): string
+    {
+        if ($seed === null) {
+            return now()->format('Y-m-d');
+        }
+
+        if (! is_string($seed) || trim($seed) === '' || strlen($seed) > 128) {
+            throw ValidationException::withMessages(['directory_seed' => 'The directory seed must be a nonempty string of at most 128 bytes.']);
+        }
+
+        return trim($seed);
+    }
+
     public static function pivot(?string $seed = null, ?CarbonInterface $at = null): string
     {
         return md5($seed !== null && $seed !== '' ? $seed : ($at ?? now())->format('Y-m-d'));

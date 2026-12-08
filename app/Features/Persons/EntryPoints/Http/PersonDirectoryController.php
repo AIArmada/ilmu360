@@ -26,6 +26,7 @@ use App\Platform\Api\Frontend\SearchPayloadTransformer;
 use App\Platform\Api\Search\SearchRequestNormalizer;
 use App\Platform\Http\FrontendController;
 use App\Platform\Models\SlugOrUuidResolver;
+use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\PublicDiscovery;
 use Dedoc\Scramble\Attributes\Endpoint;
 use Dedoc\Scramble\Attributes\Group;
@@ -35,6 +36,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 final class PersonDirectoryController extends FrontendController
@@ -77,6 +79,7 @@ final class PersonDirectoryController extends FrontendController
     #[QueryParameter('area_assignments[administrative_district]', 'Optional district UUID filter. Use the area_assignments[administrative_district] syntax.', required: false, type: 'string', infer: false, example: '019d0000-0000-7000-8000-000000000001')]
     #[QueryParameter('area_assignments[administrative_subdivision]', 'Optional subdistrict UUID filter. Use the area_assignments[administrative_subdivision] syntax.', required: false, type: 'string', infer: false, example: '019d0000-0000-7000-8000-000000000002')]
     #[QueryParameter('fields', 'Optional comma-separated top-level list fields to return. Supported fields: id, slug, name, middle_name, family_name, gender, formatted_name, status, events_count, avatar_url, country, is_following.', required: false, type: 'string', infer: false, example: 'id,middle_name,family_name,avatar_url')]
+    #[QueryParameter('directory_seed', 'Reuse the returned directory seed to preserve rotation across page requests.', required: false, type: 'string', infer: false)]
     #[Response(
         status: 200,
         description: 'Person directory response.',
@@ -87,7 +90,7 @@ final class PersonDirectoryController extends FrontendController
         $user = $this->currentUser($request);
         $search = $this->searchRequestNormalizer->normalizedString($request->query('search'));
         $requestedFields = $this->searchRequestNormalizer->requestedFields($request, self::PERSON_LIST_FIELDS, 'person');
-        $directorySeed = $this->searchRequestNormalizer->normalizedString($request->query('directory_seed'));
+        $directorySeed = DirectoryRotation::continuationSeed($request->query('directory_seed'));
         $perPage = ApiPagination::normalizePerPage($request->integer('per_page', 12), default: 12, max: 50);
         $countryId = $this->searchRequestNormalizer->requestedCountryId($request);
         $areaAssignments = is_array($request->query('area_assignments')) ? $request->query('area_assignments') : [];
@@ -111,7 +114,7 @@ final class PersonDirectoryController extends FrontendController
         }
 
         if ($sort === 'upcoming') {
-            $baseQuery->orderBy('events_count', 'desc');
+            $baseQuery->orderBy('events_count', 'desc')->orderBy('persons.id');
         }
 
         if ($followingOnly) {
@@ -125,7 +128,9 @@ final class PersonDirectoryController extends FrontendController
         }
 
         $persons = $search === null
-            ? $baseQuery->when($sort === null, fn ($q) => $q->publicDirectoryOrder($directorySeed))->paginate($perPage)
+            ? ($sort === 'upcoming'
+                ? $baseQuery->paginate($perPage)
+                : DirectoryRotation::paginate($baseQuery, 'persons.id', $directorySeed, max(1, $request->integer('page', 1)), $perPage, ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()], 'penceramah'))
             : $this->personDirectorySearchPaginatorWithBase($request, $search, $perPage, $baseQuery, $sort);
 
         if ($followingOnly) {
@@ -152,6 +157,7 @@ final class PersonDirectoryController extends FrontendController
                     'page' => $persons->currentPage(),
                     'per_page' => $persons->perPage(),
                     'total' => $persons->total(),
+                    'directory_seed' => $directorySeed,
                 ],
                 'following' => [
                     'total' => $followingTotal,
@@ -272,9 +278,11 @@ final class PersonDirectoryController extends FrontendController
             search: $search,
             perPage: $perPage,
             base: $base,
-            directBase: $sort === 'upcoming' ? clone $base : (clone $base)->publicDirectoryOrder(),
+            directBase: clone $base,
             adapter: $this->personSearch,
             surface: 'penceramah',
+            rotationSeed: $sort === 'upcoming' ? null : DirectoryRotation::continuationSeed($request->query('directory_seed')),
+            upcomingFirst: $sort === 'upcoming',
         );
     }
 

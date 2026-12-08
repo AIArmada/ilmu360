@@ -22,3 +22,16 @@ it('paginates the rank ring across both ranges without gaps or duplicates', func
 
     expect($actual)->toBe($expectedIds)->and(array_unique($actual))->toBe($actual);
 });
+
+
+it('preserves a continuation seed over midnight', function (): void {
+    $this->travelTo(\Carbon\CarbonImmutable::parse('2026-12-08 23:59:00'));
+    $seed = DirectoryRotation::continuationSeed(null);
+    $pivot = DirectoryRotation::pivot($seed);
+    $this->travel(2)->minutes();
+
+    expect(DirectoryRotation::pivot(DirectoryRotation::continuationSeed($seed)))->toBe($pivot)
+        ->and(DirectoryRotation::pivot(DirectoryRotation::continuationSeed(null)))->not->toBe($pivot);
+
+    $this->travelBack();
+});

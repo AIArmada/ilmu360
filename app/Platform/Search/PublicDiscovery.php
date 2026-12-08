@@ -29,6 +29,8 @@ final class PublicDiscovery
         Builder $directBase,
         DirectorySearchAdapter $adapter,
         string $surface,
+        ?string $rotationSeed = null,
+        bool $upcomingFirst = false,
     ): LengthAwarePaginator {
         $page = max(1, $request->integer('page', 1));
         $meta = ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()];
@@ -40,14 +42,23 @@ final class PublicDiscovery
         }
 
         $directQuery = $adapter->applyPublicSearch(clone $directBase, $normalizedSearch);
-        $directMatches = DirectoryPageQuery::paginate($directQuery, $page, $perPage, $meta, $surface)
-            ->appends($request->query());
+        $directMatches = match (true) {
+            $rotationSeed !== null && $surface === 'institusi' => DirectoryRotation::paginate($directQuery, 'institutions.id', $rotationSeed, $page, $perPage, $meta, $surface),
+            $rotationSeed !== null && $surface === 'penceramah' => DirectoryRotation::paginate($directQuery, 'persons.id', $rotationSeed, $page, $perPage, $meta, $surface),
+            default => DirectoryPageQuery::paginate($directQuery, $page, $perPage, $meta, $surface),
+        };
+
+        $directMatches->appends($request->query());
 
         if ($directMatches->total() > 0 || mb_strlen($normalizedSearch) < 3) {
             return $directMatches;
         }
 
         $fuzzyQuery = $adapter->applyPublicFuzzySearch(clone $base, $normalizedSearch);
+
+        if ($upcomingFirst) {
+            $fuzzyQuery->reorder()->orderByDesc('events_count')->orderBy('persons.id');
+        }
 
         return DirectoryPageQuery::paginate($fuzzyQuery, $page, $perPage, $meta, $surface)
             ->appends($request->query());
