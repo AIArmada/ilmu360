@@ -809,6 +809,7 @@ final readonly class EventFilterQueryBuilder
     private function constrainPublicKeyPeople(Builder $query): void
     {
         $query
+            ->where('event_involvements.status', 'active')
             ->where('event_involvements.visibility', 'public')
             ->where(function (Builder $eligible): void {
                 $eligible

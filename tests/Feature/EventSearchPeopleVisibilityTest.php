@@ -921,3 +921,30 @@ describe('Event Search Filters', function () {
         expect($eventTitles)->not->toContain('Event Address Should Be Ignored');
     });
 });
+
+it('does not match a public event through a replaced key-person involvement', function (): void {
+    $person = Person::factory()->create(['name' => 'Quthub Replaced Participant', 'status' => 'verified']);
+    $event = createVisibleEventForSearch([
+        'title' => 'Current Participant Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $involvement = $event->keyPeople()->create([
+        'role_code' => EventKeyPersonRole::PersonInCharge->value,
+        'involveable_type' => 'person',
+        'involveable_id' => $person->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+    ]);
+    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch(null, ['person_in_charge_ids' => [(string) $person->getKey()]], 20, 'time');
+    $discovery = app(PostgresEventDiscovery::class);
+
+    expect(collect($discovery->search($criteria)->items())->pluck('id')->all())->toContain((string) $event->getKey());
+
+    $involvement->update(['status' => 'replaced']);
+
+    expect(collect($discovery->search($criteria)->items())->pluck('id')->all())->not->toContain((string) $event->getKey());
+});

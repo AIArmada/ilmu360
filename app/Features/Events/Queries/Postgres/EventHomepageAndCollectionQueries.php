@@ -742,12 +742,10 @@ final readonly class EventHomepageAndCollectionQueries
         $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
         $now = now();
 
-        $ranked = DB::table('events')
-            ->join("{$occurrencesTable} as occ", 'occ.event_id', '=', 'events.id')
+        $ranked = PublicEventQuery::constrain(Event::query(), requireOccurrence: false)
             ->whereIn('events.institution_id', $institutionIds)
-            ->whereNotNull('events.published_at')
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value);
+            ->toBase()
+            ->join("{$occurrencesTable} as occ", 'occ.event_id', '=', 'events.id');
         $this->constrainPublicUpcomingOccurrences($ranked, 'occ', $now);
 
         $ranked
@@ -757,7 +755,7 @@ final readonly class EventHomepageAndCollectionQueries
                 'events.title',
                 'occ.starts_at',
             ])
-            ->selectRaw('row_number() over (partition by events.institution_id order by occ.starts_at asc, events.id asc) as rn')
+            ->selectRaw('row_number() over (partition by events.institution_id order by occ.starts_at asc, events.id asc, occ.id asc) as rn')
             ->selectRaw('count(*) over (partition by events.institution_id) as events_count');
 
         $rows = DB::query()
@@ -1547,6 +1545,7 @@ final readonly class EventHomepageAndCollectionQueries
             ->joinSub($events, 'events', 'events.id', '=', 'event_involvements.event_id')
             ->join("{$occurrences} as occurrences", 'occurrences.event_id', '=', 'events.id')
             ->where('event_involvements.involveable_type', $this->personLookup->personMorphType())
+            ->where('event_involvements.status', 'active')
             ->where('event_involvements.visibility', 'public')
             ->where('event_involvements.role_code', '!=', 'organizer')
             ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
@@ -1585,19 +1584,10 @@ final readonly class EventHomepageAndCollectionQueries
         }
 
         $eventsTable = (new Event)->getTable();
-        $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
 
-        $rows = DB::table($eventsTable)
+        $rows = PublicEventQuery::constrain(Event::query())
             ->whereIn("{$eventsTable}.default_venue_id", $venueIds)
-            ->whereIn("{$eventsTable}.status", $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where("{$eventsTable}.visibility", EventVisibility::Public->value)
-            ->whereNotNull("{$eventsTable}.published_at")
-            ->whereExists(static function (QueryBuilder $occurrenceQuery) use ($eventsTable, $occurrencesTable): void {
-                $occurrenceQuery
-                    ->selectRaw('1')
-                    ->from($occurrencesTable)
-                    ->whereColumn("{$occurrencesTable}.event_id", "{$eventsTable}.id");
-            })
+            ->toBase()
             ->groupBy("{$eventsTable}.default_venue_id")
             ->select("{$eventsTable}.default_venue_id as venue_id")
             ->selectRaw('count(*) as aggregate')

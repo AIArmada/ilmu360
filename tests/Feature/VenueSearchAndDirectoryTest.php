@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Features\Events\Api\EventScheduleReads;
+use App\Features\Events\Models\Event;
 use App\Features\Places\Actions\Venues\CreateVenueAction;
 use App\Features\Places\Actions\Venues\SaveVenueAction;
 use App\Features\Places\Api\Enums\VenueType;
@@ -286,4 +288,23 @@ it('uses the canonical status and discovery lifecycle for pending quick-add venu
     $this->getJson(route('api.client.catalogs.venues', ['q' => 'Zalnuvik Quick Add Venue']))
         ->assertOk()
         ->assertJsonPath('data.0.id', (string) $venue->getKey());
+});
+
+it('counts only publicly reachable event occurrences for venue directory cards', function (): void {
+    $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+    $attributes = [
+        'default_venue_id' => $venue->getKey(),
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ];
+    Event::factory()->create($attributes);
+    $hiddenSchedule = Event::factory()->create($attributes);
+    $hiddenSchedule->occurrences()->update(['visibility' => 'private']);
+    Event::factory()->create([...$attributes, 'visibility' => 'private']);
+
+    $id = (string) $venue->getKey();
+
+    expect(app(EventScheduleReads::class)->venueEventCounts([$id]))->toBe([$id => 1]);
 });

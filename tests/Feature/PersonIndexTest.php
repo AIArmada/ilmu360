@@ -1130,6 +1130,7 @@ it('does not disclose private or unrelated occurrence involvements in public spe
     $public = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
     $private = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
     $pastOnly = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
+    $replaced = Person::factory()->create(['status' => 'verified', 'speaker_status' => 'active']);
     $event = Event::factory()->create([
         'status' => 'approved',
         'visibility' => 'public',
@@ -1145,17 +1146,18 @@ it('does not disclose private or unrelated occurrence involvements in public spe
     ]);
 
     foreach ([
-        [$public, $future->getKey(), 'public'],
-        [$private, $future->getKey(), 'private'],
-        [$pastOnly, $past->getKey(), 'public'],
-    ] as [$person, $occurrenceId, $visibility]) {
+        [$public, $future->getKey(), 'public', 'active'],
+        [$private, $future->getKey(), 'private', 'active'],
+        [$pastOnly, $past->getKey(), 'public', 'active'],
+        [$replaced, $future->getKey(), 'public', 'replaced'],
+    ] as [$person, $occurrenceId, $visibility, $status]) {
         App\Features\Events\Models\EventKeyPerson::query()->create([
             'event_id' => $event->getKey(),
             'event_occurrence_id' => $occurrenceId,
             'involveable_type' => 'person',
             'involveable_id' => $person->getKey(),
             'role_code' => 'speaker',
-            'status' => 'active',
+            'status' => $status,
             'visibility' => $visibility,
         ]);
     }
@@ -1164,16 +1166,19 @@ it('does not disclose private or unrelated occurrence involvements in public spe
         (string) $public->getKey(),
         (string) $private->getKey(),
         (string) $pastOnly->getKey(),
+        (string) $replaced->getKey(),
     ]);
 
     expect($facts[(string) $public->getKey()]['events_count'])->toBe(1)
         ->and($facts[(string) $private->getKey()]['events_count'])->toBe(0)
         ->and($facts[(string) $private->getKey()]['next_event_title'])->toBeNull()
-        ->and($facts[(string) $pastOnly->getKey()]['events_count'])->toBe(0);
+        ->and($facts[(string) $pastOnly->getKey()]['events_count'])->toBe(0)
+        ->and($facts[(string) $replaced->getKey()]['events_count'])->toBe(0)
+        ->and($facts[(string) $replaced->getKey()]['next_event_title'])->toBeNull();
 
     $component = Livewire::test('pages.persons.index')->call('toggleUpcomingOnly');
     $ids = collect($component->instance()->persons->items())->pluck('id')->all();
 
     expect($ids)->toContain((string) $public->getKey())
-        ->and($ids)->not->toContain((string) $private->getKey(), (string) $pastOnly->getKey());
+        ->and($ids)->not->toContain((string) $private->getKey(), (string) $pastOnly->getKey(), (string) $replaced->getKey());
 });
