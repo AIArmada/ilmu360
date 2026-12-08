@@ -89,3 +89,46 @@ it('shares the daily rank order across model scopes and explicit continuation se
 
     $this->travelBack();
 });
+
+it('keeps exact numbered page totals and ordering when either rank range is empty', function (): void {
+    Institution::factory()->count(11)->create(['status' => 'verified']);
+    $query = Institution::query()->where('institutions.status', 'verified');
+    $meta = ['path' => '/institusi', 'query' => []];
+
+    $ranks = $query->pluck('institutions.id')->map(static fn (string $id): string => md5($id))->sort()->values();
+    $seeds = ['range-edge-a', 'range-edge-b'];
+    $lowerSeed = null;
+    $upperSeed = null;
+
+    foreach (range(1, 10000) as $index) {
+        $seed = 'edge-'.$index;
+        $pivot = DirectoryRotation::pivot($seed);
+        if ($pivot < $ranks->first()) {
+            $lowerSeed = $seed;
+        } elseif ($pivot > $ranks->last()) {
+            $upperSeed = $seed;
+        }
+        if ($lowerSeed !== null && $upperSeed !== null) {
+            break;
+        }
+    }
+
+    expect($lowerSeed)->toBeString()->and($upperSeed)->toBeString();
+    $seeds[] = $lowerSeed;
+    $seeds[] = $upperSeed;
+
+    foreach ($seeds as $seed) {
+        $expected = clone $query;
+        DirectoryRotation::apply($expected, 'institutions.id', $seed);
+        $ids = $expected->pluck('institutions.id')->all();
+
+        foreach (range(1, 5) as $page) {
+            $result = DirectoryRotation::paginate($query, 'institutions.id', $seed, $page, 3, $meta, 'institusi');
+            expect($result->total())->toBe(count($ids))
+                ->and($result->getCollection()->pluck('id')->all())->toBe(array_slice($ids, ($page - 1) * 3, 3));
+        }
+    }
+
+    $empty = DirectoryRotation::paginate((clone $query)->whereRaw('false'), 'institutions.id', 'fixed-seed', 2, 3, $meta, 'institusi');
+    expect($empty->total())->toBe(0)->and($empty->getCollection()->all())->toBe([]);
+});

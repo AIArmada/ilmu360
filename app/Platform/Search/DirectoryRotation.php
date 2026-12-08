@@ -67,10 +67,27 @@ final class DirectoryRotation
         array $paginationMeta,
         string $surface,
     ): LengthAwarePaginator {
-        $query = (clone $query)->reorder();
-        self::apply($query, $key, $seed);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
+        $started = hrtime(true);
+        $pivot = self::pivot($seed);
+        $rank = "md5(cast({$key} as text)) collate \"C\"";
+        $offset = ($page - 1) * $perPage;
+        $range = (clone $query)->reorder()->orderByRaw("{$rank} asc")->orderBy($key);
+        $upper = (clone $range)->whereRaw("{$rank} >= ?", [$pivot]);
+        $items = (clone $upper)->offset($offset)->limit($perPage)->get();
 
-        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, $surface);
+        if ($items->count() < $perPage) {
+            $lowerOffset = $offset > 0 && $items->isEmpty()
+                ? max(0, $offset - (clone $upper)->reorder()->count())
+                : 0;
+            $items = $items->concat((clone $range)
+                ->whereRaw("{$rank} < ?", [$pivot])
+                ->offset($lowerOffset)
+                ->limit($perPage - $items->count())
+                ->get());
+        }
+
+        return DirectoryPageQuery::complete($query, $items, $page, $perPage, $paginationMeta, $surface, $started);
     }
 
     public static function requestedCursor(mixed $cursor, bool $rotated, bool $numberedPage): ?string

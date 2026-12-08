@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Platform\Search;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -23,6 +24,20 @@ final class DirectoryPageQuery
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $started = hrtime(true);
         $items = (clone $query)->forPage($page, $perPage)->get();
+
+        return self::complete($query, $items, $page, $perPage, $paginationMeta, $surface, $started);
+    }
+
+    /**
+     * @template TModel of Model
+     * @param  Builder<TModel>  $query
+     * @param  Collection<int, TModel>  $items
+     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
+     * @param  'institusi'|'penceramah'|'rujukan'|'tempat'  $surface
+     * @return LengthAwarePaginator<int, TModel>
+     */
+    public static function complete(Builder $query, Collection $items, int $page, int $perPage, array $paginationMeta, string $surface, int|float $started): LengthAwarePaginator
+    {
         $countStarted = hrtime(true);
         $inferredTotal = $items->count() < $perPage && ($page === 1 || $items->isNotEmpty());
         $total = $inferredTotal
