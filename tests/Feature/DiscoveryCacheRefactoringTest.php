@@ -5,6 +5,9 @@ declare(strict_types=1);
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Events\Data\EventVisibility;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventInvolvementsAction;
+use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Actions\Lifecycle\ApplyEventLifecycleEffectsAction;
 use App\Features\Events\Api\EventAuthoring;
@@ -26,6 +29,7 @@ use App\Platform\Language\Models\Language;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
+use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -417,4 +421,74 @@ it('invalidates reference status and deletion within the database transaction ra
 
     expect(array_map($cache->version(...), $keys))->toBe($initial)
         ->and(Reference::query()->active()->whereKey($id)->exists())->toBeTrue();
+});
+
+it('invalidates public schedule generations inside package involvement and schedule mutations', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $this->seed(EventRoleSeeder::class);
+    $cache = app(DiscoveryCache::class);
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $person = Person::factory()->create(['status' => 'verified']);
+    $occurrence = $event->occurrences()->firstOrFail();
+    $keys = [
+        (string) config('discovery.cache.versions.events_schedule'),
+        (string) config('discovery.cache.versions.persons_listing'),
+        (string) config('discovery.cache.versions.institutions_listing'),
+        (string) config('discovery.cache.versions.references_listing'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $writer = app(SyncEventInvolvementsAction::class);
+        $writer->handle($event, [[
+            'role_code' => 'speaker',
+            'involveable_type' => 'person',
+            'involveable_id' => (string) $person->getKey(),
+            'visibility' => 'public',
+            'status' => 'active',
+        ]], ['speaker']);
+
+        $added = array_map($cache->version(...), $keys);
+
+        expect($added[0])->not->toBe($initial[0])
+            ->and($added[1])->not->toBe($initial[1]);
+
+        $writer->handle($event, [], ['speaker']);
+
+        $cleared = array_map($cache->version(...), $keys);
+
+        expect($cleared[0])->not->toBe($added[0])
+            ->and($cleared[1])->not->toBe($added[1]);
+
+        app(CreateEventSessionAction::class)->handle($occurrence, [
+            'title' => 'Transactional Session',
+            'starts_at' => now()->addDay()->addMinutes(15),
+            'status' => 'published',
+            'visibility' => 'public',
+        ]);
+
+        $session = array_map($cache->version(...), $keys);
+
+        foreach ($keys as $index => $key) {
+            expect($session[$index])->not->toBe($cleared[$index]);
+        }
+
+        app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['visibility' => 'private']);
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($session[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial);
 });

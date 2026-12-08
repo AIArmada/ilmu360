@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace App\Features\Events\Observers;
 
 use App\Features\Events\Actions\Projection\InvalidateEventKeyPersonCardsAction;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
-/** Eloquent notification adapter; the feature Action owns cache effects. */
-final readonly class EventKeyPersonObserver implements ShouldHandleEventsAfterCommit
+final readonly class EventKeyPersonObserver
 {
     public function __construct(private InvalidateEventKeyPersonCardsAction $effects) {}
 

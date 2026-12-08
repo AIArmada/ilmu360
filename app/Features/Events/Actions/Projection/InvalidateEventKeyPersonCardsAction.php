@@ -16,6 +16,7 @@ final readonly class InvalidateEventKeyPersonCardsAction
 
     public function handle(): void
     {
+        $this->publicListingsCache->bustMajlisListing();
         $this->publicListingsCache->bustHomepageStats();
         $this->personCacheVersion->bump();
     }

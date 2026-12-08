@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Features\Events;
 
 use AIArmada\Checkout\Runtime\StepContributor;
+use AIArmada\Events\Features\Catalog\Models\EventInvolvement;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
 use AIArmada\Events\Features\Taxonomy\Models\EventTaxonomy;
 use AIArmada\Events\Features\Taxonomy\Models\EventTerm;
@@ -165,6 +167,7 @@ use App\Features\Events\Observers\EventLocationSyncObserver;
 use App\Features\Events\Observers\EventObserver;
 use App\Features\Events\Observers\EventOccurrenceFeaturedObserver;
 use App\Features\Events\Observers\EventOccurrenceObserver;
+use App\Features\Events\Observers\EventSessionObserver;
 use App\Features\Events\Observers\EventTaxonomyObserver;
 use App\Features\Events\Observers\EventTermObserver;
 use App\Features\Events\Observers\EventTimeExpressionObserver;
@@ -445,6 +448,8 @@ class FeatureServiceProvider extends FeatureModule
         Event::observe(EventObserver::class);
         EventTerm::observe(EventTermObserver::class);
         EventKeyPerson::observe(EventKeyPersonObserver::class);
+        EventInvolvement::observe(EventKeyPersonObserver::class);
+        EventSession::observe(EventSessionObserver::class);
         EventOccurrence::observe(EventOccurrenceObserver::class);
         EventOccurrence::observe(EventOccurrenceFeaturedObserver::class);
         EventTimeExpression::observe(EventTimeExpressionObserver::class);
