@@ -8,12 +8,27 @@ This document supplements the approved modernization plan, not replaces its acce
 | --- | --- | --- |
 | Majlis occurrence schedule | PostgreSQL; event text, chronological/relevance/popularity/distance, explicit temporal window and viewer time, prayer-time, public parent and occurrence, geography and related filters | Multilingual recall, prayer-time and location precedence across all combinations, actual query plans, exact count/pagination budgets |
 | Event parent API | Canonical criteria factory sends structured, non-relevance, spatial, and owner-scoped requests to PostgreSQL. Plain text relevance remains a remote candidate only | Exact parent and related-field visibility, consumed-candidate continuation, restart under stale hits, per-collection readiness |
-| Institutions | Country/state/city/locality and area role filters; followed-only and scoped text use local predicates before ranking/pagination | Same-address correlation and owner scopes, unfiltered ranking/rotation, bounded deep pages |
-| Speakers | Title, language, state, upcoming and followed filters, name ordering; scoped text uses local predicates; upcoming filter uses correlated SQL | Public occurrence equivalence, exposure rotation, unbounded unfiltered candidates, multilingual ranking |
-| References | Followed-only/local scoped text and reference family facts; unfiltered relevance still uses candidates | Hierarchy expansion, relation privacy, deep-page limits, multilingual transliteration |
-| Venues | Venue type and geography scope before ranking; local SQL authoritative for scoped direct results | Same-address correlation, spatial accuracy, remaining fuzzy candidate work |
+| Institutions | Country/state/city/locality and area role filters; followed-only and PostgreSQL text use local predicates before ranking/pagination | Same-address correlation and owner scopes, unfiltered ranking/rotation, bounded deep pages |
+| Speakers | Title, language, state, upcoming and followed filters, name ordering; PostgreSQL text uses local predicates; upcoming filter uses correlated SQL | Public occurrence equivalence, exposure rotation, remaining remote candidate paths, multilingual ranking |
+| References | Followed-only/PostgreSQL text ranked in SQL; reference family facts; remote relevance remains separately gated | Hierarchy expansion, relation privacy, deep-page limits, multilingual transliteration |
+| Venues | Venue type and geography scope before ranking; local SQL authoritative for direct and fuzzy results | Same-address correlation, spatial accuracy, multilingual recall and execution plans |
 
 Canonical event filter groups (see `EventDiscoveryCriteriaFactory` and the actual PostgreSQL predicates): eligibility/status/visibility; time/date/prayer/timezone; location and area assignment, bbox/polygon/radius; format, gender, age and booleans; category/domain/discipline/source/issue tags; institutions, venues, persons, references, language and role-specific people; optional text-inclusion flags. Internal matching/saved/going ID restrictions must never be silently truncated as if they were user-selected facets. Current text cap is 255 characters, per-page cap 50, explicit selected facet cap 50, radius 1–1000 km. These are admission policies, not measured latency guarantees. This inventory is not a signed-off per-filter parity contract.
+
+### Occurrence sort and location contract (source inspection; verification pending)
+
+| Criteria | SQL behavior to preserve |
+| --- | --- |
+| Upcoming / past / all | Effective end against the current instant; all omits that temporal restriction; null start times excluded. |
+| Date window | Effective end lower bound and start upper bound; viewer timezone controls local date conversion. |
+| Time | Start, effective title, stable identifier; past reverses chronological order. |
+| Popular | Event saves descending with chronological tie-break. |
+| Relevance | Direct occurrence/parent title match precedence; fuzzy parent-title similarity, then deterministic chronological ties. |
+| Distance | Spherical distance within validated coordinates and radius; deterministic ordering. |
+| Geography | Event location precedence: default venue, selected primary location venue, then institution. Every requested role/area pair must match the same address, and event assignments must be primary. Web institution/venue predicates retain their existing nonprimary-assignment semantics; API package semantics are separately characterized. |
+| Directory rotation | One bounded page query with deterministic ring sort and stable seed, exact totals; indexed range execution is a disposable benchmark hypothesis, not yet an accepted production optimization. |
+
+Verify every public/owner eligibility combination, time and prayer boundary, spatial precedence, multi-area combination, rank tie, and deep-page limit before treating this as an accepted contract.
 
 ## Writer inventory — audited starting seams, not an exhaustive consistency proof
 
