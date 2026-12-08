@@ -45,7 +45,7 @@
 
     @include('partials.font-links')
 
-    @vite([($workspaceAssets ?? true) ? 'resources/css/workspace.css' : 'resources/css/app.css', 'resources/js/app.js'])
+    @vite(($workspaceAssets ?? true) ? ['resources/css/workspace.css', 'resources/js/app.js', 'resources/js/workspace.js'] : ['resources/css/app.css', 'resources/js/app.js'])
     <script>
         window.addEventListener('load', () => document.body.classList.add('is-loaded'));
 
