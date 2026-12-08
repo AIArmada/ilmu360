@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Actions;
 
+use App\Features\Institutions\Actions\Projection\SyncInstitutionDirectoryEffectsAction;
 use App\Features\Institutions\Api\Enums\InstitutionNameType;
 use App\Features\Institutions\Models\InstitutionName;
 use App\Platform\Models\MorphModelResolver;
@@ -12,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 
 final readonly class SyncInstitutionNamesAction
 {
+    public function __construct(private SyncInstitutionDirectoryEffectsAction $effects) {}
     /**
      * @param  array<array-key, mixed>  $names
      */
@@ -48,9 +50,13 @@ final readonly class SyncInstitutionNamesAction
             $locked = $institution->newQuery()->whereKey($institution->getKey())->lockForUpdate()->firstOrFail();
             $institutionId = (string) $locked->getKey();
 
-            InstitutionName::query()
+            $deleted = InstitutionName::query()
                 ->where('institution_id', $institutionId)
                 ->delete();
+
+            if ($rows === [] && $deleted > 0) {
+                $this->effects->namesChanged();
+            }
 
             $primarySelected = false;
 

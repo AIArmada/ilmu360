@@ -1,5 +1,6 @@
 <?php
 
+use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use Illuminate\Support\Facades\DB;
@@ -273,4 +274,18 @@ it('records bounded directory page costs without logging the search text', funct
             && $context['zero_results'] === false
             && ! str_contains(json_encode($context, JSON_THROW_ON_ERROR), 'Private Search Telemetry Fixture'),
     ))->once();
+});
+
+it('matches tokens across distinct institution aliases without correlated nickname scans', function (): void {
+    $institution = Institution::factory()->create(['name' => 'Directory Alias Fixture', 'status' => 'verified']);
+    app(SyncInstitutionNamesAction::class)->handle($institution, [
+        ['full_name' => 'Quthub'],
+        ['full_name' => 'Zalnuvik'],
+    ]);
+    $query = Institution::query()->whereKey($institution->getKey());
+    $search = app(\App\Features\Institutions\Services\InstitutionSearchService::class)->applyPublicSearch($query, 'Quthub Zalnuvik');
+
+    expect($search->pluck('institutions.id')->all())->toBe([$institution->getKey()])
+        ->and($search->toSql())->toContain('"institutions"."id" in (select "institution_id" from "institution_names"')
+        ->not->toContain('"institutions"."id" = "institution_names"."institution_id"');
 });

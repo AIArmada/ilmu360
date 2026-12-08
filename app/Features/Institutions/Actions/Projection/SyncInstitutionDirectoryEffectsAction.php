@@ -51,6 +51,13 @@ final readonly class SyncInstitutionDirectoryEffectsAction
         $this->institutionSearchService->bustPublicSearchCache();
     }
 
+    public function namesChanged(): void
+    {
+        $this->institutionSearchService->bustPublicSearchCache();
+        $this->institutionCacheVersion->bump();
+        $this->publicListingsCache->bustMajlisListing();
+    }
+
     public function deleted(Institution $institution): void
     {
         // Bridge rows are removed synchronously inside Institution::delete();

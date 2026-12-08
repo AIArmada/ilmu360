@@ -10,7 +10,10 @@ use App\Features\Events\Actions\Lifecycle\ApplyEventLifecycleEffectsAction;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\ShareCardWarmScheduler;
 use App\Features\Events\Models\Event;
+use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Persons\Actions\ChangePersonStatusAction;
 use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Api\PersonListingCacheVersion;
@@ -298,4 +301,43 @@ it('invalidates reference generations through canonical single and bulk person s
 
     expect($cache->version($searchKey))->toBe($searchBefore)
         ->and($cache->version($listingKey))->toBe($listingBefore);
+});
+
+it('invalidates institution nickname search and listing generations inside canonical name replacement including clearing all names', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.search.driver', 'database');
+    $cache = app(DiscoveryCache::class);
+    $institution = Institution::factory()->create(['name' => 'Canonical Institution', 'status' => 'verified']);
+    $writer = app(SyncInstitutionNamesAction::class);
+    $search = app(InstitutionSearchService::class);
+    $searchKey = (string) config('discovery.cache.versions.institutions_search');
+    $listingKey = (string) config('discovery.cache.versions.institutions_listing');
+    $eventsKey = (string) config('discovery.cache.versions.events_schedule');
+    $initial = [$cache->version($searchKey), $cache->version($listingKey), $cache->version($eventsKey)];
+
+    DB::beginTransaction();
+
+    try {
+        $writer->handle($institution, [['full_name' => 'Quthub Alias Fixture']]);
+        $added = [$cache->version($searchKey), $cache->version($listingKey), $cache->version($eventsKey)];
+
+        foreach ($added as $index => $version) {
+            expect($version)->not->toBe($initial[$index]);
+        }
+
+        expect($search->publicSearchIds('Quthub Alias Fixture'))->toContain((string) $institution->getKey());
+
+        $writer->handle($institution, []);
+
+        foreach ([$searchKey, $listingKey, $eventsKey] as $index => $key) {
+            expect($cache->version($key))->not->toBe($added[$index]);
+        }
+
+        expect($search->publicSearchIds('Quthub Alias Fixture'))->toBeEmpty();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect([$cache->version($searchKey), $cache->version($listingKey), $cache->version($eventsKey)])->toBe($initial);
 });

@@ -619,21 +619,21 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
         $query->where(function (Builder $innerQuery) use ($phraseSearch, $wildcardSearch): void {
             $innerQuery->whereLike('institutions.name', $phraseSearch);
 
-            // Single-word searches produce identical phrase and wildcard
-            // patterns; repeating the predicate only doubles the filter work.
             if ($wildcardSearch !== $phraseSearch) {
                 $innerQuery->orWhereLike('institutions.name', $wildcardSearch);
             }
 
-            $innerQuery->orWhereHas('names', function (Builder $nameQuery) use ($phraseSearch, $wildcardSearch): Builder {
-                $nameQuery->whereLike('full_name', $phraseSearch);
+            $names = InstitutionName::query()
+                ->select('institution_id')
+                ->where(function (Builder $nameQuery) use ($phraseSearch, $wildcardSearch): void {
+                    $nameQuery->whereLike('full_name', $phraseSearch);
 
-                if ($wildcardSearch !== $phraseSearch) {
-                    $nameQuery->orWhereLike('full_name', $wildcardSearch);
-                }
+                    if ($wildcardSearch !== $phraseSearch) {
+                        $nameQuery->orWhereLike('full_name', $wildcardSearch);
+                    }
+                });
 
-                return $nameQuery;
-            });
+            $innerQuery->orWhereIn('institutions.id', $names);
         });
     }
 
