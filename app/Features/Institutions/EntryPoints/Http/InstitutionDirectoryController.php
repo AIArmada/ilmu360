@@ -103,6 +103,7 @@ final class InstitutionDirectoryController extends FrontendController
     #[QueryParameter('area_assignments[administrative_subdivision]', 'Optional subdistrict UUID filter. Use the area_assignments[administrative_subdivision] syntax.', required: false, type: 'string', infer: false, example: '019d0000-0000-7000-8000-000000000002')]
     #[QueryParameter('following', 'When authenticated, restrict results to institutions followed by the current user.', required: false, type: 'boolean', infer: false, example: false)]
     #[QueryParameter('directory_seed', 'Reuse the returned directory seed to preserve rotation across page requests.', required: false, type: 'string', infer: false)]
+    #[QueryParameter('directory_cursor', 'Continue a rotated browse result using its next_cursor and directory_seed, without a page number. Not available for text search or alternate sorts.', required: false, type: 'string', infer: false)]
     #[QueryParameter('page', 'Pagination page number.', required: false, type: 'integer', infer: false, default: 1, example: 1)]
     #[QueryParameter('per_page', 'Pagination page size. Values are clamped to the server-supported maximum.', required: false, type: 'integer', infer: false, default: 12, example: 12)]
     #[Response(
@@ -182,11 +183,29 @@ final class InstitutionDirectoryController extends FrontendController
             $followingTotal = $this->institutionDirectoryTotalWithBase($request, $search, $followedInstitutionQuery);
         }
 
-        $institutions = $search === null
-            ? ($hasNearbyLocation
+        $rotated = $search === null && ! $hasNearbyLocation;
+        $cursor = DirectoryRotation::requestedCursor($request->query('directory_cursor'), $rotated, $request->query('page') !== null);
+        $nextCursor = null;
+
+        if ($rotated) {
+            $rotation = DirectoryRotation::paginateWithContinuation(
+                $baseQuery,
+                'institutions.id',
+                $directorySeed,
+                max(1, $request->integer('page', 1)),
+                $perPage,
+                ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()],
+                'institusi',
+                $cursor,
+                $user instanceof User ? (string) $user->id : null,
+            );
+            $institutions = $rotation['paginator'];
+            $nextCursor = $rotation['next_cursor'];
+        } else {
+            $institutions = $search === null
                 ? $baseQuery->paginate($perPage)
-                : DirectoryRotation::paginate($baseQuery, 'institutions.id', $directorySeed, max(1, $request->integer('page', 1)), $perPage, ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()], 'institusi'))
-            : $this->institutionDirectorySearchPaginator($request, $search, $perPage, $baseQuery);
+                : $this->institutionDirectorySearchPaginator($request, $search, $perPage, $baseQuery);
+        }
 
         if ($followingOnly) {
             $followingTotal = $institutions->total();
@@ -220,6 +239,7 @@ final class InstitutionDirectoryController extends FrontendController
                     'total' => $institutions->total(),
                     'max_page' => DiscoveryPageBounds::accessibleLastPage($institutions->lastPage(), $institutions->perPage()),
                     'directory_seed' => $directorySeed,
+                    'next_cursor' => $nextCursor,
                 ],
                 'following' => [
                     'total' => $followingTotal,

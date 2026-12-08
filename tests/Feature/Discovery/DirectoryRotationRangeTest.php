@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Features\Institutions\Models\Institution;
 use App\Platform\Search\DirectoryRotation;
+use Illuminate\Validation\ValidationException;
 
 it('paginates the rank ring across both ranges without gaps or duplicates', function (): void {
     Institution::factory()->count(17)->create(['status' => 'verified']);
@@ -33,4 +34,40 @@ it('preserves a continuation seed over midnight', function (): void {
         ->and(DirectoryRotation::pivot(DirectoryRotation::continuationSeed(null)))->not->toBe($pivot);
 
     $this->travelBack();
+});
+
+it('continues filtered rank traversal beyond the numbered offset limit and rejects changed scope', function (): void {
+    config()->set('discovery.pagination.max_offset', 3);
+    Institution::factory()->count(17)->create(['status' => 'verified']);
+    Institution::factory()->count(4)->create(['status' => 'pending']);
+    $query = Institution::query()->where('institutions.status', 'verified');
+    $expected = clone $query;
+    DirectoryRotation::apply($expected, 'institutions.id', 'fixed-seed');
+    $expectedIds = $expected->pluck('institutions.id')->all();
+    $meta = ['path' => '/institusi', 'query' => []];
+    $cursor = null;
+    $actual = [];
+
+    foreach (range(1, 6) as $page) {
+        $result = DirectoryRotation::paginateWithContinuation($query, 'institutions.id', 'fixed-seed', 1, 3, $meta, 'institusi', $cursor, null);
+        $paginator = $result['paginator'];
+        expect($paginator->total())->toBe(count($expectedIds))
+            ->and($paginator->currentPage())->toBe($page);
+        $actual = [...$actual, ...$paginator->getCollection()->pluck('id')->all()];
+        $cursor = $result['next_cursor'];
+
+        if ($page === 1) {
+            expect($cursor)->toBeString()
+                ->and(fn () => DirectoryRotation::paginateWithContinuation($query, 'institutions.id', 'changed-seed', 1, 3, $meta, 'institusi', $cursor, null))->toThrow(ValidationException::class)
+                ->and(fn () => DirectoryRotation::paginateWithContinuation($query, 'institutions.id', 'fixed-seed', 1, 3, $meta, 'institusi', $cursor, 'another-actor'))->toThrow(ValidationException::class)
+                ->and(fn () => DirectoryRotation::paginateWithContinuation($query, 'institutions.id', 'fixed-seed', 1, 2, $meta, 'institusi', $cursor, null))->toThrow(ValidationException::class)
+                ->and(fn () => DirectoryRotation::paginateWithContinuation($query, 'institutions.id', 'fixed-seed', 1, 3, $meta, 'institusi', 'tampered', null))->toThrow(ValidationException::class);
+            $changed = Institution::query()->where('institutions.status', 'pending');
+            expect(fn () => DirectoryRotation::paginateWithContinuation($changed, 'institutions.id', 'fixed-seed', 1, 3, $meta, 'institusi', $cursor, null))->toThrow(ValidationException::class);
+        }
+    }
+
+    expect($actual)->toBe($expectedIds)
+        ->and(array_unique($actual))->toBe($actual)
+        ->and($cursor)->toBeNull();
 });

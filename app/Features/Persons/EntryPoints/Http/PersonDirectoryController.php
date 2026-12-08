@@ -81,6 +81,7 @@ final class PersonDirectoryController extends FrontendController
     #[QueryParameter('area_assignments[administrative_subdivision]', 'Optional subdistrict UUID filter. Use the area_assignments[administrative_subdivision] syntax.', required: false, type: 'string', infer: false, example: '019d0000-0000-7000-8000-000000000002')]
     #[QueryParameter('fields', 'Optional comma-separated top-level list fields to return. Supported fields: id, slug, name, middle_name, family_name, gender, formatted_name, status, events_count, avatar_url, country, is_following.', required: false, type: 'string', infer: false, example: 'id,middle_name,family_name,avatar_url')]
     #[QueryParameter('directory_seed', 'Reuse the returned directory seed to preserve rotation across page requests.', required: false, type: 'string', infer: false)]
+    #[QueryParameter('directory_cursor', 'Continue a rotated browse result using its next_cursor and directory_seed, without a page number. Not available for text search or alternate sorts.', required: false, type: 'string', infer: false)]
     #[Response(
         status: 200,
         description: 'Person directory response.',
@@ -129,11 +130,29 @@ final class PersonDirectoryController extends FrontendController
             $followingTotal = $this->personDirectoryTotalWithBase($request, $search, $followedPersonQuery, $sort);
         }
 
-        $persons = $search === null
-            ? ($sort === 'upcoming'
+        $rotated = $search === null && $sort !== 'upcoming';
+        $cursor = DirectoryRotation::requestedCursor($request->query('directory_cursor'), $rotated, $request->query('page') !== null);
+        $nextCursor = null;
+
+        if ($rotated) {
+            $rotation = DirectoryRotation::paginateWithContinuation(
+                $baseQuery,
+                'persons.id',
+                $directorySeed,
+                max(1, $request->integer('page', 1)),
+                $perPage,
+                ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()],
+                'penceramah',
+                $cursor,
+                $user instanceof User ? (string) $user->id : null,
+            );
+            $persons = $rotation['paginator'];
+            $nextCursor = $rotation['next_cursor'];
+        } else {
+            $persons = $search === null
                 ? $baseQuery->paginate($perPage)
-                : DirectoryRotation::paginate($baseQuery, 'persons.id', $directorySeed, max(1, $request->integer('page', 1)), $perPage, ['path' => Paginator::resolveCurrentPath(), 'query' => $request->query()], 'penceramah'))
-            : $this->personDirectorySearchPaginatorWithBase($request, $search, $perPage, $baseQuery, $sort);
+                : $this->personDirectorySearchPaginatorWithBase($request, $search, $perPage, $baseQuery, $sort);
+        }
 
         if ($followingOnly) {
             $followingTotal = $persons->total();
@@ -161,6 +180,7 @@ final class PersonDirectoryController extends FrontendController
                     'total' => $persons->total(),
                     'max_page' => DiscoveryPageBounds::accessibleLastPage($persons->lastPage(), $persons->perPage()),
                     'directory_seed' => $directorySeed,
+                    'next_cursor' => $nextCursor,
                 ],
                 'following' => [
                     'total' => $followingTotal,

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Platform\Search;
 
 use Carbon\CarbonInterface;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use JsonException;
 
 final class DirectoryRotation
 {
@@ -68,6 +71,111 @@ final class DirectoryRotation
         self::apply($query, $key, $seed);
 
         return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, $surface);
+    }
+
+    public static function requestedCursor(mixed $cursor, bool $rotated, bool $numberedPage): ?string
+    {
+        if ($cursor === null) {
+            return null;
+        }
+
+        if (! $rotated || $numberedPage || ! is_string($cursor) || $cursor === '' || strlen($cursor) > 2048) {
+            throw ValidationException::withMessages(['directory_cursor' => 'Use a valid directory cursor without a page number, search or alternate sort.']);
+        }
+
+        return $cursor;
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  literal-string  $key
+     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
+     * @param  'institusi'|'penceramah'  $surface
+     * @return array{paginator: LengthAwarePaginator<int, TModel>, next_cursor: ?string}
+     */
+    public static function paginateWithContinuation(
+        Builder $query,
+        string $key,
+        string $seed,
+        int $page,
+        int $perPage,
+        array $paginationMeta,
+        string $surface,
+        ?string $cursor,
+        ?string $actorId,
+    ): array {
+        $scopeQuery = (clone $query)->reorder()->select($key)->toBase();
+        $scope = hash('sha256', serialize([
+            $surface, $seed, $perPage, $actorId, $scopeQuery->toSql(), $scopeQuery->getBindings(),
+        ]));
+
+        if ($cursor === null) {
+            $paginator = self::paginate($query, $key, $seed, $page, $perPage, $paginationMeta, $surface);
+            $hasMore = $paginator->hasMorePages();
+        } else {
+            $position = self::decodeCursor($cursor, $scope);
+            $page = $position['page'];
+            $lastId = $position['id'];
+            $pivot = self::pivot($seed);
+            $lastRank = md5($lastId);
+            $rank = "md5(cast({$key} as text)) collate \"C\"";
+            $started = hrtime(true);
+            $range = (clone $query)->reorder()->orderByRaw("{$rank} asc")->orderBy($key);
+            $items = (clone $range)
+                ->whereRaw("{$rank} ".($lastRank < $pivot ? '<' : '>=').' ?', [$pivot])
+                ->whereRaw("({$rank}, {$key}) > (?, ?::uuid)", [$lastRank, $lastId])
+                ->limit($perPage + 1)
+                ->get();
+
+            if ($lastRank >= $pivot && $items->count() <= $perPage) {
+                $items = $items->concat((clone $range)
+                    ->whereRaw("{$rank} < ?", [$pivot])
+                    ->limit($perPage + 1 - $items->count())
+                    ->get());
+            }
+
+            $hasMore = $items->count() > $perPage;
+            $items = $items->take($perPage)->values();
+            $countStarted = hrtime(true);
+            $total = (clone $query)->reorder()->count();
+
+            DiscoveryPerformance::directoryPage(
+                $surface,
+                ($countStarted - $started) / 1_000_000,
+                (hrtime(true) - $countStarted) / 1_000_000,
+                $items->count(),
+                $total,
+                true,
+            );
+
+            $paginator = new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);
+        }
+
+        $last = $paginator->getCollection()->last();
+        $next = $hasMore && $last instanceof Model
+            ? Crypt::encryptString(json_encode(['scope' => $scope, 'id' => (string) $last->getKey(), 'page' => $page + 1], JSON_THROW_ON_ERROR))
+            : null;
+
+        return ['paginator' => $paginator, 'next_cursor' => $next];
+    }
+
+    /** @return array{id: string, page: int} */
+    private static function decodeCursor(string $cursor, string $scope): array
+    {
+        try {
+            $value = json_decode(Crypt::decryptString($cursor), true, 512, JSON_THROW_ON_ERROR);
+
+            if (is_array($value) && ($value['scope'] ?? null) === $scope
+                && is_string($value['id'] ?? null) && Str::isUuid($value['id'])
+                && is_int($value['page'] ?? null) && $value['page'] >= 2 && $value['page'] < PHP_INT_MAX) {
+                return ['id' => $value['id'], 'page' => $value['page']];
+            }
+        } catch (DecryptException|JsonException) {
+        }
+
+        throw ValidationException::withMessages(['directory_cursor' => 'The directory cursor is invalid or no longer matches these filters.']);
     }
 
     public static function sessionSeed(string $key): ?string
