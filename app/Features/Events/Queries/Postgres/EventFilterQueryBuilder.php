@@ -37,6 +37,7 @@ use App\Shared\Discovery\PublicSearchIdsSql;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
 use Throwable;
@@ -393,8 +394,12 @@ final readonly class EventFilterQueryBuilder
         $personIds = $this->uuidFilterValues($filters['person_ids'] ?? null);
 
         if ($personIds !== []) {
-            $queryBuilder->whereHas('persons', function (Builder $personQuery) use ($personIds): void {
-                $personQuery->whereIn('persons.id', $personIds);
+            $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($personIds): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
+                $keyPersonQuery
+                    ->where('role_code', EventKeyPersonRole::Speaker->value)
+                    ->where('involveable_type', 'person')
+                    ->whereIn('involveable_id', $personIds);
             });
         }
 
@@ -402,6 +407,7 @@ final readonly class EventFilterQueryBuilder
 
         if ($keyPersonRoles !== []) {
             $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($keyPersonRoles): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
                 $keyPersonQuery->whereIn('role_code', $keyPersonRoles);
             });
         }
@@ -420,6 +426,7 @@ final readonly class EventFilterQueryBuilder
             }
 
             $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($roleSpecificIds, $role): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
                 $keyPersonQuery
                     ->where('role_code', $role->value)
                     ->where('involveable_type', 'person')
@@ -431,39 +438,18 @@ final readonly class EventFilterQueryBuilder
 
         if ($personInChargeSearch !== null) {
             $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($personInChargeSearch): void {
-                $keyPersonQuery
-                    ->where('role_code', EventKeyPersonRole::PersonInCharge->value)
-                    ->where(function (Builder $personInChargeQuery) use ($personInChargeSearch): void {
-                        $personInChargeQuery
-                            ->whereLike('event_involvements.display_name', "%{$personInChargeSearch}%")
-                            ->orWhereHas('person', function (Builder $personQuery) use ($personInChargeSearch): void {
-                                $personQuery
-                                    ->whereLike('persons.name', "%{$personInChargeSearch}%")
-                                    ->orWhereLike('persons.searchable_name', "%{$personInChargeSearch}%");
-                            });
-                    });
+                $this->constrainPublicKeyPeople($keyPersonQuery);
+                $keyPersonQuery->where('role_code', EventKeyPersonRole::PersonInCharge->value);
+                $this->applyKeyPersonNameSearch($keyPersonQuery, $personInChargeSearch);
             });
         }
 
         $personNameSearch = $this->normalizeTextFilter($filters['person_name_search'] ?? null);
 
         if ($personNameSearch !== null) {
-            $queryBuilder->where(function (Builder $personNameQuery) use ($personNameSearch): void {
-                $personNameQuery
-                    ->whereHas('persons', function (Builder $speakerQuery) use ($personNameSearch): void {
-                        $speakerQuery
-                            ->whereLike('persons.name', "%{$personNameSearch}%")
-                            ->orWhereLike('persons.searchable_name', "%{$personNameSearch}%");
-                    })
-                    ->orWhereHas('keyPeople', function (Builder $keyPersonQuery) use ($personNameSearch): void {
-                        $keyPersonQuery
-                            ->whereLike('event_involvements.display_name', "%{$personNameSearch}%")
-                            ->orWhereHas('person', function (Builder $personQuery) use ($personNameSearch): void {
-                                $personQuery
-                                    ->whereLike('persons.name', "%{$personNameSearch}%")
-                                    ->orWhereLike('persons.searchable_name', "%{$personNameSearch}%");
-                            });
-                    });
+            $queryBuilder->whereHas('keyPeople', function (Builder $keyPersonQuery) use ($personNameSearch): void {
+                $this->constrainPublicKeyPeople($keyPersonQuery);
+                $this->applyKeyPersonNameSearch($keyPersonQuery, $personNameSearch);
             });
         }
 
@@ -804,18 +790,8 @@ final readonly class EventFilterQueryBuilder
 
             if ($includePersons) {
                 $nestedQuery->orWhereHas('keyPeople', function (Builder $keyPeopleQuery) use ($personIds, $normalizedSearch): void {
-                    $keyPeopleQuery->where(function (Builder $inner) use ($personIds, $normalizedSearch): void {
-                        $inner
-                            ->whereLike('event_involvements.display_name', "%{$normalizedSearch}%")
-                            ->orWhereHas('person', fn (Builder $personQuery) => $personQuery
-                                ->whereLike('name', "%{$normalizedSearch}%")
-                                ->orWhereLike('searchable_name', "%{$normalizedSearch}%")
-                            );
-
-                        if ($personIds instanceof PublicSearchIdsSql) {
-                            $inner->whereRaw(new PublicSearchIdPredicate('event_involvements.involveable_id', $personIds), $personIds->bindings, 'or');
-                        }
-                    });
+                    $this->constrainPublicKeyPeople($keyPeopleQuery);
+                    $this->applyKeyPersonNameSearch($keyPeopleQuery, $normalizedSearch, $personIds);
                 });
             }
 
@@ -824,6 +800,48 @@ final readonly class EventFilterQueryBuilder
                     $this->publicReferenceConstraint->apply($referenceQuery)
                         ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
                 });
+            }
+        });
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private function constrainPublicKeyPeople(Builder $query): void
+    {
+        $query
+            ->where('event_involvements.visibility', 'public')
+            ->where(function (Builder $eligible): void {
+                $eligible
+                    ->whereNull('event_involvements.involveable_id')
+                    ->orWhere(function (Builder $linked): void {
+                        $linked
+                            ->where('event_involvements.involveable_type', 'person')
+                            ->whereHas('person', fn (Builder $personQuery) => $personQuery
+                                ->whereIn('persons.status', ['verified', 'pending']));
+                    });
+            });
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private function applyKeyPersonNameSearch(Builder $query, string $search, ?PublicSearchIdsSql $personIds = null): void
+    {
+        $query->where(function (Builder $matches) use ($search, $personIds): void {
+            $matches
+                ->whereLike('event_involvements.display_name', "%{$search}%")
+                ->orWhereHas('person', fn (Builder $personQuery) => $personQuery
+                    ->where(fn (Builder $name) => $name
+                        ->whereLike('persons.name', "%{$search}%")
+                        ->orWhereLike('persons.searchable_name', "%{$search}%")));
+
+            if ($personIds instanceof PublicSearchIdsSql) {
+                $matches->whereRaw(new PublicSearchIdPredicate('event_involvements.involveable_id', $personIds), $personIds->bindings, 'or');
             }
         });
     }

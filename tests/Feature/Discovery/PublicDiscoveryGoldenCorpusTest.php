@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use AIArmada\Events\Data\EventFormat;
+use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Queries\Postgres\EventFilterQueryBuilder;
 use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
@@ -87,4 +89,45 @@ it('recalls transliterated book titles and misspelled venues through their direc
     $page = app(VenueDirectoryQuery::class)->paginate(search: 'Riyadhsu', countryId: null, stateId: null);
 
     expect(collect($page->items())->pluck('id')->all())->toContain((string) $venue->getKey());
+});
+
+it('requires public involvement and eligible linked profiles before matching event people', function (): void {
+    $publicPerson = Person::factory()->create(['name' => 'Zalnuvik Public', 'status' => 'verified']);
+    $rejectedPerson = Person::factory()->create(['name' => 'Zalnuvik Rejected', 'status' => 'rejected']);
+    $attributes = [
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(2)->addHour(),
+        'delivery_mode' => EventFormat::InPerson->value,
+    ];
+    $publicLinked = Event::factory()->create([...$attributes, 'title' => 'Public linked lecture']);
+    $publicFreeText = Event::factory()->create([...$attributes, 'title' => 'Public guest lecture']);
+    $privateInvolvement = Event::factory()->create([...$attributes, 'title' => 'Private involvement lecture']);
+    $rejectedLinked = Event::factory()->create([...$attributes, 'title' => 'Rejected profile lecture']);
+
+    foreach ([
+        [$publicLinked, $publicPerson, 'public'],
+        [$publicFreeText, null, 'public'],
+        [$privateInvolvement, $publicPerson, 'private'],
+        [$rejectedLinked, $rejectedPerson, 'public'],
+    ] as [$event, $person, $visibility]) {
+        $event->keyPeople()->create([
+            'role_code' => EventKeyPersonRole::PersonInCharge->value,
+            'involveable_type' => $person === null ? null : 'person',
+            'involveable_id' => $person?->getKey(),
+            'display_name' => 'Zalnuvik Guest',
+            'status' => 'active',
+            'visibility' => $visibility,
+        ]);
+    }
+
+    $reader = app(EventFilterQueryBuilder::class);
+    $expected = [(string) $publicLinked->getKey(), (string) $publicFreeText->getKey()];
+
+    expect($reader->buildPublicEventQuery('Zalnuvik', [])->pluck('events.id')->all())->toEqualCanonicalizing($expected)
+        ->and($reader->buildPublicEventQuery(null, ['person_name_search' => 'Zalnuvik'])->pluck('events.id')->all())->toEqualCanonicalizing($expected)
+        ->and($reader->buildPublicEventQuery(null, ['person_in_charge_search' => 'Zalnuvik'])->pluck('events.id')->all())->toEqualCanonicalizing($expected)
+        ->and($reader->buildPublicEventQuery(null, ['person_in_charge_ids' => [(string) $publicPerson->getKey(), (string) $rejectedPerson->getKey()]])->pluck('events.id')->all())->toBe([(string) $publicLinked->getKey()]);
 });
