@@ -1073,7 +1073,7 @@ final readonly class EventFilterQueryBuilder
                     ->selectRaw('1')
                     ->from($addressesTable)
                     ->join($addressablesTable, "{$addressesTable}.id", '=', "{$addressablesTable}.address_id")
-                    ->whereRaw("{$addressablesTable}.addressable_id = {$ownerColumn}")
+                    ->whereColumn("{$addressablesTable}.addressable_id", $ownerColumn)
                     ->where("{$addressablesTable}.addressable_type", $morphType)
                     ->where("{$addressablesTable}.is_primary", true);
 
@@ -1081,15 +1081,26 @@ final readonly class EventFilterQueryBuilder
                     $addressQuery->where("{$addressesTable}.{$column}", $value);
                 }
 
-                foreach ($assignments as $role => $areaId) {
-                    $addressQuery->whereExists(function ($assignmentQuery) use ($assignmentsTable, $addressesTable, $role, $areaId): void {
+                if ($assignments !== []) {
+                    $addressQuery->whereExists(function (QueryBuilder $assignmentQuery) use ($assignmentsTable, $addressesTable, $assignments): void {
                         $assignmentQuery
                             ->selectRaw('1')
                             ->from($assignmentsTable)
                             ->whereColumn("{$assignmentsTable}.address_id", "{$addressesTable}.id")
-                            ->where("{$assignmentsTable}.role", $role)
-                            ->where("{$assignmentsTable}.address_area_id", $areaId)
-                            ->where("{$assignmentsTable}.is_primary", true);
+                            ->where("{$assignmentsTable}.is_primary", true)
+                            ->where(function (QueryBuilder $matches) use ($assignmentsTable, $assignments): void {
+                                foreach ($assignments as $role => $areaId) {
+                                    $matches->orWhere(static function (QueryBuilder $pair) use ($assignmentsTable, $role, $areaId): void {
+                                        $pair->where("{$assignmentsTable}.role", $role)
+                                            ->where("{$assignmentsTable}.address_area_id", $areaId);
+                                    });
+                                }
+                            });
+
+                        if (count($assignments) > 1) {
+                            $assignmentQuery->groupBy("{$assignmentsTable}.address_id")
+                                ->havingRaw('count(distinct (role, address_area_id)) = ?', [count($assignments)]);
+                        }
                     });
                 }
             });
@@ -1113,18 +1124,12 @@ final readonly class EventFilterQueryBuilder
 
         $queryBuilder->where(function (Builder $locationQuery) use ($matchesEventVenueAddress, $matchesOwnerAddress, $institutionMorphType, $venueMorphType): void {
             $locationQuery
-                ->where(function (Builder $venueQuery) use ($matchesEventVenueAddress, $matchesOwnerAddress, $venueMorphType): void {
-                    $venueQuery
-                        ->where(function (Builder $venueLocationQuery) use ($matchesEventVenueAddress, $matchesOwnerAddress, $venueMorphType): void {
-                            $venueLocationQuery
-                                ->where(function (Builder $defaultVenueQuery) use ($matchesOwnerAddress, $venueMorphType): void {
-                                    $defaultVenueQuery->whereNotNull('events.default_venue_id');
-                                    $matchesOwnerAddress($defaultVenueQuery, 'events.default_venue_id', $venueMorphType);
-                                })
-                                ->orWhere(function (Builder $eventLocationQuery) use ($matchesEventVenueAddress): void {
-                                    $matchesEventVenueAddress($eventLocationQuery);
-                                });
-                        });
+                ->where(function (Builder $defaultVenueQuery) use ($matchesOwnerAddress, $venueMorphType): void {
+                    $defaultVenueQuery->whereNotNull('events.default_venue_id');
+                    $matchesOwnerAddress($defaultVenueQuery, 'events.default_venue_id', $venueMorphType);
+                })
+                ->orWhere(function (Builder $eventLocationQuery) use ($matchesEventVenueAddress): void {
+                    $matchesEventVenueAddress($eventLocationQuery);
                 })
                 ->orWhere(function (Builder $institutionQuery) use ($matchesOwnerAddress, $institutionMorphType): void {
                     $institutionQuery
