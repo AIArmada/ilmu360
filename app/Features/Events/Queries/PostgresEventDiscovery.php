@@ -119,7 +119,7 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
     }
 
     /**
-     * @return list<array{event_id: string, occurrence_id: string}>
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}
      */
     public function homepageFeaturedOccurrences(int $limit = 9): array
     {

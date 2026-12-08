@@ -53,19 +53,20 @@ final readonly class EventSearchCacheStore implements EventSearchCache
     }
 
     /**
-     * @param  Closure(): list<array{event_id: string, occurrence_id: string}>  $resolver
+     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}  $resolver
      * @return list<array{event_id: string, occurrence_id: string}>
      */
     public function rememberHomepageFeatured(Closure $resolver): array
     {
-        /** @var list<array{event_id: string, occurrence_id: string}> $payload */
+        /** @var array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int} $payload */
         $payload = $this->rememberGlobal(
             'homepage_featured_occurrences',
             (int) config('discovery.cache.ttls.homepage_featured', 120),
             $resolver,
+            static fn (array $selection): ?int => $selection['valid_until'],
         );
 
-        return $payload;
+        return $payload['rows'];
     }
 
     public function bust(): void

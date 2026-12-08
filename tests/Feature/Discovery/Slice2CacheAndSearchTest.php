@@ -115,7 +115,7 @@ it('does not read or populate global event discovery caches with an active owner
             ->toBe(['event'])
             ->and($store->rememberDefaultSchedulePage('country:global:per:12', fn (): array => ['rows' => $rows, 'total' => 1, 'valid_until' => null]))
             ->toBe(['rows' => $rows, 'total' => 1, 'valid_until' => null])
-            ->and($store->rememberHomepageFeatured(fn (): array => $rows))
+            ->and($store->rememberHomepageFeatured(fn (): array => ['rows' => $rows, 'valid_until' => null]))
             ->toBe($rows);
     });
 });
@@ -181,6 +181,35 @@ it('caches homepageSelection featured occurrences and busts on occurrence mutati
 
     expect($afterBust->map(fn (PublicScheduleLeaf $leaf): string => $leaf->id())->all())
         ->toBe([(string) $secondOccurrence->getKey(), (string) $occurrence->getKey()]);
+});
+
+it('expires featured occurrence selections at their first effective end before the cache TTL', function (): void {
+    $this->freezeTime();
+    config()->set('discovery.cache.ttls.homepage_featured', 120);
+
+    $event = Event::factory()->create([
+        'title' => 'Soon Ending Featured Majlis',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addSeconds(30),
+    ]);
+    $occurrence = $event->occurrences()->firstOrFail();
+    $occurrence->update(['is_featured' => true]);
+
+    $service = app(PublicScheduleDiscoveryService::class);
+    $version = app(DiscoveryCache::class)->version((string) config('discovery.cache.versions.events_schedule'));
+    $cacheKey = "homepage_featured_occurrences:{$version}";
+
+    expect($service->homepageSelection(null)->map(fn (PublicScheduleLeaf $leaf): string => $leaf->id())->all())
+        ->toContain((string) $occurrence->getKey())
+        ->and(Cache::get($cacheKey)['valid_until'])->toBe(now()->addSeconds(30)->getTimestamp());
+
+    $this->travel(31)->seconds();
+
+    expect($service->homepageSelection(null)->map(fn (PublicScheduleLeaf $leaf): string => $leaf->id())->all())
+        ->not->toContain((string) $occurrence->getKey());
 });
 
 it('preserves text query alongside geo coordinates across SearchController, EventSavedSearchExecutor, and McpEventSearchService', function (): void {

@@ -189,7 +189,7 @@ final readonly class PublicScheduleDiscoveryService
                 'exception_type' => $exception::class,
             ]);
 
-            $featuredRows = $this->scheduleFacts->homepageFeaturedOccurrences(9);
+            $featuredRows = $this->scheduleFacts->homepageFeaturedOccurrences(9)['rows'];
         }
 
         $selectedRows = $featuredRows;

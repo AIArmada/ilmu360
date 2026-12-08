@@ -20,7 +20,7 @@ interface EventSearchCache
     public function rememberDefaultSchedulePage(string $scopeKey, Closure $resolver): array;
 
     /**
-     * @param  Closure(): list<array{event_id: string, occurrence_id: string}>  $resolver
+     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}  $resolver
      * @return list<array{event_id: string, occurrence_id: string}>
      */
     public function rememberHomepageFeatured(Closure $resolver): array;

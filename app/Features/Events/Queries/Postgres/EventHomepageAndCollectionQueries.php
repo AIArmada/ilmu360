@@ -61,14 +61,14 @@ final readonly class EventHomepageAndCollectionQueries
     ) {}
 
     /**
-     * @return list<array{event_id: string, occurrence_id: string}>
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}
      */
     public function homepageFeaturedOccurrences(int $limit = 9): array
     {
         $occurrencesTable = (new EventOccurrence)->getTable();
         $nowUtc = UserDateTimeFormatter::userNow()->utc();
 
-        return array_values(DB::table("{$occurrencesTable} as occ")
+        $rows = DB::table("{$occurrencesTable} as occ")
             ->join('events as ev', 'ev.id', '=', 'occ.event_id')
             ->where('ev.status', 'approved')
             ->where('ev.visibility', EventVisibility::Public->value)
@@ -82,12 +82,19 @@ final readonly class EventHomepageAndCollectionQueries
             ->orderByRaw("trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title)) asc")
             ->orderBy('occ.id')
             ->limit($limit)
-            ->get(['occ.event_id', 'occ.id as occurrence_id'])
-            ->map(static fn (object $row): array => [
-                'event_id' => (string) $row->event_id,
-                'occurrence_id' => (string) $row->occurrence_id,
-            ])
-            ->all());
+            ->select('occ.event_id', 'occ.id as occurrence_id')
+            ->selectRaw('floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint as effective_end_epoch')
+            ->get();
+
+        return [
+            'rows' => array_values($rows
+                ->map(static fn (object $row): array => [
+                    'event_id' => (string) $row->event_id,
+                    'occurrence_id' => (string) $row->occurrence_id,
+                ])
+                ->all()),
+            'valid_until' => $rows->isEmpty() ? null : (int) $rows->min('effective_end_epoch'),
+        ];
     }
 
     /**
