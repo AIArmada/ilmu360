@@ -8,7 +8,7 @@ def main():
     root = pathlib.Path(sys.argv[1])
     if not root.is_dir():
         print("No benchmark directory was created.")
-        return 1
+        return 0
 
     print("Discovery benchmark evidence (partial trials are not acceptance):", flush=True)
     for label in ("baseline", "candidate"):

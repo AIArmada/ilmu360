@@ -80,10 +80,6 @@ run_revision() {
     if ! curl --max-time 5 -fsS "$APP_URL/up" >/dev/null; then
         tail -n 40 "$output/$label-server.log" >&2
         cleanup
-        if [[ "$TIER" == baseline ]]; then
-            timeout 180 php "$root/scripts/diagnose-discovery-octane.php" "$checkout" > "$output/$label-octane-diagnostic.log" 2>&1 || true
-            tail -n 100 "$output/$label-octane-diagnostic.log" >&2
-        fi
         return 1
     fi
     sample_connections "$output/$label-connections.csv" &

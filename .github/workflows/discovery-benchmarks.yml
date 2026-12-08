@@ -115,9 +115,6 @@ jobs:
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
           git worktree add --detach "$baseline" "$BASELINE_REVISION"
           cp -a vendor "$baseline/vendor"
-          sh scripts/install-frankenphp.sh
-          cp frankenphp "$baseline/frankenphp"
-          cmp frankenphp "$baseline/frankenphp"
           (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
           npm ci
           npm run build
@@ -135,6 +132,31 @@ jobs:
           php artisan db:seed --class='Database\Seeders\AIArmada\FoundationSeeder' --force --no-interaction
           php artisan db:seed --class='Database\Seeders\LanguageSeeder' --force --no-interaction
           php artisan discovery:verify-database --no-interaction
+
+      - name: Capture Octane worker lifecycle diagnostics
+        if: matrix.tier == 'baseline'
+        run: |
+          mkdir -p "$RUNNER_TEMP/discovery"
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          for label in baseline candidate; do
+            checkout="$GITHUB_WORKSPACE"
+            if [[ "$label" == baseline ]]; then
+              checkout="$baseline"
+            fi
+            status=0
+            timeout 180 php scripts/diagnose-discovery-octane.php "$checkout" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log" 2>&1 || status=$?
+            printf '%s diagnostic exit status: %s\n' "$label" "$status"
+            tail -n 100 "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log"
+          done
+
+      - name: Install identical verified FrankenPHP runtime
+        env:
+          FRANKENPHP_RELEASE_API_TOKEN: ${{ github.token }}
+        run: |
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          sh scripts/install-frankenphp.sh
+          cp frankenphp "$baseline/frankenphp"
+          cmp frankenphp "$baseline/frankenphp"
 
       - name: Load exact synthetic tier and record hardware
         id: fixture
