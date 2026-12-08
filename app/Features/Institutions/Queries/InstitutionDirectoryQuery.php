@@ -36,13 +36,21 @@ final readonly class InstitutionDirectoryQuery
         int $page,
         array $paginationMeta,
         int $perPage = 12,
+        ?string $directorySeed = null,
+        ?string $directoryCursor = null,
+        ?string $actorId = null,
     ): LengthAwarePaginator {
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $normalizedSearch = $this->searchService->normalizedSearch($search ?? '');
 
+        DirectoryRotation::requestedCursor($directoryCursor, $normalizedSearch === null, $page !== 1);
+
         if ($normalizedSearch === null) {
             $query = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
-            $paginator = $this->paginateRotated($query, $page, $paginationMeta, $perPage);
+            $paginator = DirectoryRotation::paginateWithContinuation(
+                $query, 'institutions.id', DirectoryRotation::continuationSeed($directorySeed), $page,
+                $perPage, $paginationMeta, 'institusi', $directoryCursor, $actorId,
+            )['paginator'];
         } else {
             $directMatches = $this->paginateDirectSearch(
                 $normalizedSearch,

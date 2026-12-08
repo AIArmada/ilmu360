@@ -290,7 +290,6 @@ it('redirects guests to login when trying to follow from a directory card', func
 
 it('uses a stable random person order instead of alphabetical sorting', function () {
     $this->travelTo('2026-12-08 10:00:00');
-    session([Person::PUBLIC_DIRECTORY_SESSION_KEY => 'mobile-seed-a']);
 
     $firstAlphabetical = Person::factory()->create([
         'id' => '019a0000-0000-7000-8000-000000000001',
@@ -1103,4 +1102,25 @@ it('keeps the followed speaker scope during typo tolerant search', function () {
         ->set('search', 'Ahmda')
         ->assertSee('Ahmad Fauzi')
         ->assertDontSee('Ahmad Hafiz');
+});
+
+it('continues rotated speaker browsing beyond the numbered cap and resets on filter change', function (): void {
+    config()->set('discovery.pagination.max_offset', 12);
+    config()->set('discovery.search.driver', 'database');
+    Person::factory()->count(25)->create(['status' => 'verified', 'speaker_status' => 'active']);
+
+    $component = Livewire::test('pages.persons.index');
+    $firstIds = collect($component->instance()->persons->items())->pluck('id')->all();
+    $component->call('gotoPage', 2);
+    $secondIds = collect($component->instance()->persons->items())->pluck('id')->all();
+    $component->call('continueDirectory')->assertSee(__('Start again'));
+    $last = $component->instance()->persons;
+    $ids = [...$firstIds, ...$secondIds, ...collect($last->items())->pluck('id')->all()];
+
+    expect($last->currentPage())->toBe(3)
+        ->and($ids)->toHaveCount(25)
+        ->and(array_unique($ids))->toBe($ids);
+
+    $component->set('sort', 'name')->assertSet('directory_cursor', null);
+    expect($component->instance()->persons->currentPage())->toBe(1);
 });

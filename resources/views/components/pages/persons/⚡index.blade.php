@@ -9,6 +9,8 @@ use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Engagement\Services\DirectoryFollowSubjectResolver;
 use App\Features\Persons\Queries\PersonDirectoryQuery;
 use App\Models\User;
+use App\Platform\Search\DirectoryContinuationPaginator;
+use App\Platform\Search\DirectoryRotation;
 use App\Shared\Auth\IntendedRedirect;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
@@ -26,6 +28,12 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
 
     #[Url]
     public ?string $search = null;
+
+    #[Url(history: true)]
+    public ?string $directory_seed = null;
+
+    #[Url(history: true)]
+    public ?string $directory_cursor = null;
 
     #[Url]
     public ?string $sort = null;
@@ -48,6 +56,7 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
     public function mount(): void
     {
         $user = auth()->user();
+        $this->directory_seed = DirectoryRotation::continuationSeed($this->directory_seed);
 
         if (! $user instanceof User) {
             $this->followed_only = null;
@@ -68,51 +77,76 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
             followingPersonIds: $this->followedOnlyIds(),
             page: max(1, (int) $this->getPage()),
             paginationMeta: $this->paginationMeta(),
+            directorySeed: $this->directory_seed,
+            directoryCursor: $this->directory_cursor,
+            actorId: auth()->user() instanceof User ? (string) auth()->id() : null,
             requestQuery: request()->query(),
             requestUrl: request()->url(),
         );
     }
 
+    public function continueDirectory(): void
+    {
+        $paginator = $this->persons;
+
+        if (! $paginator instanceof DirectoryContinuationPaginator || $paginator->nextCursor === null) {
+            return;
+        }
+
+        $this->directory_seed = $paginator->directorySeed;
+        $this->directory_cursor = $paginator->nextCursor;
+        $this->resetPage();
+        unset($this->persons, $this->followingCardIds);
+    }
+
+    public function restartDirectory(): void
+    {
+        $this->directory_cursor = null;
+        $this->directory_seed = DirectoryRotation::continuationSeed(null);
+        $this->resetPage();
+        unset($this->persons, $this->followingCardIds);
+    }
+
     public function updatedSearch(): void
     {
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function updatedSort(): void
     {
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function updatedTitleId(): void
     {
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function updatedLanguageId(): void
     {
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function updatedStateId(): void
     {
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function updatedFollowedOnly(): void
     {
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function toggleUpcomingOnly(): void
     {
         $this->upcoming_only = $this->upcoming_only === true ? null : true;
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function toggleFollowedOnly(): void
     {
         $this->followed_only = $this->followed_only === true ? null : true;
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function clearFilters(): void
@@ -122,13 +156,13 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
         $this->state_id = null;
         $this->upcoming_only = null;
         $this->followed_only = null;
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function clearSearch(): void
     {
         $this->search = null;
-        $this->resetPage();
+        $this->restartDirectory();
     }
 
     public function toggleFollow(string $personId): void
@@ -156,6 +190,10 @@ new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Co
                 (string) $user->getKey(),
                 ['person_id' => $subject->id],
             );
+        }
+
+        if ($this->followed_only === true) {
+            $this->restartDirectory();
         }
 
         unset($this->persons, $this->followingCardIds);

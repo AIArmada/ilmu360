@@ -105,10 +105,17 @@ final class DirectoryRotation
         string $surface,
         ?string $cursor,
         ?string $actorId,
+        bool $liveUpcomingClock = false,
     ): array {
         $scopeQuery = (clone $query)->reorder()->select($key)->toBase();
+        $bindings = $scopeQuery->getBindings();
+
+        if ($liveUpcomingClock) {
+            $bindings = array_map(static fn (mixed $binding): mixed => $binding instanceof CarbonInterface ? 'live-upcoming-clock' : $binding, $bindings);
+        }
+
         $scope = hash('sha256', serialize([
-            $surface, $seed, $perPage, $actorId, $scopeQuery->toSql(), $scopeQuery->getBindings(),
+            $surface, $seed, $perPage, $actorId, $scopeQuery->toSql(), $bindings,
         ]));
 
         if ($cursor === null) {
@@ -158,7 +165,10 @@ final class DirectoryRotation
             ? Crypt::encryptString(json_encode(['scope' => $scope, 'id' => (string) $last->getKey(), 'page' => $page + 1], JSON_THROW_ON_ERROR))
             : null;
 
-        return ['paginator' => $paginator, 'next_cursor' => $next];
+        return [
+            'paginator' => new DirectoryContinuationPaginator($paginator, $seed, $next, $cursor !== null),
+            'next_cursor' => $next,
+        ];
     }
 
     /** @return array{id: string, page: int} */

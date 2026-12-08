@@ -48,17 +48,26 @@ final readonly class PersonDirectoryQuery
         array $requestQuery = [],
         string $requestUrl = '',
         int $perPage = 12,
+        ?string $directorySeed = null,
+        ?string $directoryCursor = null,
+        ?string $actorId = null,
     ): LengthAwarePaginator {
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $trimmedSearch = is_string($search) ? trim($search) : '';
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
+
+        DirectoryRotation::requestedCursor($directoryCursor, $normalizedSearch === null && $sort !== 'name', $page !== 1);
 
         if ($normalizedSearch === null) {
             if ($sort !== 'name') {
                 $query = $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds);
 
                 return $this->attachUpcomingEventCountsToPaginator(
-                    DirectoryRotation::paginate($query, 'persons.id', DirectoryRotation::sessionSeed(Person::PUBLIC_DIRECTORY_SESSION_KEY), $page, $perPage, $paginationMeta, 'penceramah')->appends($paginationMeta['query']),
+                    DirectoryRotation::paginateWithContinuation(
+                        $query, 'persons.id', DirectoryRotation::continuationSeed($directorySeed), $page,
+                        $perPage, $paginationMeta, 'penceramah', $directoryCursor, $actorId,
+                        liveUpcomingClock: $upcomingOnly,
+                    )['paginator']->appends($paginationMeta['query']),
                 );
             }
 

@@ -10,6 +10,8 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use App\Models\User;
 use App\Platform\Location\LocationSlugResolver;
+use App\Platform\Search\DirectoryContinuationPaginator;
+use App\Platform\Search\DirectoryRotation;
 use App\Platform\Ui\Forms\AddressFields;
 use App\Shared\Auth\IntendedRedirect;
 use App\Shared\Location\VisitorCountryResolving;
@@ -31,6 +33,12 @@ new
 
         #[Url]
         public ?string $search = null;
+
+        #[Url(history: true)]
+        public ?string $directory_seed = null;
+
+        #[Url(history: true)]
+        public ?string $directory_cursor = null;
 
         /**
          * Location filters as URL slugs (country=malaysia&state=johor). Queries
@@ -72,6 +80,7 @@ new
         public function mount(): void
         {
             $user = auth()->user();
+            $this->directory_seed = DirectoryRotation::continuationSeed($this->directory_seed);
 
             if (! $user instanceof User) {
                 $this->followed_only = null;
@@ -101,6 +110,9 @@ new
                 followingInstitutionIds: $this->followedOnlyIds(),
                 page: max(1, (int) $this->getPage()),
                 paginationMeta: $this->paginationMeta(),
+                directorySeed: $this->directory_seed,
+                directoryCursor: $this->directory_cursor,
+                actorId: auth()->user() instanceof User ? (string) auth()->id() : null,
             );
         }
 
@@ -432,9 +444,31 @@ new
             };
         }
 
+        public function continueDirectory(): void
+        {
+            $paginator = $this->institutions;
+
+            if (! $paginator instanceof DirectoryContinuationPaginator || $paginator->nextCursor === null) {
+                return;
+            }
+
+            $this->directory_seed = $paginator->directorySeed;
+            $this->directory_cursor = $paginator->nextCursor;
+            $this->resetPage();
+            unset($this->institutions, $this->followingCardIds);
+        }
+
+        public function restartDirectory(): void
+        {
+            $this->directory_cursor = null;
+            $this->directory_seed = DirectoryRotation::continuationSeed(null);
+            $this->resetPage();
+            unset($this->institutions, $this->followingCardIds);
+        }
+
         public function updatedSearch(): void
         {
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function updatedCountry(): void
@@ -444,7 +478,7 @@ new
             $this->locality = null;
             $this->areas = [];
             $this->memoizedLocationIds = null;
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function updatedState(): void
@@ -454,7 +488,7 @@ new
             $this->areas = [];
             $this->memoizedLocationIds = null;
             $this->autoSelectSingleLocationChildren();
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function updatedAreas(mixed $value, ?string $key = null): void
@@ -465,19 +499,19 @@ new
 
             $this->memoizedLocationIds = null;
             $this->autoSelectSingleLocationChildren();
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function updatedCity(): void
         {
             $this->memoizedLocationIds = null;
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function updatedLocality(): void
         {
             $this->memoizedLocationIds = null;
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function selectGroupedSubdivisionLocality(?string $value): void
@@ -499,7 +533,7 @@ new
                 $this->areas[$role] = null;
                 $this->locality = $slug;
                 $this->memoizedLocationIds = null;
-                $this->resetPage();
+                $this->restartDirectory();
 
                 return;
             }
@@ -517,19 +551,19 @@ new
             $this->areas[$role] = null;
             $this->locality = null;
             $this->memoizedLocationIds = null;
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function clearSearch(): void
         {
             $this->search = null;
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         public function toggleFollowedOnly(): void
         {
             $this->followed_only = $this->followed_only === true ? null : true;
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         #[On('institution-clear-filters')]
@@ -543,7 +577,7 @@ new
             $this->areas = [];
             $this->followed_only = null;
             $this->memoizedLocationIds = null;
-            $this->resetPage();
+            $this->restartDirectory();
         }
 
         /**
@@ -611,6 +645,10 @@ new
                     (string) $user->getKey(),
                     ['institution_id' => $subject->id],
                 );
+            }
+
+            if ($this->followed_only === true) {
+                $this->restartDirectory();
             }
 
             unset($this->institutions, $this->followingCardIds);
