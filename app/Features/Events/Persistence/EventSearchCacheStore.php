@@ -36,16 +36,17 @@ final readonly class EventSearchCacheStore implements EventSearchCache
     }
 
     /**
-     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}  $resolver
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int}  $resolver
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int}
      */
     public function rememberDefaultSchedulePage(string $scopeKey, Closure $resolver): array
     {
-        /** @var array{rows: list<array{event_id: string, occurrence_id: string}>, total: int} $payload */
+        /** @var array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int} $payload */
         $payload = $this->rememberGlobal(
             "default_schedule_page:{$scopeKey}",
             (int) config('discovery.cache.ttls.default_schedule', 60),
             $resolver,
+            static fn (array $page): ?int => $page['valid_until'],
         );
 
         return $payload;
@@ -76,15 +77,16 @@ final readonly class EventSearchCacheStore implements EventSearchCache
      * @template TValue
      *
      * @param  Closure(): TValue  $resolver
+     * @param  (Closure(TValue): ?int)|null  $validUntil
      * @return TValue
      */
-    private function rememberGlobal(string $key, int $ttlSeconds, Closure $resolver): mixed
+    private function rememberGlobal(string $key, int $ttlSeconds, Closure $resolver, ?Closure $validUntil = null): mixed
     {
         if (OwnerContext::resolve() instanceof Model) {
             return $resolver();
         }
 
-        return $this->cache->remember($this->versionKey(), $key, $ttlSeconds, $resolver);
+        return $this->cache->remember($this->versionKey(), $key, $ttlSeconds, $resolver, $validUntil);
     }
 
     private function versionKey(): string

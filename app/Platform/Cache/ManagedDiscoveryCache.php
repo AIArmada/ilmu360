@@ -91,7 +91,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
         return $version;
     }
 
-    public function remember(string $versionKey, string $key, int $ttlSeconds, Closure $resolver): mixed
+    public function remember(string $versionKey, string $key, int $ttlSeconds, Closure $resolver, ?Closure $validUntil = null): mixed
     {
         if ($ttlSeconds <= 0 || ! (bool) config('discovery.cache.enabled', true)) {
             return $resolver();
@@ -103,7 +103,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             $cacheKey = "{$key}:{$version}";
             $cached = $store->get($cacheKey);
 
-            if ($cached !== null) {
+            if ($cached !== null && $this->isTemporallyValid($cached, $validUntil)) {
                 return $cached;
             }
 
@@ -130,12 +130,17 @@ final class ManagedDiscoveryCache implements DiscoveryCache
                 return $resolver();
             }
 
-            if ($cached !== null) {
+            if ($cached !== null && $this->isTemporallyValid($cached, $validUntil)) {
                 return $cached;
             }
 
             $expiresAt = now()->addSeconds($ttlSeconds);
             $value = $resolver();
+            $boundary = $validUntil !== null ? $validUntil($value) : null;
+
+            if ($boundary !== null && $boundary < $expiresAt->getTimestamp()) {
+                $expiresAt = $expiresAt->setTimestamp($boundary);
+            }
 
             try {
                 if ($expiresAt->isFuture() && $store->get($versionKey) === $version) {
@@ -153,6 +158,14 @@ final class ManagedDiscoveryCache implements DiscoveryCache
                 Log::warning('Discovery cache lock release failed', ['exception_type' => $exception::class]);
             }
         }
+    }
+
+    /** @param (Closure(mixed): ?int)|null $validUntil */
+    private function isTemporallyValid(mixed $value, ?Closure $validUntil): bool
+    {
+        $boundary = $validUntil !== null ? $validUntil($value) : null;
+
+        return $boundary === null || $boundary > now()->getTimestamp();
     }
 
     /** @param Closure(): bool $resolver */

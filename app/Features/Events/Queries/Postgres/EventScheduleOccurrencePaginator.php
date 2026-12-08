@@ -67,7 +67,7 @@ final readonly class EventScheduleOccurrencePaginator
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
@@ -121,7 +121,7 @@ final readonly class EventScheduleOccurrencePaginator
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
      */
     private function paginateMatchingOccurrences(
         EventBuilder $parentEventQuery,
@@ -187,13 +187,32 @@ final readonly class EventScheduleOccurrencePaginator
         $page = max(1, $page);
         $perPage = max(1, $perPage);
 
-        $rows = (clone $occurrenceQuery)
-            ->forPage($page, $perPage)
-            ->get();
+        $trackBoundary = $page === 1 && $timeScope === 'upcoming' && $normalizedQuery === null && $sort === 'time' && $latitude === null && $longitude === null;
+        $endEpoch = 'floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint';
+        $pageQuery = (clone $occurrenceQuery)->forPage($page, $perPage);
 
-        $total = $rows->count() < $perPage && ($page === 1 || $rows->isNotEmpty())
-            ? ($page - 1) * $perPage + $rows->count()
-            : (clone $occurrenceQuery)->reorder()->count();
+        if ($trackBoundary) {
+            $pageQuery->selectRaw("{$endEpoch} as effective_end_epoch");
+        }
+
+        $rows = $pageQuery->get();
+        $validUntil = null;
+
+        if ($rows->count() < $perPage && ($page === 1 || $rows->isNotEmpty())) {
+            $total = ($page - 1) * $perPage + $rows->count();
+
+            if ($trackBoundary && $rows->isNotEmpty()) {
+                $validUntil = (int) $rows->min('effective_end_epoch');
+            }
+        } elseif ($trackBoundary) {
+            $aggregate = (clone $occurrenceQuery)->reorder()->select([])
+                ->selectRaw("count(*) as aggregate, min({$endEpoch}) as valid_until")
+                ->first();
+            $total = (int) ($aggregate->aggregate ?? 0);
+            $validUntil = isset($aggregate->valid_until) ? (int) $aggregate->valid_until : null;
+        } else {
+            $total = (clone $occurrenceQuery)->reorder()->count();
+        }
 
         return [
             'rows' => array_values($rows
@@ -204,6 +223,7 @@ final readonly class EventScheduleOccurrencePaginator
                 ])
                 ->all()),
             'total' => $total,
+            'valid_until' => $validUntil,
         ];
     }
 

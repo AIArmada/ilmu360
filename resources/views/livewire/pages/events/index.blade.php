@@ -655,7 +655,7 @@
                         $goingEventIds = $this->goingEventIds;
                         $savedOnly = $this->saved_only === true;
                         $goingOnly = $this->going_only === true;
-                        $eventLoadingTarget = 'filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly,gotoPage,setPage';
+                        $eventLoadingTarget = 'filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly,setSort,gotoPage,setPage';
                     @endphp
 
                 <div id="event-results" class="mt-5 min-h-[42rem]" data-search-query="{{ is_string($search) ? trim($search) : '' }}">

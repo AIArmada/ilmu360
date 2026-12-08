@@ -14,8 +14,8 @@ interface EventSearchCache
     public function rememberDefaultSearch(string $scopeKey, Closure $resolver): DefaultEventSearchCacheResult;
 
     /**
-     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}  $resolver
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int}
+     * @param  Closure(): array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int}  $resolver
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, valid_until: ?int}
      */
     public function rememberDefaultSchedulePage(string $scopeKey, Closure $resolver): array;
 

@@ -7,7 +7,7 @@
 
 <div class="flex flex-wrap items-center justify-end gap-3">
     <div wire:loading.delay.short.flex
-        wire:target="filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly"
+        wire:target="filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly,setSort"
         class="hidden items-center text-xs font-semibold text-emerald-700"
         role="status"
         aria-label="{{ __('Updating results...') }}">
@@ -127,8 +127,8 @@
                     <div class="mi-filter-shell" wire:key="event-filter-form-{{ $filterFormVersion }}">
                         @if($this->filterFormMounted)
                             <div class="mb-5 max-w-xs">
-                                <p class="mb-2 text-xs font-bold text-slate-700">{{ __('Susun') }}</p>
-                                <select wire:change="setSort($event.target.value)" aria-label="{{ __('Susun') }}"
+                                <label for="event-sort" class="mb-2 block text-xs font-bold text-slate-700">{{ __('Susun') }}</label>
+                                <select id="event-sort" name="sort" wire:change="setSort($event.target.value)" aria-label="{{ __('Susun') }}"
                                     data-signal-change-event="filter.sort_changed"
                                     class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:ring-emerald-500">
                                     @foreach(['time' => __('Terbaru'), 'relevance' => __('Relevance'), 'popular' => __('Popular'), ...($this->lat !== null && $this->lng !== null ? ['distance' => __('Distance')] : [])] as $value => $label)

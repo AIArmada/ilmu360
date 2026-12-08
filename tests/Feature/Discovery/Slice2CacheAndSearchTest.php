@@ -73,8 +73,7 @@ it('caches default majlis schedule page 1 and busts cleanly on occurrence mutati
     $versionKey = (string) config('discovery.cache.versions.events_schedule');
     $version = app(DiscoveryCache::class)->version($versionKey);
     $cacheKey = sprintf(
-        'default_schedule_page:country:global:per:12:min:%s:%s',
-        now()->utc()->format('YmdHi'),
+        'default_schedule_page:country:global:per:12:%s',
         $version,
     );
 
@@ -114,8 +113,8 @@ it('does not read or populate global event discovery caches with an active owner
 
         expect($store->rememberDefaultSearch('country:global:per:12', fn (): array => ['ids' => ['event'], 'total' => 1])->ids)
             ->toBe(['event'])
-            ->and($store->rememberDefaultSchedulePage('country:global:per:12', fn (): array => ['rows' => $rows, 'total' => 1]))
-            ->toBe(['rows' => $rows, 'total' => 1])
+            ->and($store->rememberDefaultSchedulePage('country:global:per:12', fn (): array => ['rows' => $rows, 'total' => 1, 'valid_until' => null]))
+            ->toBe(['rows' => $rows, 'total' => 1, 'valid_until' => null])
             ->and($store->rememberHomepageFeatured(fn (): array => $rows))
             ->toBe($rows);
     });
@@ -487,4 +486,38 @@ it('does not consult remote search health for an active owner', function (): voi
             expect($resolver->isRemoteEngineAvailable())->toBeFalse();
         }
     });
+});
+
+it('expires a cached default schedule total at the earliest off-page occurrence end', function (): void {
+    $this->freezeTime();
+    $event = Event::factory()->create([
+        'title' => 'Long Ongoing Majlis',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->subHour(),
+        'ends_at' => now()->addHour(),
+    ]);
+
+    Event::factory()->create([
+        'title' => 'Short Ongoing Majlis',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->subMinutes(10),
+        'ends_at' => now()->addSeconds(5),
+    ]);
+
+    $service = app(PublicScheduleDiscoveryService::class);
+    $first = $service->search(null, [], 1, 'time');
+
+    expect($first->total())->toBe(2)
+        ->and($first->items()[0]->id())->toBe((string) $event->occurrences()->firstOrFail()->getKey());
+
+    $this->travel(6)->seconds();
+
+    $second = $service->search(null, [], 1, 'time');
+
+    expect($second->total())->toBe(1)
+        ->and($second->items()[0]->id())->toBe((string) $event->occurrences()->firstOrFail()->getKey());
 });

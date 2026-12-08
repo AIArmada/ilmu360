@@ -24,7 +24,7 @@ interface EventScheduleReads
      * with deterministic SQL ordering and exact structured predicates.
      *
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,

@@ -16,9 +16,10 @@ interface DiscoveryCache
      * @template TValue
      *
      * @param  Closure(): TValue  $resolver
+     * @param  (Closure(TValue): ?int)|null  $validUntil  Exclusive UTC Unix-second boundary; null means no known transition.
      * @return TValue
      */
-    public function remember(string $versionKey, string $key, int $ttlSeconds, Closure $resolver): mixed;
+    public function remember(string $versionKey, string $key, int $ttlSeconds, Closure $resolver, ?Closure $validUntil = null): mixed;
 
     /**
      * @param  Closure(): int  $resolver

@@ -1870,5 +1870,4 @@ class Index extends Component implements HasForms
     {
         return $assignments + array_fill_keys($this->areaAssignmentRoles(), null);
     }
-
 }

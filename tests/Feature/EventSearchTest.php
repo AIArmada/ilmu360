@@ -511,8 +511,6 @@ describe('Event Search Filters', function () {
         $component = Livewire::test(Index::class);
         $fields = collect($component->instance()->getForm('form')->getFlatFields(withHidden: true))
             ->keyBy(fn (mixed $field): string => $field->getName());
-        $sortFields = collect($component->instance()->getForm('sortForm')->getFlatFields(withHidden: true))
-            ->keyBy(fn (mixed $field): string => $field->getName());
 
         foreach ([
             'country_id',
@@ -542,8 +540,16 @@ describe('Event Search Filters', function () {
             ->and($fields['event_format'])->toBeInstanceOf(Select::class)
             ->and($fields['person_ids'])->toBeInstanceOf(Select::class)
             ->and($fields['starts_after'])->toBeInstanceOf(DatePicker::class)
-            ->and($fields['starts_before'])->toBeInstanceOf(DatePicker::class)
-            ->and($sortFields['sort'])->toBeInstanceOf(Select::class);
+            ->and($fields['starts_before'])->toBeInstanceOf(DatePicker::class);
+    });
+
+    it('updates the native sort selector through the validated listing action', function (): void {
+        Livewire::test(Index::class)
+            ->call('setSort', 'popular')
+            ->assertSet('sort', 'popular')
+            ->assertSet('filterData.sort', 'popular')
+            ->call('setSort', 'invalid')
+            ->assertSet('sort', 'popular');
     });
 
     it('renders the shared search bar bound to the search filter state', function (): void {

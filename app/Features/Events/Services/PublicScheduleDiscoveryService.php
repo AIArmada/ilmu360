@@ -83,7 +83,7 @@ final readonly class PublicScheduleDiscoveryService
     }
 
     /**
-     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
      */
     private function paginateSchedulePageWithOptionalCache(
         EventDiscoveryCriteria $criteria,
@@ -105,10 +105,9 @@ final readonly class PublicScheduleDiscoveryService
         }
 
         $scopeKey = sprintf(
-            'country:%s:per:%d:min:%s',
+            'country:%s:per:%d',
             $criteria->countryId ?? 'global',
             $perPage,
-            now()->utc()->format('YmdHi'),
         );
 
         try {
@@ -126,6 +125,7 @@ final readonly class PublicScheduleDiscoveryService
                     return [
                         'rows' => $result['rows'],
                         'total' => $result['total'],
+                        'valid_until' => $result['valid_until'],
                     ];
                 },
             );
@@ -133,6 +133,7 @@ final readonly class PublicScheduleDiscoveryService
             return [
                 'rows' => $cached['rows'],
                 'total' => $cached['total'],
+                'valid_until' => $cached['valid_until'],
             ];
         } catch (Throwable $exception) {
             Log::warning('Default schedule page cache failed, using uncached results', [
