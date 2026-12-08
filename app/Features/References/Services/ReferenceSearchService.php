@@ -231,7 +231,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             ->reorder()
             ->where($rank, '>=', $this->fuzzyMatcher->pgTrgmThreshold())
             ->orderByDesc($rank)
-            ->orderByRaw('case when lower(references.title) = ? then 0 else 1 end', [$normalizedSearch])
+            ->orderByRaw('case when lower("references".title) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderBy('references.title')
             ->orderBy('references.id');
     }
@@ -260,7 +260,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
 
         return DB::query()->fromSub($authorRank, 'author_rank')
             ->selectRaw(
-                'greatest(strict_word_similarity(?, lower(references.title)), strict_word_similarity(?, lower(references.publisher)), strict_word_similarity(?, lower(references.edition_label)), strict_word_similarity(?, references.edition_number::text), strict_word_similarity(?, lower(references.isbn)), strict_word_similarity(?, lower(references.language)), strict_word_similarity(?, references.year::text), author_rank.score)',
+                'greatest(strict_word_similarity(?, lower("references".title)), strict_word_similarity(?, lower("references".publisher)), strict_word_similarity(?, lower("references".edition_label)), strict_word_similarity(?, "references".edition_number::text), strict_word_similarity(?, lower("references".isbn)), strict_word_similarity(?, lower("references".language)), strict_word_similarity(?, "references".year::text), author_rank.score)',
                 [$search, $search, $search, $search, $search, $search, $search],
             );
     }
