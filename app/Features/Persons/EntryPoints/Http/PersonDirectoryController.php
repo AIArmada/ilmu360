@@ -18,7 +18,7 @@ use App\Features\Persons\Api\Documentation\Schemas\PersonDetailResponse;
 use App\Features\Persons\Api\Documentation\Schemas\PersonDirectoryResponse;
 use App\Features\Persons\Api\PersonCards;
 use App\Features\Persons\Api\PersonListingCacheVersion;
-use App\Features\Persons\Api\PersonSearch;
+use App\Features\Persons\Services\PersonSearchService;
 use App\Features\Persons\Models\Person;
 use App\Models\User;
 use App\Platform\Api\ApiPagination;
@@ -56,7 +56,7 @@ final class PersonDirectoryController extends FrontendController
     ];
 
     public function __construct(
-        private readonly PersonSearch $personSearch,
+        private readonly PersonSearchService $personSearch,
         private readonly PersonListingCacheVersion $personListingCacheVersion,
         private readonly SearchRequestNormalizer $searchRequestNormalizer,
         private readonly SlugOrUuidResolver $slugOrUuidResolver,

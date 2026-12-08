@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Platform\Search;
 
-use App\Shared\Discovery\PublicDiscoveryAdapter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -15,9 +14,10 @@ final class PublicDiscovery
 {
     /**
      * @template TModel of Model
+     *
      * @param  Builder<TModel>  $base
      * @param  Builder<TModel>  $directBase
-     * @param  PublicDiscoveryAdapter<TModel>  $adapter
+     * @param  DirectorySearchAdapter<TModel>  $adapter
      * @param  'institusi'|'penceramah'|'rujukan'|'tempat'  $surface
      * @return LengthAwarePaginator<int, TModel>
      */
@@ -27,7 +27,7 @@ final class PublicDiscovery
         int $perPage,
         Builder $base,
         Builder $directBase,
-        PublicDiscoveryAdapter $adapter,
+        DirectorySearchAdapter $adapter,
         string $surface,
     ): LengthAwarePaginator {
         $page = max(1, $request->integer('page', 1));

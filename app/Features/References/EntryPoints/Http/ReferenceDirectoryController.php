@@ -13,7 +13,7 @@ use App\Features\References\Api\Data\ReferenceListData;
 use App\Features\References\Api\Documentation\Schemas\ReferenceDirectoryResponse;
 use App\Features\References\Api\ReferenceListingCacheVersion;
 use App\Features\References\Api\ReferenceQueries;
-use App\Features\References\Api\ReferenceSearch;
+use App\Features\References\Services\ReferenceSearchService;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Api\ApiPagination;
@@ -64,7 +64,7 @@ final class ReferenceDirectoryController extends FrontendController
     ];
 
     public function __construct(
-        private readonly ReferenceSearch $referenceSearch,
+        private readonly ReferenceSearchService $referenceSearch,
         private readonly ReferenceQueries $referenceQueries,
         private readonly EventCollections $eventCollections,
         private readonly SearchRequestNormalizer $searchRequestNormalizer,

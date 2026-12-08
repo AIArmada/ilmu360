@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\References\Api;
 
-use App\Features\References\Models\Reference;
 use App\Shared\Discovery\PublicDiscoveryAdapter;
 
 /**
  * Public reference search boundary consumed by aggregate discovery.
- *
- * @extends PublicDiscoveryAdapter<Reference>
  */
 interface ReferenceSearch extends PublicDiscoveryAdapter
 {

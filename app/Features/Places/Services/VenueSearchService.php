@@ -8,9 +8,11 @@ use App\Features\Places\Api\VenueSearch;
 use App\Features\Places\Api\VenueSearchCache;
 use App\Features\Places\Models\Venue;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectorySearchAdapter;
 use Illuminate\Database\Eloquent\Builder;
 
-class VenueSearchService implements VenueSearch
+/** @implements DirectorySearchAdapter<Venue> */
+class VenueSearchService implements VenueSearch, DirectorySearchAdapter
 {
     public function __construct(
         private readonly VenueSearchCache $cache,
@@ -125,7 +127,7 @@ class VenueSearchService implements VenueSearch
                 "greatest(strict_word_similarity(?, lower(venues.name)), strict_word_similarity(?, lower(replace(venues.slug, '-', ' ')))) desc",
                 [$normalizedSearch, $normalizedSearch],
             )
-            ->orderByRaw("case when lower(venues.name) = ? then 0 else 1 end", [$normalizedSearch])
+            ->orderByRaw('case when lower(venues.name) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderBy('venues.name')
             ->orderBy('venues.id');
     }

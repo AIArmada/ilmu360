@@ -11,6 +11,7 @@ use App\Features\References\Api\ReferenceSearchCache;
 use App\Features\References\Models\Reference;
 use App\Features\References\Support\ReferenceScopedSearch;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectorySearchAdapter;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
@@ -23,8 +24,9 @@ use Throwable;
 
 /**
  * @implements ReferenceScopedSearch<Reference>
+ * @implements DirectorySearchAdapter<Reference>
  */
-class ReferenceSearchService implements \App\Features\References\Api\ReferenceSearch, ReferenceScopedSearch
+class ReferenceSearchService implements \App\Features\References\Api\ReferenceSearch, ReferenceScopedSearch, DirectorySearchAdapter
 {
     private const string PUBLIC_TYPESENSE_FILTER = 'status:=[verified,pending] && published_at:>0';
 

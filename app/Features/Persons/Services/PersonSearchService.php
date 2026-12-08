@@ -11,6 +11,7 @@ use App\Features\Persons\Api\PersonWorkflow;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Support\PersonSearchText;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectorySearchAdapter;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +19,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class PersonSearchService implements PersonSearch, PersonSearchMaintenance
+/** @implements DirectorySearchAdapter<Person> */
+class PersonSearchService implements PersonSearch, PersonSearchMaintenance, DirectorySearchAdapter
 {
     public function __construct(
         private readonly PersonWorkflow $personWorkflow,

@@ -21,7 +21,7 @@ use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Api\InstitutionCards;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
-use App\Features\Institutions\Api\InstitutionSearch;
+use App\Features\Institutions\Services\InstitutionSearchService;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Models\InstitutionName;
 use App\Models\User;
@@ -66,7 +66,7 @@ final class InstitutionDirectoryController extends FrontendController
     ];
 
     public function __construct(
-        private readonly InstitutionSearch $institutionSearch,
+        private readonly InstitutionSearchService $institutionSearch,
         private readonly InstitutionListingCacheVersion $institutionListingCacheVersion,
         private readonly SearchRequestNormalizer $searchRequestNormalizer,
         private readonly SlugOrUuidResolver $slugOrUuidResolver,

@@ -8,13 +8,15 @@ use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\InstitutionSearchCache;
 use App\Features\Institutions\Models\Institution;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectorySearchAdapter;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-class InstitutionSearchService implements \App\Features\Institutions\Api\InstitutionSearch
+/** @implements DirectorySearchAdapter<Institution> */
+class InstitutionSearchService implements \App\Features\Institutions\Api\InstitutionSearch, DirectorySearchAdapter
 {
     public function __construct(
         private readonly InstitutionSearchCache $cache,
