@@ -11,7 +11,6 @@ use BackedEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 use RuntimeException;
 
@@ -55,20 +54,11 @@ final readonly class SaveVenueAction
                 'visibility' => array_key_exists('visibility', $data) ? (string) $data['visibility'] : ($creating ? 'public' : (string) ($venue->getAttribute('visibility') ?? 'public')),
             ]);
 
-            $venueClass = Venue::class;
-
             if ($creating) {
-                if (! $venue->getKey()) {
-                    $venue->setAttribute($venue->getKeyName(), (string) Str::uuid());
-                }
-
                 $venue->setAttribute('slug', $this->generateVenueSlugAction->handle((string) $venue->getAttribute('name'), $address));
-                $saved = $venueClass::withoutEvents(fn () => $venue->save());
-            } else {
-                $saved = $venue->save();
             }
 
-            if (! $saved) {
+            if (! $venue->save()) {
                 throw new RuntimeException('Venue was not saved.');
             }
 
@@ -94,7 +84,7 @@ final readonly class SaveVenueAction
             if ($creating) {
                 $venue = $venue->fresh(['addresses']) ?? $venue;
                 $venue->setAttribute('slug', $this->generateVenueSlugAction->forVenue($venue));
-                if (! $venueClass::withoutEvents(fn () => $venue->saveQuietly())) {
+                if (! $venue->saveQuietly()) {
                     throw new RuntimeException('Venue slug was not saved.');
                 }
             }

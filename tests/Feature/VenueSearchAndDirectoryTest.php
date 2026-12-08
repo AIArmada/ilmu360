@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Features\Places\Actions\Venues\SaveVenueAction;
 use App\Features\Places\Api\Enums\VenueType;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Queries\VenueDirectoryQuery;
@@ -202,4 +203,25 @@ it('paginates unfiltered direct venue search in SQL without loading every matchi
     expect($result->total())->toBe(15)
         ->and($result->count())->toBe(3)
         ->and($queries->filter(static fn (string $sql): bool => str_contains($sql, 'select "venues"."id" from')))->toBeEmpty();
+});
+
+it('publishes canonical venue creation through the normal status and discovery lifecycle without an address', function (): void {
+    $service = app(VenueSearchService::class);
+    $cache = app(DiscoveryCache::class);
+    $versionKey = (string) config('discovery.cache.versions.venues_search');
+    $version = $cache->version($versionKey);
+
+    expect($service->publicSearchIds('Zalnuvik Venue'))->toBe([]);
+
+    $venue = app(SaveVenueAction::class)->handle([
+        'name' => 'Zalnuvik Venue',
+        'type' => VenueType::Dewan->value,
+        'status' => 'verified',
+        'visibility' => 'public',
+    ]);
+
+    expect($venue->verified_at)->not->toBeNull()
+        ->and($venue->last_state_change_at)->not->toBeNull()
+        ->and($cache->version($versionKey))->not->toBe($version)
+        ->and($service->publicSearchIds('Zalnuvik Venue'))->toContain((string) $venue->getKey());
 });
