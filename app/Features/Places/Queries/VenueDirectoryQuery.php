@@ -149,68 +149,9 @@ final readonly class VenueDirectoryQuery
         ?array $bounds = null,
         ?string $polygon = null,
     ): LengthAwarePaginator {
-        $candidateIds = $this->hasScopedFilters($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $bounds, $polygon)
-            ? $this->searchService->scopedFuzzySearchIds(
-                $this->scopedVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon),
-                $search,
-            )
-            : $this->searchService->publicFuzzySearchIds($search);
+        $query = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon);
 
-        $orderedIds = $this->filterSearchIdsToCurrentScope(
-            $candidateIds,
-            $countryId,
-            $stateId,
-            $areas,
-            $venueType,
-            $latitude,
-            $longitude,
-            $radiusKm,
-            $bounds,
-            $polygon,
-        );
-
-        if ($orderedIds === []) {
-            return $this->emptyPaginator($page, $paginationMeta, $perPage);
-        }
-
-        return $this->orderedIdPaginator(
-            $orderedIds,
-            $countryId,
-            $stateId,
-            $areas,
-            $venueType,
-            $page,
-            $paginationMeta,
-            $perPage,
-            $latitude,
-            $longitude,
-            $radiusKm,
-            $bounds,
-            $polygon,
-        );
-    }
-
-    /**
-     * @param  array<string, string>  $areas
-     * @param  array{west: float, south: float, east: float, north: float}|null  $bounds
-     */
-    private function hasScopedFilters(
-        ?string $countryId,
-        ?string $stateId,
-        array $areas,
-        ?string $venueType,
-        ?float $latitude = null,
-        ?float $longitude = null,
-        ?array $bounds = null,
-        ?string $polygon = null,
-    ): bool {
-        return $countryId !== null
-            || $stateId !== null
-            || $areas !== []
-            || ($venueType !== null && $venueType !== '')
-            || ($latitude !== null && $longitude !== null)
-            || $bounds !== null
-            || $polygon !== null;
+        return $this->paginateQuery($this->searchService->applyPublicFuzzySearch($query, $search), $page, $paginationMeta, $perPage);
     }
 
     /**
@@ -406,84 +347,6 @@ final readonly class VenueDirectoryQuery
     }
 
     /**
-     * @param  list<string>  $orderedIds
-     * @param  array<string, string>  $areas
-     * @param  array{west: float, south: float, east: float, north: float}|null  $bounds
-     * @return list<string>
-     */
-    private function filterSearchIdsToCurrentScope(
-        array $orderedIds,
-        ?string $countryId,
-        ?string $stateId,
-        array $areas,
-        ?string $venueType,
-        ?float $latitude = null,
-        ?float $longitude = null,
-        ?int $radiusKm = null,
-        ?array $bounds = null,
-        ?string $polygon = null,
-    ): array {
-        if ($orderedIds === []) {
-            return [];
-        }
-
-        $scopedQuery = $this->scopedVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon)
-            ->whereIn('venues.id', $orderedIds);
-
-        $scopedIds = $scopedQuery
-            ->pluck('venues.id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all();
-
-        $positions = array_flip($orderedIds);
-
-        return array_values(collect($scopedIds)
-            ->sortBy(static fn (string $id): int => $positions[$id] ?? PHP_INT_MAX)
-            ->all());
-    }
-
-    /**
-     * @param  list<string>  $orderedIds
-     * @param  array<string, string>  $areas
-     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
-     * @param  array{west: float, south: float, east: float, north: float}|null  $bounds
-     * @return LengthAwarePaginator<int, Venue>
-     */
-    private function orderedIdPaginator(
-        array $orderedIds,
-        ?string $countryId,
-        ?string $stateId,
-        array $areas,
-        ?string $venueType,
-        int $page,
-        array $paginationMeta,
-        int $perPage,
-        ?float $latitude = null,
-        ?float $longitude = null,
-        ?int $radiusKm = null,
-        ?array $bounds = null,
-        ?string $polygon = null,
-    ): LengthAwarePaginator {
-        $paginatedIds = array_slice($orderedIds, ($page - 1) * $perPage, $perPage);
-
-        if ($paginatedIds === []) {
-            return new LengthAwarePaginator(collect(), count($orderedIds), $perPage, $page, $paginationMeta)
-                ->appends($paginationMeta['query']);
-        }
-
-        $positions = array_flip($paginatedIds);
-
-        $venues = $this->baseVenuesQuery($countryId, $stateId, $areas, $venueType, $latitude, $longitude, $radiusKm, $bounds, $polygon)
-            ->whereIn('venues.id', $paginatedIds)
-            ->get()
-            ->sortBy(static fn (Venue $venue): int => $positions[(string) $venue->id] ?? PHP_INT_MAX)
-            ->values();
-
-        return new LengthAwarePaginator($venues, count($orderedIds), $perPage, $page, $paginationMeta)
-            ->appends($paginationMeta['query']);
-    }
-
-    /**
      * @param  array<int, Venue>  $venues
      */
     private function attachEventCounts(array $venues): void
@@ -502,15 +365,5 @@ final readonly class VenueDirectoryQuery
         foreach ($venues as $venue) {
             $venue->setAttribute('events_count', $counts[(string) $venue->getKey()] ?? 0);
         }
-    }
-
-    /**
-     * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
-     * @return LengthAwarePaginator<int, Venue>
-     */
-    private function emptyPaginator(int $page, array $paginationMeta, int $perPage): LengthAwarePaginator
-    {
-        return new LengthAwarePaginator(collect(), 0, $perPage, max(1, $page), $paginationMeta)
-            ->appends($paginationMeta['query']);
     }
 }
