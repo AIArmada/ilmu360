@@ -148,10 +148,8 @@ it('preserves internal identity restrictions beyond the public facet limit and e
     $empty = $builder->fromSearch('kuliah', ['matching_event_id' => ['invalid']], 12, 'relevance', page: 1);
 
     expect($empty->filters)->toBe(['matching_event_id' => []])
-        ->and($empty->requiresDatabaseFiltering)->toBeTrue();
-
-    expect(fn () => $builder->fromSearch('kuliah', ['person_ids' => $ids], 12, 'relevance', page: 1))
-        ->toThrow(ValidationException::class);
+        ->and($empty->requiresDatabaseFiltering)->toBeTrue()
+        ->and(fn () => $builder->fromSearch('kuliah', ['person_ids' => $ids], 12, 'relevance', page: 1))->toThrow(ValidationException::class);
 });
 
 it('characterizes text admission and engine capability independently of provider health', function (): void {
@@ -171,8 +169,6 @@ it('characterizes text admission and engine capability independently of provider
         ->and($browse->requiresDatabaseFiltering)->toBeTrue()
         ->and($sorted->requiresDatabaseFiltering)->toBeTrue()
         ->and($nearby->requiresDatabaseFiltering)->toBeTrue()
-        ->and($nearby->radiusKm)->toBe(1.0);
-
-    expect(fn () => $builder->fromSearch(str_repeat('a', 256), [], 12, 'relevance', page: 1))
-        ->toThrow(ValidationException::class);
+        ->and($nearby->radiusKm)->toBe(1.0)
+        ->and(fn () => $builder->fromSearch(str_repeat('a', 256), [], 12, 'relevance', page: 1))->toThrow(ValidationException::class);
 });

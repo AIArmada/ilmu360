@@ -132,3 +132,7 @@ The [directory writer audit](public-discovery-wave0-directory-writer-audit.md) n
 ### Live telemetry proof requirement
 
 A candidate `candidate-telemetry.json` artifact from the current-head persistent-worker diagnostic must have accepted=true and successful independent worker status, with all five surfaces and cache outcomes observed. This covers the browse instrumentation and allowlisted contexts on disposable foundational data, not full mixed/controlled-tier evidence, remote fallback or complete semantic parity. See the benchmark guide for scope.
+
+### Verified focused live evidence
+
+[Focused worker run 48278668292](https://github.com/AIArmada/ilmu360/actions/runs/48278668292/job/148215073844) at 9b0eeaa succeeded, artifact [16269793952](https://github.com/AIArmada/ilmu360/actions/runs/48278668292/artifacts/16269793952). Both worker status files zero; the candidate telemetry validator accepted four schedule observations, one final-result and one page observation for each directory, 20 cache hits and nine resolver-miss attempts, with no missing or invalid recognized contexts. This establishes foundational-data live browse/cache instrumentation. Full four-tier workload, real remote routing, nonempty fact-hydration evidence, external PostgreSQL/PostGIS and exhaustive semantic/writer sign-off remain open. All 12 Pest shards passed on the same candidate; Rector requested two expectation-chain changes, now applied without changing assertions. Latest Quality must pass.
