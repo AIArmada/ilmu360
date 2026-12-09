@@ -65,11 +65,12 @@ final readonly class EventFilterQueryBuilder
         $filters = $criteria->filters;
         $perPage = $criteria->perPage;
         $sort = $criteria->sort;
+        $timeScope = $this->normalizeTimeScope($filters['time_scope'] ?? null);
 
         if ($query === null) {
             $queryBuilder = $this->buildDatabaseQuery(null, $filters);
 
-            $this->applyDatabaseOrdering($queryBuilder, $sort, null);
+            $this->applyDatabaseOrdering($queryBuilder, $sort, null, $timeScope);
 
             return EventDiscoveryPageProjector::fromPaginator($queryBuilder->paginate($perPage, page: $criteria->page));
         }
@@ -82,7 +83,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_persons'] ?? true),
             (bool) ($filters['search_include_references'] ?? true),
         );
-        $this->applyDatabaseOrdering($directQuery, $sort, $query);
+        $this->applyDatabaseOrdering($directQuery, $sort, $query, $timeScope);
 
         $directMatches = $directQuery->paginate($perPage, page: $criteria->page);
 
@@ -99,10 +100,11 @@ final readonly class EventFilterQueryBuilder
         $filters = $criteria->filters;
         $perPage = $criteria->perPage;
         $sort = $criteria->sort;
+        $timeScope = $this->normalizeTimeScope($filters['time_scope'] ?? null);
 
         if ($query === null) {
             $queryBuilder = $this->buildDatabaseQuery(null, $filters);
-            $this->applyDatabaseOrdering($queryBuilder, $sort, null);
+            $this->applyDatabaseOrdering($queryBuilder, $sort, null, $timeScope);
 
             return $this->hitIdsFromPaginator($queryBuilder->paginate($perPage, ['events.id'], 'page', $criteria->page));
         }
@@ -115,7 +117,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_persons'] ?? true),
             (bool) ($filters['search_include_references'] ?? true),
         );
-        $this->applyDatabaseOrdering($directQuery, $sort, $query);
+        $this->applyDatabaseOrdering($directQuery, $sort, $query, $timeScope);
 
         $directMatches = $directQuery->paginate($perPage, ['events.id'], 'page', $criteria->page);
 
@@ -150,6 +152,7 @@ final readonly class EventFilterQueryBuilder
             $criteria->perPage,
             ["{$eventsTable}.id"],
             $criteria->page,
+            $this->normalizeTimeScope($criteria->filters['time_scope'] ?? null),
         ));
     }
 
@@ -186,6 +189,7 @@ final readonly class EventFilterQueryBuilder
             $criteria->perPage,
             ["{$eventsTable}.id"],
             $criteria->page,
+            $this->normalizeTimeScope($criteria->filters['time_scope'] ?? null),
         ));
     }
 
@@ -851,18 +855,28 @@ final readonly class EventFilterQueryBuilder
     /**
      * @param  Builder<Event>  $queryBuilder
      */
-    private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query): void
+    private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query, string $timeScope = 'upcoming'): void
     {
         $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable(), publicOnly: true);
+        $direction = $timeScope === 'past' ? 'desc' : 'asc';
+
+        $applyChronoTail = static function (Builder $queryBuilder) use ($startsAtColumn, $direction): void {
+            if ($direction === 'desc') {
+                $queryBuilder->orderBy($startsAtColumn->nullGuard());
+            }
+
+            $queryBuilder
+                ->orderBy($startsAtColumn, $direction)
+                ->orderBy('events.title', $direction)
+                ->orderBy('events.id', $direction);
+        };
 
         if ($sort === 'relevance' && is_string($query) && $query !== '') {
-            $queryBuilder
-                ->orderByRaw(
-                    'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END',
-                    ["%{$query}%"],
-                )
-                ->orderBy($startsAtColumn)
-                ->orderBy('events.id');
+            $queryBuilder->orderByRaw(
+                'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END',
+                ["%{$query}%"],
+            );
+            $applyChronoTail($queryBuilder);
 
             return;
         }
@@ -870,15 +884,13 @@ final readonly class EventFilterQueryBuilder
         if ($sort === 'popular') {
             $queryBuilder
                 ->withCount('savedBy')
-                ->orderByDesc('saved_by_count')
-                ->orderBy($startsAtColumn)
-                ->orderBy('events.id');
+                ->orderByDesc('saved_by_count');
+            $applyChronoTail($queryBuilder);
 
             return;
         }
 
-        $queryBuilder->orderBy($startsAtColumn)
-            ->orderBy('events.id');
+        $applyChronoTail($queryBuilder);
     }
 
     /** @param array<string, mixed> $filters */
@@ -905,7 +917,7 @@ final readonly class EventFilterQueryBuilder
             $this->fuzzyMatcher->order($query, StringSimilarity::normalize($search));
         }
 
-        $this->applyDatabaseOrdering($query, $sort, null);
+        $this->applyDatabaseOrdering($query, $sort, null, $this->normalizeTimeScope($filters['time_scope'] ?? null));
 
         return $query;
     }
@@ -949,7 +961,7 @@ final readonly class EventFilterQueryBuilder
         int $perPage,
         int $page,
     ): LengthAwarePaginator {
-        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage, page: $page);
+        return $this->paginateNearby($this->buildDatabaseQuery(null, $filters), $lat, $lng, $radiusKm, $perPage, page: $page, timeScope: $this->normalizeTimeScope($filters['time_scope'] ?? null));
     }
 
     /**
@@ -974,7 +986,7 @@ final readonly class EventFilterQueryBuilder
             (bool) ($filters['search_include_references'] ?? true),
         );
 
-        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage, page: $page);
+        return $this->paginateNearby($queryBuilder, $lat, $lng, $radiusKm, $perPage, page: $page, timeScope: $this->normalizeTimeScope($filters['time_scope'] ?? null));
     }
 
     /**
@@ -985,7 +997,7 @@ final readonly class EventFilterQueryBuilder
      * @param  list<string>|null  $columns
      * @return LengthAwarePaginator<int, Event>
      */
-    private function paginateNearby(EventBuilder $queryBuilder, float $lat, float $lng, int $radiusKm, int $perPage, ?array $columns = null, ?int $page = null): LengthAwarePaginator
+    private function paginateNearby(EventBuilder $queryBuilder, float $lat, float $lng, int $radiusKm, int $perPage, ?array $columns = null, ?int $page = null, string $timeScope = 'upcoming'): LengthAwarePaginator
     {
         $eventsTable = (new Event)->getTable();
         [$effectiveVenue, $venueExists, $venueMorphType, $institutionMorphType] = $this->eventSpatialOwnerContext($eventsTable);
@@ -1003,9 +1015,18 @@ final readonly class EventFilterQueryBuilder
             $columns,
         );
 
+        $direction = $timeScope === 'past' ? 'desc' : 'asc';
+
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true);
+
+        if ($direction === 'desc') {
+            $queryBuilder->orderBy($startsAtColumn->nullGuard());
+        }
+
         return $queryBuilder
-            ->orderBy(PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true))
-            ->orderBy("{$eventsTable}.id")
+            ->orderBy($startsAtColumn, $direction)
+            ->orderBy("{$eventsTable}.title", $direction)
+            ->orderBy("{$eventsTable}.id", $direction)
             ->paginate($perPage, page: $page);
     }
 
