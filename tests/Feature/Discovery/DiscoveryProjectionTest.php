@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
+use App\Features\Discovery\Models\EventDiscoveryProjection;
+use App\Features\Discovery\Models\EventOccurrenceDiscovery;
+use App\Features\Events\Models\Event;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Places\Models\Venue;
+use Illuminate\Support\Facades\DB;
+
+it('projects a public event and its occurrences', function (): void {
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $event = Event::factory()->create([
+        'title' => 'Projection Majlis Pertama',
+        'institution_id' => $institution->getKey(),
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHours(2),
+    ]);
+
+    app(DiscoveryProjectionSync::class)->syncEvent((string) $event->getKey());
+
+    $projection = EventDiscoveryProjection::query()->whereKey($event->getKey())->firstOrFail();
+    $occurrences = EventOccurrenceDiscovery::query()->where('event_id', $event->getKey())->get();
+
+    expect($projection->getAttribute('effective_title'))->toBe('Projection Majlis Pertama')
+        ->and((string) $projection->getAttribute('institution_id'))->toBe((string) $institution->getKey())
+        ->and((int) $projection->getAttribute('saves_count'))->toBe(0)
+        ->and((int) $projection->getAttribute('revision'))->toBeGreaterThan(0)
+        ->and($occurrences)->toHaveCount(1)
+        ->and((string) $occurrences[0]->getAttribute('effective_title'))->toBe('Projection Majlis Pertama')
+        ->and($occurrences[0]->getAttribute('starts_at') !== null)->toBeTrue()
+        ->and($occurrences[0]->getAttribute('effective_end_at') !== null)->toBeTrue();
+});
+
+it('does not project unpublished events', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'draft',
+        'visibility' => 'public',
+        'published_at' => null,
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+
+    app(DiscoveryProjectionSync::class)->syncEvent((string) $event->getKey());
+
+    expect(EventDiscoveryProjection::query()->whereKey($event->getKey())->exists())->toBeFalse();
+});
+
+it('resolves venue geography into the event projection', function (): void {
+    $country = ensureTestMalaysiaCountry();
+    $geography = createTestPackageGeography('Selangor', 'Petaling', 'Petaling Jaya', country: $country);
+    $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+    syncPrimaryAddressForTest($venue, [
+        'country_id' => (string) $country->getKey(),
+        'state_id' => (string) $geography['state']->getKey(),
+        'latitude' => 3.15,
+        'longitude' => 101.65,
+        'line1' => '1 Jalan Proyeksi',
+    ]);
+
+    $event = Event::factory()->create([
+        'default_venue_id' => $venue->getKey(),
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+
+    app(DiscoveryProjectionSync::class)->syncEvent((string) $event->getKey());
+
+    $projection = EventDiscoveryProjection::query()->whereKey($event->getKey())->firstOrFail();
+
+    expect((string) $projection->getAttribute('country_id'))->toBe((string) $country->getKey())
+        ->and((string) $projection->getAttribute('state_id'))->toBe((string) $geography['state']->getKey())
+        ->and($projection->getAttribute('location_point') !== null)->toBeTrue();
+});
+
+it('rolls back projections with the surrounding transaction', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+
+    EventDiscoveryProjection::query()->whereKey($event->getKey())->delete();
+
+    expect(EventDiscoveryProjection::query()->whereKey($event->getKey())->exists())->toBeFalse();
+
+    DB::beginTransaction();
+
+    try {
+        app(DiscoveryProjectionSync::class)->syncEvent((string) $event->getKey());
+
+        expect(EventDiscoveryProjection::query()->whereKey($event->getKey())->exists())->toBeTrue();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(EventDiscoveryProjection::query()->whereKey($event->getKey())->exists())->toBeFalse();
+});
+
+it('refreshes projections when an occurrence changes through the canonical observer path', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Observer Majlis',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+
+    $occurrence = $event->occurrences()->firstOrFail();
+    $occurrence->forceFill(['title' => 'Observer Majlis Baharu'])->save();
+
+    $projection = EventOccurrenceDiscovery::query()
+        ->where('occurrence_id', $occurrence->getKey())
+        ->first();
+
+    expect($projection)->not->toBeNull()
+        ->and((string) $projection->getAttribute('effective_title'))->toBe('Observer Majlis Baharu');
+});
+
+it('removes projections when the source event is gone', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+
+    app(DiscoveryProjectionSync::class)->syncEvent((string) $event->getKey());
+
+    expect(EventDiscoveryProjection::query()->whereKey($event->getKey())->exists())->toBeTrue();
+
+    DB::table('events')->where('id', $event->getKey())->delete();
+
+    app(DiscoveryProjectionSync::class)->syncEvent((string) $event->getKey());
+
+    expect(EventDiscoveryProjection::query()->whereKey($event->getKey())->exists())->toBeFalse()
+        ->and(EventOccurrenceDiscovery::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});

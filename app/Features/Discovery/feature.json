@@ -1,5 +1,12 @@
 {
   "schema": 1,
   "name": "Discovery",
-  "owns": {}
+  "owns": {
+    "table:event_discovery_projections": [
+      "App\\Features\\Discovery\\Actions\\SyncDiscoveryProjectionsAction"
+    ],
+    "table:event_occurrence_discovery": [
+      "App\\Features\\Discovery\\Actions\\SyncDiscoveryProjectionsAction"
+    ]
+  }
 }

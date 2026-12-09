@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Discovery;
 
 use App\Features\Discovery\Actions\InvalidateAddressCatalogsAction;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
@@ -17,6 +18,7 @@ use App\Features\Discovery\EntryPoints\Mcp\Tools\MemberFindEventInstitutionsTool
 use App\Features\Discovery\EntryPoints\Mcp\Tools\MemberFindEventSpeakersTool;
 use App\Features\Discovery\EntryPoints\Mcp\Tools\MemberGetEventSubmissionOptionsTool;
 use App\Features\Discovery\Queries\DatabaseSearchFilterLabels;
+use App\Features\Discovery\Services\DiscoveryProjectionSyncService;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchFilterCatalog;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
@@ -32,10 +34,10 @@ use App\Shared\Contracts\AddressCatalogEffects;
 
 /**
  * Discovery owns the public search-filter normalization, validation and
- * catalog rules, plus cache invalidation orchestration through its public Api.
+ * catalog rules, cache invalidation orchestration through its public Api,
+ * and the public discovery projection tables maintained by its Actions.
  * Cross-feature model hydration remains a root integration concern until it
  * can be decoupled behind explicit read-side public boundaries.
- * No database tables or cache stores are newly claimed by this module.
  */
 class FeatureServiceProvider extends FeatureModule
 {
@@ -49,6 +51,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(SearchFilterCatalog::class, EventSearchFilterCatalog::class);
         $this->app->bind(SearchFilterNormalizer::class, EventSearchFilterNormalizer::class);
         $this->app->bind(SearchFilterRules::class, EventSearchFilterRules::class);
+        $this->app->bind(DiscoveryProjectionSync::class, DiscoveryProjectionSyncService::class);
     }
 
     public function boot(): void

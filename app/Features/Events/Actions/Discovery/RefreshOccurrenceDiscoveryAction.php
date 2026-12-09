@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Actions\Discovery;
 
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\ShareCardWarmScheduler;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
@@ -15,6 +16,7 @@ final readonly class RefreshOccurrenceDiscoveryAction
 {
     public function __construct(
         private PublicListingsCacheInvalidator $listings,
+        private DiscoveryProjectionSync $projections,
         private SyncEventSearchIndexAction $searchIndex,
         private ShareCardWarmScheduler $cards,
         private InstitutionListingCacheVersion $institutions,
@@ -24,6 +26,7 @@ final readonly class RefreshOccurrenceDiscoveryAction
 
     public function handle(Connection $connection, string $eventId, bool $prewarm): void
     {
+        $this->projections->syncEvent($eventId);
         $this->listings->bustMajlisListing();
         $this->institutions->bump();
         $this->persons->bump();
