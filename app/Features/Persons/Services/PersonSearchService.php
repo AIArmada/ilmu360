@@ -12,6 +12,7 @@ use App\Features\Persons\Models\Person;
 use App\Features\Persons\Support\PersonSearchText;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DirectorySearchAdapter;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
@@ -157,9 +158,13 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
             return [];
         }
 
+        $started = hrtime(true);
+        $reason = 'local_selected';
+
         if ($this->engineResolver->isRemoteEngineAvailable()) {
             try {
-                $options = $this->engineResolver->usesTypesense()
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
                     ? [
                         'filter_by' => 'status:=[verified,pending]',
                         'num_typos' => 0,
@@ -169,14 +174,22 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                 $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
 
                 if ($scoutIds !== []) {
+                    DiscoveryPerformance::directoryCandidates('penceramah', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
                     return $scoutIds;
                 }
+
+                $reason = 'remote_empty';
             } catch (Throwable $exception) {
+                $reason = 'remote_error';
                 $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception);
             }
         }
 
-        return $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromLocalSearch($normalizedSearch));
+        $ids = $this->personSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromLocalSearch($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('penceramah', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**
@@ -226,25 +239,36 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
             return [];
         }
 
+        $started = hrtime(true);
+        $reason = 'local_selected';
+
         if ($this->engineResolver->isRemoteEngineAvailable()) {
             try {
-                $options = $this->engineResolver->usesTypesense()
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
                     ? [
                         'filter_by' => 'status:=[verified,pending]',
                         'prioritize_exact_match' => true,
                     ]
                     : [];
 
-                return $this->searchIdsWithScout($normalizedSearch, $options);
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                DiscoveryPerformance::directoryCandidates('penceramah', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
+                return $scoutIds;
             } catch (Throwable $exception) {
+                $reason = 'remote_error';
                 $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
             }
         }
 
-        return $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
+        $ids = $this->personSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->scopedFuzzySearchIds(
             Person::query()->whereIn('status', ['verified', 'pending']),
             $normalizedSearch,
         ));
+        DiscoveryPerformance::directoryCandidates('penceramah', 'fuzzy', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**

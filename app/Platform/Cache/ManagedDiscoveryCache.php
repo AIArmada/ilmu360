@@ -104,6 +104,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     {
         if ($ttlSeconds <= 0 || ! (bool) config('discovery.cache.enabled', true)) {
             DiscoveryPerformance::cacheOutcome('disabled');
+
             return $resolver();
         }
 
@@ -119,6 +120,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
         if ($transactional) {
             DiscoveryPerformance::cacheOutcome('transaction_bypass');
+
             return $resolver();
         }
 
@@ -147,6 +149,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
 
         if (! $acquired || $lock === null) {
             DiscoveryPerformance::cacheOutcome('lock_unavailable');
+
             return $resolver();
         }
 

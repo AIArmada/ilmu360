@@ -65,6 +65,33 @@ final class DiscoveryPerformance
         }
     }
 
+    /**
+     * @param  'institusi'|'penceramah'|'rujukan'  $surface
+     * @param  'direct'|'fuzzy'  $mode
+     * @param  'postgresql'|'typesense'|'other_scout'  $engine
+     * @param  'local_selected'|'remote_selected'|'remote_error'|'remote_empty'  $reason
+     */
+    public static function directoryCandidates(string $surface, string $mode, string $engine, string $reason, float $elapsedMs, int $candidateCount): void
+    {
+        if (! (bool) config('discovery.performance_logging', false)) {
+            return;
+        }
+
+        try {
+            Log::info('Discovery directory candidate performance', [
+                'surface' => $surface,
+                'mode' => $mode,
+                'engine' => $engine,
+                'routing_reason' => $reason,
+                'candidate_ms' => round($elapsedMs, 3),
+                'candidate_count' => $candidateCount,
+                'fallback' => in_array($reason, ['remote_error', 'remote_empty'], true),
+                'zero_candidates' => $candidateCount === 0,
+            ]);
+        } catch (Throwable) {
+        }
+    }
+
     public static function schedule(float $selectionMs, float $hydrationMs, int $selectedCount, int $hydratedCount, bool $zeroResults): void
     {
         if (! (bool) config('discovery.performance_logging', false)) {

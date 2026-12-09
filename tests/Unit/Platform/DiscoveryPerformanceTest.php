@@ -74,6 +74,23 @@ it('records card fact work independently using only aggregate timing and count',
     DiscoveryPerformance::directoryCardFacts('rujukan', 12.3456, 7);
 });
 
+it('distinguishes candidate routing fallback from final public results', function (): void {
+    config()->set('discovery.performance_logging', true);
+
+    Log::shouldReceive('info')->once()->with('Discovery directory candidate performance', [
+        'surface' => 'penceramah',
+        'mode' => 'direct',
+        'engine' => 'postgresql',
+        'routing_reason' => 'remote_empty',
+        'candidate_ms' => 12.346,
+        'candidate_count' => 2,
+        'fallback' => true,
+        'zero_candidates' => false,
+    ]);
+
+    DiscoveryPerformance::directoryCandidates('penceramah', 'direct', 'postgresql', 'remote_empty', 12.3456, 2);
+});
+
 it('does not emit performance events when disabled', function (): void {
     config()->set('discovery.performance_logging', false);
     Log::shouldReceive('info')->never();
@@ -83,6 +100,7 @@ it('does not emit performance events when disabled', function (): void {
     DiscoveryPerformance::directoryPage('tempat', 1.0, 0.0, 0, 0, false);
     DiscoveryPerformance::directoryCardFacts('tempat', 1.0, 4);
     DiscoveryPerformance::cacheOutcome('hit');
+    DiscoveryPerformance::directoryCandidates('institusi', 'fuzzy', 'typesense', 'remote_selected', 1.0, 0);
 });
 
 it('does not fail discovery when the diagnostic sink fails', function (): void {

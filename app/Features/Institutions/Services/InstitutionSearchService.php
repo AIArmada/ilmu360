@@ -9,6 +9,7 @@ use App\Features\Institutions\Api\InstitutionSearchCache;
 use App\Features\Institutions\Models\Institution;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DirectorySearchAdapter;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
@@ -133,22 +134,33 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return [];
         }
 
+        $started = hrtime(true);
+        $reason = 'local_selected';
+
         if ($this->engineResolver->isRemoteEngineAvailable()) {
             try {
-                $options = $this->engineResolver->usesTypesense()
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
                     ? [
                         'filter_by' => 'status:=[verified,pending]',
                         'num_typos' => 0,
                     ]
                     : [];
 
-                return $this->searchIdsWithScout($normalizedSearch, $options);
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                DiscoveryPerformance::directoryCandidates('institusi', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
+                return $scoutIds;
             } catch (Throwable $exception) {
+                $reason = 'remote_error';
                 $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception);
             }
         }
 
-        return $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
+        $ids = $this->cache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('institusi', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**
@@ -197,22 +209,33 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
             return [];
         }
 
+        $started = hrtime(true);
+        $reason = 'local_selected';
+
         if ($this->engineResolver->isRemoteEngineAvailable()) {
             try {
-                $options = $this->engineResolver->usesTypesense()
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
                     ? [
                         'filter_by' => 'status:=[verified,pending]',
                         'prioritize_exact_match' => true,
                     ]
                     : [];
 
-                return $this->searchIdsWithScout($normalizedSearch, $options);
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                DiscoveryPerformance::directoryCandidates('institusi', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
+                return $scoutIds;
             } catch (Throwable $exception) {
+                $reason = 'remote_error';
                 $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
         }
 
-        return $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
+        $ids = $this->cache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('institusi', 'fuzzy', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**

@@ -13,6 +13,7 @@ use App\Features\References\Queries\ReferenceRankPredicate;
 use App\Features\References\Support\ReferenceScopedSearch;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DirectorySearchAdapter;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
@@ -119,22 +120,33 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return [];
         }
 
+        $started = hrtime(true);
+        $reason = 'local_selected';
+
         if ($this->engineResolver->isRemoteEngineAvailable()) {
             try {
-                $options = $this->engineResolver->usesTypesense()
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
                     ? [
                         'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
                         'num_typos' => 0,
                     ]
                     : [];
 
-                return $this->searchIdsWithScout($normalizedSearch, $options);
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                DiscoveryPerformance::directoryCandidates('rujukan', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
+                return $scoutIds;
             } catch (Throwable $exception) {
+                $reason = 'remote_error';
                 $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception);
             }
         }
 
-        return $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
+        $ids = $this->referenceSearchCache->rememberPublicSearchIds($normalizedSearch, fn (): array => $this->publicSearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('rujukan', 'direct', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**
@@ -168,22 +180,33 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
             return [];
         }
 
+        $started = hrtime(true);
+        $reason = 'local_selected';
+
         if ($this->engineResolver->isRemoteEngineAvailable()) {
             try {
-                $options = $this->engineResolver->usesTypesense()
+                $engine = $this->engineResolver->usesTypesense() ? 'typesense' : 'other_scout';
+                $options = $engine === 'typesense'
                     ? [
                         'filter_by' => self::PUBLIC_TYPESENSE_FILTER,
                         'prioritize_exact_match' => true,
                     ]
                     : [];
 
-                return $this->searchIdsWithScout($normalizedSearch, $options);
+                $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                DiscoveryPerformance::directoryCandidates('rujukan', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
+
+                return $scoutIds;
             } catch (Throwable $exception) {
+                $reason = 'remote_error';
                 $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
         }
 
-        return $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
+        $ids = $this->referenceSearchCache->rememberPublicFuzzySearchIds($normalizedSearch, fn (): array => $this->publicFuzzySearchIdsFromDatabase($normalizedSearch));
+        DiscoveryPerformance::directoryCandidates('rujukan', 'fuzzy', 'postgresql', $reason, (hrtime(true) - $started) / 1_000_000, count($ids));
+
+        return $ids;
     }
 
     /**
