@@ -821,6 +821,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -843,6 +844,11 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
+
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -850,6 +856,15 @@ jobs:
           github-token: ${{ github.token }}
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+
+      - name: Verify discovery spatial database contract on shard service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres ilmu360_discovery_spatial_check
+          trap 'docker exec "$POSTGRES_CONTAINER" dropdb -U postgres --if-exists ilmu360_discovery_spatial_check' EXIT
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_discovery_spatial_check -c 'CREATE EXTENSION pg_trgm; CREATE EXTENSION postgis;'
+          DB_DATABASE=ilmu360_discovery_spatial_check php artisan discovery:verify-database --no-interaction
 
       - name: Run balanced Pest shard
         env:
@@ -900,6 +915,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -922,6 +938,11 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
+
       - name: Provision PostgreSQL 19 isolated fixture binaries and RAM-backed fixture directory
         run: |
           bash .github/scripts/setup-postgres19-fixture.sh
@@ -935,6 +956,15 @@ jobs:
           github-token: ${{ github.token }}
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+
+      - name: Verify discovery spatial database contract on shard service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres ilmu360_discovery_spatial_check
+          trap 'docker exec "$POSTGRES_CONTAINER" dropdb -U postgres --if-exists ilmu360_discovery_spatial_check' EXIT
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_discovery_spatial_check -c 'CREATE EXTENSION pg_trgm; CREATE EXTENSION postgis;'
+          DB_DATABASE=ilmu360_discovery_spatial_check php artisan discovery:verify-database --no-interaction
 
       - name: Run balanced real-driver Pest shard
         env:
@@ -1008,8 +1038,7 @@ jobs:
       - name: Install PostGIS for PostgreSQL 19
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          docker exec --user root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+        run: bash .github/scripts/install-postgis-tests.sh
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer

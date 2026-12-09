@@ -19,6 +19,11 @@ if [[ ! -x "$bin/postgres" || ! -x "$bin/pg_ctl" || ! -x "$bin/initdb" || ! -x "
     sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19 postgresql-client-19
 fi
 
+if [[ "${ADDRESSING_SPATIAL_POSTGIS:-}" == true && ! -f /usr/share/postgresql/19/extension/postgis.control ]]; then
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19-postgis-3
+fi
+
 for binary in postgres pg_ctl initdb psql createdb; do
     version=$("$bin/$binary" --version)
     if [[ ! "$version" =~ PostgreSQL\)\ 19\. ]]; then
