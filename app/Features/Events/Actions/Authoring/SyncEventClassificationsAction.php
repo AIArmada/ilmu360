@@ -114,7 +114,7 @@ class SyncEventClassificationsAction
     private function classificationSnapshot(PackageEvent|EventOccurrence|EventSession $scope): array
     {
         return array_values($this->existingClassifications($scope)
-            ->map(static fn (EventClassification $classification): string => (string) $classification->taxonomy_code.':'.(string) $classification->event_term_id)
+            ->map(static fn (EventClassification $classification): string => $classification->taxonomy_code.':'.$classification->event_term_id)
             ->sort()
             ->all());
     }

@@ -10,117 +10,117 @@ use Livewire\Component;
 new
     #[Layout('layouts.public')]
     class extends Component
-{
-    private ?array $eventPageDataCache = null;
-
-    public Venue $venue;
-
-    public int $upcomingPerPage = 8;
-
-    public int $pastPerPage = 8;
-
-    public function mount(Venue $venue): void
     {
-        $this->venue = $venue;
-        $this->authorizeVenue();
-        $this->loadVenueRelations();
-    }
+        private ?array $eventPageDataCache = null;
 
-    public function hydrate(): void
-    {
-        $this->authorizeVenue();
-        $this->venue->unsetRelations();
-        $this->loadVenueRelations();
-    }
+        public Venue $venue;
 
-    private function authorizeVenue(): void
-    {
-        $canBypassVisibility = auth()->user()?->hasAnyRole(['super_admin', 'moderator']) ?? false;
+        public int $upcomingPerPage = 8;
 
-        if (($this->venue->status !== 'verified' || (string) $this->venue->visibility !== 'public') && ! $canBypassVisibility) {
-            abort(404);
+        public int $pastPerPage = 8;
+
+        public function mount(Venue $venue): void
+        {
+            $this->venue = $venue;
+            $this->authorizeVenue();
+            $this->loadVenueRelations();
         }
-    }
 
-    private function loadVenueRelations(): void
-    {
-        $this->venue->loadMissing([
-            'media',
-            'addresses.country',
-            'addresses.state',
-            'addresses.city',
-            'addresses.areaAssignments.area',
-            'contactMethods',
-            'socialProfiles',
-            'facilities.facilityType',
-        ]);
-    }
+        public function hydrate(): void
+        {
+            $this->authorizeVenue();
+            $this->venue->unsetRelations();
+            $this->loadVenueRelations();
+        }
 
-    public function loadMoreUpcoming(): void
-    {
-        $this->upcomingPerPage += 8;
-        $this->eventPageDataCache = null;
-    }
+        private function authorizeVenue(): void
+        {
+            $canBypassVisibility = auth()->user()?->hasAnyRole(['super_admin', 'moderator']) ?? false;
 
-    public function loadMorePast(): void
-    {
-        $this->pastPerPage += 8;
-        $this->eventPageDataCache = null;
-    }
+            if (($this->venue->status !== 'verified' || (string) $this->venue->visibility !== 'public') && ! $canBypassVisibility) {
+                abort(404);
+            }
+        }
 
-    /**
-     * @return array{upcoming: list<EventScheduleCard>, past: list<EventScheduleCard>, upcoming_total: int, past_total: int}
-     */
-    protected function eventPageData(): array
-    {
-        return $this->eventPageDataCache ??= app(EventPageSchedule::class)->forVenue(
-            (string) $this->venue->getKey(),
-            $this->eventPageUpcomingLimit(),
-            $this->eventPagePastLimit(),
-        );
-    }
+        private function loadVenueRelations(): void
+        {
+            $this->venue->loadMissing([
+                'media',
+                'addresses.country',
+                'addresses.state',
+                'addresses.city',
+                'addresses.areaAssignments.area',
+                'contactMethods',
+                'socialProfiles',
+                'facilities.facilityType',
+            ]);
+        }
 
-    /**
-     * @return Collection<int, EventScheduleCard>
-     */
-    public function getUpcomingEventsProperty(): Collection
-    {
-        return collect($this->eventPageData()['upcoming']);
-    }
+        public function loadMoreUpcoming(): void
+        {
+            $this->upcomingPerPage += 8;
+            $this->eventPageDataCache = null;
+        }
 
-    public function getUpcomingTotalProperty(): int
-    {
-        return $this->eventPageData()['upcoming_total'];
-    }
+        public function loadMorePast(): void
+        {
+            $this->pastPerPage += 8;
+            $this->eventPageDataCache = null;
+        }
 
-    /**
-     * @return Collection<int, EventScheduleCard>
-     */
-    public function getPastEventsProperty(): Collection
-    {
-        return collect($this->eventPageData()['past']);
-    }
+        /**
+         * @return array{upcoming: list<EventScheduleCard>, past: list<EventScheduleCard>, upcoming_total: int, past_total: int}
+         */
+        protected function eventPageData(): array
+        {
+            return $this->eventPageDataCache ??= app(EventPageSchedule::class)->forVenue(
+                (string) $this->venue->getKey(),
+                $this->eventPageUpcomingLimit(),
+                $this->eventPagePastLimit(),
+            );
+        }
 
-    public function getPastTotalProperty(): int
-    {
-        return $this->eventPageData()['past_total'];
-    }
+        /**
+         * @return Collection<int, EventScheduleCard>
+         */
+        public function getUpcomingEventsProperty(): Collection
+        {
+            return collect($this->eventPageData()['upcoming']);
+        }
 
-    protected function eventPageUpcomingLimit(): int
-    {
-        return $this->upcomingPerPage;
-    }
+        public function getUpcomingTotalProperty(): int
+        {
+            return $this->eventPageData()['upcoming_total'];
+        }
 
-    protected function eventPagePastLimit(): int
-    {
-        return $this->pastPerPage;
-    }
+        /**
+         * @return Collection<int, EventScheduleCard>
+         */
+        public function getPastEventsProperty(): Collection
+        {
+            return collect($this->eventPageData()['past']);
+        }
 
-    public function rendering($view): void
-    {
-        $view->title($this->venue->name.' - '.config('app.name'));
-    }
-};
+        public function getPastTotalProperty(): int
+        {
+            return $this->eventPageData()['past_total'];
+        }
+
+        protected function eventPageUpcomingLimit(): int
+        {
+            return $this->upcomingPerPage;
+        }
+
+        protected function eventPagePastLimit(): int
+        {
+            return $this->pastPerPage;
+        }
+
+        public function rendering($view): void
+        {
+            $view->title($this->venue->name.' - '.config('app.name'));
+        }
+    };
 
 ?>
 

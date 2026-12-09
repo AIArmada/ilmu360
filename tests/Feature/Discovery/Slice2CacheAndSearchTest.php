@@ -34,6 +34,7 @@ use App\Platform\Location\VisitorCountryResolver;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Platform\Search\ScoutSearchEngineResolver;
+use App\Platform\Search\SearchCircuitBreaker;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
@@ -510,7 +511,7 @@ it('does not consult remote search health for an active owner', function (): voi
     $owner = User::factory()->create();
     $health = Mockery::mock(SearchHealthCheck::class);
     $health->shouldNotReceive('isAvailable');
-    $resolver = new ScoutSearchEngineResolver($health);
+    $resolver = new ScoutSearchEngineResolver($health, app(SearchCircuitBreaker::class));
 
     OwnerContext::withOwner($owner, function () use ($resolver): void {
         foreach (['typesense', 'meilisearch', 'algolia'] as $driver) {

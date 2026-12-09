@@ -55,7 +55,7 @@ final readonly class EffectsAwareAssignmentWriter implements AddressAssignmentWr
         $current = [];
 
         foreach ($assignmentClass::query()->where('address_id', $addressId)->get(['role', 'address_area_id', 'is_primary']) as $assignment) {
-            $current[(string) $assignment->getAttribute('role')] = (string) $assignment->getAttribute('address_area_id')
+            $current[(string) $assignment->getAttribute('role')] = $assignment->getAttribute('address_area_id')
                 .':'.($assignment->getAttribute('is_primary') ? '1' : '0');
         }
 
