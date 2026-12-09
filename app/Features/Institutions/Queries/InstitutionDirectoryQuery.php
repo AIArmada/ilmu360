@@ -9,6 +9,7 @@ use App\Platform\Location\DirectoryAddressAreaPredicate;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\DiscoveryPageBounds;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -305,6 +306,7 @@ final readonly class InstitutionDirectoryQuery
             return;
         }
 
+        $started = hrtime(true);
         $institutionIds = collect($institutions)
             ->map(static fn (Institution $institution): string => (string) $institution->getKey())
             ->values()
@@ -321,6 +323,8 @@ final readonly class InstitutionDirectoryQuery
             $institution->setAttribute('next_event_title', $nextEvent['title'] ?? null);
             $institution->setAttribute('next_event_starts_at', $nextEvent['starts_at'] ?? null);
         }
+
+        DiscoveryPerformance::directoryCardFacts('institusi', (hrtime(true) - $started) / 1_000_000, count($institutions));
     }
 
     /**

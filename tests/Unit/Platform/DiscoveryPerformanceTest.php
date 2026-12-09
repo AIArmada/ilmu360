@@ -62,6 +62,18 @@ it('keeps combined directory timing distinct from separately measured eager hydr
     DiscoveryPerformance::directoryPage('rujukan', 20.0, 0.0, 0, 0, false);
 });
 
+it('records card fact work independently using only aggregate timing and count', function (): void {
+    config()->set('discovery.performance_logging', true);
+
+    Log::shouldReceive('info')->once()->with('Discovery directory card facts performance', [
+        'surface' => 'rujukan',
+        'card_facts_ms' => 12.346,
+        'card_count' => 7,
+    ]);
+
+    DiscoveryPerformance::directoryCardFacts('rujukan', 12.3456, 7);
+});
+
 it('does not emit performance events when disabled', function (): void {
     config()->set('discovery.performance_logging', false);
     Log::shouldReceive('info')->never();
@@ -69,12 +81,16 @@ it('does not emit performance events when disabled', function (): void {
     DiscoveryPerformance::parentSelection('postgresql', 'database_configured', 1.0, 0);
     DiscoveryPerformance::parentHydration(1.0, 0, 0);
     DiscoveryPerformance::directoryPage('tempat', 1.0, 0.0, 0, 0, false);
+    DiscoveryPerformance::directoryCardFacts('tempat', 1.0, 4);
 });
 
 it('does not fail discovery when the diagnostic sink fails', function (): void {
     config()->set('discovery.performance_logging', true);
     Log::shouldReceive('info')->once()->with('Discovery parent selection performance', Mockery::type('array'))->andThrow(new RuntimeException('Diagnostic sink unavailable'));
 
+    Log::shouldReceive('info')->once()->with('Discovery directory card facts performance', Mockery::type('array'))->andThrow(new RuntimeException('Diagnostic sink unavailable'));
+
     DiscoveryPerformance::parentSelection('postgresql', 'remote_error', 1.0, 0);
+    DiscoveryPerformance::directoryCardFacts('tempat', 1.0, 4);
     expect(true)->toBeTrue();
 });

@@ -11,6 +11,7 @@ use App\Platform\Location\DirectoryAddressAreaPredicate;
 use App\Platform\Location\SpatialAddressQuery;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DiscoveryPageBounds;
+use App\Platform\Search\DiscoveryPerformance;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -359,6 +360,7 @@ final readonly class VenueDirectoryQuery
             return;
         }
 
+        $started = hrtime(true);
         $venueIds = array_values(array_map(
             static fn (Venue $venue): string => (string) $venue->getKey(),
             $venues,
@@ -369,5 +371,7 @@ final readonly class VenueDirectoryQuery
         foreach ($venues as $venue) {
             $venue->setAttribute('events_count', $counts[(string) $venue->getKey()] ?? 0);
         }
+
+        DiscoveryPerformance::directoryCardFacts('tempat', (hrtime(true) - $started) / 1_000_000, count($venues));
     }
 }

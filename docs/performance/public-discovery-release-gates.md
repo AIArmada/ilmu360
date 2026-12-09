@@ -67,6 +67,8 @@ Source anchors: [criteria DTO](https://github.com/AIArmada/ilmu360/blob/4861d20/
 
 ## Writer inventory — audited starting seams, not an exhaustive consistency proof
 
+[Detailed Wave 0 directory and cross-aggregate trace](public-discovery-wave0-directory-writer-audit.md) records the inspected status/verification, root and selected relation writers and observer timing; full direct callers, deletion/link/media/recurrence materialization, lock order and live reader characterization remain open.
+
 | Domain | Canonical action families to trace | Outstanding consistency checks |
 | --- | --- | --- |
 | Events | Authoring SyncEventAssociations, Classifications, KeyPeople, Languages, Locations, Organizer, ResourceRelations, Projections and PendingEventProjections; Schedule SaveOccurrence/SaveSession; Scheduling SyncEventSchedule; Lifecycle ApplyEventLifecycleEffects; Discovery RefreshOccurrenceDiscovery and SyncEventSearchIndex; DeleteEvent and RunEventDeletionLifecycle | Commit atomicity, old/new institution/venue/person/reference revisions, cancellation/unpublish, recurrence/session edits, deletion/tombstones, owner transitions |

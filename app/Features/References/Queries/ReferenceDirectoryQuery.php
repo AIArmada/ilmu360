@@ -10,6 +10,7 @@ use App\Features\References\Models\Reference;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DiscoveryPageBounds;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -306,6 +307,7 @@ final readonly class ReferenceDirectoryQuery
             return;
         }
 
+        $started = hrtime(true);
         $referenceIds = array_values(array_map(
             static fn (Reference $reference): string => (string) $reference->getKey(),
             $references,
@@ -322,6 +324,8 @@ final readonly class ReferenceDirectoryQuery
             $reference->setAttribute('next_event_title', $fact['next_event_title'] ?? null);
             $reference->setAttribute('next_event_starts_at', $fact['next_event_starts_at'] ?? null);
         }
+
+        DiscoveryPerformance::directoryCardFacts('rujukan', (hrtime(true) - $started) / 1_000_000, count($references));
     }
 
     /**

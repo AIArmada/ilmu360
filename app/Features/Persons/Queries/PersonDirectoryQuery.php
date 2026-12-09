@@ -11,6 +11,7 @@ use App\Features\Persons\Services\PersonSearchService;
 use App\Platform\Search\DirectoryPageQuery;
 use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\DiscoveryPageBounds;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -511,6 +512,7 @@ final readonly class PersonDirectoryQuery
      */
     private function attachUpcomingEventCountsToPersons(Collection $persons): void
     {
+        $started = hrtime(true);
         $personIds = $persons
             ->map(static fn (Person $person): string => (string) $person->getKey())
             ->filter(static fn (string $id): bool => $id !== '')
@@ -541,6 +543,8 @@ final readonly class PersonDirectoryQuery
                     : null,
             );
         }
+
+        DiscoveryPerformance::directoryCardFacts('penceramah', (hrtime(true) - $started) / 1_000_000, count($persons));
     }
 
     /**
