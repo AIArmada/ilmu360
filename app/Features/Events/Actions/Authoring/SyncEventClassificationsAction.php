@@ -10,6 +10,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Taxonomy\Actions\SyncEventClassificationsAction as PackageSyncEventClassificationsAction;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
+use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
 use Illuminate\Support\Collection;
@@ -26,6 +27,7 @@ class SyncEventClassificationsAction
         private readonly PackageSyncEventClassificationsAction $synchronizer,
         private readonly EventCategoryCatalog $categoryCatalog,
         private readonly CatalogApi $catalog,
+        private readonly PublicListingsCacheInvalidator $listings,
     ) {}
 
     /**
@@ -45,7 +47,14 @@ class SyncEventClassificationsAction
             $this->catalog->lockEvent($eventId);
             $scope = $scope->newQuery()->whereKey($scope->getKey())->lockForUpdate()->firstOrFail();
 
-            return $this->syncLocked($scope, $validated);
+            $before = $this->classificationSnapshot($scope);
+            $synced = $this->syncLocked($scope, $validated);
+
+            if ($this->classificationSnapshot($scope) !== $before) {
+                $this->listings->bustMajlisListing();
+            }
+
+            return $synced;
         });
     }
 
@@ -97,6 +106,17 @@ class SyncEventClassificationsAction
                 ->unique()
                 ->all()),
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function classificationSnapshot(PackageEvent|EventOccurrence|EventSession $scope): array
+    {
+        return array_values($this->existingClassifications($scope)
+            ->map(static fn (EventClassification $classification): string => (string) $classification->taxonomy_code.':'.(string) $classification->event_term_id)
+            ->sort()
+            ->all());
     }
 
     /**
