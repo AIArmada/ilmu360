@@ -45,6 +45,7 @@ final readonly class VenueDirectoryQuery
         array|string|null $bounds = null,
         ?string $polygon = null,
     ): LengthAwarePaginator {
+        $started = hrtime(true);
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $normalizedSearch = $this->searchService->normalizedSearch($search ?? '');
         $parsedBounds = $this->spatialAddressQuery->parseBoundingBox($bounds);
@@ -57,7 +58,7 @@ final readonly class VenueDirectoryQuery
             $paginator = $this->paginateQuery($query, $page, $paginationMeta, $perPage);
             $this->attachEventCounts($paginator->items());
 
-            return $paginator;
+            return DirectoryPageQuery::recordResult($paginator, 'tempat', $started);
         }
 
         $directMatches = $this->paginateDirectSearch(
@@ -79,7 +80,7 @@ final readonly class VenueDirectoryQuery
         if ($directMatches->total() > 0 || mb_strlen($normalizedSearch) < 3) {
             $this->attachEventCounts($directMatches->items());
 
-            return $directMatches;
+            return DirectoryPageQuery::recordResult($directMatches, 'tempat', $started);
         }
 
         $fuzzyMatches = $this->fuzzySearch(
@@ -100,7 +101,7 @@ final readonly class VenueDirectoryQuery
 
         $this->attachEventCounts($fuzzyMatches->items());
 
-        return $fuzzyMatches;
+        return DirectoryPageQuery::recordResult($fuzzyMatches, 'tempat', $started);
     }
 
     /**

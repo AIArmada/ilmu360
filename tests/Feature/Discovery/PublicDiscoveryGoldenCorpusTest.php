@@ -10,11 +10,14 @@ use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use App\Features\Persons\Models\Person;
+use App\Features\Persons\Queries\PersonDirectoryQuery;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Queries\VenueDirectoryQuery;
 use App\Features\References\Models\Reference;
 use App\Features\References\Queries\ReferenceDirectoryQuery;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config()->set('discovery.search.driver', 'database');
@@ -132,4 +135,43 @@ it('requires public involvement and eligible linked profiles before matching eve
         ->and($reader->buildPublicEventQuery(null, ['person_name_search' => 'Zalnuvik'])->pluck('events.id')->all())->toEqualCanonicalizing($expected)
         ->and($reader->buildPublicEventQuery(null, ['person_in_charge_search' => 'Zalnuvik'])->pluck('events.id')->all())->toEqualCanonicalizing($expected)
         ->and($reader->buildPublicEventQuery(null, ['person_in_charge_ids' => [(string) $publicPerson->getKey(), (string) $rejectedPerson->getKey()]])->pluck('events.id')->all())->toBe([(string) $publicLinked->getKey()]);
+});
+
+it('observes final zero results from every directory without leaking the filter or candidate identities', function (): void {
+    config()->set('discovery.performance_logging', true);
+    Log::spy();
+
+    $pagination = ['path' => '/', 'query' => []];
+    $institution = app(InstitutionDirectoryQuery::class)->paginate(
+        search: null, locationIds: [], followedOnly: true, followingInstitutionIds: [], page: 1, paginationMeta: $pagination,
+    );
+    $person = app(PersonDirectoryQuery::class)->paginate(
+        search: 'x', sort: null, titleId: null, languageId: null, stateId: null,
+        upcomingOnly: false, followedOnly: false, followingPersonIds: [], page: 1, paginationMeta: $pagination,
+    );
+    $reference = app(ReferenceDirectoryQuery::class)->paginate(
+        search: 'x', followedOnly: false, followingReferenceIds: [], page: 1, paginationMeta: $pagination,
+    );
+    $venue = app(VenueDirectoryQuery::class)->paginate(
+        search: null, countryId: (string) Str::uuid(), stateId: null,
+    );
+
+    foreach ([$institution, $person, $reference, $venue] as $result) {
+        expect($result->total())->toBe(0)->and($result->items())->toBeEmpty();
+    }
+
+    foreach (['institusi', 'penceramah', 'rujukan', 'tempat'] as $surface) {
+        Log::shouldHaveReceived('info')->with(
+            'Discovery directory result',
+            Mockery::on(static fn (array $context): bool => isset($context['result_ms'])
+                && is_numeric($context['result_ms'])
+                && $context['result_ms'] >= 0
+                && array_diff_key($context, ['result_ms' => true]) === [
+                    'surface' => $surface,
+                    'total' => 0,
+                    'card_count' => 0,
+                    'zero_results' => true,
+                ]),
+        )->once();
+    }
 });

@@ -57,4 +57,18 @@ final class DirectoryPageQuery
 
         return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);
     }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  LengthAwarePaginator<int, TModel>  $paginator
+     * @param  'institusi'|'penceramah'|'rujukan'|'tempat'  $surface
+     * @return LengthAwarePaginator<int, TModel>
+     */
+    public static function recordResult(LengthAwarePaginator $paginator, string $surface, int|float $started): LengthAwarePaginator
+    {
+        DiscoveryPerformance::directoryResult($surface, (hrtime(true) - $started) / 1_000_000, $paginator->total(), $paginator->count());
+
+        return $paginator;
+    }
 }

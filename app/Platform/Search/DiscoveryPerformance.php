@@ -34,6 +34,25 @@ final class DiscoveryPerformance
     }
 
     /** @param 'institusi'|'penceramah'|'rujukan'|'tempat' $surface */
+    public static function directoryResult(string $surface, float $elapsedMs, int $total, int $cardCount): void
+    {
+        if (! (bool) config('discovery.performance_logging', false)) {
+            return;
+        }
+
+        try {
+            Log::info('Discovery directory result', [
+                'surface' => $surface,
+                'result_ms' => round($elapsedMs, 3),
+                'total' => $total,
+                'card_count' => $cardCount,
+                'zero_results' => $total === 0,
+            ]);
+        } catch (Throwable) {
+        }
+    }
+
+    /** @param 'institusi'|'penceramah'|'rujukan'|'tempat' $surface */
     public static function directoryCardFacts(string $surface, float $elapsedMs, int $cardCount): void
     {
         if (! (bool) config('discovery.performance_logging', false)) {

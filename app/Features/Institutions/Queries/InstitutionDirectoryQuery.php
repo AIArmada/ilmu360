@@ -41,6 +41,7 @@ final readonly class InstitutionDirectoryQuery
         ?string $directoryCursor = null,
         ?string $actorId = null,
     ): LengthAwarePaginator {
+        $started = hrtime(true);
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $normalizedSearch = $this->searchService->normalizedSearch($search ?? '');
         $directorySeed = DirectoryRotation::continuationSeed($directorySeed);
@@ -80,7 +81,7 @@ final readonly class InstitutionDirectoryQuery
 
         $this->attachNextPublicEvents($paginator->items());
 
-        return $paginator;
+        return DirectoryPageQuery::recordResult($paginator, 'institusi', $started);
     }
 
     /**

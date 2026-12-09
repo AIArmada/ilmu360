@@ -91,6 +91,28 @@ it('distinguishes candidate routing fallback from final public results', functio
     DiscoveryPerformance::directoryCandidates('penceramah', 'direct', 'postgresql', 'remote_empty', 12.3456, 2);
 });
 
+it('records final empty and nonempty directory results independently of page attempts', function (): void {
+    config()->set('discovery.performance_logging', true);
+
+    Log::shouldReceive('info')->once()->with('Discovery directory result', [
+        'surface' => 'institusi',
+        'result_ms' => 1.235,
+        'total' => 0,
+        'card_count' => 0,
+        'zero_results' => true,
+    ]);
+    Log::shouldReceive('info')->once()->with('Discovery directory result', [
+        'surface' => 'rujukan',
+        'result_ms' => 2.5,
+        'total' => 20,
+        'card_count' => 0,
+        'zero_results' => false,
+    ]);
+
+    DiscoveryPerformance::directoryResult('institusi', 1.23456, 0, 0);
+    DiscoveryPerformance::directoryResult('rujukan', 2.5, 20, 0);
+});
+
 it('does not emit performance events when disabled', function (): void {
     config()->set('discovery.performance_logging', false);
     Log::shouldReceive('info')->never();
@@ -101,6 +123,7 @@ it('does not emit performance events when disabled', function (): void {
     DiscoveryPerformance::directoryCardFacts('tempat', 1.0, 4);
     DiscoveryPerformance::cacheOutcome('hit');
     DiscoveryPerformance::directoryCandidates('institusi', 'fuzzy', 'typesense', 'remote_selected', 1.0, 0);
+    DiscoveryPerformance::directoryResult('institusi', 1.0, 0, 0);
 });
 
 it('does not fail discovery when the diagnostic sink fails', function (): void {
@@ -111,6 +134,9 @@ it('does not fail discovery when the diagnostic sink fails', function (): void {
 
     Log::shouldReceive('info')->once()->with('Discovery cache outcome', ['outcome' => 'hit'])->andThrow(new RuntimeException('Diagnostic sink unavailable'));
 
+    Log::shouldReceive('info')->once()->with('Discovery directory result', Mockery::type('array'))->andThrow(new RuntimeException('Diagnostic sink unavailable'));
+
+    DiscoveryPerformance::directoryResult('institusi', 1.0, 0, 0);
     DiscoveryPerformance::cacheOutcome('hit');
     DiscoveryPerformance::parentSelection('postgresql', 'remote_error', 1.0, 0);
     DiscoveryPerformance::directoryCardFacts('tempat', 1.0, 4);

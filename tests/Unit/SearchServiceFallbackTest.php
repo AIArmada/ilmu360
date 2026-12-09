@@ -643,7 +643,8 @@ it('passes the public status filter to typesense institution search', function (
     ]);
 });
 
-it('logs only exception types when remote directory searches fail', function () {
+it('logs only exception types and aggregate routing diagnostics when remote directory searches fail', function () {
+    config()->set('discovery.performance_logging', true);
     Log::spy();
 
     $search = 'Confidential search fixture';
@@ -659,10 +660,26 @@ it('logs only exception types when remote directory searches fail', function () 
     $institution->publicSearchIds($search);
     $reference->publicSearchIds($search);
 
-    foreach (['Person', 'Institution', 'Reference'] as $surface) {
+    foreach (['Person' => 'penceramah', 'Institution' => 'institusi', 'Reference' => 'rujukan'] as $surface => $directory) {
         Log::shouldHaveReceived('warning')->with(
             Mockery::on(static fn (string $message): bool => str_starts_with($message, $surface.' Scout public search failed')),
             ['exception_type' => RuntimeException::class],
+        )->once();
+
+        Log::shouldHaveReceived('info')->with(
+            'Discovery directory candidate performance',
+            Mockery::on(static fn (array $context): bool => isset($context['candidate_ms'])
+                && is_numeric($context['candidate_ms'])
+                && $context['candidate_ms'] >= 0
+                && array_diff_key($context, ['candidate_ms' => true]) === [
+                    'surface' => $directory,
+                    'mode' => 'direct',
+                    'engine' => 'postgresql',
+                    'routing_reason' => 'remote_error',
+                    'candidate_count' => 0,
+                    'fallback' => true,
+                    'zero_candidates' => true,
+                ]),
         )->once();
     }
 });
@@ -719,4 +736,38 @@ it('never caches remote institution candidate ids or masks them with a local cac
         ->and($service->publicFuzzySearchIds($search))->toBe(['remote-4'])
         ->and($cache->rememberPublicSearchIds($search, static fn (): array => []))->toBe(['local-direct'])
         ->and($cache->rememberPublicFuzzySearchIds($search, static fn (): array => []))->toBe(['local-fuzzy']);
+});
+
+it('records the existing empty remote person fallback without changing local eligibility', function (): void {
+    $person = Person::factory()->create(['name' => 'Zalnuvik Telemetry', 'status' => 'verified']);
+    app(PersonSearchService::class)->syncPersonRecord($person);
+
+    $service = new class(app(PersonWorkflow::class), app(PersonSearchCache::class), remoteAvailableEngineResolver(), app(ScoutRawHitExtractor::class), app(DatabaseFuzzyMatcher::class)) extends PersonSearchService
+    {
+        protected function searchIdsWithScout(string $search, array $options = []): array
+        {
+            return [];
+        }
+    };
+
+    config()->set('discovery.performance_logging', true);
+    Log::spy();
+
+    expect($service->publicSearchIds('Zalnuvik Telemetry'))->toContain((string) $person->getKey());
+
+    Log::shouldHaveReceived('info')->with(
+        'Discovery directory candidate performance',
+        Mockery::on(static fn (array $context): bool => isset($context['candidate_ms'])
+            && is_numeric($context['candidate_ms'])
+            && $context['candidate_ms'] >= 0
+            && array_diff_key($context, ['candidate_ms' => true]) === [
+                'surface' => 'penceramah',
+                'mode' => 'direct',
+                'engine' => 'postgresql',
+                'routing_reason' => 'remote_empty',
+                'candidate_count' => 1,
+                'fallback' => true,
+                'zero_candidates' => false,
+            ]),
+    )->once();
 });

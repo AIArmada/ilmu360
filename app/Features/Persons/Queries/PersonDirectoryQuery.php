@@ -53,6 +53,7 @@ final readonly class PersonDirectoryQuery
         ?string $directoryCursor = null,
         ?string $actorId = null,
     ): LengthAwarePaginator {
+        $started = hrtime(true);
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $trimmedSearch = is_string($search) ? trim($search) : '';
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
@@ -63,30 +64,46 @@ final readonly class PersonDirectoryQuery
             if ($sort !== 'name') {
                 $query = $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds);
 
-                return $this->attachUpcomingEventCountsToPaginator(
-                    DirectoryRotation::paginateWithContinuation(
-                        $query, 'persons.id', DirectoryRotation::continuationSeed($directorySeed), $page,
-                        $perPage, $paginationMeta, 'penceramah', $directoryCursor, $actorId,
-                        liveUpcomingClock: $upcomingOnly,
-                    )['paginator']->appends($paginationMeta['query']),
+                return DirectoryPageQuery::recordResult(
+
+                    $this->attachUpcomingEventCountsToPaginator(
+                        DirectoryRotation::paginateWithContinuation(
+                            $query, 'persons.id', DirectoryRotation::continuationSeed($directorySeed), $page,
+                            $perPage, $paginationMeta, 'penceramah', $directoryCursor, $actorId,
+                            liveUpcomingClock: $upcomingOnly,
+                        )['paginator']->appends($paginationMeta['query']),
+                    ),
+
+                    'penceramah',
+
+                    $started,
+
                 );
             }
 
-            return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateQuery(
-                    $this->applySort(
-                        $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
-                        $sort,
+            return DirectoryPageQuery::recordResult(
+
+                $this->attachUpcomingEventCountsToPaginator(
+                    $this->paginateQuery(
+                        $this->applySort(
+                            $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
+                            $sort,
+                        ),
+                        $page,
+                        $paginationMeta,
+                        $perPage,
                     ),
-                    $page,
-                    $paginationMeta,
-                    $perPage,
                 ),
+
+                'penceramah',
+
+                $started,
+
             );
         }
 
         if (mb_strlen($normalizedSearch) < self::MIN_SEARCH_LENGTH) {
-            return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            return DirectoryPageQuery::recordResult($this->emptyPaginator($page, $paginationMeta, $perPage), 'penceramah', $started);
         }
 
         $directMatches = $this->directSearch(
@@ -106,23 +123,31 @@ final readonly class PersonDirectoryQuery
         );
 
         if ($directMatches->total() > 0) {
-            return $directMatches;
+            return DirectoryPageQuery::recordResult($directMatches, 'penceramah', $started);
         }
 
-        return $this->fuzzySearch(
-            $normalizedSearch,
-            $sort,
-            $titleId,
-            $languageId,
-            $stateId,
-            $upcomingOnly,
-            $followedOnly,
-            $followingPersonIds,
-            $page,
-            $paginationMeta,
-            $requestQuery,
-            $requestUrl,
-            $perPage,
+        return DirectoryPageQuery::recordResult(
+
+            $this->fuzzySearch(
+                $normalizedSearch,
+                $sort,
+                $titleId,
+                $languageId,
+                $stateId,
+                $upcomingOnly,
+                $followedOnly,
+                $followingPersonIds,
+                $page,
+                $paginationMeta,
+                $requestQuery,
+                $requestUrl,
+                $perPage,
+            ),
+
+            'penceramah',
+
+            $started,
+
         );
     }
 

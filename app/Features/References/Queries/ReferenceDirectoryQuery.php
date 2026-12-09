@@ -40,6 +40,7 @@ final readonly class ReferenceDirectoryQuery
         array $paginationMeta,
         int $perPage = 12,
     ): LengthAwarePaginator {
+        $started = hrtime(true);
         $page = DiscoveryPageBounds::validate($page, $perPage);
         $trimmedSearch = is_string($search) ? trim($search) : '';
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
@@ -52,7 +53,7 @@ final readonly class ReferenceDirectoryQuery
 
             $paginator = $this->paginateQuery($query, $page, $paginationMeta, $perPage);
         } elseif (mb_strlen($normalizedSearch) < self::MIN_SEARCH_LENGTH) {
-            return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            return DirectoryPageQuery::recordResult($this->emptyPaginator($page, $paginationMeta, $perPage), 'rujukan', $started);
         } else {
             $directMatches = $this->directSearch(
                 $normalizedSearch,
@@ -77,7 +78,7 @@ final readonly class ReferenceDirectoryQuery
 
         $this->attachNextPublicEvents($paginator->items());
 
-        return $paginator;
+        return DirectoryPageQuery::recordResult($paginator, 'rujukan', $started);
     }
 
     /**

@@ -120,3 +120,7 @@ Application head e72c23e passed all 12 Pest shards and static/browser/integratio
 ### Additional Wave 0 writer audit coverage
 
 The [directory writer audit](public-discovery-wave0-directory-writer-audit.md) now traces root deletion, pruning, bridge cleanup, contributor replacement and selected admin caller routes; the [event writer audit](public-discovery-wave0-event-writer-audit.md) traces clone action bodies and extension adapters/delegates as specified there. Neither is an exhaustive reachability or transaction consistency certification. Outstanding entries in those documents remain binding; Wave 0 sign-off and Wave 3/5 correctness gates remain distinct.
+
+### Consolidated Wave 0 status
+
+[Quality 48275167464](https://github.com/AIArmada/ilmu360/actions/runs/48275167464) at c826d98 passed all 23 active jobs; one skipped cache-warm job. All 12 shard-service PostgreSQL 19/PostGIS verifiers and their test suites passed. The new final directory result metric is distinct from SQL page-attempt, card-fact and candidate routing measurements, and its added contract/reader tests require current-head CI. The directory and event audit documents now include actual extension deletion delegates, member/contribution/media and seed/import paths, with unresolved caller and operational reachability explicit. No external environment, full four-tier benchmark, live telemetry or semantic sign-off claim.
