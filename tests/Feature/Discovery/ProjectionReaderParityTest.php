@@ -192,8 +192,8 @@ it('matches prayer-time and absolute clock filters through projections', functio
     request()->headers->set('X-Timezone', 'Asia/Kuala_Lumpur');
 
     try {
-        $prayer = projectionParityEvent('Parity Prayer Majlis', '2026-12-09 10:00:00');
-        $plain = projectionParityEvent('Parity Plain Majlis', '2026-12-09 11:00:00');
+        $prayer = projectionParityEvent('Parity Prayer Majlis', '2026-12-09 10:00:00', ['timing_mode' => 'prayer_relative']);
+        $plain = projectionParityEvent('Parity Plain Majlis', '2026-12-09 11:00:00', ['timing_mode' => 'absolute']);
         $ids = [(string) $prayer->getKey(), (string) $plain->getKey()];
 
         DB::table('event_time_expressions')->insert([
@@ -223,8 +223,8 @@ it('matches prayer-time and absolute clock filters through projections', functio
             ->and(projectionParityIds($read(['time_scope' => 'all', 'timing_mode' => 'prayer_relative'])))->toBe([$ids[0]])
             ->and(projectionParityIds($read(['time_scope' => 'all', 'timing_mode' => 'absolute'])))->toBe([$ids[1]]);
 
-        $daytime = projectionParityEvent('Parity Clock Day', '2026-12-09 07:00:00');
-        $night = projectionParityEvent('Parity Clock Night', '2026-12-09 18:30:00');
+        $daytime = projectionParityEvent('Parity Clock Day', '2026-12-09 07:00:00', ['timing_mode' => 'absolute']);
+        $night = projectionParityEvent('Parity Clock Night', '2026-12-09 18:30:00', ['timing_mode' => 'absolute']);
         $clockIds = [(string) $daytime->getKey(), (string) $night->getKey()];
 
         $clockRead = static fn (): array => $reader->paginatePublicScheduleOccurrences(
