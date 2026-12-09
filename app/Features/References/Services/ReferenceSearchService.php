@@ -309,10 +309,10 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
         ));
 
         return $query->where(function (Builder $innerQuery) use ($normalizedSearch, $literalSearch, $collapsedWildcardSearch, $searchTokens, $publicOnly): void {
-            $innerQuery->whereLike('references.title', $literalSearch);
+            $innerQuery->whereRaw('lower("references".title::text) like ?', [mb_strtolower($literalSearch)]);
 
             if ($collapsedWildcardSearch !== $literalSearch) {
-                $innerQuery->orWhereLike('references.title', $collapsedWildcardSearch);
+                $innerQuery->orWhereRaw('lower("references".title::text) like ?', [mb_strtolower($collapsedWildcardSearch)]);
             }
 
             $innerQuery->orWhereAuthorNameLike($literalSearch, $publicOnly)
@@ -337,7 +337,7 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                 foreach (array_unique($searchTokens) as $token) {
                     $tokenQuery->where(function (Builder $singleTokenQuery) use ($token, $publicOnly): void {
                         $singleTokenQuery
-                            ->whereLike('references.title', "%{$token}%")
+                            ->whereRaw('lower("references".title::text) like ?', [mb_strtolower("%{$token}%")])
                             ->orWhereAuthorNameLike("%{$token}%", $publicOnly)
                             ->orWhereLike('references.publisher', "%{$token}%")
                             ->orWhereLike('references.description', "%{$token}%")

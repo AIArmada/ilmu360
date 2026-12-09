@@ -132,7 +132,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                         $termQuery->selectRaw('1')
                             ->from('person_search_terms')
                             ->whereColumn('person_search_terms.person_id', $qualifiedPersonId)
-                            ->whereLike('person_search_terms.term', '%'.$token.'%');
+                            ->whereRaw('lower(person_search_terms.term::text) like ?', ['%'.mb_strtolower($token).'%']);
                     });
                 }
             })->orWhere(function (Builder $unindexedQuery) use ($search, $qualifiedPersonId): void {

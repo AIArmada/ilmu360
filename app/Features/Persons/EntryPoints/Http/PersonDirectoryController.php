@@ -280,6 +280,7 @@ final class PersonDirectoryController extends FrontendController
     {
         return Person::query()
             ->active()
+            ->with('addresses')
             ->withCount(['events' => function (Builder $query): void {
                 $query
                     ->whereNotNull('events.published_at')

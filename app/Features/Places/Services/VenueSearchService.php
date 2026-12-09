@@ -169,8 +169,8 @@ class VenueSearchService implements DirectorySearchAdapter, VenueSearch
     private function applySingleTermDatabaseSearch(Builder $query, string $term, string $wildcardTerm): void
     {
         $query
-            ->whereLike('venues.name', "%{$term}%")
-            ->when($wildcardTerm !== "%{$term}%", static fn (Builder $builder): Builder => $builder->orWhereLike('venues.name', $wildcardTerm))
+            ->whereRaw('lower(venues.name::text) like ?', [mb_strtolower("%{$term}%")])
+            ->when($wildcardTerm !== "%{$term}%", static fn (Builder $builder): Builder => $builder->orWhereRaw('lower(venues.name::text) like ?', [mb_strtolower($wildcardTerm)]))
             ->orWhereLike('venues.slug', "%{$term}%")
             ->orWhereLike('venues.description', "%{$term}%")
             ->when($wildcardTerm !== "%{$term}%", static fn (Builder $builder): Builder => $builder->orWhereLike('venues.description', $wildcardTerm))
