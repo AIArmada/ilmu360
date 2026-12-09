@@ -76,6 +76,8 @@ Source anchors: [criteria DTO](https://github.com/AIArmada/ilmu360/blob/4861d20/
 | Places | SaveVenue/DeleteVenue, SyncVenueRelations/Facilities, SyncVenueDirectoryEffects, SaveSpace/SyncInstitutionSpaces | Old/new address and linked institution, event location precedence, removed links, spatial owner scope |
 | Commerce | Pinned canonical events/addressing/persons/references writers and relation lifecycles | Trace transaction boundaries and every delegated write path; no duplicated application writer, no raw joins bypassing package owner scopes |
 
+[Detailed Wave 0 addressing/geography trace](public-discovery-wave0-address-writer-audit.md) records inspected canonical writer methods, observer boundaries, transaction ownership and outstanding bulk/temporal caller coverage. This does not certify all callers or Wave 3 consistency.
+
 The application effect actions already provide cache and Scout synchronization seams; they are not a durable transactional outbox. Reference/person status propagation and failed invalidation recovery in particular require source-level and integration proof. Audit actual calls, including package APIs, bulk updates, imports, and deletions, before signing off this inventory.
 
 ## Wave 4: projection decision

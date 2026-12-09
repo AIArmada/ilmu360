@@ -99,9 +99,8 @@ it('supports store override, rememberInt, forget, and persistent store memoizati
 
     // Underlying store cleared externally; persistent memo still holds $v1 until resetRequestMemo()
     $fileStore->forget($versionKey);
-    expect($cache->version($versionKey))->toBe($v1);
-
-    expect(config('octane.listeners.'.RequestTerminated::class))->toContain(ResetDiscoveryCacheMemo::class);
+    expect($cache->version($versionKey))->toBe($v1)
+        ->and(config('octane.listeners.'.RequestTerminated::class))->toContain(ResetDiscoveryCacheMemo::class);
     app(ResetDiscoveryCacheMemo::class)->handle();
     $v2 = $cache->version($versionKey);
     expect($v2)->not->toBe($v1)
