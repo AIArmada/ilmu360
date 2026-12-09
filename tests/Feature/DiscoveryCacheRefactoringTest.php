@@ -590,8 +590,10 @@ it('invalidates address-dependent generations during canonical address attachmen
     config()->set('discovery.cache.store', 'array');
     $cache = app(DiscoveryCache::class);
     $country = ensureTestMalaysiaCountry();
-    $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
-    $institution = Institution::factory()->create(['status' => 'verified']);
+    $venue = Venue::factory()->make(['status' => 'verified', 'visibility' => 'public']);
+    $venue->save();
+    $institution = Institution::factory()->make(['status' => 'verified']);
+    $institution->save();
     $writer = app(SavePrimaryAddressAction::class);
     $keys = [
         (string) config('discovery.cache.versions.venues_search'),
