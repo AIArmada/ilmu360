@@ -102,7 +102,7 @@ run_revision() {
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
     mkdir -p "$output/$label-plans"
-    for scenario in majlis-browse institusi-browse penceramah-browse rujukan-browse tempat-browse majlis-search institusi-search penceramah-search rujukan-search tempat-search majlis-typo majlis-page-2; do
+    for scenario in majlis-browse institusi-browse penceramah-browse rujukan-browse tempat-browse majlis-search institusi-search penceramah-search rujukan-search tempat-search majlis-typo majlis-arabic majlis-jawi majlis-page-2; do
         docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
         (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
         local report="$output/$label-plans/$scenario.json"

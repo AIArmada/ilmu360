@@ -96,7 +96,8 @@ def main():
             print(f"{label} plan {plan['scenario']}: status={plan['http_status']} "
                   f"elapsed_ms={plan['elapsed_ms']:.3f} query_ms={plan['query_time_ms']:.3f} "
                   f"queries={plan['query_count']} peak_php_bytes={plan['peak_php_bytes']} "
-                  f"plan_errors={sum('error' in entry for entry in plan['plans'])}", flush=True)
+                  f"plan_errors={sum('error' in entry for entry in plan['plans'])} "
+                  f"uncompleted_queries={len(plan.get('uncompleted_queries', []))}", flush=True)
     baseline_path = root / "baseline-http.json"
     candidate_path = root / "candidate-http.json"
     if baseline_path.is_file() and candidate_path.is_file():

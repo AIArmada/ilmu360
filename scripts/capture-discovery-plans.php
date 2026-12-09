@@ -29,6 +29,8 @@ $scenarios = [
     'rujukan-search' => '/rujukan?search=Riyadhus%20Salihin',
     'tempat-search' => '/tempat?search=masjid',
     'majlis-typo' => '/majlis?search=magrib',
+    'majlis-arabic' => '/majlis?search='.rawurlencode('تفسير'),
+    'majlis-jawi' => '/majlis?search='.rawurlencode('مجليس علمو'),
     'majlis-page-2' => '/majlis?page=2',
 ];
 
@@ -56,6 +58,25 @@ if ($identity->name !== 'ilmu360_discovery_benchmark' || intdiv((int) $identity-
     exit(1);
 }
 
+$isDomainSelect = static fn (string $sql): bool => preg_match('/^\s*(select|with)\b/i', $sql) === 1
+    && preg_match('/\b(events|event_occurrences|event_sessions|institutions|persons|references|venues|addresses|event_references|event_involvements)\b/i', $sql) === 1;
+$attempted = [];
+$connection->beforeExecuting(static function (string $sql, array $bindings) use ($isDomainSelect, &$attempted, $output): void {
+    if (! $isDomainSelect($sql)) {
+        return;
+    }
+
+    $attempted[$sql] ??= ['calls' => 0, 'bindings' => []];
+    $attempted[$sql]['calls']++;
+    $attempted[$sql]['bindings'] = $bindings;
+    file_put_contents($output.'.attempts.jsonl', json_encode([
+        'sql' => $sql,
+        'binding_count' => count($bindings),
+        'attempted_at' => microtime(true),
+    ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n", FILE_APPEND);
+});
+
+$connection->statement("SET statement_timeout = '30s'");
 $connection->enableQueryLog();
 $started = hrtime(true);
 $response = $kernel->handle($request);
@@ -64,8 +85,7 @@ $queries = $connection->getQueryLog();
 $connection->disableQueryLog();
 $kernel->terminate($request, $response);
 
-$selects = array_values(array_filter($queries, static fn (array $query): bool => preg_match('/^\s*(select|with)\b/i', $query['query']) === 1
-    && preg_match('/\b(events|event_occurrences|institutions|persons|references|venues|addresses|event_references|event_key_people)\b/i', $query['query']) === 1));
+$selects = array_values(array_filter($queries, static fn (array $query): bool => $isDomainSelect($query['query'])));
 usort($selects, static fn (array $a, array $b): int => $b['time'] <=> $a['time']);
 
 $queryShapes = [];
@@ -93,6 +113,37 @@ $report = [
 ];
 $seen = [];
 $failed = $response->getStatusCode() !== 200 || $selects === [];
+$report['uncompleted_queries'] = [];
+
+foreach ($attempted as $sql => $attempt) {
+    $completed = $queryShapes[$sql]['calls'] ?? 0;
+    if ($completed >= $attempt['calls']) {
+        continue;
+    }
+
+    $failed = true;
+    $entry = ['sql' => $sql, 'attempted' => $attempt['calls'], 'completed' => $completed,
+        'error' => 'Domain SELECT did not complete; estimated plan only'];
+    try {
+        $connection->beginTransaction();
+        $connection->statement('SET TRANSACTION READ ONLY');
+        $connection->statement("SET LOCAL statement_timeout = '5s'");
+        $rows = $connection->select('EXPLAIN (FORMAT JSON) '.$sql, $attempt['bindings']);
+        $entry['estimated_plan'] = json_decode((string) array_values((array) $rows[0])[0], true, 512, JSON_THROW_ON_ERROR);
+    } catch (Throwable $exception) {
+        $entry['explain_error'] = $exception->getMessage();
+    } finally {
+        if ($connection->transactionLevel() > 0) {
+            $connection->rollBack();
+        }
+    }
+    $report['uncompleted_queries'][] = $entry;
+    if (count($report['uncompleted_queries']) >= 3) {
+        break;
+    }
+}
+
+file_put_contents($output, json_encode($report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
 
 foreach ($selects as $query) {
     $sql = $query['query'];
@@ -119,6 +170,7 @@ foreach ($selects as $query) {
     }
 
     $report['plans'][] = $entry;
+    file_put_contents($output, json_encode($report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)."\n");
     if (count($report['plans']) >= 3) {
         break;
     }
