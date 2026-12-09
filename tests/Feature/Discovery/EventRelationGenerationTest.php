@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use App\Features\Events\Actions\Authoring\SyncEventAssociationsAction;
 use App\Features\Events\Actions\Authoring\SyncEventClassificationsAction;
 use App\Features\Events\Actions\Authoring\SyncEventLanguagesAction;
 use App\Features\Events\Actions\Authoring\SyncEventLocationsAction;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Models\Series;
 use App\Features\Places\Models\Venue;
+use App\Features\References\Models\Reference;
 use App\Platform\Language\Models\Language;
 use App\Shared\Cache\DiscoveryCache;
 use Database\Seeders\LanguageSeeder;
@@ -123,6 +126,54 @@ it('bumps schedule generation when event primary location changes, and only then
         expect($afterSync)->not->toBe($initial);
 
         $action->sync((string) $event->getKey(), (string) $venue->getKey());
+
+        expect(eventRelationScheduleVersion())->toBe($afterSync);
+    });
+});
+
+it('bumps schedule generation when event references change, and only then', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    OwnerContext::withOwner(null, function (): void {
+        $event = eventRelationPublicEvent();
+        $reference = Reference::factory()->create();
+        $action = app(SyncEventAssociationsAction::class);
+        $initial = eventRelationScheduleVersion();
+
+        $action->syncReferences($event, [(string) $reference->getKey()]);
+
+        $afterSync = eventRelationScheduleVersion();
+
+        expect($afterSync)->not->toBe($initial);
+
+        $action->syncReferences($event, [(string) $reference->getKey()]);
+
+        expect(eventRelationScheduleVersion())->toBe($afterSync);
+
+        $action->syncReferences($event, []);
+
+        expect(eventRelationScheduleVersion())->not->toBe($afterSync);
+    });
+});
+
+it('bumps schedule generation when event series membership changes, and only then', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    OwnerContext::withOwner(null, function (): void {
+        $event = eventRelationPublicEvent();
+        $series = Series::factory()->create(['visibility' => 'public']);
+        $action = app(SyncEventAssociationsAction::class);
+        $initial = eventRelationScheduleVersion();
+
+        $action->syncSeries($event, [(string) $series->getKey()]);
+
+        $afterSync = eventRelationScheduleVersion();
+
+        expect($afterSync)->not->toBe($initial);
+
+        $action->syncSeries($event, [(string) $series->getKey()]);
 
         expect(eventRelationScheduleVersion())->toBe($afterSync);
     });

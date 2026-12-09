@@ -8,6 +8,7 @@ use AIArmada\Events\Features\Catalog\Actions\SyncEventReferencesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventSeriesMembershipAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Platform\EventScopeWriteLock;
+use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Database\Eloquent\Model;
 
@@ -17,6 +18,7 @@ final readonly class SyncEventAssociationsAction
         private EventScopeWriteLock $lock,
         private SyncEventReferencesAction $references,
         private SyncEventSeriesMembershipAction $series,
+        private PublicListingsCacheInvalidator $listings,
     ) {}
 
     /**
@@ -30,6 +32,11 @@ final readonly class SyncEventAssociationsAction
             $before = $event->references()->get(['references.id', 'references.title'])->map(static fn (Model $row): array => $row->only(['id', 'title']))->all();
             $this->references->handle($event, 'reference', $referenceIds, 'book', 'public');
             $after = $event->references()->get(['references.id', 'references.title'])->map(static fn (Model $row): array => $row->only(['id', 'title']))->all();
+
+            if ($after !== $before) {
+                $this->listings->bustMajlisListing();
+            }
+
             $event->unsetRelation('references');
             $event->recordCustomAuditDifferences('sync', ['references' => $before], ['references' => $after]);
         });
@@ -48,6 +55,11 @@ final readonly class SyncEventAssociationsAction
             $before = $event->series()->get($columns)->map(static fn (Model $row): array => $row->only(['id', 'title']))->all();
             $this->series->handle($event, $seriesIds);
             $after = $event->series()->get($columns)->map(static fn (Model $row): array => $row->only(['id', 'title']))->all();
+
+            if ($after !== $before) {
+                $this->listings->bustMajlisListing();
+            }
+
             $event->unsetRelation('series');
             $event->recordCustomAuditDifferences('sync', ['series' => $before], ['series' => $after]);
         });
