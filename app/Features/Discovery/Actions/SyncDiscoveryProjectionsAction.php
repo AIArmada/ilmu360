@@ -11,6 +11,7 @@ use App\Features\Discovery\Models\EventDiscoveryProjection;
 use App\Features\Discovery\Models\EventOccurrenceDiscovery;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use stdClass;
 
 final readonly class SyncDiscoveryProjectionsAction
@@ -54,6 +55,9 @@ final readonly class SyncDiscoveryProjectionsAction
             return;
         }
 
+        $addressesTable = AddressingTableResolver::resolve('addresses');
+        $addressesHaveLocation = Schema::hasColumn($addressesTable, 'location');
+
         [$venueId, $geoAddress] = $this->resolvedGeo($event);
         $institutionName = $this->nameForTable('institutions', $event->institution_id ?? null);
         $venueName = $this->nameForTable('venues', $venueId);
@@ -92,11 +96,14 @@ final readonly class SyncDiscoveryProjectionsAction
             'revision' => $revision,
         ], ['area_assignments', 'domain_term_ids', 'discipline_term_ids', 'source_term_ids', 'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids'])], ['event_id']);
 
-        DB::statement(
-            "UPDATE event_discovery_projections SET search_tsv = to_tsvector('simple', coalesce(search_text, '')) WHERE event_id = ?",
-            [$eventId],
-        );
-        $this->updatePoint('event_discovery_projections', 'event_id', $eventId, $geoAddress);
+        EventDiscoveryProjection::query()->whereKey($eventId)->update([
+            'search_tsv' => DB::raw("to_tsvector('simple', coalesce(search_text, ''))"),
+        ]);
+        if ($addressesHaveLocation && $geoAddress !== null) {
+            EventDiscoveryProjection::query()->whereKey($eventId)->update([
+                'location_point' => DB::table($addressesTable)->select('location')->where('id', (string) $geoAddress->id)->limit(1),
+            ]);
+        }
 
         EventOccurrenceDiscovery::query()->where('event_id', $eventId)->delete();
 
@@ -107,21 +114,20 @@ final readonly class SyncDiscoveryProjectionsAction
             [$occurrenceVenueId, $occurrenceAddress] = $this->occurrenceGeo((string) $occurrence->id, $venueId, $geoAddress);
             $rows[] = $this->encodeJsonFields($this->occurrenceRow($event, $occurrence, $occurrenceVenueId, $occurrenceAddress, $revision), ['prayer_expressions', 'area_assignments']);
 
-            $coordinates = $this->coordinatesOf($occurrenceAddress);
-
-            if ($coordinates !== null) {
-                $points[(string) $occurrence->id] = $coordinates;
+            if ($occurrenceAddress !== null) {
+                $points[(string) $occurrence->id] = (string) $occurrenceAddress->id;
             }
         }
 
         if ($rows !== []) {
             EventOccurrenceDiscovery::query()->upsert($rows, ['occurrence_id']);
 
-            foreach ($points as $occurrenceId => $coordinates) {
-                DB::statement(
-                    'UPDATE event_occurrence_discovery SET location_point = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE occurrence_id = ?',
-                    [$coordinates[0], $coordinates[1], $occurrenceId],
-                );
+            if ($addressesHaveLocation) {
+                foreach ($points as $occurrenceId => $addressId) {
+                    EventOccurrenceDiscovery::query()->whereKey($occurrenceId)->update([
+                        'location_point' => DB::table($addressesTable)->select('location')->where('id', $addressId)->limit(1),
+                    ]);
+                }
             }
         }
     }
@@ -287,32 +293,6 @@ final readonly class SyncDiscoveryProjectionsAction
         }
 
         return $grouped;
-    }
-
-    /**
-     * @return ?array{0: float, 1: float}
-     */
-    private function coordinatesOf(?stdClass $address): ?array
-    {
-        if (! $address instanceof stdClass || ($address->latitude ?? null) === null || ($address->longitude ?? null) === null) {
-            return null;
-        }
-
-        return [(float) $address->longitude, (float) $address->latitude];
-    }
-
-    private function updatePoint(string $table, string $keyColumn, string $key, ?stdClass $address): void
-    {
-        $coordinates = $this->coordinatesOf($address);
-
-        if ($coordinates === null) {
-            return;
-        }
-
-        DB::statement(
-            "UPDATE {$table} SET location_point = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE {$keyColumn} = ?",
-            [$coordinates[0], $coordinates[1], $key],
-        );
     }
 
     /**
