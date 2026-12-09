@@ -1086,6 +1086,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -1102,6 +1103,11 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
