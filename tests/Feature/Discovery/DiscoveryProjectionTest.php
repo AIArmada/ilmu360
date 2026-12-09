@@ -82,6 +82,47 @@ it('resolves venue geography into the event projection', function (): void {
         ->and($projection->getAttribute('location_point') !== null)->toBeTrue();
 });
 
+it('projects audience, link and role facets', function (): void {
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    $now = now();
+    $picId = (string) Illuminate\Support\Str::uuid();
+
+    DB::table('event_audiences')->insert([
+        ['id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'audience_type' => 'gender', 'value' => 'female', 'created_at' => $now, 'updated_at' => $now],
+        ['id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'audience_type' => 'age_group', 'value' => 'adults', 'created_at' => $now, 'updated_at' => $now],
+        ['id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'audience_type' => 'religion', 'value' => 'muslim_only', 'created_at' => $now, 'updated_at' => $now],
+    ]);
+    DB::table('event_audience_profiles')->insert([
+        'id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'is_child_friendly' => true, 'created_at' => $now, 'updated_at' => $now,
+    ]);
+    DB::table('event_links')->insert([
+        ['id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'link_type' => 'external', 'url' => 'https://example.test', 'visibility' => 'public', 'created_at' => $now, 'updated_at' => $now],
+        ['id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'link_type' => 'streaming', 'url' => 'https://live.example.test', 'visibility' => 'public', 'created_at' => $now, 'updated_at' => $now],
+    ]);
+    DB::table('event_involvements')->insert([
+        'id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'involveable_type' => 'person', 'involveable_id' => $picId,
+        'role_code' => 'person_in_charge', 'status' => 'active', 'visibility' => 'public', 'created_at' => $now, 'updated_at' => $now,
+    ]);
+
+    app(DiscoveryProjectionSync::class)->syncEvent((string) $event->getKey());
+
+    $projection = EventDiscoveryProjection::query()->whereKey($event->getKey())->firstOrFail();
+
+    expect($projection->getAttribute('genders'))->toContain('female')
+        ->and($projection->getAttribute('age_groups'))->toContain('adults')
+        ->and($projection->getAttribute('is_muslim_only'))->toBeTrue()
+        ->and($projection->getAttribute('children_flags'))->toContain(true)
+        ->and($projection->getAttribute('has_event_url'))->toBeTrue()
+        ->and($projection->getAttribute('has_live_url'))->toBeTrue()
+        ->and($projection->getAttribute('person_in_charge_ids'))->toContain($picId);
+});
+
 it('backfills projections in keyset chunks', function (): void {
     foreach (range(1, 3) as $index) {
         Event::factory()->create([

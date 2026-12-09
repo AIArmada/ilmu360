@@ -21,9 +21,11 @@ class EventDiscoveryProjection extends Model
      */
     protected $fillable = [
         'event_id', 'status', 'visibility', 'published_at', 'effective_title', 'search_text',
-        'institution_id', 'default_venue_id', 'country_id', 'state_id', 'city_id', 'area_assignments',
+        'institution_id', 'default_venue_id', 'venue_id', 'country_id', 'state_id', 'city_id', 'area_assignments',
         'location_point', 'delivery_mode', 'domain_term_ids', 'discipline_term_ids', 'source_term_ids',
         'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids',
+        'genders', 'age_groups', 'is_muslim_only', 'children_flags', 'has_event_url', 'has_live_url',
+        'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids',
         'saves_count', 'revision',
     ];
 
@@ -43,6 +45,17 @@ class EventDiscoveryProjection extends Model
             'language_codes' => 'array',
             'speaker_person_ids' => 'array',
             'reference_ids' => 'array',
+            'genders' => 'array',
+            'age_groups' => 'array',
+            'is_muslim_only' => 'boolean',
+            'children_flags' => 'array',
+            'has_event_url' => 'boolean',
+            'has_live_url' => 'boolean',
+            'person_in_charge_ids' => 'array',
+            'moderator_ids' => 'array',
+            'imam_ids' => 'array',
+            'khatib_ids' => 'array',
+            'bilal_ids' => 'array',
             'saves_count' => 'integer',
             'revision' => 'integer',
         ];

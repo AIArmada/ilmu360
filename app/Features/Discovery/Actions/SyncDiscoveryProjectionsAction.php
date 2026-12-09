@@ -155,9 +155,21 @@ final readonly class SyncDiscoveryProjectionsAction
             'language_codes' => $this->languageCodes($eventId),
             'speaker_person_ids' => $this->speakerPersonIds($eventId),
             'reference_ids' => $this->referenceIds($eventId),
+            'venue_id' => $venueId,
+            'genders' => $this->audienceValues($eventId, 'gender'),
+            'age_groups' => $this->audienceValues($eventId, 'age_group'),
+            'is_muslim_only' => $this->audienceValues($eventId, 'religion') !== [] && in_array('muslim_only', $this->audienceValues($eventId, 'religion'), true),
+            'children_flags' => $this->childrenFlags($eventId),
+            'has_event_url' => $this->hasLink($eventId, 'external'),
+            'has_live_url' => $this->hasLink($eventId, 'streaming'),
+            'person_in_charge_ids' => $this->rolePersonIds($eventId, 'person_in_charge'),
+            'moderator_ids' => $this->rolePersonIds($eventId, 'moderator'),
+            'imam_ids' => $this->rolePersonIds($eventId, 'imam'),
+            'khatib_ids' => $this->rolePersonIds($eventId, 'khatib'),
+            'bilal_ids' => $this->rolePersonIds($eventId, 'bilal'),
             'saves_count' => $this->savesCount($eventId),
             'revision' => $revision,
-        ], ['area_assignments', 'domain_term_ids', 'discipline_term_ids', 'source_term_ids', 'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids'])], ['event_id']);
+        ], ['area_assignments', 'domain_term_ids', 'discipline_term_ids', 'source_term_ids', 'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids', 'genders', 'age_groups', 'children_flags', 'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids'])], ['event_id']);
 
         EventDiscoveryProjection::query()->whereKey($eventId)->update([
             'search_tsv' => DB::raw("to_tsvector('simple', coalesce(search_text, ''))"),
@@ -395,10 +407,18 @@ final readonly class SyncDiscoveryProjectionsAction
      */
     private function speakerPersonIds(string $eventId): array
     {
+        return $this->rolePersonIds($eventId, 'speaker');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function rolePersonIds(string $eventId, string $roleCode): array
+    {
         return array_values(DB::table($this->involvementsTable())
             ->where('event_id', $eventId)
             ->where('involveable_type', 'person')
-            ->where('role_code', 'speaker')
+            ->where('role_code', $roleCode)
             ->where('status', 'active')
             ->where('visibility', 'public')
             ->whereNotNull('involveable_id')
@@ -407,6 +427,49 @@ final readonly class SyncDiscoveryProjectionsAction
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
             ->all());
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function audienceValues(string $eventId, string $audienceType): array
+    {
+        return array_values(DB::table($this->audiencesTable())
+            ->where('event_id', $eventId)
+            ->whereNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->where('audience_type', $audienceType)
+            ->orderBy('value')
+            ->pluck('value')
+            ->filter(static fn (mixed $value): bool => is_string($value) && $value !== '')
+            ->unique()
+            ->all());
+    }
+
+    /**
+     * @return list<bool>
+     */
+    private function childrenFlags(string $eventId): array
+    {
+        return array_values(DB::table($this->audienceProfilesTable())
+            ->where('event_id', $eventId)
+            ->whereNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->pluck('is_child_friendly')
+            ->map(static fn (mixed $flag): bool => (bool) $flag)
+            ->unique()
+            ->all());
+    }
+
+    private function hasLink(string $eventId, string $linkType): bool
+    {
+        return DB::table($this->linksTable())
+            ->where('event_id', $eventId)
+            ->whereNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->where('link_type', $linkType)
+            ->where('url', '!=', '')
+            ->exists();
     }
 
     /**
@@ -587,5 +650,20 @@ final readonly class SyncDiscoveryProjectionsAction
     private function timeExpressionsTable(): string
     {
         return (string) config('events.database.tables.event_time_expressions', 'event_time_expressions');
+    }
+
+    private function audiencesTable(): string
+    {
+        return (string) config('events.database.tables.event_audiences', 'event_audiences');
+    }
+
+    private function audienceProfilesTable(): string
+    {
+        return (string) config('events.database.tables.event_audience_profiles', 'event_audience_profiles');
+    }
+
+    private function linksTable(): string
+    {
+        return (string) config('events.database.tables.event_links', 'event_links');
     }
 }
