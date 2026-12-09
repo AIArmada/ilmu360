@@ -8,15 +8,19 @@ use Illuminate\Database\Eloquent\Model;
 
 class DiscoveryProjectionOutboxEntry extends Model
 {
+    #[\Override]
     protected $table = 'discovery_projection_outbox';
 
+    #[\Override]
     public $incrementing = false;
 
+    #[\Override]
     protected $keyType = 'string';
 
     /**
      * @var list<string>
      */
+    #[\Override]
     protected $fillable = [
         'id', 'event_id', 'revision', 'status', 'attempts', 'claim_token', 'claimed_at',
         'available_at', 'completed_at', 'last_error',

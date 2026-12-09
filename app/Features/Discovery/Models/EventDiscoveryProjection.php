@@ -8,17 +8,22 @@ use Illuminate\Database\Eloquent\Model;
 
 class EventDiscoveryProjection extends Model
 {
+    #[\Override]
     protected $table = 'event_discovery_projections';
 
+    #[\Override]
     protected $primaryKey = 'event_id';
 
+    #[\Override]
     public $incrementing = false;
 
+    #[\Override]
     protected $keyType = 'string';
 
     /**
      * @var list<string>
      */
+    #[\Override]
     protected $fillable = [
         'event_id', 'status', 'visibility', 'published_at', 'effective_title', 'search_text',
         'title_search_text', 'institution_search_text', 'reference_search_text',

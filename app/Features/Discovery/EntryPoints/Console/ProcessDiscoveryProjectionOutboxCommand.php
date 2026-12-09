@@ -15,7 +15,7 @@ final class ProcessDiscoveryProjectionOutboxCommand extends Command
 {
     public function handle(ProcessDiscoveryProjectionOutboxAction $processor): int
     {
-        $limit = max(1, min(1000, (int) $this->option('limit')));
+        $limit = clamp((int) $this->option('limit'), 1, 1000);
         $processed = $processor->handle($limit);
 
         $this->components->twoColumnDetail('Projection outbox entries processed', (string) $processed);

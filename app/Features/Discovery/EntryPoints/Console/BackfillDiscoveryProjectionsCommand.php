@@ -15,7 +15,7 @@ final class BackfillDiscoveryProjectionsCommand extends Command
 {
     public function handle(SyncDiscoveryProjectionsAction $sync): int
     {
-        $chunk = max(1, min(5000, (int) $this->option('chunk')));
+        $chunk = clamp((int) $this->option('chunk'), 1, 5000);
         $processed = 0;
         $afterId = null;
 
