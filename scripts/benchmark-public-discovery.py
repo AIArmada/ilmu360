@@ -147,6 +147,7 @@ def main():
             "workers": args.workers,
             "requests_per_case": args.requests_per_case,
             "duration_limit_seconds": args.duration_limit,
+            "request_timeout_seconds": args.timeout,
             "complete": len(first_pass) == len(cases) and len(samples) == expected and len(write_samples) == expected_write_batches,
             "mixed_workload": {"expected_write_batches": expected_write_batches, "completed_write_batches": len(write_samples),
                 "successful_write_batches": sum(row["success"] for row in write_samples),

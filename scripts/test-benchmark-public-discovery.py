@@ -99,11 +99,14 @@ class ComparisonTest(unittest.TestCase):
         case = {"requests": 3, "errors": 0, "status_counts": {"200": 3},
                 "p95_ms": latency, "ttfb_p95_ms": latency}
         return {
-            "revision": str(latency), "tier": "baseline", "fixture_report": {"counts": {}},
+            "revision": str(latency), "tier": "baseline",
+            "fixture_report": {"counts": benchmark.TIERS["baseline"], "environment": {"test": True}, "reference_clock": "2026-12-08T00:00:00+00:00"},
             "workers": 4, "requests_per_case": 3, "complete": True,
-            "completed_concurrent_requests": 42,
+            "client_platform": "test", "duration_limit_seconds": 1500, "request_timeout_seconds": 30,
+            "expected_concurrent_requests": 42, "completed_concurrent_requests": 42, "missing_concurrent_requests": 0,
             "mixed_workload": {"expected_write_batches": 1, "completed_write_batches": 1,
-                               "successful_write_batches": 1, "committed_writes_in_successful_batches": 2},
+                               "successful_write_batches": 1, "committed_writes_in_successful_batches": 2,
+                               "batches": [{"success": True, "committed_writes": 2}]},
             "concurrent": {name: dict(case) for name in summary.EXPECTED_SCENARIOS},
             "first_pass": {name: dict(case, requests=1, status_counts={"200": 1}) for name in summary.EXPECTED_SCENARIOS},
         }
@@ -127,6 +130,28 @@ class ComparisonTest(unittest.TestCase):
         self.assertFalse(result["http_and_mixed_write_evidence_valid"])
         self.assertFalse(result["all_scenarios_faster"])
         self.assertIn("Unmatched fixture_report", result["errors"])
+
+    def test_identically_invalid_metadata_cannot_pass(self):
+        for key, value in (("counts", {}), ("reference_clock", "2026-12-08T00:00:00"), ("environment", {})):
+            with self.subTest(key=key):
+                baseline, candidate = self.report(100), self.report(90)
+                for report in (baseline, candidate):
+                    report["fixture_report"][key] = value
+                result = summary.compare_reports(baseline, candidate)
+                self.assertFalse(result["http_and_mixed_write_evidence_valid"])
+                self.assertIsNone(result["not_faster"])
+                self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
+
+    def test_mismatched_deadlines_and_inconsistent_batch_evidence_fail(self):
+        baseline, candidate = self.report(100), self.report(90)
+        candidate["request_timeout_seconds"] = 60
+        candidate["missing_concurrent_requests"] = 1
+        candidate["mixed_workload"]["batches"][0]["success"] = False
+        result = summary.compare_reports(baseline, candidate)
+        self.assertFalse(result["http_and_mixed_write_evidence_valid"])
+        self.assertIn("Unmatched request_timeout_seconds", result["errors"])
+        self.assertIn("candidate: incorrect total request count", result["errors"])
+        self.assertIn("candidate: invalid individual write evidence", result["errors"])
 
 
 class CacheProfileTest(unittest.TestCase):

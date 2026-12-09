@@ -2,8 +2,12 @@
 import json
 import math
 import pathlib
+import runpy
 import sys
+from datetime import datetime
 
+
+TIERS = runpy.run_path(str(pathlib.Path(__file__).with_name("benchmark-public-discovery.py")))["TIERS"]
 
 EXPECTED_SCENARIOS = {
     "majlis-browse", "institusi-browse", "penceramah-browse", "rujukan-browse", "tempat-browse",
@@ -15,17 +19,44 @@ EXPECTED_SCENARIOS = {
 def compare_reports(baseline, candidate):
     errors = []
     rows = {}
-    for field in ("tier", "fixture_report", "workers", "requests_per_case"):
+    for field in ("tier", "fixture_report", "workers", "requests_per_case", "duration_limit_seconds", "request_timeout_seconds", "client_platform"):
         if field not in baseline or baseline.get(field) != candidate.get(field):
             errors.append(f"Unmatched {field}")
     for label, report in (("baseline", baseline), ("candidate", candidate)):
+        tier = report.get("tier")
+        fixture = report.get("fixture_report", {})
+        if not isinstance(tier, str) or tier not in TIERS or not isinstance(fixture, dict) or fixture.get("counts") != TIERS[tier]:
+            errors.append(f"{label}: invalid fixture tier counts")
+        if not isinstance(fixture, dict) or not isinstance(fixture.get("environment"), dict) or not fixture["environment"]:
+            errors.append(f"{label}: missing fixture environment")
+        try:
+            if datetime.fromisoformat(fixture["reference_clock"]).utcoffset() is None:
+                raise ValueError("missing offset")
+        except (KeyError, TypeError, ValueError):
+            errors.append(f"{label}: invalid fixture reference clock")
+        if not isinstance(report.get("revision"), str) or not report["revision"]:
+            errors.append(f"{label}: missing revision")
+        if not isinstance(report.get("client_platform"), str) or not report["client_platform"]:
+            errors.append(f"{label}: missing client platform")
+        workers = report.get("workers")
+        if type(workers) is not int or not 1 <= workers <= 64:
+            errors.append(f"{label}: invalid worker count")
+        for field, maximum in (("request_timeout_seconds", 120), ("duration_limit_seconds", 86400)):
+            value = report.get(field)
+            if type(value) not in (int, float) or not math.isfinite(value) or not 0 < value <= maximum:
+                errors.append(f"{label}: invalid {field}")
         if report.get("complete") is not True:
             errors.append(f"{label}: incomplete trial")
         requests = report.get("requests_per_case")
         if type(requests) is not int or requests < 1:
             errors.append(f"{label}: invalid request count")
             continue
-        if report.get("completed_concurrent_requests") != requests * len(EXPECTED_SCENARIOS):
+        expected_total = requests * len(EXPECTED_SCENARIOS)
+        if any(type(report.get(key)) is not int or report[key] != value for key, value in (
+            ("expected_concurrent_requests", expected_total),
+            ("completed_concurrent_requests", expected_total),
+            ("missing_concurrent_requests", 0),
+        )):
             errors.append(f"{label}: incorrect total request count")
         workload = report.get("mixed_workload", {})
         expected_writes = requests // 3
@@ -33,6 +64,13 @@ def compare_reports(baseline, candidate):
             "expected_write_batches", "completed_write_batches", "successful_write_batches"
         )) or workload.get("committed_writes_in_successful_batches") != 2 * expected_writes:
             errors.append(f"{label}: incomplete mixed write workload")
+        batches = workload.get("batches", [])
+        if not isinstance(batches, list) or len(batches) != expected_writes or any(
+            not isinstance(batch, dict) or batch.get("success") is not True
+            or type(batch.get("committed_writes")) is not int or batch["committed_writes"] != 2
+            for batch in batches
+        ):
+            errors.append(f"{label}: invalid individual write evidence")
         for group, expected in (("first_pass", 1), ("concurrent", requests)):
             samples = report.get(group, {})
             if set(samples) != EXPECTED_SCENARIOS:
@@ -54,6 +92,9 @@ def compare_reports(baseline, candidate):
             row["faster"] = row["p95_ms"]["candidate"] < row["p95_ms"]["baseline"]
         rows[name] = row
     regressions = [name for name, row in rows.items() if row.get("faster") is not True]
+    if errors:
+        for row in rows.values():
+            row.pop("faster", None)
     return {
         "tier": candidate.get("tier"),
         "baseline_revision": baseline.get("revision"),
@@ -61,7 +102,7 @@ def compare_reports(baseline, candidate):
         "http_and_mixed_write_evidence_valid": not errors,
         "all_scenarios_faster": not errors and not regressions,
         "errors": errors,
-        "not_faster": regressions,
+        "not_faster": regressions if not errors else None,
         "scenarios": rows,
         "limitations": [
             "Strict per-scenario concurrent HTTP p95 comparison, not full Wave 1 acceptance.",
