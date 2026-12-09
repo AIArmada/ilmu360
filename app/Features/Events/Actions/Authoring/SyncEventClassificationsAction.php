@@ -10,6 +10,7 @@ use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventSession;
 use AIArmada\Events\Features\Taxonomy\Actions\SyncEventClassificationsAction as PackageSyncEventClassificationsAction;
 use AIArmada\Events\Features\Taxonomy\Models\EventClassification;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventCategoryCatalog;
 use App\Features\Events\Api\EventTaxonomyCode;
@@ -28,6 +29,7 @@ class SyncEventClassificationsAction
         private readonly EventCategoryCatalog $categoryCatalog,
         private readonly CatalogApi $catalog,
         private readonly PublicListingsCacheInvalidator $listings,
+        private readonly DiscoveryProjectionSync $projections,
     ) {}
 
     /**
@@ -52,6 +54,7 @@ class SyncEventClassificationsAction
 
             if ($this->classificationSnapshot($scope) !== $before) {
                 $this->listings->bustMajlisListing();
+                $this->projections->enqueueEvent($eventId);
             }
 
             return $synced;

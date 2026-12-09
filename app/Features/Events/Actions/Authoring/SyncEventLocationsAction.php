@@ -6,6 +6,7 @@ namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\Events\Features\Venues\Actions\SyncEventLocationsAction as PackageWriter;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventLocations;
 use App\Features\Events\Models\Event;
@@ -22,6 +23,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
     public function __construct(
         private PackageWriter $writer,
         private PublicListingsCacheInvalidator $listings,
+        private DiscoveryProjectionSync $projections,
     ) {}
 
     /** @param list<string> $spaceIds */
@@ -34,6 +36,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
 
             if ($this->locationSnapshot($eventId) !== $before) {
                 $this->listings->bustMajlisListing();
+                $this->projections->enqueueEvent($eventId);
             }
         });
     }
@@ -61,6 +64,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
 
             if ($changed) {
                 $this->listings->bustMajlisListing();
+                $this->projections->enqueueEvent($eventId);
             }
 
             return $changed;

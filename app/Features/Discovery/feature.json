@@ -7,6 +7,10 @@
     ],
     "table:event_occurrence_discovery": [
       "App\\Features\\Discovery\\Actions\\SyncDiscoveryProjectionsAction"
+    ],
+    "table:discovery_projection_outbox": [
+      "App\\Features\\Discovery\\Actions\\SyncDiscoveryProjectionsAction",
+      "App\\Features\\Discovery\\Actions\\ProcessDiscoveryProjectionOutboxAction"
     ]
   }
 }

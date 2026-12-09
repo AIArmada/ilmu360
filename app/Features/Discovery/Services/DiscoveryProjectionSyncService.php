@@ -17,4 +17,9 @@ final readonly class DiscoveryProjectionSyncService implements DiscoveryProjecti
     {
         $this->sync->handle($eventId);
     }
+
+    public function enqueueEvent(string $eventId): void
+    {
+        $this->sync->enqueue($eventId);
+    }
 }

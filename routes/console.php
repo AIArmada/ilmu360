@@ -9,6 +9,12 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Schedule::command('discovery:process-projection-outbox')
+    ->everyMinute()
+    ->name('discovery-projection-outbox')
+    ->onOneServer()
+    ->withoutOverlapping();
+
 Schedule::command('discovery:refresh-search-health')
     ->everyThirtySeconds()
     ->name('discovery-search-health')

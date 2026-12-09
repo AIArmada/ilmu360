@@ -8,6 +8,7 @@ use AIArmada\Events\Features\Catalog\Actions\SyncEventReferencesAction;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventSeriesMembershipAction;
 use AIArmada\Events\Features\Catalog\Models\Event as PackageEvent;
 use AIArmada\Events\Platform\EventScopeWriteLock;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Support\EventModel;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ final readonly class SyncEventAssociationsAction
         private SyncEventReferencesAction $references,
         private SyncEventSeriesMembershipAction $series,
         private PublicListingsCacheInvalidator $listings,
+        private DiscoveryProjectionSync $projections,
     ) {}
 
     /**
@@ -35,6 +37,7 @@ final readonly class SyncEventAssociationsAction
 
             if ($after !== $before) {
                 $this->listings->bustMajlisListing();
+                $this->projections->enqueueEvent((string) $event->getKey());
             }
 
             $event->unsetRelation('references');
@@ -58,6 +61,7 @@ final readonly class SyncEventAssociationsAction
 
             if ($after !== $before) {
                 $this->listings->bustMajlisListing();
+                $this->projections->enqueueEvent((string) $event->getKey());
             }
 
             $event->unsetRelation('series');

@@ -35,6 +35,7 @@ use AIArmada\Orders\Models\OrderPayment;
 use AIArmada\Orders\Models\OrderRefund;
 use AIArmada\Organizations\Models\Organization;
 use AIArmada\Ticketing\Features\TicketTypes\Models\TicketType;
+use App\Features\Discovery\EntryPoints\Console\ProcessDiscoveryProjectionOutboxCommand;
 use App\Models\User;
 use App\Platform\Addressing\EffectsAwareAssignmentWriter;
 use App\Platform\Addressing\EffectsAwareGeographyMaintenance;
@@ -162,6 +163,7 @@ final class PlatformServiceProvider extends ServiceProvider
                 DiscoveryCacheStatusCommand::class,
                 RefreshSearchHealthCommand::class,
                 VerifyDiscoveryDatabaseCommand::class,
+                ProcessDiscoveryProjectionOutboxCommand::class,
             ]);
             $this->optimizes(optimize: 'platform:cache', clear: 'platform:clear', key: 'platform');
         }

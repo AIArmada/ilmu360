@@ -8,6 +8,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction as PackageSyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Support\EventModel;
 use App\Platform\Models\MorphModelResolver;
@@ -27,6 +28,7 @@ final readonly class SyncEventLanguagesAction
     public function __construct(
         private PackageSyncEventLanguagesAction $sync,
         private PublicListingsCacheInvalidator $listings,
+        private DiscoveryProjectionSync $projections,
     ) {}
 
     /**
@@ -69,6 +71,7 @@ final readonly class SyncEventLanguagesAction
 
             if ($after !== $before) {
                 $this->listings->bustMajlisListing();
+                $this->projections->enqueueEvent($eventId);
             }
 
             return [

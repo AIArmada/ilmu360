@@ -7,11 +7,13 @@ namespace App\Features\Discovery\Actions;
 use AIArmada\Addressing\Support\AddressingTableResolver;
 use AIArmada\Engagement\Enums\BookmarkStatus;
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use App\Features\Discovery\Models\DiscoveryProjectionOutboxEntry;
 use App\Features\Discovery\Models\EventDiscoveryProjection;
 use App\Features\Discovery\Models\EventOccurrenceDiscovery;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use stdClass;
 
 final readonly class SyncDiscoveryProjectionsAction
@@ -30,6 +32,44 @@ final readonly class SyncDiscoveryProjectionsAction
      * @var list<string>
      */
     private const array PUBLIC_VISIBILITIES = ['public', 'unlisted'];
+
+    public function sourceRevision(string $eventId): int
+    {
+        $event = DB::table($this->eventsTable())->where('id', $eventId)->first(['updated_at']);
+
+        if (! $event instanceof stdClass) {
+            return PHP_INT_MAX;
+        }
+
+        $revision = $this->revisionOf($event->updated_at ?? null);
+        $latestOccurrence = DB::table($this->occurrencesTable())->where('event_id', $eventId)->max('updated_at');
+
+        return max($revision, $this->revisionOf(is_string($latestOccurrence) ? $latestOccurrence : null));
+    }
+
+    public function enqueue(string $eventId): void
+    {
+        $revision = $this->sourceRevision($eventId);
+
+        $alreadyQueued = DiscoveryProjectionOutboxEntry::query()
+            ->where('event_id', $eventId)
+            ->whereIn('status', ['pending', 'processing'])
+            ->where('revision', '>=', $revision)
+            ->exists();
+
+        if ($alreadyQueued) {
+            return;
+        }
+
+        DiscoveryProjectionOutboxEntry::query()->create([
+            'id' => (string) Str::uuid(),
+            'event_id' => $eventId,
+            'revision' => $revision,
+            'status' => 'pending',
+            'attempts' => 0,
+            'available_at' => Carbon::now(),
+        ]);
+    }
 
     public function handle(string $eventId): void
     {
