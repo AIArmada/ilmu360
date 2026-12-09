@@ -50,6 +50,21 @@ final class DiscoveryPerformance
         }
     }
 
+    /** @param 'hit'|'resolver_miss'|'disabled'|'transaction_bypass'|'generation_unavailable'|'payload_unavailable'|'lock_unavailable'|'read_failed' $outcome */
+    public static function cacheOutcome(string $outcome): void
+    {
+        if (! (bool) config('discovery.performance_logging', false)) {
+            return;
+        }
+
+        try {
+            Log::info('Discovery cache outcome', [
+                'outcome' => $outcome,
+            ]);
+        } catch (Throwable) {
+        }
+    }
+
     public static function schedule(float $selectionMs, float $hydrationMs, int $selectedCount, int $hydratedCount, bool $zeroResults): void
     {
         if (! (bool) config('discovery.performance_logging', false)) {

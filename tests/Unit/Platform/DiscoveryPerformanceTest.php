@@ -82,6 +82,7 @@ it('does not emit performance events when disabled', function (): void {
     DiscoveryPerformance::parentHydration(1.0, 0, 0);
     DiscoveryPerformance::directoryPage('tempat', 1.0, 0.0, 0, 0, false);
     DiscoveryPerformance::directoryCardFacts('tempat', 1.0, 4);
+    DiscoveryPerformance::cacheOutcome('hit');
 });
 
 it('does not fail discovery when the diagnostic sink fails', function (): void {
@@ -90,6 +91,9 @@ it('does not fail discovery when the diagnostic sink fails', function (): void {
 
     Log::shouldReceive('info')->once()->with('Discovery directory card facts performance', Mockery::type('array'))->andThrow(new RuntimeException('Diagnostic sink unavailable'));
 
+    Log::shouldReceive('info')->once()->with('Discovery cache outcome', ['outcome' => 'hit'])->andThrow(new RuntimeException('Diagnostic sink unavailable'));
+
+    DiscoveryPerformance::cacheOutcome('hit');
     DiscoveryPerformance::parentSelection('postgresql', 'remote_error', 1.0, 0);
     DiscoveryPerformance::directoryCardFacts('tempat', 1.0, 4);
     expect(true)->toBeTrue();

@@ -83,3 +83,7 @@ Opt-in `Discovery directory card facts performance` measures the existing batche
 ### CI shard spatial prerequisite
 
 The normal 10 Pest shards and two real-driver shards enable `ADDRESSING_SPATIAL_POSTGIS=true`, use the same PostgreSQL 19 service extension installer as Verify DatabaseSeeder, and execute `discovery:verify-database` in a disposable synthetic database before the test suite. The real-driver host fixture setup also installs matching extension files when spatial configuration is enabled. This checks the shard service and application configuration, not every transient fixture cluster. The temporary database is removed by the step's EXIT trap. No changes to worker allocation, shard layout, test selection, thresholds or production configuration. A passing latest-head run is required; prior seeder-only evidence cannot be substituted.
+
+### Cache outcome observations
+
+The opt-in `Discovery cache outcome` event reports one fixed reason at an existing managed cache return/resolver boundary. `resolver_miss` is a lock-owning fill attempt, not a claim of publication or success; a later resolver exception still fails normally. `hit` includes the second check after obtaining a lock. Bypass reasons are distinct from hit/miss, and no key, search text, payload, identifier or additional cache operation is logged. Counts are per managed cache lookup, not per request or per surface; derive aggregate lookup rates only. The health observation path is separate. Live isolated measurements and candidate-engine routing observations are still required.

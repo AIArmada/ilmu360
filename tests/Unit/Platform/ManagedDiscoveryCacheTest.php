@@ -8,6 +8,7 @@ use App\Shared\Cache\DiscoveryCache;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Repository as RepositoryContract;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Octane\Events\RequestTerminated;
 use Tests\TestCase;
@@ -296,4 +297,22 @@ it('invalidates independently of payload storage availability and never resurrec
         $payloads->forget("{$key}:{$old}");
         $payloads->forget("{$key}:{$current}");
     }
+});
+
+it('records cache resolver misses hits and disabled bypass without exposing cache keys or values', function (): void {
+    $cache = app(DiscoveryCache::class);
+    config()->set('discovery.performance_logging', true);
+
+    Log::shouldReceive('info')->once()->with('Discovery cache outcome', ['outcome' => 'resolver_miss']);
+    Log::shouldReceive('info')->once()->with('Discovery cache outcome', ['outcome' => 'hit']);
+    Log::shouldReceive('info')->once()->with('Discovery cache outcome', ['outcome' => 'disabled']);
+
+    $first = $cache->remember('test:telemetry:v', 'test:telemetry:private:k', 60, static fn (): string => 'private value');
+    $second = $cache->remember('test:telemetry:v', 'test:telemetry:private:k', 60, static fn (): string => 'unexpected');
+    config()->set('discovery.cache.enabled', false);
+    $third = $cache->remember('test:telemetry:v', 'test:telemetry:private:k', 60, static fn (): string => 'uncached');
+
+    expect($first)->toBe('private value')
+        ->and($second)->toBe('private value')
+        ->and($third)->toBe('uncached');
 });

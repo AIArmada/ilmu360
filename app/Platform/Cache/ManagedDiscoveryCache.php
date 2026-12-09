@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Cache;
 
+use App\Platform\Search\DiscoveryPerformance;
 use App\Shared\Cache\DiscoveryCache;
 use Closure;
 use Illuminate\Cache\ArrayStore;
@@ -102,6 +103,7 @@ final class ManagedDiscoveryCache implements DiscoveryCache
     public function remember(string $versionKey, string $key, int $ttlSeconds, Closure $resolver, ?Closure $validUntil = null): mixed
     {
         if ($ttlSeconds <= 0 || ! (bool) config('discovery.cache.enabled', true)) {
+            DiscoveryPerformance::cacheOutcome('disabled');
             return $resolver();
         }
 
@@ -110,11 +112,13 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             $transactional = $this->generationTransactionOpen($generations);
         } catch (Throwable $exception) {
             Log::warning('Discovery generation unavailable', ['exception_type' => $exception::class]);
+            DiscoveryPerformance::cacheOutcome('generation_unavailable');
 
             return $resolver();
         }
 
         if ($transactional) {
+            DiscoveryPerformance::cacheOutcome('transaction_bypass');
             return $resolver();
         }
 
@@ -125,6 +129,8 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             $cached = $store->get($cacheKey);
 
             if ($cached !== null && $this->isTemporallyValid($cached, $validUntil)) {
+                DiscoveryPerformance::cacheOutcome('hit');
+
                 return $cached;
             }
 
@@ -134,11 +140,13 @@ final class ManagedDiscoveryCache implements DiscoveryCache
             $acquired = $lock !== null && $lock->get();
         } catch (Throwable $exception) {
             Log::warning('Discovery cache unavailable', ['exception_type' => $exception::class]);
+            DiscoveryPerformance::cacheOutcome('payload_unavailable');
 
             return $resolver();
         }
 
         if (! $acquired || $lock === null) {
+            DiscoveryPerformance::cacheOutcome('lock_unavailable');
             return $resolver();
         }
 
@@ -147,15 +155,19 @@ final class ManagedDiscoveryCache implements DiscoveryCache
                 $cached = $store->get($cacheKey);
             } catch (Throwable $exception) {
                 Log::warning('Discovery cache read failed', ['exception_type' => $exception::class]);
+                DiscoveryPerformance::cacheOutcome('read_failed');
 
                 return $resolver();
             }
 
             if ($cached !== null && $this->isTemporallyValid($cached, $validUntil)) {
+                DiscoveryPerformance::cacheOutcome('hit');
+
                 return $cached;
             }
 
             $expiresAt = now()->addSeconds($ttlSeconds);
+            DiscoveryPerformance::cacheOutcome('resolver_miss');
             $value = $resolver();
             $boundary = $validUntil instanceof Closure ? $validUntil($value) : null;
 
