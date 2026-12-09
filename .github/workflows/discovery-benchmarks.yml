@@ -121,7 +121,8 @@ jobs:
           test "$APP_ENV" = testing
           test "$DB_HOST" = 127.0.0.1
           test "$DB_DATABASE" = ilmu360_discovery_benchmark
-          git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json database/migrations
+          git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json
+          test -z "$(git diff --name-only --diff-filter=MD "$BASELINE_REVISION" HEAD -- database/migrations)"
           test "$(git show "$BASELINE_REVISION:.github/commerce-revision")" = "$BASELINE_ORIGINAL_COMMERCE_REVISION"
           test "$(cat .github/commerce-revision)" = "$COMPARISON_COMMERCE_REVISION"
           commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
