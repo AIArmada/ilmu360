@@ -19,6 +19,9 @@ profile_spec.loader.exec_module(profile)
 inventory_spec = importlib.util.spec_from_file_location("writer_inventory", pathlib.Path(__file__).with_name("inventory-discovery-writers.py"))
 writer_inventory = importlib.util.module_from_spec(inventory_spec)
 inventory_spec.loader.exec_module(writer_inventory)
+telemetry_spec = importlib.util.spec_from_file_location("telemetry", pathlib.Path(__file__).with_name("verify-discovery-telemetry.py"))
+telemetry = importlib.util.module_from_spec(telemetry_spec)
+telemetry_spec.loader.exec_module(telemetry)
 
 
 class BenchmarkTest(unittest.TestCase):
@@ -185,6 +188,31 @@ class WriterInventoryTest(unittest.TestCase):
             {"line": 1, "classes": ["SavePrimaryAddressAction"]},
         ])
         self.assertNotIn("tests/Feature/Test.php", references)
+
+
+class TelemetryTest(unittest.TestCase):
+    def rows(self):
+        yield {"message": "Discovery schedule performance", "context": {"surface": "majlis", "engine": "postgresql", "selection_ms": 1.0, "hydration_ms": 2.0, "selected_count": 0, "hydrated_count": 0, "zero_results": True}}
+        for surface in telemetry.DIRECTORIES:
+            yield {"message": "Discovery directory result", "context": {"surface": surface, "result_ms": 3.0, "total": 0, "card_count": 0, "zero_results": True}}
+        yield {"message": "Discovery cache outcome", "context": {"outcome": "hit"}}
+
+    def test_requires_all_five_surfaces_and_cache_and_ignores_unrelated_lines(self):
+        rows = list(self.rows())
+        report = telemetry.verify(["worker status=200", "invalid json"] + [json.dumps(row) for row in rows])
+        self.assertTrue(report["accepted"])
+        self.assertFalse(telemetry.verify(json.dumps(row) for row in rows[:-1])["accepted"])
+        self.assertFalse(telemetry.verify(json.dumps(row) for row in rows[1:])["accepted"])
+
+    def test_rejects_extra_fields_and_invalid_values_without_exporting_them(self):
+        rows = list(self.rows())
+        rows[1]["context"]["query"] = "private query"
+        rows[2]["context"]["result_ms"] = -1
+        rows[3]["context"]["zero_results"] = False
+        report = telemetry.verify(json.dumps(row) for row in rows)
+        self.assertFalse(report["accepted"])
+        self.assertEqual(report["invalid_payload_counts"], {"Discovery directory result": 3})
+        self.assertNotIn("private query", json.dumps(report))
 
 
 if __name__ == "__main__":

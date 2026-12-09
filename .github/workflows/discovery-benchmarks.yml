@@ -196,7 +196,7 @@ jobs:
               checkout="$baseline"
             fi
             status=0
-            timeout 180 php scripts/diagnose-discovery-octane.php "$checkout" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log" 2>&1 || status=$?
+            LOG_STDERR_FORMATTER='Monolog\Formatter\JsonFormatter' timeout 180 php scripts/diagnose-discovery-octane.php "$checkout" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log" 2>&1 || status=$?
             printf '%s\n' "$status" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.status"
             printf '%s diagnostic exit status: %s\n' "$label" "$status"
             tail -n 100 "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log"
@@ -276,6 +276,12 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         shell: bash
         run: bash scripts/verify-discovery-backup-restore.sh 2>&1 | tee "$RUNNER_TEMP/discovery/backup-restore.log"
+
+      - name: Validate live candidate worker discovery telemetry
+        if: ${{ !cancelled() && matrix.tier == 'baseline' && steps.worker_diagnostic.outcome == 'success' }}
+        run: |
+          test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
+          python3 scripts/verify-discovery-telemetry.py "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.log" "$RUNNER_TEMP/discovery/candidate-telemetry.json"
 
       - name: Upload comparison evidence
         if: always()

@@ -128,3 +128,7 @@ The [directory writer audit](public-discovery-wave0-directory-writer-audit.md) n
 ### Executable criteria normalization coverage
 
 `tests/Feature/SearchFilterRulesTest.php` now enumerates all 41 current `SearchFilterKeys::all()` fields, verifies the explicit test vocabulary equals the production vocabulary and exercises each independently through the canonical immutable criteria builder. Every valid structured criterion forces database filtering even with relevance text; false booleans are not dropped, spatial units/shape normalization and invalid/duplicate list elements are characterized, explicit empty matching-event IDs survive, and internal identity lists are not capped at 50. Plain-text relevance remains capability-eligible only (not a healthy/activated remote route). These tests verify admission and normalization, not every SQL predicate, owner combination or end-to-end sort; existing visibility/timezone/prayer/spatial/golden tests remain distinct evidence. Current CI required.
+
+### Live telemetry proof requirement
+
+A candidate `candidate-telemetry.json` artifact from the current-head persistent-worker diagnostic must have accepted=true and successful independent worker status, with all five surfaces and cache outcomes observed. This covers the browse instrumentation and allowlisted contexts on disposable foundational data, not full mixed/controlled-tier evidence, remote fallback or complete semantic parity. See the benchmark guide for scope.
