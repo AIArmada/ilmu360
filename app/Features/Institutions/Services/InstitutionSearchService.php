@@ -149,11 +149,13 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
                     : [];
 
                 $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
                 DiscoveryPerformance::directoryCandidates('institusi', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
 
                 return $scoutIds;
             } catch (Throwable $exception) {
                 $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
                 $this->logScoutFallback('Institution Scout public search failed, falling back to database search', $exception);
             }
         }
@@ -224,11 +226,13 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
                     : [];
 
                 $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
                 DiscoveryPerformance::directoryCandidates('institusi', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
 
                 return $scoutIds;
             } catch (Throwable $exception) {
                 $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
                 $this->logScoutFallback('Institution Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
         }

@@ -63,6 +63,10 @@ function remoteAvailableEngineResolver(int $limit = 250): SearchEngineResolver
             return true;
         }
 
+        public function recordRemoteSuccess(): void {}
+
+        public function recordRemoteFailure(): void {}
+
         public function resultLimit(): int
         {
             return $this->limit;

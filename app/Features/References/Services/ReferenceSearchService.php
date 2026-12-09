@@ -134,11 +134,13 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                     : [];
 
                 $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
                 DiscoveryPerformance::directoryCandidates('rujukan', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
 
                 return $scoutIds;
             } catch (Throwable $exception) {
                 $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
                 $this->logScoutFallback('Reference Scout public search failed, falling back to database search', $exception);
             }
         }
@@ -194,11 +196,13 @@ class ReferenceSearchService implements \App\Features\References\Api\ReferenceSe
                     : [];
 
                 $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
                 DiscoveryPerformance::directoryCandidates('rujukan', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
 
                 return $scoutIds;
             } catch (Throwable $exception) {
                 $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
                 $this->logScoutFallback('Reference Scout fuzzy search failed, falling back to database fuzzy search', $exception);
             }
         }

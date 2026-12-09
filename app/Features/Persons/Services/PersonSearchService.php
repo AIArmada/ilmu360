@@ -172,6 +172,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                     : [];
 
                 $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
 
                 if ($scoutIds !== []) {
                     DiscoveryPerformance::directoryCandidates('penceramah', 'direct', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
@@ -182,6 +183,7 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                 $reason = 'remote_empty';
             } catch (Throwable $exception) {
                 $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
                 $this->logScoutFallback('Person Scout public search failed, falling back to local search', $exception);
             }
         }
@@ -253,11 +255,13 @@ class PersonSearchService implements DirectorySearchAdapter, PersonSearch, Perso
                     : [];
 
                 $scoutIds = $this->searchIdsWithScout($normalizedSearch, $options);
+                $this->engineResolver->recordRemoteSuccess();
                 DiscoveryPerformance::directoryCandidates('penceramah', 'fuzzy', $engine, 'remote_selected', (hrtime(true) - $started) / 1_000_000, count($scoutIds));
 
                 return $scoutIds;
             } catch (Throwable $exception) {
                 $reason = 'remote_error';
+                $this->engineResolver->recordRemoteFailure();
                 $this->logScoutFallback('Person Scout fuzzy search failed, falling back to local fuzzy search', $exception);
             }
         }

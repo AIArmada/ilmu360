@@ -240,11 +240,13 @@ class EventSearchService implements EventSearchReader
             if ($this->engineResolver->isRemoteEngineAvailable()) {
                 try {
                     $result = $callback($this->readers->typesense());
+                    $this->engineResolver->recordRemoteSuccess();
                     DiscoveryPerformance::parentSelection('typesense', 'remote_selected', (hrtime(true) - $started) / 1_000_000, $result->total);
 
                     return $result;
                 } catch (\Exception $e) {
                     $reason = 'remote_error';
+                    $this->engineResolver->recordRemoteFailure();
                     Log::warning($failureMessage, ['exception_type' => $e::class]);
                 }
             }

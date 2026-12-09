@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Platform\Search\CachedSearchHealthCheck;
 use App\Platform\Search\SearchCircuitBreaker;
+use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
 use Illuminate\Support\Carbon;
@@ -112,4 +113,33 @@ it('never probes on the request path while the circuit is open', function (): vo
 
     expect(app(SearchHealthCheck::class)->isAvailable())->toBeFalse()
         ->and(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+});
+
+it('opens through resolver-recorded request failures and closes on recorded success', function (): void {
+    config()->set('scout.driver', 'typesense');
+
+    $probe = Mockery::mock(SearchHealthProbe::class);
+    $probe->shouldReceive('isHealthy')->once()->andReturn(true);
+    app()->instance(SearchHealthProbe::class, $probe);
+
+    app(CachedSearchHealthCheck::class)->refresh();
+
+    $resolver = app(SearchEngineResolver::class);
+
+    expect($resolver->isRemoteEngineAvailable())->toBeTrue();
+
+    $resolver->recordRemoteFailure();
+    $resolver->recordRemoteFailure();
+
+    expect($resolver->isRemoteEngineAvailable())->toBeTrue();
+
+    $resolver->recordRemoteFailure();
+
+    expect($resolver->isRemoteEngineAvailable())->toBeFalse()
+        ->and(app(SearchHealthCheck::class)->isAvailable())->toBeFalse();
+
+    $resolver->recordRemoteSuccess();
+
+    expect($resolver->isRemoteEngineAvailable())->toBeTrue()
+        ->and(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
 });

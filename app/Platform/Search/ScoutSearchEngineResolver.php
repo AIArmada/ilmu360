@@ -12,6 +12,7 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
 {
     public function __construct(
         private SearchHealthCheck $healthCheck,
+        private SearchCircuitBreaker $breaker,
     ) {}
 
     public function activeDriver(): string
@@ -52,6 +53,16 @@ final readonly class ScoutSearchEngineResolver implements SearchEngineResolver
         }
 
         return in_array($driver, ['meilisearch', 'algolia'], true);
+    }
+
+    public function recordRemoteSuccess(): void
+    {
+        $this->breaker->recordSuccess();
+    }
+
+    public function recordRemoteFailure(): void
+    {
+        $this->breaker->recordFailure();
     }
 
     public function resultLimit(): int
