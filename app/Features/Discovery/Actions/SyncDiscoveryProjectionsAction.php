@@ -132,6 +132,7 @@ final readonly class SyncDiscoveryProjectionsAction
         }
 
         $searchText = $this->searchText($event, $institutionName, $venueName, $occurrences);
+        $keyPeople = $this->constrainedKeyPeople($eventId);
 
         EventDiscoveryProjection::query()->upsert([$this->encodeJsonFields([
             'event_id' => $eventId,
@@ -167,9 +168,13 @@ final readonly class SyncDiscoveryProjectionsAction
             'imam_ids' => $this->rolePersonIds($eventId, 'imam'),
             'khatib_ids' => $this->rolePersonIds($eventId, 'khatib'),
             'bilal_ids' => $this->rolePersonIds($eventId, 'bilal'),
+            'key_people_names' => $this->keyPeopleNames($keyPeople),
+            'person_in_charge_names' => $this->keyPeopleNames($keyPeople, 'person_in_charge'),
+            'reference_author_names' => $this->referenceAuthorNames($eventId),
+            'key_people_roles' => $keyPeople->pluck('role_code')->filter(static fn (mixed $role): bool => is_string($role) && $role !== '')->unique()->values()->all(),
             'saves_count' => $this->savesCount($eventId),
             'revision' => $revision,
-        ], ['area_assignments', 'domain_term_ids', 'discipline_term_ids', 'source_term_ids', 'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids', 'genders', 'age_groups', 'children_flags', 'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids'])], ['event_id']);
+        ], ['area_assignments', 'domain_term_ids', 'discipline_term_ids', 'source_term_ids', 'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids', 'genders', 'age_groups', 'children_flags', 'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids', 'key_people_roles'])], ['event_id']);
 
         EventDiscoveryProjection::query()->whereKey($eventId)->update([
             'search_tsv' => DB::raw("to_tsvector('simple', coalesce(search_text, ''))"),
@@ -415,18 +420,72 @@ final readonly class SyncDiscoveryProjectionsAction
      */
     private function rolePersonIds(string $eventId, string $roleCode): array
     {
-        return array_values(DB::table($this->involvementsTable())
-            ->where('event_id', $eventId)
-            ->where('involveable_type', 'person')
-            ->where('role_code', $roleCode)
-            ->where('status', 'active')
-            ->where('visibility', 'public')
-            ->whereNotNull('involveable_id')
-            ->orderBy('involveable_id')
-            ->pluck('involveable_id')
+        $involvementsTable = $this->involvementsTable();
+
+        return array_values(DB::table($involvementsTable)
+            ->join('persons', 'persons.id', '=', $involvementsTable.'.involveable_id')
+            ->where($involvementsTable.'.event_id', $eventId)
+            ->where($involvementsTable.'.involveable_type', 'person')
+            ->where($involvementsTable.'.role_code', $roleCode)
+            ->where($involvementsTable.'.status', 'active')
+            ->where($involvementsTable.'.visibility', 'public')
+            ->whereIn('persons.status', ['verified', 'pending'])
+            ->whereNotNull($involvementsTable.'.involveable_id')
+            ->orderBy($involvementsTable.'.involveable_id')
+            ->pluck($involvementsTable.'.involveable_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
             ->all());
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, stdClass>
+     */
+    private function constrainedKeyPeople(string $eventId): \Illuminate\Support\Collection
+    {
+        $involvementsTable = $this->involvementsTable();
+
+        return DB::table($involvementsTable)
+            ->leftJoin('persons', 'persons.id', '=', $involvementsTable.'.involveable_id')
+            ->where($involvementsTable.'.event_id', $eventId)
+            ->where($involvementsTable.'.status', 'active')
+            ->where($involvementsTable.'.visibility', 'public')
+            ->where(function ($eligible) use ($involvementsTable): void {
+                $eligible->whereNull($involvementsTable.'.involveable_id')
+                    ->orWhere(function ($linked) use ($involvementsTable): void {
+                        $linked->where($involvementsTable.'.involveable_type', 'person')
+                            ->whereIn('persons.status', ['verified', 'pending']);
+                    });
+            })
+            ->select(
+                $involvementsTable.'.role_code',
+                $involvementsTable.'.display_name',
+                'persons.name as person_name',
+                'persons.searchable_name as person_searchable_name',
+            )
+            ->get();
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, stdClass>  $keyPeople
+     */
+    private function keyPeopleNames(\Illuminate\Support\Collection $keyPeople, ?string $roleCode = null): string
+    {
+        $names = [];
+
+        foreach ($keyPeople as $row) {
+            if ($roleCode !== null && (string) $row->role_code !== $roleCode) {
+                continue;
+            }
+
+            foreach ([$row->display_name ?? null, $row->person_name ?? null, $row->person_searchable_name ?? null] as $name) {
+                if (is_string($name) && $name !== '') {
+                    $names[] = $name;
+                }
+            }
+        }
+
+        return implode(' ', $names);
     }
 
     /**
@@ -477,14 +536,128 @@ final readonly class SyncDiscoveryProjectionsAction
      */
     private function referenceIds(string $eventId): array
     {
-        return array_values(DB::table($this->eventReferencesTable())
+        $linkedIds = DB::table($this->eventReferencesTable())
             ->where('event_id', $eventId)
             ->where('referenceable_type', 'reference')
-            ->orderBy('referenceable_id')
             ->pluck('referenceable_id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->unique()
-            ->all());
+            ->values()
+            ->all();
+
+        if ($linkedIds === []) {
+            return [];
+        }
+
+        $references = $this->publicReferenceRows($linkedIds);
+        $ids = $linkedIds;
+        $frontier = array_values(array_filter($linkedIds, static fn (string $id): bool => ($references[$id]['record_kind'] ?? null) !== 'part' && isset($references[$id])));
+
+        for ($depth = 0; $depth < 2 && $frontier !== []; $depth++) {
+            $children = DB::table('references')
+                ->whereIn('parent_id', $frontier)
+                ->whereIn('status', ['verified', 'pending'])
+                ->whereNotNull('published_at')
+                ->pluck('record_kind', 'id')
+                ->all();
+
+            $childIds = array_map(static fn (mixed $id): string => (string) $id, array_keys($children));
+            $ids = [...$ids, ...$childIds];
+
+            $kindsById = array_map(static fn (mixed $kind): string => (string) $kind, $children);
+
+            $frontier = array_values(array_filter($childIds, static fn (string $id): bool => ($kindsById[$id] ?? null) !== 'part'));
+        }
+
+        return array_values(array_unique(array_map(strval(...), $ids)));
+    }
+
+    /**
+     * @param  array<int, string>  $ids
+     * @return array<string, array{parent_id: ?string, record_kind: ?string}>
+     */
+    private function publicReferenceRows(array $ids): array
+    {
+        $rows = DB::table('references')
+            ->whereIn('id', $ids)
+            ->whereIn('status', ['verified', 'pending'])
+            ->whereNotNull('published_at')
+            ->get(['id', 'parent_id', 'record_kind']);
+
+        $indexed = [];
+
+        foreach ($rows as $row) {
+            $indexed[(string) $row->id] = [
+                'parent_id' => $row->parent_id !== null ? (string) $row->parent_id : null,
+                'record_kind' => $row->record_kind !== null ? (string) $row->record_kind : null,
+            ];
+        }
+
+        return $indexed;
+    }
+
+    private function referenceAuthorNames(string $eventId): string
+    {
+        $linkedIds = DB::table($this->eventReferencesTable())
+            ->where('event_id', $eventId)
+            ->where('referenceable_type', 'reference')
+            ->pluck('referenceable_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($linkedIds === []) {
+            return '';
+        }
+
+        $referenceIds = $linkedIds;
+        $cursor = $linkedIds;
+
+        for ($depth = 0; $depth < 10 && ! empty($cursor); $depth++) {
+            $parentRows = DB::table('references')
+                ->whereIn('id', $cursor)
+                ->whereIn('status', ['verified', 'pending'])
+                ->whereNotNull('published_at')
+                ->pluck('parent_id', 'id');
+
+            $parents = $parentRows->map(static fn (mixed $id): string => (string) $id)
+                ->filter(static fn (string $id): bool => $id !== '')
+                ->values()
+                ->unique()
+                ->reject(static fn (string $id): bool => in_array($id, $referenceIds, true))
+                ->values()
+                ->all();
+
+            if ($parents === []) {
+                break;
+            }
+
+            $referenceIds = [...$referenceIds, ...$parents];
+            $cursor = $parents;
+        }
+
+        $contributorsTable = (string) config('references.database.tables.reference_contributors', 'reference_contributors');
+
+        $names = DB::table($contributorsTable.' as contributor_link')
+            ->join('persons', 'persons.id', '=', 'contributor_link.contributor_id')
+            ->whereIn('contributor_link.reference_id', $referenceIds)
+            ->where('contributor_link.role', 'author')
+            ->where('contributor_link.contributor_type', 'person')
+            ->select('persons.name', 'persons.searchable_name')
+            ->get();
+
+        $parts = [];
+
+        foreach ($names as $name) {
+            foreach ([$name->name ?? null, $name->searchable_name ?? null] as $part) {
+                if (is_string($part) && $part !== '') {
+                    $parts[] = $part;
+                }
+            }
+        }
+
+        return implode(' ', $parts);
     }
 
     private function savesCount(string $eventId): int

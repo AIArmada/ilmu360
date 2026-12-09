@@ -8,6 +8,7 @@ use App\Features\Discovery\Models\EventDiscoveryProjection;
 use App\Features\Discovery\Models\EventOccurrenceDiscovery;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
 use Illuminate\Support\Facades\DB;
 
@@ -91,7 +92,7 @@ it('projects audience, link and role facets', function (): void {
         'ends_at' => now()->addDay()->addHour(),
     ]);
     $now = now();
-    $picId = (string) Illuminate\Support\Str::uuid();
+    $picId = (string) Person::factory()->create(['status' => 'verified'])->getKey();
 
     DB::table('event_audiences')->insert([
         ['id' => (string) Illuminate\Support\Str::uuid(), 'event_id' => $event->getKey(), 'audience_type' => 'gender', 'value' => 'female', 'created_at' => $now, 'updated_at' => $now],

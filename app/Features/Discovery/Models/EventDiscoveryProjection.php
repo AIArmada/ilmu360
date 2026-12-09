@@ -26,6 +26,7 @@ class EventDiscoveryProjection extends Model
         'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids',
         'genders', 'age_groups', 'is_muslim_only', 'children_flags', 'has_event_url', 'has_live_url',
         'person_in_charge_ids', 'moderator_ids', 'imam_ids', 'khatib_ids', 'bilal_ids',
+        'key_people_names', 'person_in_charge_names', 'reference_author_names', 'key_people_roles',
         'saves_count', 'revision',
     ];
 
@@ -56,6 +57,7 @@ class EventDiscoveryProjection extends Model
             'imam_ids' => 'array',
             'khatib_ids' => 'array',
             'bilal_ids' => 'array',
+            'key_people_roles' => 'array',
             'saves_count' => 'integer',
             'revision' => 'integer',
         ];
