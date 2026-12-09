@@ -64,7 +64,7 @@ it('returns immutable PostgreSQL search hits without importing event models into
         spatialAddressQuery: app(SpatialAddressQuery::class),
     );
     $scheduleHydrator = new EventScheduleHydrator($provider);
-    $schedulePaginator = new EventScheduleOccurrencePaginator($filterQueryBuilder, $scheduleHydrator, app(ProjectionScheduleReader::class));
+    $schedulePaginator = new EventScheduleOccurrencePaginator($scheduleHydrator, app(ProjectionScheduleReader::class));
     $homepageAndCollectionQueries = new EventHomepageAndCollectionQueries(
         filterQueryBuilder: $filterQueryBuilder,
         schedulePaginator: $schedulePaginator,

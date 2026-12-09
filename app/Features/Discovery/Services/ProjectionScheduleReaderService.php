@@ -45,25 +45,6 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
         private SpatialAddressQuery $spatial,
     ) {}
 
-    public function supports(?string $query, array $filters, ?float $latitude, ?float $longitude): bool
-    {
-        if (! $this->spatial->isPostgisActive()) {
-            if ($latitude !== null && $longitude !== null) {
-                return false;
-            }
-
-            if ($this->spatial->parseBoundingBox($filters['bbox'] ?? null) !== null) {
-                return false;
-            }
-
-            if ($this->spatial->normalizePolygonWkt($filters['polygon'] ?? null) !== null) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     public function paginate(
         ?string $query,
         array $filters,

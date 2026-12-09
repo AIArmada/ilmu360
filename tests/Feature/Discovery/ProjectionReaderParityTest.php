@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
 use App\Features\Discovery\Api\DiscoveryProjectionSync;
-use App\Features\Discovery\Api\ProjectionScheduleReader;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
@@ -240,14 +239,4 @@ it('matches prayer-time and absolute clock filters through projections', functio
         request()->headers->remove('X-Timezone');
         $this->travelBack();
     }
-});
-
-it('declines projection reads for unsupported criteria', function (): void {
-    $reader = app(ProjectionScheduleReader::class);
-
-    expect($reader->supports(null, [], null, null))->toBeTrue()
-        ->and($reader->supports(null, ['prayer_time' => ['maghrib']], null, null))->toBeTrue()
-        ->and($reader->supports(null, ['timing_mode' => 'absolute'], null, null))->toBeTrue()
-        ->and($reader->supports(null, ['starts_time_from' => '18:00'], null, null))->toBeTrue()
-        ->and($reader->supports('kuliah', ['search_include_persons' => false], null, null))->toBeTrue();
 });
