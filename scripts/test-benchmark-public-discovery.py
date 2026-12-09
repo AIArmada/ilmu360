@@ -190,6 +190,45 @@ class WriterInventoryTest(unittest.TestCase):
         self.assertNotIn("tests/Feature/Test.php", references)
 
 
+    def test_inventory_scans_other_package_manifests_extensions_and_quiet_table_writes(self):
+        files = {
+            "packages/events/src/Features/Catalog/feature.json": json.dumps({
+                "owns": {"table:events": ["AIArmada\\Events\\Features\\Catalog\\Actions\\SaveEvent"]},
+                "extensions": {"events.cascade-delete": ["AIArmada\\Events\\Features\\Catalog\\Extensions\\Cascade"]},
+            }),
+            "packages/events/src/Features/Catalog/Actions/SaveEvent.php": "<?php\n$model->save();",
+            "packages/events/src/Features/Catalog/Extensions/Cascade.php": "<?php\n$model->delete();",
+            "packages/other/src/Features/Media/feature.json": json.dumps({
+                "owns": {"table:media": ["AIArmada\\Other\\Features\\Media\\Actions\\StoreMedia"]},
+            }),
+            "packages/other/src/Features/Media/Actions/StoreMedia.php": "<?php\n$model->saveQuietly();",
+            "packages/unrelated/src/Import.php": "<?php\nDB::table('events')->insertOrIgnore($rows);",
+            "packages/unrelated/src/Caller.php": "<?php\napp(Cascade::class)->handle();",
+            "packages/unrelated/src/Normal.php": "<?php\n$model->save();",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for path, content in files.items():
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content)
+            with patch.object(writer_inventory, "git", side_effect=lambda root, *args:
+                              "\0".join(files) + "\0" if args == ("ls-files", "-z") else "fixture"):
+                report = writer_inventory.inventory(root, commerce=True)
+        self.assertEqual(len(report["manifests"]), 2)
+        self.assertEqual(len(report["declared_writers"]), 2)
+        self.assertTrue(all(row["source_exists"] for row in report["declared_writers"]))
+        self.assertEqual(report["declared_writers"][1]["quiet_or_bulk_lines"], [2])
+        self.assertEqual(report["declared_extensions"][0]["slot"], "events.cascade-delete")
+        self.assertTrue(report["declared_extensions"][0]["source_exists"])
+        self.assertIn("references", report["core_packages_without_feature_manifests"])
+        candidates = {row["source"]: row for row in report["additional_source_candidates"]}
+        self.assertEqual(candidates["packages/unrelated/src/Import.php"]["quiet_or_bulk_lines"], [2])
+        self.assertEqual(candidates["packages/unrelated/src/Import.php"]["resource_literal_mentions"], [{"line": 2, "resources": ["table:events"]}])
+        self.assertNotIn("packages/unrelated/src/Normal.php", candidates)
+        self.assertIn("packages/unrelated/src/Caller.php", {row["source"] for row in report["declared_writer_reference_candidates"]})
+
+
 class TelemetryTest(unittest.TestCase):
     def rows(self):
         yield {"message": "Discovery schedule performance", "context": {"surface": "majlis", "engine": "postgresql", "selection_ms": 1.0, "hydration_ms": 2.0, "selected_count": 0, "hydrated_count": 0, "zero_results": True}}
