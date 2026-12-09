@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use App\Platform\Cache\ManagedDiscoveryCache;
+use App\Platform\Cache\ResetDiscoveryCacheMemo;
 use App\Shared\Cache\DiscoveryCache;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Repository as RepositoryContract;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Laravel\Octane\Events\RequestTerminated;
 use Tests\TestCase;
 
 pest()->extend(TestCase::class);
@@ -99,7 +101,8 @@ it('supports store override, rememberInt, forget, and persistent store memoizati
     $fileStore->forget($versionKey);
     expect($cache->version($versionKey))->toBe($v1);
 
-    $cache->resetRequestMemo();
+    expect(config('octane.listeners.'.RequestTerminated::class))->toContain(ResetDiscoveryCacheMemo::class);
+    app(ResetDiscoveryCacheMemo::class)->handle();
     $v2 = $cache->version($versionKey);
     expect($v2)->not->toBe($v1)
         ->and($fileStore->get($versionKey))->toBe($v2);
