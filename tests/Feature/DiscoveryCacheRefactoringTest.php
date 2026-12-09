@@ -22,6 +22,7 @@ use App\Features\Persons\Actions\SyncPersonNamesAction;
 use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Models\Person;
+use App\Features\Places\Models\Venue;
 use App\Features\References\Api\ReferenceListingCacheVersion;
 use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
@@ -541,4 +542,44 @@ it('updates local person search terms and discovery generations with canonical a
 
     expect($hasAlias())->toBeFalse()
         ->and(array_map($cache->version(...), $keys))->toBe($initial);
+});
+
+it('updates institution and venue discovery versions with root mutations and rolls back the versions with the rows', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+    $keys = [
+        (string) config('discovery.cache.versions.institutions_search'),
+        (string) config('discovery.cache.versions.institutions_listing'),
+        (string) config('discovery.cache.versions.venues_search'),
+        (string) config('discovery.cache.versions.events_schedule'),
+        (string) config('discovery.cache.versions.homepage_stats'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $institution->update(['status' => 'rejected']);
+        $afterInstitution = array_map($cache->version(...), $keys);
+
+        foreach ([0, 1, 3, 4] as $index) {
+            expect($afterInstitution[$index])->not->toBe($initial[$index]);
+        }
+
+        $venue->update(['visibility' => 'private']);
+        $afterVenue = array_map($cache->version(...), $keys);
+
+        foreach ([2, 3] as $index) {
+            expect($afterVenue[$index])->not->toBe($afterInstitution[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial)
+        ->and($institution->fresh()->getRawOriginal('status'))->toBe('verified')
+        ->and($venue->fresh()->getRawOriginal('visibility'))->toBe('public');
 });
