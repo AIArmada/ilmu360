@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Institutions\Actions;
 
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
@@ -26,6 +27,7 @@ final readonly class SyncAddressChangeEffectsAction implements AddressableChange
         private PersonListingCacheVersion $personCacheVersion,
         private PublicListingsCacheInvalidator $publicListingsCache,
         private VenueSearchCache $venueSearchCache,
+        private DiscoveryProjectionSync $projections,
     ) {}
 
     public function apply(array $subjects): void
@@ -66,6 +68,11 @@ final readonly class SyncAddressChangeEffectsAction implements AddressableChange
                 $this->institutionWorkflow->syncSlugsForName($name);
                 $this->institutionWorkflow->syncSearchProjection($id);
                 $this->eventAuthoring->syncSearchableEventsByIds($eventIds);
+
+                foreach ($eventIds as $eventId) {
+                    $this->projections->enqueueEvent((string) $eventId);
+                }
+
                 break;
             case 'person':
                 if ($deletedAddress !== null) {
@@ -75,10 +82,25 @@ final readonly class SyncAddressChangeEffectsAction implements AddressableChange
                 }
                 $this->eventAuthoring->syncEventSlugsForPersonName($name);
                 $this->personWorkflow->syncSearchProjection($id);
+
+                if (\Illuminate\Support\Str::isUuid($id)) {
+                    foreach (\Illuminate\Support\Facades\DB::table((string) config('events.database.tables.event_involvements', 'event_involvements'))
+                        ->where('involveable_type', 'person')
+                        ->where('involveable_id', $id)
+                        ->pluck('event_id') as $eventId) {
+                        $this->projections->enqueueEvent((string) $eventId);
+                    }
+                }
+
                 break;
             case 'venue':
                 $this->venueWorkflow->syncSlugsForName($name);
                 $this->eventAuthoring->syncSearchableEventsByIds($eventIds);
+
+                foreach ($eventIds as $eventId) {
+                    $this->projections->enqueueEvent((string) $eventId);
+                }
+
                 break;
         }
     }

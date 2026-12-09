@@ -72,6 +72,10 @@ final readonly class SyncDiscoveryProjectionsAction
 
     public function enqueue(string $eventId): void
     {
+        if (! Str::isUuid($eventId)) {
+            return;
+        }
+
         $revision = $this->sourceRevision($eventId);
 
         $alreadyQueued = DiscoveryProjectionOutboxEntry::query()

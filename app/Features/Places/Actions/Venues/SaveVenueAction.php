@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Places\Actions\Venues;
 
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Places\Api\Enums\VenueType;
 use App\Features\Places\Models\Venue;
 use App\Platform\Models\MorphModelResolver;
@@ -26,6 +27,7 @@ final readonly class SaveVenueAction
         private SyncVenueMediaAction $syncVenueMedia,
         private SyncVenueFacilitiesAction $syncVenueFacilities,
         private SyncVenueRelationsAction $syncVenueRelations,
+        private DiscoveryProjectionSync $projections,
     ) {}
 
     /**
@@ -87,6 +89,18 @@ final readonly class SaveVenueAction
                 if (! $venue->saveQuietly()) {
                     throw new RuntimeException('Venue slug was not saved.');
                 }
+            }
+
+            $linkedEventIds = DB::table((string) config('events.database.tables.events', 'events'))
+                ->where('default_venue_id', (string) $venue->getKey())
+                ->pluck('id')
+                ->merge(DB::table((string) config('events.database.tables.event_locations', 'event_locations'))
+                    ->where('venue_id', (string) $venue->getKey())
+                    ->pluck('event_id'))
+                ->unique();
+
+            foreach ($linkedEventIds as $linkedEventId) {
+                $this->projections->enqueueEvent((string) $linkedEventId);
             }
 
             return $venue->fresh([

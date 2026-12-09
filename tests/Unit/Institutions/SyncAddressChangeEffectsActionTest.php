@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Institutions\Actions\SyncAddressChangeEffectsAction;
@@ -37,6 +38,8 @@ it('preserves institution, person and venue address effects and invalidation cou
     $venueSearch->shouldReceive('bumpPublicSearchVersion')->once();
     $institutionVersions->shouldReceive('bump')->once();
     $personVersions->shouldReceive('bump')->once();
+    $projections = Mockery::mock(DiscoveryProjectionSync::class);
+    $projections->shouldReceive('enqueueEvent')->twice();
 
     $action = new SyncAddressChangeEffectsAction(
         $events,
@@ -47,6 +50,7 @@ it('preserves institution, person and venue address effects and invalidation cou
         $personVersions,
         $listings,
         $venueSearch,
+        $projections,
     );
 
     $action->bumpAffectedDirectoryVersions(['institution', 'person', 'venue']);
@@ -85,6 +89,7 @@ it('invalidates persisted subject-type versions even when the relation cannot hy
         $personVersions,
         $listings,
         $venueSearch,
+        Mockery::mock(DiscoveryProjectionSync::class),
     );
 
     $action->bumpAffectedDirectoryVersions(['person']);
