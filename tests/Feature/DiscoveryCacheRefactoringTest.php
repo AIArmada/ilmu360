@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Features\AddressLifecycle\Actions\SavePrimaryAddressAction;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Events\Data\EventVisibility;
@@ -582,4 +583,61 @@ it('updates institution and venue discovery versions with root mutations and rol
     expect(array_map($cache->version(...), $keys))->toBe($initial)
         ->and($institution->fresh()->getRawOriginal('status'))->toBe('verified')
         ->and($venue->fresh()->getRawOriginal('visibility'))->toBe('public');
+});
+
+it('invalidates address-dependent generations during canonical address attachment edit and removal', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $country = ensureTestMalaysiaCountry();
+    $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $writer = app(SavePrimaryAddressAction::class);
+    $keys = [
+        (string) config('discovery.cache.versions.venues_search'),
+        (string) config('discovery.cache.versions.institutions_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+    $attributes = [
+        'country_id' => (string) $country->getKey(),
+        'line1' => 'Discovery Address Before',
+    ];
+
+    DB::beginTransaction();
+
+    try {
+        $venueAddress = $writer->save('venue', (string) $venue->getKey(), null, $attributes, []);
+        $attached = array_map($cache->version(...), $keys);
+
+        expect($attached[0])->not->toBe($initial[0])
+            ->and($attached[1])->toBe($initial[1])
+            ->and($attached[2])->not->toBe($initial[2]);
+
+        $writer->save('venue', (string) $venue->getKey(), $venueAddress, array_replace($attributes, ['line1' => 'Discovery Address After']), []);
+        $edited = array_map($cache->version(...), $keys);
+
+        expect($edited[0])->not->toBe($attached[0])
+            ->and($edited[2])->not->toBe($attached[2]);
+
+        $writer->clear('venue', (string) $venue->getKey(), $venueAddress);
+        $removed = array_map($cache->version(...), $keys);
+
+        expect($removed[0])->not->toBe($edited[0])
+            ->and($removed[2])->not->toBe($edited[2]);
+
+        $institutionAddress = $writer->save('institution', (string) $institution->getKey(), null, $attributes, []);
+        $institutionAttached = array_map($cache->version(...), $keys);
+
+        expect($institutionAttached[1])->not->toBe($removed[1]);
+
+        $writer->clear('institution', (string) $institution->getKey(), $institutionAddress);
+
+        expect($cache->version($keys[1]))->not->toBe($institutionAttached[1])
+            ->and($cache->version($keys[2]))->not->toBe($institutionAttached[2]);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial);
 });

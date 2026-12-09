@@ -3,14 +3,12 @@
 namespace App\Platform\Addressing\Observers;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
-use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use AIArmada\Addressing\Support\AddressCountryResolver;
 use App\Shared\Contracts\AddressChangeEffects;
 use App\Shared\Contracts\HasAddressRelatedEvents;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Database\Eloquent\Model;
 
-class AddressObserver implements ShouldHandleEventsAfterCommit
+class AddressObserver
 {
     public function __construct(
         protected AddressChangeEffects $effects,
@@ -46,7 +44,17 @@ class AddressObserver implements ShouldHandleEventsAfterCommit
 
     private function dispatchChanges(Address $address): void
     {
-        $address->loadMissing('addressableLinks.addressable');
+        $morphTypes = $address->addressableLinks()->pluck('addressable_type')
+            ->map(static fn (mixed $type): string => (string) $type)->all();
+        $this->effects->bumpAffectedDirectoryVersions(array_values($morphTypes));
+
+        $snapshot = clone $address;
+        $address->getConnection()->afterCommit(fn () => $this->syncSubjects($snapshot));
+    }
+
+    private function syncSubjects(Address $address): void
+    {
+        $address->load('addressableLinks.addressable');
 
         $subjects = [];
         foreach ($address->addressableLinks as $link) {
@@ -63,12 +71,7 @@ class AddressObserver implements ShouldHandleEventsAfterCommit
             ];
         }
 
-        $morphTypes = $address->addressableLinks
-            ->map(static fn (Addressable $link): string => (string) $link->addressable_type)
-            ->values()
-            ->all();
-
-        $this->effects->apply($subjects, array_values($morphTypes));
+        $this->effects->apply($subjects);
     }
 
     /**
