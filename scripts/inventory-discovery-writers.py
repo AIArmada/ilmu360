@@ -20,7 +20,7 @@ def source_lines(root, path, pattern):
 
 
 def inventory(root, commerce=False, external_writer_classes=()):
-    files = set(git(root, "ls-files").splitlines())
+    files = set(filter(None, git(root, "ls-files", "-z").split("\0")))
     if commerce:
         manifests = sorted(path for path in files if re.fullmatch(r"packages/([^/]+)/src/Features/[^/]+/feature.json", path) and path.split("/")[1] in PACKAGES)
     else:

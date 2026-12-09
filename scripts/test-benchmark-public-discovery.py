@@ -159,7 +159,7 @@ class WriterInventoryTest(unittest.TestCase):
             "app/Platform/Directory/EntityRelationSync.php": "<?php\napp(SavePrimaryAddressAction::class)->save();",
             "app/Features/Unrelated/Jobs/Dispatch.php": "<?php\napp(SaveEventAction::class)->handle();",
             "database/seeders/FixtureSeeder.php": "<?php\n$model->create([]);",
-            "resources/views/entry.blade.php": "<?php app(SavePrimaryAddressAction::class)->clear();",
+            "resources/views/⚡entry.blade.php": "<?php app(SavePrimaryAddressAction::class)->clear();",
             "tests/Feature/Test.php": "<?php app(SaveEventAction::class)->handle();",
         }
         with tempfile.TemporaryDirectory() as directory:
@@ -169,7 +169,7 @@ class WriterInventoryTest(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(content)
             with patch.object(writer_inventory, "git", side_effect=lambda root, *args:
-                              "\n".join(files) if args == ("ls-files",) else "fixture"):
+                              "\0".join(files) + "\0" if args == ("ls-files", "-z") else "fixture"):
                 report = writer_inventory.inventory(root, external_writer_classes=[
                     "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\SavePrimaryAddressAction",
                 ])
@@ -181,7 +181,7 @@ class WriterInventoryTest(unittest.TestCase):
         self.assertEqual(references["app/Features/Unrelated/Jobs/Dispatch.php"], [
             {"line": 2, "classes": ["SaveEventAction"]},
         ])
-        self.assertEqual(references["resources/views/entry.blade.php"], [
+        self.assertEqual(references["resources/views/⚡entry.blade.php"], [
             {"line": 1, "classes": ["SavePrimaryAddressAction"]},
         ])
         self.assertNotIn("tests/Feature/Test.php", references)
