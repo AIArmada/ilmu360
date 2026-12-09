@@ -141,6 +141,9 @@ final readonly class SyncDiscoveryProjectionsAction
             'published_at' => $event->published_at ?? null,
             'effective_title' => (string) $event->title,
             'search_text' => $searchText,
+            'title_search_text' => $this->titleSearchText($event, $occurrences),
+            'institution_search_text' => $institutionName,
+            'reference_search_text' => $this->referenceSearchText($eventId),
             'institution_id' => $event->institution_id ?? null,
             'default_venue_id' => $event->default_venue_id ?? null,
             'country_id' => $geoAddress?->country_id,
@@ -363,6 +366,7 @@ final readonly class SyncDiscoveryProjectionsAction
 
         $rows = DB::table($assignmentsTable)
             ->where('address_id', $addressId)
+            ->where('is_primary', true)
             ->select('role', 'address_area_id')
             ->get();
 
@@ -702,6 +706,71 @@ final readonly class SyncDiscoveryProjectionsAction
     }
 
     /**
+     * @param  list<string>  $occurrenceIds
+     * @return list<string>
+     */
+    private function publicSessionTitles(array $occurrenceIds): array
+    {
+        if ($occurrenceIds === []) {
+            return [];
+        }
+
+        return array_values(DB::table($this->sessionsTable())
+            ->whereIn('event_occurrence_id', $occurrenceIds)
+            ->whereIn('status', self::PUBLIC_OCCURRENCE_STATUSES)
+            ->whereIn('visibility', self::PUBLIC_VISIBILITIES)
+            ->whereNotNull('title')
+            ->pluck('title')
+            ->map(static fn (mixed $title): string => (string) $title)
+            ->all());
+    }
+
+    /**
+     * @param  iterable<stdClass>  $occurrences
+     */
+    private function titleSearchText(stdClass $event, iterable $occurrences): string
+    {
+        $parts = [(string) $event->title];
+        $occurrenceIds = [];
+
+        foreach ($occurrences as $occurrence) {
+            $occurrenceIds[] = (string) $occurrence->id;
+
+            if (filled($occurrence->title ?? null)) {
+                $parts[] = (string) $occurrence->title;
+            }
+        }
+
+        foreach ($this->publicSessionTitles($occurrenceIds) as $title) {
+            $parts[] = $title;
+        }
+
+        return implode(' ', $parts);
+    }
+
+    private function referenceSearchText(string $eventId): string
+    {
+        $referenceIds = $this->referenceIds($eventId);
+        $parts = [];
+
+        if ($referenceIds !== []) {
+            foreach (DB::table('references')->whereIn('id', $referenceIds)->pluck('title') as $title) {
+                if (is_string($title) && $title !== '') {
+                    $parts[] = $title;
+                }
+            }
+        }
+
+        $authors = $this->referenceAuthorNames($eventId);
+
+        if ($authors !== '') {
+            $parts[] = $authors;
+        }
+
+        return implode(' ', $parts);
+    }
+
+    /**
      * @param  iterable<stdClass>  $occurrences
      */
     private function searchText(stdClass $event, ?string $institutionName, ?string $venueName, iterable $occurrences): string
@@ -726,15 +795,8 @@ final readonly class SyncDiscoveryProjectionsAction
             }
         }
 
-        if ($occurrenceIds !== []) {
-            $sessionTitles = DB::table($this->sessionsTable())
-                ->whereIn('event_occurrence_id', $occurrenceIds)
-                ->whereNotNull('title')
-                ->pluck('title');
-
-            foreach ($sessionTitles as $title) {
-                $parts[] = (string) $title;
-            }
+        foreach ($this->publicSessionTitles($occurrenceIds) as $title) {
+            $parts[] = $title;
         }
 
         $speakerIds = $this->speakerPersonIds((string) $event->id);

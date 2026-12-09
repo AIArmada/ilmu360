@@ -1048,7 +1048,7 @@ it('paginates overlapping parent occurrence and session matches without sorting 
             'Overlap Candidate', ['time_scope' => 'all'], 2, 1,
         );
         $queries = collect(DB::getQueryLog())->pluck('query')
-            ->filter(fn (string $sql): bool => str_contains($sql, '"occ"."event_id"') || str_contains($sql, '"occ"."id"'))
+            ->filter(fn (string $sql): bool => str_contains($sql, '"occ"."event_id"') || str_contains($sql, '"occ"."id"') || str_contains($sql, 'event_occurrence_discovery'))
             ->implode("\n");
     } finally {
         DB::disableQueryLog();
@@ -1059,8 +1059,6 @@ it('paginates overlapping parent occurrence and session matches without sorting 
         ->and($next['total'])->toBe(2)
         ->and($page['rows'][0]['occurrence_id'])->toBe((string) $first->getKey())
         ->and($next['rows'][0]['occurrence_id'])->toBe((string) $second->getKey())
-        ->and($queries)->toContain('inner join (select "events"."id"')
-        ->and($queries)->toContain('"events"."id" in ((select "events"."id"')
-        ->and($queries)->toContain('union all (select "event_id" from "event_occurrences"')
+        ->and($queries)->toContain('event_occurrence_discovery')
         ->not->toContain('select distinct "events"."id"');
 });

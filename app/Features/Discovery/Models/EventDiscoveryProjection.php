@@ -21,6 +21,7 @@ class EventDiscoveryProjection extends Model
      */
     protected $fillable = [
         'event_id', 'status', 'visibility', 'published_at', 'effective_title', 'search_text',
+        'title_search_text', 'institution_search_text', 'reference_search_text',
         'institution_id', 'default_venue_id', 'venue_id', 'country_id', 'state_id', 'city_id', 'area_assignments',
         'location_point', 'delivery_mode', 'domain_term_ids', 'discipline_term_ids', 'source_term_ids',
         'issue_term_ids', 'category_term_ids', 'language_codes', 'speaker_person_ids', 'reference_ids',

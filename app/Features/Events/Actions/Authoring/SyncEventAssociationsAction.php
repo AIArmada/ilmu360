@@ -37,7 +37,7 @@ final readonly class SyncEventAssociationsAction
 
             if ($after !== $before) {
                 $this->listings->bustMajlisListing();
-                $this->projections->enqueueEvent((string) $event->getKey());
+                $this->projections->syncEvent((string) $event->getKey());
             }
 
             $event->unsetRelation('references');
@@ -61,7 +61,7 @@ final readonly class SyncEventAssociationsAction
 
             if ($after !== $before) {
                 $this->listings->bustMajlisListing();
-                $this->projections->enqueueEvent((string) $event->getKey());
+                $this->projections->syncEvent((string) $event->getKey());
             }
 
             $event->unsetRelation('series');

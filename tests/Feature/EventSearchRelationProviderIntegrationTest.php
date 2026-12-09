@@ -6,6 +6,7 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Contracts\EventSearchRelationProvider;
 use AIArmada\Events\Features\Search\Actions\UpsertEventSearchDocumentAction;
 use AIArmada\Events\Features\Search\Models\EventSearchDocument;
+use App\Features\Discovery\Api\ProjectionScheduleReader;
 use App\Features\Discovery\Services\EventDiscoveryCriteriaFactory;
 use App\Features\Discovery\Services\EventSearchService;
 use App\Features\Events\Api\Data\EventDiscoveryHit;
@@ -63,7 +64,7 @@ it('returns immutable PostgreSQL search hits without importing event models into
         spatialAddressQuery: app(SpatialAddressQuery::class),
     );
     $scheduleHydrator = new EventScheduleHydrator($provider);
-    $schedulePaginator = new EventScheduleOccurrencePaginator($filterQueryBuilder, $scheduleHydrator);
+    $schedulePaginator = new EventScheduleOccurrencePaginator($filterQueryBuilder, $scheduleHydrator, app(ProjectionScheduleReader::class));
     $homepageAndCollectionQueries = new EventHomepageAndCollectionQueries(
         filterQueryBuilder: $filterQueryBuilder,
         schedulePaginator: $schedulePaginator,

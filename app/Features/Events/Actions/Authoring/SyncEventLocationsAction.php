@@ -36,7 +36,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
 
             if ($this->locationSnapshot($eventId) !== $before) {
                 $this->listings->bustMajlisListing();
-                $this->projections->enqueueEvent($eventId);
+                $this->projections->syncEvent($eventId);
             }
         });
     }
@@ -64,7 +64,7 @@ final readonly class SyncEventLocationsAction implements EventLocations
 
             if ($changed) {
                 $this->listings->bustMajlisListing();
-                $this->projections->enqueueEvent($eventId);
+                $this->projections->syncEvent($eventId);
             }
 
             return $changed;

@@ -71,7 +71,7 @@ final readonly class SyncEventLanguagesAction
 
             if ($after !== $before) {
                 $this->listings->bustMajlisListing();
-                $this->projections->enqueueEvent($eventId);
+                $this->projections->syncEvent($eventId);
             }
 
             return [

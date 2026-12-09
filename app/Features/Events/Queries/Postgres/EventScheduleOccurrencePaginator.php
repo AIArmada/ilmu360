@@ -9,6 +9,7 @@ use AIArmada\CommerceSupport\Support\UserDateTimeFormatter;
 use AIArmada\Events\Data\EventVisibility;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventTimeExpression;
+use App\Features\Discovery\Api\ProjectionScheduleReader;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
 use App\Features\Events\Api\EventScheduleFactSet;
@@ -33,6 +34,7 @@ final readonly class EventScheduleOccurrencePaginator
     public function __construct(
         private EventFilterQueryBuilder $filterQueryBuilder,
         private EventScheduleHydrator $scheduleHydrator,
+        private ProjectionScheduleReader $projectionReader,
     ) {}
 
     /**
@@ -99,6 +101,21 @@ final readonly class EventScheduleOccurrencePaginator
         $parentFilters['time_scope'] = 'all';
 
         $normalizedQuery = $this->filterQueryBuilder->normalizeSearchQuery($query);
+
+        if ($this->projectionReader->supports($normalizedQuery, $filters, $latitude, $longitude)) {
+            $projected = $this->projectionReader->paginate($normalizedQuery, $filters, $page, $perPage, $sort, $latitude, $longitude, $radiusKm);
+
+            return [
+                'rows' => array_map(static fn ($row): array => [
+                    'event_id' => $row->eventId,
+                    'occurrence_id' => $row->occurrenceId,
+                    ...($row->distanceKm !== null ? ['distance_km' => $row->distanceKm] : []),
+                ], $projected->rows),
+                'total' => $projected->total,
+                'valid_until' => $projected->validUntil,
+            ];
+        }
+
         $parentEventQuery = $this->filterQueryBuilder->buildPublicEventQuery($normalizedQuery, $parentFilters, requireOccurrence: false);
         $result = $this->paginateMatchingOccurrences($parentEventQuery, $filters, $page, $perPage, $sort, $normalizedQuery, $latitude, $longitude, $radiusKm);
 

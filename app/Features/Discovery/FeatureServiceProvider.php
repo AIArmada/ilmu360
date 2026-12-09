@@ -8,6 +8,7 @@ use App\Features\Discovery\Actions\InvalidateAddressCatalogsAction;
 use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\EventDiscoveryCriteriaBuilder;
 use App\Features\Discovery\Api\EventSearchReader;
+use App\Features\Discovery\Api\ProjectionScheduleReader;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Discovery\Api\SearchFilterCatalog;
 use App\Features\Discovery\Api\SearchFilterLabels;
@@ -26,6 +27,7 @@ use App\Features\Discovery\Services\EventSearchFilterCatalog;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
 use App\Features\Discovery\Services\EventSearchFilterRules;
 use App\Features\Discovery\Services\EventSearchService;
+use App\Features\Discovery\Services\ProjectionScheduleReaderService;
 use App\Features\Discovery\Services\PublicListingsCache;
 use App\Features\Discovery\Support\Telemetry\DiscoverySignalSchemaContributor;
 use App\Platform\Api\Frontend\FrontendFormContractRegistry;
@@ -54,6 +56,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->bind(SearchFilterNormalizer::class, EventSearchFilterNormalizer::class);
         $this->app->bind(SearchFilterRules::class, EventSearchFilterRules::class);
         $this->app->bind(DiscoveryProjectionSync::class, DiscoveryProjectionSyncService::class);
+        $this->app->bind(ProjectionScheduleReader::class, ProjectionScheduleReaderService::class);
     }
 
     public function boot(): void

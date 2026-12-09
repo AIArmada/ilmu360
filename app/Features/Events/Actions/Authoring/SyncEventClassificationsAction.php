@@ -54,7 +54,7 @@ class SyncEventClassificationsAction
 
             if ($this->classificationSnapshot($scope) !== $before) {
                 $this->listings->bustMajlisListing();
-                $this->projections->enqueueEvent($eventId);
+                $this->projections->syncEvent($eventId);
             }
 
             return $synced;
