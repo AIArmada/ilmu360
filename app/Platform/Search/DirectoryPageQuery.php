@@ -37,7 +37,7 @@ final class DirectoryPageQuery
      * @param  'institusi'|'penceramah'|'rujukan'|'tempat'  $surface
      * @return LengthAwarePaginator<int, TModel>
      */
-    public static function complete(Builder $query, Collection $items, int $page, int $perPage, array $paginationMeta, string $surface, int|float $started): LengthAwarePaginator
+    public static function complete(Builder $query, Collection $items, int $page, int $perPage, array $paginationMeta, string $surface, int|float $started, ?float $eagerHydrationMs = null): LengthAwarePaginator
     {
         $countStarted = hrtime(true);
         $inferredTotal = $items->count() < $perPage && ($page === 1 || $items->isNotEmpty());
@@ -52,6 +52,7 @@ final class DirectoryPageQuery
             $items->count(),
             $total,
             ! $inferredTotal,
+            $eagerHydrationMs,
         );
 
         return new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);

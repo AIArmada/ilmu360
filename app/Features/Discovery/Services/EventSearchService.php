@@ -17,6 +17,7 @@ use App\Features\Events\Api\Data\EventDiscoveryPage;
 use App\Features\Events\Api\EventCards;
 use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Api\EventDiscoveryReaders;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Shared\Contracts\SearchEngineResolver;
 use Closure;
 use Illuminate\Support\Facades\Log;
@@ -131,10 +132,16 @@ class EventSearchService implements EventSearchReader
 
     private function toPage(EventSearchSelection $page): EventSearchPage
     {
+        $hydrationStarted = hrtime(true);
         $items = array_values(array_map(
             EventListData::fromArray(...),
             $this->eventCards->forIds($page->eventIds),
         ));
+        DiscoveryPerformance::parentHydration(
+            (hrtime(true) - $hydrationStarted) / 1_000_000,
+            count($page->eventIds),
+            count($items),
+        );
         $ids = array_map(static fn (EventListData $item): string => $item->id, $items);
         $from = $items !== [] ? $page->from : null;
 
@@ -215,26 +222,38 @@ class EventSearchService implements EventSearchReader
     }
 
     /**
-     * @template TResult
+     * @template TResult of EventDiscoveryPage|EventSearchHitIds
      *
      * @param  Closure(EventDiscoveryReader): TResult  $callback
      * @return TResult
      */
     private function dispatchDiscoveryReader(EventDiscoveryCriteria $criteria, Closure $callback, string $failureMessage): mixed
     {
-        if ($criteria->requiresDatabaseFiltering || OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
-            return $callback($this->readers->database());
-        }
+        $started = hrtime(true);
+        $reason = 'database_configured';
 
-        if ($this->engineResolver->usesTypesense() && $this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                return $callback($this->readers->typesense());
-            } catch (\Exception $e) {
-                Log::warning($failureMessage, ['exception_type' => $e::class]);
+        if ($criteria->requiresDatabaseFiltering || OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
+            $reason = 'structured_or_owner';
+        } elseif ($this->engineResolver->usesTypesense()) {
+            $reason = 'remote_unavailable';
+
+            if ($this->engineResolver->isRemoteEngineAvailable()) {
+                try {
+                    $result = $callback($this->readers->typesense());
+                    DiscoveryPerformance::parentSelection('typesense', 'remote_selected', (hrtime(true) - $started) / 1_000_000, $result->total);
+
+                    return $result;
+                } catch (\Exception $e) {
+                    $reason = 'remote_error';
+                    Log::warning($failureMessage, ['exception_type' => $e::class]);
+                }
             }
         }
 
-        return $callback($this->readers->database());
+        $result = $callback($this->readers->database());
+        DiscoveryPerformance::parentSelection('postgresql', $reason, (hrtime(true) - $started) / 1_000_000, $result->total);
+
+        return $result;
     }
 
     private function normalizeSearchQuery(?string $query): ?string

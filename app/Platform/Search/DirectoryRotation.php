@@ -87,9 +87,11 @@ final class DirectoryRotation
                 ->get());
         }
 
+        $hydrationStarted = hrtime(true);
         $items->load($query->getEagerLoads());
+        $eagerHydrationMs = (hrtime(true) - $hydrationStarted) / 1_000_000;
 
-        return DirectoryPageQuery::complete($query, $items, $page, $perPage, $paginationMeta, $surface, $started);
+        return DirectoryPageQuery::complete($query, $items, $page, $perPage, $paginationMeta, $surface, $started, $eagerHydrationMs);
     }
 
     public static function requestedCursor(mixed $cursor, bool $rotated, bool $numberedPage): ?string
@@ -164,6 +166,7 @@ final class DirectoryRotation
 
             $hasMore = $items->count() > $perPage;
             $items = $items->take($perPage)->values();
+            $hydrationStarted = hrtime(true);
             $items->load($query->getEagerLoads());
             $countStarted = hrtime(true);
             $total = (clone $query)->reorder()->count();
@@ -175,6 +178,7 @@ final class DirectoryRotation
                 $items->count(),
                 $total,
                 true,
+                ($countStarted - $hydrationStarted) / 1_000_000,
             );
 
             $paginator = new LengthAwarePaginator($items, $total, $perPage, $page, $paginationMeta);

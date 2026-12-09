@@ -1,0 +1,80 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Platform\Search\DiscoveryPerformance;
+use Illuminate\Support\Facades\Log;
+use Tests\TestCase;
+
+pest()->extend(TestCase::class);
+
+it('records only fixed routing reasons and aggregate parent selection and hydration timings', function (): void {
+    config()->set('discovery.performance_logging', true);
+
+    Log::shouldReceive('info')->once()->with('Discovery parent selection performance', [
+        'surface' => 'event_parent',
+        'engine' => 'postgresql',
+        'routing_reason' => 'remote_unavailable',
+        'selection_ms' => 15.125,
+        'fallback' => true,
+        'zero_results' => true,
+    ]);
+    Log::shouldReceive('info')->once()->with('Discovery parent hydration performance', [
+        'surface' => 'event_parent',
+        'hydration_ms' => 2.5,
+        'selected_count' => 3,
+        'hydrated_count' => 2,
+    ]);
+
+    DiscoveryPerformance::parentSelection('postgresql', 'remote_unavailable', 15.125, 0);
+    DiscoveryPerformance::parentHydration(2.5, 3, 2);
+});
+
+it('keeps combined directory timing distinct from separately measured eager hydration', function (): void {
+    config()->set('discovery.performance_logging', true);
+
+    Log::shouldReceive('info')->once()->with('Discovery directory page performance', [
+        'surface' => 'institusi',
+        'engine' => 'postgresql',
+        'page_query_ms' => 20.0,
+        'count_ms' => 4.0,
+        'selection_with_root_hydration_ms' => 15.0,
+        'eager_hydration_ms' => 5.0,
+        'hydrated_count' => 12,
+        'total' => 20,
+        'count_executed' => true,
+        'zero_results' => false,
+    ]);
+    Log::shouldReceive('info')->once()->with('Discovery directory page performance', [
+        'surface' => 'rujukan',
+        'engine' => 'postgresql',
+        'page_query_ms' => 20.0,
+        'count_ms' => 0.0,
+        'selection_with_root_hydration_ms' => null,
+        'eager_hydration_ms' => null,
+        'hydrated_count' => 0,
+        'total' => 0,
+        'count_executed' => false,
+        'zero_results' => true,
+    ]);
+
+    DiscoveryPerformance::directoryPage('institusi', 20.0, 4.0, 12, 20, true, 5.0);
+    DiscoveryPerformance::directoryPage('rujukan', 20.0, 0.0, 0, 0, false);
+});
+
+it('does not emit performance events when disabled', function (): void {
+    config()->set('discovery.performance_logging', false);
+    Log::shouldReceive('info')->never();
+
+    DiscoveryPerformance::parentSelection('postgresql', 'database_configured', 1.0, 0);
+    DiscoveryPerformance::parentHydration(1.0, 0, 0);
+    DiscoveryPerformance::directoryPage('tempat', 1.0, 0.0, 0, 0, false);
+});
+
+it('does not fail discovery when the diagnostic sink fails', function (): void {
+    config()->set('discovery.performance_logging', true);
+    Log::shouldReceive('info')->once()->with('Discovery parent selection performance', Mockery::type('array'))->andThrow(new RuntimeException('Diagnostic sink unavailable'));
+
+    DiscoveryPerformance::parentSelection('postgresql', 'remote_error', 1.0, 0);
+    expect(true)->toBeTrue();
+});
