@@ -16,6 +16,8 @@ use App\Features\Discovery\Models\EventOccurrenceDiscovery;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventCategoryCatalog;
+use App\Features\Prayer\Api\EventPrayerTime;
+use App\Features\Prayer\Api\PrayerOffset;
 use App\Platform\Location\SpatialAddressQuery;
 use App\Platform\Search\DatabaseFuzzyMatcher;
 use App\Platform\Search\DiscoveryPageBounds;
@@ -45,18 +47,6 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
 
     public function supports(?string $query, array $filters, ?float $latitude, ?float $longitude): bool
     {
-        if ($this->arrayFilter($filters['prayer_time'] ?? null) !== []) {
-            return false;
-        }
-
-        if ($this->normalizeTimingMode($filters['timing_mode'] ?? null) !== null) {
-            return false;
-        }
-
-        if ($this->nonEmptyString($filters['starts_time_from'] ?? null) || $this->nonEmptyString($filters['starts_time_until'] ?? null)) {
-            return false;
-        }
-
         if (! $this->spatial->isPostgisActive()) {
             if ($latitude !== null && $longitude !== null) {
                 return false;
@@ -114,6 +104,7 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
         $query = $this->baseQuery();
 
         $this->applyWindows($query, $filters);
+        $this->applyTimeExpressions($query, $filters);
         $this->applyParentFilters($query, $filters);
         $this->applyText($query, $normalizedQuery, $fuzzy, $filters);
 
@@ -583,6 +574,140 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
         $query->whereRaw($fragment, [$encoded, $encoded]);
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyTimeExpressions(Builder $query, array $filters): void
+    {
+        $timingMode = $this->normalizeTimingMode($filters['timing_mode'] ?? null);
+        $prayerTimes = $this->normalizePrayerTimes($filters['prayer_time'] ?? null);
+
+        if ($timingMode === TimingMode::PrayerRelative->value) {
+            $query->whereRaw(
+                "EXISTS (SELECT 1 FROM jsonb_array_elements(event_occurrence_discovery.prayer_expressions) AS e WHERE e->>'time_mode' = ?)",
+                [TimingMode::PrayerRelative->value],
+            );
+        } elseif ($timingMode === TimingMode::Absolute->value) {
+            $query->whereRaw(
+                "NOT EXISTS (SELECT 1 FROM jsonb_array_elements(event_occurrence_discovery.prayer_expressions) AS e WHERE e->>'time_mode' = ?)",
+                [TimingMode::PrayerRelative->value],
+            );
+        }
+
+        if ($prayerTimes !== []) {
+            $conditions = [];
+            $bindings = [];
+
+            foreach ($prayerTimes as $prayerTime) {
+                $enum = EventPrayerTime::tryFrom($prayerTime);
+
+                if (! $enum instanceof EventPrayerTime) {
+                    $needle = '%'.mb_strtolower($prayerTime).'%';
+                    $conditions[] = "(lower(coalesce(e->>'display_label', '')) LIKE ? OR lower(coalesce(e->>'anchor_code', '')) LIKE ?)";
+                    $bindings[] = $needle;
+                    $bindings[] = $needle;
+
+                    continue;
+                }
+
+                $reference = $enum->toPrayerReference()?->value;
+                $labelNeedle = '%'.mb_strtolower($enum->getLabel()).'%';
+
+                if ($reference === null) {
+                    $conditions[] = "(lower(coalesce(e->>'display_label', '')) LIKE ?)";
+                    $bindings[] = $labelNeedle;
+
+                    continue;
+                }
+
+                $offset = $enum->getDefaultOffset();
+                $relation = $offset instanceof PrayerOffset && $offset->minutes() < 0 ? 'before' : 'after';
+
+                $conditions[] = "(e->>'relation' = ? AND (e->>'anchor_code' = ? OR lower(coalesce(e->>'display_label', '')) LIKE ?))";
+                $bindings[] = $relation;
+                $bindings[] = $reference;
+                $bindings[] = $labelNeedle;
+            }
+
+            $query->whereRaw(
+                'EXISTS (SELECT 1 FROM jsonb_array_elements(event_occurrence_discovery.prayer_expressions) AS e WHERE '.implode(' OR ', $conditions).')',
+                $bindings,
+            );
+        }
+
+        $startsTimeFrom = $this->normalizeClock($filters['starts_time_from'] ?? null);
+        $startsTimeUntil = $this->normalizeClock($filters['starts_time_until'] ?? null);
+
+        if ($timingMode === TimingMode::Absolute->value && ($startsTimeFrom !== null || $startsTimeUntil !== null)) {
+            $timezone = UserDateTimeFormatter::resolveTimezone();
+            $localTimeExpression = "to_char(event_occurrence_discovery.starts_at AT TIME ZONE ?, 'HH24:MI')";
+
+            if ($startsTimeFrom !== null && $startsTimeUntil !== null) {
+                if ($startsTimeFrom <= $startsTimeUntil) {
+                    $query->whereRaw("{$localTimeExpression} >= ?", [$timezone, $startsTimeFrom])
+                        ->whereRaw("{$localTimeExpression} <= ?", [$timezone, $startsTimeUntil]);
+                } else {
+                    $query->where(function (Builder $timeQuery) use ($localTimeExpression, $timezone, $startsTimeFrom, $startsTimeUntil): void {
+                        $timeQuery->whereRaw("{$localTimeExpression} >= ?", [$timezone, $startsTimeFrom])
+                            ->orWhereRaw("{$localTimeExpression} <= ?", [$timezone, $startsTimeUntil]);
+                    });
+                }
+            } elseif ($startsTimeFrom !== null) {
+                $query->whereRaw("{$localTimeExpression} >= ?", [$timezone, $startsTimeFrom]);
+            } else {
+                $query->whereRaw("{$localTimeExpression} <= ?", [$timezone, (string) $startsTimeUntil]);
+            }
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function normalizePrayerTimes(mixed $value): array
+    {
+        $values = is_array($value) ? $value : [$value];
+        $normalized = [];
+
+        foreach ($values as $prayerTime) {
+            if (! is_string($prayerTime)) {
+                continue;
+            }
+
+            $candidate = mb_strtolower(trim($prayerTime));
+
+            if ($candidate === '') {
+                continue;
+            }
+
+            $enum = EventPrayerTime::tryFrom($candidate);
+            $candidate = $enum instanceof EventPrayerTime ? $enum->value : $candidate;
+            $normalized[$candidate] = $candidate;
+        }
+
+        return array_values($normalized);
+    }
+
+    private function normalizeClock(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $normalized = trim($value);
+
+        if ($normalized === '') {
+            return null;
+        }
+
+        try {
+            return now(UserDateTimeFormatter::resolveTimezone())
+                ->setTimeFromTimeString($normalized)
+                ->format('H:i');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function normalizeTimeScope(mixed $value): string
     {
         return is_string($value) && in_array($value, ['upcoming', 'past', 'all'], true) ? $value : 'upcoming';
@@ -626,11 +751,6 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
         }
 
         return filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
-    }
-
-    private function nonEmptyString(mixed $value): bool
-    {
-        return is_string($value) && trim($value) !== '';
     }
 
     /**

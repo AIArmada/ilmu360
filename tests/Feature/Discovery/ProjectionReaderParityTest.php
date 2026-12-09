@@ -188,12 +188,66 @@ it('matches geography and speaker filters through projections', function (): voi
     }
 });
 
+it('matches prayer-time and absolute clock filters through projections', function (): void {
+    $this->travelTo(Carbon::parse('2026-12-08 17:00:00', 'UTC'));
+    request()->headers->set('X-Timezone', 'Asia/Kuala_Lumpur');
+
+    try {
+        $prayer = projectionParityEvent('Parity Prayer Majlis', '2026-12-09 10:00:00');
+        $plain = projectionParityEvent('Parity Plain Majlis', '2026-12-09 11:00:00');
+        $ids = [(string) $prayer->getKey(), (string) $plain->getKey()];
+
+        DB::table('event_time_expressions')->insert([
+            'id' => (string) Str::uuid(),
+            'event_id' => $prayer->getKey(),
+            'event_occurrence_id' => $prayer->occurrences()->firstOrFail()->getKey(),
+            'time_mode' => 'prayer_relative',
+            'anchor_type' => 'prayer',
+            'anchor_code' => 'maghrib',
+            'relation' => 'after',
+            'display_label' => 'Selepas Maghrib',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        app(DiscoveryProjectionSync::class)->syncEvent((string) $prayer->getKey());
+
+        $reader = app(EventScheduleReads::class);
+        $read = static fn (array $filters): array => $reader->paginatePublicScheduleOccurrences(
+            null,
+            ['matching_event_id' => $ids, ...$filters],
+            1,
+            12,
+        );
+
+        expect(projectionParityIds($read(['time_scope' => 'all', 'prayer_time' => ['maghrib']])))->toBe([$ids[0]])
+            ->and(projectionParityIds($read(['time_scope' => 'all', 'timing_mode' => 'prayer_relative'])))->toBe([$ids[0]])
+            ->and(projectionParityIds($read(['time_scope' => 'all', 'timing_mode' => 'absolute'])))->toBe([$ids[1]]);
+
+        $daytime = projectionParityEvent('Parity Clock Day', '2026-12-09 07:00:00');
+        $night = projectionParityEvent('Parity Clock Night', '2026-12-09 18:30:00');
+        $clockIds = [(string) $daytime->getKey(), (string) $night->getKey()];
+
+        $clockRead = static fn (): array => $reader->paginatePublicScheduleOccurrences(
+            null,
+            ['matching_event_id' => $clockIds, 'time_scope' => 'all', 'timing_mode' => 'absolute', 'starts_time_from' => '14:00', 'starts_time_until' => '16:00'],
+            1,
+            12,
+        );
+
+        expect(projectionParityIds($clockRead()))->toBe([$clockIds[0]]);
+    } finally {
+        request()->headers->remove('X-Timezone');
+        $this->travelBack();
+    }
+});
+
 it('declines projection reads for unsupported criteria', function (): void {
     $reader = app(ProjectionScheduleReader::class);
 
     expect($reader->supports(null, [], null, null))->toBeTrue()
-        ->and($reader->supports(null, ['prayer_time' => ['maghrib']], null, null))->toBeFalse()
-        ->and($reader->supports(null, ['timing_mode' => 'absolute'], null, null))->toBeFalse()
-        ->and($reader->supports(null, ['starts_time_from' => '18:00'], null, null))->toBeFalse()
+        ->and($reader->supports(null, ['prayer_time' => ['maghrib']], null, null))->toBeTrue()
+        ->and($reader->supports(null, ['timing_mode' => 'absolute'], null, null))->toBeTrue()
+        ->and($reader->supports(null, ['starts_time_from' => '18:00'], null, null))->toBeTrue()
         ->and($reader->supports('kuliah', ['search_include_persons' => false], null, null))->toBeTrue();
 });
