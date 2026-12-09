@@ -765,6 +765,8 @@
                             <a href="{{ route('privacy') }}" wire:navigate
                                 class="transition-colors duration-200 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300/60">{{ __('Privacy') }}</a>
                             <span aria-hidden="true">|</span>
+                            <a href="{{ route('signals.consent.show') }}" class="transition-colors duration-200 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300/60">{{ __('Analytics preferences') }}</a>
+                            <span aria-hidden="true">|</span>
                             <a href="{{ route('terms') }}" wire:navigate
                                 class="transition-colors duration-200 hover:text-gold-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300/60">{{ __('Terms') }}</a>
                             <span aria-hidden="true">|</span>
