@@ -30,6 +30,7 @@ use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Models\Reference;
 use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
@@ -814,6 +815,65 @@ it('orders direct public occurrence pages by popularity before applying the page
         ->and(array_column($first['rows'], 'event_id'))->toBe([(string) $saved->getKey()])
         ->and(array_column($second['rows'], 'event_id'))->toBe([(string) $earlier->getKey()])
         ->and(array_column($chronological['rows'], 'event_id'))->toBe([(string) $earlier->getKey()]);
+});
+
+it('characterizes effective-end boundaries, viewer dates and overnight ordering at a fixed clock', function (): void {
+    $this->travelTo(Carbon::parse('2026-12-08 16:00:00', 'UTC'));
+    request()->headers->set('X-Timezone', 'Asia/Kuala_Lumpur');
+
+    try {
+        $ids = [];
+
+        foreach ([
+            ['Earlier', '2026-12-08 13:00:00', '2026-12-08 14:00:00'],
+            ['Past', '2026-12-08 15:00:00', '2026-12-08 15:15:00'],
+            ['Boundary', '2026-12-08 15:30:00', '2026-12-08 16:00:00'],
+            ['No end', '2026-12-08 16:30:00', null],
+            ['Noon', '2026-12-09 04:00:00', '2026-12-09 05:00:00'],
+        ] as [$title, $startsAt, $endsAt]) {
+            $event = Event::factory()->create([
+                'title' => 'Temporal Contract '.$title,
+                'status' => 'approved',
+                'visibility' => 'public',
+                'published_at' => now()->subDay(),
+                'starts_at' => Carbon::parse($startsAt, 'UTC'),
+                'ends_at' => $endsAt === null ? null : Carbon::parse($endsAt, 'UTC'),
+                'timing_mode' => TimingMode::Absolute->value,
+                'delivery_mode' => EventFormat::Online->value,
+            ]);
+
+            $ids[] = (string) $event->getKey();
+        }
+
+        $reader = app(EventScheduleReads::class);
+        $read = static fn (array $filters, string $sort = 'time'): array => array_column(
+            $reader->paginatePublicScheduleOccurrences(null, ['matching_event_id' => $ids, ...$filters], 1, 12, $sort)['rows'],
+            'event_id',
+        );
+
+        expect($read(['time_scope' => 'all']))->toBe($ids)
+            ->and($read(['time_scope' => 'past']))->toBe([$ids[1], $ids[0]])
+            ->and($read(['time_scope' => 'upcoming']))->toBe([$ids[2], $ids[3], $ids[4]])
+            ->and($read(['time_scope' => 'all'], 'relevance'))->toBe($ids)
+            ->and($read(['time_scope' => 'all', 'has_end_time' => false]))->toBe([$ids[3]])
+            ->and($read(['time_scope' => 'all', 'starts_on_local_date' => '2026-12-09']))->toBe([$ids[3], $ids[4]])
+            ->and($read(['time_scope' => 'all', 'starts_after' => '2026-12-09']))->toBe([$ids[2], $ids[3], $ids[4]])
+            ->and($read(['time_scope' => 'all', 'starts_before' => '2026-12-08']))->toBe([$ids[0], $ids[1], $ids[2]])
+            ->and($read([
+                'time_scope' => 'all',
+                'timing_mode' => TimingMode::Absolute->value,
+                'starts_time_from' => '23:00',
+                'starts_time_until' => '01:00',
+            ]))->toBe([$ids[1], $ids[2], $ids[3]]);
+
+        request()->headers->set('X-Timezone', 'UTC');
+
+        expect($read(['time_scope' => 'all', 'starts_on_local_date' => '2026-12-08']))->toBe([$ids[0], $ids[1], $ids[2], $ids[3]])
+            ->and($read(['time_scope' => 'upcoming']))->toBe([$ids[2], $ids[3], $ids[4]]);
+    } finally {
+        request()->headers->remove('X-Timezone');
+        $this->travelBack();
+    }
 });
 
 it('ranks direct title matches before related occurrence matches and chronological ties', function (): void {
