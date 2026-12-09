@@ -509,6 +509,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       ILMU360_TEST_REDIS: '1'
       REDIS_CLIENT: phpredis
       REDIS_HOST: 127.0.0.1
@@ -530,6 +531,11 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
 
       - name: Provision PostgreSQL 19 isolated fixture binaries
         if: >-
