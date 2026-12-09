@@ -150,8 +150,6 @@ body.is-loaded .mi-bg-settled {
     --font-heading: 'Fraunces', 'Iowan Old Style', Georgia, serif;
     --font-serif: 'Fraunces', 'Iowan Old Style', Georgia, serif;
     --font-arabic: 'Noto Naskh Arabic', 'Traditional Arabic', serif;
-    --font-heading--font-variation-settings: 'SOFT' 50, 'WONK' 0;
-    --font-serif--font-variation-settings: 'SOFT' 50, 'WONK' 0;
 
     /* Filament compatibility - 'color' is used internally */
     --color-color-50: oklch(0.985 0 0);

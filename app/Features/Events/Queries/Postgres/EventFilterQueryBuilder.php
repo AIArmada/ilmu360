@@ -855,28 +855,35 @@ final readonly class EventFilterQueryBuilder
     /**
      * @param  Builder<Event>  $queryBuilder
      */
+    /**
+     * @param  Builder<Event>  $queryBuilder
+     * @param  'asc'|'desc'  $direction
+     */
+    private function applyParentChronoTail(Builder $queryBuilder, string $eventsTable, string $direction): void
+    {
+        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true);
+
+        if ($direction === 'desc') {
+            $queryBuilder->orderBy($startsAtColumn->nullGuard());
+        }
+
+        $queryBuilder
+            ->orderBy($startsAtColumn, $direction)
+            ->orderBy("{$eventsTable}.title", $direction)
+            ->orderBy("{$eventsTable}.id", $direction);
+    }
+
     private function applyDatabaseOrdering(Builder $queryBuilder, string $sort, ?string $query, string $timeScope = 'upcoming'): void
     {
-        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $queryBuilder->getModel()->getTable(), publicOnly: true);
+        $eventsTable = $queryBuilder->getModel()->getTable();
         $direction = $timeScope === 'past' ? 'desc' : 'asc';
-
-        $applyChronoTail = static function (Builder $queryBuilder) use ($startsAtColumn, $direction): void {
-            if ($direction === 'desc') {
-                $queryBuilder->orderBy($startsAtColumn->nullGuard());
-            }
-
-            $queryBuilder
-                ->orderBy($startsAtColumn, $direction)
-                ->orderBy('events.title', $direction)
-                ->orderBy('events.id', $direction);
-        };
 
         if ($sort === 'relevance' && is_string($query) && $query !== '') {
             $queryBuilder->orderByRaw(
                 'CASE WHEN events.title ILIKE ? THEN 1 ELSE 2 END',
                 ["%{$query}%"],
             );
-            $applyChronoTail($queryBuilder);
+            $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
 
             return;
         }
@@ -885,12 +892,12 @@ final readonly class EventFilterQueryBuilder
             $queryBuilder
                 ->withCount('savedBy')
                 ->orderByDesc('saved_by_count');
-            $applyChronoTail($queryBuilder);
+            $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
 
             return;
         }
 
-        $applyChronoTail($queryBuilder);
+        $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
     }
 
     /** @param array<string, mixed> $filters */
@@ -1017,17 +1024,9 @@ final readonly class EventFilterQueryBuilder
 
         $direction = $timeScope === 'past' ? 'desc' : 'asc';
 
-        $startsAtColumn = PrimaryOccurrenceSql::forColumn('starts_at', $eventsTable, publicOnly: true);
+        $this->applyParentChronoTail($queryBuilder, $eventsTable, $direction);
 
-        if ($direction === 'desc') {
-            $queryBuilder->orderBy($startsAtColumn->nullGuard());
-        }
-
-        return $queryBuilder
-            ->orderBy($startsAtColumn, $direction)
-            ->orderBy("{$eventsTable}.title", $direction)
-            ->orderBy("{$eventsTable}.id", $direction)
-            ->paginate($perPage, page: $page);
+        return $queryBuilder->paginate($perPage, page: $page);
     }
 
     public function applyOccurrenceNearby(QueryBuilder $query, float $latitude, float $longitude, int $radiusKm): void

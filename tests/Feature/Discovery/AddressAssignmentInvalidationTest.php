@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Addressing\Contracts\AddressAssignmentWriter;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
+use AIArmada\Addressing\Features\AddressLifecycle\Models\AddressAreaAssignment;
 use AIArmada\Addressing\Features\Geography\Api\GeographyReferenceMaintenance;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Venue;
@@ -148,4 +149,36 @@ it('bumps all directory generations when geography references are cleared', func
         ->and($after['venue'])->not->toBe($initial['venue'])
         ->and($after['person'])->not->toBe($initial['person'])
         ->and($after['schedule'])->not->toBe($initial['schedule']);
+});
+
+it('bumps generation when the assignment primary flag flips through the writer', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+
+    $country = ensureTestMalaysiaCountry();
+    $geography = createTestPackageGeography('Selangor', 'Petaling', 'Petaling Jaya', country: $country);
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $address = syncPrimaryAddressForTest($institution, [
+        'country_id' => (string) $country->getKey(),
+        'state_id' => (string) $geography['state']->getKey(),
+        'line1' => '4 Jalan Uji',
+    ]);
+
+    $writer = app(AddressAssignmentWriter::class);
+    $writer->execute((string) $address->getKey(), [
+        'administrative_district' => (string) $geography['district']->getKey(),
+    ]);
+
+    AddressAreaAssignment::query()
+        ->where('address_id', $address->getKey())
+        ->firstOrFail()
+        ->update(['is_primary' => false]);
+
+    $initial = assignmentInvalidationGenerations();
+
+    $writer->execute((string) $address->getKey(), [
+        'administrative_district' => (string) $geography['district']->getKey(),
+    ]);
+
+    expect(assignmentInvalidationGenerations()['institution'])->not->toBe($initial['institution']);
 });

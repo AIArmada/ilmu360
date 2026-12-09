@@ -27,10 +27,11 @@ final readonly class SearchCircuitBreaker
     public function recordFailure(): void
     {
         $store = $this->store();
-        $failures = $store->get(self::FAILURES_KEY);
-        $count = (is_int($failures) ? $failures : 0) + 1;
+        $count = $store->increment(self::FAILURES_KEY);
 
-        $store->put(self::FAILURES_KEY, $count, $this->windowSeconds());
+        if ($count === 1) {
+            $store->put(self::FAILURES_KEY, 1, $this->windowSeconds());
+        }
 
         if ($count >= $this->failureThreshold()) {
             $store->put(self::OPENED_AT_KEY, now()->timestamp, $this->cooldownSeconds());

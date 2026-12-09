@@ -27,13 +27,15 @@ final readonly class SyncEventLocationsAction implements EventLocations
     /** @param list<string> $spaceIds */
     public function sync(string $eventId, ?string $venueId = null, array $spaceIds = []): void
     {
-        $before = $this->locationSnapshot($eventId);
+        DB::transaction(function () use ($eventId, $venueId, $spaceIds): void {
+            $before = $this->locationSnapshot($eventId);
 
-        $this->writer->sync($eventId, $venueId, $spaceIds);
+            $this->writer->sync($eventId, $venueId, $spaceIds);
 
-        if ($this->locationSnapshot($eventId) !== $before) {
-            $this->listings->bustMajlisListing();
-        }
+            if ($this->locationSnapshot($eventId) !== $before) {
+                $this->listings->bustMajlisListing();
+            }
+        });
     }
 
     public function syncSelectedPrimaryLocation(Event $event): void

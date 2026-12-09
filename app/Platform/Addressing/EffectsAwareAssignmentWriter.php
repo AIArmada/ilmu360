@@ -52,11 +52,12 @@ final readonly class EffectsAwareAssignmentWriter implements AddressAssignmentWr
     {
         $assignmentClass = ModelResolver::areaAssignmentClass();
 
-        $current = $assignmentClass::query()
-            ->where('address_id', $addressId)
-            ->pluck('address_area_id', 'role')
-            ->map(static fn (mixed $areaId): string => (string) $areaId)
-            ->all();
+        $current = [];
+
+        foreach ($assignmentClass::query()->where('address_id', $addressId)->get(['role', 'address_area_id', 'is_primary']) as $assignment) {
+            $current[(string) $assignment->getAttribute('role')] = (string) $assignment->getAttribute('address_area_id')
+                .':'.($assignment->getAttribute('is_primary') ? '1' : '0');
+        }
 
         ksort($current);
 
