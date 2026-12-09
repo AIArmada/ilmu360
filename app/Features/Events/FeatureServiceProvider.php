@@ -154,6 +154,7 @@ use App\Features\Events\EntryPoints\Sitemap\EventSitemapUrls;
 use App\Features\Events\EntryPoints\Ui\EventJsonLd;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
+use App\Features\Events\Models\EventKeyPersonPivot;
 use App\Features\Events\Models\EventSubmission;
 use App\Features\Events\Models\MediaLink;
 use App\Features\Events\Models\Series;
@@ -448,6 +449,7 @@ class FeatureServiceProvider extends FeatureModule
         Event::observe(EventObserver::class);
         EventTerm::observe(EventTermObserver::class);
         EventKeyPerson::observe(EventKeyPersonObserver::class);
+        EventKeyPersonPivot::observe(EventKeyPersonObserver::class);
         EventInvolvement::observe(EventKeyPersonObserver::class);
         EventSession::observe(EventSessionObserver::class);
         EventOccurrence::observe(EventOccurrenceObserver::class);
