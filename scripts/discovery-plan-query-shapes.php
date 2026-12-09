@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+function summarizeDiscoveryQueryShapes(array $queries, array $attempted): array
+{
+    $shapes = [];
+
+    foreach ($queries as $query) {
+        $sql = $query['query'];
+        $shapes[$sql] ??= ['sql' => $sql, 'calls' => 0, 'total_ms' => 0.0, 'max_bindings' => 0];
+        $shapes[$sql]['calls']++;
+        $shapes[$sql]['total_ms'] += (float) $query['time'];
+        $shapes[$sql]['max_bindings'] = max($shapes[$sql]['max_bindings'], count($query['bindings']));
+    }
+
+    $uncompleted = [];
+
+    foreach ($attempted as $sql => $attempt) {
+        $completed = $shapes[$sql]['calls'] ?? 0;
+
+        if ($completed < $attempt['calls']) {
+            $uncompleted[$sql] = $completed;
+        }
+    }
+
+    $ranked = array_values($shapes);
+    usort($ranked, static fn (array $a, array $b): int => $b['calls'] <=> $a['calls'] ?: $b['total_ms'] <=> $a['total_ms']);
+
+    return ['shapes' => $ranked, 'uncompleted' => $uncompleted];
+}

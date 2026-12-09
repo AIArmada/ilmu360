@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 
+require __DIR__.'/discovery-plan-query-shapes.php';
+
 if (getenv('GITHUB_ACTIONS') !== 'true'
     || getenv('APP_ENV') !== 'testing'
     || getenv('DB_DATABASE') !== 'ilmu360_discovery_benchmark'
@@ -61,8 +63,9 @@ if ($identity->name !== 'ilmu360_discovery_benchmark' || intdiv((int) $identity-
 $isDomainSelect = static fn (string $sql): bool => preg_match('/^\s*(select|with)\b/i', $sql) === 1
     && preg_match('/\b(events|event_occurrences|event_sessions|institutions|persons|references|venues|addresses|event_references|event_involvements)\b/i', $sql) === 1;
 $attempted = [];
-$connection->beforeExecuting(static function (string $sql, array $bindings) use ($isDomainSelect, &$attempted, $output): void {
-    if (! $isDomainSelect($sql)) {
+$capturing = true;
+$connection->beforeExecuting(static function (string $sql, array $bindings) use ($isDomainSelect, &$attempted, &$capturing, $output): void {
+    if (! $capturing || ! $isDomainSelect($sql)) {
         return;
     }
 
@@ -81,6 +84,7 @@ $connection->enableQueryLog();
 $started = hrtime(true);
 $response = $kernel->handle($request);
 $elapsed = (hrtime(true) - $started) / 1_000_000;
+$capturing = false;
 $queries = $connection->getQueryLog();
 $connection->disableQueryLog();
 $kernel->terminate($request, $response);
@@ -88,15 +92,8 @@ $kernel->terminate($request, $response);
 $selects = array_values(array_filter($queries, static fn (array $query): bool => $isDomainSelect($query['query'])));
 usort($selects, static fn (array $a, array $b): int => $b['time'] <=> $a['time']);
 
-$queryShapes = [];
-foreach ($queries as $query) {
-    $shape = $query['query'];
-    $queryShapes[$shape] ??= ['sql' => $shape, 'calls' => 0, 'total_ms' => 0.0, 'max_bindings' => 0];
-    $queryShapes[$shape]['calls']++;
-    $queryShapes[$shape]['total_ms'] += (float) $query['time'];
-    $queryShapes[$shape]['max_bindings'] = max($queryShapes[$shape]['max_bindings'], count($query['bindings']));
-}
-usort($queryShapes, static fn (array $a, array $b): int => $b['calls'] <=> $a['calls'] ?: $b['total_ms'] <=> $a['total_ms']);
+$querySummary = summarizeDiscoveryQueryShapes($queries, $attempted);
+$queryShapes = $querySummary['shapes'];
 
 $report = [
     'scenario' => $scenario,
@@ -115,12 +112,8 @@ $seen = [];
 $failed = $response->getStatusCode() !== 200 || $selects === [];
 $report['uncompleted_queries'] = [];
 
-foreach ($attempted as $sql => $attempt) {
-    $completed = $queryShapes[$sql]['calls'] ?? 0;
-    if ($completed >= $attempt['calls']) {
-        continue;
-    }
-
+foreach ($querySummary['uncompleted'] as $sql => $completed) {
+    $attempt = $attempted[$sql];
     $failed = true;
     $entry = ['sql' => $sql, 'attempted' => $attempt['calls'], 'completed' => $completed,
         'error' => 'Domain SELECT did not complete; estimated plan only'];
