@@ -223,8 +223,10 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
             $this->applyOverlap($query, 'ev.language_codes', $languageCodes);
         }
 
-        if (! empty($filters['event_format']) && is_string($filters['event_format'])) {
-            $query->where('event_occurrence_discovery.delivery_mode', $filters['event_format']);
+        $eventFormats = $this->stringList($filters['event_format'] ?? null);
+
+        if ($eventFormats !== []) {
+            $query->whereIn('event_occurrence_discovery.delivery_mode', $eventFormats);
         }
 
         $this->applyTaxonomy($query, $filters);
@@ -751,7 +753,10 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
     private function stringList(mixed $value): array
     {
         return array_values(array_filter(
-            $this->arrayFilter($value),
+            array_map(
+                static fn (mixed $candidate): mixed => $candidate instanceof \BackedEnum ? $candidate->value : $candidate,
+                $this->arrayFilter($value),
+            ),
             static fn (mixed $candidate): bool => is_string($candidate) && $candidate !== '',
         ));
     }
