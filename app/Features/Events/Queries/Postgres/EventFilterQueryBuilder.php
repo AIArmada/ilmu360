@@ -751,35 +751,37 @@ final readonly class EventFilterQueryBuilder
                 ->whereIn('visibility', Event::PUBLIC_SCHEDULE_VISIBILITIES);
         });
 
-        $matchingScheduleParents = $occurrences->select('event_id')->toBase()
+        $matchingParents = Event::query();
+        $this->applyTitleSearch($matchingParents, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
+
+        $candidates = $matchingParents->select('events.id')->toBase()
+            ->unionAll($occurrences->select('event_id')->toBase())
             ->unionAll($sessions->select('event_id')->toBase());
-        $occurrenceIds = new PublicSearchIdsSql($matchingScheduleParents->toSql(), $matchingScheduleParents->getBindings());
 
-        $queryBuilder->where(function (Builder $nestedQuery) use ($normalizedSearch, $collapsedWildcardSearch, $searchTokens, $occurrenceIds, $personIds, $institutionIds, $referenceIds, $includePersons): void {
-            $this->applyTitleSearch($nestedQuery, $normalizedSearch, $collapsedWildcardSearch, $searchTokens);
-            $nestedQuery->whereRaw(new PublicSearchIdPredicate('events.id', $occurrenceIds), $occurrenceIds->bindings, 'or');
+        if ($institutionIds instanceof PublicSearchIdsSql) {
+            $institutions = Event::query()->select('events.id')
+                ->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings);
+            $candidates->unionAll($institutions->toBase());
+        }
 
-            if ($institutionIds instanceof PublicSearchIdsSql) {
-                $nestedQuery->whereRaw(new PublicSearchIdPredicate('events.institution_id', $institutionIds), $institutionIds->bindings, 'or');
-            }
+        if ($includePersons) {
+            $people = Relation::noConstraints(static fn () => (new Event)->keyPeople())->getQuery();
+            $this->constrainPublicKeyPeople($people);
+            $this->applyKeyPersonNameSearch($people, $normalizedSearch, $personIds);
 
-            if ($includePersons) {
-                $people = Relation::noConstraints(static fn () => (new Event)->keyPeople())->getQuery();
-                $this->constrainPublicKeyPeople($people);
-                $this->applyKeyPersonNameSearch($people, $normalizedSearch, $personIds);
+            $candidates->unionAll($people->reorder()->select('event_involvements.event_id')->toBase());
+        }
 
-                $nestedQuery->getQuery()->orWhereIn('events.id', $people->reorder()->select('event_involvements.event_id')->toBase());
-            }
+        if ($referenceIds instanceof PublicSearchIdsSql) {
+            $relation = Relation::noConstraints(static fn () => (new Event)->references());
+            $references = $relation->getQuery();
+            $this->publicReferenceConstraint->apply($references)
+                ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
 
-            if ($referenceIds instanceof PublicSearchIdsSql) {
-                $relation = Relation::noConstraints(static fn () => (new Event)->references());
-                $references = $relation->getQuery();
-                $this->publicReferenceConstraint->apply($references)
-                    ->whereRaw(new PublicSearchIdPredicate('references.id', $referenceIds), $referenceIds->bindings);
+            $candidates->unionAll($references->reorder()->select($relation->getQualifiedForeignPivotKeyName())->toBase());
+        }
 
-                $nestedQuery->getQuery()->orWhereIn('events.id', $references->reorder()->select($relation->getQualifiedForeignPivotKeyName())->toBase());
-            }
-        });
+        $queryBuilder->getQuery()->whereIn('events.id', $candidates);
     }
 
     /**
@@ -1143,20 +1145,23 @@ final readonly class EventFilterQueryBuilder
         $matchingPrimaryEvents = (clone $selectedWithVenue)
             ->whereHas('venue', static fn (Builder $venueQuery): Builder => $venueQuery->whereIn("{$venueTable}.id", clone $venueIds));
 
-        $queryBuilder->where(function (Builder $locationQuery) use ($venueIds, $institutionIds, $selectedWithVenue, $matchingPrimaryEvents): void {
-            $locationQuery->getQuery()->whereIn('events.default_venue_id', $venueIds);
-            $locationQuery
-                ->orWhere(function (Builder $eventLocationQuery) use ($matchingPrimaryEvents): void {
-                    $eventLocationQuery->whereNull('events.default_venue_id');
-                    $eventLocationQuery->getQuery()->whereIn('events.id', $matchingPrimaryEvents->toBase());
-                })
-                ->orWhere(function (Builder $institutionQuery) use ($institutionIds, $selectedWithVenue): void {
-                    $institutionQuery->whereNull('events.default_venue_id');
-                    $institutionQuery->getQuery()
-                        ->whereNotIn('events.id', $selectedWithVenue->toBase())
-                        ->whereIn('events.institution_id', $institutionIds);
-                });
-        });
+        $defaultEvents = Event::query()->select('events.id');
+        $defaultEvents->getQuery()->whereIn('events.default_venue_id', $venueIds);
+
+        $primaryEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
+        $primaryEvents->getQuery()->whereIn('events.id', $matchingPrimaryEvents->toBase());
+
+        $institutionEvents = Event::query()->select('events.id')->whereNull('events.default_venue_id');
+        $institutionEvents->getQuery()
+            ->whereIn('events.institution_id', $institutionIds)
+            ->whereNotExists($connection->query()
+                ->fromSub($selectedWithVenue->toBase(), 'selected_venue_events')
+                ->selectRaw('1')
+                ->whereColumn('selected_venue_events.event_id', 'events.id'));
+
+        $queryBuilder->getQuery()->whereIn('events.id', $defaultEvents->toBase()
+            ->unionAll($primaryEvents->toBase())
+            ->unionAll($institutionEvents->toBase()));
     }
 
     /**

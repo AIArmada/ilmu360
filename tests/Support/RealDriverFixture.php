@@ -818,14 +818,15 @@ final class RealDriverFixture
 
     private static function rootDirectory(): string
     {
-        $root = base_path('storage/framework/testing/real-driver-pg19');
+        $testingDirectory = dirname(__DIR__, 2).'/storage/framework/testing';
+        $root = $testingDirectory.'/real-driver-pg19';
         if (is_link($root)) {
             throw new RuntimeException("Real-driver root [{$root}] must not be a symbolic link.");
         }
 
         self::ensureDirectory($root);
         $realRoot = realpath($root);
-        $testingRoot = realpath(base_path('storage/framework/testing'));
+        $testingRoot = realpath($testingDirectory);
         if ($realRoot === false || $testingRoot === false || ! str_starts_with($realRoot, $testingRoot.DIRECTORY_SEPARATOR)) {
             throw new RuntimeException("Real-driver root [{$root}] must remain under storage/framework/testing.");
         }
@@ -952,7 +953,7 @@ final class RealDriverFixture
     /** @param list<string> $command */
     private static function runProcess(array $command, float $timeout = 45): Process
     {
-        $process = new Process($command, base_path(), timeout: $timeout);
+        $process = new Process($command, dirname(__DIR__, 2), timeout: $timeout);
         $process->run();
         if (! $process->isSuccessful()) {
             throw new RuntimeException(

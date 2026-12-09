@@ -1000,5 +1000,7 @@ it('paginates overlapping parent occurrence and session matches without sorting 
         ->and($page['rows'][0]['occurrence_id'])->toBe((string) $first->getKey())
         ->and($next['rows'][0]['occurrence_id'])->toBe((string) $second->getKey())
         ->and($queries)->toContain('inner join (select "events"."id"')
+        ->and($queries)->toContain('"events"."id" in ((select "events"."id"')
+        ->and($queries)->toContain('union all (select "event_id" from "event_occurrences"')
         ->not->toContain('select distinct "events"."id"');
 });

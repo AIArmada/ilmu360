@@ -336,7 +336,7 @@ it('matches independent public person and reference candidate sets without corre
 
     expect($query->pluck('events.id')->all())
         ->toEqualCanonicalizing([$speakerEvent->getKey(), $bookEvent->getKey()])
-        ->and($query->toSql())->toContain('"events"."id" in (select "event_involvements"."event_id"')
+        ->and($query->toSql())->toContain('union all (select "event_involvements"."event_id"')
         ->and($query->toSql())->not->toContain('"events"."id" = "event_references"."event_id"');
 
     $person->update(['status' => 'rejected']);
