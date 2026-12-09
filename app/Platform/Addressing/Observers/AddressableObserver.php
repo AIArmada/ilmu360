@@ -17,6 +17,15 @@ class AddressableObserver
         $this->dispatchChanges($addressable);
     }
 
+    public function updated(Addressable $addressable): void
+    {
+        if (! $addressable->wasChanged(['type', 'is_primary', 'valid_from', 'valid_until', 'address_id', 'addressable_type', 'addressable_id'])) {
+            return;
+        }
+
+        $this->dispatchChanges($addressable);
+    }
+
     public function deleted(Addressable $addressable): void
     {
         $this->dispatchChanges($addressable, deleted: true);
