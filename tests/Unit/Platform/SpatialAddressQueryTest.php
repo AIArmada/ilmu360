@@ -331,6 +331,8 @@ it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries 
 });
 
 it('requires PostGIS for polygon boundaries and rejects malformed WKT before querying', function (): void {
+    config()->set('addressing.features.spatial.postgis', false);
+
     $spatial = new SpatialAddressQuery;
     $wkt = 'POLYGON((101.5 3.0, 101.8 3.0, 101.8 3.3, 101.5 3.3, 101.5 3.0))';
 
