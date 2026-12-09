@@ -14,6 +14,7 @@ use App\Features\Discovery\Api\SearchFilterLabels;
 use App\Features\Discovery\Api\SearchFilterNormalizer;
 use App\Features\Discovery\Api\SearchFilterRules;
 use App\Features\Discovery\Contributors\FrontendManifestContributor;
+use App\Features\Discovery\EntryPoints\Console\BackfillDiscoveryProjectionsCommand;
 use App\Features\Discovery\EntryPoints\Console\ProcessDiscoveryProjectionOutboxCommand;
 use App\Features\Discovery\EntryPoints\Mcp\Tools\MemberFindEventInstitutionsTool;
 use App\Features\Discovery\EntryPoints\Mcp\Tools\MemberFindEventSpeakersTool;
@@ -59,7 +60,7 @@ class FeatureServiceProvider extends FeatureModule
     {
         parent::boot();
 
-        $this->commands([ProcessDiscoveryProjectionOutboxCommand::class]);
+        $this->commands([ProcessDiscoveryProjectionOutboxCommand::class, BackfillDiscoveryProjectionsCommand::class]);
 
         $this->app->make(FrontendFormContractRegistry::class)->register(FrontendManifestContributor::class);
 

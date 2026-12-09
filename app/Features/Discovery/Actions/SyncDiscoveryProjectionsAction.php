@@ -33,6 +33,29 @@ final readonly class SyncDiscoveryProjectionsAction
      */
     private const array PUBLIC_VISIBILITIES = ['public', 'unlisted'];
 
+    /**
+     * @return array{processed: int, last_id: ?string}
+     */
+    public function backfillChunk(int $limit, ?string $afterId = null): array
+    {
+        $query = DB::table($this->eventsTable())->select('id')->orderBy('id');
+
+        if ($afterId !== null) {
+            $query->where('id', '>', $afterId);
+        }
+
+        $ids = $query->limit(max(1, $limit))->pluck('id')->map(static fn (mixed $id): string => (string) $id);
+
+        foreach ($ids as $id) {
+            $this->handle($id);
+        }
+
+        return [
+            'processed' => $ids->count(),
+            'last_id' => $ids->isEmpty() ? $afterId : $ids->last(),
+        ];
+    }
+
     public function sourceRevision(string $eventId): int
     {
         $event = DB::table($this->eventsTable())->where('id', $eventId)->first(['updated_at']);
@@ -197,7 +220,7 @@ final readonly class SyncDiscoveryProjectionsAction
             'country_id' => $geoAddress?->country_id,
             'state_id' => $geoAddress?->state_id,
             'city_id' => $geoAddress?->city_id,
-            'area_assignments' => $geoAddress !== null ? $this->areaAssignmentsFor((string) $geoAddress->id) : null,
+            'area_assignments' => $geoAddress instanceof stdClass ? $this->areaAssignmentsFor((string) $geoAddress->id) : null,
             'revision' => max($eventRevision, $this->revisionOf($occurrence->updated_at ?? null)),
         ];
     }
