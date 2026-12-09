@@ -4,9 +4,12 @@ use App\Features\Events\Api\Data\EventScheduleCard;
 use App\Features\Events\Api\EventPageSchedule;
 use App\Features\Places\Models\Venue;
 use Illuminate\Support\Collection;
+use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-new class extends Component
+new
+    #[Layout('layouts.public')]
+    class extends Component
 {
     private ?array $eventPageDataCache = null;
 

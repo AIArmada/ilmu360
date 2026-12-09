@@ -6,7 +6,7 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 class Show extends Component
 {
     public function render(): View

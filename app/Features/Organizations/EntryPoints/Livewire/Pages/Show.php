@@ -19,7 +19,7 @@ use Livewire\Component;
  * Only active, public organizations resolve here, and only verified donation
  * channels render, matching the public organization API payload.
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 #[Title('Organization profile')]
 final class Show extends Component
 {

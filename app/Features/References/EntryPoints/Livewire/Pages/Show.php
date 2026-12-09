@@ -19,7 +19,7 @@ use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 class Show extends Component
 {
     public Reference $reference;

@@ -13,7 +13,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 
 new
-    #[Layout('layouts.app')]
+    #[Layout('layouts.public')]
     #[Title('Siri')]
     class extends Component
     {

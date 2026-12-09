@@ -37,7 +37,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 class Show extends Component
 {
     use JoinsHierarchyAreaName;

@@ -27,7 +27,7 @@ use Livewire\Attributes\Title;
  * contributes the date selection, the date-scoped URL and the date-scoped
  * share tracking.
  */
-#[Layout('layouts.app')]
+#[Layout('layouts.public')]
 #[Title('Maklumat Majlis')]
 class Occurrence extends Show
 {
