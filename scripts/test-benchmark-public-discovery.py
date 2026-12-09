@@ -16,6 +16,9 @@ summary_spec.loader.exec_module(summary)
 profile_spec = importlib.util.spec_from_file_location("profile", pathlib.Path(__file__).with_name("benchmark-discovery-cache-profile.py"))
 profile = importlib.util.module_from_spec(profile_spec)
 profile_spec.loader.exec_module(profile)
+inventory_spec = importlib.util.spec_from_file_location("writer_inventory", pathlib.Path(__file__).with_name("inventory-discovery-writers.py"))
+writer_inventory = importlib.util.module_from_spec(inventory_spec)
+inventory_spec.loader.exec_module(writer_inventory)
 
 
 class BenchmarkTest(unittest.TestCase):
@@ -142,6 +145,46 @@ class CacheProfileTest(unittest.TestCase):
         result = profile.compare_profiles({"cold": [sample], "warm": []}, ["sample"], 1)
         self.assertFalse(result["accepted"])
         self.assertEqual(len(result["errors"]), 2)
+
+
+
+class WriterInventoryTest(unittest.TestCase):
+    def test_platform_observers_shared_writers_and_cross_feature_calls_are_inventory_candidates(self):
+        files = {
+            "app/Features/Events/feature.json": json.dumps({
+                "owns": {"table:events": ["App\\Features\\Events\\Actions\\SaveEventAction"]},
+            }),
+            "app/Features/Events/Actions/SaveEventAction.php": "<?php\n$model->save();",
+            "app/Platform/Addressing/Observers/AddressableObserver.php": "<?php\n$effects->apply();",
+            "app/Platform/Directory/EntityRelationSync.php": "<?php\napp(SavePrimaryAddressAction::class)->save();",
+            "app/Features/Unrelated/Jobs/Dispatch.php": "<?php\napp(SaveEventAction::class)->handle();",
+            "database/seeders/FixtureSeeder.php": "<?php\n$model->create([]);",
+            "resources/views/entry.blade.php": "<?php app(SavePrimaryAddressAction::class)->clear();",
+            "tests/Feature/Test.php": "<?php app(SaveEventAction::class)->handle();",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for path, content in files.items():
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content)
+            with patch.object(writer_inventory, "git", side_effect=lambda root, *args:
+                              "\n".join(files) if args == ("ls-files",) else "fixture"):
+                report = writer_inventory.inventory(root, external_writer_classes=[
+                    "AIArmada\\Addressing\\Features\\AddressLifecycle\\Actions\\SavePrimaryAddressAction",
+                ])
+        candidates = {row["source"] for row in report["additional_source_candidates"]}
+        self.assertIn("app/Platform/Addressing/Observers/AddressableObserver.php", candidates)
+        self.assertIn("app/Platform/Directory/EntityRelationSync.php", candidates)
+        self.assertIn("database/seeders/FixtureSeeder.php", candidates)
+        references = {row["source"]: row["references"] for row in report["declared_writer_reference_candidates"]}
+        self.assertEqual(references["app/Features/Unrelated/Jobs/Dispatch.php"], [
+            {"line": 2, "classes": ["SaveEventAction"]},
+        ])
+        self.assertEqual(references["resources/views/entry.blade.php"], [
+            {"line": 1, "classes": ["SavePrimaryAddressAction"]},
+        ])
+        self.assertNotIn("tests/Feature/Test.php", references)
 
 
 if __name__ == "__main__":
