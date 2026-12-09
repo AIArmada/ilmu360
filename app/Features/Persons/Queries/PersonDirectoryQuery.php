@@ -65,7 +65,6 @@ final readonly class PersonDirectoryQuery
                 $query = $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds);
 
                 return DirectoryPageQuery::recordResult(
-
                     $this->attachUpcomingEventCountsToPaginator(
                         DirectoryRotation::paginateWithContinuation(
                             $query, 'persons.id', DirectoryRotation::continuationSeed($directorySeed), $page,
@@ -73,16 +72,12 @@ final readonly class PersonDirectoryQuery
                             liveUpcomingClock: $upcomingOnly,
                         )['paginator']->appends($paginationMeta['query']),
                     ),
-
                     'penceramah',
-
                     $started,
-
                 );
             }
 
             return DirectoryPageQuery::recordResult(
-
                 $this->attachUpcomingEventCountsToPaginator(
                     $this->paginateQuery(
                         $this->applySort(
@@ -94,11 +89,8 @@ final readonly class PersonDirectoryQuery
                         $perPage,
                     ),
                 ),
-
                 'penceramah',
-
                 $started,
-
             );
         }
 
@@ -127,7 +119,6 @@ final readonly class PersonDirectoryQuery
         }
 
         return DirectoryPageQuery::recordResult(
-
             $this->fuzzySearch(
                 $normalizedSearch,
                 $sort,
@@ -143,11 +134,8 @@ final readonly class PersonDirectoryQuery
                 $requestUrl,
                 $perPage,
             ),
-
             'penceramah',
-
             $started,
-
         );
     }
 

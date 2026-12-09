@@ -59,6 +59,9 @@ it('recalls the approved partial speaker and institution names in PostgreSQL', f
     app(PersonSearchService::class)->syncPersonRecord($speaker);
     $institution = Institution::factory()->create(['name' => 'Masjid Seksyen 7', 'status' => 'verified']);
 
+    config()->set('discovery.performance_logging', true);
+    Log::spy();
+
     $people = app(PersonSearchService::class)->applyPublicSearch(Person::query()->active(), 'ust azhar')->pluck('persons.id')->all();
     $page = app(InstitutionDirectoryQuery::class)->paginate(
         search: 'masjid seksyen 7',
@@ -71,6 +74,19 @@ it('recalls the approved partial speaker and institution names in PostgreSQL', f
 
     expect($people)->toContain((string) $speaker->getKey())
         ->and(collect($page->items())->pluck('id')->all())->toContain((string) $institution->getKey());
+
+    Log::shouldHaveReceived('info')->with(
+        'Discovery directory result',
+        Mockery::on(static fn (array $context): bool => isset($context['result_ms'])
+            && is_numeric($context['result_ms'])
+            && $context['result_ms'] >= 0
+            && array_diff_key($context, ['result_ms' => true]) === [
+                'surface' => 'institusi',
+                'total' => $page->total(),
+                'card_count' => count($page->items()),
+                'zero_results' => false,
+            ]),
+    )->once();
 });
 
 it('recalls transliterated book titles and misspelled venues through their directory readers', function (): void {
