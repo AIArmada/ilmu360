@@ -56,5 +56,8 @@ return [
         'result_limit' => 250,
         'fuzzy_candidate_limit' => 1500,
         'pg_trgm_threshold' => 0.25,
+        'circuit_failure_threshold' => (int) env('DISCOVERY_SEARCH_CIRCUIT_FAILURE_THRESHOLD', 3),
+        'circuit_cooldown_seconds' => (int) env('DISCOVERY_SEARCH_CIRCUIT_COOLDOWN_SECONDS', 120),
+        'circuit_window_seconds' => (int) env('DISCOVERY_SEARCH_CIRCUIT_WINDOW_SECONDS', 300),
     ],
 ];

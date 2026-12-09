@@ -21,6 +21,7 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
     public function __construct(
         private SearchHealthProbe $healthProbe,
         private DiscoveryCache $cache,
+        private SearchCircuitBreaker $breaker,
     ) {}
 
     public function isAvailable(): bool
@@ -34,7 +35,8 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
             $version = $this->cache->existingVersion(self::VERSION_KEY);
 
             return $version !== null
-                && $store->get(self::CACHE_KEY.':'.$version) === true;
+                && $store->get(self::CACHE_KEY.':'.$version) === true
+                && ! $this->breaker->isOpen();
         } catch (Throwable) {
             return false;
         }
@@ -51,7 +53,7 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
                 self::VERSION_KEY,
                 self::CACHE_KEY,
                 max(1, (int) config('discovery.cache.ttls.health_check', 45)),
-                fn (): bool => $this->probeHealth(),
+                fn (): bool => $this->probeAndRecord(),
             );
         } catch (Throwable) {
             return false;
@@ -79,6 +81,19 @@ final readonly class CachedSearchHealthCheck implements SearchHealthCheck
         return is_string($store) && $store !== ''
             ? Cache::store($store)
             : Cache::store();
+    }
+
+    private function probeAndRecord(): bool
+    {
+        $healthy = $this->probeHealth();
+
+        if ($healthy) {
+            $this->breaker->recordSuccess();
+        } else {
+            $this->breaker->recordFailure();
+        }
+
+        return $healthy;
     }
 
     private function probeHealth(): bool
