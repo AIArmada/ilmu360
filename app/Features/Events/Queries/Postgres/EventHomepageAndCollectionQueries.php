@@ -1847,7 +1847,6 @@ final readonly class EventHomepageAndCollectionQueries
         /** @var EloquentCollection<int, Event> $limitedEvents */
         $limitedEvents = (clone $query)
             ->select('events.*')
-            ->addSelect(DB::raw('COUNT(*) OVER () AS __total_count'))
             ->take($perPage + 1)
             ->get();
 
@@ -1861,7 +1860,9 @@ final readonly class EventHomepageAndCollectionQueries
             'items' => array_values($visibleEvents
                 ->map(fn (Event $event): array => $this->eventListPayloads->forEvent($event)->toArray())
                 ->all()),
-            'total' => (int) ($limitedEvents->first()?->getAttribute('__total_count') ?? 0),
+            'total' => $limitedEvents->count() > $perPage
+                ? (clone $query)->reorder()->count()
+                : $limitedEvents->count(),
         ];
     }
 
