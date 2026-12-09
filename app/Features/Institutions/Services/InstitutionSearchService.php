@@ -13,6 +13,7 @@ use App\Platform\Search\DiscoveryPerformance;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -267,15 +268,21 @@ class InstitutionSearchService implements \App\Features\Institutions\Api\Institu
      */
     public function applyPublicFuzzySearch(Builder $query, string $normalizedSearch): Builder
     {
+        $aliasScores = DB::table('institution_names')
+            ->select('institution_id')
+            ->selectRaw('max(strict_word_similarity(?, lower(full_name))) as alias_score', [$normalizedSearch])
+            ->groupBy('institution_id');
+
         return $query
             ->reorder()
+            ->leftJoinSub($aliasScores, 'institution_alias_scores', 'institution_alias_scores.institution_id', '=', 'institutions.id')
             ->whereRaw(
-                'greatest(strict_word_similarity(?, lower(institutions.name)), (select max(strict_word_similarity(?, lower(institution_names.full_name))) from institution_names where institution_names.institution_id = institutions.id)) >= ?',
-                [$normalizedSearch, $normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
+                'greatest(strict_word_similarity(?, lower(institutions.name)), coalesce(institution_alias_scores.alias_score, 0)) >= ?',
+                [$normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
             )
             ->orderByRaw(
-                'greatest(strict_word_similarity(?, lower(institutions.name)), (select max(strict_word_similarity(?, lower(institution_names.full_name))) from institution_names where institution_names.institution_id = institutions.id)) desc',
-                [$normalizedSearch, $normalizedSearch],
+                'greatest(strict_word_similarity(?, lower(institutions.name)), coalesce(institution_alias_scores.alias_score, 0)) desc',
+                [$normalizedSearch],
             )
             ->orderByRaw('case when lower(institutions.name) = ? then 0 else 1 end', [$normalizedSearch])
             ->orderByRaw("length(coalesce(institutions.name, ''))")
