@@ -575,7 +575,7 @@ final readonly class ProjectionScheduleReaderService implements ProjectionSchedu
             );
         }
 
-        if ($prayerTimes !== []) {
+        if ($prayerTimes !== [] && $timingMode !== TimingMode::Absolute->value) {
             $conditions = [];
             $bindings = [];
 
