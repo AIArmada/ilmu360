@@ -190,6 +190,10 @@ jobs:
           }, indent=2) + "\n")
           PY
 
+      - name: Install Chromium for reference mobile UX measurement
+        if: env.DISCOVERY_PROFILE_ONLY == 'true' && (matrix.tier == 'baseline' || matrix.tier == 'growth')
+        run: npx playwright install --with-deps chromium
+
       - name: Capture pinned discovery writer ownership and source candidates
         if: matrix.tier == 'baseline'
         run: |
@@ -251,7 +255,7 @@ jobs:
                   "frankenphp": subprocess.check_output(["./frankenphp", "version"], text=True),
                   "frankenphp_sha256": subprocess.check_output(["sha256sum", "frankenphp"], text=True).split()[0],
                   "cache": "isolated Redis payloads; baseline uses existing generation behavior; candidate PostgreSQL generations",
-                  "workload": "14 HTTP scenarios per round, four client workers, one concurrent two-transition canonical person-status batch every third round; first pass read-only and not guaranteed cold"
+                  "workload": "17 HTTP scenarios per round, four client workers, one concurrent two-transition canonical person-status batch every third round; first pass read-only and not guaranteed cold"
               }, output, indent=2)
           PY
           python3 scripts/seed-public-discovery.py --tier "$TIER" --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/discovery/environment.json" --output "$RUNNER_TEMP/discovery/fixture.json" --confirm-disposable-environment

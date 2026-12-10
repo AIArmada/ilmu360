@@ -210,7 +210,11 @@ jobs:
           "$RUNNER_TEMP/actionlint"
 
       - name: Verify discovery benchmark contracts
-        run: python3 scripts/test-benchmark-public-discovery.py
+        run: |
+          python3 scripts/test-benchmark-public-discovery.py
+          php scripts/test-discovery-plan-query-shapes.php
+          node --check scripts/measure-public-discovery-ux.mjs
+          bash -n scripts/compare-public-discovery.sh
 
   dependencies:
     name: Warm Composer dependency cache
