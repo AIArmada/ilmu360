@@ -378,4 +378,3 @@ it('keeps sharing operational without analytics consent', function (): void {
     expect(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->exists())->toBeFalse()
         ->and(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
 });
-

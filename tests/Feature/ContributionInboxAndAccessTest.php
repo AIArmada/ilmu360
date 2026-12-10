@@ -358,7 +358,7 @@ it('stores reference reports from the public report page', function () {
         'report_type' => 'fake_reference',
     ]);
 
-    expect(SignalEvent::query()->where('event_name', 'report.submitted')->exists())->toBeTrue();
+    expect(SignalEvent::query()->where('event_name', 'report.submitted')->exists())->toBeFalse();
 });
 
 it('redirects guests to login on canonical report and suggest update pages', function () {

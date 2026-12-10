@@ -24,9 +24,9 @@ final class CommittedShareConsentFixture
             CarbonImmutable::now()->addYear(),
         ));
 
-        app()->instance(ConsentTokenResolver::class, new class($propertyId, $token) implements ConsentTokenResolver
+        app()->instance(ConsentTokenResolver::class, new readonly class($propertyId, $token) implements ConsentTokenResolver
         {
-            public function __construct(private readonly string $propertyId, private readonly string $token) {}
+            public function __construct(private string $propertyId, private string $token) {}
 
             public function resolve(string $propertyId, array $payload): ?string
             {
