@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Telemetry;
 
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
@@ -60,13 +61,14 @@ final readonly class ProductSignalRecorder implements SignalRecorder
             ];
 
             return $this->ingestSignalEvent->handle((string) $trackedProperty->getKey(), $payload, trusted: true);
+        } catch (SignalConsentDenied) {
+            return null;
         } catch (Throwable $exception) {
-            report($exception);
             logger()->warning('Signals product telemetry skipped after ingestion failure.', [
                 'event_name' => $eventName,
                 'event_category' => $eventCategory,
                 'route_name' => $request?->route()?->getName(),
-                'user_id' => $actorId,
+                'exception' => $exception::class,
             ]);
 
             return null;
@@ -81,17 +83,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
 
         $cookieIdentifier = trim((string) $request->cookies->get((string) config('signals.integrations.browser.identifiers.session_cookie_name', 'sig_sid')));
 
-        if ($cookieIdentifier !== '') {
-            return $cookieIdentifier;
-        }
-
-        if (! $request->hasSession()) {
-            return null;
-        }
-
-        $session = $request->session();
-
-        return $session->isStarted() ? $session->getId() : null;
+        return $cookieIdentifier !== '' ? $cookieIdentifier : null;
     }
 
     private function resolveAnonymousId(?Request $request): ?string
@@ -102,22 +94,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
 
         $cookieAnonymousId = trim((string) $request->cookies->get((string) config('signals.integrations.browser.identifiers.visitor_cookie_name', 'sig_vid')));
 
-        if ($cookieAnonymousId !== '') {
-            return $cookieAnonymousId;
-        }
-
-        $sessionIdentifier = $this->resolveSessionIdentifier($request);
-
-        if (is_string($sessionIdentifier) && $sessionIdentifier !== '') {
-            return 'session:'.$sessionIdentifier;
-        }
-
-        $fingerprint = implode('|', [
-            (string) ($request->ip() ?? 'unknown-ip'),
-            trim((string) ($request->userAgent() ?? 'unknown-agent')),
-        ]);
-
-        return 'guest:'.substr(hash('sha256', $fingerprint), 0, 40);
+        return $cookieAnonymousId !== '' ? $cookieAnonymousId : null;
     }
 
     private function resolvePath(?Request $request): ?string
