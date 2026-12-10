@@ -130,7 +130,7 @@ run_revision() {
         python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" "$(( schedule_cases * 101 ))" || status=1
     fi
     mkdir -p "$output/$label-plans"
-    while IFS=
+    while IFS=$'\t' read -r scenario path; do
         docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
         (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
         local report="$output/$label-plans/$scenario.json"
@@ -140,32 +140,6 @@ run_revision() {
             status=1
         fi
     done < "$output/scenarios.tsv"
-    return "$status"
-}
-
-if [[ "${DISCOVERY_PROFILE_ONLY:-false}" == true ]]; then
-    run_revision candidate "$root"
-    exit $?
-fi
-
-baseline_status=0
-candidate_status=0
-run_revision baseline "$baseline" || baseline_status=$?
-cleanup
-run_revision candidate "$root" || candidate_status=$?
-cleanup
-printf '{"baseline_exit":%d,"candidate_exit":%d}\n' "$baseline_status" "$candidate_status" > "$output/result.json"
-test "$baseline_status" -eq 0 && test "$candidate_status" -eq 0
-\t' read -r scenario path; do
-        docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
-        (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
-        local report="$output/$label-plans/$scenario.json"
-        timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$report" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
-        if ! test -s "$report"; then
-            printf '%s: missing execution-plan report for %s\n' "$label" "$scenario" >&2
-            status=1
-        fi
-    done
     return "$status"
 }
 
