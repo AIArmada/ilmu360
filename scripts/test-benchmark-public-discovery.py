@@ -119,24 +119,46 @@ class ComparisonTest(unittest.TestCase):
             "first_pass": {name: dict(case, requests=1, status_counts={"200": 1}) for name in summary.EXPECTED_SCENARIOS},
         }
 
-    def test_all_scenarios_must_improve(self):
+    def test_small_regression_is_not_a_release_blocker_but_material_regression_is(self):
         baseline, candidate = self.report(100), self.report(90)
         result = summary.compare_reports(baseline, candidate, *self.evidence())
-        self.assertTrue(result["all_scenarios_faster"])
-        candidate["concurrent"]["rujukan-search"]["p95_ms"] = 101
+        self.assertTrue(result["accepted"])
+        candidate["concurrent"]["rujukan-search"]["p95_ms"] = 150
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
+        self.assertTrue(result["accepted"])
+        self.assertFalse(result["scenarios"]["rujukan-search"]["faster"])
+        candidate["concurrent"]["rujukan-search"]["p95_ms"] = 151
         result = summary.compare_reports(baseline, candidate, *self.evidence())
         self.assertTrue(result["http_and_mixed_write_evidence_valid"])
-        self.assertFalse(result["all_scenarios_faster"])
-        self.assertEqual(result["not_faster"], ["rujukan-search"])
+        self.assertFalse(result["accepted"])
+        self.assertEqual(result["material_regressions"], ["rujukan-search/p95_ms"])
+
+    def test_absolute_budget_cannot_be_rescued_by_faster_baseline(self):
+        baseline, candidate = self.report(1200), self.report(1100)
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
+        self.assertTrue(result["http_and_mixed_write_evidence_valid"])
+        self.assertFalse(result["accepted"])
+        self.assertEqual(len(result["absolute_budget_misses"]), 28)
+        self.assertEqual(result["material_regressions"], [])
+
+    def test_relative_threshold_scales_and_applies_to_ttfb(self):
+        baseline, candidate = self.report(500), self.report(500)
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 600
+        self.assertTrue(summary.compare_reports(baseline, candidate, *self.evidence())["accepted"])
+        candidate["concurrent"]["majlis-typo"]["ttfb_p95_ms"] = 601
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
+        self.assertFalse(result["accepted"])
+        self.assertIn("majlis-typo/ttfb_p95_ms", result["material_regressions"])
+        self.assertIn("majlis-typo/ttfb_p95_ms", result["absolute_budget_misses"])
 
     def test_projection_evidence_is_mandatory_for_comparison(self):
         baseline, candidate = self.report(100), self.report(90)
-        self.assertFalse(summary.compare_reports(baseline, candidate)["all_scenarios_faster"])
+        self.assertFalse(summary.compare_reports(baseline, candidate)["accepted"])
         fixture, content = self.evidence()
         content["empty_or_incomplete"] = 1
         result = summary.compare_reports(baseline, candidate, fixture, content)
         self.assertFalse(result["projection_evidence_valid"])
-        self.assertFalse(result["all_scenarios_faster"])
+        self.assertFalse(result["accepted"])
         self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
 
     def test_missing_errors_and_mismatched_fixture_fail(self):
@@ -146,7 +168,7 @@ class ComparisonTest(unittest.TestCase):
         candidate["fixture_report"] = {}
         result = summary.compare_reports(baseline, candidate, *self.evidence())
         self.assertFalse(result["http_and_mixed_write_evidence_valid"])
-        self.assertFalse(result["all_scenarios_faster"])
+        self.assertFalse(result["accepted"])
         self.assertIn("Unmatched fixture_report", result["errors"])
 
     def test_identically_invalid_metadata_cannot_pass(self):
@@ -157,7 +179,7 @@ class ComparisonTest(unittest.TestCase):
                     report["fixture_report"][key] = value
                 result = summary.compare_reports(baseline, candidate, *self.evidence())
                 self.assertFalse(result["http_and_mixed_write_evidence_valid"])
-                self.assertIsNone(result["not_faster"])
+                self.assertIsNone(result["material_regressions"])
                 self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
 
     def test_mismatched_deadlines_and_inconsistent_batch_evidence_fail(self):
@@ -175,7 +197,7 @@ class ComparisonTest(unittest.TestCase):
 class CacheProfileTest(unittest.TestCase):
     def test_resets_before_every_cold_request_and_immediately_repeats(self):
         actions = []
-        cases = [{"id": "sample"}]
+        cases = [{"id": "majlis-browse"}]
 
         def request(case):
             actions.append(case["id"])
@@ -183,14 +205,30 @@ class CacheProfileTest(unittest.TestCase):
 
         samples = profile.run_profiles(cases, lambda: actions.append("reset"), request,
                                        profile.time.monotonic() + 10, lambda samples: None, count=2)
-        self.assertEqual(actions, ["reset", "sample", "sample"] * 2)
-        self.assertTrue(profile.compare_profiles(samples, ["sample"], 2)["accepted"])
+        self.assertEqual(actions, ["reset", "majlis-browse", "majlis-browse"] * 2)
+        self.assertTrue(profile.compare_profiles(samples, ["majlis-browse"], 2)["accepted"])
 
     def test_rejects_incomplete_and_over_budget_samples(self):
-        sample = {"case": "sample", "status": 200, "elapsed_ms": 251, "ttfb_ms": 251, "wire_body_bytes": 1}
-        result = profile.compare_profiles({"cold": [sample], "warm": []}, ["sample"], 1)
+        sample = {"case": "majlis-browse", "status": 200, "elapsed_ms": 601, "ttfb_ms": 601, "wire_body_bytes": 1}
+        result = profile.compare_profiles({"cold": [sample], "warm": []}, ["majlis-browse"], 1)
         self.assertFalse(result["accepted"])
         self.assertEqual(len(result["errors"]), 2)
+
+    def test_workload_specific_targets_and_diagnostic_levels(self):
+        def row(name, latency):
+            return {"case": name, "status": 200, "elapsed_ms": latency, "ttfb_ms": latency, "wire_body_bytes": 1}
+        scenarios = ["majlis-browse", "majlis-search", "majlis-typo"]
+        cold = [row(name, 350) for name in scenarios]
+        warm = [row("majlis-browse", 250), row("majlis-search", 200), row("majlis-typo", 500)]
+        result = profile.compare_profiles({"cold": cold, "warm": warm}, scenarios, 1)
+        self.assertTrue(result["accepted"])
+        self.assertEqual(result["scenarios"]["warm"]["majlis-browse"]["target_level"], "acceptable")
+        self.assertEqual(result["scenarios"]["warm"]["majlis-search"]["target_level"], "excellent")
+        self.assertEqual(result["scenarios"]["cold"]["majlis-typo"]["target_level"], "excellent")
+        warm[0] = row("majlis-browse", 251)
+        self.assertFalse(profile.compare_profiles({"cold": cold, "warm": warm}, scenarios, 1)["accepted"])
+        with self.assertRaises(KeyError):
+            profile.policy.budgets_for("unknown", "warm")
 
 
 

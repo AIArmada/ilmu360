@@ -1204,3 +1204,44 @@ The candidate benchmark now initializes the derived fixture through the existing
 ### Completion accounting
 
 Use a single current status table in the PR description and link this ledger. Every future commit must state its target surface, failing gate or identified correctness risk, why the change is necessary, and exact before/after verification (or an explicit pending evidence item). Do not use a newly created milestone as completion. A completed source slice is distinct from an accepted wave. All original seven wave exit gates and 24-point DoD remain open until supported; no invented completion percentages. A projection implementation, outbox, or Typesense integration is a means, not the target. Preserve existing CI shard layout and mandatory Quality checks. No unrelated product feature additions, package upgrades, UI redesigns or cleanup crusades.
+
+
+## Approved v3 outcome-based acceptance contract (2026-12-10)
+
+The owner approved revising the targets and continuing implementation after the 236-commit realignment. This section supersedes conflicting **performance targets, tier roles, phase sequencing and mandatory construction assumptions** in v2.1, the previous realignment and historical notes. Do not reinterpret historical failed runs as accepted or relax data integrity. The original plan remains historical context; correctness, owner isolation, privacy, canonical writers, semantic contracts, accessibility, PostgreSQL 19/PostGIS, Dune boundaries, Octane isolation, no legacy/backward compatibility/leftovers/historical source-data backfill, rollback and evidence integrity remain binding.
+
+### Product release budgets
+
+Origin TTFB p95 in milliseconds, at Baseline and Growth on a documented representative configuration. Acceptable is the release gate; excellent is an optimization objective; stretch is optional. Cold means isolated application-cache cold, not a cold database/OS. Cold overrides warm workload thresholds.
+
+| Workload | Acceptable | Excellent | Stretch |
+| --- | ---: | ---: | ---: |
+| Homepage | 200 | 100 | 50 |
+| Directory browse / pagination | 250 | 150 | 75 |
+| Structured filtering | 300 | 150 | 75 |
+| Text / Arabic / Jawi search | 350 | 200 | 100 |
+| Fuzzy search | 500 | 250 | 150 |
+| Nearby search | 350 | 200 | 100 |
+| Cold application cache | 600 | 350 | 200 |
+
+Mixed concurrent reads+writes: **provisional engineering policy** p95 origin TTFB <=600ms and full HTTP <=1000ms for each scenario, complete HTTP 200 samples and committed canonical writes on both matched revisions. A material regression is an increase strictly above max(50ms, 20% of baseline) on either p95 metric. Both absolute budgets and relative guard must pass; every delta remains visible. These are operational definitions for the approved practical target, not production traffic forecasts. Calibrate against real workload before launch; changes require explicit rationale, not a failing run. Missing/censored baseline or candidate evidence does not establish relative acceptance. No incomplete response, zero-content fake success or malformed metadata can pass. Candidate-only controlled tests do not prove mixed acceptance.
+
+User-facing objectives: mobile LCP p75 <=2.5s, INP p75 <=200ms, CLS p75 <=0.1; p95 search completion <=600ms on a specified representative mobile/network profile including debounce, network and rendering; provide immediate interaction feedback. Distinguish laboratory evidence from field measurements; prelaunch lab evidence and a field monitoring plan are required, not fictitious field metrics. Compressed public JS <150 KiB remains optimization guidance, with zero unnecessary admin bundles and real UX measurements as gates. SQL selection 10ms/30ms/30ms and 100/250ms original uniform TTFB figures are diagnostic/stretch objectives, not hard release blockers. Avoid materially expensive sustained temp spills; record actual SQL plans, temp bytes, pool, memory, storage and write costs rather than enforcing zero spills irrespective of context.
+
+### Capacity and scope
+
+- Baseline (50k occurrences) and Growth (250k) are provisional mandatory release tiers: representative concurrency, actual populated content, complete workload and semantic proof. Confirm these are adequate against forecast/production demand before launch. If actual launch needs Scale, its workload becomes required.
+- Scale (1m) is capacity characterization: demonstrate economical growth, find bottlenecks, document resources, throughput, write/recovery costs and plan. Stress (5m) characterizes breaking point, bounded overload behavior and recovery; no claim that identical hardware must meet launch latency. Keep these datasets, explicit manually dispatched workflows, negative evidence and limitations. A failed capacity run is still a failure, not a passing release gate or permission to ignore a correctness/resource exhaustion defect.
+- PostgreSQL 19 and PostGIS remain authoritative. Redis caching, hybrid/flat projections, durable outbox and Typesense are conditional solutions. If not needed, remove the rejected draft-only code, schema, config and bindings cleanly. No permanent parallel runtime paths. Async propagation if selected requires all R19–R21 protections; caching if selected requires R27; related-field eligibility is unconditional. Keep exact counts where they are meaningful/contractually exposed; a bounded load-more or cursor UX can replace exact totals only as an explicit product contract change, with API and SEO behavior tested. No silent removal of counts.
+
+### Four delivery phases (replace construction-wave milestones)
+
+A — Correct: golden corpus, scope/related-field privacy, time/geography, canonical writer atomicity, cache recovery if retained, frontend interaction and architecture boundaries.
+B — Fast: profile and fix actual UX costs. Compare the optimized normalized candidate `45b41fb4d` with the experimental hybrid; prefer simpler if it meets launch budgets and correctness. No more projection expansion or Typesense work solely to satisfy old numbers.
+C — Scalable: complete Baseline/Growth controlled and mixed workloads; characterize Scale/Stress with explicit limits, actual writer costs and failure recovery, environment verification and rollback plan. Capacity testing may inform design before A/B completion.
+D — Clean: keep only winning canonical implementations, remove rejected artifacts and unnecessary cache/remote infrastructure, retain reusable benchmark/contract tests, verify exact-head Quality, complete release rehearsal and observability. Typesense is a separate optional future optimization if data demonstrates a material user benefit; do not construct or activate it for PR completion. Any already-existing remote behavior must remain safely disabled or fail closed; remove new unused experimental remote mechanisms if not needed, without changing unrelated existing product functionality.
+
+### Current execution
+
+Realignment Quality [48539247000](https://github.com/AIArmada/ilmu360/actions/runs/48539247000) passed. Previously measured populated baseline [48533481239](https://github.com/AIArmada/ilmu360/actions/runs/48533481239) remains historical v2 evidence, not v3 acceptance. Implement the v3 controlled and mixed benchmark policies, use explicit normalized comparison, rerun with populated Baseline/Growth and no threshold-based architectural bias. The existing 14 HTTP scenarios cover browse, pagination, text and typo/Arabic/Jawi; homepage, structured and nearby performance plus browser UX are still separate missing evidence. Do not label all budgets passed on those 14 alone. Next correctness investigation: projection atomicity and related-field publication; favor removing unnecessary derived state after matched comparison rather than investing in it blindly. No merge or production deployment authorized.
+

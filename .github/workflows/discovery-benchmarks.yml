@@ -5,6 +5,22 @@ on:
     branches: [main, refactor, develop]
     types: [labeled]
   workflow_dispatch:
+    inputs:
+      workload:
+        description: "Required release tiers or capacity characterization"
+        type: choice
+        options: [release, scale, stress]
+        default: release
+      mode:
+        description: "Mixed read/write comparison or isolated candidate cache profile"
+        type: choice
+        options: [mixed, profile]
+        default: mixed
+      comparator:
+        description: "Original historical reference or optimized normalized pre-projection candidate"
+        type: choice
+        options: [historical, normalized]
+        default: normalized
 
 permissions:
   contents: read
@@ -18,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tier: ${{ fromJSON((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-projection-baseline') && '["baseline"]' || '["baseline","growth","scale","stress"]') }}
+        tier: ${{ fromJSON((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-projection-baseline') && '["baseline"]' || inputs.workload == 'scale' && '["scale"]' || inputs.workload == 'stress' && '["stress"]' || '["baseline","growth"]') }}
     services:
       postgres:
         image: postgres:19
@@ -75,11 +91,11 @@ jobs:
       LOG_CHANNEL: stderr
       MAIL_MAILER: array
       BCRYPT_ROUNDS: '4'
-      BASELINE_REVISION: db90f269864c2eb9a2fb134d4e4a82ebe065f5ac
-      BASELINE_ORIGINAL_COMMERCE_REVISION: ea142e10b651f8a470b26e9b44a47d4f514f64de
+      BASELINE_REVISION: ${{ inputs.comparator == 'normalized' && '45b41fb4d1e1ecf78299e3affe93ffa45bb8ea5e' || 'db90f269864c2eb9a2fb134d4e4a82ebe065f5ac' }}
+      BASELINE_ORIGINAL_COMMERCE_REVISION: ${{ inputs.comparator == 'normalized' && '649c68c73344137476082bdac777663ae73e70e3' || 'ea142e10b651f8a470b26e9b44a47d4f514f64de' }}
       COMPARISON_COMMERCE_REVISION: 649c68c73344137476082bdac777663ae73e70e3
       TIER: ${{ matrix.tier }}
-      DISCOVERY_PROFILE_ONLY: ${{ (github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && 'true' || 'false' }}
+      DISCOVERY_PROFILE_ONLY: ${{ (inputs.mode == 'profile' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -131,7 +147,8 @@ jobs:
           baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
           git worktree add --detach "$baseline" "$BASELINE_REVISION"
           cp .github/commerce-revision "$baseline/.github/commerce-revision"
-          test "$(git -C "$baseline" diff --name-only)" = .github/commerce-revision
+          test -z "$(git -C "$baseline" diff --name-only -- . ':(exclude).github/commerce-revision')"
+          test "$(cat "$baseline/.github/commerce-revision")" = "$COMPARISON_COMMERCE_REVISION"
           cp -a vendor "$baseline/vendor"
           (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
           npm ci
@@ -164,7 +181,7 @@ jobs:
               "candidate_application_revision": revision(root),
               "baseline_original_commerce_revision": os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"],
               "shared_commerce_revision": revision(commerce),
-              "baseline_adjustment": ".github/commerce-revision only",
+              "baseline_adjustment": "none" if os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"] == os.environ["COMPARISON_COMMERCE_REVISION"] else ".github/commerce-revision only",
               "composer_lock_sha256": hashlib.sha256((root / "composer.lock").read_bytes()).hexdigest(),
               "package_lock_sha256": hashlib.sha256((root / "package-lock.json").read_bytes()).hexdigest(),
               "shared_path_packages": paths,
@@ -293,13 +310,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Require all mixed HTTP scenarios to improve
+      - name: Require valid mixed workload and practical performance budgets
         if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
         run: |
           python3 - "$RUNNER_TEMP/discovery/latency-comparison.json" <<'PY'
           import json, pathlib, sys
           result = json.loads(pathlib.Path(sys.argv[1]).read_text())
-          if not result["http_and_mixed_write_evidence_valid"] or not result["all_scenarios_faster"]:
-              print(json.dumps({"errors": result.get("errors"), "not_faster": result.get("not_faster")}, indent=2))
-              raise SystemExit("Mixed HTTP comparison did not satisfy the strict relative performance gate")
+          if not result["http_and_mixed_write_evidence_valid"] or not result["accepted"]:
+              print(json.dumps({"errors": result.get("errors"), "material_regressions": result.get("material_regressions"), "absolute_budget_misses": result.get("absolute_budget_misses")}, indent=2))
+              raise SystemExit("Mixed HTTP comparison did not satisfy the practical performance gate")
           PY

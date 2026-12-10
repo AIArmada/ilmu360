@@ -2,7 +2,6 @@
 import argparse
 import importlib.util
 import json
-import math
 import os
 from pathlib import Path
 import random
@@ -13,25 +12,34 @@ spec = importlib.util.spec_from_file_location("benchmark", Path(__file__).with_n
 benchmark = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(benchmark)
 
-BUDGETS = {"cold": 250, "warm": 100}
+policy_spec = importlib.util.spec_from_file_location("discovery_policy", Path(__file__).with_name("discovery-benchmark-policy.py"))
+policy = importlib.util.module_from_spec(policy_spec)
+policy_spec.loader.exec_module(policy)
 SAMPLES = 20
 
 
 def compare_profiles(samples, scenarios, count):
     result = {}
     errors = []
-    for mode, budget in BUDGETS.items():
+    for mode in ("cold", "warm"):
         report = benchmark.summarize(samples[mode])
         result[mode] = report
+        if set(report) - set(scenarios):
+            errors.append(f"{mode}: unexpected scenario coverage")
         for name in scenarios:
             row = report.get(name, {})
             latency = row.get("ttfb_p95_ms")
+            budgets = policy.budgets_for(name, mode)
             if row.get("requests") != count or row.get("errors") != 0 or row.get("status_counts") != {"200": count}:
                 errors.append(f"{mode}/{name}: incomplete or unsuccessful HTTP evidence")
-            elif type(latency) not in (int, float) or not math.isfinite(latency) or latency < 0:
+            elif not policy.valid_latency(latency):
                 errors.append(f"{mode}/{name}: invalid TTFB")
-            elif latency > budget:
-                errors.append(f"{mode}/{name}: {latency}ms exceeds {budget}ms")
+            else:
+                row["budgets_ms"] = budgets
+                row["target_level"] = next((level for level in ("stretch", "excellent", "acceptable")
+                                             if latency <= budgets[level]), "miss")
+                if row["target_level"] == "miss":
+                    errors.append(f"{mode}/{name}: {latency}ms exceeds {budgets['acceptable']}ms")
     return {"accepted": not errors, "errors": errors, "scenarios": result}
 
 
@@ -86,7 +94,9 @@ def main():
         report = compare_profiles(samples, scenarios, SAMPLES)
         report.update({
             "revision": args.revision, "tier": args.tier, "fixture_report": fixture,
-            "samples_per_scenario": SAMPLES, "budgets_ms": BUDGETS,
+            "samples_per_scenario": SAMPLES, "policy_version": policy.POLICY_VERSION,
+            "release_tier": args.tier in policy.RELEASE_TIERS,
+            "budgets_ms": {mode: {name: policy.budgets_for(name, mode) for name in scenarios} for mode in ("cold", "warm")},
             "method": "Cold: clear disposable Redis cache database 1 and database cache before every request; warm: immediately repeat the identical request without concurrent writes. Reset overhead excluded.",
             "limitations": [
                 "Application-cache cold, not cold PostgreSQL buffers, operating-system pages or worker startup.",

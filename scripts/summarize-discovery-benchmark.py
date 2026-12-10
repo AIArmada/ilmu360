@@ -9,12 +9,9 @@ from datetime import datetime
 
 TIERS = runpy.run_path(str(pathlib.Path(__file__).with_name("benchmark-public-discovery.py")))["TIERS"]
 PROJECTION_EVIDENCE = runpy.run_path(str(pathlib.Path(__file__).with_name("verify-discovery-projection-benchmark.py")))
+POLICY = runpy.run_path(str(pathlib.Path(__file__).with_name("discovery-benchmark-policy.py")))
 
-EXPECTED_SCENARIOS = {
-    "majlis-browse", "institusi-browse", "penceramah-browse", "rujukan-browse", "tempat-browse",
-    "majlis-search", "institusi-search", "penceramah-search", "rujukan-search", "tempat-search",
-    "majlis-typo", "majlis-arabic", "majlis-jawi", "majlis-page-2",
-}
+EXPECTED_SCENARIOS = set(POLICY["SCENARIO_KINDS"])
 
 
 def compare_reports(baseline, candidate, projection_fixture=None, schedule_content=None):
@@ -94,28 +91,38 @@ def compare_reports(baseline, candidate, projection_fixture=None, schedule_conte
                 errors.append(f"{name}: invalid {metric}")
                 continue
             row[metric] = {"baseline": old, "candidate": new, "delta_ms": round(new - old, 3)}
-        if "p95_ms" in row:
-            row["faster"] = row["p95_ms"]["candidate"] < row["p95_ms"]["baseline"]
         rows[name] = row
-    regressions = [name for name, row in rows.items() if row.get("faster") is not True]
-    if errors:
-        for row in rows.values():
-            row.pop("faster", None)
+    regressions = []
+    misses = []
+    if not errors:
+        for name, row in rows.items():
+            for metric, values in row.items():
+                if POLICY["materially_regressed"](values["baseline"], values["candidate"]):
+                    regressions.append(f"{name}/{metric}")
+                limit = POLICY["MIXED_HTTP_LIMIT_MS"] if metric == "p95_ms" else POLICY["MIXED_TTFB_LIMIT_MS"]
+                if values["candidate"] > limit:
+                    misses.append(f"{name}/{metric}")
+            row["faster"] = row["p95_ms"]["candidate"] < row["p95_ms"]["baseline"]
     return {
+        "policy_version": POLICY["POLICY_VERSION"],
         "tier": candidate.get("tier"),
+        "release_tier": candidate.get("tier") in POLICY["RELEASE_TIERS"],
         "baseline_revision": baseline.get("revision"),
         "candidate_revision": candidate.get("revision"),
         "projection_evidence_valid": projection_valid,
         "http_and_mixed_write_evidence_valid": not errors,
-        "all_scenarios_faster": not errors and not regressions,
+        "accepted": not errors and not regressions and not misses,
         "errors": errors,
-        "not_faster": regressions if not errors else None,
+        "material_regressions": regressions if not errors else None,
+        "absolute_budget_misses": misses if not errors else None,
+        "mixed_budgets_ms": {"p95_ms": POLICY["MIXED_HTTP_LIMIT_MS"], "ttfb_p95_ms": POLICY["MIXED_TTFB_LIMIT_MS"]},
         "scenarios": rows,
         "limitations": [
-            "Strict per-scenario concurrent HTTP p95 comparison, not full Wave 1 acceptance.",
+            "Mixed HTTP workload acceptance only; not full product or architecture acceptance.",
             "First pass is not a cold distribution; concurrent samples include cache invalidations.",
-            "Warm/cold TTFB budgets and SQL selection p95 require separately controlled measurements.",
-            "Four-tier results, semantic parity and all other release gates remain independently required."
+            "Material regression: increase strictly greater than max(50ms, 20% of baseline) on either p95 metric; all deltas retained.",
+            "Baseline and Growth are release tiers; Scale and Stress characterize capacity, not identical-hardware release gates.",
+            "Controlled origin TTFB, actual browser performance, correctness and operational gates are independently required."
         ],
     }
 
@@ -156,7 +163,7 @@ def main():
             PROJECTION_EVIDENCE["load_evidence"](root / "candidate-schedule-content.json"),
         )
     else:
-        result = {"http_and_mixed_write_evidence_valid": False, "all_scenarios_faster": False,
+        result = {"http_and_mixed_write_evidence_valid": False, "accepted": False,
                   "errors": ["Missing baseline or candidate HTTP evidence"]}
     (root / "latency-comparison.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print("Mixed HTTP p95 comparison: " + json.dumps(result, sort_keys=True), flush=True)
