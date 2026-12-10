@@ -95,6 +95,14 @@ class BenchmarkTest(unittest.TestCase):
 
 
 class ComparisonTest(unittest.TestCase):
+    def evidence(self):
+        counts = {"expected_events": 10, "actual_events": 10, "expected_occurrences": 50,
+                  "actual_occurrences": 50, "expected_upcoming": 20, "actual_upcoming": 20,
+                  "missing_events": 0, "unexpected_events": 0, "missing_occurrences": 0,
+                  "unexpected_occurrences": 0, "mismatched_occurrences": 0}
+        return {"accepted": True, "counts": counts}, {"accepted": True, "expected": 24,
+                                                        "observed": 24, "invalid": 0, "empty_or_incomplete": 0}
+
     def report(self, latency):
         case = {"requests": 3, "errors": 0, "status_counts": {"200": 3},
                 "p95_ms": latency, "ttfb_p95_ms": latency}
@@ -113,20 +121,30 @@ class ComparisonTest(unittest.TestCase):
 
     def test_all_scenarios_must_improve(self):
         baseline, candidate = self.report(100), self.report(90)
-        result = summary.compare_reports(baseline, candidate)
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
         self.assertTrue(result["all_scenarios_faster"])
         candidate["concurrent"]["rujukan-search"]["p95_ms"] = 101
-        result = summary.compare_reports(baseline, candidate)
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
         self.assertTrue(result["http_and_mixed_write_evidence_valid"])
         self.assertFalse(result["all_scenarios_faster"])
         self.assertEqual(result["not_faster"], ["rujukan-search"])
+
+    def test_projection_evidence_is_mandatory_for_comparison(self):
+        baseline, candidate = self.report(100), self.report(90)
+        self.assertFalse(summary.compare_reports(baseline, candidate)["all_scenarios_faster"])
+        fixture, content = self.evidence()
+        content["empty_or_incomplete"] = 1
+        result = summary.compare_reports(baseline, candidate, fixture, content)
+        self.assertFalse(result["projection_evidence_valid"])
+        self.assertFalse(result["all_scenarios_faster"])
+        self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
 
     def test_missing_errors_and_mismatched_fixture_fail(self):
         baseline, candidate = self.report(100), self.report(90)
         candidate["concurrent"].pop("majlis-jawi")
         candidate["mixed_workload"]["successful_write_batches"] = 0
         candidate["fixture_report"] = {}
-        result = summary.compare_reports(baseline, candidate)
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
         self.assertFalse(result["http_and_mixed_write_evidence_valid"])
         self.assertFalse(result["all_scenarios_faster"])
         self.assertIn("Unmatched fixture_report", result["errors"])
@@ -137,7 +155,7 @@ class ComparisonTest(unittest.TestCase):
                 baseline, candidate = self.report(100), self.report(90)
                 for report in (baseline, candidate):
                     report["fixture_report"][key] = value
-                result = summary.compare_reports(baseline, candidate)
+                result = summary.compare_reports(baseline, candidate, *self.evidence())
                 self.assertFalse(result["http_and_mixed_write_evidence_valid"])
                 self.assertIsNone(result["not_faster"])
                 self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
@@ -147,7 +165,7 @@ class ComparisonTest(unittest.TestCase):
         candidate["request_timeout_seconds"] = 60
         candidate["missing_concurrent_requests"] = 1
         candidate["mixed_workload"]["batches"][0]["success"] = False
-        result = summary.compare_reports(baseline, candidate)
+        result = summary.compare_reports(baseline, candidate, *self.evidence())
         self.assertFalse(result["http_and_mixed_write_evidence_valid"])
         self.assertIn("Unmatched request_timeout_seconds", result["errors"])
         self.assertIn("candidate: incorrect total request count", result["errors"])
@@ -271,6 +289,18 @@ class ProjectionBenchmarkEvidenceTest(unittest.TestCase):
                        {"missing_occurrences": 1, "unexpected_occurrences": 1},
                        {"mismatched_occurrences": 1}):
             self.assertFalse(projection_evidence.verify_fixture({**valid, **change})["accepted"])
+
+    def test_profile_acceptance_includes_content_gate(self):
+        counts = {"expected_events": 10, "actual_events": 10, "expected_occurrences": 50,
+                  "actual_occurrences": 50, "expected_upcoming": 20, "actual_upcoming": 20,
+                  "missing_events": 0, "unexpected_events": 0, "missing_occurrences": 0,
+                  "unexpected_occurrences": 0, "mismatched_occurrences": 0}
+        fixture = projection_evidence.verify_fixture(counts)
+        content = {"accepted": True, "expected": 24, "observed": 24, "invalid": 0, "empty_or_incomplete": 0}
+        report = {"accepted": True, "samples_per_scenario": 2, "errors": []}
+        self.assertTrue(projection_evidence.finalize_profile(dict(report, errors=[]), fixture, content)["accepted"])
+        self.assertFalse(projection_evidence.finalize_profile(dict(report, errors=[]), fixture, {})["accepted"])
+        self.assertFalse(projection_evidence.finalize_profile(dict(report, accepted=False, errors=[]), fixture, content)["accepted"])
 
     def test_requires_complete_nonempty_hydration(self):
         context = {"surface": "majlis", "engine": "postgresql", "selected_count": 12,

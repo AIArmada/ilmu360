@@ -108,6 +108,7 @@ run_revision() {
         fi
         cleanup
         python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" 240 || status=1
+        python3 "$root/scripts/verify-discovery-projection-benchmark.py" finalize-profile "$output/$label-cache-profile.json" "$output/$label-cache-profile.json" "$output/candidate-projection-fixture.json" "$output/$label-schedule-content.json" || status=1
         return "$status"
     fi
     timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?

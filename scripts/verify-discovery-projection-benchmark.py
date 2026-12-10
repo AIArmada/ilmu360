@@ -40,6 +40,36 @@ def verify_http(lines, expected):
     return {"accepted": expected > 0 and observed == expected and invalid == 0 and empty == 0,
             "expected": expected, "observed": observed, "invalid": invalid, "empty_or_incomplete": empty}
 
+def load_evidence(path):
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def combined_evidence(fixture, content, expected):
+    counts = fixture.get("counts")
+    return (fixture.get("accepted") is True and isinstance(counts, dict)
+            and verify_fixture(counts)["accepted"]
+            and content.get("accepted") is True
+            and type(expected) is int and expected > 0
+            and all(type(content.get(key)) is int and content[key] == value
+                    for key, value in (("expected", expected), ("observed", expected),
+                                       ("invalid", 0), ("empty_or_incomplete", 0))))
+
+
+def finalize_profile(report, fixture, content):
+    samples = report.get("samples_per_scenario")
+    expected = samples * 12 if type(samples) is int else 0
+    valid = combined_evidence(fixture, content, expected)
+    report["projection_evidence_valid"] = valid
+    report["accepted"] = report.get("accepted") is True and valid
+    if not valid:
+        report.setdefault("errors", []).append("Missing or invalid populated projection evidence")
+    return report
+
+
 def main():
     mode, source, output, *extra = sys.argv[1:]
     if mode == "fixture":
@@ -47,6 +77,8 @@ def main():
     elif mode == "http":
         with Path(source).open(encoding="utf-8", errors="replace") as lines:
             report = verify_http(lines, int(extra[0]))
+    elif mode == "finalize-profile":
+        report = finalize_profile(load_evidence(source), load_evidence(extra[0]), load_evidence(extra[1]))
     else:
         raise ValueError("Unknown evidence mode")
     Path(output).write_text(json.dumps(report, indent=2) + "\n")

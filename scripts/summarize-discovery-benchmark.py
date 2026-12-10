@@ -8,6 +8,7 @@ from datetime import datetime
 
 
 TIERS = runpy.run_path(str(pathlib.Path(__file__).with_name("benchmark-public-discovery.py")))["TIERS"]
+PROJECTION_EVIDENCE = runpy.run_path(str(pathlib.Path(__file__).with_name("verify-discovery-projection-benchmark.py")))
 
 EXPECTED_SCENARIOS = {
     "majlis-browse", "institusi-browse", "penceramah-browse", "rujukan-browse", "tempat-browse",
@@ -16,9 +17,14 @@ EXPECTED_SCENARIOS = {
 }
 
 
-def compare_reports(baseline, candidate):
+def compare_reports(baseline, candidate, projection_fixture=None, schedule_content=None):
     errors = []
     rows = {}
+    requests = candidate.get("requests_per_case")
+    expected = (requests + 1) * 6 if type(requests) is int else 0
+    projection_valid = PROJECTION_EVIDENCE["combined_evidence"](projection_fixture or {}, schedule_content or {}, expected)
+    if not projection_valid:
+        errors.append("Missing or invalid populated projection evidence")
     for field in ("tier", "fixture_report", "workers", "requests_per_case", "duration_limit_seconds", "request_timeout_seconds", "client_platform"):
         if field not in baseline or baseline.get(field) != candidate.get(field):
             errors.append(f"Unmatched {field}")
@@ -99,6 +105,7 @@ def compare_reports(baseline, candidate):
         "tier": candidate.get("tier"),
         "baseline_revision": baseline.get("revision"),
         "candidate_revision": candidate.get("revision"),
+        "projection_evidence_valid": projection_valid,
         "http_and_mixed_write_evidence_valid": not errors,
         "all_scenarios_faster": not errors and not regressions,
         "errors": errors,
@@ -145,6 +152,8 @@ def main():
         result = compare_reports(
             json.loads(baseline_path.read_text(encoding="utf-8")),
             json.loads(candidate_path.read_text(encoding="utf-8")),
+            PROJECTION_EVIDENCE["load_evidence"](root / "candidate-projection-fixture.json"),
+            PROJECTION_EVIDENCE["load_evidence"](root / "candidate-schedule-content.json"),
         )
     else:
         result = {"http_and_mixed_write_evidence_valid": False, "all_scenarios_faster": False,
