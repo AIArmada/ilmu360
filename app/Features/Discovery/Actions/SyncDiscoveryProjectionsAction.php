@@ -76,29 +76,45 @@ final readonly class SyncDiscoveryProjectionsAction
             return;
         }
 
-        $revision = $this->sourceRevision($eventId);
+        DB::transaction(function () use ($eventId): void {
+            $this->lockEvent($eventId);
 
-        $alreadyQueued = DiscoveryProjectionOutboxEntry::query()
-            ->where('event_id', $eventId)
-            ->whereIn('status', ['pending', 'processing'])
-            ->where('revision', '>=', $revision)
-            ->exists();
+            $pending = DiscoveryProjectionOutboxEntry::query()
+                ->where('event_id', $eventId)
+                ->where('status', 'pending')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
 
-        if ($alreadyQueued) {
-            return;
-        }
+            if ($pending !== null) {
+                return;
+            }
 
-        DiscoveryProjectionOutboxEntry::query()->create([
-            'id' => (string) Str::uuid(),
-            'event_id' => $eventId,
-            'revision' => $revision,
-            'status' => 'pending',
-            'attempts' => 0,
-            'available_at' => Carbon::now(),
-        ]);
+            DiscoveryProjectionOutboxEntry::query()->create([
+                'id' => (string) Str::uuid(),
+                'event_id' => $eventId,
+                'revision' => $this->sourceRevision($eventId),
+                'status' => 'pending',
+                'attempts' => 0,
+                'available_at' => Carbon::now(),
+            ]);
+        });
     }
 
     public function handle(string $eventId): void
+    {
+        DB::transaction(function () use ($eventId): void {
+            $this->lockEvent($eventId);
+            $this->rebuild($eventId);
+        });
+    }
+
+    private function lockEvent(string $eventId): void
+    {
+        DB::selectOne('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['discovery:event:'.$eventId]);
+    }
+
+    private function rebuild(string $eventId): void
     {
         $eventsTable = $this->eventsTable();
         $event = DB::table($eventsTable)->where('id', $eventId)->first();
@@ -153,6 +169,7 @@ final readonly class SyncDiscoveryProjectionsAction
             'country_id' => $geoAddress?->country_id,
             'state_id' => $geoAddress?->state_id,
             'city_id' => $geoAddress?->city_id,
+            'location_point' => null,
             'area_assignments' => $geoAddress !== null ? $this->areaAssignmentsFor((string) $geoAddress->id) : null,
             'delivery_mode' => $event->delivery_mode ?? null,
             'domain_term_ids' => $this->classificationIds($eventId, 'domain'),

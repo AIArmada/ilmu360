@@ -10,6 +10,7 @@ use App\Features\Events\Models\Event;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Venue;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 
 it('projects a public event and its occurrences', function (): void {
@@ -217,4 +218,65 @@ it('removes projections when the source event is gone', function (): void {
 
     expect(EventDiscoveryProjection::query()->whereKey($event->getKey())->exists())->toBeFalse()
         ->and(EventOccurrenceDiscovery::query()->where('event_id', $event->getKey())->exists())->toBeFalse();
+});
+
+
+it('rolls back the whole rebuild when occurrence replacement fails', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Atomic Projection Original',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    $eventId = (string) $event->getKey();
+    $occurrenceId = (string) $event->occurrences()->firstOrFail()->getKey();
+
+    DB::table('events')->where('id', $eventId)->update(['title' => 'Atomic Projection Changed']);
+
+    $fail = true;
+    DB::listen(function (QueryExecuted $query) use (&$fail): void {
+        if ($fail && str_contains($query->sql, 'delete from "event_occurrence_discovery"')) {
+            $fail = false;
+
+            throw new RuntimeException('injected occurrence replacement failure');
+        }
+    });
+
+    expect(fn () => app(DiscoveryProjectionSync::class)->syncEvent($eventId))
+        ->toThrow(RuntimeException::class, 'injected occurrence replacement failure');
+
+    expect(EventDiscoveryProjection::query()->whereKey($eventId)->value('effective_title'))->toBe('Atomic Projection Original')
+        ->and(EventOccurrenceDiscovery::query()->whereKey($occurrenceId)->exists())->toBeTrue();
+
+    app(DiscoveryProjectionSync::class)->syncEvent($eventId);
+
+    expect(EventDiscoveryProjection::query()->whereKey($eventId)->value('effective_title'))->toBe('Atomic Projection Changed')
+        ->and(EventOccurrenceDiscovery::query()->whereKey($occurrenceId)->exists())->toBeTrue();
+});
+
+it('clears obsolete projected geography when the source no longer resolves an address', function (): void {
+    $event = Event::factory()->create([
+        'institution_id' => null,
+        'default_venue_id' => null,
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+        'ends_at' => now()->addDay()->addHour(),
+    ]);
+    $eventId = (string) $event->getKey();
+
+    DB::table('event_locations')->where('event_id', $eventId)->delete();
+    DB::table('events')->where('id', $eventId)->update(['institution_id' => null, 'default_venue_id' => null]);
+    DB::table('event_discovery_projections')->where('event_id', $eventId)->update([
+        'location_point' => DB::raw('ST_SetSRID(ST_MakePoint(101.65, 3.15), 4326)::geography'),
+    ]);
+
+    expect(EventDiscoveryProjection::query()->whereKey($eventId)->value('location_point'))->not->toBeNull();
+
+    app(DiscoveryProjectionSync::class)->syncEvent($eventId);
+
+    expect(EventDiscoveryProjection::query()->whereKey($eventId)->value('location_point'))->toBeNull();
 });

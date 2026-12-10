@@ -45,11 +45,14 @@ it('deduplicates pending entries for the same revision', function (): void {
     expect(DiscoveryProjectionOutboxEntry::query()->where('event_id', $event->getKey())->whereIn('status', ['pending', 'processing'])->count())->toBe(1);
 });
 
-it('skips stale entries without overwriting newer projections', function (): void {
+it('rebuilds the latest authoritative state when a queued revision is older', function (): void {
     $event = outboxPublicEvent();
     app(DiscoveryProjectionSync::class)->enqueueEvent((string) $event->getKey());
 
-    $event->occurrences()->firstOrFail()->forceFill(['title' => 'Stale Guard Baharu'])->save();
+    DB::table('event_occurrences')->where('event_id', $event->getKey())->update([
+        'title' => 'Stale Guard Baharu',
+        'updated_at' => now()->addMinute(),
+    ]);
 
     $processed = app(ProcessDiscoveryProjectionOutboxAction::class)->handle(10);
 
@@ -150,4 +153,24 @@ it('does not claim rows locked by another connection', function (): void {
     }
 
     expect(app(ProcessDiscoveryProjectionOutboxAction::class)->handle(10))->toBe(1);
+});
+
+
+it('does not lose another change while the earlier rebuild is processing', function (): void {
+    $event = outboxPublicEvent();
+    $eventId = (string) $event->getKey();
+    app(DiscoveryProjectionSync::class)->enqueueEvent($eventId);
+
+    DiscoveryProjectionOutboxEntry::query()->where('event_id', $eventId)->update([
+        'status' => 'processing',
+        'attempts' => 1,
+        'claim_token' => (string) Str::uuid(),
+        'claimed_at' => now(),
+    ]);
+
+    app(DiscoveryProjectionSync::class)->enqueueEvent($eventId);
+    app(DiscoveryProjectionSync::class)->enqueueEvent($eventId);
+
+    expect(DiscoveryProjectionOutboxEntry::query()->where('event_id', $eventId)->where('status', 'processing')->count())->toBe(1)
+        ->and(DiscoveryProjectionOutboxEntry::query()->where('event_id', $eventId)->where('status', 'pending')->count())->toBe(1);
 });

@@ -19,7 +19,6 @@ final readonly class ProcessDiscoveryProjectionOutboxAction
     private const int MAX_ATTEMPTS = 5;
 
     public function __construct(
-        private SyncDiscoveryProjectionsAction $sync,
         private DiscoveryProjectionSync $projections,
     ) {}
 
@@ -42,7 +41,7 @@ final readonly class ProcessDiscoveryProjectionOutboxAction
     }
 
     /**
-     * @return array{id: string, event_id: string, revision: int, attempts: int, token: string}|null
+     * @return array{id: string, event_id: string, attempts: int, token: string}|null
      */
     private function claimNext(): ?array
     {
@@ -87,7 +86,6 @@ final readonly class ProcessDiscoveryProjectionOutboxAction
             return [
                 'id' => (string) $row->id,
                 'event_id' => (string) $row->event_id,
-                'revision' => (int) $row->revision,
                 'attempts' => $attempts,
                 'token' => $token,
             ];
@@ -95,17 +93,11 @@ final readonly class ProcessDiscoveryProjectionOutboxAction
     }
 
     /**
-     * @param  array{id: string, event_id: string, revision: int, attempts: int, token: string}  $claim
+     * @param  array{id: string, event_id: string, attempts: int, token: string}  $claim
      */
     private function processClaim(array $claim): void
     {
         try {
-            if ($claim['revision'] < $this->sync->sourceRevision($claim['event_id'])) {
-                $this->complete($claim);
-
-                return;
-            }
-
             $this->projections->syncEvent($claim['event_id']);
             $this->complete($claim);
         } catch (Throwable $exception) {
@@ -114,7 +106,7 @@ final readonly class ProcessDiscoveryProjectionOutboxAction
     }
 
     /**
-     * @param  array{id: string, event_id: string, revision: int, attempts: int, token: string}  $claim
+     * @param  array{id: string, event_id: string, attempts: int, token: string}  $claim
      */
     private function complete(array $claim): void
     {
@@ -132,7 +124,7 @@ final readonly class ProcessDiscoveryProjectionOutboxAction
     }
 
     /**
-     * @param  array{id: string, event_id: string, revision: int, attempts: int, token: string}  $claim
+     * @param  array{id: string, event_id: string, attempts: int, token: string}  $claim
      */
     private function fail(array $claim, Throwable $exception): void
     {
