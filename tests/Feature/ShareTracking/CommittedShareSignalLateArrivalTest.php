@@ -8,9 +8,8 @@ declare(strict_types=1);
 // once without a manual reset; replays must not duplicate.
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
-use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
@@ -18,6 +17,7 @@ use App\Features\ShareTracking\Services\CommittedShareSignalProducer;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use Tests\Support\CommittedShareConsentFixture;
 use Tests\TestCase;
 
 beforeEach(function (): void {
@@ -52,64 +52,27 @@ function cslShare(TestCase $testCase, User $user, CarbonImmutable $at, ?string $
     $payload = cslPayload($testCase, $user, $url ?? route('events.show', $testCase->event));
 
     Carbon::setTestNow(Carbon::parse($at->toIso8601String()));
+    CommittedShareConsentFixture::grant();
     cslTrack($testCase, $user, (string) $payload['tracking_token'], 'copy_link');
     Carbon::setTestNow();
 
     return AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->latest('touched_at')->firstOrFail();
 }
 
-function cslFailingOnceIngestor(SignalIngestion $real): SignalIngestion
-{
-    return new class($real) implements SignalIngestion
-    {
-        public bool $failed = false;
-
-        public function __construct(private readonly SignalIngestion $inner) {}
-
-        public function handle(string $trackedPropertyId, array $payload, bool $trusted): IngestedSignalEvent
-        {
-            if (! $this->failed) {
-                $this->failed = true;
-
-                throw new RuntimeException('csl injected signals outage');
-            }
-
-            return $this->inner->handle($trackedPropertyId, $payload, $trusted);
-        }
-    };
-}
-
 it('projects a late older signal after a newer event drained, without reset', function (): void {
-    $real = app(SignalIngestion::class);
-
-    app()->singleton(SignalIngestion::class, fn (): SignalIngestion => cslFailingOnceIngestor($real));
-
-    // Old share commits during the outage: the source persists with
-    // its original time, but no signal is ingested yet.
-    $oldPayload = cslPayload($this, $this->sharer, route('events.show', $this->event));
-
-    Carbon::setTestNow(Carbon::parse('2026-05-10T08:00:00Z'));
-
-    try {
-        $this->actingAs($this->sharer)->postJson(route('share.track'), [
-            'provider' => 'copy_link',
-            'tracking_token' => (string) $oldPayload['tracking_token'],
-        ]);
-
-        $this->fail('The injected outage must surface.');
-    } catch (RuntimeException $exception) {
-        expect($exception->getMessage())->toContain('outage');
-    } finally {
-        Carbon::setTestNow();
-    }
-
-    $old = AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->firstOrFail();
+    $old = cslShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+    $receipt = SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', CommittedShareSignalProducer::semanticKey((string) $old->getKey()))->sole();
+    $receipt->update(['available_at' => CarbonImmutable::parse('2027-01-01T00:00:00Z')]);
 
     expect(CarbonImmutable::parse($old->touched_at)->toIso8601String())->toBe('2026-05-10T08:00:00+00:00')
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
 
     // Newer share ingests normally while the old source waits.
     $new = cslShare($this, $this->sharer, CarbonImmutable::parse('2026-05-11T08:00:00Z'));
+
+    Carbon::setTestNow(Carbon::parse('2026-05-11T08:01:00Z'));
+    CommittedShareConsentFixture::process();
+    Carbon::setTestNow();
 
     expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
 
@@ -123,10 +86,14 @@ it('projects a late older signal after a newer event drained, without reset', fu
 
     // Outage recovery ingests the old source late, with its original
     // occurrence time preserved behind the cursor.
-    $recovered = app(CommittedShareSignalProducer::class)->produce($old);
+    Carbon::setTestNow(Carbon::parse('2026-05-11T08:02:00Z'));
+    $receipt->update(['available_at' => CarbonImmutable::now()]);
+    CommittedShareConsentFixture::process();
+    Carbon::setTestNow();
+    $recovered = SignalEvent::query()->where('idempotency_key', $receipt->idempotency_key)->sole();
 
-    expect($recovered->occurredAt->toIso8601String())->toBe('2026-05-10T08:00:00+00:00')
-        ->and($recovered->idempotencyKey)->toBe('committed-share:'.$old->getKey())
+    expect(CarbonImmutable::parse($recovered->occurred_at)->toIso8601String())->toBe('2026-05-10T08:00:00+00:00')
+        ->and($recovered->idempotency_key)->toBe('committed-share:'.$old->getKey())
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(2);
 
     // Normal drain projects the late old event exactly once — no reset.
@@ -138,7 +105,8 @@ it('projects a late older signal after a newer event drained, without reset', fu
     // never duplicate the projection.
     expect($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
-    $duplicate = app(CommittedShareSignalProducer::class)->produce($old);
+    CommittedShareConsentFixture::process();
+    $duplicate = SignalEvent::query()->where('idempotency_key', $receipt->idempotency_key)->sole();
 
     expect($duplicate->id)->toBe($recovered->id)
         ->and($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0])

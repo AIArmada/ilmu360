@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Illuminate\Http\Request;
 use Tests\Feature\ShareTracking\ShareMetricRaceHarness;
+use Tests\Support\CommittedShareConsentFixture;
 use Tests\TestCase;
 
 function cssDrainRaceCase(TestCase $testCase): void
@@ -35,8 +36,9 @@ function cssDrainRaceCase(TestCase $testCase): void
         $member = User::factory()->create(['email' => 'css-drain@example.test']);
         $link = ShareMetricRaceHarness::link($member, $pageUrl);
 
-        // Four committed shares through REAL ingestion; the observer
-        // produces four real trusted signals inline (sync queue).
+        CommittedShareConsentFixture::grant();
+
+        // Four shares accepted with consent, then processed by the package worker.
         foreach (['copy_link', 'whatsapp', 'telegram', 'threads'] as $provider) {
             app(AffiliatesShareTrackingService::class)->recordShareAction(
                 $provider,
@@ -45,6 +47,8 @@ function cssDrainRaceCase(TestCase $testCase): void
                 ShareRequestContext::fromRequest(Request::create($pageUrl, 'POST')),
             );
         }
+
+        CommittedShareConsentFixture::process();
 
         expect(AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->count())->toBe(4)
             ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(4);

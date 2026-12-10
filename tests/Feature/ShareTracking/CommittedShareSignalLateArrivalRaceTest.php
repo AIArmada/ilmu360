@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 // Late-arrival real-driver proof: on the isolated PostgreSQL 19, an
 // older source delayed by a Signals outage is recovered from an
-// INDEPENDENT OS process through the real producer API. Normal
+// INDEPENDENT OS process through the real inbox worker. Normal
 // draining (here raced by two concurrent drain workers) must project
 // the late old event exactly once without a manual reset; replays
 // and duplicate recoveries must not duplicate. Timing is never
@@ -14,9 +14,8 @@ use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
 // Guarded test-only worker databases: loopback isolated ports/databases
 // only. Never the live application database (ilmu360 / 127.0.0.1:5432).
 
-use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
-use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
 use App\Features\ShareTracking\Models\ShareSignalReaderCursor;
@@ -29,28 +28,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Symfony\Component\Process\Process;
 use Tests\Feature\ShareTracking\ShareMetricRaceHarness;
+use Tests\Support\CommittedShareConsentFixture;
 use Tests\TestCase;
-
-function cslaFailingOnceIngestor(SignalIngestion $real): SignalIngestion
-{
-    return new class($real) implements SignalIngestion
-    {
-        public bool $failed = false;
-
-        public function __construct(private readonly SignalIngestion $inner) {}
-
-        public function handle(string $trackedPropertyId, array $payload, bool $trusted): IngestedSignalEvent
-        {
-            if (! $this->failed) {
-                $this->failed = true;
-
-                throw new RuntimeException('csla injected signals outage');
-            }
-
-            return $this->inner->handle($trackedPropertyId, $payload, $trusted);
-        }
-    };
-}
 
 /**
  * @return array{signal_event_id: string, idempotency_key: string, occurred_at: string}
@@ -180,24 +159,16 @@ function cslaLateArrivalCase(TestCase $testCase): void
         $member = User::factory()->create(['email' => 'csla-late@example.test']);
         $link = ShareMetricRaceHarness::link($member, $pageUrl);
 
-        $real = app(SignalIngestion::class);
-
-        app()->singleton(SignalIngestion::class, fn (): SignalIngestion => cslaFailingOnceIngestor($real));
-
-        // Old share commits during the outage: source persists, signal missing.
         $testCase->travelTo(CarbonImmutable::parse('2026-05-10T08:00:00Z'));
 
         try {
+            CommittedShareConsentFixture::grant();
             app(AffiliatesShareTrackingService::class)->recordShareAction(
                 'copy_link',
                 $member,
                 (string) $link->custom_slug,
                 ShareRequestContext::fromRequest(Request::create($pageUrl, 'POST')),
             );
-
-            $testCase->fail('The injected outage must surface.');
-        } catch (RuntimeException $exception) {
-            expect($exception->getMessage())->toContain('outage');
         } finally {
             $testCase->travelBack();
         }
@@ -207,7 +178,9 @@ function cslaLateArrivalCase(TestCase $testCase): void
         expect(CarbonImmutable::parse($old->touched_at)->setTimezone('UTC')->toIso8601String())->toBe('2026-05-10T08:00:00+00:00')
             ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
 
-        // Newer share ingests normally while the old source waits.
+        SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', CommittedShareSignalProducer::semanticKey((string) $old->getKey()))->sole()->update(['available_at' => CarbonImmutable::parse('2027-01-01T00:00:00Z')]);
+
+        // Newer share ingests while the old accepted receipt waits.
         $testCase->travelTo(CarbonImmutable::parse('2026-05-11T08:00:00Z'));
 
         try {
@@ -217,6 +190,7 @@ function cslaLateArrivalCase(TestCase $testCase): void
                 (string) $link->custom_slug,
                 ShareRequestContext::fromRequest(Request::create($pageUrl, 'POST')),
             );
+            CommittedShareConsentFixture::process();
         } finally {
             $testCase->travelBack();
         }
@@ -267,9 +241,9 @@ function cslaLateArrivalCase(TestCase $testCase): void
         expect(app(CommittedShareSignals::class)->drain(25))
             ->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
-        $duplicate = app(CommittedShareSignalProducer::class)->produce((string) $old->getKey());
+        $duplicate = cslaRecoverInWorkerProcess($database, (string) $old->getKey());
 
-        expect($duplicate->id)->toBe($report['signal_event_id'])
+        expect($duplicate['signal_event_id'])->toBe($report['signal_event_id'])
             ->and(app(CommittedShareSignals::class)->drain(25))
             ->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0])
             ->and(ShareCohortProjection::query()->count())->toBe(2);
