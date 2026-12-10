@@ -17,6 +17,8 @@ $propertyAllowlist = [
     'channel',
     'checkout',
     'checkout_session_id',
+    'app_build',
+    'app_version',
     'client_build',
     'client_family',
     'client_name',
@@ -29,11 +31,11 @@ $propertyAllowlist = [
     'component',
     'conversion_id',
     'conversion_type',
-    'cookie_value',
     'currency',
     'entrypoint',
     'entity_id',
     'entity_type',
+    'error_kind',
     'event_label',
     'experiment_contexts',
     'experiment_id',
@@ -42,6 +44,7 @@ $propertyAllowlist = [
     'first_order',
     'gateway',
     'has_email',
+    'interaction_key',
     'interaction_type',
     'item_count',
     'item_id',
@@ -52,18 +55,18 @@ $propertyAllowlist = [
     'medium',
     'method',
     'module_type',
+    'network_type',
     'notification_id',
     'order_id',
     'order_number',
     'order_reference',
     'payment_gateway',
     'previous_screen_name',
-    'query',
     'quantity',
     'referrer_url',
-    'refund_reason',
     'request_method',
     'route_name',
+    'screen',
     'screen_name',
     'shipping_method',
     'source_event_id',
@@ -93,21 +96,18 @@ return [
     'features' => [
         'ua_parsing' => [
             'enabled' => true,
-            'store_raw' => true,
         ],
         'ip_tracking' => [
             'enabled' => true,
-            'anonymize' => false,
         ],
         'auth_tracking' => [
             'enabled' => false,
         ],
         'geolocation' => [
-            'enabled' => true,
+            'enabled' => false,
             'reverse_geocode' => [
                 'enabled' => false,
                 'async' => true,
-                'store_raw_payload' => false,
             ],
         ],
         'monetary' => [
@@ -137,6 +137,7 @@ return [
             'auto_register_middleware' => true,
             'middleware_group' => 'web',
             'auto_inject' => false,
+            'consent' => ['enabled' => true],
             'interaction_tracking' => [
                 'enabled' => true,
                 'include_rules_without_selector' => false,
@@ -161,10 +162,10 @@ return [
                 'name' => 'ilmu360',
             ],
             'identify' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
             'geolocation' => [
-                'enabled' => true,
+                'enabled' => false,
             ],
         ],
         'cart' => [
@@ -214,7 +215,6 @@ return [
             'event_name' => 'order.paid',
             'event_category' => 'conversion',
             'refund_event_name' => 'order.refunded',
-            'refund_event_category' => 'conversion',
         ],
         'vouchers' => [
             'enabled' => true,

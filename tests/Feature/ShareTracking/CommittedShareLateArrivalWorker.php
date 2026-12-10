@@ -7,12 +7,16 @@ declare(strict_types=1);
 // (`php CommittedShareLateArrivalWorker.php --database=... ...`); returns
 // immediately when merely included, so test runners and autoloaders
 // never execute it. Recovers ONE delayed outbound share through the
-// REAL producer API on the isolated worker database, proving the
+// REAL inbox worker on the isolated worker database, proving the
 // late signal commits from an independent process/connection after
 // the cursor already advanced elsewhere.
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
+use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use App\Features\ShareTracking\Services\CommittedShareSignalProducer;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\RealDriverFixture;
@@ -45,7 +49,7 @@ if (preg_match('/^share_rewards_test_[a-z0-9_]{1,43}$/', $database) !== 1) {
 
 $basePath = realpath(__DIR__.'/../../../');
 
-if (! is_string($basePath) || ! is_file($basePath.'/bootstrap/app.php')) {
+if (is_string($basePath) === false || is_file($basePath.'/bootstrap/app.php') === false) {
     $fail('Unable to locate the application base path.');
 }
 
@@ -78,12 +82,17 @@ try {
 }
 
 try {
-    $event = app(CommittedShareSignalProducer::class)->produce($touchpointId);
+    $key = CommittedShareSignalProducer::semanticKey($touchpointId);
+    $receipt = SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->sole();
+    CarbonImmutable::setTestNow(CarbonImmutable::parse($receipt->created_at)->addDay());
+    $receipt->update(['available_at' => CarbonImmutable::now()]);
+    OwnerContext::withOwner(null, fn (): array => app(ProcessSignalInbox::class)->run(100));
+    $event = SignalEvent::query()->withoutOwnerScope()->where('idempotency_key', $key)->sole();
 
     $report = [
         'signal_event_id' => $event->id,
-        'idempotency_key' => (string) $event->idempotencyKey,
-        'occurred_at' => $event->occurredAt->setTimezone('UTC')->toIso8601String(),
+        'idempotency_key' => (string) $event->idempotency_key,
+        'occurred_at' => CarbonImmutable::parse($event->occurred_at)->setTimezone('UTC')->toIso8601String(),
     ];
 } catch (Throwable $exception) {
     $fail($exception::class.': '.$exception->getMessage());
