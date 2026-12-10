@@ -254,6 +254,38 @@ class WriterInventoryTest(unittest.TestCase):
         self.assertIn("packages/unrelated/src/Caller.php", {row["source"] for row in report["declared_writer_reference_candidates"]})
 
 
+projection_spec = importlib.util.spec_from_file_location("projection_evidence", pathlib.Path(__file__).with_name("verify-discovery-projection-benchmark.py"))
+projection_evidence = importlib.util.module_from_spec(projection_spec)
+projection_spec.loader.exec_module(projection_evidence)
+
+
+class ProjectionBenchmarkEvidenceTest(unittest.TestCase):
+    def test_rejects_empty_or_mismatched_fixture(self):
+        valid = {"expected_events": 10, "actual_events": 10, "expected_occurrences": 50,
+                 "actual_occurrences": 50, "expected_upcoming": 20, "actual_upcoming": 20,
+                 "missing_events": 0, "unexpected_events": 0, "missing_occurrences": 0,
+                 "unexpected_occurrences": 0, "mismatched_occurrences": 0}
+        self.assertTrue(projection_evidence.verify_fixture(valid)["accepted"])
+        for change in ({"actual_events": 0}, {"actual_upcoming": 0},
+                       {"expected_events": 0, "actual_events": 0},
+                       {"missing_occurrences": 1, "unexpected_occurrences": 1},
+                       {"mismatched_occurrences": 1}):
+            self.assertFalse(projection_evidence.verify_fixture({**valid, **change})["accepted"])
+
+    def test_requires_complete_nonempty_hydration(self):
+        context = {"surface": "majlis", "engine": "postgresql", "selected_count": 12,
+                   "hydrated_count": 12, "zero_results": False}
+
+        def log(**changes):
+            return "Discovery schedule performance " + json.dumps({**context, **changes})
+
+        self.assertTrue(projection_evidence.verify_http([log(), log()], 2)["accepted"])
+        for rows in ([log()], [log(), log(selected_count=0, hydrated_count=0, zero_results=True)],
+                     [log(), log(hydrated_count=0)], [log(), log(hydrated_count=11)],
+                     [log(), "Discovery schedule performance invalid"]):
+            self.assertFalse(projection_evidence.verify_http(rows, 2)["accepted"])
+
+
 class TelemetryTest(unittest.TestCase):
     def rows(self):
         yield {"message": "Discovery schedule performance", "context": {"surface": "majlis", "engine": "postgresql", "selection_ms": 1.0, "hydration_ms": 2.0, "selected_count": 0, "hydrated_count": 0, "zero_results": True}}

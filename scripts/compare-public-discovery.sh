@@ -49,11 +49,28 @@ sample_connections() {
     done
 }
 
+initialize_candidate_projection() {
+    local checkout="$1" started status=0
+    started="$(date +%s)"
+    (cd "$checkout" && timeout 60m php artisan discovery:backfill-projections --no-interaction) > "$output/candidate-projection-initialization.log" 2>&1 || status=$?
+    printf '{"exit":%d,"duration_seconds":%d}\n' "$status" "$(( $(date +%s) - started ))" > "$output/candidate-projection-initialization.json"
+    if [[ "$status" -ne 0 ]]; then
+        tail -n 40 "$output/candidate-projection-initialization.log" >&2
+        return 1
+    fi
+    psql -X -At --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -f "$root/scripts/verify-discovery-projection-fixture.sql" > "$output/candidate-projection-counts.json" || return 1
+    python3 "$root/scripts/verify-discovery-projection-benchmark.py" fixture "$output/candidate-projection-counts.json" "$output/candidate-projection-fixture.json" || return 1
+    psql -X --set=ON_ERROR_STOP=1 -d "$DB_DATABASE" -c 'ANALYZE event_discovery_projections; ANALYZE event_occurrence_discovery;' || return 1
+}
+
 run_revision() {
     local label="$1" checkout="$2" status=0
     local revision
     revision="$(git -C "$checkout" rev-parse HEAD)"
     verify_fixture_author || return 1
+    if [[ "$label" == candidate ]]; then
+        initialize_candidate_projection "$checkout" || return 1
+    fi
     docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
     (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
     (
@@ -90,6 +107,7 @@ run_revision() {
             status=1
         fi
         cleanup
+        python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" 240 || status=1
         return "$status"
     fi
     timeout --kill-after=10s 28m python3 "$root/scripts/benchmark-public-discovery.py" --base-url "$APP_URL" --tier "$TIER" --fixture-report "$output/fixture.json" --revision "$revision" --writer-checkout "$checkout" --workers 4 --requests-per-case 100 --timeout 30 --duration-limit 1500 --output "$output/$label-http.json" --confirm-disposable-environment || status=$?
@@ -101,6 +119,9 @@ run_revision() {
     printf '%s HTTP exit status: %s\n' "$label" "$status"
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
+    if [[ "$label" == candidate ]]; then
+        python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" 606 || status=1
+    fi
     mkdir -p "$output/$label-plans"
     for scenario in majlis-browse institusi-browse penceramah-browse rujukan-browse tempat-browse majlis-search institusi-search penceramah-search rujukan-search tempat-search majlis-typo majlis-arabic majlis-jawi majlis-page-2; do
         docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1

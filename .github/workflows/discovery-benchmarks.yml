@@ -12,13 +12,13 @@ permissions:
 jobs:
   compare:
     name: Discovery comparison (${{ matrix.tier }})
-    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency') && github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        tier: ${{ fromJSON(github.event.label.name == 'verify-octane-navigation' && '["baseline"]' || '["baseline","growth","scale","stress"]') }}
+        tier: ${{ fromJSON((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-projection-baseline') && '["baseline"]' || '["baseline","growth","scale","stress"]') }}
     services:
       postgres:
         image: postgres:19
@@ -79,7 +79,7 @@ jobs:
       BASELINE_ORIGINAL_COMMERCE_REVISION: ea142e10b651f8a470b26e9b44a47d4f514f64de
       COMPARISON_COMMERCE_REVISION: 649c68c73344137476082bdac777663ae73e70e3
       TIER: ${{ matrix.tier }}
-      DISCOVERY_PROFILE_ONLY: ${{ github.event.label.name == 'verify-discovery-latency' && 'true' || 'false' }}
+      DISCOVERY_PROFILE_ONLY: ${{ (github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v7
         with:
