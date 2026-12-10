@@ -20,7 +20,11 @@ SCENARIO_KINDS = {
     "majlis-jawi": "text",
     "majlis-typo": "fuzzy",
     "majlis-page-2": "browse",
+    "homepage": "homepage",
+    "majlis-structured": "structured",
+    "majlis-nearby": "nearby",
 }
+SCHEDULE_CASE_COUNT = sum(name.startswith("majlis-") for name in SCENARIO_KINDS)
 # Mixed load includes invalidations and cold requests; full HTTP completion
 # is distinct from browser search completion (which includes rendering).
 MIXED_TTFB_LIMIT_MS = 600

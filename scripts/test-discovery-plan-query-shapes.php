@@ -35,4 +35,11 @@ if ($interrupted['uncompleted'] !== [$events => 2, $references => 0]) {
     throw new RuntimeException('Repeated and entirely interrupted SQL attempts must remain visible.');
 }
 
+if (! isDiscoveryDomainSelect('select count(*) from event_occurrence_discovery join event_discovery_projections on true')
+    || ! isDiscoveryDomainSelect('select * from "events"')
+    || isDiscoveryDomainSelect('select * from cache')
+    || isDiscoveryDomainSelect('delete from event_occurrence_discovery')) {
+    throw new RuntimeException('Domain plans must include projection reads, but not cache queries or writes.');
+}
+
 echo "Discovery query attempt reconciliation passed.\n";

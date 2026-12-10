@@ -18,7 +18,7 @@ def compare_reports(baseline, candidate, projection_fixture=None, schedule_conte
     errors = []
     rows = {}
     requests = candidate.get("requests_per_case")
-    expected = (requests + 1) * 6 if type(requests) is int else 0
+    expected = (requests + 1) * POLICY["SCHEDULE_CASE_COUNT"] if type(requests) is int else 0
     projection_valid = PROJECTION_EVIDENCE["combined_evidence"](projection_fixture or {}, schedule_content or {}, expected)
     if not projection_valid:
         errors.append("Missing or invalid populated projection evidence")

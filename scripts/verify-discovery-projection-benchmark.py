@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 import json
+import runpy
 import sys
 from pathlib import Path
+
+SCHEDULE_CASE_COUNT = runpy.run_path(str(Path(__file__).with_name("discovery-benchmark-policy.py")))["SCHEDULE_CASE_COUNT"]
 
 def verify_fixture(data):
     errors = []
@@ -65,7 +68,7 @@ def combined_evidence(fixture, content, expected):
 
 def finalize_profile(report, fixture, content):
     samples = report.get("samples_per_scenario")
-    expected = samples * 12 if type(samples) is int else 0
+    expected = samples * 2 * SCHEDULE_CASE_COUNT if type(samples) is int else 0
     valid = combined_evidence(fixture, content, expected)
     report["projection_evidence_valid"] = valid
     report["accepted"] = report.get("accepted") is True and valid

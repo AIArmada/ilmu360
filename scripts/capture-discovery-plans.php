@@ -12,38 +12,25 @@ if (getenv('GITHUB_ACTIONS') !== 'true'
     || getenv('DB_DATABASE') !== 'ilmu360_discovery_benchmark'
     || getenv('DB_HOST') !== '127.0.0.1'
     || getenv('APP_URL') !== 'http://127.0.0.1:8099'
-    || count($argv) !== 4) {
+    || count($argv) !== 5) {
     fwrite(STDERR, "This diagnostic requires a disposable discovery benchmark runner.\n");
     exit(1);
 }
 
-[$script, $checkout, $scenario, $output] = $argv;
+[$script, $checkout, $scenario, $path, $output] = $argv;
 
-$scenarios = [
-    'majlis-browse' => '/majlis',
-    'institusi-browse' => '/institusi',
-    'penceramah-browse' => '/penceramah',
-    'rujukan-browse' => '/rujukan',
-    'tempat-browse' => '/tempat',
-    'majlis-search' => '/majlis?search=kuliah%20maghrib',
-    'institusi-search' => '/institusi?search=masjid%20seksyen%207',
-    'penceramah-search' => '/penceramah?search=ust%20azhar',
-    'rujukan-search' => '/rujukan?search=Riyadhus%20Salihin',
-    'tempat-search' => '/tempat?search=masjid',
-    'majlis-typo' => '/majlis?search=magrib',
-    'majlis-arabic' => '/majlis?search='.rawurlencode('تفسير'),
-    'majlis-jawi' => '/majlis?search='.rawurlencode('مجليس علمو'),
-    'majlis-page-2' => '/majlis?page=2',
-];
-
-if (! isset($scenarios[$scenario]) || ! chdir($checkout)) {
+if (preg_match('/^[a-z0-9-]+$/D', $scenario) !== 1
+    || ! in_array(parse_url($path, PHP_URL_PATH), ['/', '/majlis', '/institusi', '/penceramah', '/rujukan', '/tempat'], true)
+    || ! str_starts_with($path, '/')
+    || str_starts_with($path, '//')
+    || ! chdir($checkout)) {
     exit(1);
 }
 
 require $checkout.'/vendor/autoload.php';
 
 $app = require $checkout.'/bootstrap/app.php';
-$request = Request::create('http://127.0.0.1:8099'.$scenarios[$scenario], 'GET');
+$request = Request::create('http://127.0.0.1:8099'.$path, 'GET');
 $app->instance('request', $request);
 $kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
@@ -60,8 +47,7 @@ if ($identity->name !== 'ilmu360_discovery_benchmark' || intdiv((int) $identity-
     exit(1);
 }
 
-$isDomainSelect = static fn (string $sql): bool => preg_match('/^\s*(select|with)\b/i', $sql) === 1
-    && preg_match('/\b(events|event_occurrences|event_sessions|institutions|persons|references|venues|addresses|event_references|event_involvements)\b/i', $sql) === 1;
+$isDomainSelect = isDiscoveryDomainSelect(...);
 $attempted = [];
 $capturing = true;
 $connection->beforeExecuting(static function (string $sql, array $bindings) use ($isDomainSelect, &$attempted, &$capturing, $output): void {

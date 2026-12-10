@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+function isDiscoveryDomainSelect(string $sql): bool
+{
+    return preg_match('/^\s*(select|with)\b/i', $sql) === 1
+        && preg_match('/\b(events|event_occurrences|event_sessions|event_discovery_projections|event_occurrence_discovery|institutions|persons|references|venues|addresses|event_references|event_involvements)\b/i', $sql) === 1;
+}
+
 function summarizeDiscoveryQueryShapes(array $queries, array $attempted): array
 {
     $shapes = [];

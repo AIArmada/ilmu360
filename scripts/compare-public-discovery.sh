@@ -14,6 +14,9 @@ test -f "$output/fixture.json"
 test -x "$root/frankenphp"
 test -x "$baseline/frankenphp"
 cmp "$root/frankenphp" "$baseline/frankenphp"
+python3 "$root/scripts/benchmark-public-discovery.py" --list-cases > "$output/scenarios.tsv"
+schedule_cases="$(awk -F '\t' '$1 ~ /^majlis-/ {n++} END {print n+0}' "$output/scenarios.tsv")"
+test "$schedule_cases" -gt 0
 sed -e '/^{\$CADDY_SERVER_SERVER_NAME:/a\    bind 127.0.0.1' \
     -e 's/^    php_server$/    php_server {\n        index frankenphp-worker.php\n        try_files {path} frankenphp-worker.php\n        resolve_root_symlink\n    }/' \
     "$root/scripts/frankenphp/Caddyfile" > "$output/benchmark.Caddyfile"
@@ -107,7 +110,7 @@ run_revision() {
             status=1
         fi
         cleanup
-        python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" 240 || status=1
+        python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" "$(( schedule_cases * 40 ))" || status=1
         python3 "$root/scripts/verify-discovery-projection-benchmark.py" finalize-profile "$output/$label-cache-profile.json" "$output/$label-cache-profile.json" "$output/candidate-projection-fixture.json" "$output/$label-schedule-content.json" || status=1
         return "$status"
     fi
@@ -121,10 +124,36 @@ run_revision() {
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
     if [[ "$label" == candidate || "${DISCOVERY_COMPARATOR:-normalized}" == normalized ]]; then
-        python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" 606 || status=1
+        python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" "$(( schedule_cases * 101 ))" || status=1
     fi
     mkdir -p "$output/$label-plans"
-    for scenario in majlis-browse institusi-browse penceramah-browse rujukan-browse tempat-browse majlis-search institusi-search penceramah-search rujukan-search tempat-search majlis-typo majlis-arabic majlis-jawi majlis-page-2; do
+    while IFS=
+        docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
+        (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
+        local report="$output/$label-plans/$scenario.json"
+        timeout 180 php "$root/scripts/capture-discovery-plans.php" "$checkout" "$scenario" "$path" "$report" > "$output/$label-plans/$scenario.log" 2>&1 || status=1
+        if ! test -s "$report"; then
+            printf '%s: missing execution-plan report for %s\n' "$label" "$scenario" >&2
+            status=1
+        fi
+    done < "$output/scenarios.tsv"
+    return "$status"
+}
+
+if [[ "${DISCOVERY_PROFILE_ONLY:-false}" == true ]]; then
+    run_revision candidate "$root"
+    exit $?
+fi
+
+baseline_status=0
+candidate_status=0
+run_revision baseline "$baseline" || baseline_status=$?
+cleanup
+run_revision candidate "$root" || candidate_status=$?
+cleanup
+printf '{"baseline_exit":%d,"candidate_exit":%d}\n' "$baseline_status" "$candidate_status" > "$output/result.json"
+test "$baseline_status" -eq 0 && test "$candidate_status" -eq 0
+\t' read -r scenario path; do
         docker exec "$REDIS_CONTAINER" redis-cli -n 1 FLUSHDB >/dev/null || return 1
         (cd "$checkout" && php artisan cache:clear database --no-interaction) || return 1
         local report="$output/$label-plans/$scenario.json"

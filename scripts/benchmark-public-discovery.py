@@ -28,10 +28,12 @@ def percentile(values, quantile):
     return round(sorted(values)[max(0, math.ceil(len(values) * quantile) - 1)], 3) if values else None
 
 
+def case_path(case):
+    return case["path"] + ("?" + urllib.parse.urlencode(case["query"], doseq=True) if case["query"] else "")
+
+
 def request(base_url, case, timeout):
-    url = base_url + case["path"]
-    if case["query"]:
-        url += "?" + urllib.parse.urlencode(case["query"], doseq=True)
+    url = base_url + case_path(case)
     started = time.perf_counter()
     status = 0
     size = 0
@@ -98,7 +100,12 @@ def discovery_cases():
         cases.append({"id": surface[1:] + "-search", "path": surface, "query": {"search": term}})
     for label, term in (("typo", "magrib"), ("arabic", "تفسير"), ("jawi", "مجليس علمو")):
         cases.append({"id": "majlis-" + label, "path": "/majlis", "query": {"search": term}})
-    cases.append({"id": "majlis-page-2", "path": "/majlis", "query": {"page": 2}})
+    cases.extend([
+        {"id": "majlis-page-2", "path": "/majlis", "query": {"page": 2}},
+        {"id": "homepage", "path": "/", "query": {}},
+        {"id": "majlis-structured", "path": "/majlis", "query": {"event_format": "in_person", "filters_panel": "closed"}},
+        {"id": "majlis-nearby", "path": "/majlis", "query": {"lat": "3.15", "lng": "101.55", "radius_km": 25, "sort": "distance", "filters_panel": "closed"}},
+    ])
     return cases
 
 
@@ -197,4 +204,8 @@ def main():
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if sys.argv[1:] == ["--list-cases"]:
+        for case in discovery_cases():
+            print(case["id"] + "\t" + case_path(case))
+    else:
+        raise SystemExit(main())

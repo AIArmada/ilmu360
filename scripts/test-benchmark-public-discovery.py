@@ -25,6 +25,19 @@ telemetry_spec.loader.exec_module(telemetry)
 
 
 class BenchmarkTest(unittest.TestCase):
+    def test_every_user_workload_has_a_case_and_a_budget(self):
+        cases = benchmark.discovery_cases()
+        ids = [case["id"] for case in cases]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(set(ids), summary.EXPECTED_SCENARIOS)
+        self.assertEqual(sum(case["path"] == "/majlis" for case in cases), summary.POLICY["SCHEDULE_CASE_COUNT"])
+        for name in ids:
+            self.assertGreater(profile.policy.budgets_for(name, "warm")["acceptable"], 0)
+        self.assertEqual(benchmark.case_path(next(case for case in cases if case["id"] == "homepage")), "/")
+        nearby = next(case for case in cases if case["id"] == "majlis-nearby")
+        self.assertIn("sort=distance", benchmark.case_path(nearby))
+        self.assertIn("lat=3.15", benchmark.case_path(nearby))
+
     def test_incomplete_response_body_is_not_success(self):
         response = MagicMock()
         response.__enter__.return_value = response
@@ -65,9 +78,9 @@ class BenchmarkTest(unittest.TestCase):
         status, report = self.run_trial()
         self.assertEqual(status, 0)
         self.assertTrue(report["complete"])
-        self.assertEqual(report["expected_concurrent_requests"], 28)
+        self.assertEqual(report["expected_concurrent_requests"], 2 * len(benchmark.discovery_cases()))
         self.assertEqual(report["missing_concurrent_requests"], 0)
-        self.assertEqual(len(report["concurrent"]), 14)
+        self.assertEqual(len(report["concurrent"]), len(benchmark.discovery_cases()))
         self.assertTrue(all(row["requests"] == 2 for row in report["concurrent"].values()))
 
     def test_expired_trial_keeps_evidence_and_fails(self):
@@ -75,7 +88,7 @@ class BenchmarkTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertFalse(report["complete"])
         self.assertEqual(report["completed_concurrent_requests"], 0)
-        self.assertEqual(report["missing_concurrent_requests"], 28)
+        self.assertEqual(report["missing_concurrent_requests"], 2 * len(benchmark.discovery_cases()))
 
     def test_complete_trial_with_errors_still_fails(self):
         status, report = self.run_trial(response_status=503)
@@ -87,7 +100,7 @@ class BenchmarkTest(unittest.TestCase):
     def test_mixed_trial_requires_and_records_successful_write_batch(self):
         status, report = self.run_trial(mixed=True)
         self.assertEqual(status, 0)
-        self.assertEqual(report["expected_concurrent_requests"], 42)
+        self.assertEqual(report["expected_concurrent_requests"], 3 * len(benchmark.discovery_cases()))
         self.assertEqual(report["mixed_workload"]["committed_writes_in_successful_batches"], 2)
         status, report = self.run_trial(mixed=True, write_success=False)
         self.assertEqual(status, 1)
@@ -100,7 +113,7 @@ class ComparisonTest(unittest.TestCase):
                   "actual_occurrences": 50, "expected_upcoming": 20, "actual_upcoming": 20,
                   "missing_events": 0, "unexpected_events": 0, "missing_occurrences": 0,
                   "unexpected_occurrences": 0, "mismatched_occurrences": 0}
-        content = {"accepted": True, "expected": 24, "observed": 24, "invalid": 0, "empty_or_incomplete": 0}
+        content = {"accepted": True, "expected": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "observed": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "invalid": 0, "empty_or_incomplete": 0}
         return {"accepted": True, "counts": counts}, dict(content), dict(content)
 
     def report(self, latency):
@@ -111,7 +124,7 @@ class ComparisonTest(unittest.TestCase):
             "fixture_report": {"counts": benchmark.TIERS["baseline"], "environment": {"test": True}, "reference_clock": "2026-12-08T00:00:00+00:00"},
             "workers": 4, "requests_per_case": 3, "complete": True,
             "client_platform": "test", "duration_limit_seconds": 1500, "request_timeout_seconds": 30,
-            "expected_concurrent_requests": 42, "completed_concurrent_requests": 42, "missing_concurrent_requests": 0,
+            "expected_concurrent_requests": 3 * len(summary.EXPECTED_SCENARIOS), "completed_concurrent_requests": 3 * len(summary.EXPECTED_SCENARIOS), "missing_concurrent_requests": 0,
             "mixed_workload": {"expected_write_batches": 1, "completed_write_batches": 1,
                                "successful_write_batches": 1, "committed_writes_in_successful_batches": 2,
                                "batches": [{"success": True, "committed_writes": 2}]},
@@ -138,7 +151,7 @@ class ComparisonTest(unittest.TestCase):
         result = summary.compare_reports(baseline, candidate, *self.evidence())
         self.assertTrue(result["http_and_mixed_write_evidence_valid"])
         self.assertFalse(result["accepted"])
-        self.assertEqual(len(result["absolute_budget_misses"]), 28)
+        self.assertEqual(len(result["absolute_budget_misses"]), 2 * len(summary.EXPECTED_SCENARIOS))
         self.assertEqual(result["material_regressions"], [])
 
     def test_relative_threshold_scales_and_applies_to_ttfb(self):
@@ -343,7 +356,7 @@ class ProjectionBenchmarkEvidenceTest(unittest.TestCase):
                   "missing_events": 0, "unexpected_events": 0, "missing_occurrences": 0,
                   "unexpected_occurrences": 0, "mismatched_occurrences": 0}
         fixture = projection_evidence.verify_fixture(counts)
-        content = {"accepted": True, "expected": 24, "observed": 24, "invalid": 0, "empty_or_incomplete": 0}
+        content = {"accepted": True, "expected": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "observed": 4 * summary.POLICY["SCHEDULE_CASE_COUNT"], "invalid": 0, "empty_or_incomplete": 0}
         report = {"accepted": True, "samples_per_scenario": 2, "errors": []}
         self.assertTrue(projection_evidence.finalize_profile(dict(report, errors=[]), fixture, content)["accepted"])
         self.assertFalse(projection_evidence.finalize_profile(dict(report, errors=[]), fixture, {})["accepted"])
