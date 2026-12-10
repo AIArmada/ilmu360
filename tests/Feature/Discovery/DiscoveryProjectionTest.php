@@ -245,9 +245,8 @@ it('rolls back the whole rebuild when occurrence replacement fails', function ()
     });
 
     expect(fn () => app(DiscoveryProjectionSync::class)->syncEvent($eventId))
-        ->toThrow(RuntimeException::class, 'injected occurrence replacement failure');
-
-    expect(EventDiscoveryProjection::query()->whereKey($eventId)->value('effective_title'))->toBe('Atomic Projection Original')
+        ->toThrow(RuntimeException::class, 'injected occurrence replacement failure')
+        ->and(EventDiscoveryProjection::query()->whereKey($eventId)->value('effective_title'))->toBe('Atomic Projection Original')
         ->and(EventOccurrenceDiscovery::query()->whereKey($occurrenceId)->exists())->toBeTrue();
 
     app(DiscoveryProjectionSync::class)->syncEvent($eventId);
