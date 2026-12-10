@@ -6,11 +6,12 @@ namespace Tests\Support;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
-use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 final class SignalsConsentFixture
 {
@@ -18,7 +19,7 @@ final class SignalsConsentFixture
     public static function grant(array $purposes = ['analytics']): void
     {
         $propertyId = OwnerContext::withOwner(null, fn () => app(BrowserPropertyResolver::class)->resolve())?->id
-            ?? throw new \RuntimeException('No tracked property is configured for Signals tests.');
+            ?? throw new RuntimeException('No tracked property is configured for Signals tests.');
         $token = OwnerContext::withOwner(null, fn (): string => app(ConsentAdministration::class)->grant(
             $propertyId,
             (string) Str::uuid7(),

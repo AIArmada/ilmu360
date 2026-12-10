@@ -537,5 +537,5 @@ it('records analytics-only login without an external identity or application ses
     $event = SignalEvent::query()->where('event_name', 'auth.login')->sole();
 
     expect($event->identity?->external_id)->toBeNull()
-        ->and($event->session_id)->toBeNull();
+        ->and($event->signal_session_id)->toBeNull();
 });
