@@ -48,15 +48,19 @@ def load_evidence(path):
         return {}
 
 
-def combined_evidence(fixture, content, expected):
-    counts = fixture.get("counts")
-    return (fixture.get("accepted") is True and isinstance(counts, dict)
-            and verify_fixture(counts)["accepted"]
-            and content.get("accepted") is True
+def valid_schedule_content(content, expected):
+    return (content.get("accepted") is True
             and type(expected) is int and expected > 0
             and all(type(content.get(key)) is int and content[key] == value
                     for key, value in (("expected", expected), ("observed", expected),
                                        ("invalid", 0), ("empty_or_incomplete", 0))))
+
+
+def combined_evidence(fixture, content, expected):
+    counts = fixture.get("counts")
+    return (fixture.get("accepted") is True and isinstance(counts, dict)
+            and verify_fixture(counts)["accepted"]
+            and valid_schedule_content(content, expected))
 
 
 def finalize_profile(report, fixture, content):

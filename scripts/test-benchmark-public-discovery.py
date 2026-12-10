@@ -100,8 +100,8 @@ class ComparisonTest(unittest.TestCase):
                   "actual_occurrences": 50, "expected_upcoming": 20, "actual_upcoming": 20,
                   "missing_events": 0, "unexpected_events": 0, "missing_occurrences": 0,
                   "unexpected_occurrences": 0, "mismatched_occurrences": 0}
-        return {"accepted": True, "counts": counts}, {"accepted": True, "expected": 24,
-                                                        "observed": 24, "invalid": 0, "empty_or_incomplete": 0}
+        content = {"accepted": True, "expected": 24, "observed": 24, "invalid": 0, "empty_or_incomplete": 0}
+        return {"accepted": True, "counts": counts}, dict(content), dict(content)
 
     def report(self, latency):
         case = {"requests": 3, "errors": 0, "status_counts": {"200": 3},
@@ -154,12 +154,21 @@ class ComparisonTest(unittest.TestCase):
     def test_projection_evidence_is_mandatory_for_comparison(self):
         baseline, candidate = self.report(100), self.report(90)
         self.assertFalse(summary.compare_reports(baseline, candidate)["accepted"])
-        fixture, content = self.evidence()
+        fixture, content, baseline_content = self.evidence()
         content["empty_or_incomplete"] = 1
-        result = summary.compare_reports(baseline, candidate, fixture, content)
+        result = summary.compare_reports(baseline, candidate, fixture, content, baseline_content)
         self.assertFalse(result["projection_evidence_valid"])
         self.assertFalse(result["accepted"])
         self.assertNotIn("faster", result["scenarios"]["majlis-browse"])
+
+    def test_normalized_comparator_content_is_mandatory(self):
+        baseline, candidate = self.report(100), self.report(90)
+        fixture, content, baseline_content = self.evidence()
+        for invalid in ({}, {**baseline_content, "observed": 23}, {**baseline_content, "empty_or_incomplete": 1}):
+            result = summary.compare_reports(baseline, candidate, fixture, content, invalid)
+            self.assertFalse(result["accepted"])
+            self.assertFalse(result["baseline_content_valid"])
+            self.assertIsNone(result["material_regressions"])
 
     def test_missing_errors_and_mismatched_fixture_fail(self):
         baseline, candidate = self.report(100), self.report(90)

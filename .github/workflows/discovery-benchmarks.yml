@@ -91,8 +91,9 @@ jobs:
       LOG_CHANNEL: stderr
       MAIL_MAILER: array
       BCRYPT_ROUNDS: '4'
-      BASELINE_REVISION: ${{ inputs.comparator == 'normalized' && '45b41fb4d1e1ecf78299e3affe93ffa45bb8ea5e' || 'db90f269864c2eb9a2fb134d4e4a82ebe065f5ac' }}
-      BASELINE_ORIGINAL_COMMERCE_REVISION: ${{ inputs.comparator == 'normalized' && '649c68c73344137476082bdac777663ae73e70e3' || 'ea142e10b651f8a470b26e9b44a47d4f514f64de' }}
+      BASELINE_REVISION: ${{ inputs.comparator != 'historical' && '45b41fb4d1e1ecf78299e3affe93ffa45bb8ea5e' || 'db90f269864c2eb9a2fb134d4e4a82ebe065f5ac' }}
+      DISCOVERY_COMPARATOR: ${{ inputs.comparator == 'historical' && 'historical' || 'normalized' }}
+      BASELINE_ORIGINAL_COMMERCE_REVISION: ${{ inputs.comparator != 'historical' && '649c68c73344137476082bdac777663ae73e70e3' || 'ea142e10b651f8a470b26e9b44a47d4f514f64de' }}
       COMPARISON_COMMERCE_REVISION: 649c68c73344137476082bdac777663ae73e70e3
       TIER: ${{ matrix.tier }}
       DISCOVERY_PROFILE_ONLY: ${{ (inputs.mode == 'profile' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && 'true' || 'false' }}
@@ -177,6 +178,7 @@ jobs:
           def revision(path):
               return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
           destination.write_text(json.dumps({
+              "comparison_kind": os.environ["DISCOVERY_COMPARATOR"],
               "baseline_application_revision": revision(baseline),
               "candidate_application_revision": revision(root),
               "baseline_original_commerce_revision": os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"],

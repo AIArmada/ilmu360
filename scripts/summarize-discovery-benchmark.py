@@ -14,7 +14,7 @@ POLICY = runpy.run_path(str(pathlib.Path(__file__).with_name("discovery-benchmar
 EXPECTED_SCENARIOS = set(POLICY["SCENARIO_KINDS"])
 
 
-def compare_reports(baseline, candidate, projection_fixture=None, schedule_content=None):
+def compare_reports(baseline, candidate, projection_fixture=None, schedule_content=None, baseline_content=None):
     errors = []
     rows = {}
     requests = candidate.get("requests_per_case")
@@ -22,6 +22,9 @@ def compare_reports(baseline, candidate, projection_fixture=None, schedule_conte
     projection_valid = PROJECTION_EVIDENCE["combined_evidence"](projection_fixture or {}, schedule_content or {}, expected)
     if not projection_valid:
         errors.append("Missing or invalid populated projection evidence")
+    baseline_content_valid = PROJECTION_EVIDENCE["valid_schedule_content"](baseline_content or {}, expected)
+    if not baseline_content_valid:
+        errors.append("Missing or invalid normalized comparator schedule content evidence")
     for field in ("tier", "fixture_report", "workers", "requests_per_case", "duration_limit_seconds", "request_timeout_seconds", "client_platform"):
         if field not in baseline or baseline.get(field) != candidate.get(field):
             errors.append(f"Unmatched {field}")
@@ -110,6 +113,7 @@ def compare_reports(baseline, candidate, projection_fixture=None, schedule_conte
         "baseline_revision": baseline.get("revision"),
         "candidate_revision": candidate.get("revision"),
         "projection_evidence_valid": projection_valid,
+        "baseline_content_valid": baseline_content_valid,
         "http_and_mixed_write_evidence_valid": not errors,
         "accepted": not errors and not regressions and not misses,
         "errors": errors,
@@ -161,6 +165,7 @@ def main():
             json.loads(candidate_path.read_text(encoding="utf-8")),
             PROJECTION_EVIDENCE["load_evidence"](root / "candidate-projection-fixture.json"),
             PROJECTION_EVIDENCE["load_evidence"](root / "candidate-schedule-content.json"),
+            PROJECTION_EVIDENCE["load_evidence"](root / "baseline-schedule-content.json"),
         )
     else:
         result = {"http_and_mixed_write_evidence_valid": False, "accepted": False,

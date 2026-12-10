@@ -120,7 +120,7 @@ run_revision() {
     printf '%s HTTP exit status: %s\n' "$label" "$status"
     psql -X -d "$DB_DATABASE" -c "SELECT datname, numbackends, xact_commit, xact_rollback, blks_read, blks_hit, temp_files, temp_bytes, deadlocks FROM pg_stat_database WHERE datname = current_database()" > "$output/$label-db-stats.txt" || status=1
     cleanup
-    if [[ "$label" == candidate ]]; then
+    if [[ "$label" == candidate || "${DISCOVERY_COMPARATOR:-normalized}" == normalized ]]; then
         python3 "$root/scripts/verify-discovery-projection-benchmark.py" http "$output/$label-server.log" "$output/$label-schedule-content.json" 606 || status=1
     fi
     mkdir -p "$output/$label-plans"

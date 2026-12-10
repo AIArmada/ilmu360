@@ -209,6 +209,9 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint"
 
+      - name: Verify discovery benchmark contracts
+        run: python3 scripts/test-benchmark-public-discovery.py
+
   dependencies:
     name: Warm Composer dependency cache
     needs: changes
