@@ -41,7 +41,7 @@ final readonly class CommittedShareSignalProducer
 
     public function acceptNew(AffiliateTouchpoint $row): void
     {
-        if (! $row->wasRecentlyCreated || (string) $row->touchpoint_type !== self::TOUCHPOINT_TYPE) {
+        if ($row->wasRecentlyCreated === false || (string) $row->touchpoint_type !== self::TOUCHPOINT_TYPE) {
             return;
         }
 
@@ -62,7 +62,7 @@ final readonly class CommittedShareSignalProducer
             [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()],
         )->whereKey($row->getKey())->exists());
 
-        if (! $eligible) {
+        if ($eligible === false) {
             return;
         }
 

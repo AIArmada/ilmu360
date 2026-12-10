@@ -49,7 +49,7 @@ if (preg_match('/^share_rewards_test_[a-z0-9_]{1,43}$/', $database) !== 1) {
 
 $basePath = realpath(__DIR__.'/../../../');
 
-if (! is_string($basePath) || ! is_file($basePath.'/bootstrap/app.php')) {
+if (is_string($basePath) === false || is_file($basePath.'/bootstrap/app.php') === false) {
     $fail('Unable to locate the application base path.');
 }
 

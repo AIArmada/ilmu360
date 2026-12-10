@@ -71,6 +71,7 @@ function cssShare(TestCase $testCase, User $user, CarbonImmutable $at, ?string $
     $payload = cssPayload($testCase, $user, $url ?? route('events.show', $testCase->event));
 
     Carbon::setTestNow(Carbon::parse($at->toIso8601String()));
+
     try {
         if ($consent) {
             CommittedShareConsentFixture::grant();
@@ -150,6 +151,7 @@ it('keeps accepted share telemetry durable until the worker processes it', funct
         ->and(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
 
     Carbon::setTestNow(Carbon::parse('2026-05-10T08:01:00Z'));
+
     try {
         CommittedShareConsentFixture::process();
         CommittedShareConsentFixture::process();
@@ -315,11 +317,13 @@ it('projects only previously accepted outbound share telemetry', function (): vo
     expect(ShareCohortProjection::query()->where('business_key', $key)->exists())->toBeFalse();
 
     Carbon::setTestNow(Carbon::parse('2026-05-10T08:01:00Z'));
+
     try {
         CommittedShareConsentFixture::process();
     } finally {
         Carbon::setTestNow();
     }
+
     $this->artisan('signals:drain-committed-shares')->assertSuccessful();
     $this->artisan('signals:drain-committed-shares')->assertSuccessful();
 
