@@ -3,24 +3,16 @@
 declare(strict_types=1);
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-// R2 proof: ONE named committed outbound-share Signals producer through
-// the INSTALLED Signals package ingestor, and the ACTUAL reader of the
-// package's durable signal log — with semantic keys, explicit effect
-// ownership, isolated cursor recovery, and fenced final writes. A
-// Signals outage can never roll back the committed source; later
-// recovery applies once.
-
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Signals\Features\Ingestion\Api\IngestedSignalEvent;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use App\Features\Events\Models\Event;
 use App\Features\ShareTracking\Api\CommittedShareSignals;
 use App\Features\ShareTracking\Api\PendingShareEffects;
 use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Api\ShareOutcomeType;
-use App\Features\ShareTracking\EntryPoints\Jobs\ProduceCommittedShareSignalJob;
 use App\Features\ShareTracking\Enums\ShareEffectStatus;
 use App\Features\ShareTracking\Models\ShareCohortProjection;
 use App\Features\ShareTracking\Models\ShareEffectReceipt;
@@ -33,9 +25,8 @@ use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Tests\Support\CommittedShareConsentFixture;
 use Tests\TestCase;
 
 beforeEach(function (): void {
@@ -75,36 +66,26 @@ function cssLandingCookie(TestCase $testCase, string $sharedUrl): string
     return (string) $cookie?->getValue();
 }
 
-function cssShare(TestCase $testCase, User $user, CarbonImmutable $at, ?string $url = null): AffiliateTouchpoint
+function cssShare(TestCase $testCase, User $user, CarbonImmutable $at, ?string $url = null, bool $consent = true, bool $process = true): AffiliateTouchpoint
 {
     $payload = cssPayload($testCase, $user, $url ?? route('events.show', $testCase->event));
 
     Carbon::setTestNow(Carbon::parse($at->toIso8601String()));
-    cssTrack($testCase, $user, (string) $payload['tracking_token'], 'copy_link');
-    Carbon::setTestNow();
+    try {
+        if ($consent) {
+            CommittedShareConsentFixture::grant();
+        }
+
+        cssTrack($testCase, $user, (string) $payload['tracking_token'], 'copy_link');
+
+        if ($process) {
+            CommittedShareConsentFixture::process();
+        }
+    } finally {
+        Carbon::setTestNow();
+    }
 
     return AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->latest('touched_at')->firstOrFail();
-}
-
-function cssFailingOnceIngestor(SignalIngestion $real): SignalIngestion
-{
-    return new class($real) implements SignalIngestion
-    {
-        public bool $failed = false;
-
-        public function __construct(private readonly SignalIngestion $inner) {}
-
-        public function handle(string $trackedPropertyId, array $payload, bool $trusted): IngestedSignalEvent
-        {
-            if (! $this->failed) {
-                $this->failed = true;
-
-                throw new RuntimeException('css injected signals outage');
-            }
-
-            return $this->inner->handle($trackedPropertyId, $payload, $trusted);
-        }
-    };
 }
 
 it('produces one trusted signal per committed outbound share through the installed package', function (): void {
@@ -130,11 +111,10 @@ it('produces one trusted signal per committed outbound share through the install
         ->and(array_keys($event->properties ?? []))->toEqualCanonicalizing(['channel', 'cohort_week', 'occurred_day', 'definition_version'])
         ->and((string) json_encode($event->properties))->not->toContain((string) $this->sharer->getKey());
 
-    // Retry is a no-op: the semantic key deduplicates to the same event.
-    $replayed = app(CommittedShareSignalProducer::class)->produce($touchpoint);
+    CommittedShareConsentFixture::process();
 
-    expect($replayed->id)->toBe($event->getKey())
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
+    expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1)
+        ->and(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $event->idempotency_key)->sole()->status)->toBe('processed');
 });
 
 it('ignores visits and non-share touchpoints', function (): void {
@@ -145,73 +125,39 @@ it('ignores visits and non-share touchpoints', function (): void {
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
 });
 
-it('fails loudly without a tracked property when automatic creation is disabled but keeps the committed source', function (): void {
+it('preserves outbound shares without a configured property and never backfills them', function (): void {
     config(['signals.integrations.browser.tracked_property.auto_create' => false]);
     TrackedProperty::query()->delete();
 
-    $payload = cssPayload($this, $this->sharer, route('events.show', $this->event));
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'), consent: false);
+    $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
 
-    try {
-        $this->actingAs($this->sharer)->postJson(route('share.track'), [
-            'provider' => 'copy_link',
-            'tracking_token' => (string) $payload['tracking_token'],
-        ]);
+    expect(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->exists())->toBeFalse();
 
-        $this->fail('Producing without a tracked property must throw.');
-    } catch (RuntimeException $exception) {
-        expect($exception->getMessage())->toContain('tracked property');
-    }
+    config(['signals.integrations.browser.tracked_property.auto_create' => true]);
+    CommittedShareConsentFixture::grant();
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
 
-    $touchpoint = AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->firstOrFail();
-
-    // The source committed; the signal is missing and recoverable.
-    expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
-
-    TrackedProperty::query()->create([
-        'slug' => 'ilmu360',
-        'name' => 'Recovered Website',
-        'write_key' => Str::random(40),
-        'domain' => 'localhost',
-        'type' => 'website',
-        'timezone' => 'UTC',
-        'currency' => 'MYR',
-        'is_active' => true,
-    ]);
-
-    $recovered = app(CommittedShareSignalProducer::class)->produce($touchpoint);
-
-    expect($recovered->idempotencyKey)->toBe('committed-share:'.$touchpoint->getKey())
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
+    expect(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse()
+        ->and(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->exists())->toBeFalse();
 });
 
-it('survives a signals outage without rolling back the source and recovers once', function (): void {
-    $real = app(SignalIngestion::class);
+it('keeps accepted share telemetry durable until the worker processes it', function (): void {
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'), process: false);
+    $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
 
-    app()->singleton(SignalIngestion::class, fn (): SignalIngestion => cssFailingOnceIngestor($real));
+    expect(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->sole()->status)->toBe('pending')
+        ->and(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
 
-    $payload = cssPayload($this, $this->sharer, route('events.show', $this->event));
-
+    Carbon::setTestNow(Carbon::parse('2026-05-10T08:01:00Z'));
     try {
-        $this->actingAs($this->sharer)->postJson(route('share.track'), [
-            'provider' => 'copy_link',
-            'tracking_token' => (string) $payload['tracking_token'],
-        ]);
-
-        $this->fail('The injected outage must surface.');
-    } catch (RuntimeException $exception) {
-        expect($exception->getMessage())->toContain('outage');
+        CommittedShareConsentFixture::process();
+        CommittedShareConsentFixture::process();
+    } finally {
+        Carbon::setTestNow();
     }
 
-    $touchpoint = AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->firstOrFail();
-
-    expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
-
-    // Later recovery applies exactly once, and a duplicate retry is a no-op.
-    $first = app(CommittedShareSignalProducer::class)->produce($touchpoint);
-    $second = app(CommittedShareSignalProducer::class)->produce($touchpoint);
-
-    expect($second->id)->toBe($first->id)
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
+    expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1);
 });
 
 it('projects signals into cohort stages and resumes after partial drains', function (): void {
@@ -359,42 +305,39 @@ it('keeps the generic dispatcher away from committed-share work, both directions
         ->and($foreign->refresh()->status)->toBe(ShareEffectStatus::Pending);
 });
 
-it('recovers committed outbound shares whose after-commit dispatch was lost', function (): void {
-    Queue::fake([ProduceCommittedShareSignalJob::class]);
-
-    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+it('projects only previously accepted outbound share telemetry', function (): void {
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'), process: false);
     $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
 
     expect(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
 
     $this->artisan('signals:drain-committed-shares')->assertSuccessful();
+    expect(ShareCohortProjection::query()->where('business_key', $key)->exists())->toBeFalse();
 
-    expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1)
-        ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1)
-        ->and(app(CommittedShareSignalProducer::class)->recoverMissing())->toBe(['recovered' => 0, 'failed' => 0]);
-
+    Carbon::setTestNow(Carbon::parse('2026-05-10T08:01:00Z'));
+    try {
+        CommittedShareConsentFixture::process();
+    } finally {
+        Carbon::setTestNow();
+    }
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
     $this->artisan('signals:drain-committed-shares')->assertSuccessful();
 
     expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1)
         ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1);
 });
 
-it('excludes forged owner provenance from committed share recovery', function (): void {
-    Queue::fake([ProduceCommittedShareSignalJob::class]);
-    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
-    $other = User::factory()->create();
-    $producer = app(CommittedShareSignalProducer::class);
-    $table = $touchpoint->getTable();
+it('never captures an old unconsented share after consent is granted', function (): void {
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'), consent: false);
+    $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
 
-    DB::table($table)->where('id', $touchpoint->getKey())->update(['owner_id' => $other->getKey()]);
+    CommittedShareConsentFixture::grant();
+    app(CommittedShareSignalProducer::class)->acceptNew($touchpoint->fresh());
+    CommittedShareConsentFixture::process();
+    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
 
-    expect($producer->recoverMissing())->toBe(['recovered' => 0, 'failed' => 0])
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(0);
-
-    DB::table($table)->where('id', $touchpoint->getKey())->update(['owner_id' => $this->sharer->getKey()]);
-
-    expect($producer->recoverMissing())->toBe(['recovered' => 1, 'failed' => 0])
-        ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
+    expect(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->exists())->toBeFalse()
+        ->and(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
 });
 
 it('provisions the configured global property on a quiet scheduler run before any browser activity', function (): void {
@@ -428,31 +371,11 @@ it('provisions the configured global property on a quiet scheduler run before an
     expect(TrackedProperty::query()->globalOnly()->where('slug', 'scheduler-property')->sole()->id)->toBe($property->id);
 });
 
-it('recovers and projects a committed share without a pre-existing configured property', function (): void {
-    Queue::fake([ProduceCommittedShareSignalJob::class]);
-
-    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'));
+it('keeps sharing operational without analytics consent', function (): void {
+    $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'), consent: false);
     $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
 
-    config([
-        'signals.integrations.browser.enabled' => true,
-        'signals.integrations.browser.tracked_property.auto_create' => true,
-        'signals.integrations.browser.tracked_property.slug' => 'recovery-property',
-    ]);
-
-    expect(TrackedProperty::query()->globalOnly()->where('slug', 'recovery-property')->exists())->toBeFalse()
+    expect(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->exists())->toBeFalse()
         ->and(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse();
-
-    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
-
-    $property = TrackedProperty::query()->globalOnly()->where('slug', 'recovery-property')->sole();
-    $event = SignalEvent::query()->where('idempotency_key', $key)->sole();
-
-    expect($event->tracked_property_id)->toBe($property->id)
-        ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1);
-
-    $this->artisan('signals:drain-committed-shares')->assertSuccessful();
-
-    expect(SignalEvent::query()->where('idempotency_key', $key)->count())->toBe(1)
-        ->and(ShareCohortProjection::query()->where('business_key', $key)->count())->toBe(1);
 });
+
