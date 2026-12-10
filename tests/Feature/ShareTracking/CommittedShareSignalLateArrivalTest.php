@@ -17,7 +17,7 @@ use App\Features\ShareTracking\Services\CommittedShareSignalProducer;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
-use Tests\Support\CommittedShareConsentFixture;
+use Tests\Support\SignalsConsentFixture;
 use Tests\TestCase;
 
 beforeEach(function (): void {
@@ -52,7 +52,7 @@ function cslShare(TestCase $testCase, User $user, CarbonImmutable $at, ?string $
     $payload = cslPayload($testCase, $user, $url ?? route('events.show', $testCase->event));
 
     Carbon::setTestNow(Carbon::parse($at->toIso8601String()));
-    CommittedShareConsentFixture::grant();
+    SignalsConsentFixture::grant();
     cslTrack($testCase, $user, (string) $payload['tracking_token'], 'copy_link');
     Carbon::setTestNow();
 
@@ -71,7 +71,7 @@ it('projects a late older signal after a newer event drained, without reset', fu
     $new = cslShare($this, $this->sharer, CarbonImmutable::parse('2026-05-11T08:00:00Z'));
 
     Carbon::setTestNow(Carbon::parse('2026-05-11T08:01:00Z'));
-    CommittedShareConsentFixture::process();
+    SignalsConsentFixture::process();
     Carbon::setTestNow();
 
     expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1);
@@ -88,7 +88,7 @@ it('projects a late older signal after a newer event drained, without reset', fu
     // occurrence time preserved behind the cursor.
     Carbon::setTestNow(Carbon::parse('2026-05-11T08:02:00Z'));
     $receipt->update(['available_at' => CarbonImmutable::now()]);
-    CommittedShareConsentFixture::process();
+    SignalsConsentFixture::process();
     Carbon::setTestNow();
     $recovered = SignalEvent::query()->where('idempotency_key', $receipt->idempotency_key)->sole();
 
@@ -105,7 +105,7 @@ it('projects a late older signal after a newer event drained, without reset', fu
     // never duplicate the projection.
     expect($reader->drain(25))->toBe(['processed' => 0, 'projected' => 0, 'failed' => 0]);
 
-    CommittedShareConsentFixture::process();
+    SignalsConsentFixture::process();
     $duplicate = SignalEvent::query()->where('idempotency_key', $receipt->idempotency_key)->sole();
 
     expect($duplicate->id)->toBe($recovered->id)

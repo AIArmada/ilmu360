@@ -8,19 +8,21 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Signals\Features\Ingestion\Actions\ProcessSignalInbox;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
-use App\Features\ShareTracking\Integrations\Signals\ResolveCommittedShareProperty;
+use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
-final class CommittedShareConsentFixture
+final class SignalsConsentFixture
 {
-    public static function grant(): void
+    /** @param list<string> $purposes */
+    public static function grant(array $purposes = ['analytics']): void
     {
-        $propertyId = app(ResolveCommittedShareProperty::class)->id();
+        $propertyId = OwnerContext::withOwner(null, fn () => app(BrowserPropertyResolver::class)->resolve())?->id
+            ?? throw new \RuntimeException('No tracked property is configured for Signals tests.');
         $token = OwnerContext::withOwner(null, fn (): string => app(ConsentAdministration::class)->grant(
             $propertyId,
             (string) Str::uuid7(),
-            ['analytics'],
+            $purposes,
             CarbonImmutable::now()->addYear(),
         ));
 

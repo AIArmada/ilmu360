@@ -26,7 +26,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
-use Tests\Support\CommittedShareConsentFixture;
+use Tests\Support\SignalsConsentFixture;
 use Tests\TestCase;
 
 beforeEach(function (): void {
@@ -74,13 +74,13 @@ function cssShare(TestCase $testCase, User $user, CarbonImmutable $at, ?string $
 
     try {
         if ($consent) {
-            CommittedShareConsentFixture::grant();
+            SignalsConsentFixture::grant();
         }
 
         cssTrack($testCase, $user, (string) $payload['tracking_token'], 'copy_link');
 
         if ($process) {
-            CommittedShareConsentFixture::process();
+            SignalsConsentFixture::process();
         }
     } finally {
         Carbon::setTestNow();
@@ -112,7 +112,7 @@ it('produces one trusted signal per committed outbound share through the install
         ->and(array_keys($event->properties ?? []))->toEqualCanonicalizing(['channel', 'cohort_week', 'occurred_day', 'definition_version'])
         ->and((string) json_encode($event->properties))->not->toContain((string) $this->sharer->getKey());
 
-    CommittedShareConsentFixture::process();
+    SignalsConsentFixture::process();
 
     expect(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(1)
         ->and(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $event->idempotency_key)->sole()->status)->toBe('processed');
@@ -136,7 +136,7 @@ it('preserves outbound shares without a configured property and never backfills 
     expect(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->exists())->toBeFalse();
 
     config(['signals.integrations.browser.tracked_property.auto_create' => true]);
-    CommittedShareConsentFixture::grant();
+    SignalsConsentFixture::grant();
     $this->artisan('signals:drain-committed-shares')->assertSuccessful();
 
     expect(SignalEvent::query()->where('idempotency_key', $key)->exists())->toBeFalse()
@@ -153,8 +153,8 @@ it('keeps accepted share telemetry durable until the worker processes it', funct
     Carbon::setTestNow(Carbon::parse('2026-05-10T08:01:00Z'));
 
     try {
-        CommittedShareConsentFixture::process();
-        CommittedShareConsentFixture::process();
+        SignalsConsentFixture::process();
+        SignalsConsentFixture::process();
     } finally {
         Carbon::setTestNow();
     }
@@ -319,7 +319,7 @@ it('projects only previously accepted outbound share telemetry', function (): vo
     Carbon::setTestNow(Carbon::parse('2026-05-10T08:01:00Z'));
 
     try {
-        CommittedShareConsentFixture::process();
+        SignalsConsentFixture::process();
     } finally {
         Carbon::setTestNow();
     }
@@ -335,9 +335,9 @@ it('never captures an old unconsented share after consent is granted', function 
     $touchpoint = cssShare($this, $this->sharer, CarbonImmutable::parse('2026-05-10T08:00:00Z'), consent: false);
     $key = CommittedShareSignalProducer::semanticKey((string) $touchpoint->getKey());
 
-    CommittedShareConsentFixture::grant();
+    SignalsConsentFixture::grant();
     app(CommittedShareSignalProducer::class)->acceptNew($touchpoint->fresh());
-    CommittedShareConsentFixture::process();
+    SignalsConsentFixture::process();
     $this->artisan('signals:drain-committed-shares')->assertSuccessful();
 
     expect(SignalInbox::query()->withoutOwnerScope()->where('idempotency_key', $key)->exists())->toBeFalse()

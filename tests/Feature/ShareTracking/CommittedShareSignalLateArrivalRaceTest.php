@@ -28,7 +28,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Symfony\Component\Process\Process;
 use Tests\Feature\ShareTracking\ShareMetricRaceHarness;
-use Tests\Support\CommittedShareConsentFixture;
+use Tests\Support\SignalsConsentFixture;
 use Tests\TestCase;
 
 /**
@@ -162,7 +162,7 @@ function cslaLateArrivalCase(TestCase $testCase): void
         $testCase->travelTo(CarbonImmutable::parse('2026-05-10T08:00:00Z'));
 
         try {
-            CommittedShareConsentFixture::grant();
+            SignalsConsentFixture::grant();
             app(AffiliatesShareTrackingService::class)->recordShareAction(
                 'copy_link',
                 $member,
@@ -190,7 +190,7 @@ function cslaLateArrivalCase(TestCase $testCase): void
                 (string) $link->custom_slug,
                 ShareRequestContext::fromRequest(Request::create($pageUrl, 'POST')),
             );
-            CommittedShareConsentFixture::process();
+            SignalsConsentFixture::process();
         } finally {
             $testCase->travelBack();
         }
