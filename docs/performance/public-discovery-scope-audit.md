@@ -1,4 +1,4 @@
-# Public discovery scope audit — original 158 commits
+# Public discovery scope audit — 236 historical commits
 
 Audited range: `db90f269864c2eb9a2fb134d4e4a82ebe065f5ac` → `6f7f4201f65f599beb2e15d9c9bb62dec4f30fdf`. Approved plan: [initial planning commit](https://github.com/AIArmada/ilmu360/commit/90426e5); current plan and living ledger: [public-discovery-modernization.md](public-discovery-modernization.md).
 
@@ -189,3 +189,94 @@ Reviewed all 158 PR commits in chronological order, including individual commit 
 | 156 | [301535e](https://github.com/AIArmada/ilmu360/commit/301535eaca02ff1151ea4d59604ccea0fbaf3e35) | W0 — evidence | Retain interrupted query plans and complete multilingual diagnostic coverage |
 | 157 | [387f49f](https://github.com/AIArmada/ilmu360/commit/387f49ffdd3a7887ed3aee782cc71fbd41484523) | W3 — cache and consistency | Invalidate institution and venue root discovery revisions transactionally |
 | 158 | [6f7f420](https://github.com/AIArmada/ilmu360/commit/6f7f4201f65f599beb2e15d9c9bb62dec4f30fdf) | W3 — cache and consistency | fix: invalidate discovery generations within address mutations |
+
+
+## Extension audit — commits 159–236
+
+Fixed reviewed head: `d15ca2c82bb3b8a9f40ba3dbcc9629825e72dde7`; GitHub compare from `6f7f4201f65f599beb2e15d9c9bb62dec4f30fdf` reports 78 ahead, 0 behind. Resolved every ancestor from head through ~78 and confirmed the previous audit endpoint; reviewed all 78 individual commit messages and changed-file inventories plus the aggregate changed paths (entire PR 323 files), and selected high-risk diffs and current source. Combined with the prior 158-commit audit this covers all 236 historical commits at scope/inventory level. This is not a line-by-line correctness certification of all 236 patches.
+
+**Verdict:** no identified unrelated product module or dependency upgrade; W0 inventory/evidence, W1 SQL changes, W2 font/layout work, W3 invalidations, W5 offline safety and W4 experimentation fit the approved plan. But W4 **adoption sequencing was materially wrong**. `cde39c183` correctly chose experimentation after normalized misses; `0a7be8d31` declared adoption based on empty projection measurements and `e12ed812c` deleted the normalized reader before valid populated concurrent growth/scale acceptance. The adoption/confirmation ledger claims in 216/218/231/233 are not release evidence; 235–236 corrected the benchmark. `6cbd683cf` claims fenced processing, but claim-token checks fence outbox acknowledgement, not actual publication; current projection service invokes separate read/upsert/delete/upsert operations with no single per-event transaction/serialization boundary, and sourceRevision observes root/occurrence timestamps but not every related mutation. Treat as outstanding correctness risk. `b7376a16a` allows additive candidate-only migrations while prohibiting edits/deletions to baseline migration files; retain test isolation but do not interpret this as proof of migration safety. W5 safety commits remain in scope, further W5 implementation deferred per R28. W2 detail page and font work remains aligned with asset boundary; avoid unrelated visual redesign. Rank indexes in 232 need full index/write-cost verification. Keep all valid correctness fixes; do not revert wholesale, silently bless the experiment, or introduce permanent parallel runtime paths.
+
+Primary-category count for the extension (mixed commits can serve other waves): Cross 3; W0 28; W1 7; W3 4; W2 3; W5 3; W4 30. All prior 158 classifications preserved above. See [authoritative realignment](public-discovery-modernization.md#authoritative-realignment--outcome-first-architecture-second-2026-12-10) for executable priorities and corrected populated baseline evidence.
+
+| # | Commit | Primary scope | Disposition / work |
+| ---: | --- | --- | --- |
+| 159 | [4861d20da](https://github.com/AIArmada/ilmu360/commit/4861d20da) | Cross | Previous scope audit and address regression fixture |
+| 160 | [81661bbd0](https://github.com/AIArmada/ilmu360/commit/81661bbd0) | W0 | Benchmark query reconciliation and field contracts |
+| 161 | [7a1f2002e](https://github.com/AIArmada/ilmu360/commit/7a1f2002e) | W0 | Writer inventory and caller evidence |
+| 162 | [3035f6f5b](https://github.com/AIArmada/ilmu360/commit/3035f6f5b) | W0 | Unicode paths in writer inventory |
+| 163 | [296106a30](https://github.com/AIArmada/ilmu360/commit/296106a30) | W0 | Parent routing and directory hydration measurement |
+| 164 | [bd281768b](https://github.com/AIArmada/ilmu360/commit/bd281768b) | W0 | Octane request memo reset contract |
+| 165 | [4e6f892a3](https://github.com/AIArmada/ilmu360/commit/4e6f892a3) | W0 | Four-tier evidence and address writer audit |
+| 166 | [9bbfc9d62](https://github.com/AIArmada/ilmu360/commit/9bbfc9d62) | W0 | Event and engagement writer tracing |
+| 167 | [25abee388](https://github.com/AIArmada/ilmu360/commit/25abee388) | W0 | Editorial moderation and writer fan-out |
+| 168 | [5515a9e30](https://github.com/AIArmada/ilmu360/commit/5515a9e30) | W0 | Directory writers and card-fact timing |
+| 169 | [cfaa4519d](https://github.com/AIArmada/ilmu360/commit/cfaa4519d) | W0 | PostGIS prerequisites across CI shards |
+| 170 | [0c1cb483b](https://github.com/AIArmada/ilmu360/commit/0c1cb483b) | W0 | Scale evidence and cache outcomes |
+| 171 | [3b3470bbb](https://github.com/AIArmada/ilmu360/commit/3b3470bbb) | W0 | Directory routing observation |
+| 172 | [4d69fb55c](https://github.com/AIArmada/ilmu360/commit/4d69fb55c) | W0 | Explicit disabled-PostGIS characterization |
+| 173 | [c826d9854](https://github.com/AIArmada/ilmu360/commit/c826d9854) | W0 | Deletion, contributor and event extension boundaries |
+| 174 | [7569aaa98](https://github.com/AIArmada/ilmu360/commit/7569aaa98) | W0 | Writer evidence and final result instrumentation |
+| 175 | [9f4e567e6](https://github.com/AIArmada/ilmu360/commit/9f4e567e6) | W0 | Diagnostic formatting and nonempty corpus results |
+| 176 | [9058197e5](https://github.com/AIArmada/ilmu360/commit/9058197e5) | W0 | All criteria normalization characterization |
+| 177 | [9b0eeaadf](https://github.com/AIArmada/ilmu360/commit/9b0eeaadf) | W0 | Persistent-worker telemetry gate |
+| 178 | [a15dde72b](https://github.com/AIArmada/ilmu360/commit/a15dde72b) | W0 | Record telemetry and normalize assertions |
+| 179 | [85fd13019](https://github.com/AIArmada/ilmu360/commit/85fd13019) | W0 | Pinned Commerce inventory and extension coverage |
+| 180 | [42db97782](https://github.com/AIArmada/ilmu360/commit/42db97782) | W0 | Bridge rollback and cleanup delegates |
+| 181 | [a16fd3166](https://github.com/AIArmada/ilmu360/commit/a16fd3166) | W0 | Matched benchmark integrity |
+| 182 | [8921e5d9b](https://github.com/AIArmada/ilmu360/commit/8921e5d9b) | W0 | Frozen temporal behavior and stress evidence |
+| 183 | [a46a64fc3](https://github.com/AIArmada/ilmu360/commit/a46a64fc3) | W1 | Bound homepage collection totals |
+| 184 | [3d1abb2fe](https://github.com/AIArmada/ilmu360/commit/3d1abb2fe) | W1 | Parent/occurrence sort tails |
+| 185 | [98f95b639](https://github.com/AIArmada/ilmu360/commit/98f95b639) | W1 | Sort parity evidence and fuzzy semantics |
+| 186 | [d26bc4bb0](https://github.com/AIArmada/ilmu360/commit/d26bc4bb0) | W1 | Set-based institution fuzzy alias scoring |
+| 187 | [1cddaff8b](https://github.com/AIArmada/ilmu360/commit/1cddaff8b) | W3 | Assignment-only/geography-clear invalidation |
+| 188 | [2c9d2cef2](https://github.com/AIArmada/ilmu360/commit/2c9d2cef2) | W2 | Self-host subsetted fonts |
+| 189 | [c8044e773](https://github.com/AIArmada/ilmu360/commit/c8044e773) | W2 | Public detail layouts; preserve functionality |
+| 190 | [dc57fc17b](https://github.com/AIArmada/ilmu360/commit/dc57fc17b) | W1 | Institution fuzzy test style |
+| 191 | [9ac42981a](https://github.com/AIArmada/ilmu360/commit/9ac42981a) | W3 | Generation bumps on event relations |
+| 192 | [a2bb1c6bc](https://github.com/AIArmada/ilmu360/commit/a2bb1c6bc) | W5 | Shared search circuit breaker; offline safety only |
+| 193 | [c23fbe36e](https://github.com/AIArmada/ilmu360/commit/c23fbe36e) | W5 | Register breaker cache writer |
+| 194 | [cdf89bc0f](https://github.com/AIArmada/ilmu360/commit/cdf89bc0f) | W5 | Record remote outcomes; defer activation |
+| 195 | [a5b90be7c](https://github.com/AIArmada/ilmu360/commit/a5b90be7c) | W3 | Association generation bumps |
+| 196 | [871322ab7](https://github.com/AIArmada/ilmu360/commit/871322ab7) | W3 | Record association generation evidence |
+| 197 | [022dfb4c2](https://github.com/AIArmada/ilmu360/commit/022dfb4c2) | Cross | Review fixes across relation transactions, sort, breaker and fonts |
+| 198 | [5eec66b66](https://github.com/AIArmada/ilmu360/commit/5eec66b66) | Cross | Integrated style and resolver fixture |
+| 199 | [45b41fb4d](https://github.com/AIArmada/ilmu360/commit/45b41fb4d) | W2 | Series layout style |
+| 200 | [cde39c183](https://github.com/AIArmada/ilmu360/commit/cde39c183) | W4 | Select hybrid experiment, not adoption |
+| 201 | [3bfdba8ec](https://github.com/AIArmada/ilmu360/commit/3bfdba8ec) | W4 | Shadow projection implementation; experimental |
+| 202 | [a3f6baee2](https://github.com/AIArmada/ilmu360/commit/a3f6baee2) | W4 | Shadow projector remediation |
+| 203 | [6cbd683cf](https://github.com/AIArmada/ilmu360/commit/6cbd683cf) | W4 | Outbox lease/claim implementation; fencing unproven |
+| 204 | [060c8203d](https://github.com/AIArmada/ilmu360/commit/060c8203d) | W4 | Register outbox command |
+| 205 | [5f48e62a8](https://github.com/AIArmada/ilmu360/commit/5f48e62a8) | W4 | Chunked derived initialization; scalability open |
+| 206 | [a8eb80511](https://github.com/AIArmada/ilmu360/commit/a8eb80511) | W4 | Exploratory populated growth plan evidence |
+| 207 | [6e74dc266](https://github.com/AIArmada/ilmu360/commit/6e74dc266) | W4 | Audience, link and role facets |
+| 208 | [66d894a3a](https://github.com/AIArmada/ilmu360/commit/66d894a3a) | W4 | Key-people and reference-author facets |
+| 209 | [d70ca111b](https://github.com/AIArmada/ilmu360/commit/d70ca111b) | W4 | Experimental read integration with transitional normalized path |
+| 210 | [9ddb1a1e3](https://github.com/AIArmada/ilmu360/commit/9ddb1a1e3) | W4 | Exploratory growth reader timings |
+| 211 | [ae897d55a](https://github.com/AIArmada/ilmu360/commit/ae897d55a) | W4 | Prayer and absolute clock parity |
+| 212 | [742d3a3ec](https://github.com/AIArmada/ilmu360/commit/742d3a3ec) | W4 | Indirect fan-out from address/root saves |
+| 213 | [b7376a16a](https://github.com/AIArmada/ilmu360/commit/b7376a16a) | W4 | Permit candidate-added migrations for comparison |
+| 214 | [edc65b361](https://github.com/AIArmada/ilmu360/commit/edc65b361) | W4 | Delete fan-out |
+| 215 | [4c320611c](https://github.com/AIArmada/ilmu360/commit/4c320611c) | W4 | Delete fan-out evidence |
+| 216 | [0a7be8d31](https://github.com/AIArmada/ilmu360/commit/0a7be8d31) | W4 | Premature adoption claim; withdrawn |
+| 217 | [e12ed812c](https://github.com/AIArmada/ilmu360/commit/e12ed812c) | W4 | Premature normalized-path deletion; release blocked |
+| 218 | [a6222d64c](https://github.com/AIArmada/ilmu360/commit/a6222d64c) | W4 | Record premature cutover; superseded as acceptance |
+| 219 | [f5865773e](https://github.com/AIArmada/ilmu360/commit/f5865773e) | W4 | Projection style fixes |
+| 220 | [a174650a2](https://github.com/AIArmada/ilmu360/commit/a174650a2) | W4 | Key-people sync observer |
+| 221 | [882596d5a](https://github.com/AIArmada/ilmu360/commit/882596d5a) | W4 | Classification/reference sync observer |
+| 222 | [8f7e56de5](https://github.com/AIArmada/ilmu360/commit/8f7e56de5) | W4 | Time-expression sync and absolute prayer semantics |
+| 223 | [d05fcc59b](https://github.com/AIArmada/ilmu360/commit/d05fcc59b) | W4 | Array event-format filter |
+| 224 | [01c008b91](https://github.com/AIArmada/ilmu360/commit/01c008b91) | W4 | Public active location precedence and sync |
+| 225 | [a7e0f671c](https://github.com/AIArmada/ilmu360/commit/a7e0f671c) | W4 | Projection SQL-shape test; not semantic or latency proof |
+| 226 | [e0f6763c3](https://github.com/AIArmada/ilmu360/commit/e0f6763c3) | W4 | Deterministic prayer/clock fixtures |
+| 227 | [40b5c8c5c](https://github.com/AIArmada/ilmu360/commit/40b5c8c5c) | W4 | Record staleness fixes |
+| 228 | [f67c095e4](https://github.com/AIArmada/ilmu360/commit/f67c095e4) | W0 | PostGIS provisioning for Commerce CI |
+| 229 | [fc8a73ae8](https://github.com/AIArmada/ilmu360/commit/fc8a73ae8) | W0 | PostGIS provisioning for browser CI |
+| 230 | [793956735](https://github.com/AIArmada/ilmu360/commit/793956735) | W0 | Record predecessor Quality green |
+| 231 | [48d203b85](https://github.com/AIArmada/ilmu360/commit/48d203b85) | W4 | Record invalid post-cutover timing; withdrawn |
+| 232 | [683eeb58a](https://github.com/AIArmada/ilmu360/commit/683eeb58a) | W1 | Rank expression indexes, trigram alignment and batched addresses |
+| 233 | [7bd08c533](https://github.com/AIArmada/ilmu360/commit/7bd08c533) | W1 | Record directory optimization; larger-tier evidence incomplete |
+| 234 | [99964c8cf](https://github.com/AIArmada/ilmu360/commit/99964c8cf) | W4 | Deterministic nearby parity |
+| 235 | [a1bb45d93](https://github.com/AIArmada/ilmu360/commit/a1bb45d93) | W0 | Initialize synthetic projection, identity and hydration gate |
+| 236 | [d15ca2c82](https://github.com/AIArmada/ilmu360/commit/d15ca2c82) | W0 | Bind content verification to benchmark acceptance |
+

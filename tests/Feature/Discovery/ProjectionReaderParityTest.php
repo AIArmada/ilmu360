@@ -193,7 +193,7 @@ it('matches geography and speaker filters through projections', function (): voi
         ]);
 
         expect(projectionParityIds($read(['time_scope' => 'all', 'matching_event_id' => [(string) $hybrid->getKey()]], 3.15, 101.65, 5, 'distance')))->toBe([(string) $hybrid->getKey()])
-            ->and(projectionParityIds($read(['time_scope' => 'all', 'matching_event_id' => [$ids[1]]], 3.15, 101.65, 5, 'distance')))->toBe([]);
+            ->and(projectionParityIds($read(['time_scope' => 'all', 'matching_event_id' => [$ids[1]]], 3.15, 101.65, 5, 'distance')))->toBeEmpty();
     } finally {
         $this->travelBack();
     }
