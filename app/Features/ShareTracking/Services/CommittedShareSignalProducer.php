@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Features\ShareTracking\Services;
 
 use AIArmada\Affiliates\Features\Attribution\Models\AffiliateTouchpoint;
-use AIArmada\Affiliates\Features\Attribution\Queries\ReadTouchpoints;
+use AIArmada\Affiliates\Features\Attribution\Api\TouchpointReader;
 use AIArmada\CommerceSupport\Support\OwnerContext;
-use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentTokenResolver;
 use AIArmada\Signals\Features\Ingestion\Api\TrustedSignalAcceptance;
 use App\Features\ShareTracking\Integrations\Signals\ResolveCommittedShareProperty;
@@ -58,7 +57,7 @@ final readonly class CommittedShareSignalProducer
             return;
         }
 
-        $eligible = OwnerContext::withOwner(null, static fn (): bool => app(ReadTouchpoints::class)->globalSelected(
+        $eligible = OwnerContext::withOwner(null, static fn (): bool => app(TouchpointReader::class)->globalSelected(
             self::TOUCHPOINT_TYPE,
             [ShareTrackingProfile::memberMetadata(), ShareTrackingProfile::guestMetadata()],
         )->whereKey($row->getKey())->exists());
@@ -82,18 +81,14 @@ final readonly class CommittedShareSignalProducer
             $properties['channel'] = $channel;
         }
 
-        try {
-            OwnerContext::withOwner(null, fn (): array => $this->acceptance->acceptTrusted($propertyId, [
-                'consent_token' => $token,
-                'event_name' => self::EVENT_NAME,
-                'event_category' => self::EVENT_CATEGORY,
-                'source_event_id' => $key,
-                'idempotency_key' => $key,
-                'occurred_at' => $touched->toIso8601String(),
-                'properties' => $properties,
-            ]));
-        } catch (SignalConsentDenied) {
-            return;
-        }
+        OwnerContext::withOwner(null, fn (): ?array => $this->acceptance->tryAcceptTrusted($propertyId, [
+            'consent_token' => $token,
+            'event_name' => self::EVENT_NAME,
+            'event_category' => self::EVENT_CATEGORY,
+            'source_event_id' => $key,
+            'idempotency_key' => $key,
+            'occurred_at' => $touched->toIso8601String(),
+            'properties' => $properties,
+        ]));
     }
 }
