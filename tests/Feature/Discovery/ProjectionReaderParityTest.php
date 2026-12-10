@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AIArmada\Engagement\Features\Interactions\Models\Bookmark;
+use AIArmada\Events\Data\EventFormat;
 use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\Models\Event;
@@ -148,8 +149,11 @@ it('matches geography and speaker filters through projections', function (): voi
         $speaker = Person::factory()->create(['status' => 'verified']);
         $matched = projectionParityEvent('Parity Geo Majlis', '2026-12-09 10:00:00', [
             'default_venue_id' => $venue->getKey(),
+            'delivery_mode' => EventFormat::InPerson->value,
         ]);
-        $unmatched = projectionParityEvent('Parity Geo Lain', '2026-12-09 11:00:00');
+        $unmatched = projectionParityEvent('Parity Geo Lain', '2026-12-09 11:00:00', [
+            'delivery_mode' => EventFormat::Online->value,
+        ]);
         $ids = [(string) $matched->getKey(), (string) $unmatched->getKey()];
 
         DB::table('event_involvements')->insert([
@@ -182,6 +186,14 @@ it('matches geography and speaker filters through projections', function (): voi
             ->and(projectionParityIds($read(['time_scope' => 'all', 'area_assignments' => ['administrative_district' => (string) $geography['district']->getKey()]])))->toBe([$ids[0]])
             ->and(projectionParityIds($read(['time_scope' => 'all', 'person_ids' => [(string) $speaker->getKey()]])))->toBe([$ids[0]])
             ->and(projectionParityIds($read(['time_scope' => 'all'], 3.15, 101.65, 5, 'distance')))->toBe([$ids[0]]);
+
+        $hybrid = projectionParityEvent('Parity Geo Hybrid', '2026-12-09 12:00:00', [
+            'default_venue_id' => $venue->getKey(),
+            'delivery_mode' => EventFormat::Hybrid->value,
+        ]);
+
+        expect(projectionParityIds($read(['time_scope' => 'all', 'matching_event_id' => [(string) $hybrid->getKey()]], 3.15, 101.65, 5, 'distance')))->toBe([(string) $hybrid->getKey()])
+            ->and(projectionParityIds($read(['time_scope' => 'all', 'matching_event_id' => [$ids[1]]], 3.15, 101.65, 5, 'distance')))->toBe([]);
     } finally {
         $this->travelBack();
     }
