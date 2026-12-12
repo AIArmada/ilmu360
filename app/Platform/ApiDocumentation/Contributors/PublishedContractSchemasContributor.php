@@ -180,6 +180,16 @@ final readonly class PublishedContractSchemasContributor implements DocumentSche
             ]);
 
         $this->setProperty($schema, ['data', 'events'], $this->arrayOf($item));
+
+        $institution = (new ObjectType)
+            ->addProperty('id', new StringType)
+            ->addProperty('name', new StringType)
+            ->addProperty('display_name', new StringType)
+            ->addProperty('events_count', new IntegerType)
+            ->addProperty('public_events_count', new IntegerType)
+            ->setRequired(['id', 'name', 'display_name', 'events_count', 'public_events_count']);
+
+        $this->setProperty($schema, ['data', 'institutions'], $this->arrayOf($institution));
     }
 
     private function normalizeAccountEventLists(OpenApi $document): void
