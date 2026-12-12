@@ -97,7 +97,7 @@ it('registers every Commerce Affiliate and Rewards package table without declari
         foreach ($paths as $path) {
             $packageManifest = json_decode(file_get_contents($path), true, 512, JSON_THROW_ON_ERROR);
 
-            foreach (array_keys($packageManifest['owns'] ?? []) as $resource) {
+            foreach ($packageManifest['owns'] ?? [] as $resource) {
                 if (str_starts_with($resource, 'table:')) {
                     $resources[] = $resource;
                 }

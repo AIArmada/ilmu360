@@ -23,9 +23,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\SignalsConsentFixture;
 
 function deliveryCommittedShare(object $testCase, User $user, CarbonImmutable $at): AffiliateTouchpoint
 {
+    SignalsConsentFixture::grant();
     $event = Event::factory()->create(['status' => 'approved', 'visibility' => 'public']);
 
     $payload = $testCase->actingAs($user)->getJson(route('share.payload', [
@@ -40,6 +42,7 @@ function deliveryCommittedShare(object $testCase, User $user, CarbonImmutable $a
         'tracking_token' => (string) $payload['tracking_token'],
     ])->assertNoContent();
     Carbon::setTestNow();
+    SignalsConsentFixture::process();
 
     return AffiliateTouchpoint::query()->where('touchpoint_type', 'outbound_share')->latest('touched_at')->firstOrFail();
 }

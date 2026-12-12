@@ -90,18 +90,14 @@ it('serves the submit event form from the tambah-majlis route', function () {
     $this->get('/hantar-majlis')->assertNotFound();
 });
 
-it('respects the signals geolocation toggle in tracker markup', function () {
-    config()->set('signals.features.geolocation.enabled', false);
+it('does not render the Signals tracker without explicit analytics consent regardless of geolocation settings', function () {
+    foreach ([false, true] as $enabled) {
+        config()->set('signals.features.geolocation.enabled', $enabled);
 
-    $this->get('/')
-        ->assertSuccessful()
-        ->assertSee('data-enable-geolocation="false"', false);
-
-    config()->set('signals.features.geolocation.enabled', true);
-
-    $this->get('/')
-        ->assertSuccessful()
-        ->assertSee('data-enable-geolocation="true"', false);
+        $this->get('/')
+            ->assertSuccessful()
+            ->assertDontSee('data-signals-tracker', false);
+    }
 });
 
 it('keeps the homepage nearby button visible', function () {

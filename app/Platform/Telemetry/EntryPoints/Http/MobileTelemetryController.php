@@ -17,7 +17,7 @@ class MobileTelemetryController extends FrontendController
 {
     #[Endpoint(
         title: 'Record native mobile telemetry',
-        description: 'Accepts batched UI interaction telemetry from real iOS, iPadOS, and Android app sessions. This endpoint is not for mobile web browsing. Send `X-Ilmu360-Client-Origin` with a native mobile origin, and include `anonymous_id or session_identifier` whenever the request is anonymous.',
+        description: 'Accepts batched UI interaction telemetry from real iOS, iPadOS, and Android app sessions. This endpoint is not for mobile web browsing. Send `X-Ilmu360-Client-Origin` with a native mobile origin, and include `anonymous_id or session_identifier` whenever the request is anonymous. Supply a valid property-scoped analytics consent grant in `X-Signals-Consent-Token` before collecting telemetry; absent or revoked consent records no events.',
     )]
     public function store(
         StoreMobileTelemetryRequest $request,

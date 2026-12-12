@@ -6,8 +6,11 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Mockery\MockInterface;
+use Tests\Support\SignalsConsentFixture;
 
 it('records batched native mobile telemetry events through the dedicated api', function () {
+    SignalsConsentFixture::grant();
+
     $response = $this->withHeaders([
         'X-Ilmu360-Client-Origin' => 'iosapp',
         'X-Ilmu360-Client-Name' => 'ilmu360 iOS',
@@ -70,6 +73,8 @@ it('records batched native mobile telemetry events through the dedicated api', f
 });
 
 it('keeps server-owned client context and batch metadata over colliding event properties', function () {
+    SignalsConsentFixture::grant();
+
     $this->withHeaders([
         'X-Ilmu360-Client-Origin' => 'iosapp',
         'X-Ilmu360-Client-Name' => 'ilmu360 iOS',
@@ -104,6 +109,8 @@ it('keeps server-owned client context and batch metadata over colliding event pr
 });
 
 it('accepts native mobile telemetry urls up to the documented length', function () {
+    SignalsConsentFixture::grant();
+
     $url = 'https://example.test/'.str_repeat('a', 1500);
 
     $this->withHeaders([
@@ -125,6 +132,8 @@ it('accepts native mobile telemetry urls up to the documented length', function 
 });
 
 it('attaches the authenticated user to native mobile telemetry events when a bearer token is present', function () {
+    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+
     $user = User::factory()->create();
     $token = $user->createToken('ios-device')->plainTextToken;
 
@@ -200,6 +209,8 @@ it('does not allow query origins to replace the required native mobile origin he
 });
 
 it('prefers the explicit native header origin over conflicting query metadata', function () {
+    SignalsConsentFixture::grant();
+
     $this->withHeaders([
         'X-Ilmu360-Client-Origin' => 'iosapp',
     ])->postJson('/api/v1/mobile/telemetry/events?origin=web', [
@@ -311,4 +322,17 @@ it('rejects oversized event property objects and non-list event batches', functi
     ])->assertUnprocessable();
 
     expect(SignalEvent::query()->whereIn('event_name', ['audit.oversize', 'audit.non_list'])->exists())->toBeFalse();
+});
+
+it('does not retain native telemetry when analytics consent is absent', function (): void {
+    $this->withHeaders(['X-Ilmu360-Client-Origin' => 'iosapp'])
+        ->postJson('/api/v1/mobile/telemetry/events', [
+            'anonymous_id' => 'no-consent-installation',
+            'events' => [['event_name' => 'screen.viewed']],
+        ])
+        ->assertAccepted()
+        ->assertJsonPath('data.recorded_events', 0)
+        ->assertJsonPath('data.dropped_events', 1);
+
+    expect(SignalEvent::query()->where('event_name', 'screen.viewed')->exists())->toBeFalse();
 });

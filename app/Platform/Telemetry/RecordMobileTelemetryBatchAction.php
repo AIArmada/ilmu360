@@ -45,7 +45,6 @@ final readonly class RecordMobileTelemetryBatchAction
             logger()->warning('Mobile telemetry accepted without a configured tracked property.', [
                 'route_name' => $request->route()?->getName(),
                 'received_events' => $receivedEvents,
-                'user_id' => $user?->getKey(),
             ]);
 
             return [
@@ -85,7 +84,6 @@ final readonly class RecordMobileTelemetryBatchAction
                     'route_name' => $request->route()?->getName(),
                     'event_name' => $event['event_name'] ?? null,
                     'batch_index' => $index + 1,
-                    'user_id' => $user?->getKey(),
                 ]);
             }
         }
@@ -114,6 +112,7 @@ final readonly class RecordMobileTelemetryBatchAction
         int $batchIndex,
     ): array {
         return array_filter([
+            'consent_token' => $request->header('X-Signals-Consent-Token'),
             'event_name' => $event['event_name'],
             'event_category' => $event['event_category'] ?? null,
             'external_id' => $user?->getKey(),

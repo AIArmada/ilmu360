@@ -1197,7 +1197,11 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
                     self::PUBLIC_SCHEDULE_VISIBILITIES,
                     true,
                 ))
-            ->map(fn (EventOccurrence $occurrence): CarbonInterface => $occurrence->ends_at ?? $occurrence->starts_at)
+            ->flatMap(function (EventOccurrence $occurrence): array {
+                $end = $occurrence->ends_at ?? $occurrence->starts_at;
+
+                return $end === null ? [] : [$end];
+            })
             ->all());
     }
 
