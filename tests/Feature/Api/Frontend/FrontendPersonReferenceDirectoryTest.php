@@ -18,6 +18,7 @@ use App\Features\References\Models\Reference;
 use App\Features\References\Services\ReferenceSearchService;
 use App\Models\User;
 use App\Platform\Search\DatabaseFuzzyMatcher;
+use App\Platform\Search\DirectoryRotation;
 use App\Platform\Search\ScoutRawHitExtractor;
 use App\Shared\Contracts\SearchEngineResolver;
 use App\Shared\Contracts\SearchHealthCheck;
@@ -395,8 +396,6 @@ it('falls back to indexed reference search when typesense fails', function () {
         {
             throw new RuntimeException('Typesense unavailable');
         }
-
-        protected function logScoutFallback(string $message, Throwable $exception, string $search): void {}
     });
 
     $response = $this->getJson('/api/v1/references?search='.urlencode('tajwid adab'))
@@ -600,17 +599,14 @@ it('uses the same stable public directory ordering in the frontend person api', 
 
     $expectedOrder = [$firstPerson->id, $secondPerson->id];
 
-    usort($expectedOrder, static function (string $left, string $right): int {
-        $leftParts = Person::publicDirectorySortParts($left);
-        $rightParts = Person::publicDirectorySortParts($right);
+    $pivot = DirectoryRotation::pivot();
+    usort($expectedOrder, static function (string $left, string $right) use ($pivot): int {
+        $leftRank = md5($left);
+        $rightRank = md5($right);
 
-        $primaryComparison = $leftParts['primary'] <=> $rightParts['primary'];
-
-        if ($primaryComparison !== 0) {
-            return $primaryComparison;
-        }
-
-        return $leftParts['secondary'] <=> $rightParts['secondary'];
+        return ((strcmp($leftRank, $pivot) < 0) <=> (strcmp($rightRank, $pivot) < 0))
+            ?: strcmp($leftRank, $rightRank)
+            ?: strcmp($left, $right);
     });
 
     expect(collect($response->json('data'))
@@ -621,39 +617,13 @@ it('uses the same stable public directory ordering in the frontend person api', 
 });
 
 it('uses an explicit mobile directory seed for person ordering', function () {
-    $seedPairs = collect(['mobile-seed-a', 'mobile-seed-b', 'mobile-seed-c', 'mobile-seed-d'])
-        ->crossJoin(['mobile-seed-a', 'mobile-seed-b', 'mobile-seed-c', 'mobile-seed-d'])
-        ->first(fn (array $pair): bool => $pair[0] !== $pair[1]
-            && Person::publicDirectoryOrderOffset($pair[0]) !== Person::publicDirectoryOrderOffset($pair[1]));
-
-    expect($seedPairs)->not->toBeNull();
-
-    [$firstSeed, $secondSeed] = $seedPairs;
-
-    $firstOffset = Person::publicDirectoryOrderOffset($firstSeed);
-    $secondOffset = Person::publicDirectoryOrderOffset($secondSeed);
-
-    $personId = static function (string $firstChar, string $secondChar) use ($firstOffset, $secondOffset): string {
-        $characters = array_fill(0, 32, '0');
-        $characters[$firstOffset - 1] = $firstChar;
-        $characters[$secondOffset - 1] = $secondChar;
-        $normalized = implode('', $characters);
-
-        return sprintf(
-            '%s-%s-%s-%s-%s',
-            substr($normalized, 0, 8),
-            substr($normalized, 8, 4),
-            substr($normalized, 12, 4),
-            substr($normalized, 16, 4),
-            substr($normalized, 20, 12),
-        );
-    };
-
+    $firstSeed = 'mobile-seed-a';
+    $secondSeed = 'mobile-seed-b';
     $persons = collect([
-        ['id' => $personId('f', '0'), 'name' => 'Person Seed A'],
-        ['id' => $personId('0', 'f'), 'name' => 'Person Seed B'],
-        ['id' => $personId('8', '1'), 'name' => 'Person Seed C'],
-        ['id' => $personId('1', '8'), 'name' => 'Person Seed D'],
+        ['id' => '019a0000-0000-7000-8000-000000000001', 'name' => 'Person Seed A'],
+        ['id' => '019a0000-0000-7000-8000-000000000002', 'name' => 'Person Seed B'],
+        ['id' => '019a0000-0000-7000-8000-000000000003', 'name' => 'Person Seed C'],
+        ['id' => '019a0000-0000-7000-8000-000000000004', 'name' => 'Person Seed D'],
     ])->map(fn (array $attributes) => Person::factory()->create([
         ...$attributes,
         'status' => 'verified',
@@ -670,34 +640,8 @@ it('uses an explicit mobile directory seed for person ordering', function () {
     ]))->assertOk();
 
     $personIds = $persons->pluck('id')->all();
-    $expectedFirstOrder = $personIds;
-    $expectedSecondOrder = $personIds;
-
-    usort($expectedFirstOrder, static function (string $left, string $right) use ($firstSeed): int {
-        $leftParts = Person::publicDirectorySortParts($left, $firstSeed);
-        $rightParts = Person::publicDirectorySortParts($right, $firstSeed);
-
-        $primaryComparison = $leftParts['primary'] <=> $rightParts['primary'];
-
-        if ($primaryComparison !== 0) {
-            return $primaryComparison;
-        }
-
-        return $leftParts['secondary'] <=> $rightParts['secondary'];
-    });
-
-    usort($expectedSecondOrder, static function (string $left, string $right) use ($secondSeed): int {
-        $leftParts = Person::publicDirectorySortParts($left, $secondSeed);
-        $rightParts = Person::publicDirectorySortParts($right, $secondSeed);
-
-        $primaryComparison = $leftParts['primary'] <=> $rightParts['primary'];
-
-        if ($primaryComparison !== 0) {
-            return $primaryComparison;
-        }
-
-        return $leftParts['secondary'] <=> $rightParts['secondary'];
-    });
+    $expectedFirstOrder = [$personIds[1], $personIds[3], $personIds[0], $personIds[2]];
+    $expectedSecondOrder = [$personIds[3], $personIds[0], $personIds[2], $personIds[1]];
 
     expect(collect($firstResponse->json('data'))->pluck('id')->intersect($personIds)->values()->all())
         ->toBe($expectedFirstOrder)
@@ -744,4 +688,29 @@ it('returns random inspiration payloads with category and media metadata for mob
         ->and($response->json('data.media.thumb_url'))->not->toBe('')
         ->and($response->json('data.media.full_url'))->not->toBe('')
         ->and($response->json('meta.locale'))->toBe('ms');
+});
+
+it('does not serialize nonpublic authors or inherited authors through revoked ancestors in the reference directory', function (): void {
+    $author = Person::factory()->create(['name' => 'Restricted Reference Author', 'status' => 'verified']);
+    $work = Reference::factory()->withAuthors([(string) $author->getKey()])->create(['title' => 'Visibility API Work', 'type' => 'book']);
+    $edition = Reference::factory()->edition()->create(['title' => 'Visibility API Edition', 'parent_id' => $work->getKey()]);
+    $part = Reference::factory()->part('volume')->create(['title' => 'Visibility API Part', 'parent_id' => $edition->getKey()]);
+
+    $url = '/api/v1/references?search='.urlencode('Visibility API Work');
+    $this->getJson($url)->assertOk()->assertJsonPath('data.0.author_ids.0', (string) $author->getKey());
+
+    $author->update(['status' => 'rejected']);
+
+    $this->getJson($url)->assertOk()->assertJsonPath('data.0.author_ids', [])->assertJsonPath('data.0.authors', []);
+    $this->getJson(route('api.client.references.show', ['referenceKey' => $work->slug]))
+        ->assertOk()
+        ->assertJsonPath('data.reference.authors', []);
+
+    $author->update(['status' => 'verified']);
+    $edition->update(['status' => 'rejected']);
+
+    $this->getJson('/api/v1/references?search='.urlencode('Visibility API Part'))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', (string) $part->getKey())
+        ->assertJsonPath('data.0.authors', []);
 });

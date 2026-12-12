@@ -8,6 +8,11 @@ use AIArmada\Persons\Enums\AssignmentStatus;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
+use App\Platform\Search\DirectoryPageQuery;
+use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\DiscoveryPageBounds;
+use App\Platform\Search\DiscoveryPerformance;
+use App\Shared\Contracts\SearchEngineResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -21,6 +26,7 @@ final readonly class PersonDirectoryQuery
     public function __construct(
         private PersonSearchService $searchService,
         private EventScheduleReads $scheduleReads,
+        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -43,27 +49,53 @@ final readonly class PersonDirectoryQuery
         array $requestQuery = [],
         string $requestUrl = '',
         int $perPage = 12,
+        ?string $directorySeed = null,
+        ?string $directoryCursor = null,
+        ?string $actorId = null,
     ): LengthAwarePaginator {
-        $page = max(1, $page);
+        $started = hrtime(true);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $trimmedSearch = is_string($search) ? trim($search) : '';
         $normalizedSearch = $trimmedSearch === '' ? null : $trimmedSearch;
 
+        DirectoryRotation::requestedCursor($directoryCursor, $normalizedSearch === null && $sort !== 'name', $page !== 1);
+
         if ($normalizedSearch === null) {
-            return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateWithWindowTotal(
-                    $this->applySort(
-                        $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
-                        $sort,
+            if ($sort !== 'name') {
+                $query = $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds);
+
+                return DirectoryPageQuery::recordResult(
+                    $this->attachUpcomingEventCountsToPaginator(
+                        DirectoryRotation::paginateWithContinuation(
+                            $query, 'persons.id', DirectoryRotation::continuationSeed($directorySeed), $page,
+                            $perPage, $paginationMeta, 'penceramah', $directoryCursor, $actorId,
+                            liveUpcomingClock: $upcomingOnly,
+                        )['paginator']->appends($paginationMeta['query']),
                     ),
-                    $page,
-                    $paginationMeta,
-                    $perPage,
+                    'penceramah',
+                    $started,
+                );
+            }
+
+            return DirectoryPageQuery::recordResult(
+                $this->attachUpcomingEventCountsToPaginator(
+                    $this->paginateQuery(
+                        $this->applySort(
+                            $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
+                            $sort,
+                        ),
+                        $page,
+                        $paginationMeta,
+                        $perPage,
+                    ),
                 ),
+                'penceramah',
+                $started,
             );
         }
 
         if (mb_strlen($normalizedSearch) < self::MIN_SEARCH_LENGTH) {
-            return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            return DirectoryPageQuery::recordResult($this->emptyPaginator($page, $paginationMeta, $perPage), 'penceramah', $started);
         }
 
         $directMatches = $this->directSearch(
@@ -83,23 +115,27 @@ final readonly class PersonDirectoryQuery
         );
 
         if ($directMatches->total() > 0) {
-            return $directMatches;
+            return DirectoryPageQuery::recordResult($directMatches, 'penceramah', $started);
         }
 
-        return $this->fuzzySearch(
-            $normalizedSearch,
-            $sort,
-            $titleId,
-            $languageId,
-            $stateId,
-            $upcomingOnly,
-            $followedOnly,
-            $followingPersonIds,
-            $page,
-            $paginationMeta,
-            $requestQuery,
-            $requestUrl,
-            $perPage,
+        return DirectoryPageQuery::recordResult(
+            $this->fuzzySearch(
+                $normalizedSearch,
+                $sort,
+                $titleId,
+                $languageId,
+                $stateId,
+                $upcomingOnly,
+                $followedOnly,
+                $followingPersonIds,
+                $page,
+                $paginationMeta,
+                $requestQuery,
+                $requestUrl,
+                $perPage,
+            ),
+            'penceramah',
+            $started,
         );
     }
 
@@ -124,26 +160,40 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
+        $requiresLocalSearch = $this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly);
+
+        if ($requiresLocalSearch || ! $this->engineResolver->isRemoteEngineAvailable()) {
+            $query = $this->searchService->applyPublicSearch(
+                $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
+                $search,
+            );
+
+            if ($sort === 'name') {
+                return $this->attachUpcomingEventCountsToPaginator(
+                    $this->paginateQuery(
+                        $this->applySort($query, $sort),
+                        $page,
+                        ['path' => $requestUrl !== '' ? $requestUrl : $paginationMeta['path'], 'query' => $requestQuery],
+                        $perPage,
+                        appendQuery: false,
+                    ),
+                );
+            }
+
+            return $this->attachUpcomingEventCountsToPaginator(
+                $this->paginateQuery(
+                    $query->orderBy('persons.family_name')->orderBy('persons.name')->orderBy('persons.id'),
+                    $page,
+                    $paginationMeta,
+                    $perPage,
+                ),
+            );
+        }
+
         $matchingIds = $this->searchService->publicSearchIds($search);
 
         if ($matchingIds === []) {
             return $this->emptyPaginator($page, $paginationMeta, $perPage);
-        }
-
-        if ($sort === 'name') {
-            return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateWithWindowTotal(
-                    $this->applySort(
-                        $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)
-                            ->whereIn('persons.id', $matchingIds),
-                        $sort,
-                    ),
-                    $page,
-                    ['path' => $requestUrl !== '' ? $requestUrl : $paginationMeta['path'], 'query' => $requestQuery],
-                    $perPage,
-                    appendQuery: false,
-                ),
-            );
         }
 
         return $this->orderedIdPaginator(
@@ -184,8 +234,37 @@ final readonly class PersonDirectoryQuery
         string $requestUrl,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($this->requiresScopedSearch($sort, $titleId, $languageId, $stateId, $upcomingOnly, $followedOnly) || ! $this->engineResolver->isRemoteEngineAvailable()) {
+            $normalizedSearch = $this->searchService->normalizedSearch($search);
+
+            if ($normalizedSearch === null) {
+                return $this->emptyPaginator($page, $paginationMeta, $perPage);
+            }
+
+            $query = $this->searchService->applyPublicFuzzySearch(
+                $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds),
+                $normalizedSearch,
+            );
+
+            if ($sort === 'name') {
+                return $this->attachUpcomingEventCountsToPaginator(
+                    $this->paginateQuery(
+                        $this->applySort($query->reorder(), $sort),
+                        $page,
+                        ['path' => $requestUrl !== '' ? $requestUrl : $paginationMeta['path'], 'query' => $requestQuery],
+                        $perPage,
+                        appendQuery: false,
+                    ),
+                );
+            }
+
+            return $this->attachUpcomingEventCountsToPaginator($this->paginateQuery($query, $page, $paginationMeta, $perPage));
+        }
+
+        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
+
         return $this->orderedIdPaginator(
-            $this->searchService->publicFuzzySearchIds($search),
+            $candidateIds,
             $sort,
             $titleId,
             $languageId,
@@ -239,7 +318,7 @@ final readonly class PersonDirectoryQuery
 
         if ($sort === 'name') {
             return $this->attachUpcomingEventCountsToPaginator(
-                $this->paginateWithWindowTotal(
+                $this->paginateQuery(
                     $this->applySort(
                         $this->basePersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)
                             ->whereIn('persons.id', $orderedIds),
@@ -292,17 +371,7 @@ final readonly class PersonDirectoryQuery
 
         $positions = array_flip($orderedIds);
 
-        $scopedIds = $this->applyDirectoryFilters(
-            Person::query()
-                ->speakers()
-                ->whereIn('status', ['verified', 'pending']),
-            $titleId,
-            $languageId,
-            $stateId,
-            $upcomingOnly,
-            $followedOnly,
-            $followingPersonIds,
-        )
+        $scopedIds = $this->scopedPersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)
             ->whereIn('persons.id', $orderedIds)
             ->pluck('persons.id')
             ->map(static fn (mixed $id): string => (string) $id)
@@ -337,17 +406,7 @@ final readonly class PersonDirectoryQuery
         bool $followedOnly,
         array $followingPersonIds,
     ): Builder {
-        return $this->applyDirectoryFilters(
-            Person::query()
-                ->speakers()
-                ->whereIn('status', ['verified', 'pending']),
-            $titleId,
-            $languageId,
-            $stateId,
-            $upcomingOnly,
-            $followedOnly,
-            $followingPersonIds,
-        )->select(['persons.id', 'persons.name', 'persons.middle_name', 'persons.family_name', 'persons.gender', 'persons.slug', 'persons.status', 'persons.speaker_status', 'persons.is_featured', 'persons.order_column', 'persons.nationality_country_id', 'persons.published_at', 'persons.verified_at', 'persons.verified_by', 'persons.allow_public_event_submission', 'persons.public_submission_locked_at', 'persons.public_submission_locked_by'])->with([
+        return $this->scopedPersonsQuery($titleId, $languageId, $stateId, $upcomingOnly, $followedOnly, $followingPersonIds)->select(['persons.id', 'persons.name', 'persons.middle_name', 'persons.family_name', 'persons.gender', 'persons.slug', 'persons.status', 'persons.speaker_status', 'persons.is_featured', 'persons.order_column', 'persons.nationality_country_id', 'persons.published_at', 'persons.verified_at', 'persons.verified_by', 'persons.allow_public_event_submission', 'persons.public_submission_locked_at', 'persons.public_submission_locked_by'])->with([
             'media' => static function (MorphMany $relation): void {
                 $relation->where('collection_name', 'profile');
             },
@@ -360,6 +419,36 @@ final readonly class PersonDirectoryQuery
                     ->with('title.category');
             },
         ]);
+    }
+
+    private function requiresScopedSearch(?string $sort, ?string $titleId, ?string $languageId, ?string $stateId, bool $upcomingOnly, bool $followedOnly): bool
+    {
+        return $sort === 'name' || $titleId !== null || $languageId !== null || $stateId !== null || $upcomingOnly || $followedOnly;
+    }
+
+    /**
+     * @param  list<string>  $followingPersonIds
+     * @return Builder<Person>
+     */
+    private function scopedPersonsQuery(
+        ?string $titleId,
+        ?string $languageId,
+        ?string $stateId,
+        bool $upcomingOnly,
+        bool $followedOnly,
+        array $followingPersonIds,
+    ): Builder {
+        return $this->applyDirectoryFilters(
+            Person::query()
+                ->speakers()
+                ->whereIn('status', ['verified', 'pending']),
+            $titleId,
+            $languageId,
+            $stateId,
+            $upcomingOnly,
+            $followedOnly,
+            $followingPersonIds,
+        );
     }
 
     /**
@@ -398,7 +487,8 @@ final readonly class PersonDirectoryQuery
                 });
             })
             ->when($upcomingOnly, function (Builder $query): void {
-                $query->whereIn('persons.id', $this->scheduleReads->upcomingSpeakerPersonIds());
+                $predicate = $this->scheduleReads->upcomingSpeakerPredicate();
+                $query->whereRaw(new UpcomingSpeakerPredicate($predicate), $predicate->bindings);
             });
     }
 
@@ -407,39 +497,14 @@ final readonly class PersonDirectoryQuery
      * @param  array{path: string, query: array<string, mixed>}  $paginationMeta
      * @return LengthAwarePaginator<int, Person>
      */
-    private function paginateWithWindowTotal(
+    private function paginateQuery(
         Builder $query,
         int $page,
         array $paginationMeta,
         int $perPage,
         bool $appendQuery = true,
     ): LengthAwarePaginator {
-        $persons = (clone $query)
-            ->selectRaw('count(*) over () as matching_total')
-            ->forPage($page, $perPage)
-            ->get();
-
-        $firstPerson = $persons->first();
-        $total = $firstPerson instanceof Person
-            ? (int) $firstPerson->getAttribute('matching_total')
-            : 0;
-
-        // A page beyond the end has no row from which to read the window
-        // total, so fall back to a scoped count without changing the normal
-        // request path.
-        if ($persons->isEmpty() && $page > 1) {
-            $total = (clone $query)->reorder()->count();
-        }
-
-        $persons->each(static fn (Person $person): Person => $person->makeHidden('matching_total'));
-
-        $paginator = new LengthAwarePaginator(
-            $persons,
-            $total,
-            $perPage,
-            $page,
-            $paginationMeta,
-        );
+        $paginator = DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'penceramah');
 
         return $appendQuery ? $paginator->appends($paginationMeta['query']) : $paginator;
     }
@@ -460,6 +525,7 @@ final readonly class PersonDirectoryQuery
      */
     private function attachUpcomingEventCountsToPersons(Collection $persons): void
     {
+        $started = hrtime(true);
         $personIds = $persons
             ->map(static fn (Person $person): string => (string) $person->getKey())
             ->filter(static fn (string $id): bool => $id !== '')
@@ -490,6 +556,8 @@ final readonly class PersonDirectoryQuery
                     : null,
             );
         }
+
+        DiscoveryPerformance::directoryCardFacts('penceramah', (hrtime(true) - $started) / 1_000_000, count($persons));
     }
 
     /**

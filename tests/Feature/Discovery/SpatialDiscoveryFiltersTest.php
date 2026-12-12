@@ -3,11 +3,16 @@
 declare(strict_types=1);
 
 use AIArmada\Addressing\Support\AddressingTableResolver;
+use AIArmada\Events\Data\EventFormat;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
+use AIArmada\Events\Features\Venues\Models\EventLocation;
 use App\Features\Discovery\Services\EventSearchFilterNormalizer;
 use App\Features\Discovery\Services\EventSearchFilterRules;
 use App\Features\Discovery\Services\EventSearchService;
+use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Events\EntryPoints\Mcp\McpEventSearchService;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Services\PublicScheduleDiscoveryService;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Places\Models\Venue;
 use App\Features\Places\Queries\VenueDirectoryQuery;
@@ -193,7 +198,7 @@ it('normalizes stored spatial filters and rejects invalid values through the fil
 });
 
 it('ranks nearby events by exact distance without replacing an explicit venue with its institution', function (): void {
-    if (! Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location')) {
+    if (Schema::hasColumn(AddressingTableResolver::resolve('addresses'), 'location') === false) {
         $this->markTestSkipped('Requires a migrated PostGIS geography column.');
     }
 
@@ -230,4 +235,66 @@ it('ranks nearby events by exact distance without replacing an explicit venue wi
         ->and($hits->total)->toBe(2)
         ->and($hits->distances[(string) $institutionEvent->id])->toBe(0.0)
         ->and($hits->distances[(string) $venueEvent->id])->toBeGreaterThan(1.0);
+});
+
+it('paginates only eligible nearby occurrences using public occurrence venue precedence', function (): void {
+    $near = spatialTestVenue('Occurrence near', 3.15, 101.65);
+    $far = spatialTestVenue('Occurrence far', 4.5, 103.0);
+    $event = spatialTestPublicEvent($far, 'Occurrence distance fixture', ['delivery_mode' => EventFormat::InPerson->value]);
+    $nearOccurrence = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'Occurrence near fixture',
+        'starts_at' => now()->addDays(3),
+        'status' => 'published',
+        'visibility' => 'public',
+        'delivery_mode' => EventFormat::InPerson->value,
+    ]);
+    $onlineOccurrence = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'Occurrence online fixture',
+        'starts_at' => now()->addDays(4),
+        'status' => 'published',
+        'visibility' => 'public',
+        'delivery_mode' => EventFormat::Online->value,
+    ]);
+    $privateLocationOccurrence = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'Occurrence private venue fixture',
+        'starts_at' => now()->addDays(5),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    foreach ([$nearOccurrence, $onlineOccurrence, $privateLocationOccurrence] as $occurrence) {
+        EventLocation::query()->create([
+            'event_id' => $event->getKey(),
+            'event_occurrence_id' => $occurrence->getKey(),
+            'event_session_id' => null,
+            'location_role' => 'primary',
+            'venue_id' => $near->getKey(),
+            'visibility' => $occurrence->is($privateLocationOccurrence) ? 'private' : 'public',
+            'status' => 'active',
+            'sort_order' => 0,
+        ]);
+    }
+
+    $reader = app(EventScheduleReads::class);
+    $result = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 1, 1, 'distance', 3.15, 101.65, 5);
+    $empty = $reader->paginatePublicScheduleOccurrences(null, ['time_scope' => 'upcoming'], 2, 1, 'distance', 3.15, 101.65, 5);
+
+    expect($result['total'])->toBe(1)
+        ->and(array_column($result['rows'], 'occurrence_id'))->toBe([(string) $nearOccurrence->getKey()])
+        ->and($result['rows'][0]['distance_km'])->toBeLessThan(0.001)
+        ->and($empty['total'])->toBe(1)
+        ->and($empty['rows'])->toBeEmpty();
+
+    $page = app(PublicScheduleDiscoveryService::class)->search(
+        filters: ['time_scope' => 'upcoming'],
+        perPage: 1,
+        sort: 'distance',
+        latitude: 3.15,
+        longitude: 101.65,
+        radiusKm: 5,
+    );
+
+    expect($page->total())->toBe(1)
+        ->and($page->items()[0]->id())->toBe((string) $nearOccurrence->getKey())
+        ->and($page->items()[0]->distanceKm)->toBeLessThan(0.001);
 });

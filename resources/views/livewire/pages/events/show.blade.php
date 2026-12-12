@@ -1,7 +1,3 @@
-@push('head')
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap">
-@endpush
-
 @section('title', $event->title.' - '.config('app.name'))
 @section('meta_description', Str::limit($event->description_text !== '' ? $event->description_text : __('Lihat masa, lokasi, penceramah, dan maklumat pendaftaran untuk majlis ilmu ini di :app.', ['app' => config('app.name')]), 160))
 @section('meta_og_type', 'event')

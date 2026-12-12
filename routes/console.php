@@ -1,5 +1,6 @@
 <?php
 
+use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -7,6 +8,19 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Schedule::command('discovery:process-projection-outbox')
+    ->everyMinute()
+    ->name('discovery-projection-outbox')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('discovery:refresh-search-health')
+    ->everyThirtySeconds()
+    ->name('discovery-search-health')
+    ->when(static fn (): bool => app(SearchEngineResolver::class)->usesTypesense())
+    ->onOneServer()
+    ->withoutOverlapping();
 
 Schedule::command('signals:drain-committed-shares')
     ->everyFiveMinutes()

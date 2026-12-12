@@ -5,6 +5,12 @@ namespace App\Features\Institutions\Queries;
 use App\Features\Events\Api\EventScheduleReads;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Services\InstitutionSearchService;
+use App\Platform\Location\DirectoryAddressAreaPredicate;
+use App\Platform\Search\DirectoryPageQuery;
+use App\Platform\Search\DirectoryRotation;
+use App\Platform\Search\DiscoveryPageBounds;
+use App\Platform\Search\DiscoveryPerformance;
+use App\Shared\Contracts\SearchEngineResolver;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -14,6 +20,7 @@ final readonly class InstitutionDirectoryQuery
     public function __construct(
         private InstitutionSearchService $searchService,
         private EventScheduleReads $scheduleReads,
+        private SearchEngineResolver $engineResolver,
     ) {}
 
     /**
@@ -30,15 +37,23 @@ final readonly class InstitutionDirectoryQuery
         int $page,
         array $paginationMeta,
         int $perPage = 12,
+        ?string $directorySeed = null,
+        ?string $directoryCursor = null,
+        ?string $actorId = null,
     ): LengthAwarePaginator {
-        $page = max(1, $page);
+        $started = hrtime(true);
+        $page = DiscoveryPageBounds::validate($page, $perPage);
         $normalizedSearch = $this->searchService->normalizedSearch($search ?? '');
+        $directorySeed = DirectoryRotation::continuationSeed($directorySeed);
+
+        DirectoryRotation::requestedCursor($directoryCursor, $normalizedSearch === null, $page !== 1);
 
         if ($normalizedSearch === null) {
             $query = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
-            $query->publicDirectoryOrder();
-
-            $paginator = $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+            $paginator = DirectoryRotation::paginateWithContinuation(
+                $query, 'institutions.id', $directorySeed, $page,
+                $perPage, $paginationMeta, 'institusi', $directoryCursor, $actorId,
+            )['paginator'];
         } else {
             $directMatches = $this->paginateDirectSearch(
                 $normalizedSearch,
@@ -48,6 +63,7 @@ final readonly class InstitutionDirectoryQuery
                 $page,
                 $paginationMeta,
                 $perPage,
+                $directorySeed,
             );
 
             $paginator = $directMatches->total() > 0 || mb_strlen($normalizedSearch) < 3
@@ -65,7 +81,7 @@ final readonly class InstitutionDirectoryQuery
 
         $this->attachNextPublicEvents($paginator->items());
 
-        return $paginator;
+        return DirectoryPageQuery::recordResult($paginator, 'institusi', $started);
     }
 
     /**
@@ -82,14 +98,16 @@ final readonly class InstitutionDirectoryQuery
         int $page,
         array $paginationMeta,
         int $perPage,
+        string $directorySeed,
     ): LengthAwarePaginator {
-        if (! $followedOnly && ! $this->hasLocationFilter($locationIds)) {
+        if (! $followedOnly && ! $this->hasLocationFilter($locationIds) && $this->engineResolver->isRemoteEngineAvailable()) {
             $orderedIds = $this->filterSearchIdsToCurrentScope(
                 $this->searchService->publicSearchIds($search),
                 $locationIds,
                 false,
                 $followingInstitutionIds,
                 useDirectoryOrder: true,
+                directorySeed: $directorySeed,
             );
 
             if ($orderedIds === []) {
@@ -109,13 +127,8 @@ final readonly class InstitutionDirectoryQuery
 
         $query = $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds);
         $query = $this->searchService->applyPublicSearch($query, $search);
-        $query->publicDirectoryOrder();
 
-        // Typesense returns a bounded candidate set (typesenseResultLimit)
-        // before the location/followed scope is applied; the DB/collection
-        // path has no such cap. Fully location-aware Typesense search would
-        // require indexing location fields and adding filter_by constraints.
-        return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        return DirectoryRotation::paginate($query, 'institutions.id', $directorySeed, $page, $perPage, $paginationMeta, 'institusi');
     }
 
     /**
@@ -137,26 +150,7 @@ final readonly class InstitutionDirectoryQuery
      */
     private function paginateQuery(Builder $query, int $page, array $paginationMeta, int $perPage): LengthAwarePaginator
     {
-        $institutions = (clone $query)
-            ->selectRaw('count(*) over () as matching_total')
-            ->forPage($page, $perPage)
-            ->get();
-
-        $firstInstitution = $institutions->first();
-        $total = $firstInstitution instanceof Institution
-            ? (int) $firstInstitution->getAttribute('matching_total')
-            : 0;
-
-        // A page beyond the end has no row from which to read the window
-        // total. This is rare and keeps pagination totals correct without
-        // adding a count query to the normal request path.
-        if ($institutions->isEmpty() && $page > 1) {
-            $total = (clone $query)->reorder()->count();
-        }
-
-        $institutions->each(static fn (Institution $institution): Institution => $institution->makeHidden('matching_total'));
-
-        return new LengthAwarePaginator($institutions, $total, $perPage, $page, $paginationMeta);
+        return DirectoryPageQuery::paginate($query, $page, $perPage, $paginationMeta, 'institusi');
     }
 
     /**
@@ -174,8 +168,19 @@ final readonly class InstitutionDirectoryQuery
         array $paginationMeta,
         int $perPage,
     ): LengthAwarePaginator {
+        if ($followedOnly || $this->hasLocationFilter($locationIds) || ! $this->engineResolver->isRemoteEngineAvailable()) {
+            $query = $this->searchService->applyPublicFuzzySearch(
+                $this->baseInstitutionsQuery($locationIds, $followedOnly, $followingInstitutionIds),
+                $search,
+            );
+
+            return $this->paginateQuery($query, $page, $paginationMeta, $perPage);
+        }
+
+        $candidateIds = $this->searchService->publicFuzzySearchIds($search);
+
         $orderedIds = $this->filterSearchIdsToCurrentScope(
-            $this->searchService->publicFuzzySearchIds($search),
+            $candidateIds,
             $locationIds,
             $followedOnly,
             $followingInstitutionIds,
@@ -278,19 +283,15 @@ final readonly class InstitutionDirectoryQuery
                 $addressQuery->where('city_id', $cityId);
             }
 
-            if ($localityId !== null) {
-                $addressQuery->whereHas('areaAssignments', fn (Builder $assignmentQuery) => $assignmentQuery
-                    ->where('role', 'postal_locality')->where('address_area_id', $localityId));
-            }
+            $pairs = $localityId === null ? [] : [['role' => 'postal_locality', 'id' => $localityId]];
 
             foreach ($areaIds as $role => $areaId) {
-                if ($areaId === null) {
-                    continue;
+                if ($areaId !== null) {
+                    $pairs[] = ['role' => $role, 'id' => $areaId];
                 }
-
-                $addressQuery->whereHas('areaAssignments', fn (Builder $assignmentQuery) => $assignmentQuery
-                    ->where('role', $role)->where('address_area_id', $areaId));
             }
+
+            DirectoryAddressAreaPredicate::apply($addressQuery, $pairs);
         });
     }
 
@@ -306,6 +307,7 @@ final readonly class InstitutionDirectoryQuery
             return;
         }
 
+        $started = hrtime(true);
         $institutionIds = collect($institutions)
             ->map(static fn (Institution $institution): string => (string) $institution->getKey())
             ->values()
@@ -322,6 +324,8 @@ final readonly class InstitutionDirectoryQuery
             $institution->setAttribute('next_event_title', $nextEvent['title'] ?? null);
             $institution->setAttribute('next_event_starts_at', $nextEvent['starts_at'] ?? null);
         }
+
+        DiscoveryPerformance::directoryCardFacts('institusi', (hrtime(true) - $started) / 1_000_000, count($institutions));
     }
 
     /**
@@ -336,6 +340,7 @@ final readonly class InstitutionDirectoryQuery
         bool $followedOnly,
         array $followingInstitutionIds,
         bool $useDirectoryOrder = false,
+        ?string $directorySeed = null,
     ): array {
         if ($orderedIds === []) {
             return [];
@@ -345,7 +350,7 @@ final readonly class InstitutionDirectoryQuery
             ->whereIn('institutions.id', $orderedIds);
 
         if ($useDirectoryOrder) {
-            $scopedQuery->publicDirectoryOrder();
+            $scopedQuery->publicDirectoryOrder($directorySeed);
         }
 
         $scopedIds = $scopedQuery

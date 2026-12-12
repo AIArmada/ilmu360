@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Features\Institutions\Actions;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressFormState;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Institutions\Api\Enums\InstitutionStatus;
 use App\Features\Institutions\Api\InstitutionSubmissionAccess;
 use App\Features\Institutions\Models\Institution;
@@ -35,6 +36,7 @@ final readonly class SaveInstitutionAction
         private SyncInstitutionNamesAction $syncInstitutionNames,
         private SyncInstitutionRelationsAction $syncInstitutionRelations,
         private InstitutionSubmissionAccess $submissionAccess,
+        private DiscoveryProjectionSync $projections,
     ) {}
 
     /**
@@ -131,6 +133,10 @@ final readonly class SaveInstitutionAction
 
             if (array_key_exists('facilities', $data)) {
                 $this->recordFacilitiesUpdatedAfterCommit($institution, $previousFacilities, $actor);
+            }
+
+            foreach (DB::table((string) config('events.database.tables.events', 'events'))->where('institution_id', (string) $institution->getKey())->pluck('id') as $linkedEventId) {
+                $this->projections->enqueueEvent((string) $linkedEventId);
             }
 
             return $institution->fresh([

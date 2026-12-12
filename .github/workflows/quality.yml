@@ -209,6 +209,13 @@ jobs:
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint"
 
+      - name: Verify discovery benchmark contracts
+        run: |
+          python3 scripts/test-benchmark-public-discovery.py
+          php scripts/test-discovery-plan-query-shapes.php
+          node --check scripts/measure-public-discovery-ux.mjs
+          bash -n scripts/compare-public-discovery.sh
+
   dependencies:
     name: Warm Composer dependency cache
     needs: changes
@@ -323,13 +330,13 @@ jobs:
             git diff --name-only -z --diff-filter=ACMR "$BASE_SHA" HEAD -- '*.php' > "$RUNNER_TEMP/pint-files"
             mapfile -d '' -t files < "$RUNNER_TEMP/pint-files"
             if (( ${#files[@]} )); then
-              vendor/bin/pint --test --parallel -- "${files[@]}"
+              vendor/bin/pint --test --parallel -v -- "${files[@]}"
             else
               echo 'No changed PHP files'
             fi
             exit 0
           fi
-          vendor/bin/pint --test --parallel --cache-file=.pint.cache
+          vendor/bin/pint --test --parallel -v --cache-file=.pint.cache
 
       - name: Save Pint cache
         if: ${{ steps.mode.outputs.full == 'true' && steps.run-pint.outcome == 'success' && steps.pint-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -511,6 +518,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       ILMU360_TEST_REDIS: '1'
       REDIS_CLIENT: phpredis
       REDIS_HOST: 127.0.0.1
@@ -532,6 +540,11 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
 
       - name: Provision PostgreSQL 19 isolated fixture binaries
         if: >-
@@ -823,6 +836,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -845,6 +859,11 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
+
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -852,6 +871,15 @@ jobs:
           github-token: ${{ github.token }}
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+
+      - name: Verify discovery spatial database contract on shard service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres ilmu360_discovery_spatial_check
+          trap 'docker exec "$POSTGRES_CONTAINER" dropdb -U postgres --if-exists ilmu360_discovery_spatial_check' EXIT
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_discovery_spatial_check -c 'CREATE EXTENSION pg_trgm; CREATE EXTENSION postgis;'
+          DB_DATABASE=ilmu360_discovery_spatial_check php artisan discovery:verify-database --no-interaction
 
       - name: Run balanced Pest shard
         env:
@@ -902,6 +930,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -924,6 +953,11 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
+
       - name: Provision PostgreSQL 19 isolated fixture binaries and RAM-backed fixture directory
         run: |
           bash .github/scripts/setup-postgres19-fixture.sh
@@ -937,6 +971,15 @@ jobs:
           github-token: ${{ github.token }}
           run-scripts: 'false'
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+
+      - name: Verify discovery spatial database contract on shard service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_CONTAINER" createdb -U postgres ilmu360_discovery_spatial_check
+          trap 'docker exec "$POSTGRES_CONTAINER" dropdb -U postgres --if-exists ilmu360_discovery_spatial_check' EXIT
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_discovery_spatial_check -c 'CREATE EXTENSION pg_trgm; CREATE EXTENSION postgis;'
+          DB_DATABASE=ilmu360_discovery_spatial_check php artisan discovery:verify-database --no-interaction
 
       - name: Run balanced real-driver Pest shard
         env:
@@ -985,6 +1028,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       BCRYPT_ROUNDS: '4'
       CACHE_STORE: array
       SESSION_DRIVER: array
@@ -1006,6 +1050,11 @@ jobs:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
 
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
+
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
         with:
@@ -1016,6 +1065,9 @@ jobs:
 
       - name: Rebuild and seed PostgreSQL schema
         run: php artisan migrate:fresh --seed --force --no-interaction
+
+      - name: Verify discovery spatial database contract
+        run: php artisan discovery:verify-database --no-interaction
 
   browser:
     name: Browser smoke (Chromium)
@@ -1043,6 +1095,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       DB_CONNECTION: pgsql
       DB_HOST: localhost
       DB_PORT: 5432
@@ -1059,6 +1112,11 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Install PostGIS for PostgreSQL 19
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash .github/scripts/install-postgis-tests.sh
 
       - name: Setup PHP and Composer
         uses: ./.github/actions/setup-php-composer
@@ -1116,6 +1174,7 @@ jobs:
           verify/cli/verify-app doctor
           verify/cli/verify-app http GET /up
           verify/cli/verify-app http GET /majlis
+          node scripts/measure-public-assets.mjs "$VERIFY_APP_URL" "$VERIFY_ARTIFACT_DIR/public-assets.json"
 
       - name: Audit locked frontend dependencies
         run: npm audit

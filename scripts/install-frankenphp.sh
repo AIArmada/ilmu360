@@ -20,8 +20,12 @@ case "$(uname -m)" in
         ;;
 esac
 
+set --
+if [ -n "${FRANKENPHP_RELEASE_API_TOKEN:-}" ]; then
+    set -- -H "Authorization: Bearer $FRANKENPHP_RELEASE_API_TOKEN"
+fi
 RELEASE=$(curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 \
-    -H 'Accept: application/vnd.github+json' \
+    -H 'Accept: application/vnd.github+json' "$@" \
     'https://api.github.com/repos/php/frankenphp/releases/latest')
 METADATA=$(printf '%s' "$RELEASE" | php -r '
     $release = json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);

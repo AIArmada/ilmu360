@@ -2,26 +2,39 @@
 
 declare(strict_types=1);
 
+use AIArmada\Addressing\Features\AddressLifecycle\Actions\SavePrimaryAddressAction;
 use AIArmada\Addressing\Features\Geography\Models\City;
 use AIArmada\Addressing\Features\Geography\Models\State;
 use AIArmada\Events\Data\EventVisibility;
+use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
+use AIArmada\Events\Features\Catalog\Actions\SyncEventInvolvementsAction;
+use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Actions\Lifecycle\ApplyEventLifecycleEffectsAction;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Events\Api\ShareCardWarmScheduler;
 use App\Features\Events\Models\Event;
+use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Api\InstitutionListingCacheVersion;
+use App\Features\Institutions\Models\Institution;
+use App\Features\Institutions\Services\InstitutionSearchService;
+use App\Features\Persons\Actions\ChangePersonStatusAction;
+use App\Features\Persons\Actions\SyncPersonNamesAction;
+use App\Features\Persons\Actions\VerifyPendingPersonsAction;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Models\Person;
-use App\Features\References\Actions\Projection\SyncReferenceDirectoryEffectsAction;
+use App\Features\Places\Models\Venue;
 use App\Features\References\Api\ReferenceListingCacheVersion;
+use App\Features\References\Api\ReferenceWorkflow;
 use App\Features\References\Models\Reference;
 use App\Features\SlugRedirects\Api\SlugRedirectCommands;
 use App\Platform\Language\Models\Language;
 use App\Shared\Cache\DiscoveryCache;
 use App\Shared\Contracts\SearchHealthCheck;
 use App\Shared\Contracts\SearchHealthProbe;
+use Database\Seeders\AIArmada\EventRoleSeeder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -86,8 +99,6 @@ it('emits meta.cache.version on ReferenceDirectoryController and bumps it on ref
     $reference->title = 'Updated Reference '.Str::random(6);
     $reference->save();
 
-    app(SyncReferenceDirectoryEffectsAction::class)->saved($reference);
-
     $second = $this->getJson(route('api.client.references.index'))->assertOk();
     $versionAfter = $second->json('meta.cache.version');
 
@@ -107,11 +118,12 @@ it('busts discovery cache scopes and reports status via artisan commands', funct
 
     config()->set('discovery.search.driver');
     config()->set('scout.driver', 'typesense');
-    config()->set('scout.typesense.client-settings', ['api_key' => 'test', 'nodes' => []]);
+    config()->set('scout.typesense.client-settings', ['api_key' => 'test', 'nodes' => [['host' => 'typesense.test']]]);
     $probe = Mockery::mock(SearchHealthProbe::class);
-    $probe->shouldReceive('isHealthy')->twice()->andReturn(true, false);
+    $probe->shouldReceive('isHealthy')->once()->andReturn(true);
     app()->instance(SearchHealthProbe::class, $probe);
 
+    $this->artisan('discovery:refresh-search-health')->assertSuccessful();
     expect(app(SearchHealthCheck::class)->isAvailable())->toBeTrue();
     $this->artisan('discovery:cache-bust', ['--scope' => 'health'])
         ->assertSuccessful();
@@ -203,4 +215,431 @@ it('skips public listing and homepage stats invalidation when updating a non-pub
 
     $publicEvent->update(['description' => 'Public description update']);
     $publicAction->scheduleListingInvalidation($publicEvent, includePrevious: true);
+});
+
+it('keeps event listing revisions in the PostgreSQL transaction and bypasses shared cache fills', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $versionKey = (string) config('discovery.cache.versions.events_schedule');
+    $key = 'test:discovery:transaction:'.Str::uuid();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => EventVisibility::Public,
+        'published_at' => now(),
+    ]);
+    $initial = $cache->version($versionKey);
+    Cache::store('array')->put($key.':'.$initial, 'committed', 60);
+
+    DB::beginTransaction();
+
+    try {
+        $event->update(['title' => 'Uncommitted event title']);
+        $changed = $cache->version($versionKey);
+
+        expect($changed)->not->toBe($initial)
+            ->and($cache->remember($versionKey, $key, 60, static fn (): string => 'uncommitted'))->toBe('uncommitted')
+            ->and(Cache::store('array')->has($key.':'.$changed))->toBeFalse();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($versionKey))->toBe($initial)
+        ->and(Cache::store('array')->get($key.':'.$initial))->toBe('committed');
+});
+
+it('invalidates author-dependent reference generations in the writer transaction and rolls them back', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $author = Person::factory()->create(['status' => 'verified']);
+    Reference::factory()->withAuthors([(string) $author->getKey()])->create(['status' => 'verified']);
+    $searchKey = (string) config('discovery.cache.versions.references_search');
+    $listingKey = (string) config('discovery.cache.versions.references_listing');
+    $searchBefore = $cache->version($searchKey);
+    $listingBefore = $cache->version($listingKey);
+
+    DB::beginTransaction();
+
+    try {
+        $author->update(['status' => 'rejected']);
+
+        expect($cache->version($searchKey))->not->toBe($searchBefore)
+            ->and($cache->version($listingKey))->not->toBe($listingBefore);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($searchKey))->toBe($searchBefore)
+        ->and($cache->version($listingKey))->toBe($listingBefore);
+});
+
+it('invalidates reference generations through canonical single and bulk person status writers', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $author = Person::factory()->create(['status' => 'verified']);
+    Reference::factory()->withAuthors([(string) $author->getKey()])->create(['status' => 'verified']);
+    $authorId = (string) $author->getKey();
+    $searchKey = (string) config('discovery.cache.versions.references_search');
+    $listingKey = (string) config('discovery.cache.versions.references_listing');
+    $searchBefore = $cache->version($searchKey);
+    $listingBefore = $cache->version($listingKey);
+
+    DB::beginTransaction();
+
+    try {
+        app(ChangePersonStatusAction::class)->handle($authorId, 'pending');
+        $searchAfter = $cache->version($searchKey);
+        $listingAfter = $cache->version($listingKey);
+
+        expect($searchAfter)->not->toBe($searchBefore)
+            ->and($listingAfter)->not->toBe($listingBefore);
+
+        app(VerifyPendingPersonsAction::class)->handle([$authorId]);
+
+        expect($cache->version($searchKey))->not->toBe($searchAfter)
+            ->and($cache->version($listingKey))->not->toBe($listingAfter);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($cache->version($searchKey))->toBe($searchBefore)
+        ->and($cache->version($listingKey))->toBe($listingBefore);
+});
+
+it('invalidates institution nickname search and listing generations inside canonical name replacement including clearing all names', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    config()->set('discovery.search.driver', 'database');
+    $cache = app(DiscoveryCache::class);
+    $institution = Institution::factory()->create(['name' => 'Canonical Institution', 'status' => 'verified']);
+    $writer = app(SyncInstitutionNamesAction::class);
+    $search = app(InstitutionSearchService::class);
+    $searchKey = (string) config('discovery.cache.versions.institutions_search');
+    $listingKey = (string) config('discovery.cache.versions.institutions_listing');
+    $eventsKey = (string) config('discovery.cache.versions.events_schedule');
+    $initial = [$cache->version($searchKey), $cache->version($listingKey), $cache->version($eventsKey)];
+
+    DB::beginTransaction();
+
+    try {
+        $writer->handle($institution, [['full_name' => 'Quthub Alias Fixture']]);
+        $added = [$cache->version($searchKey), $cache->version($listingKey), $cache->version($eventsKey)];
+
+        foreach ($added as $index => $version) {
+            expect($version)->not->toBe($initial[$index]);
+        }
+
+        expect($search->publicSearchIds('Quthub Alias Fixture'))->toContain((string) $institution->getKey());
+
+        $writer->handle($institution, []);
+
+        foreach ([$searchKey, $listingKey, $eventsKey] as $index => $key) {
+            expect($cache->version($key))->not->toBe($added[$index]);
+        }
+
+        expect($search->publicSearchIds('Quthub Alias Fixture'))->toBeEmpty();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect([$cache->version($searchKey), $cache->version($listingKey), $cache->version($eventsKey)])->toBe($initial);
+});
+
+it('invalidates discovery generations atomically when the canonical bulk contributor writer changes authors', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $reference = Reference::factory()->create(['status' => 'verified']);
+    $author = Person::factory()->create(['status' => 'verified']);
+    $workflow = app(ReferenceWorkflow::class);
+    $keys = [
+        (string) config('discovery.cache.versions.references_search'),
+        (string) config('discovery.cache.versions.references_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $workflow->syncContributors((string) $reference->getKey(), [(string) $author->getKey()]);
+        $added = array_map($cache->version(...), $keys);
+
+        foreach ($added as $index => $version) {
+            expect($version)->not->toBe($initial[$index]);
+        }
+
+        $workflow->syncContributors((string) $reference->getKey(), [(string) $author->getKey()]);
+        expect(array_map($cache->version(...), $keys))->toBe($added);
+
+        $workflow->clearContributors((string) $reference->getKey());
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($added[$index]);
+        }
+
+        expect($reference->fresh()->authorIdsValue())->toBeEmpty();
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial);
+});
+
+it('invalidates reference status and deletion within the database transaction rather than after commit', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $reference = Reference::factory()->create(['status' => 'verified']);
+    $id = (string) $reference->getKey();
+    $keys = [
+        (string) config('discovery.cache.versions.references_search'),
+        (string) config('discovery.cache.versions.references_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $reference->update(['status' => 'rejected']);
+        $revoked = array_map($cache->version(...), $keys);
+
+        foreach ($keys as $index => $key) {
+            expect($revoked[$index])->not->toBe($initial[$index]);
+        }
+
+        $reference->delete();
+
+        expect(Reference::query()->whereKey($id)->exists())->toBeFalse();
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($revoked[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial)
+        ->and(Reference::query()->active()->whereKey($id)->exists())->toBeTrue();
+});
+
+it('invalidates public schedule generations inside package involvement and schedule mutations', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $this->seed(EventRoleSeeder::class);
+    $cache = app(DiscoveryCache::class);
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $person = Person::factory()->create(['status' => 'verified']);
+    $occurrence = $event->occurrences()->firstOrFail();
+    $keys = [
+        (string) config('discovery.cache.versions.events_schedule'),
+        (string) config('discovery.cache.versions.persons_listing'),
+        (string) config('discovery.cache.versions.institutions_listing'),
+        (string) config('discovery.cache.versions.references_listing'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $writer = app(SyncEventInvolvementsAction::class);
+        $writer->handle($event, [[
+            'role_code' => 'speaker',
+            'involveable_type' => 'person',
+            'involveable_id' => (string) $person->getKey(),
+            'visibility' => 'public',
+            'status' => 'active',
+        ]], ['speaker']);
+
+        $added = array_map($cache->version(...), $keys);
+
+        expect($added[0])->not->toBe($initial[0])
+            ->and($added[1])->not->toBe($initial[1]);
+
+        $writer->handle($event, [], ['speaker']);
+
+        $cleared = array_map($cache->version(...), $keys);
+
+        expect($cleared[0])->not->toBe($added[0])
+            ->and($cleared[1])->not->toBe($added[1]);
+
+        app(CreateEventSessionAction::class)->handle($occurrence, [
+            'title' => 'Transactional Session',
+            'starts_at' => now()->addDay()->addMinutes(15),
+            'status' => 'published',
+            'visibility' => 'public',
+        ]);
+
+        $session = array_map($cache->version(...), $keys);
+
+        foreach ($keys as $index => $key) {
+            expect($session[$index])->not->toBe($cleared[$index]);
+        }
+
+        app(UpdateEventOccurrenceAction::class)->handle($occurrence, ['visibility' => 'private']);
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($session[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial);
+});
+
+it('updates local person search terms and discovery generations with canonical alias and status writers', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $person = Person::factory()->create(['name' => 'Directory Person', 'status' => 'verified']);
+    $keys = [
+        (string) config('discovery.cache.versions.persons_search'),
+        (string) config('discovery.cache.versions.persons_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+    $hasAlias = fn (): bool => DB::table('person_search_terms')
+        ->where('person_id', $person->getKey())->where('term', 'quthub')->exists();
+
+    DB::beginTransaction();
+
+    try {
+        $writer = app(SyncPersonNamesAction::class);
+        $writer->handle($person, [['full_name' => 'Quthub Alias']]);
+        $added = array_map($cache->version(...), $keys);
+
+        expect($hasAlias())->toBeTrue();
+
+        foreach ($keys as $index => $key) {
+            expect($added[$index])->not->toBe($initial[$index]);
+        }
+
+        $writer->handle($person, []);
+        $cleared = array_map($cache->version(...), $keys);
+
+        expect($hasAlias())->toBeFalse();
+
+        foreach ($keys as $index => $key) {
+            expect($cleared[$index])->not->toBe($added[$index]);
+        }
+
+        app(ChangePersonStatusAction::class)->handle((string) $person->getKey(), 'rejected');
+
+        foreach ($keys as $index => $key) {
+            expect($cache->version($key))->not->toBe($cleared[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect($hasAlias())->toBeFalse()
+        ->and(array_map($cache->version(...), $keys))->toBe($initial);
+});
+
+it('updates institution and venue discovery versions with root mutations and rolls back the versions with the rows', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    $venue = Venue::factory()->create(['status' => 'verified', 'visibility' => 'public']);
+    $keys = [
+        (string) config('discovery.cache.versions.institutions_search'),
+        (string) config('discovery.cache.versions.institutions_listing'),
+        (string) config('discovery.cache.versions.venues_search'),
+        (string) config('discovery.cache.versions.events_schedule'),
+        (string) config('discovery.cache.versions.homepage_stats'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+
+    DB::beginTransaction();
+
+    try {
+        $institution->update(['status' => 'rejected']);
+        $afterInstitution = array_map($cache->version(...), $keys);
+
+        foreach ([0, 1, 3, 4] as $index) {
+            expect($afterInstitution[$index])->not->toBe($initial[$index]);
+        }
+
+        $venue->update(['visibility' => 'private']);
+        $afterVenue = array_map($cache->version(...), $keys);
+
+        foreach ([2, 3] as $index) {
+            expect($afterVenue[$index])->not->toBe($afterInstitution[$index]);
+        }
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial)
+        ->and($institution->fresh()->getRawOriginal('status'))->toBe('verified')
+        ->and($venue->fresh()->getRawOriginal('visibility'))->toBe('public');
+});
+
+it('invalidates address-dependent generations during canonical address attachment edit and removal', function (): void {
+    config()->set('discovery.cache.generation_store', 'database');
+    config()->set('discovery.cache.store', 'array');
+    $cache = app(DiscoveryCache::class);
+    $country = ensureTestMalaysiaCountry();
+    $venue = Venue::factory()->make(['status' => 'verified', 'visibility' => 'public']);
+    $venue->save();
+    $institution = Institution::factory()->make(['status' => 'verified']);
+    $institution->save();
+    $writer = app(SavePrimaryAddressAction::class);
+    $keys = [
+        (string) config('discovery.cache.versions.venues_search'),
+        (string) config('discovery.cache.versions.institutions_listing'),
+        (string) config('discovery.cache.versions.events_schedule'),
+    ];
+    $initial = array_map($cache->version(...), $keys);
+    $attributes = [
+        'country_id' => (string) $country->getKey(),
+        'line1' => 'Discovery Address Before',
+    ];
+
+    DB::beginTransaction();
+
+    try {
+        $venueAddress = $writer->save('venue', (string) $venue->getKey(), null, $attributes, []);
+        $attached = array_map($cache->version(...), $keys);
+
+        expect($attached[0])->not->toBe($initial[0])
+            ->and($attached[1])->toBe($initial[1])
+            ->and($attached[2])->not->toBe($initial[2]);
+
+        $writer->save('venue', (string) $venue->getKey(), $venueAddress, array_replace($attributes, ['line1' => 'Discovery Address After']), []);
+        $edited = array_map($cache->version(...), $keys);
+
+        expect($edited[0])->not->toBe($attached[0])
+            ->and($edited[2])->not->toBe($attached[2]);
+
+        $writer->clear('venue', (string) $venue->getKey(), $venueAddress);
+        $removed = array_map($cache->version(...), $keys);
+
+        expect($removed[0])->not->toBe($edited[0])
+            ->and($removed[2])->not->toBe($edited[2]);
+
+        $institutionAddress = $writer->save('institution', (string) $institution->getKey(), null, $attributes, []);
+        $institutionAttached = array_map($cache->version(...), $keys);
+
+        expect($institutionAttached[1])->not->toBe($removed[1]);
+
+        $writer->clear('institution', (string) $institution->getKey(), $institutionAddress);
+
+        expect($cache->version($keys[1]))->not->toBe($institutionAttached[1])
+            ->and($cache->version($keys[2]))->not->toBe($institutionAttached[2]);
+    } finally {
+        DB::rollBack();
+    }
+
+    expect(array_map($cache->version(...), $keys))->toBe($initial);
 });

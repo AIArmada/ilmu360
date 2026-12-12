@@ -13,14 +13,15 @@ use App\Features\References\Api\Data\ReferenceListData;
 use App\Features\References\Api\Documentation\Schemas\ReferenceDirectoryResponse;
 use App\Features\References\Api\ReferenceListingCacheVersion;
 use App\Features\References\Api\ReferenceQueries;
-use App\Features\References\Api\ReferenceSearch;
 use App\Features\References\Models\Reference;
+use App\Features\References\Services\ReferenceSearchService;
 use App\Models\User;
 use App\Platform\Api\ApiPagination;
 use App\Platform\Api\Frontend\SearchPayloadTransformer;
 use App\Platform\Api\Search\SearchRequestNormalizer;
 use App\Platform\Http\FrontendController;
 use App\Platform\Models\SlugOrUuidResolver;
+use App\Platform\Search\DiscoveryPageBounds;
 use App\Platform\Search\PublicDiscovery;
 use App\Shared\Cache\SelectionCatalog;
 use Dedoc\Scramble\Attributes\Endpoint;
@@ -64,7 +65,7 @@ final class ReferenceDirectoryController extends FrontendController
     ];
 
     public function __construct(
-        private readonly ReferenceSearch $referenceSearch,
+        private readonly ReferenceSearchService $referenceSearch,
         private readonly ReferenceQueries $referenceQueries,
         private readonly EventCollections $eventCollections,
         private readonly SearchRequestNormalizer $searchRequestNormalizer,
@@ -97,6 +98,7 @@ final class ReferenceDirectoryController extends FrontendController
         $search = $this->searchRequestNormalizer->normalizedString($request->query('search'));
         $followingOnly = $request->boolean('following');
         $perPage = ApiPagination::normalizePerPage($request->integer('per_page', 12), default: 12, max: 50);
+        DiscoveryPageBounds::validate($request->integer('page', 1), $perPage);
         $requestedFields = $this->searchRequestNormalizer->requestedFields($request, self::REFERENCE_LIST_FIELDS, 'reference');
         $followingIds = $this->followingIds($user);
         $followingTotal = 0;
@@ -116,6 +118,7 @@ final class ReferenceDirectoryController extends FrontendController
         $paginator = $search === null
             ? $baseQuery
                 ->orderBy('references.title')
+                ->orderBy('references.id')
                 ->paginate($perPage)
             : $this->referenceDirectorySearchPaginator($request, $search, $perPage, $baseQuery);
 
@@ -136,6 +139,7 @@ final class ReferenceDirectoryController extends FrontendController
                     'page' => $paginator->currentPage(),
                     'per_page' => $paginator->perPage(),
                     'total' => $paginator->total(),
+                    'max_page' => DiscoveryPageBounds::accessibleLastPage($paginator->lastPage(), $paginator->perPage()),
                 ],
                 'following' => ['total' => $followingTotal],
                 'cache' => $this->referenceListingCacheVersion->current(),
@@ -156,7 +160,7 @@ final class ReferenceDirectoryController extends FrontendController
 
         $record = Reference::query()
             ->with(['media', 'socialProfiles'])
-            ->withEffectiveAuthors()
+            ->withEffectiveAuthors(publicOnly: true)
             ->tap(fn (Builder $query): Builder => $this->slugOrUuidResolver->apply($query, 'references.slug', $referenceKey))
             ->firstOrFail();
 
@@ -256,7 +260,7 @@ final class ReferenceDirectoryController extends FrontendController
             ->select('references.*')
             ->active()
             ->with('media')
-            ->withEffectiveAuthors();
+            ->withEffectiveAuthors(publicOnly: true);
     }
 
     /**
@@ -270,10 +274,9 @@ final class ReferenceDirectoryController extends FrontendController
             search: $search,
             perPage: $perPage,
             base: $base,
-            directBase: clone $base,
+            directBase: (clone $base)->orderBy('references.title')->orderBy('references.id'),
             adapter: $this->referenceSearch,
-            idColumn: 'references.id',
-            preserveDirectEngineOrder: true,
+            surface: 'rujukan',
         );
     }
 

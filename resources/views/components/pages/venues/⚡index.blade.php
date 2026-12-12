@@ -4,242 +4,240 @@ use AIArmada\Addressing\Support\LocationLevelLabels;
 use App\Platform\Location\LocationSlugResolver;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
-new
-    #[Title('Venues - ilmu360°')]
-    class extends Component
+new #[Layout('layouts.public')] #[Title('Venues - ilmu360°')] class extends Component
+{
+    #[Url]
+    public ?string $search = null;
+
+    #[Url]
+    public ?string $country_id = null;
+
+    #[Url]
+    public ?string $state_id = null;
+
+    /**
+     * @var array<string, ?string>
+     */
+    #[Url]
+    public array $areas = [];
+
+    #[Computed]
+    public function states(): array
     {
-        #[Url]
-        public ?string $search = null;
+        return $this->locationSlugResolver()->stateOptionsForCountry($this->normalizedLocationId($this->country_id));
+    }
 
-        #[Url]
-        public ?string $country_id = null;
+    #[Computed]
+    public function firstAreaOptions(): array
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+        $role = $this->firstAreaRole();
 
-        #[Url]
-        public ?string $state_id = null;
-
-        /**
-         * @var array<string, ?string>
-         */
-        #[Url]
-        public array $areas = [];
-
-        #[Computed]
-        public function states(): array
-        {
-            return $this->locationSlugResolver()->stateOptionsForCountry($this->normalizedLocationId($this->country_id));
+        if ($countryId === null || $role === null) {
+            return [];
         }
 
-        #[Computed]
-        public function firstAreaOptions(): array
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-            $role = $this->firstAreaRole();
+        $parentId = $this->locationSlugResolver()->areaParentIdForRole(
+            $countryId,
+            $role,
+            $this->normalizedLocationId($this->state_id),
+            $this->normalizedAreas(),
+        );
 
-            if ($countryId === null || $role === null) {
-                return [];
+        return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
+    }
+
+    #[Computed]
+    public function secondAreaOptions(): array
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+        $role = $this->secondAreaRole();
+
+        if ($countryId === null || $role === null) {
+            return [];
+        }
+
+        $parentId = $this->locationSlugResolver()->areaParentIdForRole(
+            $countryId,
+            $role,
+            $this->normalizedLocationId($this->state_id),
+            $this->normalizedAreas(),
+        );
+
+        return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
+    }
+
+    public function isParentlessAreaProfileSelection(): bool
+    {
+        if ($this->firstAreaOptions() !== []) {
+            return false;
+        }
+
+        return $this->secondAreaRole() !== null && $this->secondAreaOptions() !== [];
+    }
+
+    public function stateLabel(): string
+    {
+        return LocationLevelLabels::label($this->normalizedLocationId($this->country_id), 'state_id', __('State / Province'));
+    }
+
+    public function firstAreaLabel(): string
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+        $role = $this->firstAreaRole();
+
+        return $role === null
+            ? __('Administrative area')
+            : LocationLevelLabels::label($countryId, $role, __('Administrative area'), $this->normalizedLocationId($this->state_id), $this->normalizedAreas());
+    }
+
+    public function secondAreaLabel(): string
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+        $role = $this->secondAreaRole();
+
+        if ($role === null) {
+            return __('Administrative area');
+        }
+
+        return LocationLevelLabels::label($countryId, $role, __('Administrative area'), $this->normalizedLocationId($this->state_id), $this->normalizedAreas());
+    }
+
+    public function firstAreaRole(): ?string
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+
+        return $this->locationSlugResolver()->districtRoleForCountry($countryId);
+    }
+
+    public function secondAreaRole(): ?string
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+
+        return $this->locationSlugResolver()->subdivisionRoleForCountry($countryId);
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->syncResults();
+    }
+
+    public function updatedCountryId(): void
+    {
+        $this->state_id = null;
+        $this->areas = [];
+        $this->syncResults();
+    }
+
+    public function updatedStateId(): void
+    {
+        $this->areas = [];
+        $this->syncResults();
+    }
+
+    public function updatedAreas(mixed $value, ?string $key = null): void
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+
+        if ($countryId !== null && $key !== null) {
+            foreach ($this->locationSlugResolver()->areaSuccessorRolesForCountry($countryId, $key) as $successorRole) {
+                unset($this->areas[$successorRole]);
+            }
+        }
+
+        $this->syncResults();
+    }
+
+    public function clearSearch(): void
+    {
+        $this->search = null;
+        $this->syncResults();
+    }
+
+    public function clearFilters(): void
+    {
+        $this->search = null;
+        $this->country_id = null;
+        $this->state_id = null;
+        $this->areas = [];
+        $this->syncResults();
+    }
+
+    /**
+     * The filter snapshot shared with the results child: same shape for the
+     * initial mount params and every later sync dispatch.
+     *
+     * @return array{search: ?string, country_id: ?string, state_id: ?string, areas: array<string, string>}
+     */
+    public function filterPayload(): array
+    {
+        return [
+            'search' => $this->search,
+            'country_id' => $this->country_id,
+            'state_id' => $this->state_id,
+            'areas' => $this->normalizedAreas(),
+        ];
+    }
+
+    private function syncResults(): void
+    {
+        $this->dispatch('venue-filters-updated', filters: $this->filterPayload());
+    }
+
+    private function locationSlugResolver(): LocationSlugResolver
+    {
+        return app(LocationSlugResolver::class);
+    }
+
+    private function normalizedLocationId(?string $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $normalized = trim($value);
+
+        if ($normalized === '' || ! Str::isUuid($normalized)) {
+            return null;
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function normalizedAreas(): array
+    {
+        $countryId = $this->normalizedLocationId($this->country_id);
+
+        if ($countryId === null) {
+            return [];
+        }
+
+        $roles = $this->locationSlugResolver()->areaRolesForCountry($countryId);
+        $normalized = [];
+
+        foreach ($this->areas as $role => $areaId) {
+            if (! is_string($role) || ! in_array($role, $roles, true) || ! is_string($areaId)) {
+                continue;
             }
 
-            $parentId = $this->locationSlugResolver()->areaParentIdForRole(
-                $countryId,
-                $role,
-                $this->normalizedLocationId($this->state_id),
-                $this->normalizedAreas(),
-            );
+            $normalizedAreaId = $this->normalizedLocationId($areaId);
 
-            return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
-        }
-
-        #[Computed]
-        public function secondAreaOptions(): array
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-            $role = $this->secondAreaRole();
-
-            if ($countryId === null || $role === null) {
-                return [];
+            if ($normalizedAreaId !== null) {
+                $normalized[$role] = $normalizedAreaId;
             }
-
-            $parentId = $this->locationSlugResolver()->areaParentIdForRole(
-                $countryId,
-                $role,
-                $this->normalizedLocationId($this->state_id),
-                $this->normalizedAreas(),
-            );
-
-            return $this->locationSlugResolver()->areaMapsForRole($countryId, $role, $parentId)['options'];
         }
 
-        public function isParentlessAreaProfileSelection(): bool
-        {
-            if ($this->firstAreaOptions() !== []) {
-                return false;
-            }
-
-            return $this->secondAreaRole() !== null && $this->secondAreaOptions() !== [];
-        }
-
-        public function stateLabel(): string
-        {
-            return LocationLevelLabels::label($this->normalizedLocationId($this->country_id), 'state_id', __('State / Province'));
-        }
-
-        public function firstAreaLabel(): string
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-            $role = $this->firstAreaRole();
-
-            return $role === null
-                ? __('Administrative area')
-                : LocationLevelLabels::label($countryId, $role, __('Administrative area'), $this->normalizedLocationId($this->state_id), $this->normalizedAreas());
-        }
-
-        public function secondAreaLabel(): string
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-            $role = $this->secondAreaRole();
-
-            if ($role === null) {
-                return __('Administrative area');
-            }
-
-            return LocationLevelLabels::label($countryId, $role, __('Administrative area'), $this->normalizedLocationId($this->state_id), $this->normalizedAreas());
-        }
-
-        public function firstAreaRole(): ?string
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-
-            return $this->locationSlugResolver()->districtRoleForCountry($countryId);
-        }
-
-        public function secondAreaRole(): ?string
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-
-            return $this->locationSlugResolver()->subdivisionRoleForCountry($countryId);
-        }
-
-        public function updatedSearch(): void
-        {
-            $this->syncResults();
-        }
-
-        public function updatedCountryId(): void
-        {
-            $this->state_id = null;
-            $this->areas = [];
-            $this->syncResults();
-        }
-
-        public function updatedStateId(): void
-        {
-            $this->areas = [];
-            $this->syncResults();
-        }
-
-        public function updatedAreas(mixed $value, ?string $key = null): void
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-
-            if ($countryId !== null && $key !== null) {
-                foreach ($this->locationSlugResolver()->areaSuccessorRolesForCountry($countryId, $key) as $successorRole) {
-                    unset($this->areas[$successorRole]);
-                }
-            }
-
-            $this->syncResults();
-        }
-
-        public function clearSearch(): void
-        {
-            $this->search = null;
-            $this->syncResults();
-        }
-
-        public function clearFilters(): void
-        {
-            $this->search = null;
-            $this->country_id = null;
-            $this->state_id = null;
-            $this->areas = [];
-            $this->syncResults();
-        }
-
-        /**
-         * The filter snapshot shared with the results child: same shape for the
-         * initial mount params and every later sync dispatch.
-         *
-         * @return array{search: ?string, country_id: ?string, state_id: ?string, areas: array<string, string>}
-         */
-        public function filterPayload(): array
-        {
-            return [
-                'search' => $this->search,
-                'country_id' => $this->country_id,
-                'state_id' => $this->state_id,
-                'areas' => $this->normalizedAreas(),
-            ];
-        }
-
-        private function syncResults(): void
-        {
-            $this->dispatch('venue-filters-updated', filters: $this->filterPayload());
-        }
-
-        private function locationSlugResolver(): LocationSlugResolver
-        {
-            return app(LocationSlugResolver::class);
-        }
-
-        private function normalizedLocationId(?string $value): ?string
-        {
-            if (! is_string($value)) {
-                return null;
-            }
-
-            $normalized = trim($value);
-
-            if ($normalized === '' || ! Str::isUuid($normalized)) {
-                return null;
-            }
-
-            return $normalized;
-        }
-
-        /**
-         * @return array<string, string>
-         */
-        private function normalizedAreas(): array
-        {
-            $countryId = $this->normalizedLocationId($this->country_id);
-
-            if ($countryId === null) {
-                return [];
-            }
-
-            $roles = $this->locationSlugResolver()->areaRolesForCountry($countryId);
-            $normalized = [];
-
-            foreach ($this->areas as $role => $areaId) {
-                if (! is_string($role) || ! in_array($role, $roles, true) || ! is_string($areaId)) {
-                    continue;
-                }
-
-                $normalizedAreaId = $this->normalizedLocationId($areaId);
-
-                if ($normalizedAreaId !== null) {
-                    $normalized[$role] = $normalizedAreaId;
-                }
-            }
-
-            return $normalized;
-        }
-
-    };
+        return $normalized;
+    }
+};
 ?>
 
 @section('title', __('Venue Directory') . ' - ' . config('app.name'))

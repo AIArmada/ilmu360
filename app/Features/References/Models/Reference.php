@@ -6,6 +6,7 @@ use AIArmada\Contacting\Features\SocialProfiles\Concerns\HasSocialProfiles;
 use AIArmada\Engagement\Contracts\Followable;
 use AIArmada\Engagement\Features\Interactions\Models\Follow;
 use AIArmada\Membership\Traits\HasMembers;
+use AIArmada\Persons\Enums\AssignmentStatus;
 use AIArmada\References\Enums\ReferenceContributorRole;
 use AIArmada\References\Enums\ReferencePartType;
 use AIArmada\References\Enums\ReferenceRecordKind;
@@ -21,6 +22,8 @@ use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Actions\PrepareReferencePersistenceAction;
 use App\Features\References\Api\ReferencePartTypePresenter;
+use App\Features\References\Queries\PublicAuthorIdsPredicate;
+use App\Features\References\Queries\ReferenceAuthorMatchPredicate;
 use App\Features\References\Support\ReferenceInputValues;
 use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
@@ -246,7 +249,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      * @param  Builder<self>  $query
      */
     #[Scope]
-    protected function orWhereAuthorNameLike(Builder $query, string $pattern): void
+    protected function orWhereAuthorNameLike(Builder $query, string $pattern, bool $publicOnly = false): void
     {
         $contributorsTable = (string) config(
             'references.database.tables.reference_contributors',
@@ -254,29 +257,36 @@ class Reference extends PackageReference implements AuditableContract, Followabl
         );
         $table = $query->getModel()->getTable();
 
-        $query->orWhereExists(function (QueryBuilder $exists) use ($pattern, $contributorsTable, $table): void {
-            $exists->selectRaw('1')
-                ->from($contributorsTable.' as reference_author_link')
-                ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
-                ->leftJoin(
-                    $table.' as reference_author_parent',
-                    'reference_author_parent.id',
-                    '=',
-                    $table.'.parent_id',
-                )
-                ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
-                ->where('reference_author_link.contributor_type', app(PersonLookup::class)->personMorphType())
-                ->where(function (QueryBuilder $owner) use ($table): void {
-                    $owner->whereColumn('reference_author_link.reference_id', $table.'.id')
-                        ->orWhereColumn('reference_author_link.reference_id', $table.'.parent_id')
-                        ->orWhereColumn('reference_author_link.reference_id', 'reference_author_parent.parent_id');
-                })
-                ->where(function (QueryBuilder $name) use ($pattern): void {
-                    $name->whereLike('reference_author_person.name', $pattern)
-                        ->orWhereLike('reference_author_person.middle_name', $pattern)
-                        ->orWhereLike('reference_author_person.family_name', $pattern);
-                });
-        });
+        $matchedOwners = $query->getModel()->getConnection()->table($contributorsTable.' as reference_author_link')
+            ->join('persons as reference_author_person', 'reference_author_person.id', '=', 'reference_author_link.contributor_id')
+            ->where('reference_author_link.role', ReferenceContributorRole::Author->value)
+            ->where('reference_author_link.contributor_type', app(PersonLookup::class)->personMorphType())
+            ->where(function (QueryBuilder $name) use ($pattern): void {
+                $name->whereLike('reference_author_person.name', $pattern)
+                    ->orWhereLike('reference_author_person.middle_name', $pattern)
+                    ->orWhereLike('reference_author_person.family_name', $pattern);
+            })
+            ->select('reference_author_link.reference_id');
+
+        if ($publicOnly) {
+            $authors = app(PersonLookup::class)->publicAuthorIdsSql();
+            $matchedOwners->whereRaw(new PublicAuthorIdsPredicate($authors), $authors->bindings)
+                ->whereIn('reference_author_link.reference_id', self::query()->active()->select('references.id'));
+        }
+
+        $intermediate = self::query()
+            ->select('references.id')
+            ->whereIn('references.parent_id', $query->getModel()->getConnection()->table('matched_author_owners')->select('reference_id'));
+
+        if ($publicOnly) {
+            $intermediate->active();
+        }
+
+        $intermediate = $intermediate->toBase();
+        $query->whereRaw(new ReferenceAuthorMatchPredicate($table, $matchedOwners, $intermediate), [
+            ...$matchedOwners->getBindings(),
+            ...$intermediate->getBindings(),
+        ], 'or');
     }
 
     /**
@@ -478,13 +488,47 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      * @param  Builder<self>  $query
      */
     #[Scope]
-    protected function withEffectiveAuthors(Builder $query): void
+    protected function withEffectiveAuthors(Builder $query, bool $publicOnly = false, bool $includeParents = true): void
     {
+        if (! $publicOnly) {
+            $query->with(['authors.titleAssignments.title.category']);
+
+            if ($includeParents) {
+                $query->with([
+                    'parentReference.authors.titleAssignments.title.category',
+                    'parentReference.parentReference.authors.titleAssignments.title.category',
+                ]);
+            }
+
+            return;
+        }
+
+        $ids = app(PersonLookup::class)->publicAuthorIdsSql();
+        $authors = static function (MorphToMany $relation) use ($ids): void {
+            $relation->whereRaw(new PublicAuthorIdsPredicate($ids, 'persons.id'), $ids->bindings);
+        };
+        $titles = static function (MorphMany $relation): void {
+            $relation->where('status', AssignmentStatus::Active->value)->with('title.category');
+        };
+        $parent = static function (BelongsTo $relation): void {
+            self::applyPublicVisibility($relation->getQuery());
+        };
+
         $query->with([
-            'authors.titleAssignments.title.category',
-            'parentReference.authors.titleAssignments.title.category',
-            'parentReference.parentReference.authors.titleAssignments.title.category',
+            'authors' => $authors,
+            'authors.titleAssignments' => $titles,
         ]);
+
+        if ($includeParents) {
+            $query->with([
+                'parentReference' => $parent,
+                'parentReference.authors' => $authors,
+                'parentReference.authors.titleAssignments' => $titles,
+                'parentReference.parentReference' => $parent,
+                'parentReference.parentReference.authors' => $authors,
+                'parentReference.parentReference.authors.titleAssignments' => $titles,
+            ]);
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ namespace App\Features\Persons\Queries;
 use App\Features\Persons\Api\PersonDirectoryRecord;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Api\PersonSummary;
+use App\Features\Persons\Api\PublicAuthorIdsSql;
 use App\Features\Persons\Models\Person;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Features\Reports\Api\ReportSubject;
@@ -14,6 +15,7 @@ use App\Features\Reports\Api\ReportSubjectType;
 use App\Platform\Admin\AdminResourceUrl;
 use App\Platform\Models\SlugOrUuidResolver;
 use App\Shared\Directory\FollowableSubject;
+use App\Shared\Discovery\PublicSearchIdsSql;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -102,6 +104,13 @@ final readonly class EloquentPersonLookup implements PersonLookup
                 (string) $person->id => (string) $person->formatted_name,
             ])
             ->all();
+    }
+
+    public function publicAuthorIdsSql(): PublicAuthorIdsSql
+    {
+        $query = Person::query()->active()->select('persons.id')->toBase();
+
+        return new PublicAuthorIdsSql($query->toSql(), $query->getBindings());
     }
 
     public function resolveIdentifier(string $identifier): ?string
@@ -359,9 +368,11 @@ final readonly class EloquentPersonLookup implements PersonLookup
         );
     }
 
-    public function publicSearchIds(string $search): array
+    public function publicSearchIdsSql(string $search): PublicSearchIdsSql
     {
-        return $this->search()->publicSearchIds($search);
+        $query = $this->search()->applyPublicSearch(Person::query()->whereIn('status', ['verified', 'pending'])->select('persons.id'), $search)->toBase();
+
+        return new PublicSearchIdsSql($query->toSql(), $query->getBindings());
     }
 
     public function exists(string $personId): bool

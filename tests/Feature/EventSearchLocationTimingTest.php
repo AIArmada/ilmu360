@@ -5,12 +5,15 @@ use App\Features\Events\Api\Enums\EventGenderRestriction;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\EntryPoints\Livewire\Pages\Index;
 use App\Features\Events\Models\Event;
+use App\Features\Events\Queries\Postgres\EventFilterQueryBuilder;
 use App\Features\Events\Support\PublicScheduleLeaf;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Space;
 use App\Features\Places\Models\Venue;
 use App\Platform\Language\Models\Language;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 require_once __DIR__.'/../Support/EventSearchFixtures.php';
@@ -68,7 +71,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(2),
         ]);
-        $includedEvent->persons()->attach($includedPerson->id);
+        $includedEvent->persons()->attach($includedPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $excludedEvent = createVisibleEventForSearch([
             'title' => 'Person Excluded Event',
@@ -77,7 +80,7 @@ describe('Event Search Filters', function () {
             'published_at' => now(),
             'starts_at' => now()->addDays(2),
         ]);
-        $excludedEvent->persons()->attach($excludedPerson->id);
+        $excludedEvent->persons()->attach($excludedPerson->id, ['visibility' => 'public', 'status' => 'active']);
 
         $query = http_build_query([
             'person_ids' => [$includedPerson->id],
@@ -502,7 +505,6 @@ describe('Event Search Filters', function () {
             ->assertSet('state_id', null);
 
         Livewire::test(Index::class)
-            ->call('openFiltersPanel')
             ->assertSee('Country');
     });
 
@@ -739,4 +741,70 @@ describe('Event Search Filters', function () {
             ->assertDontSee('Fiqh Session')
             ->assertSee('Tafsir');
     });
+});
+
+it('preserves default venue and selected primary location precedence with set-based geographic matching', function (): void {
+    $inside = createTestPackageGeography('Inside Fixture '.uniqid(), 'Inside District '.uniqid());
+    $outside = createTestPackageGeography('Outside Fixture '.uniqid(), 'Outside District '.uniqid());
+    $insideVenue = Venue::factory()->create();
+    $outsideVenue = Venue::factory()->create();
+    $institution = Institution::factory()->create(['status' => 'verified']);
+    updatePrimaryAddressForSearch($insideVenue, $inside['address']);
+    updatePrimaryAddressForSearch($outsideVenue, $outside['address']);
+    updatePrimaryAddressForSearch($institution, $inside['address']);
+
+    $attributes = [
+        'title' => 'Geographic Precedence Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+        'institution_id' => $institution->getKey(),
+        'default_venue_id' => null,
+    ];
+    $defaultOutside = Event::factory()->create([...$attributes, 'default_venue_id' => $outsideVenue->getKey()]);
+    $selectedOutside = Event::factory()->create($attributes);
+    $selectedNull = Event::factory()->create($attributes);
+    $defaultInside = Event::factory()->create([...$attributes, 'default_venue_id' => $insideVenue->getKey()]);
+    $selectedInside = Event::factory()->create($attributes);
+    $noLocation = Event::factory()->create($attributes);
+    $table = (string) config('events.database.tables.event_locations', 'event_locations');
+
+    foreach ([
+        [$defaultOutside, $insideVenue, $outsideVenue],
+        [$selectedOutside, $outsideVenue, $insideVenue],
+        [$selectedNull, null, $outsideVenue],
+        [$defaultInside, $outsideVenue, $insideVenue],
+        [$selectedInside, $insideVenue, $outsideVenue],
+    ] as [$event, $first, $second]) {
+        DB::table($table)->where('event_id', $event->getKey())->delete();
+
+        foreach ([$first, $second] as $index => $venue) {
+            DB::table($table)->insert([
+                'id' => (string) Str::uuid(),
+                'event_id' => $event->getKey(),
+                'venue_id' => $venue?->getKey(),
+                'location_role' => 'primary',
+                'sort_order' => $index,
+                'visibility' => 'public',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
+    DB::table($table)->where('event_id', $noLocation->getKey())->delete();
+    $query = app(EventFilterQueryBuilder::class)->buildPublicEventQuery('Geographic Precedence Fixture', [
+        'time_scope' => 'all',
+        'country_id' => (string) $inside['country']->getKey(),
+        'state_id' => (string) $inside['state']->getKey(),
+    ])->whereIn('events.id', [$defaultOutside->getKey(), $selectedOutside->getKey(), $selectedNull->getKey(), $defaultInside->getKey(), $selectedInside->getKey(), $noLocation->getKey()]);
+
+    expect($query->pluck('events.id')->all())->toEqualCanonicalizing([
+        $selectedNull->getKey(),
+        $defaultInside->getKey(),
+        $selectedInside->getKey(),
+        $noLocation->getKey(),
+    ])->and($query->toSql())->toContain('select distinct on ("event_id")');
 });

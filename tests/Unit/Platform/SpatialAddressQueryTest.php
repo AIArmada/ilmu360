@@ -119,8 +119,8 @@ it('builds PostGIS ST_DWithin and ST_Distance SQL for primary address nearby and
     );
 
     $nearbySql = $nearbyQuery->toSql();
-    expect($nearbySql)->toContain('ST_DWithin(inst_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)')
-        ->and($nearbySql)->toContain('(ST_Distance(inst_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0) as distance_km')
+    expect($nearbySql)->toContain('ST_DWithin(inst_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, false)')
+        ->and($nearbySql)->toContain('(ST_Distance(inst_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false) / 1000.0) as distance_km')
         ->and($nearbySql)->toContain('order by "distance_km" asc')
         ->and($nearbyQuery->getBindings())->toBe([
             101.6869,
@@ -146,7 +146,7 @@ it('builds PostGIS ST_DWithin and ST_Distance SQL for primary address nearby and
 
     $distanceSql = $distanceQuery->toSql();
     expect($distanceSql)->toContain('left join')
-        ->and($distanceSql)->toContain('case when dist_addresses.location is not null then (ST_Distance(dist_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0) end as distance_km')
+        ->and($distanceSql)->toContain('case when dist_addresses.location is not null then (ST_Distance(dist_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false) / 1000.0) end as distance_km')
         ->and($distanceSql)->toContain('order by case when dist_addresses.location is null then 1 else 0 end asc, "distance_km" asc')
         ->and($distanceQuery->getBindings())->toBe([
             101.6869,
@@ -196,8 +196,8 @@ it('builds PostGIS dual-owner ST_DWithin, ST_MakeEnvelope, and ST_GeomFromText S
     );
 
     $nearbySql = $nearbyEvents->toSql();
-    expect($nearbySql)->toContain('ST_DWithin(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)')
-        ->and($nearbySql)->toContain('min(ST_Distance(')
+    expect($nearbySql)->toContain('ST_DWithin(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, false)')
+        ->and($nearbySql)->toContain('min(ST_Distance(nearby_addresses.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, false))')
         ->and($nearbySql)->toContain('group by "nearby_addressables"."addressable_id", "nearby_addressables"."addressable_type"')
         ->and($nearbySql)->toContain('nearby_owners')
         ->and($nearbyEvents->getBindings())->toBe([
@@ -331,6 +331,8 @@ it('falls back to GeoDistance and bounding-box SQL for dual-owner event queries 
 });
 
 it('requires PostGIS for polygon boundaries and rejects malformed WKT before querying', function (): void {
+    config()->set('addressing.features.spatial.postgis', false);
+
     $spatial = new SpatialAddressQuery;
     $wkt = 'POLYGON((101.5 3.0, 101.8 3.0, 101.8 3.3, 101.5 3.3, 101.5 3.0))';
 

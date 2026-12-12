@@ -6,6 +6,7 @@ namespace App\Features\Persons\Actions;
 
 use AIArmada\Addressing\Features\AddressLifecycle\Support\AddressFormState;
 use AIArmada\Persons\Enums\Gender;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Membership\Api\MembershipCommands;
 use App\Features\Membership\Api\MemberSubjectType;
 use App\Features\Persons\Api\PersonSubmissionAccess;
@@ -31,6 +32,7 @@ final readonly class SavePersonAction
         private SyncPersonMediaAction $syncPersonMedia,
         private SyncPersonRelationsAction $syncPersonRelations,
         private PersonSubmissionAccess $submissionAccess,
+        private DiscoveryProjectionSync $projections,
     ) {}
 
     /**
@@ -131,6 +133,14 @@ final readonly class SavePersonAction
 
             if (! $creating) {
                 $this->syncPublicSubmissionToggle($person, $actor, $currentPublicSubmission, $requestedPublicSubmission, $validationErrorKey);
+            }
+
+            foreach (DB::table((string) config('events.database.tables.event_involvements', 'event_involvements'))
+                ->where('involveable_type', 'person')
+                ->where('involveable_id', (string) $person->getKey())
+                ->pluck('event_id')
+                ->unique() as $linkedEventId) {
+                $this->projections->enqueueEvent((string) $linkedEventId);
             }
 
             return $person->fresh([

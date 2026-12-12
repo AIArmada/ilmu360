@@ -64,9 +64,8 @@ it('redirects guests to login when trying to follow from an institution director
         ->assertRedirect(route('login', ['redirect' => route('institutions.index', absolute: false)]));
 });
 
-it('uses a stable random institution order instead of alphabetical sorting', function () {
-    $sessionSeed = 'institution-index-test-seed';
-    session([Institution::PUBLIC_DIRECTORY_SESSION_KEY => $sessionSeed]);
+it('uses the stable daily institution rank instead of alphabetical sorting', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00'));
 
     $firstAlphabetical = Institution::factory()->create([
         'name' => 'Adam Institusi Rawak',
@@ -91,8 +90,16 @@ it('uses a stable random institution order instead of alphabetical sorting', fun
         ->map(static fn (mixed $id): string => (string) $id)
         ->all();
 
+    $freshOrder = collect(Livewire::test('pages.institutions.index')->instance()->institutions->items())
+        ->pluck('id')
+        ->all();
+
     expect(array_values(array_intersect($orderedIds, [$firstAlphabetical->id, $secondAlphabetical->id])))
+        ->toBe($expectedOrder)
+        ->and(array_values(array_intersect($freshOrder, [$firstAlphabetical->id, $secondAlphabetical->id])))
         ->toBe($expectedOrder);
+
+    $this->travelBack();
 });
 
 it('syncs institution results when filters update', function () {

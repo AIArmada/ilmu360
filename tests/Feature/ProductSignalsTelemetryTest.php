@@ -23,7 +23,8 @@ use Mockery\MockInterface;
 it('allowlists product signal properties and drops sensitive search input', function () {
     $properties = app(ProductSignalSchemaRegistry::class)->normalize('search.executed', [
         'surface' => 'public.events',
-        'query' => 'member@example.com',
+        'query' => 'Private Person Name',
+        'filters' => ['lat' => 3.139],
         'result_count' => 3,
         'secret_internal_flag' => true,
     ]);
@@ -31,6 +32,7 @@ it('allowlists product signal properties and drops sensitive search input', func
     expect($properties)
         ->toBe(['surface' => 'public.events', 'result_count' => 3])
         ->not->toHaveKey('query')
+        ->not->toHaveKey('filters')
         ->not->toHaveKey('secret_internal_flag');
 });
 
@@ -373,13 +375,13 @@ it('records one normalized saved-search execution signal including zero-value lo
     $signal = $signals->sole();
 
     expect(data_get($signal->properties, 'surface'))->toBe('saved_search.execute')
-        ->and(data_get($signal->properties, 'query'))->toBe('Signals Zero Location')
+        ->and(data_get($signal->properties, 'query_length'))->toBe(mb_strlen('Signals Zero Location'))
+        ->and($signal->properties)->not->toHaveKey('query')
         ->and(data_get($signal->properties, 'saved_search_id'))->toBe($savedSearch->id)
         ->and(data_get($signal->properties, 'result_count'))->toBe(0)
-        ->and(data_get($signal->properties, 'filters.language_codes'))->toBe(['ms'])
-        ->and(data_get($signal->properties, 'filters'))->not->toHaveKey('not_a_filter')
-        ->and(data_get($signal->properties, 'filters.lat'))->toBe(0)
-        ->and(data_get($signal->properties, 'filters.lng'))->toBe(0)
+        ->and(data_get($signal->properties, 'zero_results'))->toBeTrue()
+        ->and($signal->properties)->not->toHaveKey('filters')
+        ->and(data_get($signal->properties, 'filter_keys'))->not->toContain('not_a_filter')
         ->and(data_get($signal->properties, 'filter_keys'))->toContain('lat', 'lng', 'language_codes')
         ->and($signal->identity?->external_id)->toBe($user->id);
 });
@@ -410,16 +412,17 @@ it('records normalized client context for api and mobile search telemetry', func
         ->get();
 
     $defaultApiEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Default API',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'api',
     );
     $iosEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Mobile iOS',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'ios',
     );
     $androidEvent = $signalEvents->first(
-        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'query') === 'Mobile Android',
+        fn (SignalEvent $signalEvent): bool => data_get($signalEvent->properties, 'client_origin') === 'android',
     );
 
-    expect($defaultApiEvent)->not->toBeNull()
+    expect($signalEvents->every(fn (SignalEvent $signalEvent): bool => ! array_key_exists('query', $signalEvent->properties ?? []) && ! str_contains((string) $signalEvent->url, '?')))->toBeTrue()
+        ->and($defaultApiEvent)->not->toBeNull()
         ->and(data_get($defaultApiEvent?->properties, 'surface'))->toBe('api.events.index')
         ->and(data_get($defaultApiEvent?->properties, 'client_origin'))->toBe('api')
         ->and(data_get($defaultApiEvent?->properties, 'client_family'))->toBe('api')

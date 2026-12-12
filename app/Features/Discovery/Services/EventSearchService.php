@@ -17,17 +17,15 @@ use App\Features\Events\Api\Data\EventDiscoveryPage;
 use App\Features\Events\Api\EventCards;
 use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Api\EventDiscoveryReaders;
-use App\Features\Events\Api\EventSearchCache;
+use App\Platform\Search\DiscoveryPerformance;
 use App\Shared\Contracts\SearchEngineResolver;
 use Closure;
 use Illuminate\Support\Facades\Log;
-use Throwable;
 
 class EventSearchService implements EventSearchReader
 {
     public function __construct(
         private readonly SearchEngineResolver $engineResolver,
-        private readonly EventSearchCache $eventSearchCache,
         private readonly EventDiscoveryReaders $readers,
         private readonly EventCards $eventCards,
         private readonly EventDiscoveryCriteriaBuilder $criteriaFactory,
@@ -59,10 +57,6 @@ class EventSearchService implements EventSearchReader
         ?int $page = null,
     ): EventSearchSelection {
         $criteria = $this->criteriaFactory->fromSearch($query, $filters, $perPage, $sort, $lat, $lng, $radiusKm, $page);
-
-        if ($this->usesDefaultSearchCache($criteria)) {
-            return $this->cachedDefaultSearch($criteria);
-        }
 
         if ($lat !== null && $lng !== null) {
             $page = $this->normalizeSearchQuery($criteria->text) === null
@@ -113,80 +107,6 @@ class EventSearchService implements EventSearchReader
         );
     }
 
-    private function usesDefaultSearchCache(EventDiscoveryCriteria $criteria): bool
-    {
-        if (
-            OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model
-            || $criteria->text !== null
-            || $criteria->latitude !== null
-            || $criteria->longitude !== null
-            || $criteria->perPage < 1
-            || $criteria->sort !== 'time'
-            || $criteria->page !== 1
-        ) {
-            return false;
-        }
-
-        $filters = $criteria->filters;
-        $timeScope = $filters['time_scope'] ?? null;
-
-        if ($timeScope !== null && $timeScope !== 'upcoming') {
-            return false;
-        }
-
-        unset($filters['country_id'], $filters['time_scope']);
-
-        return $filters === [];
-    }
-
-    private function cachedDefaultSearch(EventDiscoveryCriteria $criteria): EventSearchSelection
-    {
-        $scopeKey = sprintf(
-            'country:%s:per:%d',
-            $criteria->countryId ?? 'global',
-            $criteria->perPage,
-        );
-
-        try {
-            $payload = $this->eventSearchCache->rememberDefaultSearch($scopeKey, function () use ($criteria): array {
-                $paginator = $this->performSearch($criteria);
-
-                return [
-                    'ids' => array_map(static fn (EventDiscoveryHit $hit): string => $hit->id, $paginator->items),
-                    'total' => $paginator->total,
-                ];
-            });
-        } catch (Throwable $exception) {
-            Log::warning('Default event search cache failed, using uncached results', [
-                'error' => $exception->getMessage(),
-            ]);
-
-            return $this->selection($this->performSearch($criteria));
-        }
-
-        return $this->cachedPage($payload->ids, $payload->total, $criteria->perPage);
-    }
-
-    /**
-     * @param  list<string>  $eventIds
-     */
-    private function cachedPage(array $eventIds, int $total, int $perPage): EventSearchSelection
-    {
-        $lastPage = max(1, (int) ceil($total / max($perPage, 1)));
-
-        return new EventSearchSelection(
-            eventIds: $eventIds,
-            distances: [],
-            total: $total,
-            perPage: $perPage,
-            currentPage: 1,
-            lastPage: $lastPage,
-            from: $eventIds !== [] ? 1 : null,
-            to: $eventIds !== [] ? count($eventIds) : null,
-            hasMorePages: $lastPage > 1,
-        );
-    }
-
     private function selection(EventDiscoveryPage $page): EventSearchSelection
     {
         $distances = [];
@@ -212,10 +132,16 @@ class EventSearchService implements EventSearchReader
 
     private function toPage(EventSearchSelection $page): EventSearchPage
     {
+        $hydrationStarted = hrtime(true);
         $items = array_values(array_map(
             EventListData::fromArray(...),
             $this->eventCards->forIds($page->eventIds),
         ));
+        DiscoveryPerformance::parentHydration(
+            (hrtime(true) - $hydrationStarted) / 1_000_000,
+            count($page->eventIds),
+            count($items),
+        );
         $ids = array_map(static fn (EventListData $item): string => $item->id, $items);
         $from = $items !== [] ? $page->from : null;
 
@@ -296,26 +222,40 @@ class EventSearchService implements EventSearchReader
     }
 
     /**
-     * @template TResult
+     * @template TResult of EventDiscoveryPage|EventSearchHitIds
      *
      * @param  Closure(EventDiscoveryReader): TResult  $callback
      * @return TResult
      */
     private function dispatchDiscoveryReader(EventDiscoveryCriteria $criteria, Closure $callback, string $failureMessage): mixed
     {
-        if ($criteria->requiresDatabaseFiltering) {
-            return $callback($this->readers->database());
-        }
+        $started = hrtime(true);
+        $reason = 'database_configured';
 
-        if ($this->engineResolver->usesTypesense() && $this->engineResolver->isRemoteEngineAvailable()) {
-            try {
-                return $callback($this->readers->typesense());
-            } catch (\Exception $e) {
-                Log::warning($failureMessage, ['error' => $e->getMessage()]);
+        if ($criteria->requiresDatabaseFiltering || OwnerContext::resolve() instanceof \Illuminate\Database\Eloquent\Model) {
+            $reason = 'structured_or_owner';
+        } elseif ($this->engineResolver->usesTypesense()) {
+            $reason = 'remote_unavailable';
+
+            if ($this->engineResolver->isRemoteEngineAvailable()) {
+                try {
+                    $result = $callback($this->readers->typesense());
+                    $this->engineResolver->recordRemoteSuccess();
+                    DiscoveryPerformance::parentSelection('typesense', 'remote_selected', (hrtime(true) - $started) / 1_000_000, $result->total);
+
+                    return $result;
+                } catch (\Exception $e) {
+                    $reason = 'remote_error';
+                    $this->engineResolver->recordRemoteFailure();
+                    Log::warning($failureMessage, ['exception_type' => $e::class]);
+                }
             }
         }
 
-        return $callback($this->readers->database());
+        $result = $callback($this->readers->database());
+        DiscoveryPerformance::parentSelection('postgresql', $reason, (hrtime(true) - $started) / 1_000_000, $result->total);
+
+        return $result;
     }
 
     private function normalizeSearchQuery(?string $query): ?string

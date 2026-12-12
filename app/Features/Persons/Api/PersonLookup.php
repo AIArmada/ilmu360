@@ -6,6 +6,7 @@ namespace App\Features\Persons\Api;
 
 use App\Features\Reports\Api\ReportSubject;
 use App\Shared\Directory\FollowableSubject;
+use App\Shared\Discovery\PublicSearchIdsSql;
 
 /**
  * Consumers: Persons/FeatureServiceProvider.php, Engagement/Queries, Engagement/Services, Engagement/EntryPoints, References/Models, References/Services
@@ -122,14 +123,15 @@ interface PersonLookup
 
     public function resolveReportSubject(string $identifier): ?ReportSubject;
 
-    /** @return list<string> */
-    public function publicSearchIds(string $search): array;
+    public function publicSearchIdsSql(string $search): PublicSearchIdsSql;
 
     public function exists(string $personId): bool;
 
     public function assertExists(string $personId): void;
 
     public function personMorphType(): string;
+
+    public function publicAuthorIdsSql(): PublicAuthorIdsSql;
 
     /** @return array<string, string> */
     public function directoryOptions(string $search = '', int $limit = 50): array;

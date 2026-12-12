@@ -8,6 +8,8 @@ use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction as PackageSyncEventLanguagesAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
+use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Support\EventModel;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Database\Eloquent\Model;
@@ -23,7 +25,11 @@ use RuntimeException;
  */
 final readonly class SyncEventLanguagesAction
 {
-    public function __construct(private PackageSyncEventLanguagesAction $sync) {}
+    public function __construct(
+        private PackageSyncEventLanguagesAction $sync,
+        private PublicListingsCacheInvalidator $listings,
+        private DiscoveryProjectionSync $projections,
+    ) {}
 
     /**
      * @param  array<int, string>|string  $languages
@@ -61,9 +67,16 @@ final readonly class SyncEventLanguagesAction
                 metadata: ['source' => 'commerce_languages'],
             ));
 
+            $after = $this->languageDiff($eventId);
+
+            if ($after !== $before) {
+                $this->listings->bustMajlisListing();
+                $this->projections->syncEvent($eventId);
+            }
+
             return [
                 'before' => $before,
-                'after' => $this->languageDiff($eventId),
+                'after' => $after,
             ];
         });
     }

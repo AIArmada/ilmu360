@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Platform\Cache\Commands;
 
+use App\Shared\Cache\DiscoveryCache;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Cache;
 
 #[Description('Inspect discovery cache configuration and active version keys')]
 #[Signature('discovery:cache-status')]
 final class DiscoveryCacheStatusCommand extends Command
 {
-    public function handle(): int
+    public function handle(DiscoveryCache $cache): int
     {
         $enabled = (bool) config('discovery.cache.enabled', true);
         $configuredStore = config('discovery.cache.store');
@@ -29,9 +29,7 @@ final class DiscoveryCacheStatusCommand extends Command
         $this->components->twoColumnDetail('Cache Store', $activeStore);
         $this->components->twoColumnDetail('Search Driver', $activeDriver);
 
-        $store = is_string($configuredStore) && $configuredStore !== ''
-            ? Cache::store($configuredStore)
-            : Cache::store();
+        $this->components->twoColumnDetail('Generation Store', (string) config('discovery.cache.generation_store', 'database'));
 
         $configuredVersions = config('discovery.cache.versions', []);
         $versions = is_array($configuredVersions) ? $configuredVersions : [];
@@ -42,11 +40,11 @@ final class DiscoveryCacheStatusCommand extends Command
                 continue;
             }
 
-            $current = $store->get($versionKey);
+            $current = $cache->existingVersion($versionKey);
             $rows[] = [
                 'name' => (string) $name,
                 'key' => $versionKey,
-                'version' => is_string($current) && $current !== '' ? $current : '<cold>',
+                'version' => $current ?? '<cold>',
             ];
         }
 

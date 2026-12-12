@@ -9,243 +9,281 @@ use App\Features\Engagement\Api\SubjectFollows;
 use App\Features\Engagement\Services\DirectoryFollowSubjectResolver;
 use App\Features\Persons\Queries\PersonDirectoryQuery;
 use App\Models\User;
+use App\Platform\Search\DirectoryContinuationPaginator;
+use App\Platform\Search\DirectoryRotation;
 use App\Shared\Auth\IntendedRedirect;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new
-    #[Title('Persons - ilmu360°')]
-    class extends Component
+new #[Layout('layouts.public')] #[Title('Persons - ilmu360°')] class extends Component
+{
+    use WithPagination;
+
+    #[Url]
+    public ?string $search = null;
+
+    #[Url(history: true)]
+    public ?string $directory_seed = null;
+
+    #[Url(history: true)]
+    public ?string $directory_cursor = null;
+
+    #[Url]
+    public ?string $sort = null;
+
+    #[Url]
+    public ?string $title_id = null;
+
+    #[Url]
+    public ?string $language_id = null;
+
+    #[Url]
+    public ?string $state_id = null;
+
+    #[Url]
+    public ?bool $upcoming_only = null;
+
+    #[Url]
+    public ?bool $followed_only = null;
+
+    public function mount(): void
     {
-        use WithPagination;
+        $user = auth()->user();
+        $this->directory_seed = DirectoryRotation::continuationSeed($this->directory_seed);
 
-        #[Url]
-        public ?string $search = null;
+        if (! $user instanceof User) {
+            $this->followed_only = null;
+        }
+    }
 
-        #[Url]
-        public ?string $sort = null;
+    #[Computed]
+    public function persons(): LengthAwarePaginatorContract
+    {
+        return app(PersonDirectoryQuery::class)->paginate(
+            search: $this->normalizedSearch(),
+            sort: $this->sort,
+            titleId: $this->normalizedFilterId($this->title_id),
+            languageId: $this->normalizedFilterId($this->language_id),
+            stateId: $this->normalizedFilterId($this->state_id),
+            upcomingOnly: $this->upcoming_only === true,
+            followedOnly: $this->followed_only === true && auth()->user() instanceof User,
+            followingPersonIds: $this->followedOnlyIds(),
+            page: max(1, (int) $this->getPage()),
+            paginationMeta: $this->paginationMeta(),
+            directorySeed: $this->directory_seed,
+            directoryCursor: $this->directory_cursor,
+            actorId: auth()->user() instanceof User ? (string) auth()->id() : null,
+            requestQuery: request()->query(),
+            requestUrl: request()->url(),
+        );
+    }
 
-        #[Url]
-        public ?string $title_id = null;
+    public function continueDirectory(): void
+    {
+        $paginator = $this->persons;
 
-        #[Url]
-        public ?string $language_id = null;
-
-        #[Url]
-        public ?string $state_id = null;
-
-        #[Url]
-        public ?bool $upcoming_only = null;
-
-        #[Url]
-        public ?bool $followed_only = null;
-
-        public function mount(): void
-        {
-            $user = auth()->user();
-
-            if (! $user instanceof User) {
-                $this->followed_only = null;
-            }
+        if (! $paginator instanceof DirectoryContinuationPaginator || $paginator->nextCursor === null) {
+            return;
         }
 
-        #[Computed]
-        public function persons(): LengthAwarePaginatorContract
-        {
-            return app(PersonDirectoryQuery::class)->paginate(
-                search: $this->normalizedSearch(),
-                sort: $this->sort,
-                titleId: $this->normalizedFilterId($this->title_id),
-                languageId: $this->normalizedFilterId($this->language_id),
-                stateId: $this->normalizedFilterId($this->state_id),
-                upcomingOnly: $this->upcoming_only === true,
-                followedOnly: $this->followed_only === true && auth()->user() instanceof User,
-                followingPersonIds: $this->followedOnlyIds(),
-                page: max(1, (int) $this->getPage()),
-                paginationMeta: $this->paginationMeta(),
-                requestQuery: request()->query(),
-                requestUrl: request()->url(),
+        $this->directory_seed = $paginator->directorySeed;
+        $this->directory_cursor = $paginator->nextCursor;
+        $this->resetPage();
+        unset($this->persons, $this->followingCardIds);
+    }
+
+    public function restartDirectory(): void
+    {
+        $this->directory_cursor = null;
+        $this->directory_seed = DirectoryRotation::continuationSeed(null);
+        $this->resetPage();
+        unset($this->persons, $this->followingCardIds);
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->restartDirectory();
+    }
+
+    public function updatedSort(): void
+    {
+        $this->restartDirectory();
+    }
+
+    public function updatedTitleId(): void
+    {
+        $this->restartDirectory();
+    }
+
+    public function updatedLanguageId(): void
+    {
+        $this->restartDirectory();
+    }
+
+    public function updatedStateId(): void
+    {
+        $this->restartDirectory();
+    }
+
+    public function updatedFollowedOnly(): void
+    {
+        $this->restartDirectory();
+    }
+
+    public function toggleUpcomingOnly(): void
+    {
+        $this->upcoming_only = $this->upcoming_only === true ? null : true;
+        $this->restartDirectory();
+    }
+
+    public function toggleFollowedOnly(): void
+    {
+        $this->followed_only = $this->followed_only === true ? null : true;
+        $this->restartDirectory();
+    }
+
+    public function clearFilters(): void
+    {
+        $this->title_id = null;
+        $this->language_id = null;
+        $this->state_id = null;
+        $this->upcoming_only = null;
+        $this->followed_only = null;
+        $this->restartDirectory();
+    }
+
+    public function clearSearch(): void
+    {
+        $this->search = null;
+        $this->restartDirectory();
+    }
+
+    public function toggleFollow(string $personId): void
+    {
+        $user = auth()->user();
+
+        if (! $user instanceof User) {
+            $this->redirect(IntendedRedirect::loginUrl(route('persons.index', $this->directoryQueryString(), absolute: false)), navigate: true);
+
+            return;
+        }
+
+        $subject = app(DirectoryFollowSubjectResolver::class)->resolve('person', $personId);
+
+        if (! $subject instanceof \App\Shared\Directory\FollowableSubject) {
+            return;
+        }
+
+        if (OwnerContext::withOwner(null, fn (): bool => app(SubjectFollows::class)->followStateFor((string) $user->getKey(), EngagementSubjectType::Person, $subject->id)->isFollowing)) {
+            app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
+        } else {
+            app(SubjectFollowCommands::class)->follow(
+                $subject->morphType,
+                $subject->id,
+                (string) $user->getKey(),
+                ['person_id' => $subject->id],
             );
         }
 
-        public function updatedSearch(): void
-        {
-            $this->resetPage();
+        if ($this->followed_only === true) {
+            $this->restartDirectory();
         }
 
-        public function updatedSort(): void
-        {
-            $this->resetPage();
+        unset($this->persons, $this->followingCardIds);
+    }
+
+    /** @return list<string> */
+    private function followedOnlyIds(): array
+    {
+        $user = auth()->user();
+
+        return $this->followed_only === true && $user instanceof User
+            ? OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Person))
+            : [];
+    }
+
+    /** @return array<string, bool> */
+    #[Computed]
+    public function followingCardIds(): array
+    {
+        $user = auth()->user();
+
+        if (! $user instanceof User) {
+            return [];
         }
 
-        public function updatedTitleId(): void
-        {
-            $this->resetPage();
-        }
+        $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->persons->items()));
+        $states = OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Person, $ids));
+        $following = [];
 
-        public function updatedLanguageId(): void
-        {
-            $this->resetPage();
-        }
-
-        public function updatedStateId(): void
-        {
-            $this->resetPage();
-        }
-
-        public function updatedFollowedOnly(): void
-        {
-            $this->resetPage();
-        }
-
-        public function toggleUpcomingOnly(): void
-        {
-            $this->upcoming_only = $this->upcoming_only === true ? null : true;
-            $this->resetPage();
-        }
-
-        public function toggleFollowedOnly(): void
-        {
-            $this->followed_only = $this->followed_only === true ? null : true;
-            $this->resetPage();
-        }
-
-        public function clearFilters(): void
-        {
-            $this->title_id = null;
-            $this->language_id = null;
-            $this->state_id = null;
-            $this->upcoming_only = null;
-            $this->followed_only = null;
-            $this->resetPage();
-        }
-
-        public function clearSearch(): void
-        {
-            $this->search = null;
-            $this->resetPage();
-        }
-
-        public function toggleFollow(string $personId): void
-        {
-            $user = auth()->user();
-
-            if (! $user instanceof User) {
-                $this->redirect(IntendedRedirect::loginUrl(route('persons.index', $this->directoryQueryString(), absolute: false)), navigate: true);
-
-                return;
+        foreach ($states as $id => $state) {
+            if ($state->isFollowing) {
+                $following[$id] = true;
             }
-
-            $subject = app(DirectoryFollowSubjectResolver::class)->resolve('person', $personId);
-
-            if (! $subject instanceof \App\Shared\Directory\FollowableSubject) {
-                return;
-            }
-
-            if (OwnerContext::withOwner(null, fn (): bool => app(SubjectFollows::class)->followStateFor((string) $user->getKey(), EngagementSubjectType::Person, $subject->id)->isFollowing)) {
-                app(SubjectFollowCommands::class)->unfollow($subject->morphType, $subject->id, (string) $user->getKey());
-            } else {
-                app(SubjectFollowCommands::class)->follow(
-                    $subject->morphType,
-                    $subject->id,
-                    (string) $user->getKey(),
-                    ['person_id' => $subject->id],
-                );
-            }
-
-            unset($this->persons, $this->followingCardIds);
         }
 
-        /** @return list<string> */
-        private function followedOnlyIds(): array
-        {
-            $user = auth()->user();
+        return $following;
+    }
 
-            return $this->followed_only === true && $user instanceof User
-                ? OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followedSubjectIds((string) $user->getKey(), EngagementSubjectType::Person))
-                : [];
+    private function normalizedFilterId(?string $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
         }
 
-        /** @return array<string, bool> */
-        #[Computed]
-        public function followingCardIds(): array
-        {
-            $user = auth()->user();
+        $value = trim($value);
 
-            if (! $user instanceof User) {
-                return [];
-            }
+        return Str::isUuid($value) ? $value : null;
+    }
 
-            $ids = array_values(array_map(static fn ($record): string => (string) $record->getKey(), $this->persons->items()));
-            $states = OwnerContext::withOwner(null, fn (): array => app(SubjectFollows::class)->followStatesFor((string) $user->getKey(), EngagementSubjectType::Person, $ids));
-            $following = [];
-
-            foreach ($states as $id => $state) {
-                if ($state->isFollowing) {
-                    $following[$id] = true;
-                }
-            }
-
-            return $following;
-        }
-        private function normalizedFilterId(?string $value): ?string
-        {
-            if (! is_string($value)) {
-                return null;
-            }
-
-            $value = trim($value);
-
-            return Str::isUuid($value) ? $value : null;
+    private function normalizedSearch(): ?string
+    {
+        if (! is_string($this->search)) {
+            return null;
         }
 
-        private function normalizedSearch(): ?string
-        {
-            if (! is_string($this->search)) {
-                return null;
-            }
+        $search = trim($this->search);
 
-            $search = trim($this->search);
+        return $search === '' ? null : $search;
+    }
 
-            return $search === '' ? null : $search;
-        }
+    /**
+     * @return array<string, string>
+     */
+    private function directoryQueryString(): array
+    {
+        return collect([
+            'search' => $this->normalizedSearch(),
+            'sort' => $this->sort,
+            'title_id' => $this->normalizedFilterId($this->title_id),
+            'language_id' => $this->normalizedFilterId($this->language_id),
+            'state_id' => $this->normalizedFilterId($this->state_id),
+            'upcoming_only' => $this->upcoming_only === true ? '1' : null,
+            'followed_only' => $this->followed_only === true ? '1' : null,
+        ])
+            ->filter(static fn (mixed $value): bool => filled($value))
+            ->map(static fn (mixed $value): string => (string) $value)
+            ->all();
+    }
 
-        /**
-         * @return array<string, string>
-         */
-        private function directoryQueryString(): array
-        {
-            return collect([
-                'search' => $this->normalizedSearch(),
-                'sort' => $this->sort,
-                'title_id' => $this->normalizedFilterId($this->title_id),
-                'language_id' => $this->normalizedFilterId($this->language_id),
-                'state_id' => $this->normalizedFilterId($this->state_id),
-                'upcoming_only' => $this->upcoming_only === true ? '1' : null,
-                'followed_only' => $this->followed_only === true ? '1' : null,
-            ])
-                ->filter(static fn (mixed $value): bool => filled($value))
-                ->map(static fn (mixed $value): string => (string) $value)
-                ->all();
-        }
-
-        /**
-         * @return array{path: string, query: array<string, mixed>}
-         */
-        private function paginationMeta(): array
-        {
-            return [
-                'path' => request()->url(),
-                'query' => array_merge(request()->query(), $this->directoryQueryString()),
-            ];
-        }
-    };
+    /**
+     * @return array{path: string, query: array<string, mixed>}
+     */
+    private function paginationMeta(): array
+    {
+        return [
+            'path' => request()->url(),
+            'query' => array_merge(request()->query(), $this->directoryQueryString()),
+        ];
+    }
+};
 ?>
 
 @section('title', __('Islamic speaker directory') . ' - ' . config('app.name'))
@@ -326,7 +364,7 @@ new
             @php
                 $persons = $this->persons;
                 $search = $this->search;
-                $personLoadingTarget = 'search,sort,title_id,language_id,state_id,upcoming_only,followed_only,toggleUpcomingOnly,toggleFollowedOnly,clearSearch,clearFilters,gotoPage,setPage,nextPage,previousPage';
+                $personLoadingTarget = 'search,sort,title_id,language_id,state_id,upcoming_only,followed_only,toggleUpcomingOnly,toggleFollowedOnly,clearSearch,clearFilters,gotoPage,setPage,nextPage,previousPage,continueDirectory,restartDirectory';
                 $submitPersonUrl = route('contributions.submit-person');
                 $personTotal = $persons->total();
                 $activeFilterCount = collect([$this->title_id, $this->language_id, $this->state_id])
@@ -702,5 +740,4 @@ new
 
     </div>
 
-    <x-filament-actions::modals />
 </div>

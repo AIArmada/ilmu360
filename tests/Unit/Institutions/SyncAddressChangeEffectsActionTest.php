@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Features\Discovery\Api\DiscoveryProjectionSync;
 use App\Features\Discovery\Api\PublicListingsCacheInvalidator;
 use App\Features\Events\Api\EventAuthoring;
 use App\Features\Institutions\Actions\SyncAddressChangeEffectsAction;
@@ -9,6 +10,7 @@ use App\Features\Institutions\Api\InstitutionListingCacheVersion;
 use App\Features\Institutions\Api\InstitutionWorkflow;
 use App\Features\Persons\Api\PersonListingCacheVersion;
 use App\Features\Persons\Api\PersonWorkflow;
+use App\Features\Places\Api\VenueSearchCache;
 use App\Features\Places\Api\VenueWorkflow;
 use Tests\TestCase;
 
@@ -19,6 +21,7 @@ it('preserves institution, person and venue address effects and invalidation cou
     $institutions = Mockery::mock(InstitutionWorkflow::class);
     $persons = Mockery::mock(PersonWorkflow::class);
     $venues = Mockery::mock(VenueWorkflow::class);
+    $venueSearch = Mockery::mock(VenueSearchCache::class);
     $institutionVersions = Mockery::mock(InstitutionListingCacheVersion::class);
     $personVersions = Mockery::mock(PersonListingCacheVersion::class);
     $listings = Mockery::mock(PublicListingsCacheInvalidator::class);
@@ -31,9 +34,12 @@ it('preserves institution, person and venue address effects and invalidation cou
     $events->shouldReceive('syncSearchableEventsByIds')->once()->with(['event-1']);
     $events->shouldReceive('syncSearchableEventsByIds')->once()->with(['event-2']);
     $events->shouldReceive('syncEventSlugsForPersonName')->once()->with('Person B')->andReturn(true);
-    $listings->shouldReceive('bustMajlisListing')->times(3);
+    $listings->shouldReceive('bustMajlisListing')->once();
+    $venueSearch->shouldReceive('bumpPublicSearchVersion')->once();
     $institutionVersions->shouldReceive('bump')->once();
     $personVersions->shouldReceive('bump')->once();
+    $projections = Mockery::mock(DiscoveryProjectionSync::class);
+    $projections->shouldReceive('enqueueEvent')->twice();
 
     $action = new SyncAddressChangeEffectsAction(
         $events,
@@ -43,13 +49,16 @@ it('preserves institution, person and venue address effects and invalidation cou
         $institutionVersions,
         $personVersions,
         $listings,
+        $venueSearch,
+        $projections,
     );
 
+    $action->bumpAffectedDirectoryVersions(['institution', 'person', 'venue']);
     $action->apply([
         ['morph_type' => 'institution', 'id' => 'institution-id', 'name' => 'Masjid A', 'event_ids' => ['event-1']],
         ['morph_type' => 'person', 'id' => 'person-id', 'name' => 'Person B', 'event_ids' => []],
         ['morph_type' => 'venue', 'id' => 'venue-id', 'name' => 'Venue C', 'event_ids' => ['event-2']],
-    ], ['institution', 'person', 'venue']);
+    ]);
 });
 
 it('invalidates persisted subject-type versions even when the relation cannot hydrate', function (): void {
@@ -57,6 +66,7 @@ it('invalidates persisted subject-type versions even when the relation cannot hy
     $institutions = Mockery::mock(InstitutionWorkflow::class);
     $persons = Mockery::mock(PersonWorkflow::class);
     $venues = Mockery::mock(VenueWorkflow::class);
+    $venueSearch = Mockery::mock(VenueSearchCache::class);
     $institutionVersions = Mockery::mock(InstitutionListingCacheVersion::class);
     $personVersions = Mockery::mock(PersonListingCacheVersion::class);
     $listings = Mockery::mock(PublicListingsCacheInvalidator::class);
@@ -65,7 +75,8 @@ it('invalidates persisted subject-type versions even when the relation cannot hy
     $institutions->shouldReceive('syncSearchProjection')->never();
     $persons->shouldReceive('syncSearchProjection')->never();
     $venues->shouldReceive('syncSlugsForName')->never();
-    $listings->shouldReceive('bustMajlisListing')->never();
+    $listings->shouldReceive('bustMajlisListing')->once();
+    $venueSearch->shouldReceive('bumpPublicSearchVersion')->never();
     $institutionVersions->shouldReceive('bump')->never();
     $personVersions->shouldReceive('bump')->once();
 
@@ -77,7 +88,10 @@ it('invalidates persisted subject-type versions even when the relation cannot hy
         $institutionVersions,
         $personVersions,
         $listings,
+        $venueSearch,
+        Mockery::mock(DiscoveryProjectionSync::class),
     );
 
-    $action->apply([], ['person']);
+    $action->bumpAffectedDirectoryVersions(['person']);
+    $action->apply([]);
 });

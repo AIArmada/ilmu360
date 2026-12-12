@@ -51,6 +51,7 @@ describe('Event Search Filters', function () {
             'involveable_id' => $linkedPic->id,
             'sort_order' => 1,
             'visibility' => 'public',
+            'status' => 'active',
         ]);
 
         $freeTextPicEvent = createVisibleEventForSearch([
@@ -65,6 +66,7 @@ describe('Event Search Filters', function () {
             'display_name' => 'Encik Free Text Penyelaras',
             'sort_order' => 1,
             'visibility' => 'public',
+            'status' => 'active',
         ]);
 
         $otherEvent = createVisibleEventForSearch([
@@ -79,6 +81,7 @@ describe('Event Search Filters', function () {
             'display_name' => 'Encik Free Text Penyelaras',
             'sort_order' => 1,
             'visibility' => 'public',
+            'status' => 'active',
         ]);
 
         $linkedProfileQuery = http_build_query(['person_in_charge_ids' => [$linkedPic->id]]);
@@ -514,11 +517,10 @@ describe('Event Search Filters', function () {
             'starts_at' => now()->addDay(),
         ]);
 
-        $fieldNames = collect(Livewire::test(Index::class)->instance()->getForm('form')->getFlatFields())
-            ->map(fn (mixed $field): string => $field->getName())
-            ->all();
-
-        expect($fieldNames)->not->toContain('has_event_url', 'has_live_url', 'has_end_time');
+        Livewire::test(Index::class)
+            ->assertDontSee('wire:model.live="filterData.has_event_url"', false)
+            ->assertDontSee('wire:model.live="filterData.has_live_url"', false)
+            ->assertDontSee('wire:model.live="filterData.has_end_time"', false);
 
         $this->get(eventsIndexUrl('has_live_url=1'))
             ->assertOk()
@@ -921,4 +923,31 @@ describe('Event Search Filters', function () {
 
         expect($eventTitles)->not->toContain('Event Address Should Be Ignored');
     });
+});
+
+it('does not match a public event through a replaced key-person involvement', function (): void {
+    $person = Person::factory()->create(['name' => 'Quthub Replaced Participant', 'status' => 'verified']);
+    $event = createVisibleEventForSearch([
+        'title' => 'Current Participant Event',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $involvement = $event->keyPeople()->create([
+        'role_code' => EventKeyPersonRole::PersonInCharge->value,
+        'involveable_type' => 'person',
+        'involveable_id' => $person->getKey(),
+        'visibility' => 'public',
+        'status' => 'active',
+    ]);
+    $criteria = app(EventDiscoveryCriteriaFactory::class)->fromSearch(null, ['person_in_charge_ids' => [(string) $person->getKey()]], 20, 'time');
+    $discovery = app(PostgresEventDiscovery::class);
+
+    expect(collect($discovery->search($criteria)->items())->pluck('id')->all())->toContain((string) $event->getKey());
+
+    $involvement->update(['status' => 'replaced']);
+
+    expect(collect($discovery->search($criteria)->items())->pluck('id')->all())->not->toContain((string) $event->getKey());
 });

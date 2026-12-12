@@ -28,6 +28,7 @@ use App\Models\User;
 use App\Platform\Auditing\AuditsModelChanges;
 use App\Platform\Models\Concerns\HasLanguages;
 use App\Platform\Models\MorphModelResolver;
+use App\Platform\Search\DirectoryRotation;
 use App\Shared\Contracts\HasAddressRelatedEvents;
 use App\Shared\Contracts\PublicSearchIndexable;
 use Carbon\CarbonInterface;
@@ -41,7 +42,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
-use Illuminate\Support\Str;
 use Laravel\Scout\Searchable;
 use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
@@ -61,8 +61,6 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 #[\Illuminate\Database\Eloquent\Attributes\UseFactory(InstitutionFactory::class)]
 class Institution extends Model implements AuditableContract, Followable, HasAddressRelatedEvents, HasMedia, PublicSearchIndexable
 {
-    public const string PUBLIC_DIRECTORY_SESSION_KEY = 'public_institutions_directory_seed';
-
     /**
      * @use HasFactory<InstitutionFactory>
      * @use HasMembers<User>
@@ -621,21 +619,21 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
         $query->where(function (Builder $innerQuery) use ($phraseSearch, $wildcardSearch): void {
             $innerQuery->whereLike('institutions.name', $phraseSearch);
 
-            // Single-word searches produce identical phrase and wildcard
-            // patterns; repeating the predicate only doubles the filter work.
             if ($wildcardSearch !== $phraseSearch) {
                 $innerQuery->orWhereLike('institutions.name', $wildcardSearch);
             }
 
-            $innerQuery->orWhereHas('names', function (Builder $nameQuery) use ($phraseSearch, $wildcardSearch): Builder {
-                $nameQuery->whereLike('full_name', $phraseSearch);
+            $names = InstitutionName::query()
+                ->select('institution_id')
+                ->where(function (Builder $nameQuery) use ($phraseSearch, $wildcardSearch): void {
+                    $nameQuery->whereLike('full_name', $phraseSearch);
 
-                if ($wildcardSearch !== $phraseSearch) {
-                    $nameQuery->orWhereLike('full_name', $wildcardSearch);
-                }
+                    if ($wildcardSearch !== $phraseSearch) {
+                        $nameQuery->orWhereLike('full_name', $wildcardSearch);
+                    }
+                });
 
-                return $nameQuery;
-            });
+            $innerQuery->orWhereIn('institutions.id', $names);
         });
     }
 
@@ -645,61 +643,9 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      * @param  Builder<self>  $query
      */
     #[Scope]
-    protected function publicDirectoryOrder(Builder $query): void
+    protected function publicDirectoryOrder(Builder $query, ?string $directorySeed = null): void
     {
-        $offset = self::publicDirectoryOrderOffset(self::publicDirectorySessionSeed());
-        $idExpression = "replace(cast(institutions.id as text), '-', '')";
-
-        $query->orderByRaw("substr({$idExpression}, ?, 32)", [$offset])
-            ->orderByRaw($idExpression.' asc');
-    }
-
-    public static function publicDirectoryOrderOffset(?string $sessionSeed = null, ?CarbonInterface $at = null): int
-    {
-        if (is_string($sessionSeed) && $sessionSeed !== '') {
-            return (abs(crc32($sessionSeed)) % 24) + 1;
-        }
-
-        return (((int) ($at ?? now())->format('z')) % 24) + 1;
-    }
-
-    /**
-     * @return array{primary: string, secondary: string}
-     */
-    public static function publicDirectorySortParts(string $institutionId, ?string $sessionSeed = null, ?CarbonInterface $at = null): array
-    {
-        $normalizedId = str_replace('-', '', $institutionId);
-        $offset = self::publicDirectoryOrderOffset($sessionSeed, $at);
-
-        return [
-            'primary' => substr($normalizedId, $offset - 1),
-            'secondary' => $normalizedId,
-        ];
-    }
-
-    public static function publicDirectorySessionSeed(): ?string
-    {
-        if (! app()->bound('request')) {
-            return null;
-        }
-
-        $request = request();
-
-        if (! $request->hasSession()) {
-            return null;
-        }
-
-        $session = $request->session();
-        $seed = $session->get(self::PUBLIC_DIRECTORY_SESSION_KEY);
-
-        if (is_string($seed) && $seed !== '') {
-            return $seed;
-        }
-
-        $seed = (string) Str::uuid();
-        $session->put(self::PUBLIC_DIRECTORY_SESSION_KEY, $seed);
-
-        return $seed;
+        DirectoryRotation::apply($query, 'institutions.id', $directorySeed);
     }
 
     /**

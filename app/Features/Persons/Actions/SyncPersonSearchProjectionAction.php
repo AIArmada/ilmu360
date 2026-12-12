@@ -23,17 +23,25 @@ final readonly class SyncPersonSearchProjectionAction
 
     public function sync(Model $person, bool $bustCache = true): void
     {
-        Person::query()
-            ->whereKey($person->getKey())
-            ->update([
-                'searchable_name' => PersonSearchText::searchableText($person),
-            ]);
+        $connection = $person->getConnection();
 
-        $this->syncTerms($person);
+        $connection->transaction(function () use ($person, $connection, $bustCache): void {
+            $current = (new Person)->setConnection($connection->getName())->newQuery()
+                ->whereKey($person->getKey())->lockForUpdate()->first();
 
-        if ($bustCache) {
-            $this->bustPublicSearchCache();
-        }
+            if (! $current instanceof Person) {
+                return;
+            }
+
+            $text = PersonSearchText::searchableText($current);
+            $current->newQuery()->whereKey($current->getKey())->update(['searchable_name' => $text]);
+
+            $this->syncTerms($current, $text);
+
+            if ($bustCache) {
+                $this->bustPublicSearchCache();
+            }
+        });
     }
 
     public function purge(Model|string $person, bool $bustCache = true): void
@@ -77,19 +85,20 @@ final readonly class SyncPersonSearchProjectionAction
         $this->cache->bumpPublicSearchVersion();
     }
 
-    private function syncTerms(Model $person): void
+    private function syncTerms(Model $person, string $text): void
     {
-        DB::table('person_search_terms')
+        $connection = $person->getConnection();
+        $connection->table('person_search_terms')
             ->where('person_id', $person->getKey())
             ->delete();
 
-        $terms = PersonSearchText::terms(PersonSearchText::searchableText($person));
+        $terms = PersonSearchText::terms($text);
 
         if ($terms === []) {
             return;
         }
 
-        DB::table('person_search_terms')->insert(
+        $connection->table('person_search_terms')->insert(
             collect($terms)
                 ->map(static fn (string $term): array => [
                     'id' => (string) Str::uuid(),

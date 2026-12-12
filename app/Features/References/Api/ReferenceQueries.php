@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\References\Api;
 
+use App\Shared\Discovery\PublicSearchIdsSql;
+
 /**
  * Reference query boundary for Events, Discovery and public readers.
  *
@@ -44,8 +46,7 @@ interface ReferenceQueries
      */
     public function referenceMorphType(): string;
 
-    /** @return list<string> */
-    public function publicSearchIds(string $search): array;
+    public function publicSearchIdsSql(string $search): PublicSearchIdsSql;
 
     /**
      * Family roots for the given references, preserving input order.

@@ -689,3 +689,36 @@ it('rejects vetoed institution edits', function (): void {
     expect(fn () => SaveInstitutionAction::run(['name' => 'Changed institution'], $actor, $institution))->toThrow(RuntimeException::class, 'not saved')
         ->and($institution->refresh()->name)->toBe('Original institution');
 });
+
+it('restores the original venue links and primary flags when an enclosing transaction rolls back', function (): void {
+    $institution = Institution::factory()->create();
+    $otherInstitution = Institution::factory()->create();
+    $original = Venue::factory()->create();
+    $replacement = Venue::factory()->create();
+    $institutionId = (string) $institution->getKey();
+    $otherId = (string) $otherInstitution->getKey();
+
+    app(AddInstitutionVenueLinkAction::class)->handle($institutionId, (string) $original->getKey(), InstitutionVenueRole::Operated, true);
+    app(AddInstitutionVenueLinkAction::class)->handle($otherId, (string) $original->getKey(), InstitutionVenueRole::Operated, true);
+
+    $snapshot = static fn (): array => DB::table('institution_venue')
+        ->whereIn('institution_id', [$institutionId, $otherId])
+        ->orderBy('id')
+        ->get()
+        ->map(static fn (object $row): array => (array) $row)
+        ->all();
+
+    $before = $snapshot();
+
+    expect(fn () => DB::transaction(function () use ($institution, $replacement, $institutionId): void {
+        SyncInstitutionVenuesAction::run($institution, [
+            ['venue_id' => (string) $replacement->getKey(), 'role' => InstitutionVenueRole::Operated, 'is_primary' => true],
+        ]);
+
+        expect(InstitutionVenue::query()->where('institution_id', $institutionId)->where('is_primary', true)->pluck('venue_id')->all())
+            ->toBe([(string) $replacement->getKey()]);
+
+        throw new RuntimeException('Force venue-link rollback.');
+    }))->toThrow(RuntimeException::class, 'Force venue-link rollback.')
+        ->and($snapshot())->toBe($before);
+});

@@ -1,8 +1,10 @@
 <?php
 
+use App\Features\Institutions\Actions\SyncInstitutionNamesAction;
 use App\Features\Institutions\Models\Institution;
 use App\Features\Institutions\Queries\InstitutionDirectoryQuery;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 function institutionDirectoryPaginationMeta(): array
 {
@@ -47,13 +49,15 @@ it('paginates scoped direct institution search without resolving every matching 
         ))->toBeEmpty()
         ->and($queries->filter(
             static fn (string $query): bool => str_contains($query, 'count(*) over ()'),
-        ))->toHaveCount(1)
+        ))->toBeEmpty()
         ->and($queries->filter(
             static fn (string $query): bool => str_contains($query, 'count(*) as "aggregate"'),
-        ))->toBeEmpty();
+        ))->toHaveCount(1);
 });
 
-it('uses cached publicSearchIds when unscoped direct institution search runs', function () {
+it('paginates unscoped direct institution search in PostgreSQL without loading all matching ids', function () {
+    config()->set('discovery.search.driver', 'database');
+
     foreach (range(1, 15) as $index) {
         Institution::factory()->create([
             'name' => sprintf('Masjid Cache %02d', $index),
@@ -89,8 +93,9 @@ it('uses cached publicSearchIds when unscoped direct institution search runs', f
         ->and($firstPage->count())->toBe(12)
         ->and($secondPage->total())->toBe(15)
         ->and($secondPage->count())->toBe(3)
+        ->and(collect($firstPage->items())->pluck('id')->intersect(collect($secondPage->items())->pluck('id')))->toBeEmpty()
         ->and($queries->filter(
-            static fn (string $query): bool => str_contains($query, 'like'),
+            static fn (string $query): bool => str_contains($query, 'select "institutions"."id" from'),
         ))->toBeEmpty();
 });
 
@@ -215,4 +220,72 @@ it('returns an empty page with the correct total beyond the last fuzzy search pa
 
     expect($paginator->total())->toBe(1)
         ->and($paginator->items())->toBeEmpty();
+});
+
+it('applies the followed institution scope before fuzzy candidate selection', function () {
+    $followed = Institution::factory()->create([
+        'name' => 'Masjid Al Hidayah',
+        'status' => 'verified',
+    ]);
+
+    Institution::factory()->create([
+        'name' => 'Masjid Hidayah',
+        'status' => 'verified',
+    ]);
+
+    $paginator = app(InstitutionDirectoryQuery::class)->paginate(
+        search: 'Hidayh',
+        locationIds: [],
+        followedOnly: true,
+        followingInstitutionIds: [(string) $followed->getKey()],
+        page: 1,
+        paginationMeta: institutionDirectoryPaginationMeta(),
+    );
+
+    expect($paginator->total())->toBe(1)
+        ->and($paginator->items()[0]->getKey())->toBe($followed->getKey());
+});
+
+it('records bounded directory page costs without logging the search text', function (): void {
+    config()->set('discovery.performance_logging', true);
+    config()->set('discovery.search.driver', 'database');
+    Log::spy();
+
+    $name = 'Private Search Telemetry Fixture';
+    Institution::factory()->create(['name' => $name, 'status' => 'verified']);
+
+    app(InstitutionDirectoryQuery::class)->paginate(
+        search: $name,
+        locationIds: [],
+        followedOnly: false,
+        followingInstitutionIds: [],
+        page: 1,
+        paginationMeta: institutionDirectoryPaginationMeta(),
+    );
+
+    Log::shouldHaveReceived('info')->with('Discovery directory page performance', Mockery::on(
+        static fn (array $context): bool => $context['surface'] === 'institusi'
+            && $context['engine'] === 'postgresql'
+            && $context['page_query_ms'] >= 0
+            && $context['count_ms'] >= 0
+            && $context['hydrated_count'] === 1
+            && $context['total'] === 1
+            && $context['count_executed'] === false
+            && $context['zero_results'] === false
+            && ! str_contains(json_encode($context, JSON_THROW_ON_ERROR), 'Private Search Telemetry Fixture'),
+    ))->once();
+});
+
+it('matches tokens across distinct institution aliases without correlated nickname scans', function (): void {
+    $institution = Institution::factory()->create(['name' => 'Directory Alias Fixture', 'status' => 'verified']);
+    app(SyncInstitutionNamesAction::class)->handle($institution, [
+        ['full_name' => 'Quthub'],
+        ['full_name' => 'Zalnuvik'],
+    ]);
+    $query = Institution::query()->whereKey($institution->getKey());
+    $search = app(App\Features\Institutions\Services\InstitutionSearchService::class)->applyPublicSearch($query, 'Quthub Zalnuvik');
+
+    expect($search->pluck('institutions.id')->all())->toBe([$institution->getKey()])
+        ->and($search->toSql())->toContain('"institutions"."id" in (select "institution_id" from "institution_names"')
+        ->not->toContain('"institutions"."id" = "institution_names"."institution_id"');
 });

@@ -30,6 +30,8 @@ final readonly class ProductSignalRecorder implements SignalRecorder
         ?Request $request = null,
         ?string $anonymousId = null,
     ): ?IngestedSignalEvent {
+        $discovery = in_array($eventName, ['search.executed', 'listing.filtered'], true);
+
         try {
             $trackedProperty = TrackedProperty::query()
                 ->withoutOwnerScope()
@@ -49,24 +51,26 @@ final readonly class ProductSignalRecorder implements SignalRecorder
                 'anonymous_id' => $anonymousId ?? $this->resolveAnonymousId($request),
                 'session_identifier' => $this->resolveSessionIdentifier($request),
                 'path' => $this->resolvePath($request),
-                'url' => $request?->fullUrl(),
-                'referrer' => $request?->headers->get('referer'),
-                'source' => $request?->query('utm_source'),
-                'medium' => $request?->query('utm_medium'),
-                'campaign' => $request?->query('utm_campaign'),
-                'content' => $request?->query('utm_content'),
-                'term' => $request?->query('utm_term'),
+                'url' => $discovery ? $request?->url() : $request?->fullUrl(),
+                'referrer' => $discovery ? null : $request?->headers->get('referer'),
+                'source' => $discovery ? null : $request?->query('utm_source'),
+                'medium' => $discovery ? null : $request?->query('utm_medium'),
+                'campaign' => $discovery ? null : $request?->query('utm_campaign'),
+                'content' => $discovery ? null : $request?->query('utm_content'),
+                'term' => $discovery ? null : $request?->query('utm_term'),
                 'properties' => $this->normalizeProperties($eventName, $request, $properties),
             ];
 
             return $this->ingestSignalEvent->handle((string) $trackedProperty->getKey(), $payload, trusted: true);
         } catch (Throwable $exception) {
-            report($exception);
+            if (! $discovery) {
+                report($exception);
+            }
             logger()->warning('Signals product telemetry skipped after ingestion failure.', [
                 'event_name' => $eventName,
                 'event_category' => $eventCategory,
                 'route_name' => $request?->route()?->getName(),
-                'user_id' => $actorId,
+                'exception_type' => $exception::class,
             ]);
 
             return null;

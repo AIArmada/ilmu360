@@ -19,8 +19,8 @@ final class DiscoverySignalSchemaContributor implements SignalSchemaContributor
     public function schemas(): array
     {
         return [
-            'search.executed' => ['interaction_type', 'surface', 'query', 'filter_keys', 'filters', 'result_count', 'saved_search_id'],
-            'listing.filtered' => ['interaction_type', 'surface', 'filter_keys', 'filters', 'result_count', 'saved_search_id'],
+            'search.executed' => ['interaction_type', 'surface', 'query_length', 'filter_keys', 'result_count', 'zero_results', 'saved_search_id'],
+            'listing.filtered' => ['interaction_type', 'surface', 'filter_keys', 'result_count', 'zero_results', 'saved_search_id'],
         ];
     }
 }

@@ -1,0 +1,328 @@
+name: Discovery benchmarks
+
+on:
+  pull_request:
+    branches: [main, refactor, develop]
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      workload:
+        description: "Required release tiers or capacity characterization"
+        type: choice
+        options: [release, scale, stress]
+        default: release
+      mode:
+        description: "Mixed read/write comparison or isolated candidate cache profile"
+        type: choice
+        options: [mixed, profile]
+        default: mixed
+      comparator:
+        description: "Original historical reference or optimized normalized pre-projection candidate"
+        type: choice
+        options: [historical, normalized]
+        default: normalized
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    name: Discovery comparison (${{ matrix.tier }})
+    if: github.event_name == 'workflow_dispatch' || ((github.event.label.name == 'benchmark-discovery' || github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: ${{ fromJSON((github.event.label.name == 'verify-octane-navigation' || github.event.label.name == 'verify-discovery-projection-baseline') && '["baseline"]' || inputs.workload == 'scale' && '["scale"]' || inputs.workload == 'stress' && '["stress"]' || '["baseline","growth"]') }}
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ilmu360_discovery_benchmark
+        ports:
+          - 5432:5432
+        options: >-
+          --shm-size=512m
+          --health-cmd "pg_isready -U postgres -d ilmu360_discovery_benchmark"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      CLOCKWORK_ENABLE: 'false'
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_URL: http://127.0.0.1:8099
+      CHIP_COLLECT_API_KEY: ci-test-key
+      CHIP_COLLECT_BRAND_ID: ci-test-brand
+      DB_CONNECTION: pgsql
+      DB_URL: ''
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: ilmu360_discovery_benchmark
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
+      CACHE_STORE: array
+      DISCOVERY_CACHE_STORE: redis
+      DISCOVERY_GENERATION_STORE: database
+      DISCOVERY_SEARCH_DRIVER: database
+      SCOUT_DRIVER: database
+      DISCOVERY_PERFORMANCE_LOGGING: 'true'
+      OCTANE_SERVER: frankenphp
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: '4'
+      BASELINE_REVISION: ${{ inputs.comparator != 'historical' && '45b41fb4d1e1ecf78299e3affe93ffa45bb8ea5e' || 'db90f269864c2eb9a2fb134d4e4a82ebe065f5ac' }}
+      DISCOVERY_COMPARATOR: ${{ inputs.comparator == 'historical' && 'historical' || 'normalized' }}
+      BASELINE_ORIGINAL_COMMERCE_REVISION: ${{ inputs.comparator != 'historical' && '649c68c73344137476082bdac777663ae73e70e3' || 'ea142e10b651f8a470b26e9b44a47d4f514f64de' }}
+      COMPARISON_COMMERCE_REVISION: 649c68c73344137476082bdac777663ae73e70e3
+      TIER: ${{ matrix.tier }}
+      DISCOVERY_PROFILE_ONLY: ${{ (inputs.mode == 'profile' || github.event.label.name == 'verify-discovery-latency' || github.event.label.name == 'verify-discovery-projection-baseline') && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify benchmark runner failure and completeness contracts
+        run: python3 scripts/test-benchmark-public-discovery.py
+
+      - name: Install PostGIS and local clients
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec --user root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+          if ! command -v psql >/dev/null || ! command -v redis-cli >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends postgresql-client redis-tools
+          fi
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
+
+      - name: Verify discovery query attempt reconciliation
+        run: php scripts/test-discovery-plan-query-shapes.php
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Prepare comparison checkouts with identical merged dependencies
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$APP_ENV" = testing
+          test "$DB_HOST" = 127.0.0.1
+          test "$DB_DATABASE" = ilmu360_discovery_benchmark
+          git diff --exit-code "$BASELINE_REVISION" HEAD -- composer.json composer.lock package.json package-lock.json
+          test -z "$(git diff --name-only --diff-filter=MD "$BASELINE_REVISION" HEAD -- database/migrations)"
+          test "$(git show "$BASELINE_REVISION:.github/commerce-revision")" = "$BASELINE_ORIGINAL_COMMERCE_REVISION"
+          test "$(cat .github/commerce-revision)" = "$COMPARISON_COMMERCE_REVISION"
+          commerce="$(dirname "$GITHUB_WORKSPACE")/commerce"
+          test "$(git -C "$commerce" rev-parse HEAD)" = "$COMPARISON_COMMERCE_REVISION"
+          test -z "$(git -C "$commerce" status --porcelain --untracked-files=no)"
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          git worktree add --detach "$baseline" "$BASELINE_REVISION"
+          cp .github/commerce-revision "$baseline/.github/commerce-revision"
+          test -z "$(git -C "$baseline" diff --name-only -- . ':(exclude).github/commerce-revision')"
+          test "$(cat "$baseline/.github/commerce-revision")" = "$COMPARISON_COMMERCE_REVISION"
+          cp -a vendor "$baseline/vendor"
+          (cd "$baseline" && composer dump-autoload --no-scripts --no-interaction && npm ci && npm run build)
+          npm ci
+          npm run build
+          mkdir -p "$RUNNER_TEMP/discovery"
+          python3 - "$baseline" "$commerce" "$RUNNER_TEMP/discovery/dependency-provenance.json" <<'PY'
+          import hashlib, json, os, pathlib, subprocess, sys
+          root = pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          baseline, commerce, destination = map(pathlib.Path, sys.argv[1:])
+          lock = json.loads((root / "composer.lock").read_text())
+          paths = {}
+          for package in lock["packages"] + lock.get("packages-dev", []):
+              if package.get("dist", {}).get("type") != "path":
+                  continue
+              name = package["name"]
+              expected = (root / package["dist"]["url"]).resolve(strict=True)
+              if not expected.is_relative_to(commerce.resolve(strict=True)):
+                  raise RuntimeError(f"Unexpected path dependency: {name}")
+              for checkout in (root, baseline):
+                  installed = checkout / "vendor" / name
+                  if not installed.is_symlink() or installed.resolve(strict=True) != expected:
+                      raise RuntimeError(f"Unmatched source for {name} in {checkout}")
+              paths[name] = str(expected.relative_to(commerce))
+          if not paths or "aiarmada/filament-commerce-support" not in paths:
+              raise RuntimeError("Missing required Commerce path dependencies")
+          def revision(path):
+              return subprocess.check_output(["git", "-C", str(path), "rev-parse", "HEAD"], text=True).strip()
+          destination.write_text(json.dumps({
+              "comparison_kind": os.environ["DISCOVERY_COMPARATOR"],
+              "baseline_application_revision": revision(baseline),
+              "candidate_application_revision": revision(root),
+              "baseline_original_commerce_revision": os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"],
+              "shared_commerce_revision": revision(commerce),
+              "baseline_adjustment": "none" if os.environ["BASELINE_ORIGINAL_COMMERCE_REVISION"] == os.environ["COMPARISON_COMMERCE_REVISION"] else ".github/commerce-revision only",
+              "composer_lock_sha256": hashlib.sha256((root / "composer.lock").read_bytes()).hexdigest(),
+              "package_lock_sha256": hashlib.sha256((root / "package-lock.json").read_bytes()).hexdigest(),
+              "shared_path_packages": paths,
+          }, indent=2) + "\n")
+          PY
+
+      - name: Install Chromium for reference mobile UX measurement
+        if: env.DISCOVERY_PROFILE_ONLY == 'true' && (matrix.tier == 'baseline' || matrix.tier == 'growth')
+        run: npx playwright install --with-deps chromium
+
+      - name: Capture pinned discovery writer ownership and source candidates
+        if: matrix.tier == 'baseline'
+        run: |
+          mkdir -p "$RUNNER_TEMP/discovery"
+          python3 scripts/inventory-discovery-writers.py --application "$GITHUB_WORKSPACE" --commerce "$(dirname "$GITHUB_WORKSPACE")/commerce" --output "$RUNNER_TEMP/discovery/writer-inventory.json"
+
+      - name: Migrate and seed only foundational data
+        run: |
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --class='AIArmada\Addressing\Database\Seeders\AddressingSeeder' --force --no-interaction
+          php artisan db:seed --class='Database\Seeders\AIArmada\FoundationSeeder' --force --no-interaction
+          php artisan db:seed --class='Database\Seeders\LanguageSeeder' --force --no-interaction
+          php artisan discovery:verify-database --no-interaction
+
+      - name: Capture Octane worker lifecycle diagnostics
+        id: worker_diagnostic
+        if: matrix.tier == 'baseline'
+        run: |
+          mkdir -p "$RUNNER_TEMP/discovery"
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          for label in baseline candidate; do
+            checkout="$GITHUB_WORKSPACE"
+            if [[ "$label" == baseline ]]; then
+              checkout="$baseline"
+            fi
+            status=0
+            LOG_STDERR_FORMATTER='Monolog\Formatter\JsonFormatter' timeout 180 php scripts/diagnose-discovery-octane.php "$checkout" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log" 2>&1 || status=$?
+            printf '%s\n' "$status" > "$RUNNER_TEMP/discovery/$label-octane-diagnostic.status"
+            printf '%s diagnostic exit status: %s\n' "$label" "$status"
+            tail -n 100 "$RUNNER_TEMP/discovery/$label-octane-diagnostic.log"
+          done
+
+      - name: Install identical verified FrankenPHP runtime
+        if: github.event.label.name != 'verify-octane-navigation'
+        env:
+          FRANKENPHP_RELEASE_API_TOKEN: ${{ github.token }}
+        run: |
+          baseline="$(dirname "$GITHUB_WORKSPACE")/ilmu360-baseline"
+          sh scripts/install-frankenphp.sh
+          cp frankenphp "$baseline/frankenphp"
+          cmp frankenphp "$baseline/frankenphp"
+
+      - name: Load exact synthetic tier and record hardware
+        if: github.event.label.name != 'verify-octane-navigation'
+        id: fixture
+        run: |
+          mkdir -p "$RUNNER_TEMP/discovery"
+          python3 - "$RUNNER_TEMP/discovery/environment.json" <<'PY'
+          import json, os, platform, subprocess, sys
+          with open(sys.argv[1], "w") as output:
+              json.dump({
+                  "cpu_count": os.cpu_count(),
+                  "cpu": subprocess.check_output(["lscpu"], text=True),
+                  "memory": subprocess.check_output(["free", "-b"], text=True),
+                  "disk": subprocess.check_output(["df", "-h"], text=True),
+                  "platform": platform.platform(),
+                  "php": subprocess.check_output(["php", "-v"], text=True),
+                  "app_server": "Laravel Octane / FrankenPHP; four benchmark workers; recycle at 500 requests",
+                  "frankenphp": subprocess.check_output(["./frankenphp", "version"], text=True),
+                  "frankenphp_sha256": subprocess.check_output(["sha256sum", "frankenphp"], text=True).split()[0],
+                  "cache": "isolated Redis payloads; baseline uses existing generation behavior; candidate PostgreSQL generations",
+                  "workload": "17 HTTP scenarios per round, four client workers, one concurrent two-transition canonical person-status batch every third round; first pass read-only and not guaranteed cold"
+              }, output, indent=2)
+          PY
+          python3 scripts/seed-public-discovery.py --tier "$TIER" --clock "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --environment "$RUNNER_TEMP/discovery/environment.json" --output "$RUNNER_TEMP/discovery/fixture.json" --confirm-disposable-environment
+          psql -X -d "$DB_DATABASE" -c 'SELECT pg_database_size(current_database()) AS database_bytes' > "$RUNNER_TEMP/discovery/database-size.txt"
+
+      - name: Verify Redis interruption and stale payload recovery
+        if: matrix.tier == 'baseline' && github.event.label.name != 'verify-octane-navigation'
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+          REDIS_MAX_RETRIES: '0'
+        run: bash scripts/verify-discovery-redis-recovery.sh
+
+      - name: Compare baseline and candidate or measure isolated candidate latency
+        if: github.event.label.name != 'verify-octane-navigation'
+        env:
+          REDIS_CONTAINER: ${{ job.services.redis.id }}
+        run: bash scripts/compare-public-discovery.sh
+
+      - name: Require successful independent worker lifecycle
+        if: ${{ !cancelled() && matrix.tier == 'baseline' && steps.worker_diagnostic.outcome == 'success' }}
+        run: |
+          test "$(cat "$RUNNER_TEMP/discovery/baseline-octane-diagnostic.status")" = 0
+          test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
+
+      - name: Publish compact comparison diagnostics
+        if: ${{ always() && github.event.label.name != 'verify-octane-navigation' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        run: python3 scripts/summarize-discovery-benchmark.py "$RUNNER_TEMP/discovery"
+
+      - name: Measure candidate rank expression indexes in a rolled-back transaction
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        run: |
+          test "$GITHUB_ACTIONS" = true
+          test "$DB_HOST" = 127.0.0.1
+          test "$PGHOST" = 127.0.0.1
+          test "$DB_DATABASE" = ilmu360_discovery_benchmark
+          timeout --kill-after=10s 12m psql -X -d "$DB_DATABASE" -f scripts/benchmark-discovery-rank.sql > "$RUNNER_TEMP/discovery/rank-index-experiment.txt" 2>&1
+
+      - name: Verify synthetic PostgreSQL backup and restore
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && matrix.tier == 'baseline' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        timeout-minutes: 10
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        shell: bash
+        run: bash scripts/verify-discovery-backup-restore.sh 2>&1 | tee "$RUNNER_TEMP/discovery/backup-restore.log"
+
+      - name: Validate live candidate worker discovery telemetry
+        if: ${{ !cancelled() && matrix.tier == 'baseline' && steps.worker_diagnostic.outcome == 'success' }}
+        run: |
+          test "$(cat "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.status")" = 0
+          python3 scripts/verify-discovery-telemetry.py "$RUNNER_TEMP/discovery/candidate-octane-diagnostic.log" "$RUNNER_TEMP/discovery/candidate-telemetry.json"
+
+      - name: Upload comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: discovery-comparison-${{ matrix.tier }}
+          path: ${{ runner.temp }}/discovery/
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Require valid mixed workload and practical performance budgets
+        if: ${{ !cancelled() && steps.fixture.outcome == 'success' && env.DISCOVERY_PROFILE_ONLY != 'true' }}
+        run: |
+          python3 - "$RUNNER_TEMP/discovery/latency-comparison.json" <<'PY'
+          import json, pathlib, sys
+          result = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          if not result["http_and_mixed_write_evidence_valid"] or not result["accepted"]:
+              print(json.dumps({"errors": result.get("errors"), "material_regressions": result.get("material_regressions"), "absolute_budget_misses": result.get("absolute_budget_misses")}, indent=2))
+              raise SystemExit("Mixed HTTP comparison did not satisfy the practical performance gate")
+          PY

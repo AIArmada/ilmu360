@@ -13,6 +13,7 @@ use App\Features\Events\Api\Data\PersonDashboardEventPage;
 use App\Features\Events\Api\Data\PlannerEventCard;
 use App\Features\Events\Api\EventCollections;
 use App\Features\Events\Api\EventDirectoryProjectionProvider;
+use App\Features\Events\Api\EventDirectorySqlColumn;
 use App\Features\Events\Api\EventDirectorySqlProjection;
 use App\Features\Events\Api\EventDiscoveryReader;
 use App\Features\Events\Api\EventScheduleFactSet;
@@ -66,14 +67,6 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
     }
 
     /**
-     * @param  array<string, mixed>  $filters
-     */
-    public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet
-    {
-        return $this->schedulePaginator->publicScheduleFactSet($query, $filters);
-    }
-
-    /**
      * @param  list<string>  $personIds
      * @param  list<string>  $institutionIds
      * @param  list<string>  $referenceIds
@@ -88,11 +81,10 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
 
     /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactsForEventIds(array $eventIds, array $distanceByEventId = []): EventScheduleFactSet
+    public function scheduleFactsForEventIds(array $eventIds): EventScheduleFactSet
     {
-        return $this->schedulePaginator->scheduleFactsForEventIds($eventIds, $distanceByEventId);
+        return $this->schedulePaginator->scheduleFactsForEventIds($eventIds);
     }
 
     /**
@@ -111,7 +103,7 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
 
     /**
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, has_matching_events: bool}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
@@ -119,12 +111,15 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
         int $page,
         int $perPage,
         string $sort = 'time',
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?float $radiusKm = null,
     ): array {
-        return $this->schedulePaginator->paginatePublicScheduleOccurrences($query, $filters, $page, $perPage);
+        return $this->schedulePaginator->paginatePublicScheduleOccurrences($query, $filters, $page, $perPage, $sort, $latitude, $longitude, $radiusKm);
     }
 
     /**
-     * @return list<array{event_id: string, occurrence_id: string}>
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}
      */
     public function homepageFeaturedOccurrences(int $limit = 9): array
     {
@@ -158,20 +153,17 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
 
     /**
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      * @param  list<string>|null  $occurrenceIds
      * @return EloquentCollection<int, Event>
      */
     public function hydrateScheduleEvents(
         array $eventIds,
         bool $withOccurrenceReferences = false,
-        array $distanceByEventId = [],
         ?array $occurrenceIds = null,
     ): EloquentCollection {
         return $this->scheduleHydrator->hydrateScheduleEvents(
             $eventIds,
             $withOccurrenceReferences,
-            $distanceByEventId,
             $occurrenceIds,
         );
     }
@@ -402,9 +394,9 @@ final readonly class PostgresEventDiscovery implements EventCollections, EventDi
         return $this->homepageAndCollectionQueries->personDirectoryFacts($personIds);
     }
 
-    public function upcomingSpeakerPersonIds(): array
+    public function upcomingSpeakerPredicate(): EventDirectorySqlColumn
     {
-        return $this->homepageAndCollectionQueries->upcomingSpeakerPersonIds();
+        return $this->homepageAndCollectionQueries->upcomingSpeakerPredicate();
     }
 
     public function venueEventCounts(array $venueIds): array

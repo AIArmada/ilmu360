@@ -8,6 +8,7 @@ use App\Features\Events\Queries\EventDiscoveryFilterSet;
 use App\Features\Events\Queries\TypesenseEventDiscovery;
 use App\Features\References\Api\ReferenceQueries;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Laravel\Scout\EngineManager;
 use Laravel\Scout\Engines\TypesenseEngine;
 
@@ -100,11 +101,11 @@ test('typesense filters include country constraint when provided', function () {
     expect($filters)->toContain('country_id:='.$countryId);
 });
 
-test('country filter alone does not force database fallback', function () {
+test('country filter alone requires authoritative database filtering', function () {
     $factory = new EventDiscoveryCriteriaFactory;
     $countryId = (string) Str::uuid();
 
-    expect($factory->fromSearch(null, ['country_id' => $countryId], 20, 'time')->requiresDatabaseFiltering)->toBeFalse();
+    expect($factory->fromSearch(null, ['country_id' => $countryId], 20, 'time')->requiresDatabaseFiltering)->toBeTrue();
 });
 
 test('reference author searches force database fallback', function () {
@@ -339,7 +340,7 @@ test('typesense filters include timing_mode and expanded boolean facets', functi
         ->toContain('has_end_time:=false');
 });
 
-test('typesense criteria keeps expanded filters on typesense while preserving database fallback filters', function () {
+test('structured criteria require database filtering even when typesense supports indexed facets', function () {
     $factory = new EventDiscoveryCriteriaFactory;
     $uuid = (string) Str::uuid();
 
@@ -350,7 +351,7 @@ test('typesense criteria keeps expanded filters on typesense while preserving da
         'has_event_url' => true,
         'has_live_url' => false,
         'has_end_time' => true,
-    ], 20, 'time')->requiresDatabaseFiltering)->toBeFalse();
+    ], 20, 'time')->requiresDatabaseFiltering)->toBeTrue();
 
     foreach ([
         ['venue_id' => $uuid],
@@ -369,7 +370,8 @@ test('typesense criteria keeps expanded filters on typesense while preserving da
 
 test('discovery criteria sanitize structured filters before either search engine executes', function () {
     $id = (string) Str::uuid();
-    $criteria = (new EventDiscoveryCriteriaFactory)->fromSearch(null, [
+    $factory = new EventDiscoveryCriteriaFactory;
+    $criteria = $factory->fromSearch(null, [
         'moderator_ids' => [$id, $id, ['invalid'], 'invalid'],
         'imam_ids' => ['invalid', $id],
         'khatib_ids' => $id,
@@ -394,4 +396,33 @@ test('discovery criteria sanitize structured filters before either search engine
         ->not->toHaveKey('gender')
         ->toHaveKey('area_assignments', ['administrative_district' => $id])
         ->and(exposedTypesenseDiscovery()->exposedBuildTypesenseFilterParts($criteria->filters))->toContain('moderator_ids:['.$id.']', 'imam_ids:['.$id.']', 'khatib_ids:['.$id.']', 'bilal_ids:['.$id.']', 'language_codes:[ms,en-US]', 'event_format:[in_person]', 'age_group:[adults]', 'key_person_roles:[moderator]', 'administrative_district:='.$id);
+});
+
+test('only unconstrained text relevance is a remote event discovery candidate', function () {
+    $factory = new EventDiscoveryCriteriaFactory;
+
+    expect($factory->fromSearch('tafsir', [], 20, 'relevance')->requiresDatabaseFiltering)->toBeFalse()
+        ->and($factory->fromSearch('tafsir', [], 20, 'time')->requiresDatabaseFiltering)->toBeTrue()
+        ->and($factory->fromSearch('tafsir', [], 20, 'popular')->requiresDatabaseFiltering)->toBeTrue()
+        ->and($factory->fromSearch('tafsir', [], 20, 'relevance', 3.139, 101.6869, 15)->requiresDatabaseFiltering)->toBeTrue()
+        ->and($factory->fromSearch('tafsir', ['time_scope' => 'past'], 20, 'relevance')->requiresDatabaseFiltering)->toBeTrue()
+        ->and($factory->fromSearch(null, [], 20, 'relevance')->requiresDatabaseFiltering)->toBeTrue();
+});
+
+test('canonical event criteria enforce public search and pagination bounds', function () {
+    $factory = new EventDiscoveryCriteriaFactory;
+    $criteria = $factory->fromSearch('tafsir', [], 500, 'distance', 3.139, 101.6869, 5000, page: 0);
+
+    expect($criteria->perPage)->toBe(50)
+        ->and($criteria->page)->toBe(1)
+        ->and($criteria->radiusKm)->toBe(1000.0)
+        ->and(fn () => $factory->fromSearch(str_repeat('a', 256), [], 12, 'time'))->toThrow(ValidationException::class);
+});
+
+test('bounds selected facets without truncating internal matching ids', function () {
+    $factory = new EventDiscoveryCriteriaFactory;
+    $ids = array_map(static fn (): string => (string) Str::uuid(), range(1, 51));
+
+    expect(fn () => $factory->fromSearch(null, ['person_ids' => $ids], 12, 'time'))->toThrow(ValidationException::class)
+        ->and($factory->fromSearch(null, ['matching_event_id' => $ids], 12, 'time')->filters['matching_event_id'])->toBe($ids);
 });

@@ -6,37 +6,38 @@ use AIArmada\Addressing\Features\AddressLifecycle\Models\Address;
 use AIArmada\Addressing\Features\AddressLifecycle\Models\Addressable;
 use App\Shared\Contracts\AddressableChangeEffects;
 use App\Shared\Contracts\HasAddressRelatedEvents;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Database\Eloquent\Model;
 
-class AddressableObserver implements ShouldHandleEventsAfterCommit
+class AddressableObserver
 {
     public function __construct(private readonly AddressableChangeEffects $effects) {}
 
     public function created(Addressable $addressable): void
     {
-        $addressable->loadMissing('address');
+        $this->dispatchChanges($addressable);
+    }
 
-        $address = $addressable->address;
-
-        if ($address instanceof Address) {
-            $this->bumpDirectoryVersionsForAddress($address);
+    public function updated(Addressable $addressable): void
+    {
+        if (! $addressable->wasChanged(['type', 'is_primary', 'valid_from', 'valid_until', 'address_id', 'addressable_type', 'addressable_id'])) {
+            return;
         }
 
-        $this->syncAddressable($addressable);
+        $this->dispatchChanges($addressable);
     }
 
     public function deleted(Addressable $addressable): void
     {
-        $addressable->loadMissing('address');
+        $this->dispatchChanges($addressable, deleted: true);
+    }
 
-        $address = $addressable->address;
+    private function dispatchChanges(Addressable $addressable, bool $deleted = false): void
+    {
+        $this->effects->bumpAffectedDirectoryVersions([(string) $addressable->addressable_type]);
 
-        if ($address instanceof Address) {
-            $this->bumpDirectoryVersionsForAddress($address);
-        }
-
-        $this->syncAddressable($addressable, $address instanceof Address ? $address : null);
+        $snapshot = clone $addressable;
+        $address = $deleted ? $addressable->address : null;
+        $addressable->getConnection()->afterCommit(fn () => $this->syncAddressable($snapshot, $address instanceof Address ? $address : null));
     }
 
     private function syncAddressable(Addressable $addressable, ?Address $deletedAddress = null): void
@@ -77,15 +78,5 @@ class AddressableObserver implements ShouldHandleEventsAfterCommit
 
         return array_values($relation->pluck($relation->getRelated()->getQualifiedKeyName())
             ->map(static fn (mixed $id): string => (string) $id)->all());
-    }
-
-    private function bumpDirectoryVersionsForAddress(Address $address): void
-    {
-        $address->loadMissing('addressableLinks');
-        $types = $address->addressableLinks
-            ->map(static fn (Addressable $link): string => (string) $link->addressable_type)
-            ->values()->all();
-
-        $this->effects->bumpAffectedDirectoryVersions(array_values($types));
     }
 }

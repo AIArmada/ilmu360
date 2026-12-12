@@ -25,12 +25,33 @@ final readonly class PrimaryLocationSql implements Expression
         return new self("coalesce({$eventsTable}.default_venue_id, {$primaryVenue})");
     }
 
+    public static function effectiveOccurrenceVenue(string $eventsTable, string $occurrencesTable): self
+    {
+        $eventsTable = self::identifier($eventsTable);
+        $occurrencesTable = self::identifier($occurrencesTable);
+        $locationsTable = self::table();
+        $eventVenue = self::effectiveVenue($eventsTable)->sql;
+        $occurrenceVenue = "(select scoped.venue_id from {$locationsTable} as scoped"
+            ." where scoped.event_id = {$eventsTable}.id and scoped.event_occurrence_id = {$occurrencesTable}.id"
+            .' and scoped.event_session_id is null and scoped.status = \'active\' and scoped.visibility = \'public\''
+            .' and scoped.venue_id is not null'
+            .' order by case when scoped.location_role = \'primary\' then 0 else 1 end, scoped.sort_order, scoped.created_at, scoped.id limit 1)';
+
+        return new self("coalesce({$occurrenceVenue}, {$eventVenue})");
+    }
+
     public static function venueExists(string $eventsTable, string $venueTable): self
     {
-        $venueTable = self::identifier($venueTable);
-        $effectiveVenue = self::effectiveVenue($eventsTable)->sql;
+        return self::venueExistsFor(self::effectiveVenue($eventsTable), $venueTable);
+    }
 
-        return new self("exists (select 1 from {$venueTable} where {$venueTable}.id = ({$effectiveVenue}))");
+    public static function venueExistsFor(self $effectiveVenue, string $venueTable): self
+    {
+        $venueTable = self::identifier($venueTable);
+
+        $venueSql = $effectiveVenue->sql;
+
+        return new self("exists (select 1 from {$venueTable} where {$venueTable}.id = ({$venueSql}))");
     }
 
     private static function identifier(string $table): string
@@ -105,6 +126,20 @@ final readonly class PrimaryLocationSql implements Expression
     private static function selectedOrderSql(string $alias): string
     {
         return " order by {$alias}.sort_order asc, {$alias}.created_at asc, {$alias}.id asc";
+    }
+
+    public static function selectedRowsQuery(): QueryBuilder
+    {
+        return (new Event)->getConnection()->table(self::table())
+            ->select(['event_id', 'id', 'venue_id'])
+            ->distinct('event_id')
+            ->whereNull('event_occurrence_id')
+            ->whereNull('event_session_id')
+            ->where('location_role', 'primary')
+            ->orderBy('event_id')
+            ->orderBy('sort_order')
+            ->orderBy('created_at')
+            ->orderBy('id');
     }
 
     public static function constrainToSelected(QueryBuilder $query): void

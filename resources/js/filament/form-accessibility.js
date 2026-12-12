@@ -1,5 +1,6 @@
 (() => {
     let generatedFieldIndex = 0;
+    const fieldWrapperSelector = '.fi-fo-field-wrp, [data-field-wrapper], .fi-fo-field, .fi-sc-component, .filepond--root';
     const standardControlSelector = 'input:not([type="hidden"]), select, textarea, button.fi-select-input-btn, button[aria-haspopup], [contenteditable="true"]';
     const relaxedControlSelector = `${standardControlSelector}, button, [role="textbox"], [role="combobox"]`;
 
@@ -38,7 +39,7 @@
         });
     };
 
-    const getFieldWrapper = (label) => label.closest('.fi-fo-field-wrp, [data-field-wrapper], .fi-fo-field, .fi-sc-component');
+    const getFieldWrapper = (label) => label.closest(fieldWrapperSelector);
 
     const getPreferredCandidate = (label, fieldWrapper, includeButtons = false) => {
         const nestedCandidate = label.querySelector(includeButtons ? relaxedControlSelector : standardControlSelector);
@@ -64,7 +65,7 @@
             const targetId = label.getAttribute('for');
             const fieldWrapper = getFieldWrapper(label);
             const candidate = getPreferredCandidate(label, fieldWrapper);
-            const target = targetId ? root.querySelector(`#${CSS.escape(targetId)}`) : null;
+            const target = targetId ? document.getElementById(targetId) : null;
 
             if (!targetId) {
                 return;
@@ -134,37 +135,62 @@
         });
     };
 
-    const enhanceFormAccessibility = (root = document) => {
-        ensureControlIdentity(root);
-        repairLabels(root);
-        localizeFilamentAccessibilityLabels(root);
-    };
+    const pendingRoots = new Set();
+    let frame = null;
 
-    const scheduleEnhancements = () => {
-        [0, 100, 300, 750, 1500, 2500].forEach((delay) => {
-            window.setTimeout(() => {
-                enhanceFormAccessibility(document);
-            }, delay);
-        });
-    };
-
-    document.addEventListener('DOMContentLoaded', () => {
-        scheduleEnhancements();
-    });
-
-    document.addEventListener('livewire:navigated', () => {
-        scheduleEnhancements();
-    });
-
-    const observer = new MutationObserver((mutations) => {
-        const hasAddedElement = mutations.some((mutation) =>
-            [...mutation.addedNodes].some((node) => node instanceof HTMLElement),
-        );
-        if (!hasAddedElement) {
+    const enqueueRoot = (root) => {
+        if (!(root instanceof HTMLElement)) {
             return;
         }
 
-        enhanceFormAccessibility(document);
+        const wrapper = root.closest(fieldWrapperSelector);
+        if (wrapper) {
+            pendingRoots.add(wrapper);
+        }
+
+        root.querySelectorAll(fieldWrapperSelector).forEach((field) => pendingRoots.add(field));
+
+        if (pendingRoots.size === 0 || frame !== null) {
+            return;
+        }
+
+        frame = window.requestAnimationFrame(() => {
+            frame = null;
+            const roots = [...pendingRoots].filter((field) => field.isConnected);
+            pendingRoots.clear();
+
+            for (const field of roots) {
+                if (roots.some((parent) => parent !== field && parent.contains(field))) {
+                    continue;
+                }
+
+                ensureControlIdentity(field);
+                repairLabels(field);
+                localizeFilamentAccessibilityLabels(field);
+            }
+        });
+    };
+
+    const scheduleEnhancements = () => enqueueRoot(document.body);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scheduleEnhancements, { once: true });
+    } else {
+        scheduleEnhancements();
+    }
+
+    document.addEventListener('livewire:navigated', scheduleEnhancements);
+
+    const observer = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+            if (mutation.target instanceof HTMLElement && mutation.target.closest(fieldWrapperSelector)) {
+                enqueueRoot(mutation.target);
+            }
+
+            for (const node of mutation.addedNodes) {
+                enqueueRoot(node);
+            }
+        }
     });
 
     observer.observe(document.documentElement, {

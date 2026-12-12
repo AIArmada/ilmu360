@@ -17,6 +17,11 @@ final readonly class PrimaryOccurrenceSql implements Expression
         return $this->sql;
     }
 
+    public function nullGuard(): self
+    {
+        return new self("(case when ({$this->sql}) is null then 1 else 0 end)");
+    }
+
     public static function forColumn(string $column, ?string $eventsTable = null, bool $publicOnly = false): self
     {
         return new self(self::column($column, $eventsTable, $publicOnly));

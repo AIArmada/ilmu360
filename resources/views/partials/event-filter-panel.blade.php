@@ -1,8 +1,4 @@
 @php
-    $showNearbyButton ??= true;
-    $showSavedFilter ??= true;
-    $goingFilterUrl ??= null;
-    $savedFilterUrl ??= null;
     $lat = $this->lat;
     $activeFilterCount = $this->activeFilterCount();
     $savedOnly = $this->saved_only === true;
@@ -11,7 +7,7 @@
 
 <div class="flex flex-wrap items-center justify-end gap-3">
     <div wire:loading.delay.short.flex
-        wire:target="filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly"
+        wire:target="filterData,setLocation,clearLocation,clearAllFilters,toggleSavedOnly,toggleGoingOnly,setSort"
         class="hidden items-center text-xs font-semibold text-emerald-700"
         role="status"
         aria-label="{{ __('Updating results...') }}">
@@ -20,22 +16,7 @@
             <path class="opacity-75" stroke-width="4" d="M22 12a10 10 0 0 0-10-10"></path>
         </svg>
     </div>
-    @if($showSavedFilter)
         @auth
-            @if(filled($goingFilterUrl))
-                <a href="{{ $goingFilterUrl }}"
-                    wire:navigate
-                    aria-label="{{ __('Attending majlis only') }}"
-                    data-going-filter
-                    data-signal-event="navigation.internal_link_clicked"
-                    data-signal-category="navigation"
-                    data-signal-component="home_filters"
-                    data-signal-control="going_only"
-                    class="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2 sm:text-sm">
-                    <flux:icon.calendar-days class="size-4" variant="outline" />
-                    {{ __('Akan Hadir') }}
-                </a>
-            @else
                 <button type="button"
                     wire:click="toggleGoingOnly"
                     wire:loading.attr="disabled"
@@ -47,22 +28,6 @@
                     <flux:icon.calendar-days class="size-4" :variant="$goingOnly ? 'solid' : 'outline'" />
                     {{ __('Akan Hadir') }}
                 </button>
-            @endif
-
-            @if(filled($savedFilterUrl))
-                <a href="{{ $savedFilterUrl }}"
-                    wire:navigate
-                    aria-label="{{ __('Saved majlis only') }}"
-                    data-saved-filter
-                    data-signal-event="navigation.internal_link_clicked"
-                    data-signal-category="navigation"
-                    data-signal-component="home_filters"
-                    data-signal-control="saved_only"
-                    class="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-600 shadow-sm transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 sm:text-sm">
-                    <flux:icon.bookmark class="size-4" variant="outline" />
-                    {{ __('Saved') }}
-                </a>
-            @else
                 <button type="button"
                     wire:click="toggleSavedOnly"
                     wire:loading.attr="disabled"
@@ -74,11 +39,9 @@
                     <flux:icon.bookmark class="size-4" :variant="$savedOnly ? 'solid' : 'outline'" />
                     {{ __('Saved') }}
                 </button>
-            @endif
         @endauth
-    @endif
 
-    <button type="button" @click="filtersOpen = !filtersOpen; if (filtersOpen && !filterFormMounted) { $wire.mountFilterForm(); }"
+    <button type="button" @click="filtersOpen = !filtersOpen"
         :aria-expanded="filtersOpen"
         aria-controls="majlis-filter-panel"
         data-signal-event="filter.panel_toggled"
@@ -118,13 +81,9 @@
                                 </svg>
                                 <h2 class="font-heading text-sm font-bold text-emerald-950">{{ __('Lokasi') }}</h2>
                             </div>
-                            @if($showNearbyButton)
-                                <p class="mt-1 text-xs leading-5 text-slate-600">{{ __('Cari majlis berdekatan anda atau pilih lokasi tertentu.') }}</p>
-                            @endif
+                            <p class="mt-1 text-xs leading-5 text-slate-600">{{ __('Cari majlis berdekatan anda atau pilih lokasi tertentu.') }}</p>
                         </div>
-                        @if($showNearbyButton || $lat)
                             <div class="flex flex-wrap items-center gap-2 sm:justify-end">
-                                @if($showNearbyButton)
                                     <button type="button" @click="locate" :disabled="locating"
                                         data-testid="near-me-button"
                                         data-signal-event="search.nearby_requested"
@@ -140,7 +99,6 @@
                                         </svg>
                                         <span x-text="locating ? '{{ __('Locating...') }}' : '{{ __('Dekat saya') }}'"></span>
                                     </button>
-                                @endif
                                 @if($lat)
                                     <label
                                         data-testid="nearby-radius-inline"
@@ -162,27 +120,22 @@
                                     </button>
                                 @endif
                             </div>
-                        @endif
                     </div>
 
                     <div x-show="locationNotice" x-cloak x-text="locationNotice" class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold leading-5 text-amber-800"></div>
 
                     <div class="mi-filter-shell" wire:key="event-filter-form-{{ $filterFormVersion }}">
-                        @if($this->filterFormMounted)
-                            <div class="mb-5 max-w-xs">
-                                <p class="mb-2 text-xs font-bold text-slate-700">{{ __('Susun') }}</p>
-                                {{ $this->sortForm }}
-                            </div>
-                            {{ $this->form }}
-                        @else
-                            <div class="flex items-center gap-2 py-4 text-sm font-semibold text-slate-500" role="status">
-                                <svg class="size-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke-width="4"></circle>
-                                    <path class="opacity-75" stroke-width="4" d="M22 12a10 10 0 0 0-10-10"></path>
-                                </svg>
-                                <span>{{ __('Loading filters...') }}</span>
-                            </div>
-                        @endif
+                        <div class="mb-5 max-w-xs">
+                            <label for="event-sort" class="mb-2 block text-xs font-bold text-slate-700">{{ __('Susun') }}</label>
+                            <select id="event-sort" name="sort" wire:change="setSort($event.target.value)" aria-label="{{ __('Susun') }}"
+                                data-signal-change-event="filter.sort_changed"
+                                class="w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-emerald-500 focus:ring-emerald-500">
+                                @foreach(['time' => __('Terbaru'), 'relevance' => __('Relevance'), 'popular' => __('Popular'), ...($this->lat !== null && $this->lng !== null ? ['distance' => __('Distance')] : [])] as $value => $label)
+                                    <option value="{{ $value }}" @selected($this->sort === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        @include('partials.event-filter-controls')
                     </div>
 
                     <div class="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">

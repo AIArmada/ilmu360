@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Events\Queries;
 
-use App\Features\Events\Models\Event;
+use App\Features\Events\Models\Builders\EventBuilder;
 use App\Platform\Search\DatabaseFuzzyMatcher;
-use Illuminate\Database\Eloquent\Builder;
 
 final readonly class FuzzyEventMatcher
 {
@@ -14,45 +13,18 @@ final readonly class FuzzyEventMatcher
         private DatabaseFuzzyMatcher $fuzzyMatcher,
     ) {}
 
-    /**
-     * @param  Builder<Event>  $queryBuilder
-     * @return Builder<Event>
-     */
-    public function applyFuzzyTitleCandidateFilter(Builder $queryBuilder, string $normalizedSearch): Builder
+    public function constrain(EventBuilder $query, string $normalizedSearch): void
     {
-        return $this->fuzzyMatcher
-            ->applyColumnsFilter($queryBuilder, ['events.title'], $normalizedSearch);
-    }
-
-    /**
-     * @param  Builder<Event>  $queryBuilder
-     * @return Builder<Event>
-     */
-    public function applyFuzzyTitleCandidateOrdering(Builder $queryBuilder, string $normalizedSearch): Builder
-    {
-        return $queryBuilder
-            ->orderByRaw(
-                "case when lower(coalesce(events.title, '')) = ? then 0 when lower(coalesce(events.title, '')) like ? then 1 when lower(coalesce(events.title, '')) like ? then 2 else 3 end",
-                [$normalizedSearch, $normalizedSearch.'%', '%'.$normalizedSearch.'%']
-            )
-            ->orderByRaw("length(coalesce(events.title, ''))")
-            ->orderBy('events.title')
-            ->orderBy('starts_at')
-            ->orderBy('events.id');
-    }
-
-    public function eventSimilarityScore(string $normalizedSearch, Event $event): float
-    {
-        $title = trim((string) $event->title);
-
-        if ($title === '') {
-            return 0.0;
-        }
-
-        return $this->fuzzyMatcher->bestScore(
-            $normalizedSearch,
-            [$title],
-            usePolicy: false,
+        $query->whereRaw(
+            'strict_word_similarity(?, lower(events.title)) >= ?',
+            [$normalizedSearch, $this->fuzzyMatcher->rankThreshold($normalizedSearch)],
         );
+    }
+
+    public function order(EventBuilder $query, string $normalizedSearch): void
+    {
+        $query
+            ->orderByRaw('strict_word_similarity(?, lower(events.title)) desc', [$normalizedSearch])
+            ->orderByRaw('similarity(?, lower(events.title)) desc', [$normalizedSearch]);
     }
 }

@@ -24,6 +24,12 @@
             "resource": "store:infrastructure.discovery-cache",
             "reason": "The platform discovery cache manager stores versioned frontend discovery and catalog entries.",
             "expires": "2027-06-30"
+        },
+        "App\\Platform\\Search\\SearchCircuitBreaker": {
+            "adapter": "cache",
+            "resource": "store:infrastructure.search-circuit-breaker",
+            "reason": "The platform search circuit breaker stores shared Typesense failure and open-circuit state for fail-closed routing.",
+            "expires": "2027-06-30"
         }
     },
     "exceptions": [

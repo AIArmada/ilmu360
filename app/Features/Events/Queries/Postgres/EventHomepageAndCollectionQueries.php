@@ -61,14 +61,14 @@ final readonly class EventHomepageAndCollectionQueries
     ) {}
 
     /**
-     * @return list<array{event_id: string, occurrence_id: string}>
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}
      */
     public function homepageFeaturedOccurrences(int $limit = 9): array
     {
         $occurrencesTable = (new EventOccurrence)->getTable();
         $nowUtc = UserDateTimeFormatter::userNow()->utc();
 
-        return array_values(DB::table("{$occurrencesTable} as occ")
+        $rows = DB::table("{$occurrencesTable} as occ")
             ->join('events as ev', 'ev.id', '=', 'occ.event_id')
             ->where('ev.status', 'approved')
             ->where('ev.visibility', EventVisibility::Public->value)
@@ -82,12 +82,19 @@ final readonly class EventHomepageAndCollectionQueries
             ->orderByRaw("trim(coalesce(nullif(trim(coalesce(occ.title, '')), ''), ev.title)) asc")
             ->orderBy('occ.id')
             ->limit($limit)
-            ->get(['occ.event_id', 'occ.id as occurrence_id'])
-            ->map(static fn (object $row): array => [
-                'event_id' => (string) $row->event_id,
-                'occurrence_id' => (string) $row->occurrence_id,
-            ])
-            ->all());
+            ->select('occ.event_id', 'occ.id as occurrence_id')
+            ->selectRaw('floor(extract(epoch from coalesce(occ.ends_at, occ.starts_at)))::bigint as effective_end_epoch')
+            ->get();
+
+        return [
+            'rows' => array_values($rows
+                ->map(static fn (object $row): array => [
+                    'event_id' => (string) $row->event_id,
+                    'occurrence_id' => (string) $row->occurrence_id,
+                ])
+                ->all()),
+            'valid_until' => $rows->isEmpty() ? null : (int) $rows->min('effective_end_epoch'),
+        ];
     }
 
     /**
@@ -735,12 +742,10 @@ final readonly class EventHomepageAndCollectionQueries
         $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
         $now = now();
 
-        $ranked = DB::table('events')
-            ->join("{$occurrencesTable} as occ", 'occ.event_id', '=', 'events.id')
+        $ranked = PublicEventQuery::constrain(Event::query(), requireOccurrence: false)
             ->whereIn('events.institution_id', $institutionIds)
-            ->whereNotNull('events.published_at')
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value);
+            ->toBase()
+            ->join("{$occurrencesTable} as occ", 'occ.event_id', '=', 'events.id');
         $this->constrainPublicUpcomingOccurrences($ranked, 'occ', $now);
 
         $ranked
@@ -750,7 +755,7 @@ final readonly class EventHomepageAndCollectionQueries
                 'events.title',
                 'occ.starts_at',
             ])
-            ->selectRaw('row_number() over (partition by events.institution_id order by occ.starts_at asc, events.id asc) as rn')
+            ->selectRaw('row_number() over (partition by events.institution_id order by occ.starts_at asc, events.id asc, occ.id asc) as rn')
             ->selectRaw('count(*) over (partition by events.institution_id) as events_count');
 
         $rows = DB::query()
@@ -1332,48 +1337,15 @@ final readonly class EventHomepageAndCollectionQueries
      */
     public function publicEventCountsForReferenceFamilies(array $referenceFamilies): array
     {
-        $familyMap = null;
-        $counts = [];
+        $familyMap = $this->referenceFamilyMap($referenceFamilies);
 
-        foreach ($referenceFamilies as $familyId => $ids) {
-            $counts[(string) $familyId] = 0;
-
-            $familyReferenceIds = array_values(array_unique(array_filter(
-                $ids,
-                static fn (mixed $referenceId): bool => is_string($referenceId) && $referenceId !== '',
-            )));
-
-            foreach ($familyReferenceIds as $referenceId) {
-                $familyRow = DB::query()->selectRaw('?::uuid as family_id, ?::uuid as reference_id', [(string) $familyId, $referenceId]);
-
-                if ($familyMap === null) {
-                    $familyMap = $familyRow;
-                } else {
-                    $familyMap->unionAll($familyRow);
-                }
-            }
-        }
-
-        if ($familyMap === null) {
+        if (! $familyMap instanceof QueryBuilder) {
             return [];
         }
 
-        $pivotTable = (string) config('events.database.tables.event_references', 'event_references');
-        $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
+        $counts = array_fill_keys(array_keys($referenceFamilies), 0);
 
-        $rows = DB::query()
-            ->fromSub($familyMap, 'reference_families')
-            ->join("{$pivotTable} as reference_links", 'reference_links.referenceable_id', '=', 'reference_families.reference_id')
-            ->join('events', 'events.id', '=', 'reference_links.event_id')
-            ->where('reference_links.referenceable_type', $this->referenceQueries->referenceMorphType())
-            ->whereNotNull('events.published_at')
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereExists(static function (QueryBuilder $occurrences) use ($occurrencesTable): void {
-                $occurrences->selectRaw('1')
-                    ->from($occurrencesTable)
-                    ->whereColumn("{$occurrencesTable}.event_id", 'events.id');
-            })
+        $rows = $this->publicReferenceFamilyEvents($familyMap, requireOccurrence: true)
             ->select('reference_families.family_id')
             ->selectRaw('COUNT(DISTINCT events.id) as event_count')
             ->groupBy('reference_families.family_id')
@@ -1386,112 +1358,101 @@ final readonly class EventHomepageAndCollectionQueries
         return $counts;
     }
 
+    private function publicReferenceFamilyEvents(QueryBuilder $familyMap, bool $requireOccurrence): QueryBuilder
+    {
+        $pivotTable = (string) config('events.database.tables.event_references', 'event_references');
+        $events = PublicEventQuery::constrain(Event::query(), requireOccurrence: $requireOccurrence)
+            ->select(['events.id', 'events.slug', 'events.title'])
+            ->toBase();
+
+        $query = DB::query()
+            ->fromSub($familyMap, 'reference_families')
+            ->join("{$pivotTable} as reference_links", 'reference_links.referenceable_id', '=', 'reference_families.reference_id')
+            ->join('references as current_reference', 'current_reference.id', '=', 'reference_links.referenceable_id')
+            ->joinSub($events, 'events', 'events.id', '=', 'reference_links.event_id')
+            ->where('reference_links.referenceable_type', $this->referenceQueries->referenceMorphType())
+            ->where('reference_links.visibility', 'public')
+            ->where('reference_links.reference_type', 'book')
+            ->whereNull('reference_links.event_occurrence_id')
+            ->whereNull('reference_links.event_session_id');
+
+        return $this->publicReferenceConstraint->apply($query, 'current_reference');
+    }
+
+    /** @param array<string, list<string>> $referenceFamilies */
+    private function referenceFamilyMap(array $referenceFamilies): ?QueryBuilder
+    {
+        $pairs = [];
+
+        foreach ($referenceFamilies as $familyId => $ids) {
+            foreach (array_unique($ids) as $referenceId) {
+                if (is_string($referenceId) && $referenceId !== '') {
+                    $pairs[] = ['family_id' => (string) $familyId, 'reference_id' => $referenceId];
+                }
+            }
+        }
+
+        if ($pairs === []) {
+            return null;
+        }
+
+        return DB::query()
+            ->fromRaw('jsonb_to_recordset(?::jsonb) as family_pairs(family_id uuid, reference_id uuid)', [json_encode($pairs, JSON_THROW_ON_ERROR)])
+            ->select('family_pairs.family_id', 'family_pairs.reference_id');
+    }
+
     /**
      * @param  array<string, list<string>>  $referenceFamilies
      * @return array<string, array{next_event_id: ?string, next_event_slug: ?string, next_event_title: ?string, next_event_starts_at: ?string, upcoming_events_count: int}>
      */
     public function referenceDirectoryFacts(array $referenceFamilies): array
     {
-        $uniqueIds = [];
+        $familyMap = $this->referenceFamilyMap($referenceFamilies);
 
-        foreach ($referenceFamilies as $ids) {
-            foreach ($ids as $referenceId) {
-                if (is_string($referenceId) && $referenceId !== '') {
-                    $uniqueIds[$referenceId] = true;
-                }
-            }
-        }
-
-        if ($uniqueIds === []) {
+        if (! $familyMap instanceof QueryBuilder) {
             return [];
         }
 
-        $pivotTable = (string) config('events.database.tables.event_references', 'event_references');
         $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
 
-        $rows = DB::table('events')
-            ->join("{$pivotTable} as reference_links", 'reference_links.event_id', '=', 'events.id')
+        $occurrences = $this->publicReferenceFamilyEvents($familyMap, requireOccurrence: false)
             ->join("{$occurrencesTable} as upcoming_occurrences", 'upcoming_occurrences.event_id', '=', 'events.id')
-            ->where('reference_links.referenceable_type', $this->referenceQueries->referenceMorphType())
-            ->whereIn('reference_links.referenceable_id', array_keys($uniqueIds))
-            ->whereNotNull('events.published_at')
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
             ->whereIn('upcoming_occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
             ->whereIn('upcoming_occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
             ->whereNotNull('upcoming_occurrences.starts_at')
             ->where('upcoming_occurrences.starts_at', '>=', now())
             ->distinct()
             ->select([
-                'reference_links.referenceable_id as reference_id',
+                'reference_families.family_id',
                 'events.id as event_id',
                 'events.slug as event_slug',
                 'events.title as event_title',
                 'upcoming_occurrences.id as occurrence_id',
                 'upcoming_occurrences.starts_at as occurrence_starts_at',
-            ])
-            ->get();
+            ]);
 
-        $byReference = [];
+        $ranked = DB::query()
+            ->fromSub($occurrences, 'family_occurrences')
+            ->select('family_occurrences.*')
+            ->selectRaw('count(*) over (partition by family_id) as upcoming_events_count')
+            ->selectRaw('row_number() over (partition by family_id order by occurrence_starts_at asc, event_id asc, occurrence_id asc) as rn');
 
-        foreach ($rows as $row) {
-            $referenceId = (string) $row->reference_id;
-            $eventId = (string) $row->event_id;
-            $occurrenceId = (string) $row->occurrence_id;
-            $startsAt = (string) $row->occurrence_starts_at;
-
-            $byReference[$referenceId]['event_starts'][$eventId] = isset($byReference[$referenceId]['event_starts'][$eventId])
-                ? min($byReference[$referenceId]['event_starts'][$eventId], $startsAt)
-                : $startsAt;
-            $byReference[$referenceId]['event_meta'][$eventId] = [
-                'slug' => (string) $row->event_slug,
-                'title' => (string) $row->event_title,
-            ];
-            $byReference[$referenceId]['occurrences'][$occurrenceId] = true;
-        }
+        $rows = DB::query()
+            ->fromSub($ranked, 'ranked_occurrences')
+            ->where('rn', 1)
+            ->get()
+            ->keyBy('family_id');
 
         $facts = [];
 
         foreach ($referenceFamilies as $rootId => $ids) {
-            $eventStarts = [];
-            $eventMeta = [];
-            $occurrences = [];
-
-            foreach ($ids as $referenceId) {
-                foreach ($byReference[$referenceId]['event_starts'] ?? [] as $eventId => $startsAt) {
-                    $eventStarts[$eventId] = isset($eventStarts[$eventId]) ? min($eventStarts[$eventId], $startsAt) : $startsAt;
-                }
-
-                foreach ($byReference[$referenceId]['event_meta'] ?? [] as $eventId => $meta) {
-                    $eventMeta[$eventId] = $meta;
-                }
-
-                foreach (array_keys($byReference[$referenceId]['occurrences'] ?? []) as $occurrenceId) {
-                    $occurrences[$occurrenceId] = true;
-                }
-            }
-
-            $nextEventId = null;
-            $nextEventSlug = null;
-            $nextEventTitle = null;
-            $nextEventStartsAt = null;
-
-            foreach ($eventStarts as $eventId => $startsAt) {
-                if ($nextEventStartsAt === null || $startsAt < $nextEventStartsAt
-                    || ($startsAt === $nextEventStartsAt && $nextEventId !== null && $eventId < $nextEventId)) {
-                    $nextEventStartsAt = $startsAt;
-                    $nextEventId = $eventId;
-                    $nextEventSlug = $eventMeta[$eventId]['slug'] ?? null;
-                    $nextEventTitle = $eventMeta[$eventId]['title'] ?? null;
-                }
-            }
-
+            $row = $rows->get((string) $rootId);
             $facts[(string) $rootId] = [
-                'next_event_id' => $nextEventId,
-                'next_event_slug' => $nextEventSlug,
-                'next_event_title' => $nextEventTitle,
-                'next_event_starts_at' => $nextEventStartsAt,
-                'upcoming_events_count' => count($occurrences),
+                'next_event_id' => is_object($row) ? (string) $row->event_id : null,
+                'next_event_slug' => is_object($row) ? (string) $row->event_slug : null,
+                'next_event_title' => is_object($row) ? (string) $row->event_title : null,
+                'next_event_starts_at' => is_object($row) ? (string) $row->occurrence_starts_at : null,
+                'upcoming_events_count' => is_object($row) ? (int) $row->upcoming_events_count : 0,
             ];
         }
 
@@ -1515,41 +1476,17 @@ final readonly class EventHomepageAndCollectionQueries
             return [];
         }
 
-        $eventsTable = (new Event)->getTable();
-        $eventInvolvementsTable = (new EventKeyPerson)->getTable();
-        $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
-        $personMorphType = $this->personLookup->personMorphType();
-        $now = now();
+        $upcoming = $this->publicUpcomingPersonOccurrences(now());
 
-        $counts = DB::table("{$eventInvolvementsTable} as event_involvements")
-            ->join("{$eventsTable} as events", 'events.id', '=', 'event_involvements.event_id')
-            ->join("{$occurrencesTable} as occurrences", 'occurrences.event_id', '=', 'events.id')
-            ->where('event_involvements.involveable_type', $personMorphType)
+        $counts = (clone $upcoming)
             ->whereIn('event_involvements.involveable_id', $personIds)
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereNotNull('events.published_at')
-            ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
-            ->whereIn('occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
-            ->whereNotNull('occurrences.starts_at')
-            ->where('occurrences.starts_at', '>=', $now)
             ->selectRaw('event_involvements.involveable_id, count(distinct occurrences.id) as events_count')
             ->groupBy('event_involvements.involveable_id')
             ->pluck('events_count', 'event_involvements.involveable_id');
 
-        $rankedNextEvents = DB::table("{$eventInvolvementsTable} as event_involvements")
-            ->join("{$eventsTable} as events", 'events.id', '=', 'event_involvements.event_id')
-            ->join("{$occurrencesTable} as occurrences", 'occurrences.event_id', '=', 'events.id')
-            ->where('event_involvements.involveable_type', $personMorphType)
+        $rankedNextEvents = (clone $upcoming)
             ->whereIn('event_involvements.involveable_id', $personIds)
             ->where('event_involvements.role_code', EventKeyPersonRole::Speaker->value)
-            ->whereNotNull('occurrences.starts_at')
-            ->where('occurrences.starts_at', '>=', $now)
-            ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
-            ->whereIn('occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereNotNull('events.published_at')
             ->select([
                 'event_involvements.involveable_id as person_id',
                 'events.slug as event_slug',
@@ -1582,31 +1519,56 @@ final readonly class EventHomepageAndCollectionQueries
         return $facts;
     }
 
-    /**
-     * @return list<string>
-     */
-    public function upcomingSpeakerPersonIds(): array
+    public function upcomingSpeakerPredicate(): EventDirectorySqlColumn
     {
-        $eventsTable = (new Event)->getTable();
-        $eventInvolvementsTable = (new EventKeyPerson)->getTable();
-        $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
-
-        return array_values(DB::table("{$eventInvolvementsTable} as event_involvements")
-            ->join("{$eventsTable} as events", 'events.id', '=', 'event_involvements.event_id')
-            ->join("{$occurrencesTable} as occurrences", 'occurrences.event_id', '=', 'events.id')
-            ->where('event_involvements.involveable_type', $this->personLookup->personMorphType())
+        $query = $this->publicUpcomingPersonOccurrences(now())
             ->where('event_involvements.role_code', EventKeyPersonRole::Speaker->value)
-            ->whereIn('events.status', $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where('events.visibility', EventVisibility::Public->value)
-            ->whereNotNull('events.published_at')
+            ->whereColumn('event_involvements.involveable_id', 'persons.id')
+            ->selectRaw('1');
+
+        return new EventDirectorySqlColumn(
+            sql: 'exists ('.$query->toSql().')',
+            bindings: $query->getBindings(),
+        );
+    }
+
+    private function publicUpcomingPersonOccurrences(CarbonInterface $now): QueryBuilder
+    {
+        $events = PublicEventQuery::constrain(Event::query(), requireOccurrence: false)
+            ->select(['events.id', 'events.slug', 'events.title'])
+            ->toBase();
+        $involvements = (new EventKeyPerson)->getTable();
+        $occurrences = (new EventOccurrence)->getTable();
+        $sessions = (string) config('events.database.tables.event_sessions', 'event_sessions');
+
+        return DB::table("{$involvements} as event_involvements")
+            ->joinSub($events, 'events', 'events.id', '=', 'event_involvements.event_id')
+            ->join("{$occurrences} as occurrences", 'occurrences.event_id', '=', 'events.id')
+            ->where('event_involvements.involveable_type', $this->personLookup->personMorphType())
+            ->where('event_involvements.status', 'active')
+            ->where('event_involvements.visibility', 'public')
+            ->where('event_involvements.role_code', '!=', 'organizer')
             ->whereIn('occurrences.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
             ->whereIn('occurrences.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES))
             ->whereNotNull('occurrences.starts_at')
-            ->where('occurrences.starts_at', '>=', now())
-            ->distinct()
-            ->pluck('event_involvements.involveable_id')
-            ->map(static fn (mixed $id): string => (string) $id)
-            ->all());
+            ->where('occurrences.starts_at', '>=', $now)
+            ->where(function (QueryBuilder $scope): void {
+                $scope
+                    ->whereNull('event_involvements.event_occurrence_id')
+                    ->orWhereColumn('event_involvements.event_occurrence_id', 'occurrences.id');
+            })
+            ->where(function (QueryBuilder $scope) use ($sessions): void {
+                $scope->whereNull('event_involvements.event_session_id')
+                    ->orWhereExists(function (QueryBuilder $session) use ($sessions): void {
+                        $session->selectRaw('1')
+                            ->from("{$sessions} as involvement_session")
+                            ->whereColumn('involvement_session.id', 'event_involvements.event_session_id')
+                            ->whereColumn('involvement_session.event_id', 'events.id')
+                            ->whereColumn('involvement_session.event_occurrence_id', 'occurrences.id')
+                            ->whereIn('involvement_session.status', $this->stringValues(Event::PUBLIC_SCHEDULE_STATUSES))
+                            ->whereIn('involvement_session.visibility', $this->stringValues(Event::PUBLIC_SCHEDULE_VISIBILITIES));
+                    });
+            });
     }
 
     /**
@@ -1622,19 +1584,10 @@ final readonly class EventHomepageAndCollectionQueries
         }
 
         $eventsTable = (new Event)->getTable();
-        $occurrencesTable = (string) config('events.database.tables.event_occurrences', 'event_occurrences');
 
-        $rows = DB::table($eventsTable)
+        $rows = PublicEventQuery::constrain(Event::query())
             ->whereIn("{$eventsTable}.default_venue_id", $venueIds)
-            ->whereIn("{$eventsTable}.status", $this->stringValues(Event::PUBLIC_STATUSES))
-            ->where("{$eventsTable}.visibility", EventVisibility::Public->value)
-            ->whereNotNull("{$eventsTable}.published_at")
-            ->whereExists(static function (QueryBuilder $occurrenceQuery) use ($eventsTable, $occurrencesTable): void {
-                $occurrenceQuery
-                    ->selectRaw('1')
-                    ->from($occurrencesTable)
-                    ->whereColumn("{$occurrencesTable}.event_id", "{$eventsTable}.id");
-            })
+            ->toBase()
             ->groupBy("{$eventsTable}.default_venue_id")
             ->select("{$eventsTable}.default_venue_id as venue_id")
             ->selectRaw('count(*) as aggregate')
@@ -1894,7 +1847,6 @@ final readonly class EventHomepageAndCollectionQueries
         /** @var EloquentCollection<int, Event> $limitedEvents */
         $limitedEvents = (clone $query)
             ->select('events.*')
-            ->addSelect(DB::raw('COUNT(*) OVER () AS __total_count'))
             ->take($perPage + 1)
             ->get();
 
@@ -1908,7 +1860,9 @@ final readonly class EventHomepageAndCollectionQueries
             'items' => array_values($visibleEvents
                 ->map(fn (Event $event): array => $this->eventListPayloads->forEvent($event)->toArray())
                 ->all()),
-            'total' => (int) ($limitedEvents->first()?->getAttribute('__total_count') ?? 0),
+            'total' => $limitedEvents->count() > $perPage
+                ? (clone $query)->reorder()->count()
+                : $limitedEvents->count(),
         ];
     }
 

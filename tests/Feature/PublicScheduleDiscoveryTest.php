@@ -1,12 +1,12 @@
 <?php
 
+use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Events\Data\EventFormat;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\CreateEventSessionAction;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
 use AIArmada\Events\Features\Catalog\Models\EventReference;
 use AIArmada\Events\Features\Venues\Models\EventLocation;
-use App\Features\Discovery\Api\Data\EventSearchHitIds;
 use App\Features\Discovery\Api\EventSearchReader;
 use App\Features\Events\Api\Enums\TimingMode;
 use App\Features\Events\Api\EventScheduleFact;
@@ -28,7 +28,11 @@ use App\Features\Places\Models\Venue;
 use App\Features\Prayer\Api\PrayerOffset;
 use App\Features\Prayer\Api\PrayerReference;
 use App\Features\References\Models\Reference;
+use App\Models\User;
 use App\Platform\Location\VisitorCountryResolver;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 
@@ -132,7 +136,7 @@ it('filters immutable schedule facts before hydrating the selected page leaves',
         'starts_at' => now()->addDays(2),
     ]);
 
-    $factSet = app(EventScheduleReads::class)->publicScheduleFactSet(null, ['time_scope' => 'all']);
+    $factSet = app(EventScheduleReads::class)->scheduleFactsForEventIds([(string) $event->getKey()]);
     $eventFacts = collect($factSet->leaves)
         ->where('eventId', (string) $event->getKey())
         ->values();
@@ -582,24 +586,17 @@ it('rejects rehydrated search ids whose events are no longer publicly visible', 
         ->toBe([(string) $public->getKey()]);
 });
 
-it('does not render stale search ids from the discovery fallback or nearby path', function (): void {
-    $private = Event::factory()->create([
+it('uses PostgreSQL for public schedule discovery without accepting remote candidate ids', function (): void {
+    Event::factory()->create([
         'title' => 'Stale Fallback Private Programme',
         'status' => 'approved',
         'visibility' => 'private',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
     ]);
-    $privateEventId = (string) $private->getKey();
-    $hitIds = new EventSearchHitIds(
-        eventIds: [$privateEventId],
-        distances: [$privateEventId => 2.5],
-        total: 1,
-    );
-
-    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($hitIds): void {
-        $mock->shouldReceive('searchIds')->once()->andReturn($hitIds);
-        $mock->shouldReceive('searchNearbyIds')->once()->andReturn($hitIds);
+    $this->mock(EventSearchReader::class, function (MockInterface $mock): void {
+        $mock->shouldNotReceive('searchIds');
+        $mock->shouldNotReceive('searchNearbyIds');
     });
 
     $service = app(PublicScheduleDiscoveryService::class);
@@ -663,45 +660,68 @@ it('revalidates public state between fact selection and final hydration', functi
         'starts_at' => now()->addDays(2),
     ]);
     $readers = app(EventScheduleReads::class);
-    $facts = $readers->publicScheduleFactSet('Hydration Race Programme', ['time_scope' => 'all']);
+    $selection = $readers->paginatePublicScheduleOccurrences('Hydration Race Programme', ['time_scope' => 'all'], 1, 12);
+    $eventIds = array_column($selection['rows'], 'event_id');
 
-    expect($facts->eventIds)->toContain((string) $event->getKey());
+    expect($eventIds)->toContain((string) $event->getKey());
 
     $event->updateQuietly(['visibility' => 'private']);
 
-    expect(app(PostgresEventDiscovery::class)->hydrateScheduleEvents($facts->eventIds))->toBeEmpty();
+    expect(app(PostgresEventDiscovery::class)->hydrateScheduleEvents($eventIds))->toBeEmpty();
 });
 
-it('starts fallback candidate paging at page one and continues past stale search hits', function (): void {
-    $event = Event::factory()->create([
-        'title' => 'Complete Candidate Programme',
+it('paginates fuzzy occurrences in PostgreSQL after applying temporal and visibility filters', function (): void {
+    $early = Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $late = Event::factory()->create([
+        'title' => 'Melawati',
         'status' => 'approved',
         'visibility' => 'public',
         'published_at' => now()->subDay(),
         'starts_at' => now()->addDays(2),
     ]);
-    $id = (string) $event->getKey();
+    Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'private',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addHours(2),
+    ]);
+    Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDays(3),
+        'starts_at' => now()->subDays(2),
+        'ends_at' => now()->subDay(),
+    ]);
 
-    $this->mock(EventSearchReader::class, function (MockInterface $mock) use ($id): void {
-        $mock->shouldReceive('searchIds')->once()
-            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 1)
-            ->andReturn(new EventSearchHitIds([], total: 0, candidateTotal: 101));
-        $mock->shouldReceive('searchIds')->once()
-            ->with('Zqxv Jkqz', ['time_scope' => 'all'], 100, 'time', 2)
-            ->andReturn(new EventSearchHitIds([$id], total: 101, candidateTotal: 101));
+    $this->mock(EventSearchReader::class, function (MockInterface $mock): void {
+        $mock->shouldNotReceive('searchIds');
     });
 
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 1, 1);
+    $second = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 2, 1);
+    $empty = $reader->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 3, 1);
+
+    expect($first['total'])->toBe(2)
+        ->and(array_column($first['rows'], 'event_id'))->toBe([(string) $early->getKey()])
+        ->and(array_column($second['rows'], 'event_id'))->toBe([(string) $late->getKey()])
+        ->and($empty['total'])->toBe(2)
+        ->and($empty['rows'])->toBeEmpty();
+
     request()->query->set('page', 2);
+    $page = app(PublicScheduleDiscoveryService::class)->search('Melawti', ['time_scope' => 'upcoming'], 1);
 
-    $page = app(PublicScheduleDiscoveryService::class)->search(
-        query: 'Zqxv Jkqz',
-        filters: ['time_scope' => 'all'],
-        perPage: 1,
-    );
-
-    expect($page->total())->toBe(1)
+    expect($page->total())->toBe(2)
         ->and($page->currentPage())->toBe(2)
-        ->and($page->items())->toBeEmpty();
+        ->and($page->items()[0]->eventId())->toBe((string) $late->getKey());
 });
 
 it('denies occurrence and session Livewire actions when the selected public schedule becomes private', function (): void {
@@ -767,4 +787,278 @@ it('uses public occurrences for public end instants and institution counts', fun
 
     expect(Event::query()->whereKey([$public->getKey(), $hidden->getKey()])->where(PrimaryOccurrenceSql::forEndInstant(publicOnly: true), '>=', now())->pluck('id')->all())->toBe([$public->getKey()])
         ->and($queries->institutionEventStats([(string) $institution->getKey()])[(string) $institution->getKey()]['public'])->toBe(1);
+});
+
+it('orders direct public occurrence pages by popularity before applying the page limit', function (): void {
+    $earlier = Event::factory()->create([
+        'title' => 'Earlier Direct Popularity Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $saved = Event::factory()->create([
+        'title' => 'Later Direct Popularity Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(3),
+    ]);
+    app(ManageInteractionsAction::class)->bookmark(User::factory()->create(), $saved);
+
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->paginatePublicScheduleOccurrences('Direct Popularity Fixture', [], 1, 1, 'popular');
+    $second = $reader->paginatePublicScheduleOccurrences('Direct Popularity Fixture', [], 2, 1, 'popular');
+    $chronological = $reader->paginatePublicScheduleOccurrences('Direct Popularity Fixture', [], 1, 1, 'time');
+
+    expect($first['total'])->toBe(2)
+        ->and(array_column($first['rows'], 'event_id'))->toBe([(string) $saved->getKey()])
+        ->and(array_column($second['rows'], 'event_id'))->toBe([(string) $earlier->getKey()])
+        ->and(array_column($chronological['rows'], 'event_id'))->toBe([(string) $earlier->getKey()]);
+});
+
+it('characterizes effective-end boundaries, viewer dates and overnight ordering at a fixed clock', function (): void {
+    $this->travelTo(Carbon::parse('2026-12-08 16:00:00', 'UTC'));
+    request()->headers->set('X-Timezone', 'Asia/Kuala_Lumpur');
+
+    try {
+        $ids = [];
+
+        foreach ([
+            ['Earlier', '2026-12-08 13:00:00', '2026-12-08 14:00:00'],
+            ['Past', '2026-12-08 15:00:00', '2026-12-08 15:15:00'],
+            ['Boundary', '2026-12-08 15:30:00', '2026-12-08 16:00:00'],
+            ['No end', '2026-12-08 16:30:00', null],
+            ['Noon', '2026-12-09 04:00:00', '2026-12-09 05:00:00'],
+        ] as [$title, $startsAt, $endsAt]) {
+            $event = Event::factory()->create([
+                'title' => 'Temporal Contract '.$title,
+                'status' => 'approved',
+                'visibility' => 'public',
+                'published_at' => now()->subDay(),
+                'starts_at' => Carbon::parse($startsAt, 'UTC'),
+                'ends_at' => $endsAt === null ? null : Carbon::parse($endsAt, 'UTC'),
+                'timing_mode' => TimingMode::Absolute->value,
+                'delivery_mode' => EventFormat::Online->value,
+            ]);
+
+            $ids[] = (string) $event->getKey();
+        }
+
+        $reader = app(EventScheduleReads::class);
+        $read = static fn (array $filters, string $sort = 'time'): array => array_column(
+            $reader->paginatePublicScheduleOccurrences(null, ['matching_event_id' => $ids, ...$filters], 1, 12, $sort)['rows'],
+            'event_id',
+        );
+
+        expect($read(['time_scope' => 'all']))->toBe($ids)
+            ->and($read(['time_scope' => 'past']))->toBe([$ids[1], $ids[0]])
+            ->and($read(['time_scope' => 'upcoming']))->toBe([$ids[2], $ids[3], $ids[4]])
+            ->and($read(['time_scope' => 'all'], 'relevance'))->toBe($ids)
+            ->and($read(['time_scope' => 'all', 'has_end_time' => false]))->toBe([$ids[3]])
+            ->and($read(['time_scope' => 'all', 'starts_on_local_date' => '2026-12-09']))->toBe([$ids[3], $ids[4]])
+            ->and($read(['time_scope' => 'all', 'starts_after' => '2026-12-09']))->toBe([$ids[2], $ids[3], $ids[4]])
+            ->and($read(['time_scope' => 'all', 'starts_before' => '2026-12-08']))->toBe([$ids[0], $ids[1], $ids[2]])
+            ->and($read([
+                'time_scope' => 'all',
+                'timing_mode' => TimingMode::Absolute->value,
+                'starts_time_from' => '23:00',
+                'starts_time_until' => '01:00',
+            ]))->toBe([$ids[1], $ids[2], $ids[3]]);
+
+        request()->headers->set('X-Timezone', 'UTC');
+
+        expect($read(['time_scope' => 'all', 'starts_on_local_date' => '2026-12-08']))->toBe([$ids[0], $ids[1], $ids[2], $ids[3]])
+            ->and($read(['time_scope' => 'upcoming']))->toBe([$ids[2], $ids[3], $ids[4]]);
+    } finally {
+        request()->headers->remove('X-Timezone');
+        $this->travelBack();
+    }
+});
+
+it('ranks direct title matches before related occurrence matches and chronological ties', function (): void {
+    $earlier = Event::factory()->create([
+        'title' => 'Earlier Related Search Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+    $earlier->occurrences()->firstOrFail()->update(['title' => 'Other Occurrence Title']);
+    app(CreateEventSessionAction::class)->handle($earlier->occurrences()->firstOrFail(), [
+        'title' => 'Unique Relevance Phrase',
+        'slug' => 'unique-relevance-phrase',
+        'starts_at' => now()->addDays(2)->addHour(),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+    $later = Event::factory()->create([
+        'title' => 'Unique Relevance Phrase',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(3),
+    ]);
+
+    $reader = app(EventScheduleReads::class);
+    $ranked = $reader->paginatePublicScheduleOccurrences('Unique Relevance Phrase', [], 1, 1, 'relevance');
+    $chronological = $reader->paginatePublicScheduleOccurrences('Unique Relevance Phrase', [], 1, 1, 'time');
+
+    expect($ranked['total'])->toBe(2)
+        ->and(array_column($ranked['rows'], 'event_id'))->toBe([(string) $later->getKey()])
+        ->and(array_column($chronological['rows'], 'event_id'))->toBe([(string) $earlier->getKey()]);
+});
+
+it('records bounded performance metrics without exposing public search terms', function (): void {
+    config()->set('discovery.performance_logging', true);
+
+    Event::factory()->create([
+        'title' => 'Private Search Term Fixture',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    Log::spy();
+
+    $result = app(PublicScheduleDiscoveryService::class)->search('Private Search Term Fixture', ['time_scope' => 'all']);
+
+    expect($result->total())->toBe(1);
+
+    Log::shouldHaveReceived('info')->with('Discovery schedule performance', Mockery::on(static fn (array $context): bool => array_keys($context) === ['surface', 'engine', 'selection_ms', 'hydration_ms', 'selected_count', 'hydrated_count', 'zero_results']
+            && $context['surface'] === 'majlis'
+            && $context['engine'] === 'postgresql'
+            && $context['selection_ms'] >= 0
+            && $context['hydration_ms'] >= 0
+            && $context['selected_count'] === 1
+            && $context['hydrated_count'] === 1
+            && $context['zero_results'] === false))->once();
+});
+
+it('does not let an exact parent match outside the occurrence window suppress eligible fuzzy matches', function (): void {
+    Event::factory()->create([
+        'title' => 'Melawti',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDays(3),
+        'starts_at' => now()->subDays(2),
+        'ends_at' => now()->subDay(),
+    ]);
+
+    $upcoming = Event::factory()->create([
+        'title' => 'Melawati',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDay(),
+    ]);
+
+    $result = app(EventScheduleReads::class)->paginatePublicScheduleOccurrences('Melawti', ['time_scope' => 'upcoming'], 1, 12);
+
+    expect($result['total'])->toBe(1)
+        ->and(array_column($result['rows'], 'event_id'))->toBe([(string) $upcoming->getKey()]);
+});
+
+it('matches public occurrence and session titles without selecting private or draft child text', function (): void {
+    $attributes = [
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+        'ends_at' => now()->addDays(2)->addHours(3),
+        'delivery_mode' => EventFormat::InPerson->value,
+    ];
+    $occurrenceMatch = Event::factory()->create([...$attributes, 'title' => 'Occurrence parent']);
+    $occurrenceMatch->occurrences()->firstOrFail()->update(['title' => 'Nivlarek public date']);
+    $sessionMatch = Event::factory()->create([...$attributes, 'title' => 'Session parent']);
+    $privateSession = Event::factory()->create([...$attributes, 'title' => 'Private session parent']);
+    $draftSession = Event::factory()->create([...$attributes, 'title' => 'Draft session parent']);
+    $privateDate = Event::factory()->create([...$attributes, 'title' => 'Private date parent']);
+
+    app(CreateEventOccurrenceAction::class)->handle($privateDate, [
+        'title' => 'Nivlarek hidden date',
+        'slug' => 'nivlarek-hidden-date',
+        'starts_at' => now()->addDays(3),
+        'ends_at' => now()->addDays(3)->addHours(3),
+        'status' => 'published',
+        'visibility' => 'private',
+    ]);
+
+    foreach ([
+        [$occurrenceMatch, 'published', 'public'],
+        [$sessionMatch, 'published', 'public'],
+        [$privateSession, 'published', 'private'],
+        [$draftSession, 'draft', 'public'],
+    ] as [$event, $status, $visibility]) {
+        app(CreateEventSessionAction::class)->handle($event->occurrences()->firstOrFail(), [
+            'title' => 'Nivlarek session',
+            'slug' => 'nivlarek-session',
+            'starts_at' => now()->addDays(2)->addHour(),
+            'ends_at' => now()->addDays(2)->addHours(2),
+            'status' => $status,
+            'visibility' => $visibility,
+        ]);
+    }
+
+    $reader = app(EventScheduleReads::class);
+    $first = $reader->paginatePublicScheduleOccurrences('Nivlarek', [], 1, 1, 'time');
+    $second = $reader->paginatePublicScheduleOccurrences('Nivlarek', [], 2, 1, 'time');
+
+    expect($first['total'])->toBe(2)
+        ->and($second['total'])->toBe(2)
+        ->and([...array_column($first['rows'], 'event_id'), ...array_column($second['rows'], 'event_id')])
+        ->toEqualCanonicalizing([(string) $occurrenceMatch->getKey(), (string) $sessionMatch->getKey()]);
+});
+
+it('paginates overlapping parent occurrence and session matches without sorting duplicate parents', function (): void {
+    $event = Event::factory()->create([
+        'title' => 'Overlap Candidate',
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now()->subDay(),
+        'starts_at' => now()->addDays(2),
+    ]);
+
+    $first = $event->occurrences()->firstOrFail();
+    $first->update(['title' => 'Overlap Candidate First']);
+    $second = app(CreateEventOccurrenceAction::class)->handle($event, [
+        'title' => 'Overlap Candidate Second',
+        'slug' => 'overlap-candidate-second',
+        'starts_at' => now()->addDays(3),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    app(CreateEventSessionAction::class)->handle($second, [
+        'title' => 'Overlap Candidate Session',
+        'slug' => 'overlap-candidate-session',
+        'starts_at' => now()->addDays(3)->addMinutes(15),
+        'status' => 'published',
+        'visibility' => 'public',
+    ]);
+
+    DB::enableQueryLog();
+
+    try {
+        $page = app(EventScheduleReads::class)->paginatePublicScheduleOccurrences(
+            'Overlap Candidate', ['time_scope' => 'all'], 1, 1,
+        );
+        $next = app(EventScheduleReads::class)->paginatePublicScheduleOccurrences(
+            'Overlap Candidate', ['time_scope' => 'all'], 2, 1,
+        );
+        $queries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(fn (string $sql): bool => str_contains($sql, '"occ"."event_id"') || str_contains($sql, '"occ"."id"') || str_contains($sql, 'event_occurrence_discovery'))
+            ->implode("\n");
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    expect($page['total'])->toBe(2)
+        ->and($next['total'])->toBe(2)
+        ->and($page['rows'][0]['occurrence_id'])->toBe((string) $first->getKey())
+        ->and($next['rows'][0]['occurrence_id'])->toBe((string) $second->getKey())
+        ->and($queries)->toContain('event_occurrence_discovery')
+        ->not->toContain('select distinct "events"."id"');
 });

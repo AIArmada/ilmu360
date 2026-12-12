@@ -20,19 +20,11 @@ use Carbon\CarbonInterface;
 interface EventScheduleReads
 {
     /**
-     * Public event candidates matching the owner-applied parent filters, with
-     * immutable eligible schedule facts for Discovery's leaf-level filters.
-     *
-     * @param  array<string, mixed>  $filters
-     */
-    public function publicScheduleFactSet(?string $query, array $filters): EventScheduleFactSet;
-
-    /**
      * Page of public occurrence ids matching the owner-applied filters,
-     * ordered like {@see \App\Features\Events\Services\PublicScheduleDiscoveryService::compareByTime()}.
+     * with deterministic SQL ordering and exact structured predicates.
      *
      * @param  array<string, mixed>  $filters
-     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, total: int, has_matching_events: bool}
+     * @return array{rows: list<array{event_id: string, occurrence_id: string, distance_km?: float}>, total: int, valid_until: ?int}
      */
     public function paginatePublicScheduleOccurrences(
         ?string $query,
@@ -40,12 +32,15 @@ interface EventScheduleReads
         int $page,
         int $perPage,
         string $sort = 'time',
+        ?float $latitude = null,
+        ?float $longitude = null,
+        ?float $radiusKm = null,
     ): array;
 
     /**
      * Featured public occurrences for the homepage.
      *
-     * @return list<array{event_id: string, occurrence_id: string}>
+     * @return array{rows: list<array{event_id: string, occurrence_id: string}>, valid_until: ?int}
      */
     public function homepageFeaturedOccurrences(int $limit = 9): array;
 
@@ -86,9 +81,8 @@ interface EventScheduleReads
      * its input models; Events owns the query and eligibility policy.
      *
      * @param  list<string>  $eventIds
-     * @param  array<string, float>  $distanceByEventId
      */
-    public function scheduleFactsForEventIds(array $eventIds, array $distanceByEventId = []): EventScheduleFactSet;
+    public function scheduleFactsForEventIds(array $eventIds): EventScheduleFactSet;
 
     /**
      * Event ids matched by the homepage follow predicates, used to order the
@@ -281,12 +275,7 @@ interface EventScheduleReads
      */
     public function personDirectoryFacts(array $personIds): array;
 
-    /**
-     * Person ids with at least one upcoming public speaker occurrence.
-     *
-     * @return list<string>
-     */
-    public function upcomingSpeakerPersonIds(): array;
+    public function upcomingSpeakerPredicate(): EventDirectorySqlColumn;
 
     /**
      * Active public event counts keyed by default venue id.
