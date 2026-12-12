@@ -1190,15 +1190,26 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
             default => $this->occurrences()->withoutGlobalScopes()->get(),
         };
 
-        return array_values($occurrences
-            ->filter(fn (EventOccurrence $occurrence): bool => in_array((string) $occurrence->status, self::UPCOMING_SCHEDULE_STATUSES, true)
-                && in_array(
+        $ends = [];
+
+        foreach ($occurrences as $occurrence) {
+            if (! in_array((string) $occurrence->status, self::UPCOMING_SCHEDULE_STATUSES, true)
+                || ! in_array(
                     $occurrence->visibility instanceof BackedEnum ? $occurrence->visibility->value : (string) $occurrence->visibility,
                     self::PUBLIC_SCHEDULE_VISIBILITIES,
                     true,
-                ))
-            ->map(fn (EventOccurrence $occurrence): CarbonInterface => $occurrence->ends_at ?? $occurrence->starts_at)
-            ->all());
+                )) {
+                continue;
+            }
+
+            $end = $occurrence->ends_at ?? $occurrence->starts_at;
+
+            if ($end instanceof CarbonInterface) {
+                $ends[] = $end;
+            }
+        }
+
+        return $ends;
     }
 
     /**
