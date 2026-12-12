@@ -26,6 +26,8 @@ jobs:
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
+          git -C ../commerce switch -C main "$(cat .github/commerce-revision)"
+          test "$(git -C ../commerce rev-parse HEAD)" = "$(cat .github/commerce-revision)"
           composer update 'aiarmada/*' --no-install --no-scripts --no-interaction --no-progress --minimal-changes
           composer validate --no-check-publish
           git diff --exit-code -- composer.json
