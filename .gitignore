@@ -34,3 +34,4 @@ tasks/*.png
 /.cloudflared/
 tests/Browser/Screenshots/
 /storage/verify/
+/.pint.cache

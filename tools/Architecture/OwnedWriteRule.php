@@ -22,6 +22,7 @@ use JsonException;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\ParserFactory;
+use PHPStan\Analyser\DependencyTracker;
 use PHPStan\Analyser\Scope;
 use PHPStan\Reflection\ReflectionProvider;
 use PHPStan\Rules\IdentifierRuleError;
@@ -74,6 +75,7 @@ final class OwnedWriteRule implements Rule
         return Node\Expr::class;
     }
 
+    /** @param Scope&DependencyTracker $scope */
     public function processNode(Node $node, Scope $scope): array
     {
         if (! $node instanceof Node\Expr\MethodCall && ! $node instanceof Node\Expr\NullsafeMethodCall && ! $node instanceof Node\Expr\StaticCall) {
@@ -173,7 +175,7 @@ final class OwnedWriteRule implements Rule
 
         $modelClasses = array_values(array_unique($modelClasses));
         foreach ($modelClasses as $model) {
-            $resource = $this->modelResource($model, $feature);
+            $resource = $this->modelResource($model, $feature, $scope);
 
             if ($resource !== null) {
                 $resources[] = $resource;
@@ -500,8 +502,22 @@ final class OwnedWriteRule implements Rule
         return false;
     }
 
-    private function modelResource(string $model, ?string $feature): ?string
+    /** @param Scope&DependencyTracker $scope */
+    private function modelResource(string $model, ?string $feature, Scope $scope): ?string
     {
+        $scope->trackClassDependency($model);
+
+        if ($this->reflectionProvider->hasClass($model)) {
+            $dependency = $this->reflectionProvider->getClass($model);
+            while ($dependency !== null) {
+                $file = $dependency->getFileName();
+                if ($file !== null) {
+                    $scope->trackFileDependency($file);
+                }
+                $dependency = $dependency->getParentClass();
+            }
+        }
+
         $cacheKey = ($feature ?? '').'|'.$model;
 
         if (array_key_exists($cacheKey, $this->modelResources)) {

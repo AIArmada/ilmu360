@@ -255,20 +255,20 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-rector-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-rector-v3-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-rector-v3-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-
 
       - name: Check Rector (dry-run)
         id: run-rector
         run: vendor/bin/rector process --dry-run --no-progress-bar --ansi
 
       - name: Save rector cache
-        if: ${{ steps.run-rector.outcome == 'success' && steps.rector-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/refactor') }}
+        if: ${{ steps.run-rector.outcome == 'success' && steps.rector-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: /tmp/rector_cached_files
-          key: ${{ runner.os }}-rector-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'rector.php') }}-${{ github.sha }}
+          key: ${{ steps.rector-cache.outputs.cache-primary-key }}
 
   pint:
     name: Pint (check)
@@ -310,8 +310,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: .pint.cache
-          key: ${{ runner.os }}-pint-v1-${{ hashFiles('pint.json', 'composer.lock') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-pint-v1-${{ hashFiles('pint.json', 'composer.lock') }}-
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-pint-v3-${{ hashFiles('pint.json', 'composer.lock') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-pint-v3-${{ hashFiles('pint.json', 'composer.lock') }}-
 
       - name: Check Pint (test)
         id: run-pint
@@ -332,12 +332,12 @@ jobs:
           vendor/bin/pint --test --parallel --cache-file=.pint.cache
 
       - name: Save Pint cache
-        if: ${{ steps.mode.outputs.full == 'true' && steps.run-pint.outcome == 'success' && steps.pint-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/refactor') }}
+        if: ${{ steps.mode.outputs.full == 'true' && steps.run-pint.outcome == 'success' && steps.pint-cache.outputs.cache-hit != 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: .pint.cache
-          key: ${{ runner.os }}-pint-v1-${{ hashFiles('pint.json', 'composer.lock') }}-${{ github.sha }}
+          key: ${{ steps.pint-cache.outputs.cache-primary-key }}
 
   commerce-contracts:
     name: Commerce namespace contracts
@@ -448,8 +448,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-phpstan-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-
+          key: ${{ runner.os }}-${{ runner.arch }}-php86-phpstan-v3-${{ hashFiles('.github/commerce-revision') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-php86-phpstan-v3-${{ hashFiles('.github/commerce-revision') }}-
 
       - name: Run PHPStan, feature boundaries and owned writes
         id: run-phpstan
@@ -460,15 +460,17 @@ jobs:
           CACHE_STORE: array
           SESSION_DRIVER: array
           QUEUE_CONNECTION: sync
-        run: composer arch:check
+        run: |
+          composer arch:boundaries
+          composer arch:writes -- -vv
 
       - name: Save phpstan cache
-        if: ${{ steps.run-phpstan.outcome == 'success' && steps.phpstan-cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/refactor') }}
+        if: ${{ !cancelled() && steps.phpstan-cache.outcome == 'success' && steps.run-phpstan.outcome != 'skipped' && steps.phpstan-cache.outputs.cache-hit != 'true' && hashFiles('storage/framework/cache/architecture-phpstan/resultCache.php') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
           path: storage/framework/cache/architecture-phpstan
-          key: ${{ runner.os }}-phpstan-v2-${{ hashFiles('.github/commerce-revision', 'composer.lock', 'phpstan.neon', 'tools/architecture-phpstan.neon') }}-${{ github.sha }}
+          key: ${{ steps.phpstan-cache.outputs.cache-primary-key }}
 
       - name: Verify optimized Platform and Laravel bootstrap
         run: |

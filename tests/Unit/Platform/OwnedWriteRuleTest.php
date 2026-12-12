@@ -6,7 +6,7 @@ use Symfony\Component\Process\Process;
 use Tests\Fixtures\Architecture\FixtureProject;
 
 /** @return array{exitCode: int, stdout: string, stderr: string} */
-function runOwnedWriteAnalysis(FixtureProject $project): array
+function runOwnedWriteAnalysis(FixtureProject $project, bool $debug = true): array
 {
     $root = dirname(__DIR__, 3);
     $paths = [$project->path.'/app'];
@@ -32,6 +32,12 @@ services:
             projectRoot: {$project->path}
         tags:
             - phpstan.rules.rule
+    -
+        class: Tools\Architecture\OwnedWriteCacheMeta
+        arguments:
+            projectRoot: {$project->path}
+        tags:
+            - phpstan.resultCacheMetaExtension
 NEON);
 
     $process = new Process([
@@ -40,7 +46,7 @@ NEON);
         'analyse',
         '--configuration='.$project->path.'/phpstan.neon',
         '--no-progress',
-        '--debug',
+        ...($debug ? ['--debug'] : ['-vv']),
         '--error-format=json',
     ], $project->path, ['PAO_DISABLE' => '1']);
     $process->setTimeout(60);
@@ -1113,6 +1119,48 @@ PHP);
                 'ForeignApplicationWriter.php' => ['architecture.foreignWrite'],
                 'LocalInvitationWriter.php' => ['architecture.writeLocation'],
             ]);
+    } finally {
+        $project->remove();
+    }
+});
+
+it('invalidates warm owned write results when a model source or feature ownership changes', function (): void {
+    $project = ownedWriteFixture();
+
+    try {
+        $path = 'app/Features/Orders/Actions/PlaceOrder.php';
+        $project->write($path, <<<'PHP'
+<?php
+namespace App\Features\Orders\Actions;
+use App\Features\Orders\Models\Order;
+class PlaceOrder
+{
+    public function handle(Order $order): void { $order->save(); }
+}
+PHP);
+        $cold = runOwnedWriteAnalysis($project, false);
+        $warm = runOwnedWriteAnalysis($project, false);
+
+        expect($cold['exitCode'])->toBe(0)
+            ->and(decodeOwnedWriteReport($warm['stdout']))->toBe(decodeOwnedWriteReport($cold['stdout']))
+            ->and($warm['stderr'])->toContain('0 files will be reanalysed');
+
+        $model = 'app/Features/Orders/Models/Order.php';
+        $original = file_get_contents($project->path.'/'.$model);
+        $project->write($model, str_replace("'orders'", "'unclaimed'", (string) $original));
+        $changed = runOwnedWriteAnalysis($project, false);
+        expect($changed['exitCode'])->toBe(1)
+            ->and($changed['stderr'])->toContain('Result cache restored');
+
+        unlink($project->path.'/cache/resultCache.php');
+        $fresh = runOwnedWriteAnalysis($project, false);
+        expect(decodeOwnedWriteReport($fresh['stdout']))->toBe(decodeOwnedWriteReport($changed['stdout']));
+
+        $project->write($model, (string) $original);
+        expect(runOwnedWriteAnalysis($project, false)['exitCode'])->toBe(0);
+
+        $project->feature('Orders');
+        expect(runOwnedWriteAnalysis($project, false)['exitCode'])->toBe(1);
     } finally {
         $project->remove();
     }
