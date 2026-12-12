@@ -1124,7 +1124,6 @@ PHP);
     }
 });
 
-
 it('invalidates warm owned write results when a model source or feature ownership changes', function (): void {
     $project = ownedWriteFixture();
 
