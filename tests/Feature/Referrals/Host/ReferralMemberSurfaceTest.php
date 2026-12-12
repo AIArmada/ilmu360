@@ -14,6 +14,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Tests\Support\SignalsConsentFixture;
 
 function memberReferralProgram(?int $maxInvites = null, ?int $inviteExpiryDays = 30): ReferralProgram
 {
@@ -38,6 +39,8 @@ it('shows a truthful empty state before staff activate a referral programme', fu
 });
 
 it('creates, lists and revokes a pending invite while recording a curated creation signal', function (): void {
+    SignalsConsentFixture::grant();
+
     memberReferralProgram();
     $user = User::factory()->create();
 

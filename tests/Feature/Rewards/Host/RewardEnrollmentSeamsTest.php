@@ -33,6 +33,7 @@ use Livewire\Livewire;
 use Tests\Feature\Rewards\Host\Support\RewardCharacterizationFixtures;
 use Tests\Feature\Rewards\Host\Support\RewardLedgerFixtures;
 use Tests\Feature\Rewards\Host\Support\Rw2bRecordingMemberEnrollment;
+use Tests\Support\SignalsConsentFixture;
 
 it('binds the scalar member enrollment Api to the feature enrollment action', function (): void {
     expect(app(MemberEnrollment::class))->toBeInstanceOf(EnrollRewardProgramMemberAction::class)
@@ -270,6 +271,8 @@ it('keeps explicit api versions while web surfaces resolve the published version
 });
 
 it('records the web enrollment signal once and never on api enrollment', function (): void {
+    SignalsConsentFixture::grant();
+
     [$program] = RewardCharacterizationFixtures::activeProgram('rw2b-signal');
     $webUser = User::factory()->create();
 

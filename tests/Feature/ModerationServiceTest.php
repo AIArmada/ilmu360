@@ -19,6 +19,7 @@ use Database\Seeders\AIArmada\EventRoleSeeder;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Support\Facades\Notification;
+use Tests\Support\SignalsConsentFixture;
 
 beforeEach(function () {
     $this->seed(PermissionSeeder::class);
@@ -29,6 +30,8 @@ beforeEach(function () {
 
 describe('Event Submission', function () {
     it('sets event to pending and notifies moderators', function () {
+        SignalsConsentFixture::grant();
+
         Notification::fake();
 
         $moderator = User::factory()->create();
@@ -71,6 +74,8 @@ describe('Event Submission', function () {
 
 describe('Event Approval', function () {
     it('creates review record and updates status', function () {
+        SignalsConsentFixture::grant();
+
         $moderator = User::factory()->create();
         $moderator->assignRole('moderator');
 
@@ -207,6 +212,8 @@ describe('Event Needs Changes', function () {
 
 describe('Event Rejection', function () {
     it('rejects event and notifies submitter', function () {
+        SignalsConsentFixture::grant();
+
         $moderator = User::factory()->create();
         $moderator->assignRole('moderator');
 

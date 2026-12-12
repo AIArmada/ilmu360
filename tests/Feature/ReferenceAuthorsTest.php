@@ -20,6 +20,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Tests\Support\SignalsConsentFixture;
 
 function referenceAuthorPerson(string $name, string $status = 'verified'): Person
 {
@@ -397,6 +398,8 @@ it('removes contributor links when a reference subtree is deleted', function ():
 });
 
 it('quick creates pending authors without privileges and records a curated signal', function (): void {
+    SignalsConsentFixture::grant();
+
     $user = User::factory()->create();
 
     $this->actingAs($user);

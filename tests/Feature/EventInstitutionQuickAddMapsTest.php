@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Support\SignalsConsentFixture;
 
 function configureEventInstitutionQuickAddMaps(): void
 {
@@ -198,6 +199,8 @@ it('rejects stale and cross-field place selections before looking up Google', fu
 });
 
 it('creates a verified organizer institution with provider geography and editable contact corrections', function () {
+    SignalsConsentFixture::grant();
+
     $geography = createTestPackageGeography('Selangor', 'Petaling', 'Seksyen 14', 'Shah Alam');
     configureEventInstitutionQuickAddMaps();
     fakeEventInstitutionQuickAddPlace(eventInstitutionQuickAddPlace('organizer_place', [

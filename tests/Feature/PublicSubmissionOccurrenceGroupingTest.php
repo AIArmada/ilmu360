@@ -38,6 +38,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\HasMedia;
+use Tests\Support\SignalsConsentFixture;
 
 beforeEach(function (): void {
     fakePrayerTimesApi();
@@ -772,6 +773,8 @@ it('stores Tarawih as a label-only occurrence and does not group it with Isyak',
 });
 
 it('holds appends to approved parents for occurrence review without changing the parent', function (): void {
+    SignalsConsentFixture::grant();
+
     $institution = publicOccurrenceGroupingInstitution();
     $speaker = Person::factory()->create(['status' => 'verified', 'allow_public_event_submission' => true]);
     $firstDate = now()->addDays(5)->toDateString();
@@ -854,6 +857,8 @@ it('holds appends to approved parents for occurrence review without changing the
 });
 
 it('rejects an appended occurrence with actor, review reason and outcome telemetry', function (): void {
+    SignalsConsentFixture::grant();
+
     $institution = publicOccurrenceGroupingInstitution();
     $first = app(SubmitEventRequestHandler::class)->handle(
         state: publicOccurrenceGroupingPayload($institution, [
