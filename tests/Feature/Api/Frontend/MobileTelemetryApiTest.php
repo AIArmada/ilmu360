@@ -9,7 +9,7 @@ use Mockery\MockInterface;
 use Tests\Support\SignalsConsentFixture;
 
 it('records batched native mobile telemetry events through the dedicated api', function () {
-    SignalsConsentFixture::grant();
+    $this->withHeader('X-Signals-Consent-Token', SignalsConsentFixture::grant());
 
     $response = $this->withHeaders([
         'X-Ilmu360-Client-Origin' => 'iosapp',
@@ -73,7 +73,7 @@ it('records batched native mobile telemetry events through the dedicated api', f
 });
 
 it('keeps server-owned client context and batch metadata over colliding event properties', function () {
-    SignalsConsentFixture::grant();
+    $this->withHeader('X-Signals-Consent-Token', SignalsConsentFixture::grant());
 
     $this->withHeaders([
         'X-Ilmu360-Client-Origin' => 'iosapp',
@@ -109,7 +109,7 @@ it('keeps server-owned client context and batch metadata over colliding event pr
 });
 
 it('accepts native mobile telemetry urls up to the documented length', function () {
-    SignalsConsentFixture::grant();
+    $this->withHeader('X-Signals-Consent-Token', SignalsConsentFixture::grant());
 
     $url = 'https://example.test/'.str_repeat('a', 1500);
 
@@ -132,7 +132,7 @@ it('accepts native mobile telemetry urls up to the documented length', function 
 });
 
 it('attaches the authenticated user to native mobile telemetry events when a bearer token is present', function () {
-    SignalsConsentFixture::grant(['analytics', 'identity_linkage']);
+    $this->withHeader('X-Signals-Consent-Token', SignalsConsentFixture::grant(['analytics', 'identity_linkage']));
 
     $user = User::factory()->create();
     $token = $user->createToken('ios-device')->plainTextToken;
@@ -209,7 +209,7 @@ it('does not allow query origins to replace the required native mobile origin he
 });
 
 it('prefers the explicit native header origin over conflicting query metadata', function () {
-    SignalsConsentFixture::grant();
+    $this->withHeader('X-Signals-Consent-Token', SignalsConsentFixture::grant());
 
     $this->withHeaders([
         'X-Ilmu360-Client-Origin' => 'iosapp',
@@ -234,11 +234,12 @@ it('prefers the explicit native header origin over conflicting query metadata', 
 
 it('accepts native mobile telemetry even when ingestion fails and reports dropped events', function () {
     $this->mock(SignalIngestion::class, function (MockInterface $mock): void {
-        $mock->shouldReceive('handle')->andThrow(new RuntimeException('Signals ingestion failed.'));
+        $mock->shouldReceive('handle')->once()->andThrow(new RuntimeException('Signals ingestion failed.'));
     });
 
     $this->withHeaders([
         'X-Ilmu360-Client-Origin' => 'iosapp',
+        'X-Signals-Consent-Token' => str_repeat('a', 64),
     ])->postJson('/api/v1/mobile/telemetry/events', [
         'anonymous_id' => 'ios-installation-123',
         'events' => [

@@ -14,6 +14,7 @@ final class MobileTelemetryRequestExampleContributor implements RequestExampleCo
     public function examples(): array
     {
         return [
+            'post mobile/telemetry/consent' => ['decision' => 'allow'],
             'post mobile/telemetry/events' => [
                 'anonymous_id' => 'ios-installation-123',
                 'session_identifier' => 'ios-session-2026-04-22T10:00:00Z',

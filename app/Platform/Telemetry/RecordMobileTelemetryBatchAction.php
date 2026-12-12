@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Platform\Telemetry;
 
+use AIArmada\Signals\Exceptions\SignalConsentDenied;
 use AIArmada\Signals\Features\Ingestion\Api\SignalIngestion;
 use AIArmada\Signals\Features\Ingestion\Models\TrackedProperty;
 use AIArmada\Signals\Features\Ingestion\Support\BrowserPayloadPolicy;
@@ -56,6 +57,7 @@ final readonly class RecordMobileTelemetryBatchAction
         }
 
         $recordedEvents = 0;
+        $token = $request->header('X-Signals-Consent-Token');
 
         foreach ($events as $index => $event) {
             try {
@@ -63,6 +65,10 @@ final readonly class RecordMobileTelemetryBatchAction
                     (string) $event['event_name'],
                     $event,
                 );
+
+                if (! is_string($token) || preg_match('/\A[a-f0-9]{64}\z/', $token) !== 1) {
+                    continue;
+                }
 
                 $this->ingestSignalEvent->handle((string) $trackedProperty->getKey(), $this->payloadForEvent(
                     request: $request,
@@ -76,6 +82,8 @@ final readonly class RecordMobileTelemetryBatchAction
                 ), trusted: false);
 
                 $recordedEvents++;
+            } catch (SignalConsentDenied) {
+                continue;
             } catch (ValidationException $exception) {
                 throw $exception;
             } catch (Throwable $exception) {

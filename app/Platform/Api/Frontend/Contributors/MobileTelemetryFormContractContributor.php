@@ -43,6 +43,11 @@ final readonly class MobileTelemetryFormContractContributor implements FrontendF
                     'description' => 'Required native client hint. Mobile web browsing should keep using the browser tracker instead of this endpoint.',
                 ],
                 [
+                    'name' => 'X-Signals-Consent-Token',
+                    'required' => true,
+                    'description' => 'Current property-scoped grant required to record telemetry. Requests without consent record no events.',
+                ],
+                [
                     'name' => 'X-Ilmu360-Client-Name',
                     'required' => false,
                 ],
@@ -92,6 +97,7 @@ final readonly class MobileTelemetryFormContractContributor implements FrontendF
             'notes' => [
                 'This endpoint is reserved for real native app sessions on iOS, iPadOS, and Android.',
                 'Do not use this endpoint for mobile web page views; browser sessions should keep using the web signals tracker.',
+                'After explicit user consent, POST decision allow to '.route('api.client.mobile-telemetry.consent').'; store the returned consent_handle and consent_token in secure device storage. Send the handle in X-Signals-Consent-Handle on renewal or denial; on denial discard buffered events and the token.',
                 'Batch up to 50 events per request and send stable anonymous/session identifiers for guest sessions.',
                 'Each event properties object must not exceed 16,384 bytes when JSON encoded.',
             ],

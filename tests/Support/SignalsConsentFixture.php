@@ -16,7 +16,7 @@ use RuntimeException;
 final class SignalsConsentFixture
 {
     /** @param list<string> $purposes */
-    public static function grant(array $purposes = ['analytics']): void
+    public static function grant(array $purposes = ['analytics']): string
     {
         $propertyId = OwnerContext::withOwner(null, fn () => app(BrowserPropertyResolver::class)->resolve())?->id
             ?? throw new RuntimeException('No tracked property is configured for Signals tests.');
@@ -40,6 +40,8 @@ final class SignalsConsentFixture
                 return is_string($payload['consent_token'] ?? null) ? $payload['consent_token'] : $this->token;
             }
         });
+
+        return $token;
     }
 
     public static function process(): void
