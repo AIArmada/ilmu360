@@ -421,7 +421,8 @@ it('quick creates pending authors without privileges and records a curated signa
 
     expect($signal->event_category)->toBe('contribution')
         ->and(data_get($signal->properties, 'person_id'))->toBe($authorId)
-        ->and(data_get($signal->properties, 'source'))->toBe('reference_author_picker');
+        ->and(data_get($signal->properties, 'source'))->toBeNull()
+        ->and(data_get($signal->properties, 'surface'))->toBe('reference_author_picker');
 
     $duplicateId = ReferenceAuthorFormSchema::quickCreateUsing([
         'name' => 'Quick Author',

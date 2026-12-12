@@ -19,7 +19,7 @@ final class ReferencesSignalSchemaContributor implements SignalSchemaContributor
     public function schemas(): array
     {
         return [
-            'reference.quick_created' => ['reference_id', 'record_kind', 'parent_id', 'status', 'source'],
+            'reference.quick_created' => ['reference_id', 'record_kind', 'parent_id', 'status', 'surface'],
         ];
     }
 }

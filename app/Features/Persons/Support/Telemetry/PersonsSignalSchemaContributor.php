@@ -19,7 +19,7 @@ final class PersonsSignalSchemaContributor implements SignalSchemaContributor
     public function schemas(): array
     {
         return [
-            'author.quick_created' => ['person_id', 'status', 'source'],
+            'author.quick_created' => ['person_id', 'status', 'surface'],
         ];
     }
 }

@@ -236,7 +236,8 @@ it('records a curated outcome when a pending edition is quick created', function
         ->and(data_get($signal->properties, 'record_kind'))->toBe('edition')
         ->and(data_get($signal->properties, 'parent_id'))->toBe($work->id)
         ->and(data_get($signal->properties, 'status'))->toBe('pending')
-        ->and(data_get($signal->properties, 'source'))->toBe('event_reference_picker');
+        ->and(data_get($signal->properties, 'source'))->toBeNull()
+        ->and(data_get($signal->properties, 'surface'))->toBe('event_reference_picker');
 });
 
 it('does not record a quick creation outcome when reference input is invalid', function (): void {

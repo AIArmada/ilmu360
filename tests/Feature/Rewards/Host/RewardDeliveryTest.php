@@ -134,8 +134,8 @@ it('resumes interrupted drains and skips poison signals through the operations c
     ], true);
 
     // Poison is skipped loudly without wedging the pipeline; the
-    // command still succeeds and the retained log keeps the evidence.
-    expect(Artisan::call('signals:drain-committed-shares'))->toBe(0)
+    // command reports failure for operational alerting while the retained log keeps the evidence.
+    expect(Artisan::call('signals:drain-committed-shares'))->toBe(1)
         ->and(Artisan::output())->toContain('Signals processed: 2; projected 1; failed 1.')
         ->and(ShareCohortProjection::query()->count())->toBe(2)
         ->and(SignalEvent::query()->where('event_name', CommittedShareSignalProducer::EVENT_NAME)->count())->toBe(3);
