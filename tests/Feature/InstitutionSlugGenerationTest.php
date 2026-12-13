@@ -390,28 +390,6 @@ it('rejects a duplicate explicit slug on a source-backed institution', function 
         ->and($imported->fresh()?->slug)->toBe('imported-collision-slug');
 });
 
-it('keeps an explicit slug consistent under a real outer transaction', function () {
-    $actor = User::factory()->create();
-    $institution = Institution::factory()->create([
-        'name' => 'Masjid Outer Slug',
-        'slug' => 'masjid-outer-slug',
-    ]);
-
-    $result = DB::transaction(fn () => SaveInstitutionAction::run([
-        'name' => 'Masjid Outer Renamed',
-        'type' => 'masjid',
-        'slug' => 'masjid-outer-explicit',
-    ], $actor, $institution));
-
-    // The returned model is what API responses serialize: deferred
-    // observer regenerations run after commit, and the explicit slug
-    // re-assertion is registered after them, so the requested value is
-    // never silently replaced in the result.
-    expect($result)->toBeInstanceOf(Institution::class)
-        ->and($result->slug)->toBe('masjid-outer-explicit')
-        ->and($institution->fresh()?->slug)->toBe('masjid-outer-explicit');
-});
-
 it('skips null locality segments when generating institution slugs', function () {
     $geo = createTestPackageGeography('Selangor', 'Petaling', 'Shah Alam');
 

@@ -357,7 +357,9 @@ final readonly class SaveInstitutionAction
 
             $this->assertSlugAvailable($explicitSlug, $fresh);
 
-            $fresh->forceFill(['slug' => $explicitSlug])->save();
+            if (! $fresh->forceFill(['slug' => $explicitSlug])->save()) {
+                throw new RuntimeException('Explicit institution slug save was vetoed after commit.');
+            }
         });
     }
 

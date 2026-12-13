@@ -84,7 +84,7 @@ class AdvancedEventSeeder extends Seeder
             endsAt: $firstFriday->copy()->addWeeks(4)->utc(),
         );
 
-        if ($parent === null) {
+        if (! $parent instanceof Event) {
             return;
         }
 
@@ -112,7 +112,7 @@ class AdvancedEventSeeder extends Seeder
             endsAt: $nightOne->copy()->addDays(14)->utc(),
         );
 
-        if ($parent === null) {
+        if (! $parent instanceof Event) {
             return;
         }
 
@@ -164,7 +164,7 @@ class AdvancedEventSeeder extends Seeder
             endsAt: $friday->copy()->addDays(2)->utc(),
         );
 
-        if ($parent === null) {
+        if (! $parent instanceof Event) {
             return;
         }
 
