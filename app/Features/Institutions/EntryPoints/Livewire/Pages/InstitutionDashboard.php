@@ -461,10 +461,6 @@ class InstitutionDashboard extends Component implements HasForms, HasTable
         $roleMap = [];
 
         foreach ($this->institutionMembers()->items() as $member) {
-            if (! $member instanceof User) {
-                continue;
-            }
-
             $roleMap[$member->id] = $this->getMemberRoleNames($member);
         }
 

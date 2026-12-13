@@ -2103,7 +2103,7 @@ class Index extends Component implements HasForms
             default => [null, null],
         };
 
-        if ($after === null || $before === null) {
+        if ($after === null) {
             return ['starts_after' => null, 'starts_before' => null];
         }
 

@@ -143,17 +143,7 @@ final readonly class ProductSignalRecorder implements SignalRecorder
             'route_name' => is_string($routeName) && $routeName !== '' ? $routeName : null,
             'request_method' => $request?->getMethod(),
             ...$this->clientContext->properties($request),
-        ], function (mixed $value): bool {
-            if ($value === null || $value === '') {
-                return false;
-            }
-
-            if (is_array($value)) {
-                return $value !== [];
-            }
-
-            return true;
-        });
+        ], fn (mixed $value): bool => $value !== null && $value !== '');
 
         return [
             ...$this->schemaRegistry->normalize($eventName, $properties),

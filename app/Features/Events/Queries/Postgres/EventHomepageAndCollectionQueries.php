@@ -1340,7 +1340,7 @@ final readonly class EventHomepageAndCollectionQueries
 
             $familyReferenceIds = array_values(array_unique(array_filter(
                 $ids,
-                static fn (mixed $referenceId): bool => is_string($referenceId) && $referenceId !== '',
+                static fn (string $referenceId): bool => $referenceId !== '',
             )));
 
             foreach ($familyReferenceIds as $referenceId) {
@@ -1396,7 +1396,7 @@ final readonly class EventHomepageAndCollectionQueries
 
         foreach ($referenceFamilies as $ids) {
             foreach ($ids as $referenceId) {
-                if (is_string($referenceId) && $referenceId !== '') {
+                if ($referenceId !== '') {
                     $uniqueIds[$referenceId] = true;
                 }
             }

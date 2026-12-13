@@ -301,9 +301,7 @@ class DocumentationLibrary
 
         $matches = [];
         foreach ($results as $row) {
-            if ($row !== null) {
-                $matches[] = $row['result'];
-            }
+            $matches[] = $row['result'];
         }
 
         return [
