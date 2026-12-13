@@ -20,11 +20,11 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-#[\Illuminate\Database\Eloquent\Attributes\UseFactory(InspirationFactory::class)]
 /**
  * @property-read InspirationCategory $category
  * @property-write InspirationCategory|string $category
  */
+#[\Illuminate\Database\Eloquent\Attributes\UseFactory(InspirationFactory::class)]
 class Inspiration extends Model implements AuditableContract, HasMedia
 {
     /** @property array<string, mixed> $content */

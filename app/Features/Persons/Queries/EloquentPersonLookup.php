@@ -68,7 +68,7 @@ final readonly class EloquentPersonLookup implements PersonLookup
             'id' => (string) $person->getKey(),
             'slug' => (string) $person->slug,
             'name' => (string) $person->name,
-            'status' => $status instanceof BackedEnum ? (string) $status->value : (string) $status,
+            'status' => $status,
         ];
     }
 

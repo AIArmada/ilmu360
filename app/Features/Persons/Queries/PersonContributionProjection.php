@@ -150,7 +150,7 @@ final readonly class PersonContributionProjection implements ContributionProject
             'middle_name' => $person->middle_name,
             'names' => $person->names->map(fn (Model $name): array => [
                 'id' => (string) $name->getKey(),
-                'name_type' => $name->name_type instanceof PersonNameType ? $name->name_type->value : (string) $name->name_type,
+                'name_type' => $name->name_type->value,
                 'full_name' => $name->full_name,
                 'language_code' => $name->language_code,
                 'is_primary' => (bool) $name->is_primary,
@@ -160,7 +160,7 @@ final readonly class PersonContributionProjection implements ContributionProject
                 'title_id' => (string) $assignment->title_id,
                 'date_awarded' => $assignment->date_awarded?->format('Y-m-d'),
                 'date_expired' => $assignment->date_expired?->format('Y-m-d'),
-                'status' => $assignment->status instanceof AssignmentStatus ? $assignment->status->value : (string) $assignment->status,
+                'status' => $assignment->status->value,
             ])->values()->all(),
             'title_ids' => $person->titleAssignments->pluck('title_id')->map(fn (mixed $id): string => (string) $id)->values()->all(),
             'gender' => $person->gender instanceof BackedEnum ? $person->gender->value : '',

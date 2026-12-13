@@ -194,7 +194,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
 
         return [
             'id' => (string) $this->getKey(),
-            'type' => $type instanceof InstitutionType ? $type->value : (is_string($type) ? $type : null),
+            'type' => $type?->value,
             'name' => (string) $this->name,
             'display_name' => $this->display_name,
             'nicknames' => $this->names->map(fn (InstitutionName $n): string => $n->full_name)->values()->all(),

@@ -70,7 +70,7 @@ final readonly class EloquentInstitutionLookup implements InstitutionLookup
             'id' => (string) $institution->getKey(),
             'slug' => (string) $institution->slug,
             'name' => (string) $institution->name,
-            'status' => $status instanceof BackedEnum ? (string) $status->value : (string) $status,
+            'status' => $status->value,
         ];
     }
 
