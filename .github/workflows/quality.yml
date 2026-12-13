@@ -68,6 +68,11 @@ jobs:
           bash -n .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
           cmp .agents/skills/laravel-dune-verify/assets/verify-cli-template.sh .github/skills/laravel-dune-verify/assets/verify-cli-template.sh
 
+      - name: Verify Commerce deployment source guard
+        run: |
+          sh -n scripts/deploy.sh scripts/verify-commerce-source.sh
+          sh .github/scripts/test-commerce-deployment.sh
+
       - name: Resolve test execution scope
         id: execution
         env:
@@ -793,8 +798,10 @@ jobs:
         env:
           COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
         run: |
+          sh scripts/verify-commerce-source.sh
           composer validate --no-check-publish
           composer install --no-dev --no-interaction --no-progress --prefer-dist
+          php scripts/verify-commerce-install.php
           php -r 'require "vendor/autoload.php"; exit(\Composer\InstalledVersions::isInstalled("itsgoingd/clockwork") || \Composer\InstalledVersions::isInstalled("aiarmada/tax") ? 1 : 0);'
           php artisan about --only=environment
 
