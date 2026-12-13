@@ -222,6 +222,7 @@ pest()->extend(TestCase::class)
     ->in('Feature', 'Browser');
 
 pest()->group('real-driver')->in(
+    'Feature/DonationChannelDefaultPostgresRaceTest.php',
     'Feature/Events/TicketAffiliateCommissionPostgresRaceTest.php',
     'Feature/Identity/MembershipRestorationPostgresRaceTest.php',
     'Feature/ShareTracking/CommittedShareSignalLateArrivalRaceTest.php',
