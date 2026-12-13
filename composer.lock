@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d9cccab1f75ddaf458b0fe88a08e0e18",
+    "content-hash": "dc357784b13646d12d024d9b7fdf04c2",
     "packages": [
         {
             "name": "aiarmada/addressing",
@@ -18647,6 +18647,78 @@
     ],
     "packages-dev": [
         {
+            "name": "aiarmada/dune",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/AIArmada/dune.git",
+                "reference": "54b63215eda7ac8408c66c794a14df216a50f9e4def5baf7cf045b814deb1fcc"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/AIArmada/dune/zipball/54b63215eda7ac8408c66c794a14df216a50f9e4def5baf7cf045b814deb1fcc",
+                "reference": "54b63215eda7ac8408c66c794a14df216a50f9e4def5baf7cf045b814deb1fcc",
+                "shasum": ""
+            },
+            "require": {
+                "ext-dom": "*",
+                "ext-libxml": "*",
+                "ext-tokenizer": "*",
+                "league/commonmark": "^2.10.11",
+                "nette/neon": "^4.0.1",
+                "nikic/php-parser": "^5.10.0",
+                "php": "^8.6",
+                "phpstan/phpstan": "^2.4.0",
+                "symfony/process": "^8.2.0"
+            },
+            "require-dev": {
+                "larastan/larastan": "^3.16.0",
+                "laravel/framework": "^13.46.0",
+                "laravel/pint": "^1.32.3",
+                "pestphp/pest": "^5.4.0",
+                "rector/rector": "^2.9.3"
+            },
+            "suggest": {
+                "larastan/larastan": "Optional Laravel-aware type inference for Dune ownership analysis",
+                "laravel/boost": "Optional Laravel ecosystem context and integration with Dune guidelines and skills",
+                "orchestra/testbench": "Boots a Laravel application for package integration tests",
+                "pestphp/pest": "Required by Dune's optional reconciled Pest test commands"
+            },
+            "default-branch": true,
+            "bin": [
+                "bin/dune"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "AIArmada\\Dune\\": "src/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "@ci"
+                ],
+                "ci": [
+                    "Composer\\Config::disableProcessTimeout",
+                    "@quality",
+                    "@php bin/dune ci"
+                ],
+                "quality": [
+                    "pint --test -v",
+                    "rector process --dry-run"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Executable Laravel Dune architecture governance and native agent resources with optional Boost integration",
+            "support": {
+                "source": "https://github.com/AIArmada/dune/tree/main",
+                "issues": "https://github.com/AIArmada/dune/issues"
+            },
+            "time": "2026-12-12T19:33:25Z"
+        },
+        {
             "name": "amphp/amp",
             "version": "v3.1.3",
             "source": {
@@ -21291,6 +21363,79 @@
             },
             "time": "2026-08-19T19:37:52+00:00",
             "published-time": "2026-08-19T19:38:57+00:00"
+        },
+        {
+            "name": "nette/neon",
+            "version": "v4.0.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/nette/neon.git",
+                "reference": "8fd6289466739c13f4b196936fa185bd933e1ddb"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/nette/neon/zipball/8fd6289466739c13f4b196936fa185bd933e1ddb",
+                "reference": "8fd6289466739c13f4b196936fa185bd933e1ddb",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-mbstring": "*",
+                "php": "8.4 - 8.6"
+            },
+            "require-dev": {
+                "nette/phpstan-rules": "^1.0",
+                "nette/tester": "^2.4",
+                "phpstan/extension-installer": "^1.4@stable",
+                "phpstan/phpstan": "^2.3@stable",
+                "tracy/tracy": "^2.7"
+            },
+            "bin": [
+                "bin/neon-lint"
+            ],
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "4.0-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Nette\\": "src"
+                },
+                "classmap": [
+                    "src/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "BSD-3-Clause",
+                "GPL-2.0-only",
+                "GPL-3.0-only"
+            ],
+            "authors": [
+                {
+                    "name": "David Grudl",
+                    "homepage": "https://davidgrudl.com"
+                }
+            ],
+            "description": "🍸 Nette NEON: a human-friendly data format, simpler than YAML and with entities for objects. Comes with a fast encoder and decoder.",
+            "homepage": "https://neon.nette.org",
+            "keywords": [
+                "config",
+                "configuration",
+                "data format",
+                "neon",
+                "nette",
+                "parser",
+                "yaml"
+            ],
+            "support": {
+                "issues": "https://github.com/nette/neon/issues",
+                "source": "https://github.com/nette/neon/tree/v4.0.1"
+            },
+            "time": "2026-11-06T01:23:16+00:00",
+            "published-time": "2026-11-06T01:28:03+00:00"
         },
         {
             "name": "nunomaduro/collision",
@@ -24608,6 +24753,7 @@
         "aiarmada/commerce-support": 20,
         "aiarmada/communications": 20,
         "aiarmada/contacting": 20,
+        "aiarmada/dune": 20,
         "aiarmada/engagement": 20,
         "aiarmada/events": 20,
         "aiarmada/filament-addressing": 20,
