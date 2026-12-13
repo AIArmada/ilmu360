@@ -1478,7 +1478,7 @@ final readonly class EventHomepageAndCollectionQueries
 
             foreach ($eventStarts as $eventId => $startsAt) {
                 if ($nextEventStartsAt === null || $startsAt < $nextEventStartsAt
-                    || ($startsAt === $nextEventStartsAt && $nextEventId !== null && $eventId < $nextEventId)) {
+                    || ($startsAt === $nextEventStartsAt && $eventId < $nextEventId)) {
                     $nextEventStartsAt = $startsAt;
                     $nextEventId = $eventId;
                     $nextEventSlug = $eventMeta[$eventId]['slug'] ?? null;

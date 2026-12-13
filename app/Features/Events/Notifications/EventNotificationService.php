@@ -567,7 +567,6 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         }
 
         return $this->usersByIds($registrationUserIds)
-            ->filter(fn (mixed $user): bool => $user instanceof User)
             ->unique('id')
             ->values();
     }

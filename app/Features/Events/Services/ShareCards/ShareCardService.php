@@ -14,7 +14,6 @@ use App\Shared\Media\ShareCards\ShareCardRenderer;
 use App\Shared\Media\ShareCards\ShareCardRenderInput;
 use App\Shared\Media\ShareCards\ShareCardRenderResult;
 use App\Shared\Media\ShareCards\ShareCardRenderSpec;
-use BackedEnum;
 use Carbon\CarbonInterface;
 use DateTimeZone;
 use Illuminate\Database\Eloquent\Model;
@@ -248,7 +247,7 @@ final readonly class ShareCardService implements EventShareCardPrewarm
         $poster = $event->getFirstMedia('poster');
         $announcement = $event->latestPublishedChangeAnnouncement;
         $institution = $event->relationLoaded('institution') ? $event->institution : null;
-        $logo = $institution !== null && method_exists($institution, 'getFirstMedia')
+        $logo = $institution !== null
             ? $institution->getFirstMedia('logo')
             : null;
 
@@ -273,9 +272,7 @@ final readonly class ShareCardService implements EventShareCardPrewarm
             $announcement !== null ? (string) $announcement->getKey() : 'none',
             $announcement !== null ? $this->instantKey($announcement->updated_at) : 'none',
             $announcement !== null
-                ? ($announcement->update_type instanceof BackedEnum
-                    ? (string) $announcement->update_type->value
-                    : (string) ($announcement->update_type ?? ''))
+                ? $announcement->update_type->value
                 : 'none',
             $cover instanceof Media ? $cover->getKey().'/'.$this->instantKey($cover->updated_at) : 'none',
             $poster instanceof Media ? $poster->getKey().'/'.$this->instantKey($poster->updated_at) : 'none',
@@ -437,7 +434,7 @@ final readonly class ShareCardService implements EventShareCardPrewarm
 
     private function occurrenceKey(EventOccurrence $occurrence): string
     {
-        $slug = is_string($occurrence->slug) ? trim($occurrence->slug) : '';
+        $slug = trim($occurrence->slug);
 
         return $slug !== '' ? $slug : (string) $occurrence->getKey();
     }

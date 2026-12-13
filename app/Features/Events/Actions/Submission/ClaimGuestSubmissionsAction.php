@@ -41,7 +41,7 @@ final class ClaimGuestSubmissionsAction implements GuestEventSubmissionClaims, G
         return DB::transaction(function () use ($user): int {
             $account = User::query()->whereKey($user->getKey())->lockForUpdate()->first();
 
-            if (! $account instanceof Model || ! $account instanceof MustVerifyEmail || ! $account->hasVerifiedEmail()) {
+            if (! $account instanceof User || ! $account->hasVerifiedEmail()) {
                 return 0;
             }
 

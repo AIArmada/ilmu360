@@ -292,7 +292,7 @@ class EventCoverPromptBuilder
         }
 
         foreach ($event->keyPeople as $keyPerson) {
-            if (! $keyPerson instanceof EventKeyPerson || ! $keyPerson->person instanceof Person) {
+            if (! $keyPerson->person instanceof Person) {
                 continue;
             }
 
@@ -359,18 +359,12 @@ class EventCoverPromptBuilder
         }
 
         foreach ($event->references as $reference) {
-            if (! $reference instanceof Reference) {
-                continue;
-            }
-
             $this->pushMediaCandidates($selected, $seen, $reference, 'front_cover', ['thumb'], 'reference_front_cover', 'Use as a book/reference visual if the cover should include the study text.', 1);
             $this->pushMediaCandidates($selected, $seen, $reference, 'back_cover', ['thumb'], 'reference_back_cover', 'Use only if the front cover is unavailable or the back cover has useful identity cues.', 1);
         }
 
         foreach ($event->series as $series) {
-            if ($series instanceof Series) {
-                $this->pushMediaCandidates($selected, $seen, $series, 'cover', ['thumb'], 'series_cover', 'Use for visual continuity with the event series.', 1);
-            }
+            $this->pushMediaCandidates($selected, $seen, $series, 'cover', ['thumb'], 'series_cover', 'Use for visual continuity with the event series.', 1);
         }
 
         return array_slice($selected, 0, 10);

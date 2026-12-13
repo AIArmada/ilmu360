@@ -423,7 +423,7 @@ final class SubmitEventPrefill
             $defaults['location_type'] = 'institution';
             $defaults['location_institution_id'] = $institutionId;
             $defaults['location_same_as_institution'] = ($defaults['primary_organizer_kind'] ?? null) === 'institution'
-                && ($defaults['primary_organizer_id'] ?? null) === $institutionId;
+                && $defaults['primary_organizer_id'] === $institutionId;
         }
 
         return $defaults;

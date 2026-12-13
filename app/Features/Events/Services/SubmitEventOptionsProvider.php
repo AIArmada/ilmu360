@@ -255,7 +255,7 @@ final class SubmitEventOptionsProvider
             $categoryCatalog = app(EventCategoryCatalog::class);
             $speakerRequiredCategoryIds = collect($categoryCatalog->options())
                 ->keys()
-                ->filter(fn (mixed $id): bool => is_string($id) && Str::isUuid($id))
+                ->filter(fn (mixed $id): bool => Str::isUuid($id))
                 ->map(strval(...))
                 ->filter(fn (string $id): bool => app(EventCategoryPolicyResolver::class)->requiresSpeaker(
                     $categoryCatalog->validateTermIds([$id]),

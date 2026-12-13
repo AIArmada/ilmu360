@@ -247,7 +247,7 @@ readonly class ShareCardEventPresenter
 
         $institution = $event->relationLoaded('institution') ? $event->institution : null;
 
-        if ($institution !== null && method_exists($institution, 'getFirstMedia')) {
+        if ($institution !== null) {
             $candidates[] = [$institution->getFirstMedia('logo'), 'thumb'];
         }
 

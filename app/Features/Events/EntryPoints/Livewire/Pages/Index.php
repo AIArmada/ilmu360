@@ -1079,9 +1079,7 @@ class Index extends Component implements HasForms
         $eventIds = [];
 
         foreach ($this->scheduleItems()->items() as $scheduleLeaf) {
-            if ($scheduleLeaf instanceof PublicScheduleLeaf) {
-                $eventIds[] = $scheduleLeaf->eventId();
-            }
+            $eventIds[] = $scheduleLeaf->eventId();
         }
 
         return $eventIds;
