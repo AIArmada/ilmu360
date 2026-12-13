@@ -579,7 +579,7 @@ class EventSeeder extends Seeder
             ->filter(fn (Event $event): bool => $event->schedule_kind?->value === $eventAttributes['schedule_kind']);
 
         if (is_string($personName) && $personName !== '') {
-            $matchedEvent = $matchingEvents->first(fn (Event $event): bool => $event->keyPeople
+            $preferredEvents = $matchingEvents->filter(fn (Event $event): bool => $event->keyPeople
                 ->where('role_code', EventKeyPersonRole::Speaker->value)
                 ->contains(function (mixed $keyPerson) use ($personName): bool {
                     $person = $keyPerson->person;
@@ -588,32 +588,28 @@ class EventSeeder extends Seeder
                         || ($person instanceof Person && $person->name === $personName);
                 }));
 
-            if ($matchedEvent instanceof Event) {
-                return $matchedEvent;
+            if ($preferredEvents->isEmpty()) {
+                $preferredEvents = $matchingEvents->filter(function (Event $event) use ($personName): bool {
+                    $organizerPerson = $event->primaryOrganizerInvolvement?->involveable;
+
+                    return $organizerPerson instanceof Person && $organizerPerson->name === $personName;
+                });
             }
-
-            $organizerMatchedEvent = $matchingEvents->first(function (Event $event) use ($personName): bool {
-                $organizerPerson = $event->primaryOrganizerInvolvement?->involveable;
-
-                return $organizerPerson instanceof Person && $organizerPerson->name === $personName;
-            });
-
-            if ($organizerMatchedEvent instanceof Event) {
-                return $organizerMatchedEvent;
-            }
-        }
-
-        if (! is_string($personName) || $personName === '') {
-            $noPersonEvent = $matchingEvents->first(fn (Event $event): bool => $event->keyPeople
+        } else {
+            $preferredEvents = $matchingEvents->filter(fn (Event $event): bool => $event->keyPeople
                 ->where('role_code', EventKeyPersonRole::Speaker->value)
                 ->isEmpty());
-
-            if ($noPersonEvent instanceof Event) {
-                return $noPersonEvent;
-            }
         }
 
-        return $matchingEvents->count() === 1 ? $matchingEvents->first() : null;
+        if ($preferredEvents->isNotEmpty()) {
+            $matchingEvents = $preferredEvents;
+        }
+
+        if ($matchingEvents->count() > 1) {
+            throw new RuntimeException('Ambiguous scheduled event seed: '.$eventAttributes['title'].'.');
+        }
+
+        return $matchingEvents->first();
     }
 
     private function ensureScheduleEventHasClassifications(Event $event, string $title, ?string $topic): void

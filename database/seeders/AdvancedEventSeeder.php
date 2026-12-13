@@ -39,8 +39,6 @@ class AdvancedEventSeeder extends Seeder
 
     public function run(): void
     {
-        $this->seedEventSpaces();
-
         $institution = Institution::query()
             ->where('status', 'verified')
             ->inRandomOrder()
@@ -53,6 +51,20 @@ class AdvancedEventSeeder extends Seeder
             ->pluck('id')
             ->map(static fn (mixed $id): string => (string) $id)
             ->all());
+
+        if ($personIds !== []) {
+            $requiredRoles = [EventKeyPersonRole::Speaker->value];
+
+            if (count($personIds) > 1) {
+                $requiredRoles[] = EventKeyPersonRole::Moderator->value;
+            }
+
+            if (EventRole::query()->whereIn('code', $requiredRoles)->count() !== count($requiredRoles)) {
+                throw new RuntimeException('Advanced event seed requires the event role catalog.');
+            }
+        }
+
+        $this->seedEventSpaces();
 
         DB::transaction(function () use ($institution, $personIds): void {
             $this->seedWeeklySeries($institution, $personIds);
@@ -287,6 +299,12 @@ class AdvancedEventSeeder extends Seeder
                 ? EventKeyPersonRole::Speaker->value
                 : EventKeyPersonRole::Moderator->value;
 
+            $roleId = $roleIds->get($roleCode);
+
+            if ($roleId === null) {
+                throw new RuntimeException('Advanced event seed requires the event role catalog.');
+            }
+
             EventInvolvement::query()->updateOrCreate(
                 [
                     'event_id' => $session->event_id,
@@ -297,7 +315,7 @@ class AdvancedEventSeeder extends Seeder
                     'role_code' => $roleCode,
                 ],
                 [
-                    'event_role_id' => $roleIds->get($roleCode),
+                    'event_role_id' => $roleId,
                     'status' => 'active',
                     'visibility' => 'public',
                     'prominence' => $index === 0 ? 100 : 50,

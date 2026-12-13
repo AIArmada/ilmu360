@@ -110,3 +110,15 @@ it('does not create duplicate advanced event fixtures or sessions on reseeding',
     expect(Event::query()->orderBy('id')->pluck('id')->all())->toBe($events)
         ->and(EventInvolvement::query()->whereNotNull('event_session_id')->count())->toBe($sessions);
 });
+
+it('rejects advanced event seeding when a required event role is missing', function (): void {
+    $this->seed(FoundationSeeder::class);
+    EventRole::query()->where('code', EventKeyPersonRole::Moderator->value)->delete();
+    Person::factory()->count(2)->create(['status' => 'verified']);
+
+    expect(fn () => $this->seed(AdvancedEventSeeder::class))
+        ->toThrow(RuntimeException::class, 'Advanced event seed requires the event role catalog.');
+
+    expect(Event::query()->count())->toBe(0)
+        ->and(EventInvolvement::query()->count())->toBe(0);
+});
