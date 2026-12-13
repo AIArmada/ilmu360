@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
+use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
 use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
@@ -157,4 +158,34 @@ it('withdraws only the revoked bearer grant and all remaining grants on bulk rev
     $store->revokeAllTokens((string) $user->getKey());
     expect(SignalConsent::query()->where('status', 'granted')->count())->toBe(0)
         ->and(SignalConsent::query()->where('status', 'withdrawn')->count())->toBe(2);
+});
+
+it('requires separate authenticated identity consent and associates two devices without merging grants', function (): void {
+    $url = '/api/v1/mobile/telemetry/consent';
+    $choice = ['decision' => 'allow', 'identity_linkage' => true, 'anonymous_id' => 'first-installation'];
+    $this->withHeader('X-Ilmu360-Client-Origin', 'iosapp')
+        ->postJson($url, $choice)->assertUnprocessable()->assertJsonValidationErrors('identity_linkage');
+
+    $user = User::factory()->create();
+    $first = $user->createToken('First device');
+    $second = $user->createToken('Second device');
+    $this->withToken($first->plainTextToken)
+        ->postJson($url, ['decision' => 'allow'])->assertOk()->assertJsonPath('data.identity_linkage', false);
+    expect(SignalIdentity::query()->count())->toBe(0);
+
+    $this->postJson($url, $choice)->assertOk()->assertJsonPath('data.identity_linkage', true);
+    Auth::forgetGuards();
+    $this->withToken($second->plainTextToken)
+        ->postJson($url, [...$choice, 'anonymous_id' => 'second-installation', 'external_id' => 'client-forgery'])
+        ->assertOk()->assertJsonPath('data.identity_linkage', true);
+
+    $identities = SignalIdentity::query()->orderBy('anonymous_id')->get();
+    expect($identities)->toHaveCount(2)
+        ->and($identities[0]->consent_id)->not->toBe($identities[1]->consent_id)
+        ->and($identities[0]->external_id)->toBe($identities[1]->external_id)
+        ->and($identities[0]->external_id)->not->toBe('client-forgery');
+
+    app(AccountSettingsStore::class)->revokeToken((string) $user->getKey(), $first->accessToken->getKey());
+    expect($identities[0]->fresh()->external_id)->toBeNull()
+        ->and($identities[1]->fresh()->external_id)->not->toBeNull();
 });

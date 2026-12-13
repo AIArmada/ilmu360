@@ -18,7 +18,7 @@ class MobileTelemetryController extends FrontendController
 {
     #[Endpoint(
         title: 'Update native mobile analytics consent',
-        description: 'Only after an explicit user choice, send decision allow or deny. Keep the opaque consent handle in secure device storage and supply it in X-Signals-Consent-Handle for renewal or withdrawal. Authenticated native clients must use their current Sanctum bearer token; a handle is bound to its guest or bearer context. For the shared Signals native SDK, resolve the returned batch_endpoint against the configured HTTPS API origin and supply write_key, consent_revision and consent_token to the client. Keep the token out of persisted telemetry queues. Analytics consent does not authorize identity linkage. A denial revokes the current grant; the native client must revoke its SDK instance, discard buffered events and rotate identifiers before establishing a new context.',
+        description: 'Only after an explicit user choice, send decision allow or deny. Keep the opaque consent handle in secure device storage and supply it in X-Signals-Consent-Handle for renewal or withdrawal. Authenticated native clients must use their current Sanctum bearer token; a handle is bound to its guest or bearer context. For the shared Signals native SDK, resolve the returned batch_endpoint against the configured HTTPS API origin and supply write_key, consent_revision and consent_token to the client. Keep the token out of persisted telemetry queues. Analytics consent does not authorize identity linkage. A separately explicit identity_linkage=true choice requires an authenticated bearer and a fresh opaque anonymous_id; the server derives the account reference from the authenticated account. Omit identity_linkage or set false for analytics-only. Rotate anonymous and session identifiers when changing identity purpose. A denial revokes the current grant; the native client must revoke its SDK instance, discard buffered events and rotate identifiers before establishing a new context.',
     )]
     public function updateConsent(
         Request $request,
@@ -31,10 +31,20 @@ class MobileTelemetryController extends FrontendController
             throw ValidationException::withMessages(['client_origin' => 'A native mobile origin header is required.']);
         }
 
-        $decision = $request->validate(['decision' => ['required', 'in:allow,deny']])['decision'];
+        $validated = $request->validate([
+            'decision' => ['required', 'in:allow,deny'],
+            'identity_linkage' => ['sometimes', 'boolean'],
+            'anonymous_id' => ['nullable', 'string', 'max:255', 'regex:/\\A[A-Za-z0-9._:-]+\\z/'],
+        ]);
 
         return response()->json([
-            'data' => $consent->handle($request, $decision === 'allow', $request->header('X-Signals-Consent-Handle')),
+            'data' => $consent->handle(
+                $request,
+                $validated['decision'] === 'allow',
+                $request->header('X-Signals-Consent-Handle'),
+                $request->boolean('identity_linkage'),
+                $validated['anonymous_id'] ?? null,
+            ),
             'meta' => ['request_id' => $this->requestId($request)],
         ])->header('Cache-Control', 'private, no-store');
     }

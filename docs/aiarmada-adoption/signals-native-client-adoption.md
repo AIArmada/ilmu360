@@ -1,12 +1,12 @@
 # Native Signals client adoption — proposed implementation
 
-Status: proposed. Stacked on [Ilmu360 #31](https://github.com/AIArmada/ilmu360/pull/31). Upstream: [Commerce #127](https://github.com/AIArmada/commerce/pull/127), workstreams S1–S5. This branch does not certify native integration or repin an unreleased package.
+Status: implementation in progress; native source and release verification outstanding. Includes prerequisite [Ilmu360 #31](https://github.com/AIArmada/ilmu360/pull/31). Upstream: [Commerce #127](https://github.com/AIArmada/commerce/pull/127), workstreams S1–S5. The backend pins an immutable Commerce PR candidate for integration CI only; it is not a released SDK or production approval.
 
 ## Boundary and release order
 
 Ilmu360 owns authentication, consent preferences and purpose decisions, business event definitions, screen/navigation integration and product-specific insights. Commerce owns SDK distribution, transport, encrypted storage, receipt processing, consent enforcement, identity association, canonical catalog and general analytics/reporting.
 
-Merge upstream implementation only after its exact-head gates and package-consumption checks pass. Rebase this branch on the completed #31 and retarget refactor after #31 merges. Pin all Commerce packages to the actual verified upstream revision, regenerate the Composer lock using the native dependency workflow, verify .github/commerce-revision and installed source parity. Do not manually fabricate dist references or install from mutable branches. No compatibility, legacy, backfill, leftovers, alternate collector or transition migration.
+Merge upstream implementation only after its exact-head gates and package-consumption checks pass. The base is temporarily refactor so the existing Quality workflow runs; #31 remains a mandatory merge prerequisite. Pin all Commerce packages to the actual verified upstream revision, regenerate the Composer lock using the native dependency workflow, verify .github/commerce-revision and installed source parity. Do not manually fabricate dist references or install from mutable branches. No compatibility, legacy, backfill, leftovers, alternate collector or transition migration.
 
 ## Downstream workstreams
 
@@ -26,7 +26,7 @@ Acceptance: unconsented bearer logout creates no Signals consent row; valid logo
 
 Do not enable automatic identity linking. Add a separate explicit identity-linkage choice and server-authenticated authority only after Commerce supports independent device grants; use the native IdentityLinkAdministration contract for account reference proof. No client-supplied external account ID trusted. Preserve guest anonymity and property/owner boundaries. Verify withdrawal of a single device does not expose historical or other-account activity.
 
-Acceptance: two devices for same user, distinct users on one device, token expiry, account switch, denial/withdrawal, separate analytics-only grant, stale receipt, exports and reporting. This workstream remains disabled if the upstream consent model is unresolved.
+Acceptance: two devices for same user, distinct users on one device, token expiry, account switch, denial/withdrawal, separate analytics-only grant, stale receipt, exports and reporting. The explicit authenticated opt-in uses the Commerce candidate; deployment remains blocked until independent identity/race and native client verification pass.
 
 ### D4 — Adopt native catalog extension (requires S4)
 

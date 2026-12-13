@@ -9,6 +9,7 @@ use AIArmada\Signals\Features\Ingestion\Api\BrowserProperty;
 use AIArmada\Signals\Features\Ingestion\Api\BrowserPropertyResolver;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
+use AIArmada\Signals\Features\Ingestion\Api\IdentityLinkAdministration;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -25,18 +26,28 @@ final readonly class UpdateMobileTelemetryConsentAction
         private BrowserPropertyResolver $properties,
         private ConsentAdministration $consent,
         private ConsentRead $consentRead,
+        private IdentityLinkAdministration $identityLinks,
     ) {}
 
-    /** @return array{allowed: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
-    public function handle(Request $request, bool $allow, ?string $handle): array
+    /** @return array{allowed: bool, identity_linkage: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
+    public function handle(Request $request, bool $allow, ?string $handle, bool $linkIdentity, ?string $anonymousId): array
     {
-        return DB::transaction(fn (): array => $this->update($allow, $handle, $this->authorizationContext($request)));
+        return DB::transaction(function () use ($request, $allow, $handle, $linkIdentity, $anonymousId): array {
+            $authorization = $this->authorizationContext($request);
+            $reference = $authorization['account_reference'];
+
+            if ($linkIdentity && (! $allow || $reference === null || $anonymousId === null)) {
+                throw ValidationException::withMessages(['identity_linkage' => 'Explicit identity linkage requires analytics consent, an authenticated bearer and an anonymous identifier.']);
+            }
+
+            return $this->update($allow, $handle, $authorization['context'], $linkIdentity ? $reference : null, $anonymousId);
+        });
     }
 
-    /** @return array{allowed: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
-    private function update(bool $allow, ?string $handle, string $context): array
+    /** @return array{allowed: bool, identity_linkage: bool, consent_handle: ?string, consent_token: ?string, consent_revision: ?string, write_key: ?string, batch_endpoint: ?string, expires_at: ?string} */
+    private function update(bool $allow, ?string $handle, string $context, ?string $accountReference, ?string $anonymousId): array
     {
-        return OwnerContext::withOwner(null, function () use ($allow, $handle, $context): array {
+        return OwnerContext::withOwner(null, function () use ($allow, $handle, $context, $accountReference, $anonymousId): array {
             $property = $this->properties->resolve();
             abort_if(! $property instanceof BrowserProperty, 404);
 
@@ -51,6 +62,7 @@ final readonly class UpdateMobileTelemetryConsentAction
 
                 return [
                     'allowed' => false,
+                    'identity_linkage' => false,
                     'consent_handle' => $handle,
                     'consent_token' => null,
                     'consent_revision' => null,
@@ -63,12 +75,19 @@ final readonly class UpdateMobileTelemetryConsentAction
             $subject ??= bin2hex(random_bytes(32));
             $handle ??= Crypt::encryptString('mobile-signals-consent:'.$property->id.':'.$context.':'.$subject);
             $expires = CarbonImmutable::now()->addDays(90);
-            $token = $this->consent->grant($property->id, $subject, ['analytics'], $expires);
+            $purposes = $accountReference === null ? ['analytics'] : ['analytics', 'identity_linkage'];
+            $token = $this->consent->grant($property->id, $subject, $purposes, $expires);
+
+            if ($accountReference !== null && $anonymousId !== null) {
+                $this->identityLinks->link($property->id, $subject, $token, $accountReference, $anonymousId);
+            }
+
             $revision = $this->consentRead->revision($property->id, $token);
             abort_if($revision === null, 409);
 
             return [
                 'allowed' => true,
+                'identity_linkage' => $accountReference !== null,
                 'consent_handle' => $handle,
                 'consent_token' => $token,
                 'consent_revision' => $revision,
@@ -102,12 +121,13 @@ final readonly class UpdateMobileTelemetryConsentAction
         return hash('sha256', 'mobile-signals-session:'.$context);
     }
 
-    private function authorizationContext(Request $request): string
+    /** @return array{context: string, account_reference: ?string} */
+    private function authorizationContext(Request $request): array
     {
         $bearer = $request->bearerToken();
 
         if ($bearer === null) {
-            return 'guest';
+            return ['context' => 'guest', 'account_reference' => null];
         }
 
         $user = $request->user('sanctum');
@@ -123,7 +143,10 @@ final readonly class UpdateMobileTelemetryConsentAction
         $secret = str_contains($bearer, '|') ? substr($bearer, strpos($bearer, '|') + 1) : $bearer;
         abort_unless(hash_equals((string) $locked->token, hash('sha256', $secret)), 401);
 
-        return $this->bearerContext((string) $locked->token);
+        return [
+            'context' => $this->bearerContext((string) $locked->token),
+            'account_reference' => hash('sha256', 'ilmu360-signals-account:'.(string) $user->getKey()),
+        ];
     }
 
     private function subject(string $propertyId, string $context, string $handle): string
