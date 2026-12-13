@@ -227,7 +227,7 @@ class ApproveContributionRequestAction
         $entity = $request->entity;
 
         if ($request->type === ContributionRequestType::Create
-            && $entity instanceof Model
+            && $entity instanceof Institution
             && ContributionModel::isInstitution($entity)
         ) {
             $institution = ContributionModel::assert($entity, 'institution');
@@ -256,7 +256,7 @@ class ApproveContributionRequestAction
 
         if ($request->type === ContributionRequestType::Update
             && ! $hasProposedAddress
-            && $entity instanceof Model
+            && $entity instanceof Institution
             && ContributionModel::isInstitution($entity)
             && ($addresses = $this->entityProbeAddresses(ContributionModel::assert($entity, 'institution'))) !== []
         ) {
@@ -276,7 +276,7 @@ class ApproveContributionRequestAction
      * @param  Institution  $entity
      * @return list<array<string, mixed>>
      */
-    private function entityProbeAddresses(Model $entity): array
+    private function entityProbeAddresses(Institution $entity): array
     {
         $addresses = [];
 
@@ -484,6 +484,10 @@ class ApproveContributionRequestAction
             ContributionModel::isPerson($entity) => ContributionModel::assert($entity, 'person'),
             default => ContributionModel::assert($entity, 'reference'),
         };
+
+        if (! $directoryEntity instanceof HasMedia) {
+            throw new RuntimeException('The contribution subject must support media collections.');
+        }
 
         $this->mediaCollectionSync->applyStagedMedia(
             $directoryEntity,

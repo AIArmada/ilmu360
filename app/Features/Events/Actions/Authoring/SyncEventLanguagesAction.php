@@ -6,8 +6,8 @@ namespace App\Features\Events\Actions\Authoring;
 
 use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Features\Catalog\Actions\SyncEventLanguagesAction as PackageSyncEventLanguagesAction;
-use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventLanguage;
+use App\Features\Events\Models\Event;
 use App\Features\Events\Support\EventModel;
 use App\Platform\Language\Models\Language;
 use Illuminate\Database\Eloquent\Model;
@@ -15,7 +15,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 
 /**
  * Owns the event-level event_languages rows while Language/languageables stay
@@ -42,10 +41,7 @@ final readonly class SyncEventLanguagesAction
         $languageIds = array_values(array_unique($languageIds));
 
         return DB::transaction(function () use ($eventId, $languageIds): array {
-            $event = EventModel::query('event')->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
-            if (! $event instanceof Event) {
-                throw new RuntimeException('A package event model is required.');
-            }
+            $event = Event::query()->withoutOwnerScope()->whereKey($eventId)->lockForUpdate()->firstOrFail();
 
             $languageCodes = EventModel::languageCodesForIds($languageIds);
 
