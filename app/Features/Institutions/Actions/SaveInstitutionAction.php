@@ -345,21 +345,19 @@ final readonly class SaveInstitutionAction
         $institutionId = (string) $institution->getKey();
 
         $institution->getConnection()->afterCommit(function () use ($institutionId, $explicitSlug): void {
-            if (Institution::query()->whereKey($institutionId)->value('slug') === $explicitSlug) {
-                return;
-            }
+            DB::transaction(function () use ($institutionId, $explicitSlug): void {
+                $fresh = Institution::query()->whereKey($institutionId)->lockForUpdate()->first();
 
-            $fresh = Institution::query()->whereKey($institutionId)->first();
+                if (! $fresh instanceof Institution || $fresh->slug === $explicitSlug) {
+                    return;
+                }
 
-            if (! $fresh instanceof Institution) {
-                return;
-            }
+                $this->assertSlugAvailable($explicitSlug, $fresh);
 
-            $this->assertSlugAvailable($explicitSlug, $fresh);
-
-            if (! $fresh->forceFill(['slug' => $explicitSlug])->save()) {
-                throw new RuntimeException('Explicit institution slug save was vetoed after commit.');
-            }
+                if (! $fresh->forceFill(['slug' => $explicitSlug])->save()) {
+                    throw new RuntimeException('Explicit institution slug save was vetoed after commit.');
+                }
+            });
         });
     }
 

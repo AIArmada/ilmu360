@@ -84,7 +84,8 @@ final readonly class EloquentAccountSettingsStore implements AccountSettingsStor
         $user = $this->user($accountId);
 
         $user->getConnection()->transaction(function () use ($user): void {
-            if ($user->delete() === false) {
+            $deleted = $user->delete();
+            if ($deleted === false || ($deleted === null && User::query()->whereKey($user->getKey())->exists())) {
                 throw new RuntimeException('Account deletion was vetoed.');
             }
         });

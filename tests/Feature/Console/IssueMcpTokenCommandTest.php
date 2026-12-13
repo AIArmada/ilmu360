@@ -76,3 +76,13 @@ function tokenCommandUser(string $role): User
 
     return $user;
 }
+
+it('rejects token issuance from a deleted account instance', function () {
+    $user = tokenCommandUser('super_admin');
+    $stale = User::query()->findOrFail($user->getKey());
+    $user->delete();
+
+    expect(fn () => app(McpTokenManager::class)->issue($stale, McpTokenManager::ADMIN_SERVER, 'stale-token'))
+        ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and($stale->tokens()->exists())->toBeFalse();
+});

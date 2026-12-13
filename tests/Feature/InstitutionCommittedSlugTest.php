@@ -22,3 +22,29 @@ it('keeps an explicit slug consistent under a real outer transaction', function 
         ->and($result->slug)->toBe('masjid-outer-explicit')
         ->and($institution->fresh()?->slug)->toBe('masjid-outer-explicit');
 });
+
+it('reports an explicit slug veto after the institution transaction commits', function () {
+    $actor = User::factory()->create();
+    $institution = Institution::factory()->create(['name' => 'Masjid Before Commit']);
+    $slug = 'masjid-explicit-after-commit';
+    $committed = false;
+
+    Institution::saving(static function (Institution $candidate) use (&$committed, $slug): ?bool {
+        return $committed && $candidate->slug === $slug ? false : null;
+    });
+
+    expect(fn () => DB::transaction(function () use ($actor, $institution, $slug, &$committed): void {
+        DB::afterCommit(function () use ($institution, &$committed): void {
+            $committed = true;
+            Institution::query()->whereKey($institution->getKey())->update(['slug' => 'masjid-generated-after-commit']);
+        });
+
+        SaveInstitutionAction::run([
+            'name' => 'Masjid After Commit',
+            'type' => 'masjid',
+            'slug' => $slug,
+        ], $actor, $institution);
+    }))->toThrow(RuntimeException::class, 'Explicit institution slug save was vetoed after commit.')
+        ->and($institution->fresh()?->name)->toBe('Masjid After Commit')
+        ->and($institution->fresh()?->slug)->not->toBe($slug);
+});
