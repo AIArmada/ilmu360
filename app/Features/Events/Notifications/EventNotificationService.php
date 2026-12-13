@@ -282,7 +282,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
         $priority = $this->announcementPriority($announcement);
         $summary = trim((string) $announcement->message);
 
-        if ($summary === '' && $announcement->update_type instanceof EventChangeType) {
+        if ($summary === '') {
             $summary = $announcement->update_type->label();
         }
 
@@ -302,7 +302,7 @@ class EventNotificationService implements EventRegistrationNotifications, EventR
             fingerprint: 'event-change:'.$announcement->id,
             meta: [
                 'event_change_announcement_id' => $announcement->id,
-                'event_change_type' => $announcement->update_type instanceof EventChangeType ? $announcement->update_type->value : (string) $announcement->update_type,
+                'event_change_type' => $announcement->update_type->value,
                 'changed_fields' => data_get($announcement->metadata, 'changed_fields', []),
                 'old_new_summary' => $this->announcementOldNewSummary($announcement),
                 'replacement_event_id' => $announcement->replacement_event_id,

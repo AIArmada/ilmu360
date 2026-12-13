@@ -106,7 +106,7 @@ class EventSeeder extends Seeder
                 // - non-online: institution XOR venue
                 /** @var Event $event */
                 foreach ($events as $event) {
-                    if ($event->delivery_mode === EventFormat::Online->value || $event->delivery_mode === EventFormat::Online) {
+                    if ($event->delivery_mode === EventFormat::Online->value) {
                         $event->update([
                             'institution_id' => null,
                             'default_venue_id' => null,
