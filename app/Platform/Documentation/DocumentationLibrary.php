@@ -172,7 +172,7 @@ class DocumentationLibrary
      */
     public function apiLibrary(): array
     {
-        return array_values(array_map(
+        return array_map(
             fn (array $document): array => [
                 'id' => $document['id'],
                 'title' => $document['title'],
@@ -185,7 +185,7 @@ class DocumentationLibrary
                 'tags' => $document['tags'],
             ],
             $this->forAudience(self::AUDIENCE_API),
-        ));
+        );
     }
 
     /**

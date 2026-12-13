@@ -28,7 +28,7 @@ class VerifiedDocumentationCatalog
      */
     public function all(): array
     {
-        return array_values(array_map(
+        return array_map(
             static fn (array $document): array => [
                 'id' => $document['id'],
                 'title' => $document['title'],
@@ -39,7 +39,7 @@ class VerifiedDocumentationCatalog
                 'mime_type' => $document['mime_type'],
             ],
             $this->documentationLibrary->forAudience(DocumentationLibrary::AUDIENCE_MCP_ADMIN),
-        ));
+        );
     }
 
     public function hasAnyDocuments(): bool

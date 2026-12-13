@@ -166,7 +166,7 @@ class EventSeeder extends Seeder
                     if ($personIds !== []) {
                         $numPersons = min(random_int(1, 3), count($personIds));
                         $selectedPersons = (array) array_rand(array_flip($personIds), $numPersons);
-                        foreach (array_values($selectedPersons) as $index => $personId) {
+                        foreach ($selectedPersons as $index => $personId) {
                             $personKeyPeople[] = [
                                 'id' => (string) Str::uuid(),
                                 'event_id' => $event->id,

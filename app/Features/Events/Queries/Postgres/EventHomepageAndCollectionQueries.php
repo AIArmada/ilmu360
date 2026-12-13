@@ -1963,10 +1963,10 @@ final readonly class EventHomepageAndCollectionQueries
      */
     private function stringValues(array $values): array
     {
-        return array_values(array_map(
+        return array_map(
             static fn (mixed $value): string => $value instanceof BackedEnum ? (string) $value->value : (string) $value,
             $values,
-        ));
+        );
     }
 
     private function enumValue(mixed $value): mixed

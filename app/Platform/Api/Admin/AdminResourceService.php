@@ -105,10 +105,10 @@ class AdminResourceService
                     'administrative_district' => route('api.admin.catalogs.administrative-districts'),
                     'administrative_subdivision' => route('api.admin.catalogs.administrative-subdivisions'),
                 ],
-                'resources' => array_values(array_map(
+                'resources' => array_map(
                     fn (array $resource): array => $compact ? $this->summarizeResource($resource) : $resource,
                     $resources,
-                )),
+                ),
             ],
         ];
     }
