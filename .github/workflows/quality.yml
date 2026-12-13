@@ -883,6 +883,53 @@ jobs:
           php artisan route:list --json -vv > "$RUNNER_TEMP/no-dev-routes.json"
           php artisan optimize:clear
 
+      - name: Checkout route-contract baseline
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .route-base
+          persist-credentials: false
+
+      - name: Compare native route contracts before and after Dune changes
+        if: github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true'
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+          HEAD_REVISION: ${{ github.event.pull_request.head.sha }}
+          COMPOSER_AUTH: ${{ secrets.COMPOSER_AUTH }}
+        run: |
+          baseline="$GITHUB_WORKSPACE/../ilmu360-route-base"
+          evidence="$RUNNER_TEMP/route-contract"
+          test ! -e "$baseline"
+          mkdir -p "$evidence"
+          trap 'git -C .route-base worktree remove --force "$baseline"' EXIT
+          git -C .route-base worktree add --detach "$baseline" "$BASE_REVISION"
+          test "$(git -C "$baseline" rev-parse HEAD)" = "$BASE_REVISION"
+          cmp .github/commerce-revision "$baseline/.github/commerce-revision"
+          printf '%s\n' "$BASE_REVISION" > "$evidence/base.sha"
+          printf '%s\n' "$HEAD_REVISION" > "$evidence/head.sha"
+          git rev-parse HEAD > "$evidence/tested-checkout.sha"
+          cp "$RUNNER_TEMP/no-dev-routes.json" "$evidence/head-cached.json"
+          php artisan route:list --json -vv > "$evidence/head.json"
+          (
+            cd "$baseline"
+            composer install --no-dev --optimize-autoloader --classmap-authoritative --no-interaction --no-progress --prefer-dist
+            php artisan route:list --json -vv > "$evidence/base.json"
+          )
+          for side in base head; do
+            jq -e 'type == "array" and length > 0' "$evidence/$side.json" > /dev/null
+            jq -S 'sort_by([.domain // "", .method, .uri, .name // "", .action])' "$evidence/$side.json" > "$evidence/$side.sorted.json"
+          done
+          diff -u "$evidence/base.sorted.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
+
+      - name: Preserve native route comparison evidence
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.dune == 'true' && needs.changes.outputs.commerce_revision != 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dune-route-contract
+          path: ${{ runner.temp }}/route-contract/
+          if-no-files-found: error
+
   dune-discovery:
     name: Dune test discovery
     needs: [changes, dependencies]
