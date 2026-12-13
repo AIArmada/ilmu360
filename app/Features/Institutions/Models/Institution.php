@@ -12,6 +12,7 @@ use AIArmada\Events\Data\FacilityAvailability;
 use AIArmada\Events\Features\Venues\Models\FacilityType;
 use AIArmada\Events\Features\Venues\Models\VenueFacility;
 use AIArmada\Membership\Traits\HasMembers;
+use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Concerns\HasDonationChannels;
 use App\Features\Events\Models\Event;
 use App\Features\Institutions\Actions\PrepareInstitutionPersistenceAction;
@@ -20,6 +21,7 @@ use App\Features\Institutions\Api\Enums\InstitutionType;
 use App\Features\Institutions\Api\Enums\InstitutionVenueRole;
 use App\Features\Institutions\Support\InstitutionFacilities;
 use App\Features\Membership\Models\MemberInvitation;
+use App\Features\Membership\Models\MembershipApplication;
 use App\Features\Persons\Api\PersonLookup;
 use App\Features\Persons\Models\Person;
 use App\Features\Places\Models\Space;
@@ -478,7 +480,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      */
     public function events(): HasMany
     {
-        return $this->hasMany(MorphModelResolver::resolve('event'));
+        return $this->hasMany(Event::class);
     }
 
     /**
@@ -505,7 +507,7 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      */
     public function verifier(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('user'), 'verified_by');
+        return $this->belongsTo(User::class, 'verified_by');
     }
 
     /**
@@ -513,20 +515,20 @@ class Institution extends Model implements AuditableContract, Followable, HasAdd
      */
     public function memberInvitations(): HasMany
     {
-        return $this->hasMany(MorphModelResolver::resolve('member_invitation'), 'subject_id')
+        return $this->hasMany(MemberInvitation::class, 'subject_id')
             ->where('subject_type', $this->getMorphClass());
     }
 
     /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
+        return $this->morphMany(ContributionRequest::class, 'entity');
     }
 
     /** @return MorphMany<\App\Features\Membership\Models\MembershipApplication, $this> */
     public function membershipApplications(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('membership_application'), 'subject');
+        return $this->morphMany(MembershipApplication::class, 'subject');
     }
 
     /**

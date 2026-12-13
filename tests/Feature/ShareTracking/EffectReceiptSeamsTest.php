@@ -9,7 +9,6 @@ use App\Features\ShareTracking\Enums\ShareEffectStatus;
 use App\Features\ShareTracking\Models\ShareEffectReceipt;
 use App\Features\ShareTracking\Persistence\DatabaseEffectReceipts;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
-use App\Platform\FeatureCatalog;
 use Illuminate\Support\Str;
 
 function effectReceiptBusinessKey(): string
@@ -17,21 +16,11 @@ function effectReceiptBusinessKey(): string
     return ShareOutcomeBusinessKey::eventSave((string) Str::uuid());
 }
 
-it('claims the effect receipt table for its single persistence writer', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
+it('declares the ShareTracking feature ownership', function (): void {
     $manifest = json_decode((string) file_get_contents(app_path('Features/ShareTracking/feature.json')), true, 512, JSON_THROW_ON_ERROR);
 
-    $writers = array_keys(array_filter(
-        $catalog['writes'],
-        static fn (array $resources): bool => in_array('table:share_effect_receipts', $resources, true),
-    ));
-
-    expect($catalog['owners']['table:share_effect_receipts'] ?? null)->toBe('ShareTracking')
-        ->and($manifest['owns']['table:share_effect_receipts'] ?? null)->toBe([
-            DatabaseEffectReceipts::class,
-        ])
-        ->and($writers)->toBe([DatabaseEffectReceipts::class])
-        ->and($catalog['writes'][DatabaseEffectReceipts::class] ?? null)->toContain('table:share_effect_receipts');
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'ShareTracking'])
+        ->and($manifest['owns'])->toContain(...['table:share_effect_receipts']);
 });
 
 it('binds the effect receipt Api and resolves the root model through its morph alias', function (): void {

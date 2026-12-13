@@ -16,12 +16,14 @@ use AIArmada\Membership\Traits\HasMembers;
 use AIArmada\Persons\Enums\Gender;
 use AIArmada\Persons\Features\Credentials\Models\CredentialAssignment;
 use AIArmada\Persons\Features\Titles\Models\TitleAssignment;
+use App\Features\Contributions\Models\ContributionRequest;
 use App\Features\DonationChannels\Concerns\HasDonationChannels;
 use App\Features\Events\Api\Enums\EventKeyPersonRole;
 use App\Features\Events\Models\Event;
 use App\Features\Events\Models\EventKeyPerson;
 use App\Features\Events\Models\EventKeyPersonPivot;
 use App\Features\Institutions\Models\Institution;
+use App\Features\Membership\Models\MembershipApplication;
 use App\Features\Persons\Api\SpeakerStatus;
 use App\Features\Persons\Services\PersonSearchService;
 use App\Models\User;
@@ -511,7 +513,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
      */
     public function events(): BelongsToMany
     {
-        return $this->belongsToMany(MorphModelResolver::resolve('event'), 'event_involvements', 'involveable_id', 'event_id')
+        return $this->belongsToMany(Event::class, 'event_involvements', 'involveable_id', 'event_id')
             ->using(EventKeyPersonPivot::class)
             ->wherePivot('involveable_type', 'person')
             ->withPivot(['id', 'involveable_type', 'role_code', 'sort_order', 'notes'])
@@ -534,7 +536,7 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
      */
     public function eventKeyPeople(): HasMany
     {
-        return $this->hasMany(MorphModelResolver::resolve('event_key_person'), 'involveable_id')
+        return $this->hasMany(EventKeyPerson::class, 'involveable_id')
             ->where('involveable_type', 'person');
     }
 
@@ -554,19 +556,19 @@ class Person extends \AIArmada\Persons\Models\Person implements AuditableContrac
      */
     public function verifier(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('user'), 'verified_by');
+        return $this->belongsTo(User::class, 'verified_by');
     }
 
     /** @return MorphMany<\App\Features\Contributions\Models\ContributionRequest, $this> */
     public function contributionRequests(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('contribution_request'), 'entity');
+        return $this->morphMany(ContributionRequest::class, 'entity');
     }
 
     /** @return MorphMany<\App\Features\Membership\Models\MembershipApplication, $this> */
     public function membershipApplications(): MorphMany
     {
-        return $this->morphMany(MorphModelResolver::resolve('membership_application'), 'subject');
+        return $this->morphMany(MembershipApplication::class, 'subject');
     }
 
     /**

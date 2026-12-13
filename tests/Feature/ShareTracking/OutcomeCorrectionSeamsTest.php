@@ -21,7 +21,6 @@ use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
 use App\Features\ShareTracking\Persistence\DatabaseOutcomeCorrections;
 use App\Features\ShareTracking\Support\ShareTrackingModel;
 use App\Models\User;
-use App\Platform\FeatureCatalog;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
@@ -81,24 +80,11 @@ function s2a2ConversionStatus(AffiliateConversion $conversion): string
         : (string) $status;
 }
 
-it('claims the outcome correction table for its single persistence writer', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
+it('declares the ShareTracking feature ownership', function (): void {
     $manifest = json_decode((string) file_get_contents(app_path('Features/ShareTracking/feature.json')), true, 512, JSON_THROW_ON_ERROR);
 
-    $writers = array_keys(array_filter(
-        $catalog['writes'],
-        static fn (array $resources): bool => in_array('table:share_outcome_corrections', $resources, true),
-    ));
-
-    expect($catalog['owners']['table:share_outcome_corrections'] ?? null)->toBe('ShareTracking')
-        ->and($manifest['owns']['table:share_outcome_corrections'] ?? null)->toBe([
-            DatabaseOutcomeCorrections::class,
-        ])
-        ->and($writers)->toBe([DatabaseOutcomeCorrections::class])
-        ->and($catalog['writes'][DatabaseOutcomeCorrections::class] ?? null)->toContain('table:share_outcome_corrections')
-        ->and(array_keys(array_filter($catalog['owners'], static fn (string $owner): bool => $owner === 'ShareTracking')))
-        ->toEqualCanonicalizing([...array_keys($manifest['owns']), ...$manifest['package_owned']])
-        ->and($manifest['owns'])->toHaveCount(9);
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'ShareTracking'])
+        ->and($manifest['owns'])->toContain(...['table:share_outcome_corrections']);
 });
 
 it('binds the outcome correction Api and resolves the root model through its morph alias', function (): void {

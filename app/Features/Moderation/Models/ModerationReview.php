@@ -3,8 +3,8 @@
 namespace App\Features\Moderation\Models;
 
 use AIArmada\Moderation\Models\ModerationAction;
+use App\Features\Events\Models\Event;
 use App\Platform\Auditing\AuditsModelChanges;
-use App\Platform\Models\MorphModelResolver;
 use Database\Factories\ModerationReviewFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use OwenIt\Auditing\Contracts\Auditable;
@@ -25,7 +25,7 @@ class ModerationReview extends ModerationAction implements Auditable
      */
     public function event(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('event'), 'actionable_id');
+        return $this->belongsTo(Event::class, 'actionable_id');
     }
 
     protected static function newFactory(): ModerationReviewFactory

@@ -787,7 +787,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function verifier(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('user'), 'verified_by');
+        return $this->belongsTo(User::class, 'verified_by');
     }
 
     /**
@@ -796,7 +796,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
     public function events(): BelongsToMany
     {
         return $this->morphToMany(
-            MorphModelResolver::resolve('event'),
+            Event::class,
             'referenceable',
             config('events.database.tables.event_references', 'event_references'),
             'referenceable_id',
@@ -813,7 +813,7 @@ class Reference extends PackageReference implements AuditableContract, Followabl
      */
     public function memberInvitations(): HasMany
     {
-        return $this->hasMany(MorphModelResolver::resolve('member_invitation'), 'subject_id')
+        return $this->hasMany(MemberInvitation::class, 'subject_id')
             ->where('subject_type', MemberSubjectType::Reference->value);
     }
 

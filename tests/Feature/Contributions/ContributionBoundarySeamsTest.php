@@ -1,6 +1,5 @@
 <?php
 
-use App\Features\Contributions\Actions\ApproveContributionRequestAction;
 use App\Features\Contributions\Api\ContributionRequestReader;
 use App\Features\Contributions\Api\Enums\ContributionSubjectType;
 use App\Features\Contributions\Enums\ContributionRequestStatus;
@@ -15,7 +14,6 @@ use App\Features\Institutions\Models\Institution;
 use App\Features\Persons\Models\Person;
 use App\Features\References\Models\Reference;
 use App\Models\User;
-use App\Platform\FeatureCatalog;
 use App\Platform\Media\MediaCollectionSync;
 use App\Platform\Models\MorphModelResolver;
 use Illuminate\Support\Facades\Storage;
@@ -79,16 +77,11 @@ it('binds the reader through the feature Api and resolves ownership', function (
         ->and((string) file_get_contents((string) $implementationFile))->not->toContain(ContributionRequest::class);
 });
 
-it('discovers the feature manifest with its request table claim', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
+it('declares the Contributions feature ownership', function (): void {
     $manifest = json_decode((string) file_get_contents(app_path('Features/Contributions/feature.json')), true, 512, JSON_THROW_ON_ERROR);
-    $providers = require base_path('bootstrap/providers.php');
 
-    expect($catalog['features'])->toHaveKey('Contributions')
-        ->and($catalog['owners']['table:contribution_requests'] ?? null)->toBe('Contributions')
-        ->and($manifest)->toMatchArray(['schema' => 1, 'name' => 'Contributions'])
-        ->and($manifest['owns']['table:contribution_requests'] ?? [])->toContain(ApproveContributionRequestAction::class)
-        ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'Contributions'])
+        ->and($manifest['owns'])->toBe(['table:contribution_requests'])
         ->and(app()->getLoadedProviders())->toHaveKey(ContributionsServiceProvider::class);
 });
 

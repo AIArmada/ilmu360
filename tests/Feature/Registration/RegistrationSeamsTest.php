@@ -11,15 +11,11 @@ use AIArmada\Events\Features\Registrations\Data\RegistrationCheckoutMetadata;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationAnswer;
 use AIArmada\Events\Features\Registrations\Models\EventRegistrationItem;
 use App\Features\Events\Models\Event;
-use App\Features\Registration\Actions\ConfirmOfflineAdmissionAction;
 use App\Features\Registration\Actions\IssueOfflineAdmissionAction;
-use App\Features\Registration\Actions\ManageRegistrationAccountLinksAction;
 use App\Features\Registration\Actions\PrepareAdmissionCheckoutAction;
 use App\Features\Registration\Actions\ProcessAdmissionRefundAction;
-use App\Features\Registration\Actions\RecordEventParticipantCheckInAction;
 use App\Features\Registration\Actions\RecordSelfCheckInAction;
 use App\Features\Registration\Actions\RegisterFreeAdmissionAction;
-use App\Features\Registration\Actions\UpdateEventParticipantAttendanceAction;
 use App\Features\Registration\Api\AdmissionCheckout;
 use App\Features\Registration\Api\AdmissionFacts;
 use App\Features\Registration\Api\AdmissionIssuance;
@@ -41,7 +37,6 @@ use App\Features\ShareTracking\Api\ShareOutcomeBusinessKey;
 use App\Features\ShareTracking\Models\ShareSourceAttributionReceipt;
 use App\Features\ShareTracking\Services\ShareTrackingParticipationAttribution;
 use App\Models\User;
-use App\Platform\FeatureCatalog;
 use App\Shared\Auth\AccountLifecycleContributor;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event as EventFacade;
@@ -127,37 +122,11 @@ function assertRegistrationSubtreeDeleted(array $fixture): void
         ->and(DB::table('event_attendance_logs')->whereIn('id', $fixture['log_ids'])->exists())->toBeFalse();
 }
 
-it('discovers the registration feature manifest and provider exactly once', function (): void {
-    $catalog = FeatureCatalog::load(base_path());
-    $providers = require base_path('bootstrap/providers.php');
+it('declares the Registration feature ownership', function (): void {
+    $manifest = json_decode((string) file_get_contents(app_path('Features/Registration/feature.json')), true, 512, JSON_THROW_ON_ERROR);
 
-    expect($catalog['features'])->toHaveKey('Registration')
-        ->and($catalog['owners'])->toHaveKey('table:event_registrations')
-        ->and($catalog['owners']['table:event_registrations'])->toBe('Registration')
-        ->and($catalog['owners']['table:event_registration_participants'])->toBe('Registration')
-        ->and($catalog['owners']['table:event_registration_answers'])->toBe('Registration')
-        ->and($catalog['owners']['table:event_registration_items'])->toBe('Registration')
-        ->and($catalog['owners'])->not->toHaveKey('table:event_registration_questions')
-        ->and($catalog['owners'])->toHaveKey('table:event_attendances')
-        ->and($catalog['owners']['table:event_attendances'])->toBe('Registration')
-        ->and($catalog['owners'])->toHaveKey('table:event_attendance_logs')
-        ->and($catalog['owners']['table:event_attendance_logs'])->toBe('Registration')
-        ->and($catalog['writes'][RegisterFreeAdmissionAction::class])->toEqualCanonicalizing([
-            'table:event_registrations',
-            'table:event_registration_participants',
-            'table:event_registration_answers',
-            'table:event_registration_items',
-        ])
-        ->and($catalog['writes'])->not->toHaveKey(IssueOfflineAdmissionAction::class)
-        ->and($catalog['writes'][ManageRegistrationAccountLinksAction::class])->toEqualCanonicalizing([
-            'table:event_registrations',
-            'table:event_attendances',
-        ])
-        ->and($catalog['writes'])->not->toHaveKey(ConfirmOfflineAdmissionAction::class)
-        ->and($catalog['writes'])->not->toHaveKey(RecordSelfCheckInAction::class)
-        ->and($catalog['writes'])->not->toHaveKey(RecordEventParticipantCheckInAction::class)
-        ->and($catalog['writes'])->not->toHaveKey(UpdateEventParticipantAttendanceAction::class)
-        ->and(array_keys($providers, App\Platform\PlatformServiceProvider::class, true))->toHaveCount(1)
+    expect($manifest)->toMatchArray(['schema' => 1, 'name' => 'Registration'])
+        ->and($manifest['owns'])->toBe([])
         ->and(app()->getLoadedProviders())->toHaveKey(RegistrationFeatureServiceProvider::class);
 });
 

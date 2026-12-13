@@ -1587,7 +1587,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function institution(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('institution'));
+        return $this->belongsTo(Institution::class);
     }
 
     /**
@@ -1595,7 +1595,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function venue(): BelongsTo
     {
-        return $this->belongsTo(MorphModelResolver::resolve('venue'), 'default_venue_id');
+        return $this->belongsTo(Venue::class, 'default_venue_id');
     }
 
     /**
@@ -1642,7 +1642,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
         $locations = PrimaryLocationSql::table();
 
         return $this->hasOneThrough(
-            MorphModelResolver::resolve('venue'),
+            Venue::class,
             EventLocation::class,
             'event_id',
             'id',
@@ -1836,7 +1836,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
      */
     public function persons(): BelongsToMany
     {
-        return $this->belongsToMany(MorphModelResolver::resolve('person'), 'event_involvements', 'event_id', 'involveable_id')
+        return $this->belongsToMany(Person::class, 'event_involvements', 'event_id', 'involveable_id')
             ->using(EventKeyPersonPivot::class)
             ->withPivotValue('involveable_type', 'person')
             ->withPivotValue('role_code', EventKeyPersonRole::Speaker->value)
@@ -1857,7 +1857,7 @@ class Event extends PackageEvent implements AuditableContract, Bookmarkable, Own
     public function references(): BelongsToMany
     {
         return $this->belongsToMany(
-            MorphModelResolver::resolve('reference'),
+            Reference::class,
             config('events.database.tables.event_references', 'event_references'),
             'event_id',
             'referenceable_id',
