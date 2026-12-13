@@ -74,5 +74,8 @@ return array_replace_recursive($defaults, [
     'ingestion' => [
         'browser' => ['max_string_bytes' => 2048],
     ],
-    'http' => ['prefix' => 'api/v1/signals'],
+    'http' => [
+        'prefix' => 'api/v1/signals',
+        'exports_enabled' => true,
+    ],
 ]);
