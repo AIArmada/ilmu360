@@ -935,7 +935,8 @@ jobs:
               and (.path | startswith("vendor/dedoc/scramble/src/ScrambleServiceProvider.php:"));
             map(select(retired))
           ' "$evidence/base.sorted.json" > "$evidence/retired-default-scramble-routes.json"
-          jq -e 'length == 2 and (map(.uri) | sort) == ["docs/api", "docs/api.json"]' "$evidence/retired-default-scramble-routes.json" > /dev/null
+          jq -e 'length == 0 or (length == 2 and (map(.uri) | sort) == ["docs/api", "docs/api.json"])' "$evidence/retired-default-scramble-routes.json" > /dev/null
+          jq -e 'all(.[]; .name != "scramble.docs.ui" and .name != "scramble.docs.document")' "$evidence/head.sorted.json" > /dev/null
           jq -S --slurpfile retired "$evidence/retired-default-scramble-routes.json" '. - $retired[0]' "$evidence/base.sorted.json" > "$evidence/base.expected.json"
           diff -u "$evidence/base.expected.json" "$evidence/head.sorted.json" | tee "$evidence/route.diff"
 
