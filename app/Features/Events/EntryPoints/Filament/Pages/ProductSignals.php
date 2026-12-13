@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Events\EntryPoints\Filament\Pages;
 
+use AIArmada\CommerceSupport\Support\FilamentPermission;
 use AIArmada\CommerceSupport\Support\UserTimezoneResolver;
 use AIArmada\FilamentSignals\Features\Reporting\EntryPoints\Filament\Pages\LiveActivityReport;
 use App\Features\Events\Api\ProductSignalsDashboardCache;
@@ -64,6 +65,11 @@ final class ProductSignals extends Page
 
     public ?string $liveActivityUrl = null;
 
+    public static function canAccess(): bool
+    {
+        return FilamentPermission::hasAbility('signal-report.view');
+    }
+
     public function mount(
         ProductSignalsInsights $insights,
         ProductSignalsDashboardCache $dashboardCache,
@@ -74,6 +80,6 @@ final class ProductSignals extends Page
             fn (): array => $insights->dashboard(),
         );
 
-        $this->liveActivityUrl = LiveActivityReport::getUrl(panel: 'admin');
+        $this->liveActivityUrl = LiveActivityReport::canAccess() ? LiveActivityReport::getUrl(panel: 'admin') : null;
     }
 }

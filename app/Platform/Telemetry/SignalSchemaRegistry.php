@@ -4,59 +4,52 @@ declare(strict_types=1);
 
 namespace App\Platform\Telemetry;
 
+use AIArmada\Signals\Features\Ingestion\Api\EventCatalog;
 use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
+use LogicException;
 
-final class SignalSchemaRegistry
+final readonly class SignalSchemaRegistry
 {
-    /** @var list<SignalSchemaContributor> */
-    private array $contributors = [];
+    public function __construct(private EventCatalog $catalog) {}
 
-    public function register(SignalSchemaContributor $contributor): void
+    public function register(SignalSchemaContributor $contributor, string $producer): void
     {
-        if (! in_array($contributor, $this->contributors, true)) {
-            $this->contributors[] = $contributor;
+        $definitions = $this->catalog->definitions();
+
+        foreach ($contributor->schemas() as $event => $schema) {
+            $properties = [];
+
+            foreach ($schema as $key => $type) {
+                $properties[$key] = ['type' => $type, 'sensitivity' => 'analytics'];
+            }
+
+            $definition = [
+                'producer' => $producer,
+                'sources' => ['trusted'],
+                'properties' => $properties,
+            ];
+
+            if (isset($definitions[$event]) && $definitions[$event] !== $definition) {
+                throw new LogicException('Conflicting Signals event definition: '.$event);
+            }
+
+            $definitions[$event] = $definition;
         }
+
+        config(['signals.ingestion.event_definitions' => $definitions]);
     }
 
-    /**
-     * @return list<string>
-     */
+    /** @return list<string> */
     public function allowedProperties(string $eventName): array
     {
-        $schemas = $this->schemasFor($eventName);
+        $definition = $this->catalog->definitions()[$eventName] ?? null;
 
-        if (array_key_exists($eventName, $schemas)) {
-            return $schemas[$eventName];
+        if (! is_array($definition) || ! is_string($definition['producer'] ?? null)
+            || ! str_starts_with($definition['producer'], 'ilmu360.')
+            || ! is_array($definition['properties'] ?? null)) {
+            return [];
         }
 
-        foreach ($schemas as $pattern => $properties) {
-            if (! str_ends_with($pattern, '*')) {
-                continue;
-            }
-
-            if (str_starts_with($eventName, substr($pattern, 0, -1))) {
-                return $properties;
-            }
-        }
-
-        return [];
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
-    private function schemasFor(string $eventName): array
-    {
-        $schemas = [];
-
-        foreach ($this->contributors as $contributor) {
-            if (! $contributor->supports($eventName)) {
-                continue;
-            }
-
-            $schemas += $contributor->schemas();
-        }
-
-        return $schemas;
+        return array_values(array_filter(array_keys($definition['properties']), is_string(...)));
     }
 }

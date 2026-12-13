@@ -613,7 +613,31 @@
                 },
                 "institutions": {
                   "items": {
-                    "type": "string"
+                    "properties": {
+                      "display_name": {
+                        "type": "string"
+                      },
+                      "events_count": {
+                        "type": "integer"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "public_events_count": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "display_name",
+                      "events_count",
+                      "public_events_count"
+                    ],
+                    "type": "object"
                   },
                   "type": "array"
                 },

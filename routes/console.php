@@ -8,6 +8,41 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Schedule::command('signals:process-inbox --limit=1000')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('signals-durable-inbox')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('signals:process-projections')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('signals-projections')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('signals:process-report-exports')
+    ->everyMinute()
+    ->timezone('UTC')
+    ->name('signals-report-exports')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('signals:process-alerts')
+    ->everyFifteenMinutes()
+    ->timezone('UTC')
+    ->name('signals-alerts')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+Schedule::command('signals:prune')
+    ->dailyAt('04:15')
+    ->timezone('UTC')
+    ->name('signals-retention')
+    ->onOneServer()
+    ->withoutOverlapping();
+
 Schedule::command('signals:drain-committed-shares')
     ->everyFiveMinutes()
     ->timezone('UTC')

@@ -34,6 +34,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Livewire;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Tests\Support\SignalsConsentFixture;
 
 function ensureCountryForLocationPicker(string $iso2, string $name): AddressCountry
 {
@@ -296,6 +297,8 @@ it('rejects a changed place id and an expired verified selection at submission',
 });
 
 it('verifies a Maps place, autofills public links, and persists provider identifiers and hierarchy data', function () {
+    SignalsConsentFixture::grant();
+
     $country = ensureCountryForLocationPicker('MY', 'Malaysia');
     $state = ensureMalaysiaStateForLocationPicker();
     $district = createTestAddressArea('Petaling', 2, parent: $state['area'], country: $country, type: 'district');
@@ -827,6 +830,8 @@ it('rejects an unverified Google place change on the institution update page', f
 });
 
 it('verifies a Maps reselect and persists provider identifiers on the institution update page', function () {
+    SignalsConsentFixture::grant();
+
     ensureCountryForLocationPicker('MY', 'Malaysia');
     ensureMalaysiaStateForLocationPicker();
     configureVerifiedGoogleMaps();

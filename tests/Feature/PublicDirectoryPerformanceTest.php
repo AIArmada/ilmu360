@@ -229,6 +229,12 @@ it('serves public directory pages without lazy-loading violations and within bou
         Model::handleLazyLoadingViolationUsing(null);
     }
 
+    foreach (['guest' => $guest, 'auth' => $auth] as $actor => $measurements) {
+        foreach ($measurements as $url => $measurement) {
+            fwrite(STDOUT, 'DIRECTORY_QUERY_PROFILE '.json_encode(['actor' => $actor, 'url' => $url, 'count' => $measurement['count'], 'queries' => $measurement['queries']->all()], JSON_THROW_ON_ERROR).PHP_EOL);
+        }
+    }
+
     expect($guest['/']['count'])->toBeLessThanOrEqual(38)
         ->and($auth['/']['count'])->toBeLessThanOrEqual(48)
         ->and($guest['/penceramah']['count'])->toBeLessThanOrEqual(15)

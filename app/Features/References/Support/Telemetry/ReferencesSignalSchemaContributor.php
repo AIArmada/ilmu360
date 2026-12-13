@@ -8,18 +8,11 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class ReferencesSignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'reference.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'reference.quick_created' => ['reference_id', 'record_kind', 'parent_id', 'status', 'source'],
+            'reference.quick_created' => ['reference_id' => 'string', 'record_kind' => 'string', 'parent_id' => 'string', 'status' => 'string', 'surface' => 'string'],
         ];
     }
 }

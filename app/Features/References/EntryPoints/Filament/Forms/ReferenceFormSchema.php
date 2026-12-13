@@ -228,7 +228,7 @@ class ReferenceFormSchema implements ReferenceQuickCreate
                 'record_kind' => $reference->recordKindValue(),
                 'parent_id' => $reference->parentIdValue(),
                 'status' => $reference->status->value,
-                'source' => 'event_reference_picker',
+                'surface' => 'event_reference_picker',
             ],
             request: $signalRequest,
         );

@@ -1,6 +1,8 @@
 <?php
 
+use AIArmada\CommerceSupport\Support\OwnerContext;
 use AIArmada\Events\Data\RegistrationMode;
+use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalIdentity;
 use AIArmada\Signals\Features\Ingestion\Models\SignalSession;
@@ -15,8 +17,19 @@ use App\Features\ShareTracking\Api\ShareOutcomeType;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Models\User;
 use App\Shared\ShareTracking\ShareRequestContext;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+
+function grantSignalsTestConsent(TrackedProperty $property, array $purposes = ['analytics']): string
+{
+    return OwnerContext::withOwner(null, fn (): string => app(ConsentAdministration::class)->grant(
+        $property->id,
+        (string) Str::uuid7(),
+        $purposes,
+        CarbonImmutable::now()->addDay(),
+    ));
+}
 
 it('registers the signals package migrations with the application', function () {
     $provider = new SignalsServiceProvider(app());
@@ -48,10 +61,16 @@ it('resolves the default tracked property', function () {
 });
 
 it('renders the inline signal event hooks used by the package tracker', function () {
+    $this->get(route('home'))->assertSuccessful()->assertDontSee('data-signals-tracker', false);
+    $response = $this->post(route('signals.consent.show'), ['decision' => 'allow'])->assertRedirect();
+    $cookie = collect($response->headers->getCookies())->first(fn ($cookie): bool => str_starts_with($cookie->getName(), 'signals_consent_'));
+    expect($cookie)->not->toBeNull();
+    $this->withCookie($cookie->getName(), $response->getCookie($cookie->getName())->getValue());
+
     $this->get(route('home'))
         ->assertSuccessful()
         ->assertSee('data-signals-tracker', false)
-        ->assertSee('/api/v1/signals/collect/browser-event', false)
+        ->assertSee('/api/v1/signals/collect/browser-batch', false)
         ->assertSee('data-signal-submit-event="search.submitted"', false)
         ->assertSee('data-signal-event="search.nearby_requested"', false)
         ->assertSee('data-signal-event="filter.quick_selected"', false)
@@ -110,12 +129,17 @@ it('accepts signals page view ingestion for the default tracked property', funct
     $trackedProperty = TrackedProperty::query()->firstOrFail();
     expect(app('router')->has('signals.collect.pageview'))->toBeTrue();
 
-    $this->postJson('/api/v1/signals/collect/pageview', [
+    $payload = [
         'write_key' => $trackedProperty->write_key,
         'session_identifier' => 'session-test-1',
         'path' => '/majlis',
         'url' => url('/majlis'),
         'title' => 'Majlis',
+    ];
+    $this->postJson('/api/v1/signals/collect/pageview', $payload)->assertForbidden();
+    $this->postJson('/api/v1/signals/collect/pageview', [
+        ...$payload,
+        'consent_token' => grantSignalsTestConsent($trackedProperty),
     ])->assertAccepted();
 
     expect(SignalEvent::query()
@@ -210,10 +234,15 @@ it('records authoritative share outcomes when signals delivery is unavailable', 
 it('accepts signals identity ingestion for the default tracked property', function () {
     $trackedProperty = TrackedProperty::query()->firstOrFail();
 
-    $this->postJson('/api/v1/signals/collect/identify', [
+    $payload = [
         'write_key' => $trackedProperty->write_key,
         'external_id' => 'user-ext-1',
         'email' => 'signals-identify@example.test',
+    ];
+    $this->postJson('/api/v1/signals/collect/identify', $payload, ['Origin' => url('/')])->assertForbidden();
+    $this->postJson('/api/v1/signals/collect/identify', [
+        ...$payload,
+        'consent_token' => grantSignalsTestConsent($trackedProperty, ['analytics', 'identity_linkage']),
     ], ['Origin' => url('/')])->assertAccepted()
         ->assertJsonPath('status', 'ok');
 
@@ -223,10 +252,12 @@ it('accepts signals identity ingestion for the default tracked property', functi
         ->exists())->toBeTrue();
 });
 
-it('captures signals geolocation for a known session', function () {
+it('captures signals geolocation only when enabled and explicitly consented for a known session', function () {
     $trackedProperty = TrackedProperty::query()->firstOrFail();
+    $token = grantSignalsTestConsent($trackedProperty, ['analytics', 'precise_location']);
 
     $this->postJson('/api/v1/signals/collect/pageview', [
+        'consent_token' => $token,
         'write_key' => $trackedProperty->write_key,
         'session_identifier' => 'session-geo-1',
         'path' => '/majlis',
@@ -234,13 +265,19 @@ it('captures signals geolocation for a known session', function () {
         'title' => 'Majlis',
     ])->assertAccepted();
 
-    $this->postJson('/api/v1/signals/collect/geo', [
+    $geo = [
         'write_key' => $trackedProperty->write_key,
+        'consent_token' => $token,
         'session_identifier' => 'session-geo-1',
         'latitude' => 3.139,
         'longitude' => 101.6869,
         'accuracy' => 25,
-    ], ['Origin' => url('/')])->assertAccepted()
+    ];
+    $this->postJson('/api/v1/signals/collect/geo', $geo, ['Origin' => url('/')])->assertAccepted();
+    expect(SignalSession::query()->where('session_identifier', 'session-geo-1')->firstOrFail()->latitude)->toBeNull();
+
+    config()->set('signals.features.geolocation.enabled', true);
+    $this->postJson('/api/v1/signals/collect/geo', $geo, ['Origin' => url('/')])->assertAccepted()
         ->assertJsonPath('status', 'ok');
 
     $session = SignalSession::query()->where('session_identifier', 'session-geo-1')->firstOrFail();
@@ -256,6 +293,7 @@ it('accepts signed trusted server outcomes', function () {
 
     $payload = [
         'write_key' => $trackedProperty->write_key,
+        'consent_token' => grantSignalsTestConsent($trackedProperty),
         'event_name' => 'purchase.completed',
         'event_category' => 'conversion',
         'idempotency_key' => 'test-outcome-1',

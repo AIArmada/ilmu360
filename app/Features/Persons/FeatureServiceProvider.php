@@ -130,7 +130,7 @@ class FeatureServiceProvider extends FeatureModule
         $memberRegistry->registerWriter($memberDefinition);
 
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(PersonResourceDefinition::class));
-        $this->app->make(SignalSchemaRegistry::class)->register(new PersonsSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new PersonsSignalSchemaContributor, 'ilmu360.persons');
 
         parent::boot();
 

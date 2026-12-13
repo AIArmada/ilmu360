@@ -8,18 +8,11 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class FeedbackSignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'app_feedback.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'app_feedback.submitted' => ['category', 'status'],
+            'app_feedback.submitted' => ['category' => 'string', 'status' => 'string'],
         ];
     }
 }

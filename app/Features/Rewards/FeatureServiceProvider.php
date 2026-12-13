@@ -176,7 +176,7 @@ class FeatureServiceProvider extends FeatureModule
 
         Event::listen(AffiliateConversionFraudConfirmed::class, QueueConfirmedShareFraudRecheck::class);
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new RewardsSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new RewardsSignalSchemaContributor, 'ilmu360.rewards');
 
         Gate::policy(RewardAppeal::class, RewardAppealPolicy::class);
         Gate::policy(RewardAward::class, RewardAwardPolicy::class);

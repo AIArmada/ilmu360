@@ -104,7 +104,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(UserResourceDefinition::class));
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new IdentitySignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new IdentitySignalSchemaContributor, 'ilmu360.identity');
         $this->app->make(RequestExampleRegistry::class)->register(new IdentityRequestExampleContributor);
         $this->app->make(FrontendFormContractRegistry::class)->register(AccountSettingsFormContractContributor::class);
     }

@@ -8,18 +8,11 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class PersonsSignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'author.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'author.quick_created' => ['person_id', 'status', 'source'],
+            'author.quick_created' => ['person_id' => 'string', 'status' => 'string', 'surface' => 'string'],
         ];
     }
 }

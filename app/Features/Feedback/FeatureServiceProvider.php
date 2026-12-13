@@ -29,7 +29,7 @@ class FeatureServiceProvider extends FeatureModule
     {
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new FeedbackSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new FeedbackSignalSchemaContributor, 'ilmu360.feedback');
 
         Gate::policy(AppFeedback::class, AppFeedbackPolicy::class);
         Relation::morphMap(['app_feedback' => AppFeedback::class]);

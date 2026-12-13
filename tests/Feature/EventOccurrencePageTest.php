@@ -281,6 +281,35 @@ it('returns 404 for an unknown occurrence slug', function (): void {
     ]))->assertNotFound();
 });
 
+it('rejects an unreachable parent before loading registration aggregates even when its occurrence is public', function (array $attributes): void {
+    Event::query()->whereKey($this->event->getKey())->update($attributes);
+
+    $registrationTable = (new EventRegistration)->getTable();
+    $aggregateQueries = 0;
+    DB::listen(function (Illuminate\Database\Events\QueryExecuted $query) use ($registrationTable, &$aggregateQueries): void {
+        $sql = strtolower($query->sql);
+
+        if (str_contains($sql, $registrationTable) && (str_contains($sql, 'count(') || str_contains($sql, 'sum('))) {
+            $aggregateQueries++;
+        }
+    });
+
+    $this->get(route('events.occurrence', [
+        'event' => $this->event,
+        'occurrenceSlug' => PublicScheduleSlug::occurrence(
+            slug: (string) $this->occurrence->slug,
+            title: $this->occurrence->title,
+            id: (string) $this->occurrence->getKey(),
+        ),
+    ]))->assertNotFound();
+
+    expect($aggregateQueries)->toBe(0);
+})->with([
+    'private' => [['visibility' => 'private']],
+    'unpublished' => [['published_at' => null]],
+    'draft' => [['status' => 'draft']],
+]);
+
 it('returns 404 for a non-public occurrence', function (): void {
     $this->occurrence->update(['status' => 'draft']);
 

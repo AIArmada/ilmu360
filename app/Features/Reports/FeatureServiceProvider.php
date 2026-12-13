@@ -58,7 +58,7 @@ class FeatureServiceProvider extends FeatureModule
         $this->app->make(ResourceDefinitionRegistry::class)->register($this->app->make(ReportResourceDefinition::class));
         parent::boot();
 
-        $this->app->make(SignalSchemaRegistry::class)->register(new ReportsSignalSchemaContributor);
+        $this->app->make(SignalSchemaRegistry::class)->register(new ReportsSignalSchemaContributor, 'ilmu360.reports');
         $this->app->make(RequestExampleRegistry::class)->register(new ReportsRequestExampleContributor);
 
         Gate::policy(Report::class, ReportPolicy::class);

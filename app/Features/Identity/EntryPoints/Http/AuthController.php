@@ -11,6 +11,7 @@ use App\Features\Identity\Api\AccountProfile;
 use App\Features\Identity\Api\AccountSession;
 use App\Features\Identity\EntryPoints\Http\Data\AuthTokenData;
 use App\Features\Identity\EntryPoints\Http\Data\AuthTokenResponseData;
+use App\Platform\Telemetry\UpdateMobileTelemetryConsentAction;
 use App\Shared\Api\MessageResponseData;
 use App\Shared\Auth\AccountDirectory;
 use Dedoc\Scramble\Attributes\BodyParameter;
@@ -134,16 +135,21 @@ class AuthController extends Controller
     #[Group('Authentication', 'Bearer-token issuance, password recovery, and verification endpoints for API clients.')]
     #[Endpoint(
         title: 'Revoke the current bearer token',
-        description: 'Revokes the current Sanctum bearer token without affecting other device sessions.',
+        description: 'Revokes the current Sanctum bearer token without affecting other device sessions. The native analytics grant for the current bearer session is withdrawn before token revocation. Native clients must revoke their local SDK before logout.',
     )]
     #[Response(status: 200, description: 'Successful logout response.', type: MessageResponseData::class)]
-    public function logout(Request $request, RevokeCurrentApiTokenAction $revokeCurrentApiTokenAction): JsonResponse
-    {
+    public function logout(
+        Request $request,
+        RevokeCurrentApiTokenAction $revokeCurrentApiTokenAction,
+        UpdateMobileTelemetryConsentAction $consent,
+    ): JsonResponse {
         $user = $request->user();
 
         abort_unless($user instanceof Authenticatable, 403);
 
-        $revokeCurrentApiTokenAction->handle($user);
+        $consent->withdrawForLogout($request, function () use ($revokeCurrentApiTokenAction, $user): void {
+            $revokeCurrentApiTokenAction->handle($user);
+        });
 
         return response()->json([
             'message' => 'API token revoked successfully.',

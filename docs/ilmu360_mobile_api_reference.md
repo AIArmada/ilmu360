@@ -484,7 +484,6 @@ Interactive API docs are available on the API host under `/docs`, with the gener
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/manifest` | Optional | Top-level flow manifest and endpoint discovery |
-| `GET` | `/forms/mobile-telemetry` | Optional | Native mobile telemetry contract for real iOS/iPadOS/Android apps |
 | `GET` | `/forms/submit-event` | Optional | Submit-event schema, defaults, and validation metadata |
 | `GET` | `/forms/contributions/institutions` | Optional | Institution contribution contract |
 | `GET` | `/forms/contributions/persons` | Optional | Person contribution contract |
@@ -537,7 +536,7 @@ Notes:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/mobile/telemetry/events` | Record batched UI telemetry from real iOS, iPadOS, or Android app sessions |
+| `POST` | `/mobile/telemetry/consent` | Establish or withdraw explicit analytics consent for the Signals SDK |
 | `POST` | `/submit-event` | Submit the public/authenticated event form, including cover/poster/gallery uploads |
 | `POST` | `/share/track` | Record a guest or authenticated outbound share action for analytics |
 | `GET` | `/share/analytics` | Fetch the authenticated Dakwah dashboard for mobile clients |
@@ -580,105 +579,18 @@ Authorization note:
 
 ### Native mobile telemetry
 
-Use this dedicated endpoint when the user is inside the real iOS, iPadOS, or Android app and you need to record UI behavior such as screen views, button taps, drawer opens, tab changes, or deep-link entrypoints.
+Use Commerce Signals' native TypeScript SDK at the exact commit pinned in `.github/commerce-revision`, using its Expo adapter for React Native. Browser sessions use the Commerce browser tracker.
 
-**Do not use this endpoint for mobile web browsing.** Web page views and browser-side UI interactions should keep using the web tracker that posts to the shared browser telemetry surface.
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/mobile/telemetry/consent` | Host-authorized analytics consent |
+| POST | `/signals/collect/browser-batch` | Commerce durable event collection |
 
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/forms/mobile-telemetry` | Optional bearer | Returns the native telemetry contract, helper field metadata, and required headers |
-| `POST` | `/mobile/telemetry/events` | Optional bearer | Accepts batched telemetry events from real native app sessions |
+After explicit user choice, send `{"decision":"allow"}` or `{"decision":"deny"}` with `X-Ilmu360-Client-Origin: iosapp`, `ipadosapp` or `androidapp`. Store the opaque consent handle securely and send it in `X-Signals-Consent-Handle` when renewing or withdrawing guest consent. Authenticated consent is resolved by its bearer session. For an authenticated session, send the current Sanctum bearer token; consent handles cannot be reused across guest and authenticated contexts or between bearer sessions. Never log consent tokens or persist them inside event queues.
 
-Required request header:
+Use the returned `batch_endpoint`, `write_key`, `consent_token`, `consent_revision` and `expires_at`. Resolve the endpoint against the configured HTTPS API origin; the tracked property must permit that origin. Supply locally generated anonymous and session identifiers to `createExpoSignals`. Enable SQLCipher in the native build. Use SDK screen, launch, install, deepLink, network and track methods rather than a separate transport. Batch acceptance returns per-event durable receipts; a pending receipt is not a processed analytics event.
 
-```http
-X-Ilmu360-Client-Origin: iosapp | ipadosapp | androidapp
-```
-
-Optional request headers:
-
-- `X-Ilmu360-Client-Name`
-- `X-Ilmu360-Client-Version`
-- `X-Ilmu360-Client-Build`
-
-Anonymous/native identity rules:
-
-- Bearer auth is optional.
-- If the request is authenticated, the API attaches the current user automatically.
-- If the request is anonymous, send at least one of:
-  - `anonymous_id`
-  - `session_identifier`
-
-Recommended client behavior:
-
-1. Use a stable install/device identifier for `anonymous_id`.
-2. Use an app-session identifier for `session_identifier`.
-3. Batch up to 50 events per request.
-4. Send `screen_name`, `component`, and `action` inside each event when available.
-5. Keep using the web tracker for browser sessions, even on phones or tablets.
-
-Canonical request shape:
-
-```json
-{
-  "anonymous_id": "ios-installation-123",
-  "session_identifier": "ios-session-2026-04-22T10:00:00Z",
-  "session_started_at": "2026-04-22T10:00:00Z",
-  "events": [
-    {
-      "event_name": "screen.viewed",
-      "event_category": "navigation",
-      "occurred_at": "2026-04-22T10:00:05Z",
-      "path": "/home",
-      "screen_name": "home",
-      "properties": {
-        "entrypoint": "push_notification"
-      }
-    },
-    {
-      "event_name": "ui.clicked",
-      "event_category": "engagement",
-      "occurred_at": "2026-04-22T10:00:18Z",
-      "path": "/events/weekly-kuliah",
-      "screen_name": "event_detail",
-      "component": "register_button",
-      "action": "tap"
-    }
-  ]
-}
-```
-
-Response shape:
-
-```json
-{
-  "message": "Mobile telemetry accepted.",
-  "data": {
-    "received_events": 2,
-    "recorded_events": 2,
-    "dropped_events": 0,
-    "authenticated": false,
-    "client": {
-      "client_origin": "ios",
-      "client_family": "mobile",
-      "client_transport": "api",
-      "client_name": "ilmu360° iOS",
-      "client_version": "1.2.3",
-      "client_build": "456"
-    }
-  },
-  "meta": {
-    "request_id": "uuid"
-  }
-}
-```
-
-Notes:
-
-- The API returns `202 Accepted` when the batch is accepted for processing.
-- `recorded_events` may be lower than `received_events` if the analytics backend drops one or more events after acceptance.
-- Client metadata is normalized into analytics properties as `client_origin`, `client_family`, `client_transport`, `client_name`, `client_version`, and `client_build`.
-- This route is intentionally app-specific so analytics can distinguish real native usage from browser traffic.
+Analytics consent does not grant identity linkage. Before logout or account switching, revoke the SDK locally, withdraw the prior server grant using its handle, discard the handle and rotate identifiers. For authenticated logout, `POST /auth/logout` withdraws the current bearer session grant before revoking the bearer, even without a consent handle. A guest must withdraw the guest grant before authenticating. Establish a new grant only after an explicit authorized consent choice. Do not silently link an authenticated account or reuse a previous account's identifiers.
 
 ### GitHub issue reporting workflow
 

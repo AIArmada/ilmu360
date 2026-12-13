@@ -43,8 +43,28 @@ final class SignalsDocsExtension extends OperationExtension
         ],
     ];
 
+    private const array NAMED_OPERATIONS = [
+        'signals.collect.browser-batch' => 'Accept consented browser and native SDK events with durable per-event receipts',
+        'signals.collect.server-batch' => 'Accept signed trusted events with per-event receipts',
+        'signals.analytics.query' => 'Run an authorized bounded analytics query',
+        'signals.analytics.schedules.index' => 'List authorized report schedules',
+        'signals.analytics.schedules.create' => 'Create a report schedule',
+        'signals.analytics.schedules.delete' => 'Delete an authorized report schedule',
+        'signals.analytics.exports.index' => 'List authorized report exports',
+        'signals.analytics.exports.create' => 'Request an asynchronous report export',
+        'signals.analytics.exports.status' => 'Get the status of an authorized report export',
+        'signals.analytics.exports.download' => 'Download an authorized ready report export',
+    ];
+
     public function handle(Operation $operation, RouteInfo $routeInfo): void
     {
+        $name = $routeInfo->route->getName();
+        $summary = self::NAMED_OPERATIONS[$name ?? ''] ?? null;
+
+        if ($summary !== null && blank($operation->summary)) {
+            $operation->summary($summary);
+        }
+
         $uri = $routeInfo->route->uri();
 
         foreach (self::OPERATIONS as $suffix => $docs) {

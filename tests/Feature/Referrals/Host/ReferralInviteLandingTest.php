@@ -15,6 +15,7 @@ use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use App\Features\ShareTracking\Services\AffiliatesShareTrackingService;
 use App\Models\User;
 use Illuminate\Support\Str;
+use Tests\Support\SignalsConsentFixture;
 
 /** @return array{ReferralInvite, string} */
 function createLandingInvite(User $referrer, ?string $contact = null): array
@@ -56,6 +57,8 @@ it('stashes a guest invite token for sign-in and keeps share capture active on t
 });
 
 it('accepts a landing invite with the authenticated user email before phone and records a signal', function (): void {
+    SignalsConsentFixture::grant();
+
     $referrer = User::factory()->create();
     $invitee = User::factory()->create();
     [$invite, $token] = createLandingInvite($referrer, (string) $invitee->email);

@@ -296,7 +296,6 @@ Passport              → OAuth routes for token issuance
 | GET | `/api/v1/manifest` | `api.client.manifest` | ManifestController@manifest | — |
 | GET | `/api/v1/documentation` | `api.client.documentation.index` | DocumentationController@index | — |
 | GET | `/api/v1/documentation/{documentId}` | `api.client.documentation.show` | DocumentationController@show | — |
-| GET | `/api/v1/forms/mobile-telemetry` | `api.client.forms.mobile-telemetry` | ManifestController@mobileTelemetry | — |
 | GET | `/api/v1/forms/submit-event` | `api.client.forms.submit-event` | ManifestController@submitEvent | — |
 | GET | `/api/v1/forms/contributions/institutions` | `api.client.forms.contributions.institutions` | ManifestController@submitInstitution | — |
 | GET | `/api/v1/forms/contributions/speakers` | `api.client.forms.contributions.speakers` | ManifestController@submitSpeaker | — |
@@ -316,7 +315,8 @@ Passport              → OAuth routes for token issuance
 | GET | `/api/v1/search` | `api.client.search.index` | SearchController@search | — |
 | GET | `/api/v1/share/payload` | `api.client.share.payload` | ShareController@payload | throttle:share-tracking |
 | POST | `/api/v1/share/track` | `api.client.share.track` | ShareController@track | throttle:30,1 |
-| POST | `/api/v1/mobile/telemetry/events` | `api.client.mobile-telemetry.store` | MobileTelemetryController@store | throttle:mobile-telemetry |
+| POST | `/api/v1/mobile/telemetry/consent` | `api.client.mobile-telemetry.consent` | MobileTelemetryController@updateConsent | Host consent route throttle |
+| POST | `/api/v1/signals/collect/browser-batch` | `signals.collect.browser-batch` | Commerce Signals batch collector | Commerce Signals rate limits |
 | GET | `/api/v1/institutions` | `api.client.institutions.index` | SearchController@institutions | — |
 | GET | `/api/v1/institutions/near` | `api.client.institutions.near` | SearchController@institutionsNear | — |
 | GET | `/api/v1/institutions/{institutionKey}` | `api.client.institutions.show` | SearchController@showInstitution | — |

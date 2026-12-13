@@ -54,14 +54,6 @@ class FrontendFormContractService
     /**
      * @return array<string, mixed>
      */
-    public function mobileTelemetry(): array
-    {
-        return $this->registry->contract(FrontendFormContractKey::MOBILE_TELEMETRY);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     public function membershipApplication(BackedEnum $subjectType): array
     {
         return $this->registry->contract(FrontendFormContractKey::MEMBERSHIP_APPLICATION, [

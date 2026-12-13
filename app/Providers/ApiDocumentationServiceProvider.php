@@ -23,7 +23,6 @@ use App\Platform\ApiDocumentation\EntryPoints\Http\DocsIndexController;
 use App\Platform\ApiDocumentation\EntryPoints\Http\DocsJsonController;
 use App\Platform\ApiDocumentation\EntryPoints\Http\DocsSectionController;
 use App\Platform\ApiDocumentation\EntryPoints\Http\DocsUiController;
-use App\Platform\Telemetry\EntryPoints\ApiDocumentation\MobileTelemetrySchemasContributor;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -47,7 +46,6 @@ class ApiDocumentationServiceProvider extends ServiceProvider
             $registry->register($this->app->make(ReportsSchemasContributor::class));
             $registry->register($this->app->make(GitHubIssuesSchemasContributor::class));
             $registry->register($this->app->make(MembershipSchemasContributor::class));
-            $registry->register($this->app->make(MobileTelemetrySchemasContributor::class));
             $registry->register($this->app->make(GlobalDocumentMetadataContributor::class));
             $registry->register($this->app->make(PublishedContractSchemasContributor::class));
 

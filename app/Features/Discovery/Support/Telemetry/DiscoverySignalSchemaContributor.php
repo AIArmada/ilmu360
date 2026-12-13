@@ -8,19 +8,12 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class DiscoverySignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'search.') || str_starts_with($event, 'listing.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'search.executed' => ['interaction_type', 'surface', 'query', 'filter_keys', 'filters', 'result_count', 'saved_search_id'],
-            'listing.filtered' => ['interaction_type', 'surface', 'filter_keys', 'filters', 'result_count', 'saved_search_id'],
+            'search.executed' => ['interaction_type' => 'string', 'surface' => 'string', 'query' => 'string', 'filter_keys' => 'array', 'filters' => 'object', 'result_count' => 'integer', 'saved_search_id' => 'string'],
+            'listing.filtered' => ['interaction_type' => 'string', 'surface' => 'string', 'filter_keys' => 'array', 'filters' => 'object', 'result_count' => 'integer', 'saved_search_id' => 'string'],
         ];
     }
 }

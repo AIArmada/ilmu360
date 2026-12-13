@@ -105,7 +105,7 @@ class ReferenceAuthorFormSchema
                 properties: [
                     'person_id' => $person->id,
                     'status' => (string) $person->status,
-                    'source' => 'reference_author_picker',
+                    'surface' => 'reference_author_picker',
                 ],
                 request: $signalRequest,
             );

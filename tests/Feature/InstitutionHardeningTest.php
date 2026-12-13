@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Tests\Support\SignalsConsentFixture;
 
 it('defaults new institutions to pending with an enum cast', function (): void {
     $institution = Institution::factory()->create(['status' => InstitutionStatus::Pending]);
@@ -236,6 +237,8 @@ it('emits no facilities signal when the save rolls back', function (): void {
 });
 
 it('emits the facilities signal only after the enclosing transaction commits', function (): void {
+    SignalsConsentFixture::grant();
+
     $actor = User::factory()->create();
     $institution = Institution::factory()->create(['facilities' => ['parking' => true]]);
 

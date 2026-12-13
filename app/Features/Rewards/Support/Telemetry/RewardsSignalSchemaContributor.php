@@ -8,18 +8,11 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class RewardsSignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'rewards.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'rewards.program_enrolled' => ['program_id', 'program_family', 'enrollment_id', 'surface'],
+            'rewards.program_enrolled' => ['program_id' => 'string', 'program_family' => 'string', 'enrollment_id' => 'string', 'surface' => 'string'],
         ];
     }
 }

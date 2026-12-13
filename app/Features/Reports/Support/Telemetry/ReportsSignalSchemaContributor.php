@@ -8,18 +8,11 @@ use App\Platform\Telemetry\Contracts\SignalSchemaContributor;
 
 final class ReportsSignalSchemaContributor implements SignalSchemaContributor
 {
-    public function supports(string $event): bool
-    {
-        return str_starts_with($event, 'report.');
-    }
-
-    /**
-     * @return array<string, list<string>>
-     */
+    /** @return array<string, array<string, string>> */
     public function schemas(): array
     {
         return [
-            'report.submitted' => ['report_id', 'entity_type', 'entity_id', 'category', 'status'],
+            'report.submitted' => ['report_id' => 'string', 'entity_type' => 'string', 'entity_id' => 'string', 'category' => 'string', 'status' => 'string'],
         ];
     }
 }

@@ -21,7 +21,7 @@ final readonly class ProductSignalsDashboardCacheStore implements ProductSignals
     public function rememberDashboard(string $timezone, string $locale, Closure $resolver): array
     {
         return Cache::remember(
-            'filament.product-signals.dashboard:'.$timezone.':'.$locale,
+            'filament.product-signals.global-dashboard:'.$timezone.':'.$locale,
             self::CACHE_TTL_SECONDS,
             $resolver,
         );
