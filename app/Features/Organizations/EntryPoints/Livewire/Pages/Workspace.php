@@ -30,6 +30,7 @@ use App\Platform\Location\Api\AddressCatalog;
 use App\Platform\Ui\InteractsWithToasts;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -795,6 +796,7 @@ final class Workspace extends Component
     {
         abort_unless(Str::isUuid($memberId), 404);
 
+        /** @var Model $member */
         $member = $organization->members()->whereKey($memberId)->firstOrFail();
 
         abort_unless($member instanceof User, 404);
