@@ -139,6 +139,7 @@ use Spatie\ModelStates\HasStates;
  * @property-read EventChangeAnnouncement|null $latestPublishedChangeAnnouncement
  * @property-read EventChangeAnnouncement|null $latestPublishedReplacementAnnouncement
  * @property-read string|null $reference_study_subtitle
+ * @property-read Collection<int, Language> $languages
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventKeyPerson> $keyPeople
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventInvolvement> $involvements
  * @property-read \Illuminate\Database\Eloquent\Collection<int, EventOccurrence> $occurrences

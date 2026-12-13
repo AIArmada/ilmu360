@@ -627,10 +627,7 @@ class Show extends Component
                 ->values();
         }
 
-        // The public languages property always resolves to catalog Language
-        // models (code/name/native) via the Event attribute override.
         $codes = $this->event->languages
-            ->filter(fn (mixed $language): bool => $language instanceof Language)
             ->map(fn (Language $language): ?string => $language->code)
             ->filter(fn (mixed $code): bool => is_string($code) && $code !== '')
             ->unique()
