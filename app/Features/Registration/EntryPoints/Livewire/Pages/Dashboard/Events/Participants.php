@@ -135,7 +135,6 @@ final class Participants extends Component
     public function selectVisibleParticipants(): void
     {
         $visibleIds = collect($this->participantPage()->items())
-            ->filter(fn (mixed $participant): bool => $participant instanceof EventRegistrationParticipant)
             ->map(fn (EventRegistrationParticipant $participant): string => (string) $participant->getKey())
             ->all();
 

@@ -27,7 +27,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use RuntimeException;
 
 final readonly class MembershipInvitationsService implements MembershipInvitations
 {
@@ -131,10 +130,6 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
 
         $invitation = MemberInvitation::query()->globalOnly()->findOrFail($invitationId);
 
-        if (! $invitation instanceof MemberInvitation) {
-            throw new RuntimeException('The member invitation model must extend the package invitation.');
-        }
-
         try {
             OwnerContext::withOwner(null, fn () => $this->acceptInvitation->handle(
                 $invitation,
@@ -155,10 +150,6 @@ final readonly class MembershipInvitationsService implements MembershipInvitatio
         }
 
         $invitation = MemberInvitation::query()->globalOnly()->findOrFail($invitationId);
-
-        if (! $invitation instanceof MemberInvitation) {
-            throw new RuntimeException('The member invitation model must extend the package invitation.');
-        }
 
         $actor = User::query()->findOrFail($actorId);
         $subjectType = $invitation->subject_type;

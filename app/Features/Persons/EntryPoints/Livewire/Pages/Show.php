@@ -464,7 +464,7 @@ class Show extends Component
             default => [null, null],
         };
 
-        if ($from === null || $to === null) {
+        if ($from === null) {
             return null;
         }
 
