@@ -5,6 +5,7 @@ declare(strict_types=1);
 use AIArmada\Signals\Features\Ingestion\Models\SignalConsent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalEvent;
 use AIArmada\Signals\Features\Ingestion\Models\SignalInbox;
+use App\Features\Identity\Api\AccountSettingsStore;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
@@ -135,4 +136,25 @@ it('does not create a consent record when an unconsented bearer logs out', funct
     $this->withToken($token->plainTextToken)->postJson(route('api.auth.logout'))->assertOk();
 
     expect(SignalConsent::query()->count())->toBe($before);
+});
+
+it('withdraws only the revoked bearer grant and all remaining grants on bulk revocation', function (): void {
+    $user = User::factory()->create();
+    $first = $user->createToken('First device');
+    $second = $user->createToken('Second device');
+    $url = '/api/v1/mobile/telemetry/consent';
+
+    $this->withHeader('X-Ilmu360-Client-Origin', 'iosapp')->withToken($first->plainTextToken)
+        ->postJson($url, ['decision' => 'allow'])->assertOk();
+    Auth::forgetGuards();
+    $this->withToken($second->plainTextToken)->postJson($url, ['decision' => 'allow'])->assertOk();
+
+    $store = app(AccountSettingsStore::class);
+    expect($store->revokeToken((string) $user->getKey(), $first->accessToken->getKey()))->toBeTrue()
+        ->and(SignalConsent::query()->where('status', 'withdrawn')->count())->toBe(1)
+        ->and(SignalConsent::query()->where('status', 'granted')->count())->toBe(1);
+
+    $store->revokeAllTokens((string) $user->getKey());
+    expect(SignalConsent::query()->where('status', 'granted')->count())->toBe(0)
+        ->and(SignalConsent::query()->where('status', 'withdrawn')->count())->toBe(2);
 });

@@ -11,7 +11,6 @@ use AIArmada\Signals\Features\Ingestion\Api\ConsentAdministration;
 use AIArmada\Signals\Features\Ingestion\Api\ConsentRead;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -80,24 +79,22 @@ final readonly class UpdateMobileTelemetryConsentAction
         });
     }
 
-    /** @param Closure(): void $revokeToken */
-    public function withdrawForLogout(Request $request, Closure $revokeToken): void
+    public function withdrawForRevokedToken(string $tokenHash): void
     {
-        DB::transaction(function () use ($request, $revokeToken): void {
-            if ($request->bearerToken() !== null) {
-                $subject = $this->authenticatedSubject($this->authorizationContext($request));
+        $subject = $this->authenticatedSubject($this->bearerContext($tokenHash));
 
-                OwnerContext::withOwner(null, function () use ($subject): void {
-                    $property = $this->properties->resolve();
+        OwnerContext::withOwner(null, function () use ($subject): void {
+            $property = $this->properties->resolve();
 
-                    if ($property instanceof BrowserProperty) {
-                        $this->consent->withdraw($property->id, $subject);
-                    }
-                });
+            if ($property instanceof BrowserProperty) {
+                $this->consent->withdraw($property->id, $subject);
             }
-
-            $revokeToken();
         });
+    }
+
+    private function bearerContext(string $tokenHash): string
+    {
+        return hash('sha256', 'mobile-signals-bearer:'.$tokenHash);
     }
 
     private function authenticatedSubject(string $context): string
@@ -126,7 +123,7 @@ final readonly class UpdateMobileTelemetryConsentAction
         $secret = str_contains($bearer, '|') ? substr($bearer, strpos($bearer, '|') + 1) : $bearer;
         abort_unless(hash_equals((string) $locked->token, hash('sha256', $secret)), 401);
 
-        return hash('sha256', 'mobile-signals-bearer:'.$locked->token);
+        return $this->bearerContext((string) $locked->token);
     }
 
     private function subject(string $propertyId, string $context, string $handle): string

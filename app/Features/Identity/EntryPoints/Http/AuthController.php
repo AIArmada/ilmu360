@@ -11,7 +11,6 @@ use App\Features\Identity\Api\AccountProfile;
 use App\Features\Identity\Api\AccountSession;
 use App\Features\Identity\EntryPoints\Http\Data\AuthTokenData;
 use App\Features\Identity\EntryPoints\Http\Data\AuthTokenResponseData;
-use App\Platform\Telemetry\UpdateMobileTelemetryConsentAction;
 use App\Shared\Api\MessageResponseData;
 use App\Shared\Auth\AccountDirectory;
 use Dedoc\Scramble\Attributes\BodyParameter;
@@ -141,15 +140,12 @@ class AuthController extends Controller
     public function logout(
         Request $request,
         RevokeCurrentApiTokenAction $revokeCurrentApiTokenAction,
-        UpdateMobileTelemetryConsentAction $consent,
     ): JsonResponse {
         $user = $request->user();
 
         abort_unless($user instanceof Authenticatable, 403);
 
-        $consent->withdrawForLogout($request, function () use ($revokeCurrentApiTokenAction, $user): void {
-            $revokeCurrentApiTokenAction->handle($user);
-        });
+        $revokeCurrentApiTokenAction->handle($user);
 
         return response()->json([
             'message' => 'API token revoked successfully.',
