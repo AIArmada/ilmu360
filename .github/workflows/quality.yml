@@ -565,6 +565,7 @@ jobs:
           --health-timeout 2s
           --health-retries 15
     env:
+      ADDRESSING_SPATIAL_POSTGIS: 'true'
       ILMU360_TEST_REDIS: '1'
       REDIS_CLIENT: phpredis
       REDIS_HOST: 127.0.0.1
@@ -586,6 +587,14 @@ jobs:
         env:
           POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: bash .github/scripts/verify-postgres-tests.sh
+
+      - name: Install PostgreSQL 19 PostGIS in the disposable service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -u root "$POSTGRES_CONTAINER" sh -ec 'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-19-postgis-3'
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_test -c 'CREATE EXTENSION IF NOT EXISTS postgis'
+          docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d ilmu360_test -c 'SELECT postgis_lib_version()'
 
       - name: Provision PostgreSQL 19 isolated fixture binaries
         if: >-
@@ -635,6 +644,8 @@ jobs:
         run: |
           docker exec "$POSTGRES_CONTAINER" createdb -U postgres extraction_schema_test
           DB_DATABASE=extraction_schema_test php artisan migrate:fresh --force --no-interaction
+          test "$(docker exec "$POSTGRES_CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d extraction_schema_test -Atqc "SELECT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'addresses'::regclass AND attname = 'location' AND NOT attisdropped AND attgenerated = 's' AND atttypid = 'geography'::regtype AND postgis_typmod_type(atttypmod) = 'Point' AND postgis_typmod_srid(atttypmod) = 4326)")" = t
+          echo 'Verified generated PostGIS geography(Point,4326) address location'
           owner_role=$(DB_DATABASE=extraction_schema_test php <<'PHP'
           <?php require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap(); echo \AIArmada\Membership\Enums\MemberRole::Owner->spatieRoleName();
           PHP
