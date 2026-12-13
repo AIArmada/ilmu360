@@ -871,32 +871,6 @@ jobs:
           extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd, redis
           install-licensed-packages: 'true'
 
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: npm
-
-      - name: Build browser assets
-        run: |
-          npm ci
-          npm run build
-
-      - name: Cache Playwright browsers
-        id: playwright-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
-
-      - name: Install Playwright Chromium and system dependencies
-        run: |
-          if [[ "${{ steps.playwright-cache.outputs.cache-hit }}" == "true" ]]; then
-            npx playwright install-deps chromium
-          else
-            npx playwright install --with-deps chromium
-          fi
-
       - name: Discover the complete test inventory
         run: vendor/bin/dune tests:discover "$RUNNER_TEMP/dune-discovery"
 
@@ -906,10 +880,54 @@ jobs:
           path: ${{ runner.temp }}/dune-discovery
           if-no-files-found: error
 
+  dune-frontend:
+    name: Build test frontend assets
+    needs: [changes, dependencies]
+    if: >-
+      always() && needs.changes.result == 'success' && (needs.dependencies.result == 'success' || needs.dependencies.result == 'skipped')
+      && (needs.changes.outputs.tests == 'true' || github.event_name == 'workflow_dispatch')
+      && needs.changes.outputs.full-suite == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP and Composer
+        uses: ./.github/actions/setup-php-composer
+        with:
+          composer-auth: ${{ secrets.COMPOSER_AUTH }}
+          github-token: ${{ github.token }}
+          run-scripts: 'false'
+          extensions: mbstring, dom, fileinfo, intl, pcntl, pdo_pgsql, pgsql, gd
+          install-licensed-packages: 'true'
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install browser test dependencies
+        run: npm ci
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dune-frontend-assets
+          path: public/build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dune-frontend-assets
+          path: public/build
+          if-no-files-found: error
+
   tests:
     name: Dune test shard ${{ matrix.shard }}/12
-    needs: [changes, dependencies, dune-discovery]
-    if: always() && !cancelled() && needs.dune-discovery.result == 'success'
+    needs: [changes, dependencies, dune-discovery, dune-frontend]
+    if: always() && !cancelled() && needs.dune-discovery.result == 'success' && needs.dune-frontend.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     services:
@@ -1033,6 +1051,7 @@ jobs:
       - name: Execute strict Dune shard
         env:
           DUNE_TEST_PROCESSES: '1'
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
         run: vendor/bin/dune tests:shard "$RUNNER_TEMP/dune-discovery" "${{ matrix.shard }}/12" "$RUNNER_TEMP/dune-shard"
 
       - uses: actions/upload-artifact@v7
@@ -1235,7 +1254,7 @@ jobs:
         run: vendor/bin/dune tests:reconcile "$RUNNER_TEMP/dune-discovery" "$RUNNER_TEMP"/dune-shards/dune-test-shard-*
   quality:
     name: Quality
-    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, dune-discovery, tests, dune-reconcile, database-seeder, browser]
+    needs: [changes, workflow-lint, dependencies, rector, pint, commerce-contracts, phpstan, commerce-contract-tests, dune-discovery, dune-frontend, tests, dune-reconcile, database-seeder, browser]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

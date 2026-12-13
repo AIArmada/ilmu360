@@ -603,3 +603,5 @@ Run `vendor/bin/dune rules`, inventory, doctor, diagnose. Dev-only; confirmed vi
 Use the `dune-development` no-comments review before handing off source changes.
 
 <!-- dune:guidelines:end -->
+
+For development dependency updates, run `composer sync:dev` after Composer resolves dependencies. This republishes Boost resources, synchronizes Dune and checks its installation. Production-only Composer updates do not execute development tooling.

@@ -147,9 +147,6 @@
             "Composer\\Config::disableProcessTimeout",
             "@php vendor/bin/dune tests"
         ],
-        "test:drivers": [
-            "./pest --compact --group=real-driver"
-        ],
         "tunnel": [
             "Composer\\Config::disableProcessTimeout",
             "./scripts/dev-tunnel.sh"
@@ -164,9 +161,7 @@
             "@php artisan filament:upgrade"
         ],
         "post-update-cmd": [
-            "@php artisan vendor:publish --tag=laravel-assets --ansi --force",
-            "@php artisan boost:update --ansi",
-            "@php vendor/bin/dune sync"
+            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
         ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
@@ -177,6 +172,11 @@
         ],
         "pre-package-uninstall": [
             "Illuminate\\Foundation\\ComposerScripts::prePackageUninstall"
+        ],
+        "sync:dev": [
+            "@php artisan boost:update --ansi",
+            "@php vendor/bin/dune sync",
+            "@php vendor/bin/dune doctor"
         ]
     },
     "extra": {
