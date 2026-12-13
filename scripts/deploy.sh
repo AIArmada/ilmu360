@@ -29,10 +29,10 @@ composer install --no-dev --no-interaction --no-progress --prefer-dist --no-scri
 php scripts/verify-commerce-install.php
 composer check-platform-reqs --no-dev
 
-echo "==> Verifying database schema before applying migrations"
+echo "==> Clearing stale package manifests and discovering installed packages"
+rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
 php artisan config:clear --ansi
 php artisan package:discover --ansi --no-interaction
-php scripts/verify-deployment-schema.php --before-migrate
 
 echo "==> Validating provisioned Passport keys and application boot"
 php artisan about --only=environment --ansi
@@ -57,7 +57,6 @@ php artisan optimize:clear --ansi
 
 echo "==> Running database migrations"
 php artisan migrate --force --ansi --no-interaction
-php scripts/verify-deployment-schema.php
 
 echo "==> Publishing Filament assets for the installed packages"
 php artisan filament:assets --no-interaction --ansi

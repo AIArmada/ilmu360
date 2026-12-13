@@ -2,13 +2,15 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
-COMMERCE_DIR=$(CDPATH= cd -- "$ROOT/../commerce" && pwd -P)
-REVISION=$(cat "$ROOT/.github/commerce-revision")
 
 fail() {
     printf '%s\n' "$1" >&2
     exit 1
 }
+
+[ -d "$ROOT/../commerce" ] || fail "Commerce sibling directory is missing."
+COMMERCE_DIR=$(CDPATH= cd -- "$ROOT/../commerce" && pwd -P)
+REVISION=$(cat "$ROOT/.github/commerce-revision")
 
 case "$REVISION" in
     *[!0-9a-f]*|'') fail "Invalid Commerce revision pin." ;;
