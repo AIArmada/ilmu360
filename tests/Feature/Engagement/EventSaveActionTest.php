@@ -22,7 +22,9 @@ use App\Models\User;
 use App\Shared\Auth\AccountActor;
 use App\Shared\ShareTracking\ShareRequestContext;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -206,4 +208,28 @@ it('records and reverses the bookmark through the engagement share outcomes cont
         ->and($reversed['bookmarkId'])->toBe((string) $saved->bookmark?->getKey())
         ->and($reversed['reason'])->toBe('save_removed')
         ->and($reversed['actor']?->actorId())->toBe((string) $user->getKey());
+});
+
+it('locks the event row before writing the bookmark', function (): void {
+    $user = User::factory()->create();
+    $event = Event::factory()->create([
+        'status' => 'approved',
+        'visibility' => 'public',
+        'published_at' => now(),
+        'starts_at' => now()->addDay(),
+    ]);
+    $queries = [];
+
+    DB::listen(static function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    app(SaveEventAction::class)->handle($event, $user);
+
+    $lockIndex = collect($queries)->search(static fn (string $sql): bool => str_contains($sql, '"events"') && str_contains($sql, 'for update'));
+    $bookmarkIndex = collect($queries)->search(static fn (string $sql): bool => str_contains($sql, 'insert into') && str_contains($sql, 'bookmarks'));
+
+    expect($lockIndex)->not->toBeFalse()
+        ->and($bookmarkIndex)->not->toBeFalse()
+        ->and($lockIndex)->toBeLessThan($bookmarkIndex);
 });

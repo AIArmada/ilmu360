@@ -8,6 +8,7 @@ use AIArmada\Events\Features\Catalog\Actions\CreateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Actions\UpdateEventOccurrenceAction;
 use AIArmada\Events\Features\Catalog\Models\Event;
 use AIArmada\Events\Features\Catalog\Models\EventOccurrence;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 /**
@@ -31,7 +32,11 @@ final readonly class SaveOccurrenceAction
     public function handle(Event $event, array $attributes, ?string $occurrenceId = null): EventOccurrence
     {
         if ($occurrenceId === null) {
-            return $this->createOccurrence->handle($event, $attributes);
+            return DB::transaction(function () use ($event, $attributes): EventOccurrence {
+                $event->newQuery()->whereKey($event->getKey())->lockForUpdate()->firstOrFail();
+
+                return $this->createOccurrence->handle($event, $attributes);
+            });
         }
 
         $occurrence = $event->occurrences()

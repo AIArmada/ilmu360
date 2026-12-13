@@ -348,3 +348,32 @@ it('rejects event deletion when a dependent is inserted behind the cleanup curso
         ->and(EventSubmission::query()->whereKey($firstId)->exists())->toBeTrue()
         ->and(EventSubmission::query()->whereKey($lateId)->exists())->toBeFalse();
 });
+
+it('rejects event deletion when a dependent appears after the cascade sweep', function (): void {
+    $event = Event::factory()->create();
+    $user = User::factory()->create();
+    $registration = Registration::factory()->forRegistrant($user)->create(['event_id' => $event->getKey()]);
+    $inserted = false;
+
+    Registration::deleting(static function () use ($event, $user, &$inserted): void {
+        if ($inserted) {
+            return;
+        }
+
+        $inserted = true;
+
+        Bookmark::factory()->create([
+            'status' => 'active',
+            'bookmarker_type' => $user->getMorphClass(),
+            'bookmarker_id' => $user->getKey(),
+            'bookmarkable_type' => $event->getMorphClass(),
+            'bookmarkable_id' => $event->getKey(),
+        ]);
+    });
+
+    expect(fn () => $event->delete())
+        ->toThrow(RuntimeException::class, 'Event dependents remained after deletion cascade.')
+        ->and(Event::query()->whereKey($event->getKey())->exists())->toBeTrue()
+        ->and(Registration::query()->whereKey($registration->getKey())->exists())->toBeTrue()
+        ->and(Bookmark::query()->where('bookmarkable_id', $event->getKey())->exists())->toBeFalse();
+});

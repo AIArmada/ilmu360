@@ -9,6 +9,7 @@ use AIArmada\Engagement\Contracts\Respondable;
 use AIArmada\Engagement\Features\Counters\Actions\UpdateEngagementCountersAction;
 use AIArmada\Engagement\Features\Interactions\Actions\ManageInteractionsAction;
 use AIArmada\Engagement\Features\Interactions\Models\Response;
+use AIArmada\Events\Platform\EventWriteGuard;
 use AIArmada\Ticketing\Data\PricingMode;
 use App\Features\Engagement\Api\EngagementShareOutcomes;
 use App\Features\Registration\Api\AdmissionRegistration;
@@ -46,6 +47,8 @@ final readonly class MarkEventGoingAction
     public function handle(Model&Respondable $event, Model&CanInteract&Authenticatable&AccountActor $user, ?Request $request = null): array
     {
         return DB::transaction(function () use ($event, $user, $request): array {
+            EventWriteGuard::findOrFail($event, lockForUpdate: true);
+
             $alreadyGoing = Response::query()
                 ->where('respondable_type', $event->getMorphClass())
                 ->where('respondable_id', $event->getKey())
