@@ -145,7 +145,7 @@ final readonly class UpdateMobileTelemetryConsentAction
 
         return [
             'context' => $this->bearerContext((string) $locked->token),
-            'account_reference' => hash('sha256', 'ilmu360-signals-account:'.(string) $user->getKey()),
+            'account_reference' => (string) $user->getKey(),
         ];
     }
 

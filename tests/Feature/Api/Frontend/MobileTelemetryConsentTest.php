@@ -183,7 +183,7 @@ it('requires separate authenticated identity consent and associates two devices 
     expect($identities)->toHaveCount(2)
         ->and($identities[0]->consent_id)->not->toBe($identities[1]->consent_id)
         ->and($identities[0]->external_id)->toBe($identities[1]->external_id)
-        ->and($identities[0]->external_id)->not->toBe('client-forgery');
+        ->and($identities[0]->external_id)->toBe((string) $user->getKey());
 
     app(AccountSettingsStore::class)->revokeToken((string) $user->getKey(), $first->accessToken->getKey());
     expect($identities[0]->fresh()->external_id)->toBeNull()
