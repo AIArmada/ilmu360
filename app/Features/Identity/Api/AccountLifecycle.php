@@ -21,7 +21,7 @@ interface AccountLifecycle
     /**
      * Restore contributor state from a previously captured snapshot.
      *
-     * @param  array<string, array<string, mixed>>  $snapshot
+     * @param  array<string, mixed>  $snapshot
      */
     public function restore(string $accountId, array $snapshot): void;
 

@@ -208,7 +208,7 @@ final readonly class EventSubmissionsService implements EventSubmissions
             ? null
             : EventModel::query('event')->find($input->eventContainerId);
 
-        if ($eventContainer !== null && ! $eventContainer instanceof PackageEvent) {
+        if ($eventContainer !== null && ! ($eventContainer instanceof PackageEvent)) {
             throw new \RuntimeException('Expected the event model to extend the events package model.');
         }
 

@@ -61,6 +61,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
+ * @property array<array-key, mixed>|string|null $bio
  * @property string $status
  * @property bool $allow_public_event_submission
  * @property bool $is_featured

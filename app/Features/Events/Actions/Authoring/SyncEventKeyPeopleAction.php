@@ -28,7 +28,7 @@ final readonly class SyncEventKeyPeopleAction
 
     /**
      * @param  list<string>|null  $personIds
-     * @param  list<array<string, mixed>>|null  $otherKeyPeople
+     * @param  list<mixed>|null  $otherKeyPeople
      */
     public function syncEvent(PackageEvent $event, ?array $personIds = [], ?array $otherKeyPeople = []): void
     {
@@ -52,7 +52,7 @@ final readonly class SyncEventKeyPeopleAction
 
     /**
      * @param  list<string>  $personIds
-     * @param  list<array<string, mixed>>  $otherKeyPeople
+     * @param  list<mixed>  $otherKeyPeople
      */
     public function syncSession(EventSession $session, array $personIds = [], array $otherKeyPeople = []): void
     {
@@ -61,7 +61,7 @@ final readonly class SyncEventKeyPeopleAction
 
     /**
      * @param  list<string>  $personIds
-     * @param  list<array<string, mixed>>  $otherKeyPeople
+     * @param  list<mixed>  $otherKeyPeople
      */
     public function syncOccurrence(EventOccurrence $occurrence, array $personIds = [], array $otherKeyPeople = []): void
     {
@@ -91,7 +91,7 @@ final readonly class SyncEventKeyPeopleAction
 
     /**
      * @param  list<string>  $personIds
-     * @param  list<array<string, mixed>>  $otherKeyPeople
+     * @param  list<mixed>  $otherKeyPeople
      * @return list<array{role_code: string, involveable_type: ?string, involveable_id: ?string, display_name: ?string, visibility: string, status: string, notes: ?string}>
      */
     private function normalizeRows(array $personIds, array $otherKeyPeople): array

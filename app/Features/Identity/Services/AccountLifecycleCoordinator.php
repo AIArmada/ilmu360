@@ -25,7 +25,7 @@ final class AccountLifecycleCoordinator implements AccountLifecycle
     private array $contributors = [];
 
     /**
-     * @param  iterable<AccountLifecycleContributor>  $contributors
+     * @param  iterable<mixed>  $contributors
      */
     public function __construct(iterable $contributors)
     {
